@@ -746,6 +746,58 @@ public struct Camera: Sendable, Equatable {
         orientation = simd_quatf(simd_float3x3(columns: (right, up, forward)))
     }
 
+    /// **THE SAME ORIENTATION, WITH BIOLOGY DECIDING WHICH WAY IS UP.**
+    ///
+    /// Marc, 2026-12-03: *"kinases should load with the N-lobe at the top,
+    /// and GPCRs with the ECD at the top and TM helices vertical"*.
+    ///
+    /// `orient` above picks all three axes from the shape, which is right
+    /// when nothing is known about what the molecule IS. When a database
+    /// has said which end is which — `LoadOrientation.upDirection`, read
+    /// from the KLIFS or GPCRdb assignment — that beats the shape, because
+    /// the deposited frame carries no meaning and a kinase's inertia
+    /// tensor does not know where its N-lobe is.
+    ///
+    /// **ONE AXIS IS FIXED, NOT THREE.** `up` is given; the rotation still
+    /// free about it is chosen by the same widest-extent rule, applied to
+    /// the points projected onto the plane perpendicular to `up`. So the
+    /// molecule still presents its broadest face, and this is one
+    /// orientation routine with a constraint rather than a second routine
+    /// that could disagree with the first.
+    public mutating func orient(_ points: [SIMD3<Float>],
+                                up hint: SIMD3<Float>?) {
+        guard let hint, simd_length(hint) > 1e-6, points.count >= 3 else {
+            orient(points)
+            return
+        }
+        let up = simd_normalize(hint)
+        var centre = SIMD3<Float>.zero
+        for p in points { centre += p }
+        centre /= Float(points.count)
+
+        // The 2×2 covariance of the points IN THE PLANE, in any basis of
+        // that plane; its principal axis is the widest in-plane direction.
+        var e0 = simd_cross(up, SIMD3<Float>(0, 0, 1))
+        if simd_length(e0) < 1e-3 { e0 = simd_cross(up, SIMD3<Float>(1, 0, 0)) }
+        e0 = simd_normalize(e0)
+        let e1 = simd_normalize(simd_cross(up, e0))
+        var sxx: Float = 0, syy: Float = 0, sxy: Float = 0
+        for p in points {
+            let d = p - centre
+            let x = simd_dot(d, e0), y = simd_dot(d, e1)
+            sxx += x * x; syy += y * y; sxy += x * y
+        }
+        // The principal angle of a symmetric 2×2.
+        let angle = 0.5 * atan2(2 * sxy, sxx - syy)
+        var right = simd_normalize(cos(angle) * e0 + sin(angle) * e1)
+        var forward = simd_normalize(simd_cross(right, up))
+        // Re-orthogonalise, as `orient` does: a non-orthonormal basis
+        // shears the whole scene.
+        right = simd_normalize(simd_cross(up, forward))
+        if simd_length(forward) < 1e-6 { forward = SIMD3(0, 0, 1) }
+        orientation = simd_quatf(simd_float3x3(columns: (right, up, forward)))
+    }
+
     /// The bounding sphere of a set of points, for `frame`.
     public static func boundingSphere(_ points: [SIMD4<Float>])
         -> (centre: SIMD3<Float>, radius: Float) {

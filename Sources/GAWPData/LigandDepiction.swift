@@ -183,6 +183,25 @@ public enum LigandDepiction {
         func place(system i: Int, anchoredAt anchor: Int?,
                    from: SIMD2<Double>?) {
             guard placedSystems.insert(i).inserted else { return }
+            // **A PORPHYRIN IS DRAWN THE WAY A CHEMIST DRAWS ONE.**
+            //
+            // Marc, 2026-12-03: *"do the porphyrin work"*. Haem's four
+            // pyrroles share no edge with each other — they are joined by
+            // methine bridges — so the general path below places them one
+            // at a time as a chain reaches them, and they came out two up
+            // and two down. No bonds crossed and it was not a haem.
+            //
+            // The general path cannot do better, because a pyrrole shares
+            // TWO edges with the sixteen-membered macrocycle and a
+            // regular pentagon cannot sit on two edges of a regular
+            // sixteen-gon. Something has to give, and in every drawn
+            // porphyrin it is the macrocycle: the pentagons are regular
+            // and the macrocycle comes out square-ish. See
+            // `placeMacrocyclic`.
+            if placeMacrocyclic(system: systems[i], rings: rings,
+                                neighbours: neighbours, into: &points) {
+                return
+            }
             let ordered = systems[i].sorted { rings[$0].count > rings[$1].count }
             // The ring to start from: the one holding the anchor, so the
             // anchor keeps the position the walk gave it.
@@ -325,6 +344,229 @@ public enum LigandDepiction {
     }
 
     /// A ring as a regular polygon about `centre`.
+    /// **THE PORPHYRIN TEMPLATE.** True when it took the system.
+    ///
+    /// Applies to a ring system holding one macrocycle with three or more
+    /// small rings fused into it — porphyrins, chlorins, corrins. The
+    /// small rings go round the macrocycle's centre as REGULAR polygons,
+    /// equally spaced and each turned so the atom it shares with no
+    /// neighbour faces inward; the atoms between them are then placed by
+    /// intersecting unit circles, so every bond is still one long.
+    ///
+    /// Returns false for everything else, and the general path runs.
+    static func placeMacrocyclic(system: [Int], rings: [[Int]],
+                                 neighbours: [Int: [Int]],
+                                 into points: inout [Int: SIMD2<Double>])
+        -> Bool {
+        let big = system.filter {
+            rings[$0].count > MolecularRings.largestRing
+        }
+        guard big.count == 1, let macroIndex = big.first else { return false }
+        let macro = rings[macroIndex]
+        let small = system.filter { $0 != macroIndex }
+            .map { rings[$0] }
+            .filter { ring in ring.allSatisfy { macro.contains($0) } == false }
+        // Only the rings that actually sit ON the macrocycle count,
+        // **IN THE ORDER THEY SIT ROUND IT.**
+        //
+        // `rings` is in ring-index order, which has nothing to do with
+        // the way round. Spacing the pyrroles at 90° in that order put
+        // rings that are opposite each other on the macrocycle next to
+        // each other in the drawing, and the bridges then had to span
+        // 2.9 bond lengths instead of 1.7. Haem's bonds came out running
+        // 0.093 to 0.135 — the same drawing, measurably wrong, and only
+        // the uniform-bond check said so.
+        //
+        // `macro` is a cycle in connection order, so the position of a
+        // ring's first shared atom in it IS the way round.
+        //
+        // The pivot — a pyrrole's nitrogen, the shared atom with no
+        // neighbour elsewhere on the macrocycle — is what each ring is
+        // ordered and turned by. Its position is unambiguous, where the
+        // first atom of a shared RUN is not: a run that straddles the
+        // start of the cycle array begins at index 0 and would sort as
+        // though it came first.
+        var ordered: [(ring: [Int], run: [Int], pivot: Int, at: Int,
+                       sign: Double)] = []
+        for ring in small where ring.contains(where: { macro.contains($0) }) {
+            let run = ring.filter { macro.contains($0) }
+            guard run.count >= 2 else { return false }
+            let runSet = Set(run)
+            let inner = ring.filter { atom in
+                runSet.contains(atom)
+                    && (neighbours[atom] ?? []).allSatisfy {
+                        ring.contains($0) || !macro.contains($0)
+                    }
+            }
+            guard inner.count == 1, let pivot = inner.first,
+                  let at = macro.firstIndex(of: pivot),
+                  let inRing = ring.firstIndex(of: pivot) else {
+                return false
+            }
+            // **WHICH WAY THIS RING WINDS, against the macrocycle.**
+            //
+            // A ring's own cycle order has no fixed handedness, so two
+            // pyrroles next to each other can be stored in opposite
+            // directions. Laying each one out in its own order then put
+            // their α-carbons on the wrong sides, and the bridges
+            // between them crossed — twelve crossings, from a template
+            // whose pentagons were all individually correct.
+            //
+            // The macrocycle fixes the direction for all of them: if
+            // the atom after the pivot in the ring is the atom after it
+            // round the macrocycle, this ring already agrees; otherwise
+            // it is laid out mirrored.
+            let ringNext = ring[(inRing + 1) % ring.count]
+            let macroNext = macro[(at + 1) % macro.count]
+            // **MIRRORED WHEN THE TWO ORDERS AGREE**, which is the
+            // opposite of what it looks like it should be.
+            //
+            // The ring's vertices are laid down anticlockwise from its
+            // pivot. But the pivot is turned to face the CENTRE, and
+            // facing inward flips the handedness: going anticlockwise
+            // round the drawing, the ring's own anticlockwise successor
+            // ends up on the trailing side. So a ring whose stored order
+            // already agrees with the macrocycle has to be laid out
+            // mirrored for its α-carbon to meet the bridge that follows
+            // it.
+            //
+            // Measured rather than reasoned, in the end: with the sign
+            // the other way the bridges spanned 4.03 bond lengths
+            // instead of 1.74, because each methine was reaching for the
+            // α-carbon on the far side of its neighbour.
+            ordered.append((ring, run, pivot, at,
+                            ringNext == macroNext ? -1 : 1))
+        }
+        ordered.sort { $0.at < $1.at }
+        let onRing = ordered.map(\.ring)
+        guard onRing.count >= 3 else { return false }
+        // **THE RUNS MUST NOT OVERLAP**, or this is some other
+        // architecture and the general path is the honest answer.
+        let shared = ordered.map(\.run)
+        var claimed = Set<Int>()
+        for run in shared {
+            for atom in run where !claimed.insert(atom).inserted {
+                return false
+            }
+        }
+
+        let k = onRing.count
+        // Each ring's pivot faces the centre, which is what puts the
+        // metal inside and the substituents outside.
+        let pivots = ordered.map(\.pivot)
+
+        // **R BY SEARCH, not by algebra.** The distance from the centre
+        // to each small ring's own centre decides how far apart the
+        // atoms the bridges must span end up. Scanning for the R that
+        // puts them a bond-and-a-bit apart is three lines and cannot be
+        // got subtly wrong the way a closed form can.
+        func layout(_ radius: Double) -> [Int: SIMD2<Double>] {
+            var out: [Int: SIMD2<Double>] = [:]
+            for (r, ring) in onRing.enumerated() {
+                let theta = 2 * .pi * Double(r) / Double(k) + .pi / 2
+                let centre = SIMD2(radius * cos(theta), radius * sin(theta))
+                let n = ring.count
+                let circum = 0.5 / sin(.pi / Double(n))
+                // Turn the ring so its pivot points at the origin.
+                guard let at = ring.firstIndex(of: pivots[r]) else {
+                    continue
+                }
+                let inward = theta + .pi
+                let sign = ordered[r].sign
+                for (j, atom) in ring.enumerated() {
+                    let step = Double(j - at)
+                    let a = inward + sign * 2 * .pi * step / Double(n)
+                    out[atom] = centre
+                        + SIMD2(circum * cos(a), circum * sin(a))
+                }
+            }
+            return out
+        }
+        // **THE ATOMS A BRIDGE ACTUALLY JOINS**, read off the
+        // macrocycle rather than guessed at by proximity.
+        //
+        // The first version took the CLOSEST pair of atoms between
+        // neighbouring rings and sized the drawing so that was 1.7
+        // apart. The closest pair is a pyrrole's nitrogen and the next
+        // pyrrole's α-carbon, which nothing bridges; the α-to-α pair a
+        // methine really spans was left at 2.1, past the reach of two
+        // unit bonds, so every bridge fell back to a midpoint and came
+        // out twice the length of a ring bond. Haem's bonds ran 0.078 to
+        // 0.157 — a drawing in which half the bonds were double length,
+        // and only `uniformBonds` said so.
+        //
+        // A bridge atom is a macrocycle atom in none of the small rings,
+        // and the two atoms it joins are its own neighbours round the
+        // macrocycle. No guessing.
+        let onRingAtoms = Set(onRing.flatMap { $0 })
+        let bridges: [(Int, Int, Int)] = macro.indices.compactMap { i in
+            let atom = macro[i]
+            guard !onRingAtoms.contains(atom) else { return nil }
+            return (atom, macro[(i + macro.count - 1) % macro.count],
+                    macro[(i + 1) % macro.count])
+        }
+        guard !bridges.isEmpty else { return false }
+        func bridgeSpan(_ placed: [Int: SIMD2<Double>]) -> Double {
+            var worst = 0.0
+            for (_, a, b) in bridges {
+                guard let pa = placed[a], let pb = placed[b] else { continue }
+                worst = max(worst, distance(pa, pb))
+            }
+            return worst
+        }
+        // A bridge of one atom spans about √3 when its two bonds meet at
+        // 120°, which is what an sp² methine wants.
+        // **THE RINGS MUST NOT OVERLAP EACH OTHER**, which sets the
+        // floor the search starts from.
+        //
+        // Without it the search happily found a radius of 0.68, where
+        // the α-to-α span is a perfect 1.73 and the four pyrroles are
+        // sitting on top of one another: forty crossings, from a layout
+        // that satisfied the thing being optimised exactly. Two rings
+        // of circumradius `rr`, `k` of them evenly spaced, are clear of
+        // each other only when their centres are 2·rr apart, and those
+        // centres are 2·R·sin(π/k) apart.
+        let widest = onRing.map { 0.5 / sin(.pi / Double($0.count)) }
+            .max() ?? 1
+        let floorRadius = widest / sin(.pi / Double(k)) * 1.02
+        var bestRadius = floorRadius
+        var bestError = Double.greatestFiniteMagnitude
+        var radius = floorRadius
+        while radius < 6.0 {
+            let error = abs(bridgeSpan(layout(radius)) - 3.0.squareRoot())
+            if error < bestError { bestError = error; bestRadius = radius }
+            radius += 0.01
+        }
+        let final = layout(bestRadius)
+        for (atom, p) in final { points[atom] = p }
+        // Each bridge where its two unit bonds meet, on the outside.
+        for (atom, a, b) in bridges {
+            guard let pa = points[a], let pb = points[b] else { continue }
+            points[atom] = outwardIntersection(pa, pb)
+        }
+
+        return true
+    }
+
+    /// Where two unit circles about `a` and `b` meet, taking the point
+    /// further from the origin — the outside of a macrocycle.
+    ///
+    /// When the two are more than two apart no such point exists, and
+    /// the midpoint is the closest honest answer; the relaxation below
+    /// then pulls the bonds back towards length.
+    static func outwardIntersection(_ a: SIMD2<Double>,
+                                    _ b: SIMD2<Double>) -> SIMD2<Double> {
+        let mid = (a + b) * 0.5
+        let d = distance(a, b)
+        guard d > 1e-9, d < 2 else { return mid }
+        let half = (1 - d * d / 4).squareRoot()
+        let along = (b - a) / d
+        let normal = SIMD2(-along.y, along.x)
+        let one = mid + normal * half
+        let two = mid - normal * half
+        return length(one) >= length(two) ? one : two
+    }
+
     static func placeRegular(_ ring: [Int], centre: SIMD2<Double>,
                              startAngle: Double,
                              into points: inout [Int: SIMD2<Double>]) {

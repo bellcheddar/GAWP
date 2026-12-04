@@ -262,10 +262,10 @@ public final class ImpostorRenderer {
         }
         func at(_ px: Int, _ py: Int) -> Int? {
             let v = ids[(py - y0) * w + (px - x0)]
-            // 0 is "nothing here" and the sentinel is a bond, which is not
-            // an atom — the same two exclusions `Frame.atom(x:y:)` makes.
-            guard v != 0, v != Frame.bondSentinel else { return nil }
-            return Int(v) - 1
+            // 0 is "nothing here", and anything carrying `bondFlag` is
+            // geometry rather than a pickable atom — a bond or a surface.
+            // The same exclusions `Frame.atom(x:y:)` makes.
+            return Frame.pickable(v)
         }
         if let hit = at(x, y) { return hit }
         guard tolerance > 0 else { return nil }
@@ -391,12 +391,54 @@ public final class ImpostorRenderer {
         /// background to every coverage query.
         public static let bondSentinel: UInt32 = 0xFFFF_FFFF
 
+        /// **THE HIGH BIT SAYS "GEOMETRY THAT BELONGS TO THIS ATOM BUT IS
+        /// NOT THE ATOM".**
+        ///
+        /// Marc, 2026-12-03: the selection halo must run along bonds, not
+        /// stop at the endcaps. A bond wrote `bondSentinel` for every
+        /// pixel, which `Marking` reads exactly as it reads background —
+        /// so no bond pixel was ever outlined.
+        ///
+        /// It writes its atom's 1-based index with this bit set instead.
+        /// **MARKING STRIPS IT; PICKING REFUSES IT.** That keeps the one
+        /// thing the sentinel was protecting — a click on a stick must
+        /// not select an atom, which is GAWP's deliberate choice and not
+        /// something this fix was asked to change — while letting the
+        /// outline see which residue the stick belongs to.
+        public static let bondFlag: UInt32 = 0x8000_0000
+
+        /// The atom an id refers to, or nil when it refers to none: 0 is
+        /// nothing drawn, and anything carrying `bondFlag` is geometry
+        /// rather than a pickable atom. `bondSentinel` has the bit set,
+        /// so surfaces are excluded by the same test.
+        public static func pickable(_ v: UInt32) -> Int? {
+            guard v != 0, v & bondFlag == 0 else { return nil }
+            return Int(v) - 1
+        }
+
+        /// The atom an id's PIXEL belongs to, for the selection outline:
+        /// a bond's half counts as its atom. Still nil for background and
+        /// for a surface, which belongs to no single atom.
+        public static func marking(_ v: UInt32) -> Int? {
+            guard v != 0, v != bondSentinel else { return nil }
+            // **AN UNWRITTEN ATOM INDEX IS NOT ATOM -1.**
+            //
+            // The flag can be set with the index still zero, because the
+            // index buffer is filled by `BondGeometry.write` and geometry
+            // can be built without it — a test does exactly that, and the
+            // first version of this returned -1, which is a subscript
+            // waiting to happen. Zero means the same here as it means in
+            // the texture: nothing drawn that belongs to an atom.
+            let atom = v & ~bondFlag
+            guard atom != 0 else { return nil }
+            return Int(atom) - 1
+        }
+
         public func id(x: Int, y: Int) -> UInt32 { ids[y * width + x] }
         /// The atom under a pixel, or nil for background or for a bond.
         public func atom(x: Int, y: Int) -> Int? {
             let v = ids[y * width + x]
-            guard v != 0, v != Self.bondSentinel else { return nil }
-            return Int(v) - 1
+            return Self.pickable(v)
         }
         public func depth(x: Int, y: Int) -> Float { depth[y * width + x] }
         public func isCovered(x: Int, y: Int) -> Bool { ids[y * width + x] != 0 }
@@ -989,22 +1031,44 @@ public final class ImpostorRenderer {
     /// `.private` and cannot be read back at all; this guide is the same
     /// shared texture `liveTracedCentroid` reads.
     public func liveGroundCorner() -> (r: Double, g: Double, b: Double)? {
-        guard let tex = liveAlbedo, tex.width >= 16, tex.height >= 16
+        guard let tex = liveAlbedo, tex.width >= 64, tex.height >= 64
         else { return nil }
-        let n = 16
+        // **PIXELS THE TRACER ITSELF CALLED GROUND**, not pixels in a
+        // corner.
+        //
+        // This read the top-left 16×16 and trusted it, "because the
+        // figure is framed in the middle of the visible canvas". That is
+        // true on load and says nothing about where the camera is by the
+        // eighteenth check: the zoom check before it leaves the figure
+        // magnified, and a kinase that now loads N-lobe up starts from a
+        // different distance, so the same zoom ended with the molecule
+        // over the corner. The check then compared the molecule with
+        // itself, found it unchanged, and reported that the canvas had
+        // not repainted — a true statement about the wrong pixels.
+        //
+        // `gAlbedo.w` is -1 where the first ray met nothing and the hit
+        // distance where it met something, so the ground is not a guess.
+        let n = 64
         var raw = [UInt16](repeating: 0, count: n * n * 4)
         raw.withUnsafeMutableBytes {
             tex.getBytes($0.baseAddress!, bytesPerRow: n * 8,
                          from: MTLRegionMake2D(0, 0, n, n), mipmapLevel: 0)
         }
-        var r = 0.0, g = 0.0, b = 0.0
+        var r = 0.0, g = 0.0, b = 0.0, count = 0.0
         for i in 0..<(n * n) {
+            guard Float(Float16(bitPattern: raw[i * 4 + 3])) < 0 else {
+                continue
+            }
             r += Double(Float16(bitPattern: raw[i * 4]))
             g += Double(Float16(bitPattern: raw[i * 4 + 1]))
             b += Double(Float16(bitPattern: raw[i * 4 + 2]))
+            count += 1
         }
-        let c = Double(n * n)
-        return (r / c, g / c, b / c)
+        // Nothing in this block is ground. Nil, which the caller reports
+        // as INCONCLUSIVE — the one answer that is neither a false pass
+        // nor a false failure.
+        guard count >= 16 else { return nil }
+        return (r / count, g / count, b / count)
     }
 
     /// The three textures the live denoiser needs, at the drawable's size.
@@ -1133,6 +1197,10 @@ public final class ImpostorRenderer {
             enc.setVertexBytes(&uniforms,
                                length: MemoryLayout<CameraUniforms>.stride, index: 3)
             enc.setFragmentBuffer(bonds.colourIndex, offset: 0, index: 1)
+            // **AND WHICH ATOM EACH HALF IS**, so the selection outline
+            // runs along a bond. Without it the fragment wrote one
+            // sentinel and `MarkingPass` read every bond as background.
+            enc.setFragmentBuffer(bonds.atomIndex, offset: 0, index: 2)
             enc.setFragmentBytes(&uniforms,
                                  length: MemoryLayout<CameraUniforms>.stride, index: 3)
             enc.setFragmentTexture(palette, index: 0)

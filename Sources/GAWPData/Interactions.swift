@@ -126,8 +126,7 @@ public enum Interactions {
         "ASP": ["OD1", "OD2"], "GLU": ["OE1", "OE2"],
     ]
     /// Z for the metals a structure usually coordinates.
-    static let metals: Set<UInt8> = [11, 12, 19, 20, 25, 26, 27, 28, 29, 30,
-                                     42, 47, 48, 55, 56, 80]
+    static let metals = Element.coordinatingMetals
     /// Cl, Br, I. Fluorine is excluded: it makes a σ-hole too weak to call a
     /// halogen bond, which is PLIP's own rule and not a simplification.
     static let halogens: Set<UInt8> = [17, 35, 53]

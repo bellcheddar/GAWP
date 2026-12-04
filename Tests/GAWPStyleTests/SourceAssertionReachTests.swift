@@ -148,6 +148,13 @@ struct SourceAssertionReachTests {
         // only keys, never values, and whatever it replies is looked up
         // rather than printed.
         "FactRouter.swift",
+        // Added 2026-12-03 for Marc's help page. It holds NO prose about
+        // the grammar: every verb and every example comes from
+        // `HelpContent.grammar()` in GAWPStyle, which asks the parser
+        // which verb each menu sentence uses. `HelpContentTests` is what
+        // keeps "a complete list of all grammar" complete — this file
+        // only lays the rows out.
+        "HelpPage.swift",
     ]
 
     @Test("the app target has not gained a file the assertions cannot see")

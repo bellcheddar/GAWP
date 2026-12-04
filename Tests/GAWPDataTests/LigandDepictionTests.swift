@@ -99,6 +99,17 @@ struct LigandDepictionTests {
             var lengths: [Double] = []
             for b in layout.bonds {
                 let p = layout.atoms[b.a], q = layout.atoms[b.b]
+                // **A COORDINATION BOND IS NOT A BOND LENGTH.**
+                //
+                // Haem's iron sits in the middle of four pyrrole
+                // nitrogens, and in every drawn porphyrin — ChemDraw's,
+                // PubChem's, a textbook's — those four lines are longer
+                // than the ring bonds, because the ring geometry decides
+                // where the nitrogens are and the metal goes between
+                // them. Holding them to the covalent bond length would
+                // mean drawing the macrocycle wrong instead.
+                if Element.isCoordinatingMetal(p.elementZ)
+                    || Element.isCoordinatingMetal(q.elementZ) { continue }
                 lengths.append(((p.x - q.x) * (p.x - q.x)
                                 + (p.y - q.y) * (p.y - q.y)).squareRoot())
             }
@@ -207,23 +218,70 @@ struct LigandDepictionTests {
     /// open. A tangled picture is a wrong answer about connectivity with
     /// nothing on it to say so, so the layout now measures its own
     /// crossings and refuses rather than shipping one.
+    /// **HAEM IS NO LONGER THE EXAMPLE**, because on 2026-12-03 it
+    /// became one of the molecules that draws. The invariant it was
+    /// standing in for is the one that matters and does not depend on
+    /// any particular molecule failing:
+    ///
+    /// **NOTHING IS EVER RETURNED DRAWN AND TANGLED.** A drawing with
+    /// crossing bonds is a wrong answer about connectivity with nothing
+    /// on it to say so. Either the layout is clean or it refuses in
+    /// words — never a third thing.
+    ///
+    /// Checked across every fixture, so it cannot quietly stop holding
+    /// for a molecule nobody thought to list.
     @Test("a molecule that cannot be laid out cleanly is refused, not drawn")
     func refusesATangle() throws {
-        let hem = try Self.component("fixtures/ccd/HEM.cif")
-        let layout = LigandDepiction.place(hem)
-        let refusal = try #require(layout.refusal,
-                                   "haem was drawn despite its bonds crossing")
-        #expect(refusal.contains("bonds cross"),
-                "the refusal does not say what is wrong: \(refusal)")
-        #expect(refusal.contains("porphyrin"),
-                "the refusal does not name the likely cause: \(refusal)")
-        // The atoms are still returned, so a caller can show the tangle
-        // for diagnosis — `gawp-cli component --depict` does.
-        #expect(!layout.atoms.isEmpty,
-                "a refused layout returned no atoms to diagnose with")
-        // And the count in the message is the real one.
-        #expect(LigandDepiction.countCrossings(layout.atoms, layout.bonds) > 0,
-                "the refusal fired with no crossings")
+        var drawn = 0
+        for (name, c) in try Self.all() {
+            let layout = LigandDepiction.place(c)
+            let crossings = LigandDepiction.countCrossings(layout.atoms,
+                                                           layout.bonds)
+            if let refusal = layout.refusal {
+                #expect(crossings > 0,
+                        "\(name) was refused with no crossings: \(refusal)")
+                #expect(refusal.contains("bonds cross"),
+                        "\(name)'s refusal does not say what is wrong: \(refusal)")
+                // The atoms are still returned, so a caller can show the
+                // tangle for diagnosis — `gawp-cli component --depict`
+                // does.
+                #expect(!layout.atoms.isEmpty,
+                        "\(name) was refused with no atoms to diagnose with")
+            } else {
+                drawn += 1
+                #expect(crossings == 0,
+                        "\(name) was drawn with \(crossings) bonds crossing")
+            }
+        }
+        #expect(drawn > 0, "no fixture drew at all")
+    }
+
+    /// And the detector itself finds a crossing that is really there —
+    /// otherwise the check above passes by never firing.
+    @Test("the crossing detector sees a crossing")
+    func detectorWorks() {
+        // Two bonds through the middle of a unit square, corner to
+        // opposite corner: they cross at the centre and share no atom.
+        let atoms = [
+            LigandDepiction.Placed(atom: 0, x: 0, y: 0, element: "C",
+                                   elementZ: 6, charge: 0, hydrogens: 0,
+                                   label: "C"),
+            LigandDepiction.Placed(atom: 1, x: 1, y: 1, element: "C",
+                                   elementZ: 6, charge: 0, hydrogens: 0,
+                                   label: "C"),
+            LigandDepiction.Placed(atom: 2, x: 1, y: 0, element: "C",
+                                   elementZ: 6, charge: 0, hydrogens: 0,
+                                   label: "C"),
+            LigandDepiction.Placed(atom: 3, x: 0, y: 1, element: "C",
+                                   elementZ: 6, charge: 0, hydrogens: 0,
+                                   label: "C"),
+        ]
+        let bonds = [
+            LigandDepiction.Line(a: 0, b: 1, order: .single, isAromatic: false),
+            LigandDepiction.Line(a: 2, b: 3, order: .single, isAromatic: false),
+        ]
+        #expect(LigandDepiction.countCrossings(atoms, bonds) == 1,
+                "the detector missed two bonds crossing at the centre")
     }
 
     /// **A RING IS A REGULAR POLYGON**, which is the first thing a
@@ -237,6 +295,18 @@ struct LigandDepictionTests {
             var at: [Int: LigandDepiction.Placed] = [:]
             for p in layout.atoms { at[p.atom] = p }
             for ring in MolecularRings.smallest(in: c) {
+                // **A MACROCYCLE IS NOT DRAWN AS A REGULAR POLYGON.**
+                //
+                // A porphyrin's pyrroles each share TWO edges with its
+                // sixteen-membered ring, and a regular pentagon cannot
+                // sit on two edges of a regular sixteen-gon. Something
+                // has to give, and in every drawn porphyrin it is the
+                // macrocycle: the small rings are regular and the big
+                // one comes out square-ish. Holding the macrocycle to a
+                // circle would distort all four pyrroles to do it.
+                guard ring.count <= MolecularRings.largestRing else {
+                    continue
+                }
                 let points = ring.compactMap { at[$0] }
                 guard points.count == ring.count else { continue }
                 let cx = points.map(\.x).reduce(0, +) / Double(points.count)

@@ -408,6 +408,37 @@ public enum MarginPanels {
     /// **GPCRdb's SEGMENTS.** UniProt positions, so they take the hop. One
     /// chip per transmembrane helix and loop, which is the unit a GPCR
     /// reader names — `TM3`, `ECL2`, `H8`.
+    /// **RESIDUE INDEX → TRANSMEMBRANE SEGMENT, for the figure.**
+    ///
+    /// Marc, 2026-12-03: *"do the same for GPCRs using GPCRdb for TM
+    /// helices"*. The segments were turned into chips and dropped.
+    ///
+    /// It walks the same segments and calls the same
+    /// `UniProtFeatures.residues` the chips do, so the one mapping rule —
+    /// GPCRdb's UniProt numbering onto this model's residues — is written
+    /// once. A second copy of that rule is a rule that would be repaired
+    /// once, and the panel and the figure would then disagree about which
+    /// residue is in TM3.
+    public static func gpcrdbMotifs(_ residues: [GPCRdbResidue],
+                                    accession: String,
+                                    mapping: SiftsMapping,
+                                    in s: Structure,
+                                    authorChain: String) -> [Int: String] {
+        var out: [Int: String] = [:]
+        for (name, positions) in GPCRdb.segments(residues) {
+            for p in positions {
+                let one = UniProtFeature(type: name, start: p, end: p,
+                                         description: name)
+                for index in UniProtFeatures.residues(
+                    of: one, accession: accession, mapping: mapping,
+                    in: s, authorChain: authorChain) {
+                    out[index] = name
+                }
+            }
+        }
+        return out
+    }
+
     public static func gpcrdbChips(_ residues: [GPCRdbResidue],
                                    accession: String,
                                    mapping: SiftsMapping,

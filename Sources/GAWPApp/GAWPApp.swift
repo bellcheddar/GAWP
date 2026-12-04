@@ -119,6 +119,17 @@ final class FileRequests: ObservableObject {
     /// click appears in the margin, in the script, and in the export, like
     /// anything else — and there is no second, hidden route into the scene,
     /// which is the defect this project keeps finding.
+    /// **TURN THE STRUCTURE THE RIGHT WAY UP**, once a database has said
+    /// which end is which. Set when the KLIFS or GPCRdb assignment lands;
+    /// the canvas owns the camera, and the fetch happens in the shell.
+    @Published var reorientRequested: Bool = false
+
+    /// **THE HELP PAGE IS SHOWING.** Marc, 2026-12-03: clicking `help`
+    /// replaces the splash with a page of documentation. Here rather than
+    /// in the canvas's own state because the splash's link, the canvas's
+    /// link and the Help menu all set it.
+    @Published var showingHelp: Bool = false
+
     @Published var statementRequested: String?
 
     /// **ARM A TOOL, THROUGH THE RAIL'S OWN FUNNEL.**
@@ -853,7 +864,7 @@ struct GAWPApp: App {
             // GAWP user would type, which is also the only help there is.
             CommandGroup(replacing: .help) {
                 Button("What You Can Say") {
-                    FileRequests.shared.statementRequested = "help"
+                    FileRequests.shared.showingHelp = true
                 }
             }
             CommandGroup(replacing: .undoRedo) {
@@ -2422,6 +2433,26 @@ struct ShellView: View {
         // the state, and a colour that vanished on reload would be
         // chrome pretending to be a figure. `.figure` writes nothing: it
         // means "mirror what the script already says".
+        // **WHEN THE MOTIFS ARRIVE, THE FIGURE TAKES THEM.**
+        //
+        // Marc, 2026-12-03: a kinase should LOAD coloured by its KLIFS
+        // motifs, a GPCR by its GPCRdb segments. The lookup takes a
+        // second or two, so this cannot happen at load: it happens when
+        // the answer lands, which is why it is an observer.
+        //
+        // The map goes onto the `Structure` rather than into the
+        // renderer's hands, because the renderer already takes a
+        // structure and a property name — the same road `by chain` and
+        // `by secondary structure` travel — and a second channel would
+        // be a second way for the panel and the figure to disagree.
+        //
+        // The statement is submitted, so it is a script line like
+        // everything else: it survives a save, undo reaches it, and a
+        // reader can see why the figure is coloured as it is. It is NOT
+        // submitted if the user has already coloured the protein
+        // themselves, because overwriting a deliberate choice with a
+        // default is worse than not having the default.
+        .onChange(of: motifSource) { _, _ in adoptMotifs() }
         .onChange(of: requests.sequenceColouring) { _, mode in
             guard structure != nil,
                   let line = mode.structureStatement else { return }
@@ -2794,6 +2825,25 @@ struct ShellView: View {
                 accession: String(entry.structureID),
                 reason: "KLIFS pocket residues for \(pdb.uppercased())",
                 query: ["structure_ID": String(entry.structureID)]))
+            // **AND THE MOTIFS REACH THE FIGURE.**
+            //
+            // Marc, 2026-12-03: *"a kinase should be loaded and coloured
+            // using KLIFS motifs by default, each motif in a different
+            // colour"*. The pocket positions were parsed, turned into
+            // chips and dropped -- the fourth thing in this function to
+            // do that, after the UniProt entry, the Pfam domains and the
+            // KLIFS record itself.
+            //
+            // `MotifGrouping` reduces `g.l.4` to the glycine-rich loop,
+            // and the map is keyed by residue INDEX so the renderer
+            // needs no second lookup and cannot disagree with the panel
+            // about which residue is where.
+            let grouped = MotifGrouping.map(klifs: pocket, in: s,
+                                            chain: entry.chain)
+            if !grouped.isEmpty {
+                motifMap = grouped
+                motifSource = "KLIFS"
+            }
             return MarginPanels.klifsChips(entry, pocket: pocket, in: s)
         } catch {
             return [MarginPanels.Chip(id: "KLIFS", label: "KLIFS",
@@ -2813,7 +2863,18 @@ struct ShellView: View {
             let data = try await fetcher.fetch(
                 Connectors.gpcrdb, endpointID: "residues", accession: name,
                 reason: "GPCRdb numbering for \(name)")
-            return MarginPanels.gpcrdbChips(try GPCRdb.parse(data),
+            let parsed = try GPCRdb.parse(data)
+            // **AND THE SEGMENTS REACH THE FIGURE**, the same way the
+            // KLIFS motifs do: Marc asked for a GPCR to load coloured by
+            // its TM helices as a kinase loads coloured by its motifs.
+            let segments = MarginPanels.gpcrdbMotifs(
+                parsed, accession: accession, mapping: mapping, in: s,
+                authorChain: chain)
+            if !segments.isEmpty {
+                motifMap = segments
+                motifSource = "GPCRdb"
+            }
+            return MarginPanels.gpcrdbChips(parsed,
                                             accession: accession,
                                             mapping: mapping, in: s,
                                             authorChain: chain)
@@ -3561,6 +3622,14 @@ struct ShellView: View {
                     || ProcessInfo.processInfo.environment["GAWP_STAY"] != nil
                 if !stay { exit(sel == "nothing" ? 1 : 0) }
             }
+        }
+        // **THE HELP PAGE, FOR A SCREENSHOT.** It sets the same
+        // `showingHelp` the splash's link, the canvas's link and the Help
+        // menu set — not a second way in. A flag that reached the page by
+        // its own path would photograph something no click can produce,
+        // which is what `--storeshot --script` did.
+        if CommandLine.arguments.contains("--showhelp") {
+            requests.showingHelp = true
         }
         if let i = CommandLine.arguments.firstIndex(of: "--seqcolour"),
            i + 1 < CommandLine.arguments.count,
@@ -4725,6 +4794,8 @@ struct ShellView: View {
         uniprotEntry = nil
         pfamDomains = []
         klifsEntry = nil
+        motifMap = [:]
+        motifSource = nil
         // The ligand card resets with everything else: a second load must
         // never show the previous structure's ligand while the new one
         // is still being ranked.
@@ -5298,6 +5369,19 @@ struct ShellView: View {
     /// and whether the DFG motif is in or out: the sentence a kinase
     /// person reads before anything else, parsed and thrown away.
     @State private var klifsEntry: KlifsStructure?
+    /// **THE MOTIF MAP AND WHO SAID SO**, carried from the fetch to the
+    /// structure. A `@State` because the fetch lands long after the load,
+    /// and the structure it belongs to is replaced wholesale on the next
+    /// one; see the `onChange` that writes it in.
+    /// **TWO PLAIN PROPERTIES, NOT AN OPTIONAL TUPLE.** Observing
+    /// `motifsFound?.source` put an optional-chained key path into an
+    /// already long `.onChange` list and the type checker gave up on the
+    /// whole body — the third such surrender in this file today. A
+    /// `String?` costs it nothing.
+    @State private var motifMap: [Int: String] = [:]
+    @State private var motifSource: String?
+    /// The colour statement the load chose for itself. See `adoptMotifs`.
+    @State private var defaultColourLine: String?
 
     private var marginAnnotationChips: [MarginPanels.Chip] {
         guard let s = structure else { return [] }
@@ -5865,6 +5949,20 @@ struct ShellView: View {
             // the GPU time per frame, which is evidence of something but not
             // of what.
             FileHandle.standardError.write(Data("default   \(line)\n".utf8))
+            // **WHICH COLOUR THE LOAD CHOSE FOR ITSELF.**
+            //
+            // `adoptMotifs` supersedes THIS line and nothing else: a
+            // kinase's KLIFS motifs are a better default than `by chain`,
+            // but overwriting a `colour the protein by B-factor` that
+            // somebody typed two seconds earlier would be worse than
+            // having no default at all.
+            //
+            // The line, not a card id: the first version snapshotted
+            // `script.cards` ids right after this function returned, and
+            // the cards do not exist yet at that point — so the set was
+            // empty, every colour card looked like the user's, and the
+            // motif colouring never ran once.
+            if line.hasPrefix("colour ") { defaultColourLine = line }
         }
         contents.scriptStatementCount = scene.scene.statementCount
     }
@@ -6519,6 +6617,54 @@ struct ShellView: View {
                     source: nil))
             }
         }
+    }
+
+    /// **THE FIGURE TAKES THE MOTIFS WHEN THEY ARRIVE.**
+    ///
+    /// Marc, 2026-12-03: a kinase should load coloured by its KLIFS
+    /// motifs, a GPCR by its GPCRdb segments. The lookup takes a second
+    /// or two, so it cannot happen at load — it happens when the answer
+    /// lands, which is why an observer calls this.
+    ///
+    /// The map goes onto the `Structure` rather than into the renderer's
+    /// hands, because the renderer already takes a structure and a
+    /// property name, which is the road `by chain` and `by secondary
+    /// structure` travel. A second channel would be a second way for the
+    /// panel and the figure to disagree.
+    ///
+    /// **NOT IF THE USER HAS ALREADY CHOSEN A COLOUR.** Overwriting a
+    /// deliberate `colour the protein by B-factor` with a default two
+    /// seconds after it was typed is worse than having no default.
+    ///
+    /// Extracted from the `onChange` because this file's type checker
+    /// gives up on a closure of this size — the third time today.
+    private func adoptMotifs() {
+        guard !motifMap.isEmpty, let source = motifSource,
+              var s = structure else { return }
+        s.motifs = motifMap
+        s.motifSource = source
+        structure = s
+        // A colour the USER chose is left alone; the load's own default
+        // is not, because that is what this is a better default than.
+        for card in script.cards where card.statement.verb == .colour {
+            let line = card.line
+            guard line != defaultColourLine else { continue }
+            let text = card.statement.object?.text ?? ""
+            if text.contains("protein") { return }
+        }
+        submit("colour the protein by motif")
+        // **AND THE STRUCTURE TURNS THE RIGHT WAY UP.** Fix 1 and fix 5
+        // read the same assignment: the motifs that colour a kinase are
+        // the motifs that say where its N-lobe is. The canvas owns the
+        // camera, so this is a request rather than a call.
+        //
+        // **AFTER the submit, not before.** Applying a statement
+        // re-applies the script's camera, which restored the view to
+        // where the load left it — so re-orienting first left the
+        // molecule framed for an orientation it no longer had, hanging
+        // off the top of the window. The last word has to be the
+        // orientation's.
+        requests.reorientRequested = true
     }
 
     private func submit(_ statement: String) {
@@ -9443,6 +9589,101 @@ struct CanvasWorkspace: View {
 
         /// Rebuilds the GPU buffers from a newly loaded structure, and frames
         /// the camera on what is actually there rather than on the origin.
+        /// **TURN AN ALREADY-LOADED STRUCTURE THE RIGHT WAY UP.**
+        ///
+        /// Marc, 2026-12-03: a kinase should load N-lobe up, a GPCR with
+        /// its TM helices vertical. The assignment that says which end is
+        /// which comes from KLIFS or GPCRdb over the network, a second or
+        /// two after the structure is already on screen — so the load
+        /// cannot know, and this runs when the answer lands.
+        ///
+        /// `home` moves with it. That is the zero the script's camera
+        /// statements compose onto: leaving it behind would make
+        /// `turn the view 90 degrees about y` mean something different
+        /// before and after the lookup returned, which is the kind of
+        /// difference nobody would think to look for.
+        ///
+        /// **A CAMERA THE USER HAS MOVED IS LEFT ALONE.** Turning the
+        /// molecule under somebody who is already looking at it would be
+        /// worse than loading it sideways; `moved` says whether any
+        /// camera statement or drag has happened since the load.
+        /// **FIT INTO THE PART OF THE VIEWPORT NOBODY IS STANDING IN
+        /// FRONT OF.**
+        ///
+        /// The drawable is the whole window; the margin and the bottom
+        /// strip sit OVER it. `ChromeInsets` already tells the camera
+        /// how much they hide — but as a `viewportShift`, which moves
+        /// the picture's centre and does not scale it. So a figure
+        /// framed to the full drawable is centred correctly and then
+        /// partly covered, and a tall one hangs off the top.
+        ///
+        /// 6CM4 made it obvious: upright, its half-height is 43 Å inside
+        /// a 45.6 Å half-view — it fits, and it was still clipped,
+        /// because a fifth of the viewport is the sequence ruler.
+        ///
+        /// Both callers go through here so the load and the re-orient
+        /// cannot frame differently.
+        /// How much of the viewport the chrome covers, in points, kept
+        /// here because `ChromeInsets` is main-actor and this is not.
+        /// Written by `ChromeInsets.apply`, beside the `viewportShift`
+        /// it already sets from the same two numbers.
+        var chromeTrailing: CGFloat = 0
+        var chromeBottom: CGFloat = 0
+
+        func fitVisible(_ spheres: [SIMD4<Float>]) {
+            let size = host.pointSize
+            let w = max(size.width, 1), h = max(size.height, 1)
+            // The fraction of each axis that is actually visible. Floored
+            // so a mid-layout measurement cannot divide by nothing.
+            let visW = max(0.25, (w - chromeTrailing) / w)
+            let visH = max(0.25, (h - chromeBottom) / h)
+            let visible = Float((w * visW) / (h * visH))
+            // **THE EXTRA ROOM GOES IN AS PADDING**, so `frame` computes
+            // the near and far planes from the span it actually used.
+            //
+            // The first version scaled `distance` afterwards and then
+            // nudged the planes by hand. That put `nearPlane` on its 0.01
+            // floor with a far plane a molecule's width beyond where it
+            // belonged, and the traced path's ground came back a washed
+            // out 0.74 in luma instead of the appearance's own colour —
+            // so the canvas stopped following the light/dark switch. The
+            // interaction harness caught it; nothing else would have,
+            // because the camera's own numbers all looked reasonable.
+            //
+            // `frame`'s own 6% becomes 1.06/visH: the fit it computes
+            // against the full drawable, enlarged to sit inside the part
+            // of it that is not behind the chrome.
+            camera.frame(points: spheres, aspect: visible,
+                         padding: Float(1.06 / visH) - 1)
+        }
+
+        func reorient(_ s: Structure) {
+            // **A VIEW THE USER HAS TURNED IS LEFT ALONE.** Turning the
+            // molecule under somebody already looking at it would be
+            // worse than loading it sideways. `home` is the orientation
+            // the load set, so the two differ exactly when the view has
+            // been turned since.
+            guard camera.orientation == home,
+                  let up = LoadOrientation.upDirection(s) else { return }
+            // The SAME points the load used — `renderAttributes`, not
+            // every atom in the file — so re-orienting cannot frame a
+            // different molecule from the one on screen.
+            let attrs = s.renderAttributes()
+            guard attrs.atomCount > 0 else { return }
+            var points: [SIMD3<Float>] = []
+            var spheres: [SIMD4<Float>] = []
+            points.reserveCapacity(attrs.atomCount)
+            spheres.reserveCapacity(attrs.atomCount)
+            for i in 0..<attrs.atomCount {
+                let v = attrs.positionRadius[i]
+                points.append(SIMD3(v.x, v.y, v.z))
+                spheres.append(SIMD4(v.x, v.y, v.z, v.radius))
+            }
+            camera.orient(points, up: up)
+            home = camera.orientation
+            fitVisible(spheres)
+        }
+
         func show(_ s: Structure) {
             let attrs = s.renderAttributes()
             guard attrs.atomCount > 0,
@@ -9513,15 +9754,31 @@ struct CanvasWorkspace: View {
             // angstroms` close that, on Marc's instruction. Both are
             // absolute, like the net angle above, so replaying a script
             // lands exactly where the author left the camera.
-            camera.orient(points)
+            // **BIOLOGY FIRST, THEN SHAPE.** `LoadOrientation` answers
+            // only when KLIFS or GPCRdb has said which end is which, and
+            // is nil for everything else — so this is the shape-only
+            // orientation for every structure but a kinase or a GPCR.
+            //
+            // It is nil HERE for those too, because the assignment
+            // arrives from the network a second or two after the load.
+            // `reorient()` runs it again when it lands; this call is what
+            // makes a structure that already carries motifs — a reload,
+            // or a session restored — come up the right way round
+            // without waiting for anything.
+            camera.orient(points, up: LoadOrientation.upDirection(s))
             // The zero the script's camera statements compose onto, and the
             // orientation `applyCamera` restores before re-applying them.
             home = camera.orientation
-            // 4:3, because the viewport's real aspect is not known until
-            // the first draw and this runs on load. A window WIDER than 4:3
-            // — which most are — then frames slightly small rather than
-            // clipping, and that is the right way round to be wrong.
-            camera.frame(points: spheres, aspect: 4.0 / 3.0)
+            // **THE VISIBLE PART OF THE VIEWPORT**, not the drawable:
+            // the margin and the sequence ruler sit over it and hide
+            // about a fifth of the height. Framing to the drawable put
+            // the figure under them.
+            //
+            // This read 4:3 with a note that a wider window "frames
+            // slightly small rather than clipping, and that is the right
+            // way round to be wrong" — true about the aspect, and it
+            // said nothing about the chrome, which clips.
+            fitVisible(spheres)
         }
 
         /// Applies what the script asserts, through the SAME path the CLI
@@ -10780,6 +11037,23 @@ struct CanvasWorkspace: View {
             a.background = $0
             return a.groundColour
         }
+    }
+
+    /// **TURN THE STRUCTURE THE RIGHT WAY UP**, once KLIFS or GPCRdb has
+    /// said which end is which.
+    ///
+    /// Marc, 2026-12-03: kinases N-lobe up, GPCRs with the TM helices
+    /// vertical. The shell does the fetching and the canvas owns the
+    /// camera, so it arrives as a request. A method rather than a closure
+    /// because this file's type checker gives up on another line in the
+    /// modifier chain.
+    private func performReorient(_ wanted: Bool) {
+        guard wanted else { return }
+        requests.reorientRequested = false
+        guard let s = structure else { return }
+        // The engine redraws continuously, so moving the camera is
+        // enough — exactly as it is for a drag.
+        engine?.reorient(s)
     }
 
     private func performExport(_ wanted: Bool) {
@@ -12112,8 +12386,39 @@ struct CanvasWorkspace: View {
                 // figure without a loaded `Structure` in view state -- so
                 // "Drop a structure here" was printed across the middle of
                 // the ubiquitin cartoon in the first store screenshot.
+                // **HELP REPLACES THE SPLASH, and the figure too.**
+                //
+                // Marc, 2026-12-03: *"clicking this should replace the
+                // splash screen with a single page of documentation …
+                // also add the blue help link on the structure canvas in
+                // the same position"*. So it is one page over the canvas
+                // whether or not something is loaded, and `close` puts
+                // back whatever it covered.
+                //
+                // Not in a snapshot: a store screenshot of the help page
+                // is a screenshot of the wrong thing.
                 if structure == nil, GAWPApp.snapshotFigure == nil {
                     SplashDoors(theme: theme, onStatement: onStatement)
+                } else if structure != nil, GAWPApp.snapshotFigure == nil {
+                    // **THE SAME LINK, IN THE SAME PLACE.** Top left of
+                    // the canvas, where the splash's own `help` sits, so
+                    // it does not move when a structure loads.
+                    VStack {
+                        HStack {
+                            Button { requests.showingHelp = true } label: {
+                                Text("help")
+                                    .font(.system(
+                                        size: CGFloat(TypeScale.size(.body)),
+                                        design: .monospaced))
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(swiftUIColour(theme.accent))
+                            .help("Every sentence the viewer understands")
+                            Spacer()
+                        }
+                        Spacer()
+                    }
+                    .padding(CGFloat(IconMetrics.gridUnit) * 2)
                 }
             }
             // DROP A STRUCTURE ON THE VIEWPORT.
@@ -12138,6 +12443,12 @@ struct CanvasWorkspace: View {
             // `performExport`.
             .onChange(of: requests.exportRequested) { _, wanted in
                 performExport(wanted)
+            }
+            // **TURN IT THE RIGHT WAY UP** once KLIFS or GPCRdb has said
+            // which end is which. The shell does the fetching and the
+            // canvas owns the camera, so the two meet here.
+            .onChange(of: requests.reorientRequested) { _, w in
+                performReorient(w)
             }
             .onDrop(of: [.fileURL], isTargeted: nil) { providers in
                 guard let p = providers.first else { return false }
@@ -12289,7 +12600,11 @@ struct CanvasWorkspace: View {
                 //
                 // The same condition the splash itself uses, so the two
                 // cannot disagree about whether a structure is open.
-                if structure != nil || GAWPApp.snapshotFigure != nil {
+                // **AND NOT UNDER THE HELP PAGE.** Help covers the
+                // canvas; a scale bar and a colour legend drawn over it
+                // describe a figure the reader cannot see.
+                if !requests.showingHelp,
+                   structure != nil || GAWPApp.snapshotFigure != nil {
                 GeometryReader { geo in
                     // **INSIDE A `TimelineView`, OR IT NEVER UPDATES.**
                     //
@@ -12802,6 +13117,28 @@ struct CanvasWorkspace: View {
                     applySelection()
                     // See the note at the other `show` call site.
                     applyCamera()
+                }
+            }
+            // **THE HELP PAGE GOES LAST, so it is on top of everything.**
+            //
+            // Marc, 2026-12-03: clicking `help` *"should replace the
+            // splash screen"*, and over a loaded structure that means
+            // replacing the figure too. It first sat beside the splash
+            // near the top of this chain, where every overlay added after
+            // it — the residue labels, the zoom buttons, the colour
+            // legend, the Ramachandran inset — drew straight over the
+            // documentation. The page was opaque and still had a molecule
+            // written across it.
+            //
+            // Last in the chain rather than a guard on each of those: one
+            // rule in one place, and a seventh overlay added tomorrow
+            // cannot forget to hide itself.
+            .overlay {
+                if requests.showingHelp, GAWPApp.snapshotFigure == nil {
+                    HelpPage(theme: theme, onStatement: {
+                        requests.showingHelp = false
+                        onStatement($0)
+                    }, onClose: { requests.showingHelp = false })
                 }
             }
         } else {
@@ -14379,6 +14716,12 @@ enum ChromeInsets {
         engine.camera.viewportShift = shift(
             trailing: trailing, bottom: bottom, viewport: size)
             ?? engine.camera.viewportShift
+        // **AND THE SAME TWO NUMBERS REACH THE FRAMING.** The shift moves
+        // the picture out from under the chrome; it does not make it
+        // smaller, so a tall figure framed to the whole drawable was
+        // centred correctly and still clipped. See `Engine.fitVisible`.
+        engine.chromeTrailing = trailing
+        engine.chromeBottom = bottom
     }
 
     /// The shift for a viewport of `viewport` POINTS with `trailing` and

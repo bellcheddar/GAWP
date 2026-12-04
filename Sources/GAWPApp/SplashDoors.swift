@@ -137,7 +137,11 @@ struct SplashDoors: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: 520, alignment: .leading)
             Spacer(minLength: unit * 2)
-            Button { onStatement("help") } label: {
+            // **THE PAGE, NOT A STATEMENT.** This typed `help` into the
+            // script, which wrote a card of text into the figure's own
+            // record — help is not something the figure did. Marc,
+            // 2026-12-03: it opens a page instead.
+            Button { requests.showingHelp = true } label: {
                 Text("help")
                     .font(.system(size: CGFloat(TypeScale.size(.body)),
                                   design: .monospaced))

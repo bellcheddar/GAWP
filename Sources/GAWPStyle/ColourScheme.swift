@@ -114,6 +114,7 @@ public enum ColourScheme {
         case "rainbow": return byRainbow(structure)
         case "hydrophobicity": return byHydrophobicity(structure)
         case "chemistry":   return byChemistry(structure)
+        case "motif":       return byMotif(structure)
         case "secondary structure": return bySecondaryStructure(structure)
         default:            return nil
         }
@@ -124,7 +125,7 @@ public enum ColourScheme {
     public static let supported = ["chain", "element", "b-factor", "occupancy", "rmsf",
                                    "charge", "plddt", "hydrophobicity",
                                    "secondary structure", "rainbow",
-                                   "chemistry"]
+                                   "chemistry", "motif"]
 
     /// Kyte–Doolittle, the scale every reader of a hydrophobicity figure
     /// already knows.
@@ -168,6 +169,91 @@ public enum ColourScheme {
             out[i] = nearestPaletteIndex(colour)
         }
         return out
+    }
+
+    /// **A HUE PER MOTIF, IN A STABLE ORDER.**
+    ///
+    /// Marc, 2026-12-03: *"a kinase should be loaded and coloured using
+    /// KLIFS motifs by default, each motif in a different colour"*, and
+    /// the same for a GPCR's transmembrane segments.
+    ///
+    /// The order is the motifs' first appearance along the chain, so a
+    /// kinase reads β1, glycine-rich loop, β2 … down the sequence rather
+    /// than alphabetically — and so two structures of the same protein
+    /// get the same colours, which an alphabetical order would also give
+    /// but a dictionary's order would not.
+    ///
+    /// **A RESIDUE IN NO MOTIF KEEPS THE DEFAULT GREY.** Most of a kinase
+    /// is not in the KLIFS pocket, and colouring the remainder would
+    /// claim a membership the database did not assert.
+    static func byMotif(_ s: Structure) -> [UInt8]? {
+        guard let motifs = s.motifs, !motifs.isEmpty else { return nil }
+        var order: [String] = []
+        for r in 0..<s.residues.count {
+            guard let m = motifs[r] else { continue }
+            if !order.contains(m) { order.append(m) }
+        }
+        var hueOf: [String: UInt8] = [:]
+        for (i, m) in order.enumerated() {
+            hueOf[m] = PaletteSlots.hue(i % Palette.hueAngles.count,
+                                        step: .base)
+        }
+        var out = [UInt8](repeating: 0, count: s.atomCount)
+        for i in 0..<s.atomCount {
+            let r = Int(s.atoms.residueIndex[i])
+            guard r >= 0, let m = motifs[r], let slot = hueOf[m] else {
+                continue
+            }
+            out[i] = slot
+        }
+        return out
+    }
+
+    /// **THE CHEMISTRY KEY.**
+    ///
+    /// `colour the protein by chemistry` arrived with the ruler's buttons
+    /// and carried no legend, because the legend block runs only for
+    /// properties `Ramps` names and chemistry is not one — the same gap
+    /// the comment above `hydrophobicity` describes. A figure in six
+    /// colours with nothing saying what they mean is what §4 rule ②
+    /// exists to stop.
+    ///
+    /// The colours come from `ResidueColouring.colour`, the table the
+    /// figure and the sequence row both read, so the key cannot drift
+    /// from either.
+    public static func chemistryLegend() -> Legend {
+        let classes: [(ResidueColouring.Chemistry, String)] = [
+            (.positive, "positive"), (.negative, "negative"),
+            (.aromatic, "aromatic"), (.hydrophobic, "hydrophobic"),
+            (.polar, "polar"), (.other, "other"),
+        ]
+        return Legend(
+            title: "chemistry",
+            entries: classes.map {
+                Legend.Entry(label: $0.1, colour: ResidueColouring.colour($0.0))
+            },
+            note: nil)
+    }
+
+    /// The legend Marc asked to have back: one row per motif, in the same
+    /// order and the same colours the figure uses.
+    public static func motifLegend(_ s: Structure) -> Legend? {
+        guard let motifs = s.motifs, !motifs.isEmpty else { return nil }
+        var order: [String] = []
+        for r in 0..<s.residues.count {
+            guard let m = motifs[r] else { continue }
+            if !order.contains(m) { order.append(m) }
+        }
+        let entries = order.enumerated().map { i, m in
+            Legend.Entry(
+                label: m,
+                colour: Palette.all[Int(PaletteSlots.hue(
+                    i % Palette.hueAngles.count, step: .base))].colour)
+        }
+        return Legend(
+            title: s.motifSource.map { "\($0) motifs" } ?? "motifs",
+            entries: entries,
+            note: "residues outside these keep the default colour")
     }
 
     /// **ONE SECONDARY-STRUCTURE PALETTE, FOR THE FIGURE AND THE RULER.**

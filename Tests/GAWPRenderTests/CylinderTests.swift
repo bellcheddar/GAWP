@@ -151,10 +151,23 @@ struct CylinderTests {
         let pxPerUnit = Float(size / 2) / halfExtent
         let outside = size / 2 + Int(4.0 * pxPerUnit)
         #expect(f.isCovered(x: outside, y: size / 2))
-        // A bond pixel is geometry but not a pickable atom.
-        #expect(f.atom(x: outside, y: size / 2) == nil)
-        #expect(f.id(x: outside, y: size / 2)
-                == ImpostorRenderer.Frame.bondSentinel)
+        // **A BOND PIXEL IS GEOMETRY BUT NOT A PICKABLE ATOM**, which is
+        // unchanged. What changed on 2026-12-03 is what it carries: it
+        // wrote one sentinel, which `Marking` reads exactly as it reads
+        // background — so a selected residue's halo stopped at its
+        // endcaps. It now carries its own atom, flagged.
+        #expect(f.atom(x: outside, y: size / 2) == nil,
+                "a click on a stick picked an atom")
+        let id = f.id(x: outside, y: size / 2)
+        #expect(id & ImpostorRenderer.Frame.bondFlag != 0,
+                "a bond pixel is not flagged as bond geometry")
+        // This bond's endpoints were poked in directly, without
+        // `BondGeometry.write`, so its atom indices were never filled.
+        // That must read as "belongs to no atom" and NOT as atom -1,
+        // which is a subscript waiting to happen — see `Frame.marking`.
+        // `BondMarkingTests` covers the half-by-half case on real data.
+        #expect(ImpostorRenderer.Frame.marking(id) == nil,
+                "an unwritten bond reported atom \(String(describing: ImpostorRenderer.Frame.marking(id)))")
     }
 
     @Test("a real structure's bonds render")
@@ -193,10 +206,20 @@ struct CylinderTests {
     @Test("bond geometry footprint is small and zero-copy")
     func footprint() throws {
         let b = try BondGeometry(bondCount: 1000)
-        // Two float4 plus two colour bytes.
-        #expect(abs(b.bytesPerBond - 34.0) < 0.01)
+        // Two float4, two colour bytes, and two atom indices.
+        //
+        // **THE 8 BYTES ARE THE HALO.** Marc, 2026-12-03: the selection
+        // outline must run along bonds. A bond half has to say which atom
+        // it belongs to for that, and 32 bits per half is the smallest
+        // thing that can say it for a structure with more than 65k atoms.
+        // 34 → 42 bytes per bond, and `projectedBytes` below still holds
+        // two million bonds inside the same budget.
+        #expect(abs(b.bytesPerBond - 42.0) < 0.01,
+                "\(b.bytesPerBond) bytes per bond")
         #expect(b.endpoints.storageMode == .shared)
         #expect(b.colourIndex.storageMode == .shared)
+        #expect(b.atomIndex.storageMode == .shared,
+                "the atom index is copied rather than shared")
         #expect(BondGeometry.projectedBytes(bonds: 2_000_000) < 70 * 1_048_576)
     }
 

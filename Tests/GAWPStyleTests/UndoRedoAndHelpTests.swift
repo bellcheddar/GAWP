@@ -212,6 +212,14 @@ struct UndoRedoAndHelpTests {
     /// a help book GAWP does not ship: it was in the menu bar, and it did
     /// nothing. The conventional place a Mac user looks now types the thing
     /// a GAWP user would type.
+    ///
+    /// **IT OPENS THE PAGE NOW.** Marc, 2026-12-03: *"clicking this
+    /// should replace the splash screen with a single page of
+    /// documentation"*. It used to type `help` into the script, which
+    /// wrote a card of text into the figure's own record — and help is
+    /// not something the figure did. All three ways in (this menu, the
+    /// splash's link and the canvas's link) set the one `showingHelp`,
+    /// so none of them can drift from the others.
     @Test("the Help menu types the sentence")
     func theHelpMenu() throws {
         let src = try Self.app()
@@ -222,8 +230,12 @@ struct UndoRedoAndHelpTests {
             return
         }
         let body = String(src[r.upperBound...].prefix(200))
-        #expect(body.contains("statementRequested = \"help\""),
-                "the Help item does not go through the statement channel")
+        #expect(body.contains("showingHelp = true"),
+                "the Help item does not open the help page")
+        // And the page is reachable from the canvas too, which is the
+        // half a menu item cannot cover.
+        #expect(src.contains("HelpPage(theme:"),
+                "nothing in the app draws the help page")
     }
 
     /// **IT IS NOT A VERB AND MUST NOT BECOME ONE.** `help` changes nothing

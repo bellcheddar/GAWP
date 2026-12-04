@@ -186,12 +186,14 @@ public enum Marking {
               ids.count >= width * height else { return 0 }
         func marked(_ x: Int, _ y: Int) -> Bool {
             let v = ids[y * width + x]
-            // 0 is nothing and the sentinel is a bond, the same two
-            // exclusions picking makes.
-            guard v != 0, v != ImpostorRenderer.Frame.bondSentinel else {
+            // **A BOND COUNTS AS ITS ATOM HERE, and not when picking.**
+            // `Frame.marking` strips the bond flag; `Frame.pickable`
+            // refuses it. Marc, 2026-12-03: the halo must run along a
+            // bond, and a click on a stick must still select nothing.
+            guard let a = ImpostorRenderer.Frame.marking(v) else {
                 return false
             }
-            return isSelected(Int(v) - 1)
+            return isSelected(a)
         }
         var painted = 0
         for y in 0..<height {
@@ -278,8 +280,13 @@ final class MarkingGPUPass {
         int w = int(ids.get_width()), h = int(ids.get_height());
         uint2 p = uint2(clamp(x, 0, w - 1), clamp(y, 0, h - 1));
         uint v = ids.read(p).r;
+        // The bond flag marks geometry belonging to an atom: a cylinder
+        // half. It is STRIPPED here so a bond outlines with its residue,
+        // and REFUSED in picking so a stick still selects nothing. The
+        // surface sentinel is all ones, flag included, and is excluded
+        // outright because it belongs to no single atom.
         if (v == 0u || v == sentinel) { return false; }
-        uint a = v - 1u;
+        uint a = (v & 0x7FFFFFFFu) - 1u;
         return (selection[a >> 3] & (1u << (a & 7u))) != 0u;
     }
 

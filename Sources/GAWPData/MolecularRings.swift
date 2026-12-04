@@ -31,9 +31,28 @@ public enum MolecularRings {
     /// indices in connection order, so consecutive entries are bonded and
     /// the last is bonded to the first.
     public static func smallest(in c: ChemComponent) -> [[Int]] {
+        // **A METAL'S COORDINATION IS NOT A RING BOND.**
+        //
+        // Haem's iron is listed in the CCD as singly bonded to all four
+        // pyrrole nitrogens, so this found four SIX-MEMBERED rings
+        // through the iron — Fe–N–C–C–C–N — on top of the four real
+        // pyrroles. They are not rings any chemist would draw, and the
+        // depiction tried to satisfy all four at once by placing one
+        // iron inside four different hexagons. The result was eight
+        // crossing bonds, which the layout then refused outright: that
+        // refusal was the right call about a wrong graph.
+        //
+        // Removing the metal leaves what a chemist sees: four pyrroles
+        // joined by four methine bridges, with the iron coordinated in
+        // the middle. Every consumer of `smallest` wants that — a
+        // coordination ring is not aromatic, not a scaffold and not
+        // something to count.
         let heavy = Set(c.heavyAtoms)
         var adjacency = [[Int]](repeating: [], count: c.atoms.count)
         for b in c.bonds where heavy.contains(b.a) && heavy.contains(b.b) {
+            guard !Element.isCoordinatingMetal(c.atoms[b.a].elementZ),
+                  !Element.isCoordinatingMetal(c.atoms[b.b].elementZ)
+            else { continue }
             adjacency[b.a].append(b.b)
             adjacency[b.b].append(b.a)
         }
@@ -62,7 +81,104 @@ public enum MolecularRings {
             }
             walk(start)
         }
-        return reduceToSmallest(found)
+        var kept = reduceToSmallest(found)
+        kept += macrocycles(in: c, adjacency: adjacency, covering: kept)
+        return kept
+    }
+
+    /// **THE RINGS TOO BIG FOR THE SEARCH ABOVE, found a cheaper way.**
+    ///
+    /// Marc, 2026-12-03: *"do the porphyrin work"*. A porphyrin's
+    /// sixteen-membered macrocycle IS part of the smallest set of
+    /// smallest rings — haem's SSSR is four pyrroles and the macrocycle,
+    /// five rings for five independent cycles. The depth-first search
+    /// above simply cannot see it: at `largestRing` 9 it stops seven
+    /// atoms short, and raising that limit makes the search exponential
+    /// on every molecule to fix a handful.
+    ///
+    /// So the big ones are found only where something is missing. A bond
+    /// in no small ring is either a bridge — a bond whose removal
+    /// disconnects the molecule, which is most of them — or part of a
+    /// larger cycle. Asking which is one breadth-first search for a path
+    /// between the bond's ends that avoids the bond itself: no path means
+    /// a bridge and no ring, and the shortest path that exists IS the
+    /// smallest cycle through that bond.
+    ///
+    /// Linear per bond, and only for bonds the small search left over, so
+    /// an ordinary drug molecule pays a few breadth-first searches that
+    /// all fail immediately.
+    static func macrocycles(in c: ChemComponent,
+                            adjacency: [[Int]],
+                            covering rings: [[Int]]) -> [[Int]] {
+        var covered = Set<String>()
+        for ring in rings {
+            for i in 0..<ring.count {
+                covered.insert(bondKey(ring[i], ring[(i + 1) % ring.count]))
+            }
+        }
+        var out: [[Int]] = []
+        // Sorted, so two runs give the same rings in the same order: a
+        // drawing that differed between runs is a defect this file has
+        // already shipped once.
+        for b in c.bonds.sorted(by: { ($0.a, $0.b) < ($1.a, $1.b) }) {
+            guard b.a < adjacency.count, b.b < adjacency.count,
+                  adjacency[b.a].contains(b.b) else { continue }
+            let key = bondKey(b.a, b.b)
+            guard !covered.contains(key) else { continue }
+            guard let cycle = smallestCycle(through: b.a, and: b.b,
+                                            adjacency: adjacency) else {
+                continue
+            }
+            // Everything this cycle covers is covered, so a macrocycle is
+            // found once rather than once per bond in it.
+            for i in 0..<cycle.count {
+                covered.insert(bondKey(cycle[i],
+                                       cycle[(i + 1) % cycle.count]))
+            }
+            out.append(cycle)
+        }
+        return out
+    }
+
+    /// The shortest cycle through one bond, or nil when the bond is a
+    /// bridge. Breadth-first from `a` to `z` with the bond `a–z` removed.
+    static func smallestCycle(through a: Int, and z: Int,
+                              adjacency: [[Int]]) -> [Int]? {
+        var came = [Int: Int]()
+        var seen: Set<Int> = [a]
+        var queue = [a]
+        var head = 0
+        while head < queue.count {
+            let here = queue[head]; head += 1
+            // Neighbours in order, so the path found is reproducible.
+            for next in adjacency[here].sorted() {
+                // The bond itself is the one route that does not count.
+                if here == a && next == z { continue }
+                if here == z && next == a { continue }
+                guard seen.insert(next).inserted else { continue }
+                came[next] = here
+                if next == z {
+                    var path = [z]
+                    var cursor = z
+                    while let prev = came[cursor] {
+                        path.append(prev)
+                        cursor = prev
+                    }
+                    // **A CAP, so a whole-molecule cycle is not called a
+                    // ring.** Twenty-four takes every porphyrin,
+                    // corrin and cyclic peptide macrocycle a ligand
+                    // carries; beyond that the "ring" is the molecule.
+                    guard path.count <= 24 else { return nil }
+                    return path.reversed()
+                }
+                queue.append(next)
+            }
+        }
+        return nil
+    }
+
+    static func bondKey(_ a: Int, _ b: Int) -> String {
+        a < b ? "\(a)-\(b)" : "\(b)-\(a)"
     }
 
     /// **THE SMALLEST SET OF SMALLEST RINGS.** Cycles in size order, each

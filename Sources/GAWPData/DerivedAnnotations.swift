@@ -208,7 +208,10 @@ public enum DerivedAnnotations {
     /// nothing within that is still reported — an uncoordinated ion in a
     /// model is a fact about the model.
     public static func metalSites(in s: Structure) -> [DerivedAnnotation] {
-        let metals: Set<UInt8> = [11, 12, 19, 20, 25, 26, 27, 28, 29, 30]
+        // **THE SHARED SET.** This read `[11…30]`, which stops at zinc,
+        // so a molybdenum or mercury site was invisible here and
+        // reported by `Interactions`. See `Element.coordinatingMetals`.
+        let metals = Element.coordinatingMetals
         let donors: Set<UInt8> = [7, 8, 16]
         var out: [DerivedAnnotation] = []
         for (r, res) in s.residues.enumerated() {
@@ -239,7 +242,10 @@ public enum DerivedAnnotations {
     /// and ions have their own annotation above.
     public static func ligandContacts(in s: Structure) -> [DerivedAnnotation] {
         let skip: Set<String> = ["HOH", "DOD", "WAT"]
-        let metals: Set<UInt8> = [11, 12, 19, 20, 25, 26, 27, 28, 29, 30]
+        // **THE SHARED SET.** This read `[11…30]`, which stops at zinc,
+        // so a molybdenum or mercury site was invisible here and
+        // reported by `Interactions`. See `Element.coordinatingMetals`.
+        let metals = Element.coordinatingMetals
         var out: [DerivedAnnotation] = []
         for res in s.residues {
             guard !skip.contains(res.compID), !res.atoms.isEmpty,

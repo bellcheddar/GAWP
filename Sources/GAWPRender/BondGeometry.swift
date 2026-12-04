@@ -30,11 +30,34 @@ public final class BondGeometry {
     /// Two palette indices per bond, one per half.
     public let colourIndex: MTLBuffer
 
+    /// **THE ATOM EACH HALF BELONGS TO, so a bond can be outlined.**
+    ///
+    /// Marc, 2026-12-03: *"halos on selected residues should be a
+    /// continuous outline, including bonds; in some orientations the halo
+    /// is not displaying on bonds and only shows on endcaps and
+    /// corners"*.
+    ///
+    /// The endcaps are the atom spheres. The bond fragment wrote one
+    /// sentinel — `0xFFFFFFFF`, "not a pickable atom" — for every pixel
+    /// of every cylinder, so `MarkingPass` read every bond as background
+    /// and no bond pixel was ever marked. The halo was never broken on
+    /// bonds; it was never drawn on them.
+    ///
+    /// One index per HALF, matching `colourIndex`, because a bond between
+    /// a selected residue and an unselected one genuinely belongs to both
+    /// and the selection boundary falls down its middle. The same `which`
+    /// the fragment already computes for colour picks this.
+    ///
+    /// These are 1-BASED, as the ID texture is: `markedAt` reads 0 as
+    /// "nothing drawn here" and subtracts one before indexing.
+    public let atomIndex: MTLBuffer
+
     private let endpointStore: PageAlignedStorage
     private let colourStore: PageAlignedStorage
+    private let atomStore: PageAlignedStorage
 
     public var residentBytes: Int {
-        endpointStore.byteCount + colourStore.byteCount
+        endpointStore.byteCount + colourStore.byteCount + atomStore.byteCount
     }
     public var bytesPerBond: Double {
         bondCount > 0 ? Double(residentBytes) / Double(bondCount) : 0
@@ -48,6 +71,7 @@ public final class BondGeometry {
         self.bondCount = bondCount
         endpointStore = try PageAlignedStorage(byteCount: max(bondCount * 32, 1))
         colourStore = try PageAlignedStorage(byteCount: max(bondCount * 2, 1))
+        atomStore = try PageAlignedStorage(byteCount: max(bondCount * 8, 1))
 
         func wrap(_ s: PageAlignedStorage) throws -> MTLBuffer {
             guard let b = device.makeBuffer(bytesNoCopy: s.pointer,
@@ -60,6 +84,7 @@ public final class BondGeometry {
         }
         endpoints = try wrap(endpointStore)
         colourIndex = try wrap(colourStore)
+        atomIndex = try wrap(atomStore)
     }
 
     /// Fills from an inferred bond table.
@@ -76,6 +101,7 @@ public final class BondGeometry {
         let n = min(bondCount, bonds.bonds.count)
         let e = endpointStore.bind(as: Float.self, count: bondCount * 8)
         let c = colourStore.bind(as: UInt8.self, count: bondCount * 2)
+        let ai = atomStore.bind(as: UInt32.self, count: bondCount * 2)
         let a = structure.atoms
         let identity = transform.isIdentity
 
@@ -94,6 +120,9 @@ public final class BondGeometry {
             e[i * 8 + 6] = pb.z; e[i * 8 + 7] = 0
             c[i * 2] = colourIndices?[ia] ?? 0
             c[i * 2 + 1] = colourIndices?[ib] ?? 0
+            // 1-based: the ID texture reads 0 as "nothing drawn here".
+            ai[i * 2] = UInt32(ia) + 1
+            ai[i * 2 + 1] = UInt32(ib) + 1
         }
     }
 
@@ -218,6 +247,7 @@ public enum CylinderShaders {
     fragment FragmentOut cylinder_fragment(
         CylinderOut in                  [[stage_in]],
         const device uchar *colourIdx   [[buffer(1)]],
+        const device uint  *bondAtom    [[buffer(2)]],
         constant CameraUniforms &cam    [[buffer(3)]],
         texture1d<float> palette        [[texture(0)]])
     {
@@ -293,11 +323,25 @@ public enum CylinderShaders {
             lit = floor(lit * 4.0 + 0.5) / 4.0;
         }
         out.colour = float4(lit, 1.0);
-        // NOT 0 — zero is the "nothing drawn here" sentinel the ID buffer is
-        // cleared to, so writing it made every bond pixel read as background.
-        // Bonds are not pickable atoms, but they are geometry, so they get
-        // their own sentinel and picking excludes it explicitly.
-        out.atomID = 0xFFFFFFFFu;
+        // **THE ATOM THIS HALF BELONGS TO**, so the selection outline runs
+        // along a bond instead of stopping at its ends.
+        //
+        // This wrote `0xFFFFFFFF` for every bond pixel — one sentinel
+        // meaning "not a pickable atom" — and `MarkingPass.markedAt`
+        // treats that exactly as it treats background. So no bond pixel
+        // was ever marked, and a selected residue was outlined only
+        // where its atom spheres poked out: the endcaps and corners Marc
+        // reported, in every orientation rather than some.
+        //
+        // `which` is the half the fragment already chose its colour by,
+        // so the outline and the colour divide a bond in the same place.
+        // A bond between a selected residue and an unselected one is
+        // marked for half its length, which is where the boundary is.
+        //
+        // **PICKING STILL EXCLUDES BONDS**, by bond ids being 1-based
+        // atom indices that `pick` filters on its own atom test rather
+        // than by a sentinel — see `ImpostorRenderer.pick`.
+        out.atomID = bondAtom[in.bondID * 2u + which] | 0x80000000u;
         return out;
     }
     """#

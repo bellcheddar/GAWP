@@ -556,3 +556,102 @@ struct RibbonProfileBlendTests {
                 "the end of the loop is \(tail.0) Å wide, not the \(loop.halfWidth) its kind asks for")
     }
 }
+
+/// **A BOND'S PIXELS BELONG TO AN ATOM FOR THE OUTLINE, AND TO NOBODY FOR
+/// PICKING.**
+///
+/// Marc, 2026-12-03: *"halos on selected residues should be a continuous
+/// outline, including bonds; in some orientations the halo is not
+/// displaying on bonds and only shows on endcaps and corners"*.
+///
+/// The endcaps were the atom spheres. Every cylinder pixel carried one
+/// sentinel meaning "not a pickable atom", and `Marking` reads that
+/// exactly as it reads background — so no bond pixel was ever outlined,
+/// in any orientation.
+///
+/// A bond half now carries its atom's 1-based index with `bondFlag` set.
+/// Marking strips the flag; picking refuses it. Both halves of that are
+/// asserted here, because fixing the first by breaking the second would
+/// have made a click on a stick select an atom, which GAWP deliberately
+/// does not do and which Marc did not ask for.
+@Suite("a bond's pixels, for the outline and for picking")
+struct BondMarkingTests {
+
+    static func flagged(_ atom: Int) -> UInt32 {
+        UInt32(atom + 1) | ImpostorRenderer.Frame.bondFlag
+    }
+
+    @Test("a bond half is marked as the atom it belongs to")
+    func bondsAreMarked() {
+        var ids = [UInt32](repeating: 0, count: 81)
+        // A 3×3 block of bond pixels belonging to atom 4, in a 9×9 field.
+        for y in 3...5 {
+            for x in 3...5 { ids[y * 9 + x] = Self.flagged(4) }
+        }
+        var colour = [UInt8](repeating: 10, count: 81 * 4)
+        let painted = Marking.apply(to: &colour, ids: ids,
+                                    width: 9, height: 9) { $0 == 4 }
+        #expect(painted > 0,
+                "a selected residue's bond drew no outline at all")
+    }
+
+    /// The flag is what distinguishes it — the same block, unflagged,
+    /// must behave identically, or marking is reading the wrong bits.
+    @Test("the flag does not change which atom a pixel reports")
+    func sameAtomEitherWay() {
+        func paint(_ make: (Int) -> UInt32) -> Int {
+            var ids = [UInt32](repeating: 0, count: 81)
+            for y in 3...5 {
+                for x in 3...5 { ids[y * 9 + x] = make(4) }
+            }
+            var colour = [UInt8](repeating: 10, count: 81 * 4)
+            return Marking.apply(to: &colour, ids: ids,
+                                 width: 9, height: 9) { $0 == 4 }
+        }
+        let asBond = paint(Self.flagged)
+        let asAtom = paint { UInt32($0 + 1) }
+        #expect(asBond == asAtom,
+                "a bond outlined \(asBond) pixels and the same atom \(asAtom)")
+    }
+
+    /// **AND A SELECTION IT IS NOT IN STILL LEAVES IT ALONE.**
+    @Test("an unselected atom's bond is not outlined")
+    func unselectedBond() {
+        var ids = [UInt32](repeating: 0, count: 81)
+        for y in 3...5 {
+            for x in 3...5 { ids[y * 9 + x] = Self.flagged(4) }
+        }
+        var colour = [UInt8](repeating: 10, count: 81 * 4)
+        let painted = Marking.apply(to: &colour, ids: ids,
+                                    width: 9, height: 9) { $0 == 7 }
+        #expect(painted == 0, "a bond of an unselected atom was outlined")
+    }
+
+    /// **PICKING STILL REFUSES IT.** A click on a stick selects nothing,
+    /// as it did when bonds wrote a bare sentinel.
+    @Test("a bond is not pickable, and an atom still is")
+    func pickingRefusesBonds() {
+        #expect(ImpostorRenderer.Frame.pickable(Self.flagged(4)) == nil,
+                "a click on a stick picked an atom")
+        #expect(ImpostorRenderer.Frame.pickable(5) == 4,
+                "an atom stopped being pickable")
+        #expect(ImpostorRenderer.Frame.pickable(0) == nil,
+                "background was picked")
+        #expect(ImpostorRenderer.Frame.pickable(
+            ImpostorRenderer.Frame.bondSentinel) == nil,
+                "a surface was picked")
+    }
+
+    /// A surface belongs to no single atom, so it is neither picked nor
+    /// outlined — `bondSentinel` carries the flag bit too, and must not
+    /// be mistaken for a bond of atom 0x7FFFFFFE.
+    @Test("a surface is neither picked nor outlined")
+    func surfacesUnchanged() {
+        #expect(ImpostorRenderer.Frame.marking(
+            ImpostorRenderer.Frame.bondSentinel) == nil,
+                "a surface was outlined as an atom")
+        #expect(ImpostorRenderer.Frame.marking(Self.flagged(4)) == 4)
+        #expect(ImpostorRenderer.Frame.marking(5) == 4)
+        #expect(ImpostorRenderer.Frame.marking(0) == nil)
+    }
+}

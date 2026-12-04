@@ -17344,3 +17344,39 @@ After two seconds they have stopped, and the rest goes at full width.
 
 `--dragtest` now measures this on every run and fails over 2.5 s, so the
 behaviour cannot return unnoticed.
+
+## 2026-12-03 — the chrome was shifted out of, never framed around
+
+`ChromeInsets` measures the docked margin and the floating bottom strip and
+hands both to `Camera.viewportShift`, which moves the picture's centre line
+out from under them. It does not make the picture smaller. So a figure was
+framed against the whole drawable, correctly centred in it, and then about a
+fifth of it was covered by the sequence ruler.
+
+Measured on 6CM4 stood upright: half-height 43.0 Å inside a 45.6 Å
+half-view, centre offset 1.9e-06 Å. By every number the camera had, it fitted
+— and the top two helices were off the top of the window. **A framing check
+that reads the camera cannot see this**, which is why it survived: the camera
+was right and the window was not.
+
+`Engine.fitVisible` frames against the uncovered rectangle and both callers
+go through it, so the load and the re-orient cannot frame differently.
+
+## 2026-12-03 — `gawp-cli` has no camera verbs at all
+
+`turn`, `pan` and `zoom` are implemented in `GAWPApp` and nowhere else. In
+`gawp-cli` they fall through to the selection engine, which reports
+
+    error: 'the view' is not an atom selection: it is the camera.
+    `turn the view 90 degrees about y` ... move and name it
+
+**The message recommends a sentence the same binary refuses.** It is correct
+in the app and wrong in the CLI, and it is printed by the CLI.
+
+What this costs: a saved script containing a camera move cannot be
+re-rendered headlessly. The figure a reader exports and the figure the script
+reproduces are not the same figure, and §1 says the script IS the state.
+
+Not fixed here — it is a feature's worth of work, not a line — and it is the
+reason fix 1 puts the load orientation in the framing rather than in a
+statement: a script-borne orientation would not survive a headless render.

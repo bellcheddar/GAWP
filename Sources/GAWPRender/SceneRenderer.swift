@@ -627,11 +627,19 @@ public enum SceneRenderer {
             // and hydrophobicity is not one — it is banded by a published
             // scale rather than ramped. So it coloured a figure and carried
             // no key, which is exactly what §4 rule ② exists to stop.
-            if property == "hydrophobicity" {
-                pendingLegend = ColourScheme.hydrophobicityLegend()
-            }
+            // **A SCHEME WITH ITS OWN CATEGORIES NEEDS NO RAMP TO NEED
+            // A KEY.**
+            //
+            // This block used to sit INSIDE `if let ramp`, so a property
+            // `Ramps` does not name coloured a figure and carried no
+            // legend at all. Hydrophobicity was lifted out when that was
+            // found; `chemistry` and `motif` then arrived and fell into
+            // the same hole, because the hole was never filled in. It is
+            // filled in now: the key is chosen for every property, and
+            // the ramp supplies one only for the ramped ones.
+            var shown: Ramp?
             if let ramp = Ramps.default(for: property) {
-                var shown = ramp
+                shown = ramp
                 // THE RANGE THE FIGURE ACTUALLY USED, frozen or auto-scaled.
                 // The first version used the ramp's declared domain, so an
                 // auto-scaled B-factor figure carried a legend reading
@@ -642,6 +650,8 @@ public enum SceneRenderer {
                     shown = ramp.withDomain(min: r.lowerBound,
                                             max: r.upperBound)
                 }
+            }
+            do {
                 // A CHAIN legend must come from the chains that exist, not
                 // from the ramp's twelve fixed stops. Everything else —
                 // B-factor, pLDDT, charge — is a real ramp whose own legend
@@ -655,10 +665,21 @@ public enum SceneRenderer {
                     pendingLegend = ColourScheme.chainLegend(structure)
                 case "secondary structure":
                     pendingLegend = ColourScheme.secondaryStructureLegend()
+                case "motif":
+                    // Marc asked for the legend back "as we had in
+                    // previous builds for the chain colouring legend,
+                    // showing the colour for each motif".
+                    pendingLegend = ColourScheme.motifLegend(structure)
+                case "chemistry":
+                    // Arrived with the ruler's buttons and carried no key.
+                    pendingLegend = ColourScheme.chemistryLegend()
+                case "hydrophobicity":
+                    pendingLegend = ColourScheme.hydrophobicityLegend()
                 case "rainbow", "spectrum":
                     pendingLegend = ColourScheme.rainbowLegend()
                 default:
-                    pendingLegend = shown.legend()
+                    // Only a ramped property has a ramp to describe it.
+                    pendingLegend = shown?.legend()
                 }
                 // The atoms this legend speaks for, so a later `hide` can be
                 // checked against it.

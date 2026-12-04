@@ -343,6 +343,27 @@ public struct Structure: Sendable {
     /// and a panel showing one that was never read are different facts.
     public var header: PDBHeader?
 
+    /// **THE MOTIF EACH RESIDUE BELONGS TO, where a database knows.**
+    ///
+    /// Marc, 2026-12-03: *"a kinase should be loaded and coloured using
+    /// KLIFS motifs by default, each motif in a different colour … do the
+    /// same for GPCRs using GPCRdb for TM helices"*.
+    ///
+    /// Keyed by RESIDUE INDEX, so the renderer needs no second lookup and
+    /// cannot disagree with the panel about which residue is in the
+    /// glycine-rich loop. KLIFS answers in author numbering and GPCRdb in
+    /// its own; both are mapped once, here, when the fetch lands — the
+    /// mapping-twice mistake this project has made before.
+    ///
+    /// Nil where nothing was asked or nothing answered, which is most
+    /// structures: it is not a kinase and not a GPCR, and a motif colour
+    /// for it would be invented.
+    public var motifs: [Int: String]?
+
+    /// Which database said so, for the legend's title and so a reader
+    /// knows whose definition of "αC" they are looking at.
+    public var motifSource: String?
+
     /// The `_struct_site` records the entry carries, if any.
     ///
     /// A `var` with an empty default for the same reason `method` and `cell`
@@ -381,6 +402,28 @@ public struct Structure: Sendable {
 /// anything else reads as 0 and renders with the unknown-element radius rather
 /// than failing the load.
 public enum Element {
+
+    /// **THE METALS A STRUCTURE COORDINATES, written once.**
+    ///
+    /// This set existed three times — twice in `DerivedAnnotations` and
+    /// once in `Interactions` — and the copies had already drifted: the
+    /// annotation copies stop at zinc and so cannot see a molybdenum,
+    /// silver, cadmium, caesium, barium or mercury site that the
+    /// interaction profile reports. A rule written three times is a rule
+    /// that gets repaired once.
+    ///
+    /// Used for ring perception too: a metal–nitrogen coordination bond
+    /// is not a ring bond, and treating it as one gave haem four
+    /// six-membered "rings" through its iron.
+    public static let coordinatingMetals: Set<UInt8> = [
+        11, 12, 19, 20, 25, 26, 27, 28, 29, 30, 42, 47, 48, 55, 56, 80,
+    ]
+
+    /// Whether this element coordinates rather than bonds in a ring.
+    public static func isCoordinatingMetal(_ z: UInt8) -> Bool {
+        coordinatingMetals.contains(z)
+    }
+
     static let z: [String: UInt8] = [
         "H":1,"HE":2,"LI":3,"BE":4,"B":5,"C":6,"N":7,"O":8,"F":9,"NE":10,
         "NA":11,"MG":12,"AL":13,"SI":14,"P":15,"S":16,"CL":17,"AR":18,"K":19,
