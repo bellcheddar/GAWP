@@ -1,0 +1,4 @@
+load P69905
+show the protein as cartoon
+colour the protein by plddt
+look at the protein

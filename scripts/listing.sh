@@ -139,6 +139,51 @@ if refused:
           f"first update and not before")
 PY
 
+# ── App Review notes, from the repo ────────────────────────────────────────
+#
+# **THESE LIVED ONLY AT APPLE**, which is why on 2026-12-04 they told a
+# reviewer "Eleven structures are bundled" while the app shipped fourteen
+# and the README said fourteen. Nothing could diff a number that existed in
+# one place. They are a file now, like the description, and
+# `ListingClaimsTests` checks the count against `fixtures/cif`.
+if [ -f resources/appstore/review-notes.txt ]; then
+  GAWP_APP_ID="$APP_ID" python3 - <<'REVIEWPY'
+import os, pathlib, sys
+sys.path.insert(0, "scripts")
+import asc
+APP = os.environ["GAWP_APP_ID"]
+notes = pathlib.Path("resources/appstore/review-notes.txt").read_text().rstrip("\n")
+if not notes:
+    sys.exit(0)
+t = asc.token()
+versions = asc.call("GET", f"/apps/{APP}/appStoreVersions", auth=t)["data"]
+if not versions:
+    print("review    no app store version"); sys.exit(0)
+v = versions[0]
+state = v["attributes"].get("appStoreState")
+EDITABLE = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED",
+            "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"}
+if state not in EDITABLE:
+    print(f"review    NOT updated — version is {state}"); sys.exit(0)
+d = asc.call("GET", f"/appStoreVersions/{v['id']}/appStoreReviewDetail",
+             auth=t).get("data")
+if d is None:
+    print("review    no review detail; set the contact in the web UI first")
+    sys.exit(0)
+if (d["attributes"].get("notes") or "").rstrip("\n") == notes:
+    print("review    notes already current"); sys.exit(0)
+asc.call("PATCH", f"/appStoreReviewDetails/{d['id']}",
+         {"data": {"type": "appStoreReviewDetails", "id": d["id"],
+                   "attributes": {"notes": notes}}}, auth=t)
+back = asc.call("GET", f"/appStoreVersions/{v['id']}/appStoreReviewDetail",
+                auth=t)["data"]["attributes"].get("notes") or ""
+if back.rstrip("\n") != notes:
+    print("review    notes did not store what was sent"); sys.exit(1)
+print(f"review    notes updated ({len(notes)} chars) on "
+      f"{v['attributes']['versionString']}")
+REVIEWPY
+fi
+
 # ── TestFlight "What to Test", attached to THIS build ───────────────────────
 #
 # A per-build note, which is the part that is genuinely automatable: the

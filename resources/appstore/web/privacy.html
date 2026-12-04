@@ -41,97 +41,64 @@
 <a href="https://marcdeller.com"><span class="md-logo-dot"></span>Marc C. Deller, D.Phil.</a>
 <h1>GAWP — Privacy Policy</h1></div></header>
 <main>
-<p class="lede">Last updated: 23 November 2026. Applies to GAWP for macOS, version 1.2.</p>
+<p class="lede">Last updated: 4 December 2026. Applies to GAWP for macOS, version 1.61.</p>
 
 <h2>The short version</h2>
 
-<p>GAWP collects nothing about you. There is no account, no analytics, no</p>
-<p>crash reporting, no advertising identifier and no telemetry of any kind.</p>
-<p>Your structures, scripts and figures stay on your Mac unless you ask for a</p>
-<p>file to be fetched, and you can turn networking off entirely.</p>
+<p>GAWP collects nothing about you. There is no account, no analytics, no crash reporting, no advertising identifier and no telemetry of any kind. Your structures, scripts and figures stay on your Mac unless you ask for a file to be fetched, and you can turn networking off entirely.</p>
 
 <h2>What GAWP sends, and when</h2>
 
-<p>GAWP talks to public structural-biology databases, and only to fetch data you</p>
-<p>have asked for by name. Every request is a <strong>read</strong> — an HTTP <code>GET</code> — to one</p>
-<p>of these hosts:</p>
-
+<p>GAWP talks to public structural-biology databases, and only to fetch data you have asked for by name. Every request is a <strong>read</strong> — an HTTP <code>GET</code> — to one of these hosts:</p>
 <table>
 <tr><th>Host</th><th>What it is</th><th>What is sent</th></tr>
 <tr><td><code>files.rcsb.org</code></td><td>RCSB PDB coordinate files and the Chemical Component Dictionary</td><td>an accession, e.g. <code>1UBQ</code></td></tr>
 <tr><td><code>models.rcsb.org</code></td><td>RCSB Model Server (BinaryCIF)</td><td>an accession</td></tr>
 <tr><td><code>search.rcsb.org</code></td><td>RCSB search, for <code>load</code> completions</td><td>the characters typed so far</td></tr>
-<tr><td><code>www.ebi.ac.uk</code></td><td>PDBe SIFTS residue mappings</td><td>an accession</td></tr>
+<tr><td><code>www.ebi.ac.uk</code></td><td>PDBe SIFTS residue mappings, and Pfam domains through InterPro</td><td>an accession</td></tr>
 <tr><td><code>rest.uniprot.org</code></td><td>UniProt entries</td><td>an accession</td></tr>
+<tr><td><code>klifs.net</code></td><td>KLIFS kinase pocket numbering and conformation</td><td>an accession</td></tr>
+<tr><td><code>gpcrdb.org</code></td><td>GPCRdb generic numbering and transmembrane segments</td><td>a protein name, e.g. <code>adrb2_human</code></td></tr>
 <tr><td><code>alphafold.ebi.ac.uk</code></td><td>AlphaFold DB predicted models</td><td>a UniProt accession</td></tr>
 <tr><td><code>ftp.ebi.ac.uk</code></td><td>EMDB electron density maps</td><td>an accession</td></tr>
 </table>
-
-<p><strong>What is sent is the identifier, not your data.</strong> Requesting <code>1UBQ</code> tells</p>
-<p>RCSB that someone asked for ubiquitin. It does not send your coordinates,</p>
-<p>your sequences, your scripts, your figures or anything about your Mac. GAWP</p>
-<p>sends the same fixed client name on every request, <code>GAWP/1.0</code>, which names the program and not you: never your name, your email address, your machine or its operating system. GAWP makes no <code>POST</code> requests at</p>
-<p>all: there is no code path that uploads anything.</p>
-
-<p>These services have their own privacy policies and will see your IP address,</p>
-<p>as any web request does. GAWP has no control over and no visibility into what</p>
-<p>they log.</p>
+<p><strong>What is sent is the identifier, not your data.</strong> Requesting <code>1UBQ</code> tells RCSB that someone asked for ubiquitin. It does not send your coordinates, your sequences, your scripts, your figures or anything about your Mac. GAWP sends the same fixed client name on every request, <code>GAWP/1.0</code>, which names the program and not you: never your name, your email address, your machine or its operating system. GAWP makes no <code>POST</code> requests at all — there is no code path that uploads anything.</p>
+<p>These services have their own privacy policies and will see your IP address, as any web request does. GAWP has no control over and no visibility into what they log.</p>
 
 <h2>Your own files never leave</h2>
 
-<p>Structures you open from disk are read locally and stay local. Figures you</p>
-<p>export are written where you choose. Scripts stay in your documents. Nothing</p>
-<p>you create is transmitted anywhere, and there is no &quot;cloud sync&quot;, no backup</p>
-<p>service and no sharing feature that could move it.</p>
+<p>Structures you open from disk are read locally and stay local. Figures you export are written where you choose. Scripts stay in your documents. Nothing you create is transmitted anywhere, and there is no &quot;cloud sync&quot;, no backup service and no sharing feature that could move it.</p>
 
 <h2>Consent, and how it is enforced</h2>
 
-<p>GAWP classifies every possible outbound request by what it would carry. By</p>
-<p>default it will make requests that carry only **an accession or a search</p>
-<p>prefix**, and nothing more. Anything that would carry coordinates or a</p>
-<p>sequence requires your explicit, per-request consent naming the destination —</p>
-<p>it is never a setting you switch on once and forget.</p>
-
-<p><strong>Air-Gap Mode</strong> blocks all network access. With it on, GAWP works entirely</p>
-<p>from what is already on your Mac: bundled structures, your own files and</p>
-<p>anything previously cached. No request is made, and the attempt is still</p>
-<p>recorded so you can audit it.</p>
+<p>GAWP classifies every possible outbound request by what it would carry. By default it will make requests that carry only <strong>an accession or a search prefix</strong>, and nothing more. Anything that would carry coordinates or a sequence requires your explicit, per-request consent naming the destination — it is never a setting you switch on once and forget.</p>
+<p><strong>Air-Gap Mode</strong> blocks all network access. With it on, GAWP works entirely from what is already on your Mac: bundled structures, your own files and anything previously cached. No request is made, and the attempt is still recorded so you can audit it.</p>
 
 <h2>The egress ledger</h2>
 
-<p>Every request GAWP considers — made, refused, or blocked by Air-Gap Mode — is</p>
-<p>written to a ledger on your Mac, recording the time, the host, the path, what</p>
-<p>class of data it would have carried, how many bytes, and the decision taken.</p>
-<p>The ledger exists so you can prove to yourself, or to a collaborator or an</p>
-<p>IRB, what did and did not leave the machine. **It is stored locally and is</p>
-<p>never transmitted.**</p>
+<p>Every request GAWP considers — made, refused, or blocked by Air-Gap Mode — is written to a ledger on your Mac, recording the time, the host, the path, what class of data it would have carried, how many bytes, and the decision taken. The ledger exists so you can prove to yourself, or to a collaborator or an IRB, what did and did not leave the machine. <strong>It is stored locally and is never transmitted.</strong></p>
 
 <h2>What is stored on your Mac</h2>
 
 <p>Inside GAWP&#x27;s sandbox container:</p>
-
-<ul><li><strong>A content cache</strong> of files fetched from the databases above, so the same</li>
-</ul><p>  structure is not downloaded twice and so GAWP works offline.</p>
-<ul><li><strong>Preferences</strong>, such as your theme and whether Air-Gap Mode is on.</li>
+<ul>
+<li><strong>A content cache</strong> of files fetched from the databases above, so the same structure is not downloaded twice and so GAWP works offline.</li>
+<li><strong>Preferences</strong>, such as your theme and whether Air-Gap Mode is on.</li>
 <li><strong>The egress ledger</strong> described above.</li>
 </ul>
-<p>Deleting the app removes its container and everything in it. Nothing is kept</p>
-<p>anywhere else.</p>
+<p>Deleting the app removes its container and everything in it. Nothing is kept anywhere else.</p>
 
 <h2>Children</h2>
 
-<p>GAWP is a scientific tool and is not directed at children. It collects no</p>
-<p>personal information from anyone, of any age.</p>
+<p>GAWP is a scientific tool and is not directed at children. It collects no personal information from anyone, of any age.</p>
 
 <h2>Changes</h2>
 
-<p>Material changes to this policy will be published here and noted in the app&#x27;s</p>
-<p>release notes.</p>
+<p>Material changes to this policy will be published here and noted in the app&#x27;s release notes.</p>
 
 <h2>Contact</h2>
 
-<p>Questions about this policy, or about what GAWP does with data, can be sent</p>
-<p>to the support address listed on the app&#x27;s App Store page.</p>
+<p>Questions about this policy, or about what GAWP does with data, can be sent to the support address listed on the app&#x27;s App Store page.</p>
 
 <footer>GAWP is a macOS application by Marc C. Deller.
 <a href="https://mdeller.com/gawp/support.html">Support</a> ·

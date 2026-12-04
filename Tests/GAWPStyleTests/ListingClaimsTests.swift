@@ -95,4 +95,89 @@ struct ListingClaimsTests {
                     "\(file) is \(text.count) characters, over \(limit)")
         }
     }
+
+    // MARK: - numbers and hosts, the two kinds of claim that drifted
+
+    /// **"Fourteen structures ship inside it."**
+    ///
+    /// On 2026-12-04 three documents each named a different number for one
+    /// fact: the description said twelve, the README fourteen, and the App
+    /// Review notes at Apple eleven. The app ships what is in
+    /// `fixtures/cif`, and `GAWPApp.bundledSamples` counts the `.cif` files
+    /// there, so that directory is the answer and everything else is a copy
+    /// of it.
+    ///
+    /// Spelled out rather than numeric because that is how the prose reads;
+    /// a reader of the store page never sees "14".
+    static let spelled = [11: "Eleven", 12: "Twelve", 13: "Thirteen",
+                          14: "Fourteen", 15: "Fifteen", 16: "Sixteen",
+                          17: "Seventeen", 18: "Eighteen"]
+
+    static var bundledCount: Int {
+        let dir = root.appendingPathComponent("fixtures/cif")
+        let files = (try? FileManager.default.contentsOfDirectory(
+            at: dir, includingPropertiesForKeys: nil)) ?? []
+        // `.cif` ONLY, matching `GAWPApp.bundledSamples`: `1ubq.bcif` is the
+        // same entry in a second format and the app does not list it twice.
+        return files.filter { $0.pathExtension == "cif" }.count
+    }
+
+    @Test("the structure count the store and the reviewer are told is the count that ships")
+    func bundledStructureCount() throws {
+        let n = Self.bundledCount
+        #expect(n > 0, "no .cif files in fixtures/cif")
+        let word = Self.spelled[n] ?? "\(n)"
+        for file in ["description.txt", "review-notes.txt"] {
+            let text = (try? Self.read("resources/appstore/\(file)")) ?? ""
+            guard text.contains("structures") else { continue }
+            // The sentence names a count; find whichever number word it used
+            // and require it to be the right one. Searching for the RIGHT
+            // word alone would pass a file that never mentions the count.
+            let used = Self.spelled.values.first { text.contains("\($0) structures") }
+            #expect(used != nil,
+                    "\(file) talks about structures but names no count")
+            #expect(used == word,
+                    "\(file) says '\(used ?? "nothing") structures'; fixtures/cif holds \(n), which is '\(word)'")
+        }
+    }
+
+    /// **The privacy policy says it lists every host, so it must.**
+    ///
+    /// `klifs.net` and `gpcrdb.org` were added to `Connector.swift` in build
+    /// 60 and reached the markdown policy but not the HTML served at
+    /// mdeller.com, which is the copy Apple and every user actually read.
+    /// It claimed, in the same sentence, to list every host. The HTML is
+    /// generated from the markdown now (`scripts/make-web.py`), and this
+    /// checks the markdown against the code, so the chain holds end to end.
+    @Test("the privacy policy lists every host the app can contact")
+    func privacyPolicyListsEveryHost() throws {
+        let connector = try Self.read("Sources/GAWPData/Connector.swift")
+        let app = try Self.read("Sources/GAWPApp/GAWPApp.swift")
+        let policy = try Self.read("resources/appstore/privacy-policy.md")
+
+        // Every `host: "..."` in the connector registry, plus the search
+        // host, which lives in the app because completions are a UI concern.
+        var hosts = Set<String>()
+        for source in [connector, app] {
+            var rest = Substring(source)
+            while let r = rest.range(of: "host: \"") {
+                let after = rest[r.upperBound...]
+                guard let end = after.firstIndex(of: "\"") else { break }
+                // THE EMPTY HOST IS THE LOCAL FILESYSTEM CONNECTOR, which
+                // reaches no network at all and so belongs in no list of
+                // hosts. Skipped by being empty rather than by name: any
+                // future connector that contacts nothing is the same case.
+                let host = String(after[..<end])
+                if !host.isEmpty { hosts.insert(host) }
+                rest = after[end...]
+            }
+        }
+        hosts.insert("search.rcsb.org")
+
+        #expect(hosts.count >= 8,
+                "found only \(hosts.count) hosts; the parser has stopped finding them")
+        let missing = hosts.filter { !policy.contains($0) }.sorted()
+        #expect(missing.isEmpty,
+                "the privacy policy does not list: \(missing.joined(separator: ", "))")
+    }
 }

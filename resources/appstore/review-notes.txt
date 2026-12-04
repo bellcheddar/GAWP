@@ -1,0 +1,10 @@
+GAWP is a protein structure viewer in which every figure is a script you can re-run. There is no account, no sign-in and no in-app purchase.
+
+IT CAN BE REVIEWED WITH NO NETWORK ACCESS. Fourteen structures are bundled. Press Cmd-K to focus the command bar, then type:
+    load 1ubq
+    show the protein as cartoon
+    colour the protein by rainbow
+
+The "help" link on the opening screen and on the structure canvas opens a single page listing every sentence the app understands, with an example of each.
+
+Network use, when enabled, is read-only HTTP GET requests to public structural-biology databases (RCSB PDB, PDBe, UniProt, AlphaFold DB, EMDB, KLIFS and GPCRdb) to fetch data the user asks for by accession. Only the accession is sent. Air-Gap Mode disables all network access. There is no analytics, crash reporting or telemetry of any kind; the privacy policy at https://mdeller.com/gawp/privacy.html lists every host the app can contact and what is sent to each.

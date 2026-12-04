@@ -442,6 +442,21 @@ echo "versions  override reaches the plist, $refused malformed values refused"
 # rather than trusting that it is written. The dry run also proves the
 # entitlements STICK to the signed bundle, read back from the artefact, because
 # a bundle signed with the Developer ID entitlements looks fine until upload.
+# ── the served privacy policy is generated, not written twice ──────────────
+#
+# `klifs.net` and `gpcrdb.org` reached the markdown policy in build 60 and
+# never reached the HTML served at mdeller.com, which is the copy Apple and
+# every user read, and which says in its own first sentence that it lists
+# every host. Two copies of one rule; one of them got repaired.
+echo "── privacy page ──"
+if ! python3 ./scripts/make-web.py --check >/dev/null 2>&1; then
+  echo "web       resources/appstore/web/privacy.html does not match" >&2
+  echo "          resources/appstore/privacy-policy.md. It is GENERATED:" >&2
+  echo "          run ./scripts/make-web.py and commit the result." >&2
+  exit 1
+fi
+echo "web       privacy.html is generated from privacy-policy.md and current"
+
 echo "── appstore ──"
 # `set -o pipefail` IS ON, SO AN ASSIGNMENT FROM A PIPELINE CAN END THE RUN
 # WITH NOTHING PRINTED. This line used to be

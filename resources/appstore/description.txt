@@ -48,7 +48,7 @@ Sequence, secondary structure assigned from the coordinates, which residues were
 
 PRIVATE BY DEFAULT, AND IT SHOWS ITS WORKING
 
-GAWP opens and works fully with the network off. Twelve structures ship inside it, and anything you have fetched before opens from the cache with no connection.
+GAWP opens and works fully with the network off. Fourteen structures ship inside it, and anything you have fetched before opens from the cache with no connection.
 
 When you ask for an accession GAWP does not have, it fetches that one entry from RCSB or AlphaFold DB. Nothing else is sent: no account, no sign-in, no telemetry, and your own files never leave your Mac. Every request is recorded in a ledger you can read, and Air-Gap Mode in the View menu refuses all of them.
 

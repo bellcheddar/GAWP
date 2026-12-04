@@ -17511,3 +17511,98 @@ of a chlorin; the periphery of a fused-ring macrocycle is open.
 
 Not fixed on 2026-12-04 because Marc had asked for a build to be cut, and
 a layout rewrite is not something to start with a release in flight.
+
+## 2026-12-04 — the store page was photographed from build 29 and nothing could tell
+
+Marc asked for the latest build to go into the App Store. Reading what was
+actually there found four things, and only one of them was the screenshots.
+
+**The version record said 1.61 and pointed at build 29.** Uploaded 24
+November, `minOsVersion` 14.0, from before the multifunction panel, the
+help page and motif colouring existed. Every build from 30 to 61 was
+uploaded and none was attached. `upload.sh` uploads and `listing.sh`
+writes text; attaching the binary to the version was a step nobody owned,
+so it silently kept the first one that had ever been attached by hand.
+
+**The one screenshot came from the same build.** 2880×1800, shot 24
+November, of a UI two major reworks old. Thirty-two builds went by with a
+store page showing none of them. `scripts/screenshots.sh` now pushes
+`resources/appstore/screenshots/*.png` and sets the order explicitly, and
+each PNG is shot by `shots.sh` from a `.gawp` script beside it, so every
+picture on the store page is reproducible from a file you can read.
+
+**Three documents gave three numbers for one fact.** The description said
+twelve structures ship, the README said fourteen, and the App Review
+notes at Apple said eleven. `fixtures/cif` holds fourteen `.cif` files and
+`GAWPApp.bundledSamples` counts exactly those, so fourteen is the answer.
+The review notes were wrong because they existed ONLY at Apple, where
+nothing in this repo could diff them — they are
+`resources/appstore/review-notes.txt` now and `listing.sh` pushes them.
+
+**The served privacy policy was missing two hosts it claimed to list.**
+`klifs.net` and `gpcrdb.org` were added to `Connector.swift` in build 60.
+They reached `privacy-policy.md`. They never reached
+`resources/appstore/web/privacy.html`, which is the copy served at
+mdeller.com and the copy Apple reads, and which says in its own sentence
+that it lists every host GAWP can contact. A rule written twice is a rule
+that will be repaired once. The HTML is generated from the markdown now
+(`scripts/make-web.py`), CI refuses a drifted one, and a test checks the
+markdown against every `host:` in the connector registry — so the chain
+holds from the code to the page a reviewer opens. Regenerating it also
+fixed a bullet list the hand conversion had broken, where a wrapped
+continuation line was emitted as a paragraph after `</ul>`.
+
+Both new tests were broken on purpose and both failed before being
+restored, because a claim-checking test that cannot fail is the thing it
+is supposed to catch.
+
+## 2026-12-04 — four defects that only looking at the screenshots found
+
+Shooting eight store screenshots against the signed 1.61 bundle found four
+defects in a build that had passed the gate clean. None was reachable by
+any test in the suite; all four are visible in a photograph of the window.
+
+**1. `look at <selection>` over-zooms until the figure is clipped.** Same
+structure, same representation, same 1440×900 window — the only
+difference is one line:
+
+| script | result | scale bar |
+|---|---|---|
+| `load 1hho` · `show the protein as cartoon` | fits, generous margin | 10 Å |
+| …the same, plus `look at the protein` | clipped on all four edges | 5 Å |
+
+1ATP does not show it and 1HHO does, so it depends on the subject's shape
+against the canvas, not on its size — 1ATP is the larger structure. The
+CLI's `render` does NOT reproduce it (645×636 of ink inside 1051×788,
+nothing touching an edge), so it is in the app's camera path and not in
+shared render code. That path is exactly what `fitVisible`, `ChromeInsets`
+and `reframe:` changed in 1.60 and 1.61. **This is the one that matters:
+`look at` is one of the 26 verbs, it is in the help page's examples, and
+the store description's premise is that every camera move is a line you
+can re-run.** A camera verb that frames wrongly makes the figure wrong.
+
+**2. "Figure Colour" is cut off mid-word at 1440×900**, which is the
+store's own screenshot size. The four buttons on the sequence ruler —
+Motifs, Chemistry, Secondary Structure, Figure Colour — do not fit the
+panel at that width, and the last is clipped to "Figure Col".
+
+**3. On load the ruler says Chemistry while the figure is coloured by
+motif.** A kinase loads with KLIFS motif colouring and the legend says so,
+and the button row beside it shows Chemistry selected. Two parts of one
+window disagreeing about what colouring is in force. `--seqcolour motif`
+sets them to agree, so the defect is in the default, not the mechanism.
+
+**4. The help page scrolls under the command bar and reappears below it.**
+The page's content runs behind the bottom bar and is drawn again in the
+few pixels beneath it, clipped by the window edge, so a verb row appears
+twice with the bar across the middle of it.
+
+**And a startup deadlock in the harness flags.** `--expand` together with
+`--seqcolour` produces no window at all: three runs out of three, with the
+app alive and no crash report. Either flag alone is fine. Not reachable by
+a user, who cannot pass these, but it is a main-thread hang while setting
+two initial states and the states themselves are ordinary ones.
+
+None of these blocks submission. All four are visible to anyone who opens
+the app, which is the point: the gate was green and the screenshots were
+not.

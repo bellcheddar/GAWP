@@ -1,0 +1,4 @@
+load 1hho
+hide water
+show the protein as surface
+colour the protein by hydrophobicity
