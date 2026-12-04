@@ -65,6 +65,10 @@ FILES = {"description": "description.txt", "keywords": "keywords.txt",
          "promotionalText": "promotional.txt", "whatsNew": "whats-new.txt"}
 
 changed, unchanged, skipped = [], [], []
+# Fields Apple would not take, as opposed to fields this repo left empty.
+# Two different reasons, and reporting them as one would have a reader
+# looking for a file that is already written.
+refused = []
 for loc in locs:
     attrs, patch = loc["attributes"], {}
     for field, name in FILES.items():
@@ -87,9 +91,32 @@ for loc in locs:
         else:
             unchanged.append(field)
     if patch:
-        asc.call("PATCH", f"/appStoreVersionLocalizations/{loc['id']}",
-                 {"data": {"type": "appStoreVersionLocalizations",
-                           "id": loc["id"], "attributes": patch}}, auth=t)
+        try:
+            asc.call("PATCH", f"/appStoreVersionLocalizations/{loc['id']}",
+                     {"data": {"type": "appStoreVersionLocalizations",
+                               "id": loc["id"], "attributes": patch}}, auth=t)
+        except RuntimeError as e:
+            # **APPLE REFUSES `whatsNew` BEFORE THE FIRST RELEASE**, with a
+            # 409 naming the field: there is no previous version for "what
+            # is new in this version" to be new since. It is a rule about
+            # the app's state, not a problem with the text.
+            #
+            # This came back as a Python traceback with the JSON printed
+            # underneath it, which says what Apple said and nothing about
+            # what it means or what to do. A build script that cannot
+            # write one field must still say so in a sentence and still
+            # write the others.
+            if "whatsNew" not in str(e) or "409" not in str(e):
+                raise
+            if "whatsNew" in patch:
+                del patch["whatsNew"]
+                refused.append("whatsNew")
+                changed = [c for c in changed if not c.startswith("whatsNew")]
+            if not patch:
+                continue
+            asc.call("PATCH", f"/appStoreVersionLocalizations/{loc['id']}",
+                     {"data": {"type": "appStoreVersionLocalizations",
+                               "id": loc["id"], "attributes": patch}}, auth=t)
         # READ IT BACK. A PATCH that returns 200 and stores something else is
         # the failure this project checks for everywhere else.
         back = asc.call("GET", f"/appStoreVersionLocalizations/{loc['id']}",
@@ -105,6 +132,11 @@ else:
     print(f"listing   already current ({len(unchanged)} field(s) checked)")
 if skipped:
     print(f"listing   empty in the repo, left alone: {', '.join(sorted(set(skipped)))}")
+if refused:
+    print(f"listing   written here and REFUSED by Apple: "
+          f"{', '.join(sorted(set(refused)))} — 'what's new' needs a "
+          f"previous release to be new since, so it goes up with the "
+          f"first update and not before")
 PY
 
 # ── TestFlight "What to Test", attached to THIS build ───────────────────────

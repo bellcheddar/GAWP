@@ -17380,3 +17380,39 @@ reproduces are not the same figure, and §1 says the script IS the state.
 Not fixed here — it is a feature's worth of work, not a line — and it is the
 reason fix 1 puts the load orientation in the framing rather than in a
 statement: a script-borne orientation would not survive a headless render.
+
+## 2026-12-04 — the store version record said 1.2 while the builds said 1.60
+
+App Store Connect holds ONE version record for GAWP and it read **1.2**, in
+PREPARE_FOR_SUBMISSION, never released — while build 60 carries marketing
+version 1.60, because the build number IS the minor version by Marc's
+2026-11-25 rule. Apple requires the record's version string to match the
+build's `CFBundleShortVersionString` before a submission is accepted, so as
+it stood the submission would have been refused at the last step.
+
+**Nothing in the pipeline could see it.** `version.sh` derives 1.60 from the
+build number and stamps the bundle; `appstore.sh` signs it; `upload.sh`
+delivers it; every one of them agreed, because every one of them reads the
+same local number. The record on Apple's side is the only place the other
+number lived, and nothing read it back.
+
+Marc's call, 2026-12-04: set it to 1.60. Done and read back.
+
+## 2026-12-04 — `whatsNew` is refused until the first release, not ignored
+
+`resources/appstore/whats-new.txt` was EMPTY, so every gate run printed
+`listing empty in the repo, left alone: promotionalText, whatsNew` and
+1.58 and 1.59 went up with no release notes. Filling it produced a 409
+from Apple: *"Attribute 'whatsNew' cannot be edited at this time"*.
+
+The reason is not the text. An app that has never been released has no
+previous version for "what is new in this version" to be new since, so
+Apple refuses the field outright. It goes up with the first UPDATE.
+
+Two things were wrong with how that arrived. It came back as a Python
+traceback with Apple's JSON underneath, which says what Apple said and
+nothing about what it means. And the one line that mentioned the field at
+all filed it under "empty in the repo", which would send a reader looking
+for a file that was already written. `listing.sh` now reports the two
+reasons separately and writes the other fields rather than dying on the
+one it cannot.
