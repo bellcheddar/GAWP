@@ -1709,6 +1709,86 @@ SCRIPT
   --out /tmp/gawp-ci-hb.png > /tmp/gawp-ci-hb.log 2>&1
 grep -q "assembly  2 copies" /tmp/gawp-ci-hb.log \
   || { echo "the biological assembly was not built"; exit 1; }
+# **THE CAMERA, THROUGH `render`'s ONE-STATEMENT PATH.**
+#
+# `render` handed `turn the view 90 degrees about y` to the selection
+# engine, which refused `the view` and then RECOMMENDED that same sentence
+# in its refusal. It was right about the language — `gawp-cli run` has
+# always executed it — and wrong about the path it was printed on.
+#
+# Checked by rendering twice and comparing the bytes, because "it was
+# accepted" is what the broken version also reported: `look at the ligand`
+# printed `view look at the ligand` while framing the whole protein,
+# having been handed 3070 spheres for a 31-atom selection.
+echo "── camera, in render ──"
+./.build/release/gawp-cli render fixtures/cif/1ubq.cif /tmp/gawp-ci-cam0.png \
+  "show the protein as cartoon" > /tmp/gawp-ci-cam0.log 2>&1
+./.build/release/gawp-cli render fixtures/cif/1ubq.cif /tmp/gawp-ci-cam1.png \
+  "turn the view 90 degrees about y" > /tmp/gawp-ci-cam1.log 2>&1
+grep -q "view      turn" /tmp/gawp-ci-cam1.log \
+  || { echo "render did not apply the camera statement it recommends"; exit 1; }
+if cmp -s /tmp/gawp-ci-cam0.png /tmp/gawp-ci-cam1.png; then
+  echo "render reported turning the camera and drew the same figure"; exit 1
+fi
+echo "camera    render takes the sentence its own refusal recommended"
+# AND `look at` FRAMES ON WHAT IT NAMES. The closure that feeds it spheres
+# is the place the whole structure crept in once already.
+./.build/release/gawp-cli render fixtures/cif/1atp.cif /tmp/gawp-ci-cam2.png \
+  "look at the ligand" > /tmp/gawp-ci-cam2.log 2>&1
+if cmp -s /tmp/gawp-ci-cam0.png /tmp/gawp-ci-cam2.png; then
+  echo "look at the ligand framed the whole structure"; exit 1
+fi
+echo "camera    look at frames the atoms it names, not all of them"
+# **AND THE EXPORTED FIGURE FOLLOWS IT, not just the scale bar.**
+#
+# `TracedFigure` copied the caller's camera and re-framed it on everything,
+# so `look at the ligand` moved the camera the SCALE BAR is drawn from and
+# not the camera the FIGURE is drawn from. Measured on 1ATP: the ink
+# bounding box was identical with and without the sentence -- 956 by 624 px
+# both times -- and 629 pixels differed, every one of them in the bar, which
+# printed 5 Å across a 20 Å view. A wrong scale bar on an exported figure is
+# worse than no scale bar.
+#
+# Checked on the TRACED path, because that is the one that was broken and
+# the raster checks above pass either way.
+cat > /tmp/gawp-ci-look.gawp <<'LOOK'
+load "fixtures/cif/1atp.cif"
+look at the ligand
+LOOK
+cat > /tmp/gawp-ci-nolook.gawp <<'NOLOOK'
+load "fixtures/cif/1atp.cif"
+NOLOOK
+./.build/release/gawp-cli run /tmp/gawp-ci-look.gawp \
+  --export nature-single-column --out /tmp/gawp-ci-look.png \
+  > /tmp/gawp-ci-look.log 2>&1
+./.build/release/gawp-cli run /tmp/gawp-ci-nolook.gawp \
+  --export nature-single-column --out /tmp/gawp-ci-nolook.png \
+  > /tmp/gawp-ci-nolook.log 2>&1
+# NO BACKTICKS IN THE MESSAGE. Written as `look at` inside double quotes,
+# the shell RAN it: command substitution, not a quotation. Under `set -e`
+# the gate stopped there with nothing printed, which is the worst way for a
+# check to fail -- it looked like the run simply ended.
+grep -q "camera    look at the ligand" /tmp/gawp-ci-look.log \
+  || { echo "the export path did not apply the look-at statement"; exit 1; }
+if cmp -s /tmp/gawp-ci-look.png /tmp/gawp-ci-nolook.png; then
+  echo "look at the ligand changed nothing in the exported figure"; exit 1
+fi
+# The figure, not only the furniture: a difference of a few hundred pixels
+# is a redrawn scale bar and nothing else. Framing on one ligand instead of
+# a 350-residue kinase changes most of the frame.
+# `cmp -l` EXITS NON-ZERO WHEN THE FILES DIFFER, which is the case this
+# check exists to measure. With `set -euo pipefail` at the top of this
+# script that killed the run where it stood, printing nothing — the second
+# time in one evening that a check of mine failed by vanishing rather than
+# by saying anything.
+differ=$( { cmp -l /tmp/gawp-ci-look.png /tmp/gawp-ci-nolook.png \
+            2>/dev/null || true; } | wc -l | tr -d ' ')
+if [ "$differ" -lt 20000 ]; then
+  echo "look at changed only $differ bytes — the scale bar moved and the figure did not"
+  exit 1
+fi
+echo "camera    the exported figure follows look at, not just its scale bar"
+
 # NUCLEIC ACID. Every other fixture is a protein, which is why `the protein`
 # matched any polymer and the ribbon's break threshold was wrong for a
 # backbone it had never seen.

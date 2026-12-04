@@ -17362,24 +17362,42 @@ was right and the window was not.
 `Engine.fitVisible` frames against the uncovered rectangle and both callers
 go through it, so the load and the re-orient cannot frame differently.
 
-## 2026-12-03 — `gawp-cli` has no camera verbs at all
+## 2026-12-03 — `gawp-cli` has no camera verbs at all — **WRONG, corrected
+## below on 2026-12-04**
 
-`turn`, `pan` and `zoom` are implemented in `GAWPApp` and nowhere else. In
-`gawp-cli` they fall through to the selection engine, which reports
+I wrote this after `gawp-cli render … "turn the view 90 degrees about y"`
+reported
 
     error: 'the view' is not an atom selection: it is the camera.
     `turn the view 90 degrees about y` ... move and name it
 
-**The message recommends a sentence the same binary refuses.** It is correct
-in the app and wrong in the CLI, and it is printed by the CLI.
+and concluded that the CLI implements no camera verbs, that a saved script
+containing a camera move cannot be re-rendered headlessly, and that §1 was
+broken in the CLI. **I measured one subcommand and wrote down a fact about
+the binary.**
 
-What this costs: a saved script containing a camera move cannot be
-re-rendered headlessly. The figure a reader exports and the figure the script
-reproduces are not the same figure, and §1 says the script IS the state.
+## 2026-12-04 — what is actually true about the CLI and the camera
 
-Not fixed here — it is a feature's worth of work, not a line — and it is the
-reason fix 1 puts the load orientation in the framing rather than in a
-statement: a script-borne orientation would not survive a headless render.
+`gawp-cli run <script.gawp>` applies camera statements through
+`ViewStatements.apply`, the same code the app uses — `ExecuteScript.swift`
+calls it directly. Measured: the same script rendered with and without
+`turn the view 90 degrees about y` gives two different figures, turned
+ninety degrees apart. A saved script with a camera move DOES re-render
+headlessly, and §1 holds.
+
+What is wrong is narrower and is a message, not a missing feature. The
+`render` subcommand takes ONE statement and routes it through the selection
+engine, which refuses `the view` — and then recommends, in its own refusal,
+a sentence that subcommand cannot take. It is right about the language and
+wrong about the path it is printed on.
+
+**The lesson is the one this file keeps recording.** The refusal named a
+sentence; I tried that sentence on the path I already had open, saw it fail,
+and generalised from one subcommand to the binary. Checking who CALLS
+`ViewStatements.apply` would have taken one grep and would have answered it.
+The fix for fix 1's orientation is unaffected — the load orientation belongs
+in the framing either way, because the camera's pose is not a script line in
+GAWP — but the reason I gave for it in that commit message was wrong.
 
 ## 2026-12-04 — the store version record said 1.2 while the builds said 1.60
 

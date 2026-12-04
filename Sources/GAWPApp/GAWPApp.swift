@@ -11224,6 +11224,14 @@ struct CanvasWorkspace: View {
                             scene: sceneState, state: st,
                             renderer: engine.renderer,
                             camera: exportCamera,
+                            // **NEVER RE-FRAMED.** `exportCamera` is the
+                            // camera on screen: the user dragged, zoomed
+                            // and typed it there, and §9's promise is
+                            // that the export is what the viewport
+                            // shows. Re-framing it threw a zoom away and
+                            // left the scale bar describing the view the
+                            // reader did not get.
+                            reframe: false,
                             width: width, height: height)
                         frame = traced.frame
                         // Both counts, for the reason the CLI states:

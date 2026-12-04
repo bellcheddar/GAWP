@@ -271,6 +271,26 @@ public enum TracedFigure {
                               state: SceneGPUState,
                               renderer: ImpostorRenderer,
                               camera: Camera,
+                              /// **WHETHER TO RE-FRAME, or to keep where
+                              /// the caller put the camera.**
+                              ///
+                              /// This always re-framed, which is right
+                              /// when the camera arrived straight from
+                              /// `orient` and wrong the moment a script
+                              /// said where to look. `look at the ligand`
+                              /// moved the caller's camera onto the ATP,
+                              /// this copy threw that away and framed the
+                              /// whole structure, and the figure came out
+                              /// at the old zoom carrying a scale bar
+                              /// drawn for the new one: 5 Å printed on a
+                              /// 20 Å view.
+                              ///
+                              /// Measured on 1ATP: the ink bounding box
+                              /// was identical with and without
+                              /// `look at the ligand` — 956 by 624 px
+                              /// both times — and 629 pixels differed,
+                              /// every one of them in the scale bar.
+                              reframe: Bool = true,
                               width: Int, height: Int,
                               samples: Int = 64,
                               bounces: Int = 3,
@@ -344,7 +364,43 @@ public enum TracedFigure {
                                            pr[i * 4 + 2], pr[i * 4 + 3]))
             }
         }
-        traceCam.frame(points: framingPoints, aspect: 4.0 / 3.0)
+        if reframe {
+            traceCam.frame(points: framingPoints, aspect: 4.0 / 3.0)
+        } else {
+            // **THE CALLER'S VIEW, with only the projection changed.**
+            //
+            // An orthographic camera at distance d shows a half-height of
+            // d·tan(fov/2); a perspective one shows the same half-height
+            // at the target plane. So the scale is already right and only
+            // the clipping planes have to be re-derived, from how far the
+            // geometry reaches either side of where the camera is looking.
+            var span: Float = 1
+            var nearest: Float = 0
+            // The camera looks along -forward; `eye - target` is the
+            // direction "towards the viewer", which is what counts as in
+            // front. Taken from the camera's own derived properties so
+            // this cannot disagree with the projection.
+            let toward = traceCam.eye - traceCam.target
+            for p in framingPoints {
+                let v = SIMD3(p.x, p.y, p.z) - traceCam.target
+                span = max(span, (v * v).sum().squareRoot() + max(p.w, 0))
+                // How far this point stands IN FRONT of the target, along
+                // the view axis.
+                let along = (v.x * toward.x + v.y * toward.y
+                             + v.z * toward.z)
+                    / max((toward * toward).sum().squareRoot(), 1e-6)
+                nearest = max(nearest, along + max(p.w, 0))
+            }
+            // **STAND BACK BY THE HALF-DEPTH**, which is what `frame` does
+            // for a perspective camera and the reason it cannot simply be
+            // skipped. Under perspective the near face of a deep scene
+            // projects larger than its middle, so a view that fits exactly
+            // at the target plane clips whatever is closer: the ligand
+            // this was framed on came out cut off at the top edge.
+            traceCam.distance += nearest
+            traceCam.nearPlane = max(0.01, traceCam.distance - span * 2)
+            traceCam.farPlane = traceCam.distance + span * 4
+        }
         let image = try renderer.renderTraced(
             tracer, camera: traceCam, width: width, height: height,
             samples: samples, bounces: bounces, denoise: denoise,

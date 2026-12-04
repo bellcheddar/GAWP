@@ -2242,7 +2242,11 @@ do {
         let structure = try StructureFile.read(
             contentsOf: URL(fileURLWithPath: rargs[0]))
         let outPath = rargs[1]
-        let phrase = rargs.count > 2 ? rargs[2] : "show the protein as spheres"
+        // **THE DEFAULT SUBJECT, named once.** A camera-only statement
+        // falls back to exactly this, so `render … "look at the ligand"`
+        // draws what `render …` with no statement at all draws.
+        let defaultSubject = "show the protein as spheres"
+        let phrase = rargs.count > 2 ? rargs[2] : defaultSubject
 
         // EXTRA STATEMENTS ARE REFUSED, NOT IGNORED.
         //
@@ -2298,6 +2302,46 @@ do {
             // that `colour the background` draws a cartoon.
             statement = try Canon.parse("show the protein as cartoon")
             print("ground    \(g) · with \(statement.render())")
+        }
+        // **A CAMERA STATEMENT IS NOT AN ATOM SELECTION, and `render`
+        // handed it to the engine anyway.**
+        //
+        // `turn the view 90 degrees about y` came back as
+        //
+        //     'the view' is not an atom selection: it is the camera.
+        //     `turn the view 90 degrees about y` ... move and name it
+        //
+        // which recommends, inside its own refusal, the very sentence
+        // that produced it. The engine's message is right about the
+        // language -- `ViewStatements.apply` executes that sentence, and
+        // `gawp-cli run` has always done so. It was right about every
+        // path but the one it was printed on, which is the same shape as
+        // `colour the background in white` above.
+        //
+        // So `render` takes it too. It is one statement, a camera
+        // statement is one statement, and the subject is the default one
+        // because the sentence named no atoms. Applied after the framing
+        // below: turning a camera that has not been pointed anywhere yet
+        // turns nothing.
+        let cameraLine: String? =
+            ViewStatements.isCameraStatement(statement)
+                ? statement.render() : nil
+        // **ALWAYS the default subject, not only when the sentence named
+        // none.** `turn the view ...` HAS an object -- `the view` -- and
+        // that object is the camera, which is exactly what the engine
+        // refuses. The figure is the default subject; the sentence moves
+        // the camera over it. `look at the ligand` keeps its noun, which
+        // `ViewStatements.apply` resolves through the closure below.
+        //
+        // **AND THE DEFAULT SUBJECT IS THE ORDINARY ONE**, which shows
+        // the small molecules along with the protein. Marc, 2026-12-04:
+        // *"'look at the ligand' should show both components unless one
+        // is explicitly asked to be hidden, make this logic so
+        // throughout."* The first version substituted `show the protein
+        // as cartoon`, so looking at the ligand hid it -- a camera verb
+        // deciding what is visible, which is not its job.
+        if cameraLine != nil {
+            statement = try Canon.parse(defaultSubject)
         }
         guard let object = statement.object else {
             print("that statement selects nothing", to: &stdErr); exit(2)
@@ -2451,6 +2495,44 @@ do {
             spheres.append(SIMD4(v.x, v.y, v.z, v.radius))
         }
         camera.frame(points: spheres, aspect: 4.0 / 3.0)
+        // **AND THEN THE CAMERA STATEMENT, if that is what this was.**
+        //
+        // After the framing, not before: `turn the view 90 degrees about
+        // y` composes onto where the camera is pointing, and a camera
+        // that has not been pointed anywhere yet turns nothing visible.
+        // The same order the app uses, and the same `ViewStatements.apply`
+        // the app and `gawp-cli run` both call -- so one sentence cannot
+        // mean three things.
+        if let cameraLine {
+            let said = ViewStatements.apply(
+                [cameraLine], to: &camera, aspect: 4.0 / 3.0
+            ) { phrase in
+                // **`Camera.spheres(of:in:)`, the same helper the script
+                // path uses.**
+                //
+                // The first version built these from
+                // `renderAttributes(visible:)`, which returns the WHOLE
+                // structure with visibility carried another way: `look at
+                // the ligand` resolved 31 atoms and handed the camera
+                // 3070 spheres, so it framed the protein and reported
+                // `look at the ligand` while doing nothing of the sort.
+                // The report was true and described the wrong data.
+                var engine = SelectionEngine(structure: structure)
+                guard let sel = try? engine.resolve(phrase),
+                      sel.count > 0 else { return nil }
+                return Camera.spheres(of: Array(sel.atomIndices),
+                                      in: structure)
+            }
+            for line in said { print("view      \(line)") }
+            if said.isEmpty {
+                // R2: a camera sentence that changed nothing says so,
+                // rather than writing a figure that looks like a refusal
+                // nobody reported.
+                FileHandle.standardError.write(Data(
+                    "render    `\(cameraLine)` moved no camera\n".utf8))
+                exit(1)
+            }
+        }
         _ = (centre, radius)
 
         // THE FIGURE OWNS ITS BACKGROUND (`STYLE.md` §7). `FigureAppearance`

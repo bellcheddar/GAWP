@@ -1149,6 +1149,11 @@ func executeScript(_ script: Script, to outPath: String,
     // Taking the last `look at` was also wrong once a `turn` can follow one:
     // `look at the ligand` then `turn the view 90 degrees about y` means
     // frame the ligand and then turn.
+    // **AND WHETHER THE SCRIPT PLACED THE CAMERA ITSELF**, which the
+    // traced pass has to know: it re-frames by default, and re-framing
+    // after `look at the ligand` throws the sentence away. See
+    // `TracedFigure.render(reframe:)`.
+    var cameraWasPlaced = false
     if let s = loaded {
         let engine = SelectionEngine(structure: s)
         let said = ViewStatements.apply(scene.script, to: &camera) { object in
@@ -1158,6 +1163,7 @@ func executeScript(_ script: Script, to outPath: String,
             return Camera.spheres(of: Array(sel.atomIndices), in: s)
         }
         for line in said { print("camera    \(line)") }
+        cameraWasPlaced = !said.isEmpty
     }
 
     let height = Int(Double(plan.pixelWidth) * 0.75)
@@ -1255,7 +1261,8 @@ func executeScript(_ script: Script, to outPath: String,
         do {
             let out = try TracedFigure.render(
                 scene: scene, state: state, renderer: renderer,
-                camera: camera, width: plan.pixelWidth, height: height,
+                camera: camera, reframe: !cameraWasPlaced,
+                width: plan.pixelWidth, height: height,
                 samples: Int(flagValue("--samples") ?? "") ?? ExportSampling.traced,
                 bounces: Int(flagValue("--bounces") ?? "") ?? 3,
                 denoise: !rest.contains("--no-denoise"),
