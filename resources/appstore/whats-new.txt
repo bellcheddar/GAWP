@@ -1,0 +1,29 @@
+Structures now open the way you would draw them.
+
+A kinase opens with its N-lobe at the top and its KLIFS pocket motifs
+coloured, with a legend naming each one. A GPCR opens with its
+transmembrane helices vertical and the extracellular side up, coloured by
+GPCRdb segment. Both come from the database's own assignment, so a
+structure neither of them knows about keeps the frame it was deposited in.
+
+Selection outlines now run along bonds as well as atoms, so a selected
+residue is drawn as one continuous line rather than marked at its ends.
+Selected residues also show oxygen red, nitrogen blue and sulphur yellow,
+as ligands always have.
+
+Haem and the other porphyrins are drawn. They were refused before: a metal
+bonded to four ring nitrogens made the ring finder report rings that are
+not there, and GAWP would rather refuse a drawing than ship one that
+misreads the molecule.
+
+A new help page lists all 26 verbs with a worked example of each, explains
+the chat tab, and describes the six panels in the right margin. The blue
+help link opens it, from the opening screen or from the canvas.
+
+The sequence ruler's colour buttons now recolour the structure to match,
+and a third button colours both by secondary structure.
+
+Also in this build: the figure settles sooner after you stop moving it;
+waters no longer change size when selected; the annotations panel opens
+expanded; the scale bar no longer appears on the opening screen; and the
+scrollbars in the right margin line up.
