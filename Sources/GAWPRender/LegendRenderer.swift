@@ -52,29 +52,16 @@ public enum LegendRenderer {
         guard !legend.entries.isEmpty,
               pixels.count >= width * height * 4 else { return }
 
-        // One point is 1/72 inch; a pixel is 1/dpi inch.
-        let pxPerPoint = CGFloat(dpi) / 72
-        let size = CGFloat(points) * pxPerPoint
-        let swatch = size * 1.25
-        let gap = size * 0.55
-        let font = CTFontCreateWithName("Helvetica" as CFString, size, nil)
-        let titleFont = CTFontCreateWithName("Helvetica-Bold" as CFString,
-                                             size, nil)
+        // ONE MEASUREMENT, shared with `layout` — see `measurement`.
+        guard let m = measurement(legend, width: width, height: height,
+                                  points: points, dpi: dpi) else { return }
+        let size = CGFloat(points) * CGFloat(dpi) / 72
+        let swatch = m.swatch, gap = m.gap
+        let font = m.font, titleFont = m.titleFont
+        let rowHeight = m.rowHeight
+        let chipWidth = m.chipWidth, chipHeight = m.chipHeight
+        let perColumn = m.perColumn, columnWidth = m.columnWidth
         let ink = dark ? CGFloat(0.92) : CGFloat(0.12)
-
-        // Measure first: a chip that overruns the figure is worse than none,
-        // because it covers the molecule it is explaining.
-        var textWidth: CGFloat = 0
-        for entry in legend.entries {
-            textWidth = max(textWidth, measure(entry.label, font: font))
-        }
-        textWidth = max(textWidth, measure(legend.title, font: titleFont))
-        let rowHeight = max(swatch, size * 1.2) + gap * 0.5
-        let chipWidth = gap * 2 + swatch + gap + textWidth
-        let chipHeight = gap * 2 + rowHeight * CGFloat(legend.entries.count + 1)
-        guard chipWidth < CGFloat(width) * 0.5,
-              chipHeight < CGFloat(height) * 0.8 else { return }
-
         let margin = size * 1.1
         let x: CGFloat
         let y: CGFloat
@@ -104,7 +91,8 @@ public enum LegendRenderer {
             paint(legend, in: ctx, x: x, y: y, chipWidth: chipWidth,
                   chipHeight: chipHeight, gap: gap, rowHeight: rowHeight,
                   swatch: swatch, font: font, titleFont: titleFont,
-                  ink: ink, dark: dark)
+                  ink: ink, dark: dark,
+                  perColumn: perColumn, columnWidth: columnWidth)
         }
     }
 
@@ -120,7 +108,12 @@ public enum LegendRenderer {
                       chipWidth: CGFloat, chipHeight: CGFloat,
                       gap: CGFloat, rowHeight: CGFloat, swatch: CGFloat,
                       font: CTFont, titleFont: CTFont,
-                      ink: CGFloat, dark: Bool) {
+                      ink: CGFloat, dark: Bool,
+                      /// How many rows before the key starts a new column,
+                      /// and how wide one column is. Defaulted so the
+                      /// vector exporter's existing call still reads as one
+                      /// column until it passes its own.
+                      perColumn: Int = .max, columnWidth: CGFloat = 0) {
         do {
             // A backing panel, so the legend is readable over the molecule as
             // well as over the ground. Semi-opaque rather than solid: §7 gives
@@ -135,16 +128,23 @@ public enum LegendRenderer {
                      font: titleFont, grey: ink)
             row -= rowHeight
 
-            for entry in legend.entries {
+            let top = row
+            let step = columnWidth > 0 ? columnWidth + gap : 0
+            for (i, entry) in legend.entries.enumerated() {
+                // Down a column, then across — the order a reader expects
+                // a list to run in, and the same order the viewport uses.
+                let column = perColumn > 0 ? i / perColumn : 0
+                let within = perColumn > 0 ? i % perColumn : i
+                let cx = x + gap + CGFloat(column) * step
+                row = top - rowHeight * CGFloat(within)
                 ctx.setFillColor(red: CGFloat(entry.colour.r),
                                  green: CGFloat(entry.colour.g),
                                  blue: CGFloat(entry.colour.b), alpha: 1)
-                ctx.fill(CGRect(x: x + gap, y: row + (rowHeight - swatch) / 2,
+                ctx.fill(CGRect(x: cx, y: row + (rowHeight - swatch) / 2,
                                 width: swatch, height: swatch))
                 drawText(entry.label, in: ctx,
-                         at: CGPoint(x: x + gap + swatch + gap, y: row),
+                         at: CGPoint(x: cx + swatch + gap, y: row),
                          font: font, grey: ink)
-                row -= rowHeight
             }
         }
     }
@@ -158,7 +158,49 @@ public enum LegendRenderer {
                               points: Double = 7, dpi: Int = 300)
         -> (x: CGFloat, y: CGFloat, chipWidth: CGFloat, chipHeight: CGFloat,
             gap: CGFloat, rowHeight: CGFloat, swatch: CGFloat,
-            font: CTFont, titleFont: CTFont)? {
+            font: CTFont, titleFont: CTFont,
+            perColumn: Int, columnWidth: CGFloat)? {
+        // **ONE MEASUREMENT, for the raster path and the vector one.**
+        //
+        // This was a second copy of the arithmetic in `draw`, and the
+        // moment `draw` learned to flow a long key into columns the two
+        // disagreed: the PNG carried all eighteen chains and the PDF
+        // carried none, from the same figure and the same button. The
+        // comment on `paint` already records what happened last time
+        // these two were written separately — the PDF put the labels on
+        // top of their own swatches.
+        guard let m = measurement(legend, width: width, height: height,
+                                  points: points, dpi: dpi) else {
+            return nil
+        }
+        let (swatch, gap, font, titleFont, rowHeight, chipWidth, chipHeight) =
+            (m.swatch, m.gap, m.font, m.titleFont, m.rowHeight,
+             m.chipWidth, m.chipHeight)
+        let margin = CGFloat(points) * CGFloat(dpi) / 72 * 1.1
+        let x: CGFloat, y: CGFloat
+        switch placement {
+        case .bottomLeft:  x = margin; y = margin
+        case .bottomRight: x = CGFloat(width) - chipWidth - margin; y = margin
+        case .topLeft:     x = margin; y = CGFloat(height) - chipHeight - margin
+        case .topRight:
+            x = CGFloat(width) - chipWidth - margin
+            y = CGFloat(height) - chipHeight - margin
+        }
+        return (x, y, chipWidth, chipHeight, gap, rowHeight, swatch,
+                font, titleFont, m.perColumn, m.columnWidth)
+    }
+
+    /// The geometry both paths draw from: fonts, row height, how many
+    /// rows before a new column, and the chip the whole key occupies.
+    ///
+    /// Nil when it cannot be made to fit, which is the one case where
+    /// drawing nothing is right — a key wider than half the figure covers
+    /// what it explains.
+    static func measurement(_ legend: Legend, width: Int, height: Int,
+                            points: Double, dpi: Int)
+        -> (swatch: CGFloat, gap: CGFloat, font: CTFont, titleFont: CTFont,
+            rowHeight: CGFloat, chipWidth: CGFloat, chipHeight: CGFloat,
+            perColumn: Int, columnWidth: CGFloat)? {
         guard !legend.entries.isEmpty else { return nil }
         let pxPerPoint = CGFloat(dpi) / 72
         let size = CGFloat(points) * pxPerPoint
@@ -173,22 +215,20 @@ public enum LegendRenderer {
         }
         textWidth = max(textWidth, measure(legend.title, font: titleFont))
         let rowHeight = max(swatch, size * 1.2) + gap * 0.5
-        let chipWidth = gap * 2 + swatch + gap + textWidth
-        let chipHeight = gap * 2 + rowHeight * CGFloat(legend.entries.count + 1)
+        let rowsThatFit = max(1, Int((CGFloat(height) * 0.8 - gap * 2)
+                                     / rowHeight) - 1)
+        let columnCount = max(1, Int((Double(legend.entries.count)
+                                      / Double(rowsThatFit)).rounded(.up)))
+        let perColumn = Int((Double(legend.entries.count)
+                             / Double(columnCount)).rounded(.up))
+        let columnWidth = swatch + gap + textWidth
+        let chipWidth = gap * 2 + CGFloat(columnCount) * columnWidth
+            + CGFloat(max(0, columnCount - 1)) * gap
+        let chipHeight = gap * 2 + rowHeight * CGFloat(perColumn + 1)
         guard chipWidth < CGFloat(width) * 0.5,
               chipHeight < CGFloat(height) * 0.8 else { return nil }
-        let margin = size * 1.1
-        let x: CGFloat, y: CGFloat
-        switch placement {
-        case .bottomLeft:  x = margin; y = margin
-        case .bottomRight: x = CGFloat(width) - chipWidth - margin; y = margin
-        case .topLeft:     x = margin; y = CGFloat(height) - chipHeight - margin
-        case .topRight:
-            x = CGFloat(width) - chipWidth - margin
-            y = CGFloat(height) - chipHeight - margin
-        }
-        return (x, y, chipWidth, chipHeight, gap, rowHeight, swatch,
-                font, titleFont)
+        return (swatch, gap, font, titleFont, rowHeight,
+                chipWidth, chipHeight, perColumn, columnWidth)
     }
 
     static func measure(_ s: String, font: CTFont) -> CGFloat {

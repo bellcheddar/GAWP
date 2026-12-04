@@ -492,7 +492,12 @@ public enum VectorExport {
                              gap: l.gap, rowHeight: l.rowHeight,
                              swatch: l.swatch, font: l.font,
                              titleFont: l.titleFont,
-                             ink: 0.12, dark: false)
+                             ink: 0.12, dark: false,
+                             // **THE COLUMNS TOO.** Without these the PDF
+                             // drew a long key in one column while the PNG
+                             // drew it in two, from the same figure.
+                             perColumn: l.perColumn,
+                             columnWidth: l.columnWidth)
     }
 
     static func draw(_ text: String, at p: CGPoint, size: Double,
