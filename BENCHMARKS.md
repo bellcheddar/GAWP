@@ -17756,3 +17756,61 @@ Two fixes, because the directory alone is not the lesson:
 The same shape as the version record pointing at build 29 for thirty-two
 builds, found this morning: a release pipeline whose steps each work and
 which nothing checks end to end.
+
+---
+
+### 2026-12-05 — gawp.mdeller.com, and the two documents that were written twice
+
+Marc, 2026-12-04: *"Build the site and add it to the mdeller.com landing
+page with the usual cache, hits (human only, like my other apps do) and
+health beacon."*
+
+| Measurement | Value |
+|---|---|
+| Site | https://gawp.mdeller.com, six tabs, static |
+| Published bytes | index 37 kB · css 13 kB · js 3.7 kB · 7 figures 3.0 MB |
+| Verbs on the Grammar tab | **26, printed by `gawp-cli grammar`**, not written |
+| Live checks after deploy | 5 / 5 — page, stylesheet, script, a figure, `/healthz` |
+| Beacon `Cache-Control` | `no-cache, must-revalidate` (asserted by `deploy-site.sh`) |
+| Hit counter, proved end to end | one browser-UA fetch of `/gawp.css` → `hits 1, unique 1, today 1` |
+| Health probe from mdeller.com | `live`, 44 ms |
+| Gate | green, 58 stages, including the new `── marketing site ──` |
+
+**NOTHING LOAD-BEARING ON THE SITE IS TYPED INTO IT.** The verb table is
+`HelpContent` — the model the app's own help screen draws, built from
+`Verb.allCases` — printed as JSON by a new `gawp-cli grammar` subcommand.
+The six multifunction panels come from the same place. Privacy and Support
+render from the markdown in `resources/appstore`, which is also what
+`make-web.py` serves to Apple. The bundled-structure count is counted.
+`ci.sh` fails if `resources/site/web` is not current, so a verb added to
+the grammar cannot ship without the page that describes it.
+
+**Support was the second copy, waiting.** `support.html` was hand-written
+HTML while the privacy policy beside it had already been through exactly
+this: on 2026-12-04 the served policy was missing two hosts it claimed to
+list. Support is now `resources/appstore/support.md`, rendered by the same
+generator, and the markdown reader both generators share moved into
+`scripts/mdlite.py` rather than being pasted a third time.
+
+**The privacy policy said version 1.61 while 1.62 was at Apple.** A date
+and a version written by hand beside release notes that already said
+otherwise, and nobody owned the sentence. Now pinned to the version named
+in `release-notes.txt` by a test, proved by putting 1.61 back and watching
+it fail.
+
+#### Open, found while taking the GLP-1R figure
+
+**A FIRST LOAD OF AN UNSEEN ACCESSION IS NOT COLOURED BY MOTIF.** 7LCJ
+loaded white, with `colour the protein by motif` reported as *not drawn*
+and the ruler on Chemistry rather than Motifs. The script runs
+immediately; KLIFS and GPCRdb are fetched over the network and land
+seconds later, so `motifMap` is still empty when the colour statement is
+applied. Re-running the identical script with the cache warm colours all
+sixteen segments and keys them.
+
+The refusal itself is right — R2, no plausible wrong answer — but the
+outcome is that a new user's first receptor or first kinase is white,
+which is precisely what `adoptMotifs()` exists to prevent and what the
+site's Annotation tab now advertises. The fix is to re-apply a refused
+motif colouring when the assignment lands, the same way the chrome insets
+re-apply the camera. **Not fixed; measured and recorded.**

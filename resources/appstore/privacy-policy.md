@@ -1,6 +1,6 @@
 # GAWP — Privacy Policy
 
-*Last updated: 4 December 2026. Applies to GAWP for macOS, version 1.61.*
+*Last updated: 4 December 2026. Applies to GAWP for macOS, version 1.62.*
 
 ## The short version
 

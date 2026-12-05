@@ -263,6 +263,7 @@ func usage(_ why: UsageReason = .misuse) -> Never {
       align <mobile> <ref>     superpose without moving coordinates (GRAMMAR.md §9)
       resolve <cif> <sifts>    map chains to UniProt, offline (DATASOURCES.md §1.4)
       connectors               list connectors with their egress class and licence
+      grammar                  every verb with a working example, as JSON
       compare <a> <b> <phrase> align two structures and run a §9.2 comparison
       dssp <file>              secondary structure from coordinates alone
       sasa <file>              solvent-accessible surface area
@@ -1159,6 +1160,38 @@ do {
         }
         print("\nSequence and coordinate endpoints need explicit per-action consent")
         print("naming the destination (DATASOURCES.md §1.2). Air-gap mode blocks all.")
+
+    case "grammar":
+        // **THE HELP PAGE, AS DATA.** `HelpContent` is what the app's own
+        // help screen draws, and it derives the list from `Verb.allCases`
+        // and the menu catalogue rather than from a written list. Printing
+        // it here is what lets the web site's grammar page be GENERATED
+        // from the shipping grammar instead of being a third copy that
+        // goes stale the next time a verb is added.
+        //
+        // JSON, not a table, because the consumer is a build script and a
+        // column-aligned table is a parser nobody wants to write twice.
+        let rows = HelpContent.grammar().map { row -> [String: Any] in
+            var out: [String: Any] = ["verb": row.verb]
+            // A verb with no menu sentence is listed WITH ITS GAP, never
+            // dropped — the page says "no example yet" and a reader can
+            // see the language is wider than the examples.
+            if let example = row.example { out["example"] = example }
+            return out
+        }
+        let payload: [String: Any] = [
+            "spec": GAWPGrammar.specVersion,
+            "introduction": HelpContent.introduction,
+            "chat": HelpContent.chat,
+            "verbs": rows,
+            "panels": HelpContent.panels.map {
+                ["title": $0.title, "says": $0.says]
+            },
+        ]
+        let json = try JSONSerialization.data(
+            withJSONObject: payload,
+            options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+        print(String(decoding: json, as: UTF8.self))
 
     case "resolve":
         guard rest.count >= 2 else { usage() }

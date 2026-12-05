@@ -29,8 +29,10 @@ from __future__ import annotations
 
 import html
 import pathlib
-import re
 import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from mdlite import blocks, inline          # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 WEB = ROOT / "resources/appstore/web"
@@ -39,70 +41,21 @@ WEB = ROOT / "resources/appstore/web"
 PAGES = [
     ("resources/appstore/privacy-policy.md", "privacy.html",
      "GAWP collects nothing about you: no account, no analytics, no telemetry."),
+    # **SUPPORT JOINED IT ON 2026-12-04**, when gawp.mdeller.com gained a
+    # Support tab. Apple links to the page below; the site shows the same
+    # markdown. Hand-written HTML here would have been the second copy, and
+    # the docstring above is the account of what the second copy did last
+    # time.
+    ("resources/appstore/support.md", "support.html",
+     "Support for GAWP, a protein structure viewer for macOS."),
 ]
 
 
-def inline(text: str) -> str:
-    """Markdown inline spans to HTML, escaping everything else.
-
-    Order matters: escape FIRST, then introduce tags, so a `<` in the
-    prose cannot become markup and a tag this function adds cannot be
-    escaped by it.
-    """
-    out = html.escape(text, quote=True)
-    out = re.sub(r"`([^`]+)`", r"<code>\1</code>", out)
-    out = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", out)
-    out = re.sub(r"(?<![*\w])\*([^*]+)\*(?!\*)", r"<em>\1</em>", out)
-    out = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r'<a href="\2">\1</a>', out)
-    return out
-
-
-def blocks(md: str):
-    """Group the markdown into blocks, joining wrapped lines.
-
-    A paragraph, a table or a list item can span several source lines;
-    treating each line as its own block is what broke the bullet list.
-    """
-    lines = md.splitlines()
-    i, out = 0, []
-    while i < len(lines):
-        line = lines[i]
-        if not line.strip():
-            i += 1
-            continue
-        if line.startswith("#"):
-            level = len(line) - len(line.lstrip("#"))
-            out.append(("h", level, line.lstrip("#").strip()))
-            i += 1
-        elif line.lstrip().startswith("|"):
-            rows = []
-            while i < len(lines) and lines[i].lstrip().startswith("|"):
-                rows.append(lines[i].strip())
-                i += 1
-            out.append(("table", 0, rows))
-        elif line.lstrip().startswith(("- ", "* ")):
-            items = []
-            while i < len(lines) and lines[i].strip():
-                if lines[i].lstrip().startswith(("- ", "* ")):
-                    items.append(lines[i].lstrip()[2:].strip())
-                else:
-                    # A CONTINUATION of the item above, not a new block.
-                    items[-1] += " " + lines[i].strip()
-                i += 1
-            out.append(("ul", 0, items))
-        else:
-            para = []
-            while i < len(lines) and lines[i].strip() \
-                    and not lines[i].startswith("#") \
-                    and not lines[i].lstrip().startswith(("|", "- ", "* ")):
-                para.append(lines[i].strip())
-                i += 1
-            out.append(("p", 0, " ".join(para)))
-    return out
-
-
-def render(md: str, description: str) -> str:
+def render(md: str, description: str, page: str) -> str:
     style = (WEB / "_style.html").read_text().rstrip("\n")
+    sibling = ('<a href="https://mdeller.com/gawp/privacy.html">Privacy policy</a> ·\n'
+               if page == "support.html" else
+               '<a href="https://mdeller.com/gawp/support.html">Support</a> ·\n')
     bs = blocks(md)
     title = next(t for kind, lvl, t in bs if kind == "h" and lvl == 1)
 
@@ -145,7 +98,11 @@ def render(md: str, description: str) -> str:
         f"<h1>{inline(title)}</h1></div></header>\n<main>\n"
         + "\n".join(body)
         + "\n\n<footer>GAWP is a macOS application by Marc C. Deller.\n"
-        '<a href="https://mdeller.com/gawp/support.html">Support</a> ·\n'
+        # **THE SIBLING PAGE, NOT THIS ONE.** With one generated page the
+        # footer could name Support unconditionally; with two, that put a
+        # link to itself at the foot of the support page.
+        + sibling
+        + '<a href="https://gawp.mdeller.com">gawp.mdeller.com</a> ·\n'
         '<a href="https://marcdeller.com">marcdeller.com</a></footer></main>'
         "</body></html>\n"
     )
@@ -155,7 +112,7 @@ def main() -> int:
     check = "--check" in sys.argv
     stale = 0
     for src, out, desc in PAGES:
-        want = render((ROOT / src).read_text(), desc)
+        want = render((ROOT / src).read_text(), desc, out)
         dest = WEB / out
         have = dest.read_text() if dest.exists() else ""
         if have == want:

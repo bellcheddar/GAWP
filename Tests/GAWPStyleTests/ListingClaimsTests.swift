@@ -181,6 +181,46 @@ struct ListingClaimsTests {
                 "the privacy policy does not list: \(missing.joined(separator: ", "))")
     }
 
+    /// **THE POLICY NAMES A VERSION, AND THE VERSION WENT STALE.**
+    ///
+    /// Its lede reads "Applies to GAWP for macOS, version 1.62". On
+    /// 2026-12-04, with build 62 at Apple, it still said 1.61 — a date and
+    /// a version written by hand beside release notes that already said
+    /// otherwise. Nobody owns a sentence like that, which is why it is
+    /// checked rather than remembered.
+    ///
+    /// `release-notes.txt` is the comparison because it is the one file in
+    /// the repository that names the build being shipped, in its first
+    /// line, and `listing.sh` pushes it to Apple every release. The version
+    /// number is not derivable from `version.sh`, which takes the build
+    /// number from the environment.
+    @Test("the privacy policy names the version that is shipping")
+    func privacyPolicyNamesTheShippingVersion() throws {
+        let notes = try Self.read("resources/appstore/release-notes.txt")
+        let policy = try Self.read("resources/appstore/privacy-policy.md")
+
+        func version(in text: String) -> String? {
+            // `1.62` in "Build 62 (1.62):" and in "version 1.62." alike.
+            guard let r = text.range(of: #"\b\d+\.\d+\b"#,
+                                     options: .regularExpression) else { return nil }
+            return String(text[r])
+        }
+        let shipping = version(in: notes.prefix(120).description)
+        #expect(shipping != nil,
+                "release-notes.txt does not name a version in its first line")
+
+        // The POLICY'S OWN claim, not the first number anywhere in it:
+        // the host table is full of numbers and one of them would pass.
+        guard let lede = policy.split(separator: "\n")
+            .first(where: { $0.contains("Applies to GAWP") }) else {
+            Issue.record("the privacy policy has no 'Applies to GAWP' lede")
+            return
+        }
+        let claimed = version(in: String(lede))
+        #expect(claimed == shipping,
+                "the privacy policy says version \(claimed ?? "none") while release-notes.txt is shipping \(shipping ?? "none")")
+    }
+
     /// **THE WALK CAN TAKE THE VISIBLE BOX; THE APP HAS TO HAND IT OVER.**
     ///
     /// `LookAtFramingTests` proves `ViewStatements.apply` honours the

@@ -455,7 +455,24 @@ if ! python3 ./scripts/make-web.py --check >/dev/null 2>&1; then
   echo "          run ./scripts/make-web.py and commit the result." >&2
   exit 1
 fi
-echo "web       privacy.html is generated from privacy-policy.md and current"
+echo "web       privacy.html and support.html are generated and current"
+
+# ── the marketing site is generated too ────────────────────────────────────
+#
+# gawp.mdeller.com's grammar page is printed from `HelpContent` by
+# `gawp-cli grammar`, and its Privacy and Support tabs are the same two
+# markdown documents as the pages above. A verb added to the grammar
+# changes that page, and the change has to be committed with the verb or
+# the site quietly describes the previous release.
+echo "── marketing site ──"
+if ! python3 ./scripts/make-site.py --check >/dev/null 2>&1; then
+  echo "site      resources/site/web is not current. It is GENERATED from" >&2
+  echo "          the shipping grammar: run ./scripts/make-site.py and" >&2
+  echo "          commit the result." >&2
+  python3 ./scripts/make-site.py --check >&2 || true
+  exit 1
+fi
+echo "site      gawp.mdeller.com is generated from the grammar and current"
 
 echo "── appstore ──"
 # `set -o pipefail` IS ON, SO AN ASSIGNMENT FROM A PIPELINE CAN END THE RUN
