@@ -17722,3 +17722,37 @@ spelling, and the rewrite was checked by turning the overlay into a
 `safeAreaInset` and watching both fail. Fifth instance of this pattern in
 the repo; the memory note on it is now about one line short of being a
 policy.
+
+## 2026-12-04 — the uploader defaulted to a directory nothing writes to
+
+Cutting 1.62, `./scripts/upload.sh` with no argument sent Apple
+`build/dist/GAWP-1.40-40.pkg`. Twenty-two builds old.
+
+`appstore.sh` writes to `${GAWP_DIST_DIR:-$TMPDIR}`. `upload.sh` globbed
+`build/dist/*.pkg` and took the newest, and `build/dist/` stops at 1.40
+because nothing has written there since the output moved. Both halves were
+individually reasonable and nothing compared them, so the default picked
+the newest file in a directory that no longer receives any.
+
+**It bounced only because Apple refused a duplicate version.**
+`ENTITY_ERROR.ATTRIBUTE.INVALID.DUPLICATE, previousBundleVersion: 40` —
+the one check that stood between a stale binary and the release was
+Apple's own, and it works on the version number rather than on the
+contents. Had 40 been a free number the 1.40 build would have gone up
+under 1.62's name, with correct release notes, correct screenshots and a
+version record attached to it, and every check this repo runs afterwards
+would have passed.
+
+Two fixes, because the directory alone is not the lesson:
+
+- The default looks where `appstore.sh` writes, then at `build/dist/`.
+- **The filename's build number must match `GAWP_BUILD_NUMBER`** when the
+  caller has said which build it is cutting. That is the check that
+  catches this class whatever directory the file came from, because the
+  fault was never the path — it was uploading something that is not the
+  build being released. Verified by handing it the 1.40 package with
+  `GAWP_BUILD_NUMBER=62` and watching it refuse by name.
+
+The same shape as the version record pointing at build 29 for thirty-two
+builds, found this morning: a release pipeline whose steps each work and
+which nothing checks end to end.

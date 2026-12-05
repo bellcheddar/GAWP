@@ -40,10 +40,23 @@ done
 # GAWP-<v>-<b>-DRYRUN.pkg for its unsigned rehearsal and GAWP-<v>-<b>.pkg for
 # the real thing, into the same directory. Globbing for the newest .pkg would
 # find whichever ran last, and the unsigned one uploads far enough to fail.
+#
+# **AND IT MUST LOOK WHERE `appstore.sh` ACTUALLY WRITES.** This searched
+# `build/dist/` while the producer has written to
+# `${GAWP_DIST_DIR:-$TMPDIR}` for some time, so the default found the
+# newest package in a directory nothing writes to any more — on
+# 2026-12-04, cutting 1.62, that was `GAWP-1.40-40.pkg`, twenty-two
+# builds old. It was sent to Apple and only bounced because the version
+# had already been used. **Had 40 been a free number, a stale binary
+# would have gone up under the new release's name and every check after
+# it would have passed.** A default that points at a directory the
+# producer no longer writes to is worse than no default.
+DIST="${GAWP_DIST_DIR:-${TMPDIR:-/tmp}}"
 if [ -z "$PKG" ]; then
-    PKG=$(ls -t build/dist/*.pkg 2>/dev/null | grep -v DRYRUN | head -1 || true)
+    PKG=$(ls -t "$DIST"/GAWP-*.pkg build/dist/GAWP-*.pkg 2>/dev/null \
+          | grep -v DRYRUN | head -1 || true)
     if [ -z "$PKG" ]; then
-        echo "upload    no signed package in build/dist/." >&2
+        echo "upload    no signed package in $DIST or build/dist/." >&2
         echo "upload    build one with:" >&2
         echo "            GAWP_SIGN_IDENTITY=\"Apple Distribution: …\" \\" >&2
         echo "            GAWP_INSTALLER_IDENTITY=\"3rd Party Mac Developer Installer: …\" \\" >&2
@@ -51,6 +64,22 @@ if [ -z "$PKG" ]; then
         echo "            ./scripts/appstore.sh" >&2
         exit 1
     fi
+fi
+
+# **AND THE PACKAGE HAS TO BE THE BUILD THIS RUN IS FOR.**
+#
+# The filename carries the build number, so when the caller has said which
+# build it is cutting the two can simply be compared. This is the check
+# that would have caught the 1.40 package above, whatever directory it
+# came from — the point is not where the file was but that it was not the
+# build being released.
+if [ -n "${GAWP_BUILD_NUMBER:-}" ]; then
+    case "$(basename "$PKG")" in
+        "GAWP-"*"-$GAWP_BUILD_NUMBER.pkg") ;;
+        *) echo "upload    REFUSED: $(basename "$PKG") is not build $GAWP_BUILD_NUMBER." >&2
+           echo "          Pass the package explicitly, or re-run appstore.sh." >&2
+           exit 1 ;;
+    esac
 fi
 
 [ -f "$PKG" ] || { echo "upload    no package at $PKG" >&2; exit 1; }
