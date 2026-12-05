@@ -390,6 +390,42 @@ public enum MarginPanels {
         return chips
     }
 
+    /// **THE RESIDUES THAT GET A MARKER RATHER THAN A STRIPE.**
+    ///
+    /// Marc, 2026-12-05, `what-gets-a-colour = regions-only`: scattered
+    /// sites *"get a marker on those residues and a chip, so they are
+    /// findable without pretending to be a segment."* This is the chip
+    /// half of that sentence.
+    ///
+    /// It takes `MotifRegions.Split.sites`, so the panel is reading the
+    /// same split the figure was coloured from and cannot disagree with it
+    /// about which residue is which. One chip per name, commonest first,
+    /// and nothing at all when the winning source gave no strays — which
+    /// is every GPCR, because GPCRdb answers in segments only.
+    public static func siteChips(_ sites: [Int: String], source: String,
+                                 in s: Structure) -> [Chip] {
+        guard !sites.isEmpty else { return [] }
+        var byName: [String: [Int]] = [:]
+        for (index, name) in sites { byName[name, default: []].append(index) }
+        var chips = [Chip(
+            id: "\(source).sites",
+            label: "\(source) sites · marked, not coloured",
+            count: sites.count, state: .ready)]
+        // Commonest first, then by name: a panel that reorders itself
+        // between two loads of the same entry is not a record of anything.
+        for name in byName.keys.sorted(by: {
+            let (a, b) = (byName[$0]!.count, byName[$1]!.count)
+            return a == b ? $0 < $1 : a > b
+        }) {
+            let indices = byName[name]!.sorted()
+            chips.append(Chip(id: "\(source).site.\(name)", label: name,
+                              count: indices.count,
+                              residues: ResiduePhrase.observed(indices, in: s),
+                              state: .ready))
+        }
+        return chips
+    }
+
     /// Author numbers to residue indices, for the one source that gives them.
     static func residueIndices(_ numbers: [Int], chain: String,
                                in s: Structure) -> [Int] {

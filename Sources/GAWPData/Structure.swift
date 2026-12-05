@@ -364,6 +364,27 @@ public struct Structure: Sendable {
     /// knows whose definition of "αC" they are looking at.
     public var motifSource: String?
 
+    /// **THE RESIDUES THE SAME SOURCE NAMED THAT ARE NOT A SEGMENT.**
+    ///
+    /// Marc, 2026-12-05, `what-gets-a-colour = regions-only`: a run of
+    /// three or more consecutive residues is a motif and gets a colour;
+    /// *"scattered sites — ATP contacts, metal ligands, the catalytic
+    /// triad — get a marker on those residues and a chip, so they are
+    /// findable without pretending to be a segment."*
+    ///
+    /// Keyed by residue INDEX like `motifs`, and filled from the same
+    /// answer by `MotifRegions.split`, so the two can never disagree
+    /// about which residue is which. Measured on the real 1ATP pocket:
+    /// 79 residues in 16 runs here, six sites — the gatekeeper among
+    /// them, because it is one residue and was previously drawn as a
+    /// stripe of one.
+    public var sites: [Int: String]?
+
+    /// Which database named the sites. The same source as `motifSource`
+    /// whenever both are present: `MotifPrecedence` picks one winner and
+    /// the split divides that one answer.
+    public var sitesSource: String?
+
     /// The `_struct_site` records the entry carries, if any.
     ///
     /// A `var` with an empty default for the same reason `method` and `cell`

@@ -2877,9 +2877,15 @@ struct ShellView: View {
             // about which residue is where.
             let grouped = MotifGrouping.map(klifs: pocket, in: s,
                                             chain: entry.chain)
+            // **APPENDED, NOT ASSIGNED.** This used to write `motifMap`
+            // directly, as did `gpcrdbChips` below it, so the figure was
+            // coloured by whichever of the two was called last and
+            // happened to answer. See `MotifPrecedence`: with a generic
+            // source that answers for nearly everything, last-writer-wins
+            // would quietly cost every kinase its DFG motif.
             if !grouped.isEmpty {
-                motifMap = grouped
-                motifSource = "KLIFS"
+                motifAnswers.append(MotifPrecedence.Answer(
+                    source: "KLIFS", assignment: grouped))
             }
             return MarginPanels.klifsChips(entry, pocket: pocket, in: s)
         } catch {
@@ -2908,8 +2914,8 @@ struct ShellView: View {
                 parsed, accession: accession, mapping: mapping, in: s,
                 authorChain: chain)
             if !segments.isEmpty {
-                motifMap = segments
-                motifSource = "GPCRdb"
+                motifAnswers.append(MotifPrecedence.Answer(
+                    source: "GPCRdb", assignment: segments))
             }
             return MarginPanels.gpcrdbChips(parsed,
                                             accession: accession,
@@ -4855,6 +4861,8 @@ struct ShellView: View {
         pfamDomains = []
         klifsEntry = nil
         motifMap = [:]
+        siteMap = [:]
+        motifAnswers = []
         motifSource = nil
         // The ligand card resets with everything else: a second load must
         // never show the previous structure's ligand while the new one
@@ -5474,6 +5482,14 @@ struct ShellView: View {
     /// whole body — the third such surrender in this file today. A
     /// `String?` costs it nothing.
     @State private var motifMap: [Int: String] = [:]
+    /// The scattered residues the winning source named: markers and chips,
+    /// never stripes. See `MotifRegions`.
+    @State private var siteMap: [Int: String] = [:]
+    /// **EVERY SOURCE'S ANSWER, BEFORE ONE IS CHOSEN.** Collected during
+    /// one fetch and resolved once, by the written-down rule in
+    /// `MotifPrecedence`, rather than by the order the chip builders run
+    /// in.
+    @State private var motifAnswers: [MotifPrecedence.Answer] = []
     @State private var motifSource: String?
     /// The colour statement the load chose for itself. See `adoptMotifs`.
     @State private var defaultColourLine: String?
@@ -5792,12 +5808,51 @@ struct ShellView: View {
             // SIFTS mapping already in hand — one request, not four — and
             // each failure is caught separately, because "no Pfam domain"
             // must not take KLIFS down with it.
+            // Cleared here as well as on load: a second fetch for the
+            // same structure must not add a stale answer to a fresh one.
+            motifAnswers = []
             chips += await pfamChips(accession: accession, mapping: mapping,
                                      fetcher: fetcher, in: s, chain: chain)
             chips += await klifsChips(pdb: accession0, fetcher: fetcher, in: s)
             chips += await gpcrdbChips(entry: entry, accession: accession,
                                        mapping: mapping, fetcher: fetcher,
                                        in: s, chain: chain)
+
+            // **ONE WINNER, CHOSEN BY A WRITTEN RULE, SPLIT ONCE.**
+            //
+            // Marc, 2026-12-05: `who-wins = specialist-wins` and
+            // `what-gets-a-colour = regions-only`. Both live here because
+            // this is the only place that has every source's answer at
+            // once; deciding either inside a chip builder would be
+            // deciding it in a place that cannot see the alternatives.
+            //
+            // The losing answers are NOT discarded quietly: each source's
+            // chips are already in `chips` above, so a reader still sees
+            // what CDD said about a kinase. Only the colouring is
+            // exclusive, because `Structure.motifs` holds one name per
+            // residue and that is what makes the figure and the legend
+            // agree.
+            if let winner = MotifPrecedence.best(motifAnswers) {
+                let split = MotifRegions.split(winner.assignment, in: s)
+                motifMap = split.regions
+                siteMap = split.sites
+                motifSource = winner.source
+                // **CALLED, NOT LEFT TO THE OBSERVER.** `.onChange(of:
+                // motifSource)` fires only when the NAME changes, so a
+                // second fetch that produced a different assignment under
+                // the same source — a chain change, a re-resolution —
+                // would update the maps and never reach the figure. That
+                // is this project's commonest defect: built, and wired on
+                // one path only. The call is idempotent; the colour
+                // statement below it is guarded against a second submit.
+                adoptMotifs()
+                // **AND THE STRAYS ARE SAID OUT LOUD.** A residue moved
+                // from a stripe to a marker has not been dropped, and the
+                // panel has to be able to name it — otherwise the rule
+                // reads as the generic source losing six residues.
+                chips += MarginPanels.siteChips(split.sites,
+                                                source: winner.source, in: s)
+            }
 
             guard structureRevision == revision else { return }
             uniprotState = .ready
@@ -6738,6 +6793,11 @@ struct ShellView: View {
               var s = structure else { return }
         s.motifs = motifMap
         s.motifSource = source
+        // The sites travel with the motifs, from the same answer and the
+        // same split, so the panel and the figure cannot disagree about
+        // which residue is a segment and which is a contact.
+        s.sites = siteMap.isEmpty ? nil : siteMap
+        s.sitesSource = siteMap.isEmpty ? nil : source
         structure = s
         // **AND THE RULER'S ROW GETS THEM TOO**, so Marc's Motifs button
         // has something to colour by. The ribbon was built from the
