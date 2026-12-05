@@ -3010,10 +3010,34 @@ struct FixedViewportTests {
     /// So the claim is now about where the capsule is drawn, plus the line's
     /// own fixed height — which stops the capsule reflowing as the subject
     /// changes length, the same failure one level down.
+    /// **IS THE BOTTOM STRIP AN OVERLAY, rather than in the layout flow?**
+    ///
+    /// Two tests used to ask this by matching the whole expression,
+    /// `.overlay(alignment: .bottom) { bottomStripContent }`, closing brace
+    /// and all. On 2026-12-04 the strip gained a `!requests.showingHelp`
+    /// guard so it stops drawing over the help page — a change that does
+    /// not touch what either test protects — and both failed, costing a
+    /// gate run and reading like a real defect.
+    ///
+    /// The claim is that the strip is an OVERLAY, which is what keeps it
+    /// from taking height off the figure. So that is what this asks: the
+    /// modifier is there, and the strip is what it draws. Whatever sits
+    /// between them is not this test's business.
+    static func bottomStripIsAnOverlay(in src: String) -> Bool {
+        guard let r = src.range(of: ".overlay(alignment: .bottom)") else {
+            return false
+        }
+        // The modifier's own body, not the rest of the file: far enough to
+        // clear a guard and a comment, short enough that an unrelated
+        // mention further down cannot satisfy it.
+        let tail = src[r.upperBound...].prefix(400)
+        return tail.contains("bottomStripContent")
+    }
+
     @Test("the line floats over the figure and holds its own height")
     func lineHoldsItsRow() throws {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
-        #expect(src.contains(".overlay(alignment: .bottom) { bottomStripContent }"),
+        #expect(FixedViewportTests.bottomStripIsAnOverlay(in: src),
                 "the command capsule is no longer an overlay on the viewport, so everything in it takes space from the figure as the deleted bar did")
         let view = try AppSurfaceTests.code(at: "Sources/GAWPApp/OverlayLineView.swift")
         #expect(view.contains(".frame(height: CGFloat(IconMetrics.gridUnit) * 4)"),
@@ -3091,7 +3115,7 @@ struct FixedViewportTests {
         // that corner, and the capsule is bottom-CENTRE.
         #expect(src.contains(".overlay(alignment: .bottomLeading)"),
                 "the legend no longer has its corner")
-        #expect(src.contains(".overlay(alignment: .bottom) { bottomStripContent }"),
+        #expect(FixedViewportTests.bottomStripIsAnOverlay(in: src),
                 "the capsule no longer floats over the viewport, so it is taking space from the figure")
     }
 }

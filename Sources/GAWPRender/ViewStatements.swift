@@ -95,8 +95,28 @@ public enum ViewStatements {
     /// app's instruments. An empty return means the script says nothing
     /// about the camera, which is the common case and not a failure.
     @discardableResult
+    /// **`padding` IS NOT DECORATION, IT IS THE CHROME.**
+    ///
+    /// The app's panels sit OVER the drawable, so the part of the viewport
+    /// nobody is standing in front of is smaller than the window.
+    /// `Engine.fitVisible` has framed the load against that visible box
+    /// since 1.60 — it passes the visible aspect and the extra room as
+    /// padding — and this walk did not, so it framed to the full drawable
+    /// with `frame`'s own 6%. Two framings in one app, and the one an
+    /// explicit `look at` reached was the one that left the figure partly
+    /// behind the sequence panel and hanging off the top.
+    ///
+    /// Measured on 1HHO at 1440x900: without `look at the protein` the
+    /// molecule sits inside the frame with the bar reading 10 Å; with it,
+    /// the same molecule in the same window was clipped on all four edges
+    /// and the bar read 5 Å.
+    ///
+    /// The defaults are the no-chrome case, which is what `gawp-cli` has:
+    /// an exported figure has no panels over it, so it frames to the whole
+    /// page and these two arguments do not apply to it.
     public static func apply(_ script: [String], to camera: inout Camera,
                              aspect: Float = 4.0 / 3.0,
+                             padding: Float = 0.06,
                              spheres: (ObjectPhrase) -> [SIMD4<Float>]?)
         -> [String] {
         var said: [String] = []
@@ -145,6 +165,7 @@ public enum ViewStatements {
                 // stops closing in, and for anything bigger than a small
                 // ligand nothing changes at all.
                 camera.frame(points: points, aspect: aspect,
+                             padding: padding,
                              minimumHalfExtent: Camera.lookAtMinimumExtent)
             case .turn:
                 guard let angle = st.modifiers

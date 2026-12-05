@@ -17606,3 +17606,119 @@ two initial states and the states themselves are ordinary ones.
 None of these blocks submission. All four are visible to anyone who opens
 the app, which is the point: the gate was green and the screenshots were
 not.
+
+## 2026-12-04 — 1.62: the camera verb framed to a window the panels cover
+
+Four defects the store screenshots found, fixed, plus the two things Marc
+asked for in the same breath.
+
+**`look at <selection>` framed to the whole drawable.** `Engine.fitVisible`
+has framed the LOAD into the part of the viewport the margin and the
+sequence panel do not cover since 1.60 — it passes the visible aspect and
+the extra room as padding, about 47% when the strip covers a fifth of the
+height. `applyCamera` called the same walk with neither, so it took
+`frame`'s own 6% against the full window. Two framings in one app, and the
+one an explicit statement reached was the wrong one. That is the exact
+shape of the note already sitting above `Camera.spheres`, written when the
+previous version of this bug was fixed from the other direction.
+
+| 1HHO at 1440x900 | result | scale bar |
+|---|---|---|
+| `show the protein as cartoon` | fits, margin all round | 10 Å |
+| the same plus `look at the protein`, before | clipped on four edges | 5 Å |
+| the same plus `look at the protein`, after | fits, margin all round | 10 Å |
+
+**And the first fix only half-worked, which is the part worth keeping.**
+The chrome's insets are measured once a frame from the draw closure, which
+is AFTER the script is first applied — so at load `applyCamera` read a
+visible box of the whole window and framed to it anyway. The figure came
+out better and still clipped. The camera re-applies when the insets change
+now, which is safe for a reason specific to this project: the script IS
+the state, so the walk restarts from `home` every time and a drag's own
+`turn`, `pan` and `zoom` are lines in it. Nothing accumulates and nothing
+a person did is lost.
+
+The CLI keeps the old defaults, deliberately: an exported figure has no
+panels over it and must not gain a margin because the app needs one.
+
+**The ruler row was pinned to 288 points for four labels.** `.frame(width:
+gridUnit * 36)` on a segmented picker, one of whose labels is "Secondary
+Structure", so at 1440x900 — the size the App Store takes screenshots at —
+the fourth read "Figure Col". It is four glass chips sized by their
+contents now, which is also Marc's *"make the buttons above the ruler
+glass"*.
+
+**A kinase loaded into motif colours with the row still saying Chemistry.**
+`adoptMotifs` submits `colour the protein by motif` and never touched the
+row, which sat on its initial `.chemistry`.
+
+**The first fix for it was written one line too late to run.** It went
+below the early return that fires whenever the script already colours the
+protein — so it worked for a bare `load 1atp` and did nothing for any
+script that asks for motifs by name, which is every one of the store's own
+screenshot scripts. Found by looking at the screenshot it was supposed to
+fix. The return is a flag now, and a colouring a person picked is still
+never overwritten.
+
+**The help page ran under the command bar and out the bottom.** The page
+is an overlay on the canvas; the sequence panel and the command bar are an
+overlay on the shell, so they drew on top of it, and because the page runs
+the full height of the window its text reappeared in the few points below
+the bar and was cut off by the window edge. A verb row visible twice with
+the bar through the middle. They carry the same `!requests.showingHelp` the
+scale bar and the legend already had.
+
+### the glass, and a floor that was real
+
+Marc: *"increase the transparency on the glass panels a little more"*.
+`Chrome.scrim` was 0.60 and its comment called that fable's measured floor.
+Re-deriving it against this project's own palette reproduced the figure
+exactly — 4.60:1 for primary text against the worst case of pure white
+behind the panel — so the claim had been true and the floor was real.
+
+| scrim | worst case (white behind) | mid-grey behind |
+|---|---|---|
+| 0.60 | 4.6:1 | 6.9:1 |
+| 0.58 | 4.3:1 | |
+| 0.55 | 3.8:1 | |
+| **0.52, shipped** | **3.5:1** | **8.7:1** |
+
+No text colour recovers it: in the dark theme the text is light, so a
+panel the structure has pushed near white kills it whatever the foreground
+does. Shipped at 0.52 because Marc asked for it and it is his call, with
+the number written down rather than the old comment left standing as a
+claim that had stopped being true. `Chrome` moved from `GAWPApp` to
+`GAWPStyle` to make it testable at all — a number that states a
+measurement and cannot be measured is the shape this repo keeps finding in
+its own documents — and `GlassScrimTests` recomputes the whole table,
+including that 0.58 fails, which is what makes 0.60 a floor and not a
+round number.
+
+### what I got wrong about the harness hang
+
+I reported `--expand` together with `--seqcolour` as a main-thread
+deadlock. **It is not a deadlock.** `sample` shows the main thread IDLE in
+the event loop, not spinning and not blocked, no crash report is written,
+and the window is simply never created. It also needs a third condition I
+had missed: `recovered.gawp` must be ABSENT, which is exactly the state
+`shots.sh` arranges by moving it aside — which is why it reproduced under
+the harness every time and never by hand until I replicated that step.
+
+Deferring both publishes past the first layout does not fix it, nor does
+half a second. `--expand` with `--showhelp` publishes from the same place
+and is fine. Neither flag is reachable by a user. Left open and
+characterised rather than guessed at; the deferral stays because
+publishing during `onAppear` is worth avoiding on its own, and its comment
+says in as many words that it is not the fix.
+
+### two tests that measured the source, again
+
+The gate failed on `.overlay(alignment: .bottom) { bottomStripContent }`,
+matched as a whole expression by two tests that mean "the strip is an
+overlay rather than in the layout flow". Adding a `!showingHelp` guard
+inside it touches nothing either test protects, and both failed and read
+like real defects. They ask the question now instead of matching the
+spelling, and the rewrite was checked by turning the overlay into a
+`safeAreaInset` and watching both fail. Fifth instance of this pattern in
+the repo; the memory note on it is now about one line short of being a
+policy.

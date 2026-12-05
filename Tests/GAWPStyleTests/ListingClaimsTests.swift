@@ -180,4 +180,42 @@ struct ListingClaimsTests {
         #expect(missing.isEmpty,
                 "the privacy policy does not list: \(missing.joined(separator: ", "))")
     }
+
+    /// **THE WALK CAN TAKE THE VISIBLE BOX; THE APP HAS TO HAND IT OVER.**
+    ///
+    /// `LookAtFramingTests` proves `ViewStatements.apply` honours the
+    /// padding it is given. That is half of it: the defect was that
+    /// `applyCamera` never gave it one, so `look at` framed to the whole
+    /// drawable while `fitVisible` framed the load to the part the panels
+    /// leave. Built and not wired, which is this project's commonest
+    /// defect and invisible to any test of the walk alone.
+    ///
+    /// A source check because the app's camera cannot run without a
+    /// window. It pins the call's ARGUMENTS and not its surroundings, the
+    /// smallest thing that would really change if the wiring came out.
+    @Test("the app frames look at through the visible box")
+    func applyCameraPassesTheVisibleBox() throws {
+        let src = try Self.read("Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("engine.visibleFrame"),
+                "nothing reads the visible box any more")
+        #expect(src.contains("aspect: box.aspect, padding: box.padding"),
+                "applyCamera no longer hands the walk the visible box")
+        // And the load still goes through the same numbers, or the two
+        // framings have drifted apart again.
+        #expect(src.contains("camera.frame(points: spheres, aspect: box.aspect,"),
+                "fitVisible no longer frames through visibleFrame")
+        // The insets arrive a frame late, so something has to re-apply.
+        #expect(src.contains("chromeInsetsChanged"),
+                "nothing re-frames when the chrome's insets are measured")
+    }
+
+    /// The ruler row follows the figure when a database assigns motifs.
+    @Test("adopting motifs moves the ruler row, not only the figure")
+    func motifAdoptionMovesTheRow() throws {
+        let src = try Self.read("Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("requests.sequenceColouring = .motif"),
+                "adoptMotifs no longer moves the row")
+        #expect(src.contains("sequenceColouringChosen"),
+                "nothing records whether a person picked the colouring")
+    }
 }

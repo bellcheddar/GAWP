@@ -1,50 +1,55 @@
-Build 61. Figures that tell the truth about themselves.
+Build 62 (1.62): what to test
 
-WHAT TO TRY FIRST
+THE CAMERA VERB FRAMED FIGURES WRONG, AND THIS IS THE FIX.
 
-Zoom into a binding site, or say `look at the ligand`, then export with
-⌘E. The figure should be the one you were looking at. Before this build
-the traced export quietly re-framed on the whole structure while the
-scale bar kept describing your zoom, so an exported figure could carry a
-5 Å bar across a 20 Å view. Check the bar against the scale you expect.
+`look at <something>` framed the subject to the whole window while the
+margin and the sequence panel sit over a fifth of it, so the figure was
+drawn larger than the space it had and clipped. Worth checking directly:
 
-THE KEY
+    load 1hho
+    hide water
+    show the protein as cartoon
+    look at the protein
 
-Open a kinase and look at the colour key at the bottom left. Every motif
-should be listed, in as many columns as it takes. It used to show eight
-and say that eleven more were only visible in an export.
+Before, that came up cut off on all four edges with the scale bar reading
+5 Å. It should now sit inside the frame with a margin and read 10 Å, which
+is what the same script without the `look at` line has always done.
 
-Now export that figure. The key should be in the file too, complete. On a
-structure with many chains it was not merely shortened in the export, it
-was dropped: a spike protein coloured by chain exported with eighteen
-colours on it and nothing to read them by. Try 6VXX coloured by chain in
-both PNG and PDF; the two should agree.
+The load and an explicit `look at` now compute their framing from one
+place, so they cannot drift apart again, and the camera re-frames once the
+chrome's insets are measured rather than keeping the answer it had before
+they were.
 
-THE MOTIFS BUTTON
+ALSO IN THIS BUILD
 
-A fourth button on the sequence ruler, to the left of Chemistry. It
-colours the row and the structure by KLIFS motif for a kinase, or GPCRdb
-segment for a GPCR. Press it within a second of opening a kinase, before
-the lookup has answered, and it should still come good when the answer
-lands.
+The row above the sequence ruler is four glass chips instead of a
+segmented control pinned to 288 points. "Figure Colours" used to be cut to
+"Figure Col" at 1440x900, which is the size the App Store takes its
+screenshots at.
 
-Press it on something that is neither. The figure should stay as it was
-and the header should say `by motif · not drawn` rather than claiming a
-colouring the figure has not got.
+A kinase that loads into KLIFS motif colours now shows Motifs selected in
+that row. The figure went into motif colours with a motif legend beside it
+while the row still said Chemistry, which is two parts of one window
+disagreeing about what colouring is in force. A colouring you pick
+yourself is never overwritten by it.
 
-ASKING ABOUT MOTIFS
+The help page covers the whole window. The sequence panel and the command
+bar used to draw over it, and because the page runs the full height, its
+text reappeared in the few points below the command bar and was cut off by
+the window edge, so a verb row read twice with the bar through it.
 
-In the chat tab, ask what motifs this kinase has. It should name them and
-cite KLIFS. It used to answer with the kinase's name.
+The glass panels are more transparent: the scrim under their text went
+from 0.60 to 0.52. This is a deliberate trade and worth an eye. Against a
+pale structure filling the area behind a panel, primary text now measures
+3.5:1 rather than 4.6:1, which is below what AA asks of normal text and
+above what it asks of large. Against anything mid-toned there is more
+headroom than there was before. If it reads badly over a white surface,
+that is the number to move.
 
-WHEN SOMETHING CANNOT BE DRAWN
+KNOWN, NOT FIXED
 
-Ask for a colouring a structure has no data for: motifs on a ubiquitin,
-or chemistry on a DNA duplex. It should say what is missing rather than that
-the colouring does not exist, and a genuine typo should still get the
-list of what GAWP does know.
-
-PORPHYRINS, BEYOND HAEM
-
-Open a chlorophyll or a sirohaem and look at the ligands tab. Both should
-draw as macrocycles with the metal in the middle, as haem did in 1.60.
+`--expand` together with `--seqcolour` still brings the app up with no
+window when there is no recovered session, so no screenshot can combine an
+expanded panel with a forced ruler colouring. Neither flag is reachable by
+a user. The main thread is idle rather than blocked and nothing crashes;
+it is characterised in BENCHMARKS and left open rather than guessed at.

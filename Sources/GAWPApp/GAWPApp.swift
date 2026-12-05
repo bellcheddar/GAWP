@@ -170,6 +170,24 @@ final class FileRequests: ObservableObject {
     /// Reversed cheaply because build 32 is the first on TestFlight and no
     /// tester has formed a habit around either answer.
     @Published var sequenceColouring: SequenceColouring = .chemistry
+    /// **WHETHER A PERSON PICKED IT, as opposed to it never having been
+    /// touched.**
+    ///
+    /// A kinase loads, KLIFS answers, the figure goes into motif colours
+    /// and the legend says so — and the row above the ruler went on
+    /// showing `Chemistry` selected, because `.chemistry` is the initial
+    /// value and nothing told it otherwise. Two parts of one window
+    /// disagreeing about what colouring is in force, which is the kind of
+    /// thing a reader resolves by trusting the wrong one.
+    ///
+    /// `adoptMotifs` may move the row to `motif`, but only while this is
+    /// false: overwriting a choice somebody made in the second before the
+    /// lookup returned would be worse than the disagreement.
+    @Published var sequenceColouringChosen: Bool = false
+    /// Bumped when the chrome's measured insets change, so the shell can
+    /// re-apply the script's camera against the visible box it now has.
+    /// See `ChromeInsets.apply(to:)`.
+    @Published var chromeInsetsChanged: Int = 0
     /// Which dichromacy the viewport simulates, if any. Lives here with the
     /// other menu-driven state; it is a lens, not part of the figure.
     /// **CHROME. Whether the figure carries its own site markers.**
@@ -982,6 +1000,7 @@ struct GAWPApp: App {
                 // answers, not what the figure is.
                 ForEach(SequenceColouring.allCases, id: \.rawValue) { c in
                     Button("Sequence Colour: \(c.label)") {
+                        FileRequests.shared.sequenceColouringChosen = true
                         FileRequests.shared.sequenceColouring = c
                     }
                 }
@@ -2304,7 +2323,24 @@ struct ShellView: View {
                 // of. `Shell.floatingBottomStrip` is the height they claim,
                 // read by the legend and the scale bar so the figure's own
                 // corner furniture clears them.
-                .overlay(alignment: .bottom) { bottomStripContent }
+                // **NOT OVER THE HELP PAGE.**
+                //
+                // Marc, 2026-12-03: clicking `help` *"should replace the
+                // splash screen"*. The page is an overlay on the canvas and
+                // this strip is an overlay on the shell, so the sequence
+                // panel and the command bar drew ON TOP of the
+                // documentation — and because the page runs the full height
+                // of the window, its scrolling text reappeared in the few
+                // points below the command bar and was cut off by the
+                // window edge. A verb row with the command bar through the
+                // middle of it.
+                //
+                // The same `!requests.showingHelp` the scale bar and the
+                // colour legend already carry, applied to the last two
+                // things that were still drawing over it.
+                .overlay(alignment: .bottom) {
+                    if !requests.showingHelp { bottomStripContent }
+                }
                 .onPreferenceChange(BottomStripHeightKey.self) { h in
                     bottomStrip = h
                     ChromeInsets.bottom = h
@@ -2453,6 +2489,7 @@ struct ShellView: View {
         // themselves, because overwriting a deliberate choice with a
         // default is worse than not having the default.
         .onChange(of: motifSource) { _, _ in adoptMotifs() }
+
         .onChange(of: requests.sequenceColouring) { _, mode in
             guard structure != nil,
                   let line = mode.structureStatement else { return }
@@ -3635,7 +3672,30 @@ struct ShellView: View {
            i + 1 < CommandLine.arguments.count,
            let c = SequenceColouring(
                rawValue: CommandLine.arguments[i + 1]) {
-            requests.sequenceColouring = c
+            // **AFTER THE FIRST LAYOUT, NOT DURING IT**, because
+            // assigning here runs the `onChange` observer below, which
+            // calls `submit` — a script mutation in the middle of the
+            // first body evaluation.
+            //
+            // **THIS IS NOT THE FIX FOR THE NO-WINDOW CASE, and saying so
+            // is the point of this comment.** `--expand` together with
+            // `--seqcolour` brings the app up with no window at all when
+            // `recovered.gawp` is absent, which is exactly the state
+            // `shots.sh` arranges, so no screenshot can combine an
+            // expanded panel with a forced ruler colouring. Measured
+            // 2026-12-04: the main thread is IDLE in the event loop, not
+            // spinning and not blocked, and no crash report is written —
+            // the window is simply never created. Deferring to the next
+            // turn of the run loop does not change it, nor does half a
+            // second. Either flag alone is fine, and so is `--expand`
+            // with `--showhelp`, which publishes from the same place.
+            //
+            // The deferral stays because publishing during `onAppear` is
+            // worth avoiding on its own. It is not a fix for the above.
+            DispatchQueue.main.async {
+                requests.sequenceColouringChosen = true
+                requests.sequenceColouring = c
+            }
             if ProcessInfo.processInfo.environment["GAWP_ARGV_DEBUG"] != nil {
                 // And whether the figure's colours actually reach the
                 // row: a toggle that reads an empty table silently
@@ -5022,34 +5082,69 @@ struct ShellView: View {
                                   weight: .semibold))
                     .foregroundStyle(swiftUIColour(theme.accent))
                 Spacer(minLength: 0)
-                Picker("", selection: Binding(
-                    get: { requests.sequenceColouring },
-                    // **THE FIGURE FOLLOWS FROM AN `onChange`, NOT FROM
-                    // HERE.**
-                    //
-                    // Submitting in the picker's setter works for a
-                    // click and not for `--seqcolour`, which assigns the
-                    // state directly — so the harness would photograph a
-                    // ruler in one scheme and a figure in another and
-                    // report it as correct. That is the shape of
-                    // `--storeshot --script`, which took a path nobody
-                    // could reach and measured nothing for a week.
-                    //
-                    // One observer, below, catches both.
-                    set: { requests.sequenceColouring = $0 })) {
+                // **GLASS CHIPS, AND NOT A SEGMENTED PICKER PINNED TO 288
+                // POINTS.**
+                //
+                // Marc, 2026-12-04: *"make the buttons above the ruler
+                // glass"* — and the picker had a second problem the store
+                // screenshots made plain. It was `.frame(width: gridUnit *
+                // 36)`, which is 288 pt for four labels one of which is
+                // "Secondary Structure", so at 1440x900 — the size the App
+                // Store takes its screenshots at — the last one read
+                // "Figure Col" with the rest of the word outside the
+                // panel. A control that names the colouring in force, with
+                // its name cut in half.
+                //
+                // Sized by its contents now, so the labels decide the
+                // width instead of a number decided before the fourth
+                // label existed. The row has about 850 pt to sit in and
+                // wants a little over 400.
+                HStack(spacing: Chrome.hair) {
                     ForEach(SequenceColouring.allCases, id: \.self) { c in
-                        Text(c.label).tag(c)
+                        sequenceColourChip(c)
                     }
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: CGFloat(IconMetrics.gridUnit * 36))
                 .help("What the sequence row's colours mean, and what the "
-                      + "figure is put into: residue chemistry, secondary "
-                      + "structure, or the colours the figure is already "
-                      + "using.")
+                      + "figure is put into: the motifs a database assigned, "
+                      + "residue chemistry, secondary structure, or the "
+                      + "colours the figure is already using.")
             }
         }
+    }
+
+    /// One chip in the row above the ruler.
+    ///
+    /// Extracted because four of these inline is where this file's
+    /// type-checker budget goes, every time.
+    @ViewBuilder
+    private func sequenceColourChip(_ c: SequenceColouring) -> some View {
+        let on = requests.sequenceColouring == c
+        Button {
+            // **THE CHOICE IS RECORDED, so a default cannot overwrite it.**
+            // `adoptMotifs` moves this row to `motif` when KLIFS answers,
+            // and must not do that to somebody who picked one first.
+            requests.sequenceColouringChosen = true
+            requests.sequenceColouring = c
+        } label: {
+            Text(c.label)
+                .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                              weight: on ? .semibold : .regular))
+                .foregroundStyle(swiftUIColour(on ? theme.accent
+                                                  : theme.secondaryText))
+                .padding(.horizontal, Chrome.inner)
+                .padding(.vertical, Chrome.hair)
+                .fixedSize(horizontal: true, vertical: false)
+        }
+        .buttonStyle(.plain)
+        .glassSurface(theme, radius: Chrome.wellRadius)
+        .overlay(
+            RoundedRectangle(cornerRadius: Chrome.wellRadius,
+                             style: .continuous)
+                .strokeBorder(swiftUIColour(on ? theme.accent : theme.border)
+                                .opacity(on ? 0.9 : 0.4),
+                              lineWidth: 1)
+        )
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }
 
     @ViewBuilder private var searchField: some View {
@@ -6666,13 +6761,35 @@ struct ShellView: View {
         structureRevision += 1
         // A colour the USER chose is left alone; the load's own default
         // is not, because that is what this is a better default than.
+        var userColour: String?
         for card in script.cards where card.statement.verb == .colour {
             let line = card.line
             guard line != defaultColourLine else { continue }
             let text = card.statement.object?.text ?? ""
-            if text.contains("protein") { return }
+            if text.contains("protein") { userColour = line; break }
         }
-        submit("colour the protein by motif")
+        if userColour == nil { submit("colour the protein by motif") }
+        // **AND THE ROW ABOVE THE RULER SAYS SO.**
+        //
+        // The figure went into motif colours with a KLIFS legend beside it
+        // while the button row still showed `Chemistry` selected — the
+        // initial value, which nothing had moved. Two parts of one window
+        // disagreeing about what colouring is in force.
+        //
+        // **AFTER the early return became a flag, not before.** The first
+        // version of this sat below a `return` that fires whenever the
+        // script already colours the protein — so it worked for a bare
+        // `load 1atp` and did nothing for any script that asks for motifs
+        // by name, which is every one of the store's own screenshot
+        // scripts. The figure said motif, the row said Chemistry, and the
+        // fix had been written one line too late to run.
+        //
+        // Only while nobody has picked one: a choice made in the second
+        // before KLIFS answered is a choice, and this is a default.
+        let endsUpByMotif = userColour.map { $0.contains("by motif") } ?? true
+        if endsUpByMotif, !requests.sequenceColouringChosen {
+            requests.sequenceColouring = .motif
+        }
         // **AND THE STRUCTURE TURNS THE RIGHT WAY UP.** Fix 1 and fix 5
         // read the same assignment: the motifs that colour a kinase are
         // the motifs that say where its N-lobe is. The canvas owns the
@@ -9650,14 +9767,29 @@ struct CanvasWorkspace: View {
         var chromeTrailing: CGFloat = 0
         var chromeBottom: CGFloat = 0
 
-        func fitVisible(_ spheres: [SIMD4<Float>]) {
+        /// **THE VISIBLE BOX, FOR EVERY FRAMING AND NOT JUST THE LOAD.**
+        ///
+        /// `fitVisible` computed these two numbers inline and `look at`
+        /// never saw them, so an explicit camera statement framed to the
+        /// whole drawable and the chrome covered what it left over. They
+        /// are one computation now, read by `fitVisible` below and by
+        /// `applyCamera`, so the load and a `look at` cannot frame
+        /// differently again.
+        var visibleFrame: (aspect: Float, padding: Float) {
             let size = host.pointSize
             let w = max(size.width, 1), h = max(size.height, 1)
             // The fraction of each axis that is actually visible. Floored
             // so a mid-layout measurement cannot divide by nothing.
             let visW = max(0.25, (w - chromeTrailing) / w)
             let visH = max(0.25, (h - chromeBottom) / h)
-            let visible = Float((w * visW) / (h * visH))
+            // `frame`'s own 6% becomes 1.06/visH: the fit it computes
+            // against the full drawable, enlarged to sit inside the part
+            // of it that is not behind the chrome.
+            return (Float((w * visW) / (h * visH)), Float(1.06 / visH) - 1)
+        }
+
+        func fitVisible(_ spheres: [SIMD4<Float>]) {
+            let box = visibleFrame
             // **THE EXTRA ROOM GOES IN AS PADDING**, so `frame` computes
             // the near and far planes from the span it actually used.
             //
@@ -9670,11 +9802,8 @@ struct CanvasWorkspace: View {
             // interaction harness caught it; nothing else would have,
             // because the camera's own numbers all looked reasonable.
             //
-            // `frame`'s own 6% becomes 1.06/visH: the fit it computes
-            // against the full drawable, enlarged to sit inside the part
-            // of it that is not behind the chrome.
-            camera.frame(points: spheres, aspect: visible,
-                         padding: Float(1.06 / visH) - 1)
+            camera.frame(points: spheres, aspect: box.aspect,
+                         padding: box.padding)
         }
 
         func reorient(_ s: Structure) {
@@ -10489,7 +10618,18 @@ struct CanvasWorkspace: View {
                   sel.count > 0 else { return nil }
             return Camera.spheres(of: Array(sel.atomIndices), in: s)
         }
-        ViewStatements.apply(lines, to: &engine.camera, spheres: resolve)
+        // **THROUGH THE VISIBLE BOX, THE SAME ONE THE LOAD FRAMES TO.**
+        //
+        // Without this the walk took `apply`'s defaults — the whole
+        // drawable at 6% padding — while `fitVisible` had been framing the
+        // load into the part of the viewport the panels do not cover since
+        // 1.60. So `load 1hho` drew a molecule that fitted and `load 1hho`
+        // plus `look at the protein` drew the same molecule clipped on all
+        // four edges, with the scale bar stepping 10 Å to 5 Å to say so.
+        let box = engine.visibleFrame
+        ViewStatements.apply(lines, to: &engine.camera,
+                             aspect: box.aspect, padding: box.padding,
+                             spheres: resolve)
         // **THE BASELINE A DRAG IS MEASURED FROM.**
         //
         // A drag writes `turn the view <angle> degrees about <axis>`, and
@@ -10503,6 +10643,7 @@ struct CanvasWorkspace: View {
         cameraBaseline = engine.camera.orientation
         if !trailing.isEmpty {
             ViewStatements.apply(trailing, to: &engine.camera,
+                                 aspect: box.aspect, padding: box.padding,
                                  spheres: resolve)
             dragSentenceAngle = trailing
                 .compactMap { try? Canon.parse($0) }
@@ -12475,6 +12616,20 @@ struct CanvasWorkspace: View {
             // **TURN IT THE RIGHT WAY UP** once KLIFS or GPCRdb has said
             // which end is which. The shell does the fetching and the
             // canvas owns the camera, so the two meet here.
+            // **THE CAMERA FOLLOWS THE VISIBLE BOX.**
+            //
+            // The chrome's insets are measured a frame after the script is
+            // first applied, so at load `applyCamera` framed `look at the
+            // protein` against the whole window and the panels then covered
+            // the overflow. Re-applying is safe because the script IS the
+            // state: the walk starts from `home` and a drag's own `turn`,
+            // `pan` and `zoom` are lines in it.
+            //
+            // Here and not in the shell because this is where the camera
+            // is, which is the same reason `applyCamera` itself is here.
+            .onChange(of: requests.chromeInsetsChanged) { _, _ in
+                applyCamera()
+            }
             .onChange(of: requests.reorientRequested) { _, w in
                 performReorient(w)
             }
@@ -14763,8 +14918,27 @@ enum ChromeInsets {
         // the picture out from under the chrome; it does not make it
         // smaller, so a tall figure framed to the whole drawable was
         // centred correctly and still clipped. See `Engine.fitVisible`.
+        // **AND WHEN THEY CHANGE, THE SCRIPT'S CAMERA IS RE-APPLIED.**
+        //
+        // These are written once a frame from the draw closure, which is
+        // AFTER the script is first applied — so at load `applyCamera`
+        // read a visible box of the whole window, framed `look at the
+        // protein` to it, and the panels then covered what it left over.
+        // 1HHO came up clipped on all four edges with the bar reading
+        // 5 Å; without the `look at` line, which is framed by
+        // `fitVisible` a frame later, the same molecule fitted at 10 Å.
+        //
+        // Re-applying is safe because the script IS the state: the walk
+        // starts from `home` every time and a drag's own `turn`, `pan`
+        // and `zoom` are lines in it, so nothing a person did is lost and
+        // nothing accumulates. §1.
+        //
+        // Only on a real change, or this would fire every frame.
+        let changed = engine.chromeTrailing != trailing
+            || engine.chromeBottom != bottom
         engine.chromeTrailing = trailing
         engine.chromeBottom = bottom
+        if changed { FileRequests.shared.chromeInsetsChanged += 1 }
     }
 
     /// The shift for a viewport of `viewport` POINTS with `trailing` and

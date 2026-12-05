@@ -19,46 +19,6 @@
 import SwiftUI
 import GAWPStyle
 
-/// **ONE SET OF NUMBERS FOR EVERY GLASS SURFACE.**
-///
-/// Fable's design review of 2026-11-28 counted eight corner radii, five
-/// materials and five different left text edges inside one capsule, which
-/// is what Marc meant by "inconsistent border shapes and sizes" and "wasted
-/// space, different padding".
-///
-/// The scale is concentric: an inner radius is the outer one minus the
-/// padding between them, so a well inside a panel looks machined rather
-/// than approximate. A 9.6 pt well inside an 18 pt capsule did not.
-public enum Chrome {
-    // Spacing: an 8 pt grid with a 4 pt half-step.
-    /// Row and chip gaps.
-    public static let hair: CGFloat = 4
-    /// Panel inner padding, the gap between panels, and the window edge.
-    public static let tight: CGFloat = 8
-    /// Well horizontal padding, panel vertical padding.
-    public static let inner: CGFloat = 12
-    /// Panel horizontal padding.
-    public static let panel: CGFloat = 16
-
-    /// Margin, sequence panel, command capsule, script cards.
-    public static let panelRadius: CGFloat = 16
-    /// Entry wells, the in-force box, the legend.
-    public static let wellRadius: CGFloat = 8
-    /// Labels and tool highlights.
-    public static let cellRadius: CGFloat = 4
-
-    /// **THE SCRIM UNDER TEXT ON GLASS.**
-    ///
-    /// Inside the glass, above the blurred structure and below the text, so
-    /// the structure stays visible as shape and colour while the words have
-    /// something to sit on. 0.60 is fable's measured floor: in dark, primary
-    /// text clears 4.6:1 against the worst case of pure white behind the
-    /// panel, and 6.9:1 against mid-grey.
-    public static let scrim: Double = 0.60
-    /// Wells sit on scrim plus this, about 0.88 effective.
-    public static let wellFill: Double = 0.70
-}
-
 extension View {
 
     /// The app's glass surface: real glass on screen, the old flat colour
