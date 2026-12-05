@@ -17814,3 +17814,38 @@ which is precisely what `adoptMotifs()` exists to prevent and what the
 site's Annotation tab now advertises. The fix is to re-apply a refused
 motif colouring when the assignment lands, the same way the chrome insets
 re-apply the camera. **Not fixed; measured and recorded.**
+
+### 2026-12-05 — correction: the GLP-1R load is not a defect, it is four serial lookups
+
+The entry above records "a first load of an unseen accession is not
+coloured by motif" as an open defect. **That is wrong, and measuring it
+is what showed it.** I had drawn the conclusion from one screenshot taken
+with `shots.sh`'s default two-second settle.
+
+Measured properly, with the whole content cache moved aside so that every
+lookup had to go to the network:
+
+| Settle after launch, cold cache | 7LCJ |
+|---|---|
+| 2 s (the default `shots.sh` uses) | white, `colour the protein by motif` reported *not drawn* |
+| 6 s | 16 GPCRdb segments keyed, legend drawn, ruler on Motifs |
+| 16 s | the same |
+
+So `adoptMotifs()` works exactly as its comment says: the figure is
+re-applied when the assignment lands. What the first screenshot caught
+was the app two seconds into a sequence of four lookups — SIFTS, UniProt,
+Pfam, KLIFS, then GPCRdb — which `fetchUniProtAnnotations` awaits one
+after another, sharing one SIFTS mapping. A reader watching the window
+sees the structure arrive, then colour.
+
+**The one thing worth taking from it** is that those four are awaited in
+series when only the SIFTS mapping is a dependency of the others: Pfam,
+KLIFS and GPCRdb do not depend on each other and could be fetched
+together. That is an optimisation of a cold first load, not a
+correctness defect, and it is recorded here rather than done.
+
+**The method, not the finding, is the lesson.** "Look at the app" found
+the white figure; it took a second measurement to find out whether the
+figure was wrong or merely early, and I wrote it up as a defect in
+between. A screenshot is a sample, and a sample of something that is
+still converging is not evidence about where it converges.
