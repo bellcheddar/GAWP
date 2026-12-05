@@ -17889,3 +17889,80 @@ Final state of the three URLs Apple holds:
 
 None carries a fragment, and all three are generated pages rather than
 hand-written ones.
+
+---
+
+## Annotation coverage: one endpoint across ten target families
+
+2026-12-05. Marc asked how to widen annotation coverage past kinases and
+GPCRs so that more of the structures a drug discovery project actually
+opens arrive coloured, KRAS named first.
+
+Two families are annotated today and each cost a bespoke connector:
+KLIFS (85-position pocket, DFG and αC states, keyed by PDB id, answering
+in author numbering) and GPCRdb (Ballesteros–Weinstein segments, keyed by
+UniProt entry name, answering in UniProt positions). A third family would
+have cost a third connector, so the question measured first was whether a
+generic residue-level source exists at all.
+
+It does, and it was already half-wired: InterPro, the host behind Pfam,
+serves residue annotations from CDD, PIRSR and SFLD at
+
+    /interpro/api/protein/uniprot/{accession}/?residues
+
+keyed by accession, answering in UniProt positions — the same frame as
+Pfam, so it rides the SIFTS mapping `fetchUniProtAnnotations` already
+holds. KRAS P01116 returns the full G-domain vocabulary: G1 through G5
+boxes, switch I, switch II, the effector interaction site, the GEF
+interaction site and the GTP/Mg²⁺ site, plus PIRSR's `GAGGVGKS` P-loop
+and `NKCD`.
+
+**32 accessions tried across the ten families below: 30 answered.** The
+two that did not (cereblon Q96SW2, α-galactosidase A P06280) returned 404
+while carrying 16 InterPro entries each, so the 404 means "no site
+annotations for this protein", not "unknown accession" — a reason that can
+be rendered rather than a blank panel.
+
+| # | Family | Exemplar | Today | Generic source returns |
+|---|---|---|---|---|
+| 1 | Kinases | 1ATP | KLIFS | ATP site, active site, A-loop, substrate site |
+| 2 | GPCRs | 7LCJ | GPCRdb | ligand pocket, allosteric site, G-protein site |
+| 3 | Ion channels, transporters | 5VA1 | — | pore ligand site, heme pocket, Na⁺ sites |
+| 4 | Nuclear receptors | 1ERR | — | ligand, coactivator, DNA, Zn, dimer |
+| 5 | Proteases | 6LU7 | — | catalytic triad, active-site flap, charge relay |
+| 6 | Small GTPases | 6OIM | — | G1–G5 boxes, switch I/II, effector, GEF |
+| 7 | Epigenetic readers | 3MXF | — | acetyllysine binding site |
+| 8 | E3 ligases, degraders | 5LLI | — | VBC interface, HIF-1α interaction |
+| 9 | PARP, DNA damage | 7KK4 | — | inhibitor contacts, NAD⁺ contacts |
+| 10 | PDEs, chaperones | 1UDT | — | Zn and Mg sites, cNMP site, ATP-lid |
+
+Every exemplar id was verified against the RCSB entry record rather than
+recalled.
+
+**The trap it brings with it.** `MotifGrouping`'s docstring already names
+the failure mode: a grouping that is wrong gives "eighty-five one-residue
+motifs and eighty-five colours, which looks like a feature". Measured
+here: EGFR P00533 returns **97 annotation locations under 14 raw labels,
+11 after normalising** (`BINDING: ATP` and `BINDING: ATP.` are the same
+thing), and SARS-CoV-2 pp1ab returns 31 distinct labels on one
+polyprotein chain. Worse, most of what comes back is a *scatter* of
+single residues: of EGFR's five CDD sites only the activation loop
+(854–879) is contiguous, and colouring thirteen separated ATP contacts as
+if they were a segment would say something false about the fold.
+
+One family the generic source cannot reach: antibody Fv. P01857 returns
+interfaces and a receptor binding site, never a CDR, because the CDRs are
+hypervariable and no HMM site annotation lands on them. Kabat/Chothia/IMGT
+numbering is computed from the sequence, which would make it the only
+motif source that works in air-gap mode.
+
+Not built. Four choices are Marc's — the source strategy, which families
+earn a fixture and an orientation rule, what gets a colour, and which
+source wins a residue both name (EGFR D855 is KLIFS's DFG aspartate and
+CDD's activation loop at once). They are in a wizard rather than here:
+https://claude.ai/artifact/XBBsp7H32aHYocmDS1cch2
+
+The concurrency item recorded above stops being optional if this lands:
+Pfam, KLIFS and GPCRdb are awaited in series though they share one SIFTS
+mapping, and a fifth serial request makes a cold first load measurably
+slower.
