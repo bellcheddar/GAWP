@@ -20,18 +20,6 @@
     });
   }
 
-  /* Air-Gap Mode: strike through what needs the network, leave the rest. */
-  var air = document.getElementById('airgap');
-  if (air) {
-    air.addEventListener('change', function () {
-      document.getElementById('ondevice')
-              .classList.toggle('airoff', air.checked);
-      document.getElementById('air-note').textContent = air.checked
-        ? 'on \u00b7 all network access blocked'
-        : 'off \u00b7 lookups available';
-    });
-  }
-
   /* The hero replays itself typing. It starts from the finished state,
      which is in the HTML: the first paint is a complete figure's worth of
      script, and a reader who arrives with motion reduced, with JavaScript

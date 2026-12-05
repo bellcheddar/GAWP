@@ -75,9 +75,6 @@ document.documentElement.setAttribute('data-theme','light');}}catch(e){}
               Apple silicon</small></span></a>
           <a class="btn btn-ghost" href="https://github.com/bellcheddar/GAWP">View the source</a>
         </div>
-        <p class="pending"><span class="dot"></span>
-          In review with Apple. The link goes live the moment the first release
-          is approved.</p>
       </div>
       <div class="term" aria-label="Four sentences building a figure.">
         <div class="term-bar"><i></i><i></i><i></i></div>
@@ -391,15 +388,7 @@ source: KLIFS structure 5902</span></div>
     </section>
 
     <section>
-      <h2>Try the part that matters</h2>
-      <p class="lede" style="margin-top:10px">Switch the network off and see
-        what GAWP loses. The answer is: the lookups, and nothing else.</p>
-
-      <div class="toggle" id="air">
-        <input class="switch" type="checkbox" id="airgap" aria-describedby="air-note">
-        <label for="airgap" style="font-weight:700;font-size:15px;cursor:pointer">Air-Gap Mode</label>
-        <span id="air-note" class="mono" style="font-size:13px;color:var(--ink-2)">off &middot; lookups available</span>
-      </div>
+      <h2>With the network off</h2>
 
       <div class="grid2 top" style="margin-top:20px">
         <div class="card">
@@ -416,10 +405,10 @@ source: KLIFS structure 5902</span></div>
         <div class="card">
           <h3>Needs the network</h3>
           <div class="chips" style="margin-top:6px">
-            <span class="chip netsrc">fetching a new accession</span>
-            <span class="chip netsrc">motif and segment lookups</span>
-            <span class="chip netsrc">sequence features</span>
-            <span class="chip netsrc">density maps</span>
+            <span class="chip plain">fetching a new accession</span>
+            <span class="chip plain">motif and segment lookups</span>
+            <span class="chip plain">sequence features</span>
+            <span class="chip plain">density maps</span>
           </div>
           <p style="margin-top:8px">Each of these sends an identifier and
             receives a file. With Air-Gap Mode on, the attempt is refused and
