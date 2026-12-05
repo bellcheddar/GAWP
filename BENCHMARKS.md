@@ -17849,3 +17849,43 @@ the white figure; it took a second measurement to find out whether the
 figure was wrong or merely early, and I wrote it up as a defect in
 between. A screenshot is a sample, and a sample of something that is
 still converging is not evidence about where it converges.
+
+### 2026-12-05 — measured: which App Store Connect fields take an edit while a version is WAITING_FOR_REVIEW
+
+`listing.sh` refuses to rewrite a version that is not in an editable
+state, and its comment says rewriting a listing that is "live, in review,
+or already submitted is not a thing a build script may do without a
+person deciding to". That rule stands for a build script. What nobody had
+is the fact underneath it, and Apple's own documentation does not state
+it: the properties reference's Editable column does not survive
+extraction and the status pages do not enumerate the fields.
+
+Marc decided to move the URLs, so it was measured. Each PATCH was made
+with the version state, the app-record state and the review submission
+read immediately before and immediately after.
+
+| Field | Resource | In `WAITING_FOR_REVIEW` |
+|---|---|---|
+| `privacyPolicyUrl` | `appInfoLocalizations` (the app record) | **accepted**, nothing disturbed |
+| `supportUrl` | `appStoreVersionLocalizations` (the version) | **accepted**, nothing disturbed |
+
+Across both edits: version 1.62 `WAITING_FOR_REVIEW` before and after,
+the app record `WAITING_FOR_REVIEW` before and after, and review
+submission `2faaa31a` `WAITING_FOR_REVIEW` before and after — the same
+submission id, submitted 2026-12-05T01:13:25Z, not replaced.
+
+**I had predicted the second one would be refused**, on the reasoning
+that a field belonging to the version in review must be frozen with it.
+That reasoning is wrong, and only trying it showed so. The useful part is
+the method rather than the result: an API that gives you the state either
+side of a write turns "I think this is risky" into a measurement that
+costs one request.
+
+Final state of the three URLs Apple holds:
+
+    marketingUrl      https://gawp.mdeller.com
+    supportUrl        https://gawp.mdeller.com/support
+    privacyPolicyUrl  https://gawp.mdeller.com/privacy
+
+None carries a fragment, and all three are generated pages rather than
+hand-written ones.
