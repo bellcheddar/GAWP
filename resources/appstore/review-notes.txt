@@ -7,4 +7,4 @@ IT CAN BE REVIEWED WITH NO NETWORK ACCESS. Fourteen structures are bundled. Pres
 
 The "help" link on the opening screen and on the structure canvas opens a single page listing every sentence the app understands, with an example of each.
 
-Network use, when enabled, is read-only HTTP GET requests to public structural-biology databases (RCSB PDB, PDBe, UniProt, AlphaFold DB, EMDB, KLIFS and GPCRdb) to fetch data the user asks for by accession. Only the accession is sent. Air-Gap Mode disables all network access. There is no analytics, crash reporting or telemetry of any kind; the privacy policy at https://mdeller.com/gawp/privacy.html lists every host the app can contact and what is sent to each.
+Network use, when enabled, is read-only HTTP GET requests to public structural-biology databases (RCSB PDB, PDBe, UniProt, AlphaFold DB, EMDB, KLIFS and GPCRdb) to fetch data the user asks for by accession. Only the accession is sent. Air-Gap Mode disables all network access. There is no analytics, crash reporting or telemetry of any kind; the privacy policy at https://gawp.mdeller.com/privacy lists every host the app can contact and what is sent to each.

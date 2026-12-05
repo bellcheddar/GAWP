@@ -300,7 +300,7 @@ struct FetchGateTests {
         // This asserted `headers[0]["User-Agent"]` alone, which says nothing
         // about the headers BESIDE it: an `X-Client-Email` added later would
         // sail past a check that only ever reads one key. The privacy policy
-        // published at mdeller.com/gawp/privacy.html tells users "what is
+        // published at gawp.mdeller.com/privacy tells users "what is
         // sent is the identifier, not your data", and that is a claim about
         // the whole request.
         #expect(Array(sent.keys) == ["User-Agent"],

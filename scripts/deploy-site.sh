@@ -8,9 +8,9 @@
 # shipping grammar and the two markdown documents Apple links to. This
 # script regenerates it, refuses to publish a stale or unbuilt page, syncs
 # it, and then CHECKS WHAT THE SERVER ACTUALLY SERVES rather than trusting
-# rsync's exit code — `deploy-web.sh` says why: a commit message once
-# described this script's verification step a fortnight before anybody
-# wrote the script.
+# rsync's exit code. That last step is not belt and braces: the pages this
+# replaced went live once with mode 600 and nginx served 403 for every one
+# of them, with rsync exiting 0 throughout.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

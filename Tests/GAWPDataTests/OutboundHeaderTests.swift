@@ -5,7 +5,7 @@ import Foundation
 /// **EVERY OUTBOUND REQUEST CARRIES THE SAME GENERIC CLIENT NAME, AND
 /// NOTHING ELSE.**
 ///
-/// The privacy policy published at `mdeller.com/gawp/privacy.html` tells
+/// The privacy policy published at `gawp.mdeller.com/privacy` tells
 /// users "GAWP sends no custom `User-Agent` identifying you" and "what is
 /// sent is the identifier, not your data". Those are claims about the whole
 /// request, on every path, and they were guarded on one path by one test
@@ -108,7 +108,7 @@ struct OutboundHeaderTests {
 
 /// **THE PUBLISHED POLICY MUST NAME THE STRING THE CODE ACTUALLY SENDS.**
 ///
-/// The policy is live at `mdeller.com/gawp/privacy.html` and is the most
+/// The policy is live at `gawp.mdeller.com/privacy` and is the most
 /// consequential claim GAWP makes. It read "sends no custom `User-Agent`
 /// identifying you" — true, but a reader could take it as "sends no
 /// User-Agent", which is a different and weaker promise, and it was the
@@ -127,7 +127,7 @@ struct PolicyMatchesCodeTests {
     @Test("the policy quotes the client name the code sends")
     func policyQuotesTheConstant() throws {
         for page in ["resources/appstore/privacy-policy.md",
-                     "resources/appstore/web/privacy.html"] {
+                     "resources/site/web/privacy.html"] {
             let text = try String(
                 contentsOf: Self.root.appendingPathComponent(page),
                 encoding: .utf8)

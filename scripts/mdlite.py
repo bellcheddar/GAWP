@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """
-The small Markdown reader shared by `make-web.py` and `make-site.py`.
+The small Markdown reader `make-site.py` uses.
 
-**IT LIVES HERE BECAUSE TWO GENERATORS NEED IT.** `make-web.py` renders
-the pages Apple links to (mdeller.com/gawp/privacy.html and support.html);
-`make-site.py` renders gawp.mdeller.com, whose Privacy and Support tabs are
-the SAME two documents in a different frame. Copying thirty lines of
-markdown handling into the second generator would have been the third copy
-of the privacy policy in this repository — and the second copy is what
-`make-web.py`'s own docstring exists to describe going wrong.
+**IT WAS SPLIT OUT WHEN THERE WERE TWO GENERATORS**, and it is kept
+separate now there is one. `make-web.py` rendered the pages Apple linked
+to at mdeller.com/gawp; on 2026-12-05 those became 301s to
+gawp.mdeller.com/privacy and /support, which `make-site.py` generates
+from the same markdown, and the second generator went with the second
+copy. This file stays where it is because the thing it reads — the two
+documents in `resources/appstore` — is not the site, and a reader
+looking for how the privacy policy becomes HTML should find a file about
+markdown rather than four hundred lines about a web page.
 
-It handles exactly what the two source documents use: headings, wrapped
+It handles exactly what those two source documents use: headings, wrapped
 paragraphs, bullet lists, pipe tables, and the inline spans `code`,
 **strong**, *em* and [links](…). Nothing else, on purpose: a general
 Markdown engine is a dependency, and these are two files in one repository.

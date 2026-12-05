@@ -83,7 +83,7 @@ struct AdvertisedFormatsTests {
                 "the PDB reader is no longer wired into the dispatch")
         let support = try String(
             contentsOf: Self.root.appendingPathComponent(
-                "resources/appstore/web/support.html"), encoding: .utf8)
+                "resources/site/web/support.html"), encoding: .utf8)
         #expect(support.contains("legacy PDB"),
                 "the support page no longer tells users PDB works")
         let bundle = try String(

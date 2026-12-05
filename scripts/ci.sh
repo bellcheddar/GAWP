@@ -442,20 +442,20 @@ echo "versions  override reaches the plist, $refused malformed values refused"
 # rather than trusting that it is written. The dry run also proves the
 # entitlements STICK to the signed bundle, read back from the artefact, because
 # a bundle signed with the Developer ID entitlements looks fine until upload.
-# ── the served privacy policy is generated, not written twice ──────────────
+# ── the privacy policy and the support page are generated ──────────────────
 #
-# `klifs.net` and `gpcrdb.org` reached the markdown policy in build 60 and
-# never reached the HTML served at mdeller.com, which is the copy Apple and
-# every user read, and which says in its own first sentence that it lists
-# every host. Two copies of one rule; one of them got repaired.
-echo "── privacy page ──"
-if ! python3 ./scripts/make-web.py --check >/dev/null 2>&1; then
-  echo "web       resources/appstore/web/privacy.html does not match" >&2
-  echo "          resources/appstore/privacy-policy.md. It is GENERATED:" >&2
-  echo "          run ./scripts/make-web.py and commit the result." >&2
-  exit 1
-fi
-echo "web       privacy.html and support.html are generated and current"
+# They used to be a separate pair of pages at mdeller.com/gawp, checked by
+# their own `make-web.py`. On 2026-12-05 they moved to gawp.mdeller.com as
+# /privacy and /support, the old URLs became 301s, and `make-web.py` went
+# with them: a generator whose output nobody serves is worse than no
+# generator, because a stage here kept saying it was current.
+#
+# **THE CHECK DID NOT GO ANYWHERE.** Both documents are still generated
+# from `resources/appstore/*.md`, by `make-site.py` now, and the stage
+# below covers them along with the rest of the site. The failure that
+# wrote the original stage — `klifs.net` and `gpcrdb.org` in the markdown
+# and not in the served HTML, which claimed in its own first sentence to
+# list every host — is caught in exactly the same place.
 
 # ── the marketing site is generated too ────────────────────────────────────
 #
@@ -2253,7 +2253,7 @@ echo "── the egress ledger records what it refused ──"
 #
 # **THE PRIVACY POLICY'S CLAIM AN IRB WOULD RELY ON.**
 #
-# mdeller.com/gawp/privacy.html: "Every request GAWP considers — made,
+# gawp.mdeller.com/privacy: "Every request GAWP considers — made,
 # refused, or blocked by Air-Gap Mode — is written to a ledger on your Mac...
 # The ledger exists so you can prove to yourself, or to a collaborator or an
 # IRB, what did and did not leave the machine."

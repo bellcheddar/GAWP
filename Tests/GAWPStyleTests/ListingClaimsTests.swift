@@ -147,7 +147,7 @@ struct ListingClaimsTests {
     /// 60 and reached the markdown policy but not the HTML served at
     /// mdeller.com, which is the copy Apple and every user actually read.
     /// It claimed, in the same sentence, to list every host. The HTML is
-    /// generated from the markdown now (`scripts/make-web.py`), and this
+    /// generated from the markdown now (`scripts/make-site.py`), and this
     /// checks the markdown against the code, so the chain holds end to end.
     @Test("the privacy policy lists every host the app can contact")
     func privacyPolicyListsEveryHost() throws {

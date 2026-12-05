@@ -6,8 +6,9 @@ Build gawp.mdeller.com into `resources/site/web/`.
 things in the application: the grammar, the privacy policy and the support
 answers. Written out by hand, each becomes a second copy that is correct on
 the day it is pasted and wrong on the day the app changes — which is the
-failure `make-web.py`'s docstring records happening to the privacy policy,
-in this same repository, three weeks ago.
+failure this repository has already had once, with the privacy policy: on
+2026-12-04 the served copy was missing two of the hosts it claimed, in its
+own first sentence, to list.
 
 So nothing load-bearing here is typed into the page:
 
@@ -17,7 +18,8 @@ So nothing load-bearing here is typed into the page:
     appears on this page without anyone remembering to add it.
   * the six multifunction panels come from the same place.
   * Privacy and Support are rendered from the markdown in
-    `resources/appstore`, the same two files `make-web.py` serves to Apple.
+    `resources/appstore`, and are published BOTH as tabs and as pages of
+    their own at /privacy and /support, which is what Apple is given.
   * the bundled-structure count is counted, not written.
 
 What IS written here is the prose around them, and the figures, which are
@@ -112,8 +114,7 @@ def figure(name: str, alt: str, caption: str, eager: bool = False) -> str:
 def doc(md_path: str) -> str:
     """A markdown document as the body of a `.doc` section.
 
-    The same blocks `make-web.py` renders for Apple, in this page's own
-    classes. The `# ` title is dropped: the tab already names the page.
+    Rendered into this page's own classes. The `# ` title is dropped: the tab already names the page.
     """
     md = (ROOT / md_path).read_text()
     body, lede_done = [], False
