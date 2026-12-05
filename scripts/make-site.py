@@ -500,12 +500,26 @@ def target_rules() -> str:
     return "\n".join(out) + "\n"
 
 
-def masthead() -> str:
-    links = "\n".join(
-        f'    <a href="#{name}">{esc(label)}</a>' for name, label in TABS)
+def masthead(here: str = "") -> str:
+    """The sticky header.
+
+    `here` names the standalone page this is being drawn on, if any. On
+    the index the tabs are bare fragments and the stylesheet lights the
+    current one with `:target`; on `privacy.html` there is no target to
+    match, so the links point back at the index and the current tab is
+    marked with `aria-current`, which the same rule already styles.
+    """
+    def link(name: str, label: str) -> str:
+        if not here:
+            return f'    <a href="#{name}">{esc(label)}</a>'
+        mark = ' aria-current="page"' if name == here else ""
+        return f'    <a href="./#{name}"{mark}>{esc(label)}</a>'
+
+    links = "\n".join(link(name, label) for name, label in TABS)
+    home = "./#start" if here else "#start"
     return f"""<header class="mast">
   <div class="wrap mast-in">
-    <a class="logo" href="#start">
+    <a class="logo" href="{home}">
       <img src="img/icon.png" alt="" width="34" height="34">
       <span><b>GAWP</b><span class="backro"><span><i>G</i><em>raphical</em></span>
         <span><i>A</i><em>tomic</em></span>
@@ -1080,6 +1094,59 @@ document.documentElement.setAttribute('data-theme','light');}}}}catch(e){{}}
 """
 
 
+def standalone(name: str, title: str, eyebrow: str, heading: str,
+               md_path: str, description: str) -> str:
+    """One of the two documents as a page of its own.
+
+    **BECAUSE A PRIVACY POLICY URL MUST NOT BE A FRAGMENT.** Apple is
+    given a link to the policy, and `…/#privacy` is a link to the site
+    whose correctness depends on the fragment surviving every tool
+    between here and the reviewer. These are ordinary documents at
+    ordinary URLs: no fragment, no JavaScript needed to show the text.
+
+    They are generated from the same markdown as the tabs of the same
+    name, so the two cannot drift — which is the whole argument of this
+    file, applied to itself.
+    """
+    return f"""<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{esc(title)}</title>
+<meta name="description" content="{esc(description)}">
+<meta name="color-scheme" content="dark light">
+<script>
+try{{if(localStorage.getItem('gawp-theme')==='light'){{
+document.documentElement.setAttribute('data-theme','light');}}}}catch(e){{}}
+</script>
+<link rel="canonical" href="https://gawp.mdeller.com/{name}">
+<link rel="icon" href="img/favicon.png" sizes="32x32">
+<link rel="apple-touch-icon" href="img/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Roboto+Mono:wght@400;500&amp;display=swap">
+<link rel="stylesheet" href="gawp.css">
+</head>
+<body>
+<a class="skip" href="#doc">Skip to content</a>
+{masthead(here=name)}
+<main>
+  <div class="wrap">
+    <section class="doc" id="doc">
+      <span class="eyebrow">{esc(eyebrow)}</span>
+      <h1 style="margin-top:8px;font-size:clamp(26px,3.4vw,34px)">{esc(heading)}</h1>
+{doc(md_path)}
+    </section>
+  </div>
+</main>
+{FOOTER}
+<script src="gawp.js"></script>
+</body>
+</html>
+"""
+
+
 def main() -> int:
     check = "--check" in sys.argv
     g = grammar()
@@ -1100,6 +1167,18 @@ def main() -> int:
         "index.html": index(g, bundled),
         "gawp.css": CSS + target_rules(),
         "gawp.js": JS,
+        # The two documents Apple is given links to, each at a URL that
+        # carries no fragment. Same markdown as the tabs of the same name.
+        "privacy.html": standalone(
+            "privacy", "GAWP — Privacy Policy", "Privacy policy",
+            "GAWP collects nothing about you",
+            "resources/appstore/privacy-policy.md",
+            "GAWP collects nothing about you: no account, no analytics, "
+            "no telemetry."),
+        "support.html": standalone(
+            "support", "GAWP — Support", "Support", "Getting help",
+            "resources/appstore/support.md",
+            "Support for GAWP, a protein structure viewer for macOS."),
     }
 
     stale = 0

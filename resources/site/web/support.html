@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GAWP — Support</title>
+<meta name="description" content="Support for GAWP, a protein structure viewer for macOS.">
+<meta name="color-scheme" content="dark light">
+<script>
+try{if(localStorage.getItem('gawp-theme')==='light'){
+document.documentElement.setAttribute('data-theme','light');}}catch(e){}
+</script>
+<link rel="canonical" href="https://gawp.mdeller.com/support">
+<link rel="icon" href="img/favicon.png" sizes="32x32">
+<link rel="apple-touch-icon" href="img/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Roboto+Mono:wght@400;500&amp;display=swap">
+<link rel="stylesheet" href="gawp.css">
+</head>
+<body>
+<a class="skip" href="#doc">Skip to content</a>
+<header class="mast">
+  <div class="wrap mast-in">
+    <a class="logo" href="./#start">
+      <img src="img/icon.png" alt="" width="34" height="34">
+      <span><b>GAWP</b><span class="backro"><span><i>G</i><em>raphical</em></span>
+        <span><i>A</i><em>tomic</em></span>
+        <span><i>W</i><em>orkbench</em></span>
+        <span><em>for</em></span>
+        <span><i>P</i><em>roteins</em></span></span></span>
+    </a>
+    <nav class="tabs" aria-label="Sections">
+    <a href="./#start">Start</a>
+    <a href="./#grammar">Grammar</a>
+    <a href="./#annotation">Annotation</a>
+    <a href="./#ondevice">On device</a>
+    <a href="./#privacy">Privacy</a>
+    <a href="./#support" aria-current="page">Support</a>
+    </nav>
+    <button class="appearance" type="button" id="appearance"
+            aria-label="Switch between dark and light appearance">
+      <svg class="t-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle
+           cx="12" cy="12" r="4.2"/><path d="M12 2v2.4M12 19.6V22M4.2 4.2l1.7
+           1.7M18.1 18.1l1.7 1.7M2 12h2.4M19.6 12H22M4.2 19.8l1.7-1.7M18.1
+           5.9l1.7-1.7"/></svg>
+      <svg class="t-moon" viewBox="0 0 24 24" fill="currentColor"
+           aria-hidden="true"><path d="M21 13.1A9 9 0 1 1 10.9 3a7.2 7.2 0 0 0
+           10.1 10.1z"/></svg>
+    </button>
+  </div>
+</header>
+<main>
+  <div class="wrap">
+    <section class="doc" id="doc">
+      <span class="eyebrow">Support</span>
+      <h1 style="margin-top:8px;font-size:clamp(26px,3.4vw,34px)">Getting help</h1>
+<p class="stamp">GAWP is a protein structure viewer for macOS in which every figure is a script you can re-run.</p>
+<h2>Getting help</h2>
+<p>Questions, bug reports and feature requests are welcome by email at <a href="mailto:marc@marcdeller.com">marc@marcdeller.com</a>. Please say which version of GAWP and which version of macOS you are running — the version is shown under <strong>GAWP ▸ About GAWP</strong>.</p>
+<p>If you are reporting something GAWP drew incorrectly, the most useful thing you can send is <strong>the script</strong>. Every figure GAWP makes can be regenerated from its own statements, so a script plus the accession is usually enough to reproduce a problem exactly. The script is also embedded in any PNG you export, so the figure on its own is often enough.</p>
+<h2>Common questions</h2>
+<h3>Does GAWP need an internet connection?</h3>
+<p>No. It opens and works fully with the network off, degrading only to what is already on your Mac: bundled structures, your own files, and anything previously fetched. <strong>Air-Gap Mode</strong> blocks network access entirely and records every attempt, which is intended for machines where that has to be demonstrable.</p>
+<h3>Which files can it open?</h3>
+<p>mmCIF and BinaryCIF, legacy PDB (<code>.pdb</code> and <code>.ent</code>), and electron density maps (CCP4, MRC and MTZ). It also reads the <code>.pml</code> and <code>.cxc</code> command files written for two widely used viewers, and DCD trajectories.</p>
+<p>Legacy PDB is read by column, as the format specifies, so alternate conformations, insertion codes and the element column are all preserved — the places a whitespace-splitting reader quietly gets wrong. GAWP checks its PDB reader against the mmCIF of the same entry, atom for atom.</p>
+<h3>Where does my data go?</h3>
+<p>Nowhere you have not asked it to go. GAWP makes read-only requests to public structural-biology databases, sending an accession and nothing else, and it has no analytics or telemetry of any kind. The <a href="https://gawp.mdeller.com/#privacy">privacy policy</a> sets out exactly which hosts it can contact and what is sent to each.</p>
+<h3>Can I use GAWP figures in a paper?</h3>
+<p>Yes. Figures are yours. GAWP embeds the script that produced a figure in the exported file, so a reviewer or a colleague can regenerate it.</p>
+<h3>Something looks wrong in a figure</h3>
+<p>GAWP is built to refuse rather than to guess: if it cannot draw what you asked for, it should say so rather than drawing something else. If you see a figure that looks plausible but wrong, that is a defect worth reporting, and the script that produced it is the whole bug report.</p>
+<h2>System requirements</h2>
+<p>macOS 26 or later, on any Mac with Apple silicon.</p>
+    </section>
+  </div>
+</main>
+<footer class="wrap">
+  <div class="foot">
+    <div><span class="lbl">Contact</span>
+      <a href="mailto:marc@marcdeller.com">marc@marcdeller.com</a></div>
+    <div><span class="lbl">Marc C. Deller, D.Phil.</span>
+      <a href="https://marcdeller.com">marcdeller.com</a></div>
+    <div><span class="lbl">Apps</span>
+      <a href="https://mdeller.com">mdeller.com</a></div>
+    <div><span class="lbl">Consulting</span>
+      <a href="https://structural-biology.com">structural-biology.com</a></div>
+    <div><span class="lbl">Source</span>
+      <a href="https://github.com/bellcheddar/GAWP">github.com/bellcheddar/GAWP</a></div>
+    <div><span class="lbl">Install</span>
+      <a href="https://apps.apple.com/app/id6837992059">Mac App Store</a></div>
+  </div>
+  <p class="legal">GAWP is a macOS application by Marc C. Deller. Structure
+    data from the RCSB PDB, PDBe, UniProt, AlphaFold DB, EMDB, KLIFS and
+    GPCRdb, each used under its own licence and named in the app wherever it is
+    shown.</p>
+</footer>
+<script src="gawp.js"></script>
+</body>
+</html>

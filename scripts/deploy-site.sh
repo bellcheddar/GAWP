@@ -27,7 +27,7 @@ python3 ./scripts/make-site.py
 # well means the two cannot disagree about whether the site is current.
 python3 ./scripts/make-site.py --check
 
-for f in index.html gawp.css gawp.js img/icon.png; do
+for f in index.html gawp.css gawp.js privacy.html support.html img/icon.png; do
   [ -f "$WEB/$f" ] || { echo "site      no $WEB/$f" >&2; exit 2; }
 done
 
@@ -94,6 +94,12 @@ check "/gawp.css"    "text/css"
 check "/gawp.js"     "javascript"
 check "/img/kinase.png" "image/png"
 check "/healthz"     "text/plain"
+# The two URLs Apple is given. Extensionless and fragment-free, which is
+# the whole reason they exist, so the extensionless form is what is
+# checked — the .html behind it 200s whether or not the location block
+# that maps one to the other survived an edit.
+check "/privacy"     "text/html"
+check "/support"     "text/html"
 
 # **THE BEACON MUST NOT BE CACHED IMMUTABLE.** See deploy/nginx-gawp.conf.
 cc=$(curl -s -D- -o /dev/null --max-time 20 "https://${HOST}/gawp.css" \
