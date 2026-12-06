@@ -240,6 +240,25 @@ public enum PDBReader {
             components: components, assemblies: [], operations: [:],
             atomNames: names, modelNumbers: models.sorted())
         s.method = method
+
+        // **THE SEQUENCE-COMPUTED MOTIFS, AT THE ONE PLACE EVERY LOAD
+        // REACHES.** `FamilyMotifs` needs no network, so it belongs on the
+        // build path rather than beside a fetch: every reader funnels
+        // through here or through `PDBReader`, and wiring it at a caller
+        // would be this project's commonest defect by construction —
+        // `gawp-cli` alone loads structures at eight call sites, three of
+        // which bypass `StructureFile.read`.
+        //
+        // A network source still wins: `MotifPrecedence` ranks `KLIFS` and
+        // `GPCRdb` above these, and the app overwrites `motifs` with the
+        // winner when a fetch lands. This is the answer when nothing was
+        // asked, which is every CLI run and every air-gapped session.
+        if let (family, map) = FamilyMotifs.assignment(in: s) {
+            let split = MotifRegions.split(map, in: s)
+            s.motifs = split.regions.isEmpty ? nil : split.regions
+            s.sites = split.sites.isEmpty ? nil : split.sites
+            if !split.regions.isEmpty { s.motifSource = family }
+        }
         return s
     }
 

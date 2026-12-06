@@ -261,3 +261,4 @@ Sequencing logic: tier 0 gets structures on screen, the resolver makes annotatio
 | 2026-11-17 | Sources are declarative connector manifests, not hardcoded clients |
 | 2026-11-17 | GAWP acts as both MCP server and MCP client |
 | 2026-11-17 | Generic `User-Agent`; user contact details never sent by default |
+| 2026-12-06 | **Two families have no source row, because they have no source.** Antibody Fv CDRs and small-GTPase G boxes are computed from the sequence by `FamilyMotifs` (`ANNOTATION.md` §12, 2026-12-06). For CDRs this is not a shortcut: measured 2026-12-05, no residue-level source GAWP can reach annotates a CDR, because the CDRs are hypervariable and no HMM site annotation lands on them. Egress class **none** — no request, no accession, nothing leaves — which makes these the only motif sources that work in air-gap mode and in `gawp-cli`. The §2.3 rows for SAbDab/IMGT and MEROPS/NucleaRDB remain the plan for what a computation cannot give. |

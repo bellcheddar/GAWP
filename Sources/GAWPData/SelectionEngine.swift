@@ -74,6 +74,24 @@ public enum SelectionError: Error, CustomStringConvertible, Equatable {
     /// case through the engine rather than by anyone hitting it.
     case notAnAtomSelection(String, because: String)
 
+    /// **A MOTIF THIS STRUCTURE HAS, THAT NOBODY ASKED A DATABASE FOR.**
+    ///
+    /// The DFG motif of a kinase opened with no network is not a motif the
+    /// structure lacks: it is a motif GAWP did not fetch. Answering
+    /// `nothing in this structure is called 'the DFG motif'` denies a thing
+    /// that is there, and it is the answer `gawp-cli select` gave for every
+    /// one of `ANNOTATION.md` §2's four examples until 2026-12-06.
+    case needsAnnotationSource(String, source: String)
+
+    /// **A REGION THIS STRUCTURE HAS THAT GAWP WILL NOT GUESS THE EXTENT
+    /// OF.** CDR2 is the case that forced it: IMGT gives it an anchored
+    /// start and no anchored end, so its length can be assumed but not
+    /// read, and the assumption is wrong by two residues on one antibody
+    /// and by seven on the next. Drawing it anyway would put a loop in the
+    /// wrong place in a published figure, which is R2's plausible wrong
+    /// answer at its most expensive.
+    case cannotBePlaced(String, because: String)
+
     public var description: String {
         switch self {
         case .notAnAtomSelection(let e, let because):
@@ -102,6 +120,14 @@ public enum SelectionError: Error, CustomStringConvertible, Equatable {
             + "to be in contact with, and an empty answer would read as "
             + "'no residue touches a neighbour', which is a claim about a "
             + "crystal this file does not describe."
+        case .needsAnnotationSource(let n, let source):
+            "'\(n)' is named by \(source), and no \(source) annotation is "
+            + "loaded for this structure. That is not the same as this "
+            + "structure not having one: GAWP has not asked. Open it in the "
+            + "app, where the annotation fetch runs on load, or name the "
+            + "residues directly in author numbering."
+        case .cannotBePlaced(let n, let because):
+            "GAWP will not place '\(n)' in this structure. \(because)"
         case .needsDensityMap(let f):
             "'\(f)' needs a density map, and none is loaded. "
             + "Load one with `load <file>.ccp4` — GAWP will not answer this "
@@ -1954,6 +1980,56 @@ public struct SelectionEngine {
         let lower = text.lowercased()
 
         if let n = named[lower] { return n }
+
+        // **A MOTIF A DATABASE NAMED.** `ANNOTATION.md` §2's own examples:
+        // `select the DFG motif`, `select 6.48`, `select CDR-H3`, `select
+        // switch II`. Before this, all four refused — two of them on data
+        // already in `Structure.motifs`, already colouring the figure and
+        // already read back in prose by `StructureFacts`. See `MotifNames`.
+        //
+        // Ahead of `structureScope` and every later branch because a motif
+        // name is the most specific thing the phrase can be: `TM3` is a
+        // GPCRdb segment before it is anything else, and resolving it as a
+        // chain id would answer a different question with no error.
+        //
+        // Sites as well as regions. `MotifRegions.split` moves a residue
+        // the source named into `sites` when it is not part of a run of
+        // three, and a user asking for the gatekeeper must not be told it
+        // does not exist because it is one residue wide.
+        // `motifs` wins a residue both name, which is the same precedence
+        // `MotifPrecedence` applies between sources: a region is the better
+        // answer where one exists.
+        let assigned = (s.motifs ?? [:]).merging(s.sites ?? [:]) { a, _ in a }
+        if let name = MotifNames.match(text, in: assigned) {
+            var hit = Selection(universe: s.atomCount)
+            for r in MotifNames.residues(named: name, in: assigned)
+            where r >= 0 && r < s.residues.count {
+                for a in s.residues[r].atoms { hit.insert(a) }
+            }
+            // A motif is a set of RESIDUES, so the answer is in residues:
+            // every atom of every residue the source named, never the
+            // subset that happens to carry the motif's own atoms.
+            return hit
+        }
+
+        // **AND WHEN NOTHING WAS FETCHED, SAY WHAT WAS NOT FETCHED.**
+        //
+        // `nothing in this structure is called 'the DFG motif'` is false on
+        // every kinase opened without a network: the structure has one, and
+        // GAWP knows which database names it. R2 — a missing feature must be
+        // loud — is not satisfied by a true-sounding denial.
+        if assigned.isEmpty, let source = MotifNames.sourceThatNames(text) {
+            throw SelectionError.needsAnnotationSource(text, source: source)
+        }
+
+        // **AND A REGION WE CAN SEE BUT WILL NOT MEASURE.** Checked after
+        // the match, never before: if a future source ever does place CDR2,
+        // the assignment answers and this branch is simply not reached. A
+        // refusal that outranked a real answer would freeze today's limit
+        // into the grammar.
+        if let because = FamilyMotifs.unplaceable[MotifNames.normalise(text)] {
+            throw SelectionError.cannotBePlaced(text, because: because)
+        }
 
         // A BARE STRUCTURE NAME: `colour wild type in light grey`.
         //

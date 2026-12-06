@@ -18082,3 +18082,93 @@ inference supply the type, so the inventory of public types found one
 nothing mentions — its definition of built-but-not-wired. The feature was
 wired; the type was not named. `let split: NeighbourContacts?` at the call
 site, and the guard is green for the right reason.
+
+---
+
+## The CDRs were the one thing no database would tell us
+
+2026-12-06. Marc's rulings from the annotation-coverage wizard —
+`source-strategy = bespoke`, `which-families` = all seven, *"find a way to
+cover CDRs"*, `what-gets-a-colour = regions-only`, `who-wins =
+specialist-wins`. Two of the seven families turn out to need no source at
+all, and one of them had no source available.
+
+**First, what was already broken.** `ANNOTATION.md` §2 lists four sentences
+as the reason a structure carries several numbering frames at once. All four
+refused:
+
+| sentence | before | after |
+|---|---|---|
+| `select the DFG motif` | `nothing in this structure is called 'the DFG motif'` | names KLIFS as the source not asked |
+| `select 6.48` | same | names GPCRdb |
+| `select CDR-H3` | same | **13 residues, `SRWGGDGFYAMDY`** |
+| `select switch II` | same | **4 residues, `DTAG`** |
+
+The first two had the data in hand. KLIFS motifs and GPCRdb segments are
+fetched, mapped onto residue indices, written to `Structure.motifs`, used to
+colour the figure, used to orient the load, used to title the legend, and
+read back in prose by `StructureFacts` — every path but the selection
+engine. Nothing caught it because every test asked the panel, and the panel
+was right.
+
+### Eight published IMGT assignments, eight exact
+
+CDR1 and CDR3 are bracketed by residues IMGT numbers from, so they are
+length-adaptive with no alignment: `Cys23+4 … Trp41-3` and `Cys104+1 …
+118-1`. Checked against two unrelated antibodies, both chains:
+
+| | CDR1 | CDR3 |
+|---|---|---|
+| trastuzumab VH | `GFNIKDTY` | `SRWGGDGFYAMDY` |
+| adalimumab VH | `GFTFDDYA` | `AKVSYLSTASSLDY` |
+| trastuzumab VL | `QDVNTA` | `QQHYTTPPT` |
+| adalimumab VL | `QGIRNY` | `QRYNRAPYT` |
+
+Lengths 6, 8, 8, 9, 13, 14 — no fixed window produces that set, which is
+the point of anchoring rather than counting.
+
+### CDR2 is the measurement that stopped a feature
+
+CDR2 has an anchored start and no anchored end: IMGT framework 3 begins at
+position 66 with no conserved residue to find. Calibrating the window on
+trastuzumab's CDR-H2 `RIYPTNGYTR` (10) placed adalimumab's `ITWNSGHI` (8)
+**two residues long**, and on a kappa light chain, whose CDR-L2 is the three
+residues `SAS`, the same window returned ten — `YSASFLYSGV`, most of
+framework 3. **Off by seven on a nine-residue claim.** So CDR2 throws with
+that reason instead of drawing a loop two to seven residues wide of the
+truth in a figure somebody publishes.
+
+### The G boxes, against a tagged construct
+
+6OIM is human KRAS G12C with AMG 510 and carries a 15-residue expression
+tag, so position counting would miss. Found by pattern: `GACGVGKS` (KRAS
+10-17), `DTAG` (57-60), `NKSD` (116-119), `SAK` (145-147) — the published
+G1, G3, G4 and G5 boxes of Ras. `NK.D` rather than `NKCD` because this
+construct carries C118S and the box is defined on N, K and D.
+`ANNOTATION.md` §2 glosses `switch II` as the G3 motif, so `switch II`,
+`G3 box` and `DxxG` resolve to one region and the test asserts they do.
+
+### A pattern hit is not a family
+
+| negative control | why it would have been a false positive |
+|---|---|
+| HER2 ectodomain, 1N8Z | carries `WGPG` at 498 — the J motif CDR3 hangs off — in the same file as the Fab |
+| 1ATP, PKA | glycine-rich loop, and `D..G` matches |
+| 6VXX, 2RH1, 1HHO, 1UBQ, 1CRN, 1BNA, 1EHZ | `D..G` matches somewhere in most chains of any length |
+
+**Of sixteen committed structure fixtures, exactly two answer.** HER2 is
+rejected inside the positive fixture, which is the strongest form the test
+can take: the same file, the same motif, and no cysteine at Fv spacing in
+front of it.
+
+### Numbers
+
+- 10 new tests, all green; asserting CDR and G-box **sequences**, not counts
+- applied at the 2 build paths every reader funnels through, not at the
+  8 `gawp-cli` load sites, 3 of which bypass `StructureFile.read`
+- 2 new fixtures, both verified from their own entry records before use:
+  6OIM *"Crystal Structure of human KRAS G12C covalently bound to AMG 510"*,
+  1N8Z *"Crystal structure of extracellular domain of human HER2 complexed
+  with Herceptin Fab"*
+- 0 network calls at run time: both families are computed, so both answer in
+  air-gap mode and in the CLI, which no previous motif source did
