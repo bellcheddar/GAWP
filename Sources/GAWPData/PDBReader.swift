@@ -257,7 +257,24 @@ public enum PDBReader {
             let split = MotifRegions.split(map, in: s)
             s.motifs = split.regions.isEmpty ? nil : split.regions
             s.sites = split.sites.isEmpty ? nil : split.sites
-            if !split.regions.isEmpty { s.motifSource = family }
+            // **REGIONS OR SITES.** This read `!split.regions.isEmpty`,
+            // and every family that existed then answered in runs of
+            // three or more, so it was right on all four. The
+            // charge-relay triad is three residues that are not
+            // adjacent: `MotifRegions.split` sends all three to `sites`,
+            // correctly, and this line then left `motifSource` nil. The
+            // selection engine still answered, because it resolves
+            // against motifs MERGED with sites — so the family was
+            // selectable, and nameless. No chip row, no legend title,
+            // and `ComputedFamilies.isComputed(nil)` false.
+            //
+            // One assumption — that a family answers in regions — in
+            // THREE places: the engine had it right, the panel did not,
+            // and neither did this. Found by a test that asserted the
+            // source name rather than the residues.
+            if !split.regions.isEmpty || !split.sites.isEmpty {
+                s.motifSource = family
+            }
         }
         return s
     }

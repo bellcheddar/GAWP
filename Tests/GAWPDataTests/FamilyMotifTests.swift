@@ -29,6 +29,16 @@ private func sequence(_ s: Structure, _ phrase: String) throws -> String {
     })
 }
 
+/// The one-letter sequence of one chain, for a test that needs to show the
+/// pattern really is there before asserting that the pattern is not enough.
+private func oneChainSequence(_ s: Structure, _ ci: Int) -> String {
+    guard ci < s.chains.count else { return "" }
+    return String(s.chains[ci].residues.compactMap {
+        $0 >= 0 && $0 < s.residues.count
+            ? Aligner.oneLetter(s.residues[$0].compID) : nil
+    })
+}
+
 @Suite("Motifs the sequence determines")
 struct FamilyMotifTests {
 
@@ -128,18 +138,250 @@ struct FamilyMotifTests {
     /// A P-loop on its own is not a G domain. The patterns must be found as
     /// an ordered set at G-domain spacing, or every NTPase with an
     /// aspartate would be coloured as a GTPase.
-    @Test("no other fixture is called a G domain or an Fv")
+    @Test("no other fixture is a G domain, an Fv, a pore or an NR box")
     func noFalsePositives() throws {
         // A kinase with a glycine-rich loop, a GPCR, a viral spike trimer,
         // haemoglobin, ubiquitin, crambin, DNA and RNA.
         for name in ["1atp.cif", "2rh1.cif", "6vxx.cif", "1hho.cif",
                      "1ubq.cif", "1crn.cif", "1bna.cif", "1ehz.cif"] {
             let s = try st(name)
+            // **THE CHARGE-RELAY TRIAD IS FILTERED OUT, AND THE TEST'S OWN
+            // NAME IS WHY.** 6VXX really does carry one — Ser1051,
+            // His1064 and Glu725 at 2.89 and 2.90 Å in all three
+            // protomers — and that measurement is what stopped the fifth
+            // family being called `protease`. It is asserted on purpose in
+            // `ChargeRelayTests.theSpikeHasOne`. This test is about the
+            // four families read from the SEQUENCE, so it says so rather
+            // than quietly widening to cover a geometric one it was never
+            // calibrated against.
             let found = FamilyMotifs.regions(in: s)
+                .filter { $0.family != ComputedFamilies.chargeRelay }
             #expect(found.isEmpty,
-                    "\(name) is neither a G domain nor an Fv, and was given \(found.map(\.name).sorted())")
+                    "\(name) is none of the sequence families, and was given \(found.map(\.name).sorted())")
+            // 1ATP carries a TWENTY-RESIDUE inhibitor peptide bound to a
+            // 350-residue kinase, which is the NR box gate's shape exactly
+            // and must still not match, because PKI(5-24) has no LxxLL.
+            #expect(FamilyMotifs.nrBoxes(in: s).isEmpty,
+                    "\(name) has no bound LxxLL peptide and was given one")
         }
     }
+
+    /// **A REFUSAL THAT FIRES ON THE WRONG STRUCTURE IS A WRONG ANSWER.**
+    ///
+    /// Measured on the real CLI, which is how it was found: a kinase asked
+    /// for `CDR-H2` answered *"GAWP will not guess it: measured on two
+    /// antibodies…"*, a sentence that tells a reader their kinase has a
+    /// CDR2 whose length is merely uncertain. An antibody asked for
+    /// `the pore helix` got an explanation about selectivity filters. Both
+    /// are R2's plausible wrong answer, produced by the table written to
+    /// prevent it.
+    ///
+    /// A structure that is not of the family must fall through to
+    /// `nothing in this structure is called '…'`, which is the true answer.
+    @Test("a family's refusal does not fire on another family's structure")
+    func refusalsStayInTheirFamily() throws {
+        let cases = [("1atp.cif", "CDR-H2"), ("1atp.cif", "the pore helix"),
+                     ("1n8z.cif", "the pore helix"), ("1n8z.cif", "S4"),
+                     ("1bl8.cif", "CDR-H2"), ("1bl8.cif", "H12"),
+                     ("3erd.cif", "the pore helix"), ("1atp.cif", "AF-2")]
+        for (file, phrase) in cases {
+            let s = try st(file)
+            do {
+                _ = try resolve(s, phrase)
+                Issue.record("\(phrase) should not resolve in \(file)")
+            } catch let e as SelectionError {
+                if case .cannotBePlaced = e {
+                    Issue.record("""
+                        \(file) is not that family, so '\(phrase)' must \
+                        answer that nothing is called it rather than \
+                        explaining why it cannot be measured: \(e.description)
+                        """)
+                }
+            }
+        }
+    }
+
+    // MARK: - Nuclear receptors
+
+    /// **3ERD IS THE AGONIST/COACTIVATOR PARADIGM.** The ER ligand-binding
+    /// domain with diethylstilbestrol and GRIP1's NR box II peptide. The
+    /// peptide's box is `LHRLL` at 690, eleven residues of chain, and there
+    /// are two copies in the asymmetric unit.
+    @Test("the NR box is the coactivator's LHRLL, both copies")
+    func nrBox() throws {
+        let s = try st("3erd.cif")
+        let got = try sequence(s, "the NR box")
+        #expect(got == "LHRLLLHRLL",
+                """
+                3ERD carries GRIP1's LHRLL on each of two peptides and \
+                resolved to \(got)
+                """)
+        #expect(s.motifSource == ComputedFamilies.nuclearReceptor,
+                """
+                a bound LxxLL peptide should title the legend \
+                \(ComputedFamilies.nuclearReceptor) and titled it \
+                \(s.motifSource ?? "nothing")
+                """)
+    }
+
+    /// **THE PATTERN IS INSIDE THE RECEPTOR TOO.** Measured on this very
+    /// file: `L..LL` matches `LAQLL` at 504 and `LYDLL` at 536 within the
+    /// ER ligand-binding domain, as well as the real box on the peptide.
+    /// Only the peptide's is an NR box, so the answer must be ten residues
+    /// and not thirty — a count-based test would pass on the wrong set.
+    @Test("the receptor's own LxxLL is not an NR box")
+    func receptorLxxLLIsNotABox() throws {
+        let s = try st("3erd.cif")
+        let found = FamilyMotifs.nrBoxes(in: s)
+        #expect(found.count == 2,
+                """
+                3ERD has three LxxLL per copy and exactly one bound \
+                peptide each; \(found.count) regions were named
+                """)
+        let residues = try resolve(s, "the NR box")
+        #expect(s.residueIndices(of: residues).count == 10,
+                """
+                two boxes of five residues is ten, and the receptor's own \
+                two matches must not be among them
+                """)
+    }
+
+    /// `helix 12` and `AF-2` have no anchor, and the refusal says what GAWP
+    /// does name instead.
+    @Test("helix 12 and AF-2 are refused, with reasons")
+    func helix12Refused() throws {
+        let s = try st("3erd.cif")
+        // `H12`, not `helix 12`: the grammar rejects the spaced form
+        // before the engine sees it. See `FamilyMotifs.unplaceable`.
+        for name in ["H12", "AF-2"] {
+            do {
+                _ = try resolve(s, name)
+                Issue.record("\(name) should not resolve: it has no anchor")
+            } catch let e as SelectionError {
+                guard case .cannotBePlaced = e else {
+                    Issue.record("\(name) refused with \(e), not cannotBePlaced")
+                    continue
+                }
+                #expect(e.description.contains("NR box"),
+                        """
+                        the refusal for \(name) should point at what GAWP \
+                        can answer and said: \(e.description)
+                        """)
+            }
+        }
+    }
+
+    // MARK: - The potassium channel pore
+
+    /// **KcsA: THE STRUCTURE THE SIGNATURE SEQUENCE WAS NAMED FROM.**
+    ///
+    /// 1BL8 models residues 23 to 119 of each of four chains, and the
+    /// published filter is T75-V76-G77-Y78-G79. Asserting the sequence
+    /// rather than the count: twenty residues of the wrong twenty would
+    /// satisfy a count.
+    @Test("KcsA's four filters are the published TVGYG")
+    func kcsaFilter() throws {
+        let s = try st("1bl8.cif")
+        let got = try sequence(s, "the selectivity filter")
+        #expect(got == "TVGYGTVGYGTVGYGTVGYG",
+                """
+                KcsA's filter is TVGYG in each of four chains and resolved \
+                to \(got)
+                """)
+        #expect(s.motifSource == ComputedFamilies.pore,
+                """
+                a four-fold pore should title the legend \
+                \(ComputedFamilies.pore) and titled it \
+                \(s.motifSource ?? "nothing")
+                """)
+    }
+
+    /// **hERG, THE OTHER SPELLING, AND THE ONE THAT MATTERS COMMERCIALLY.**
+    ///
+    /// 7CN1 is hERG with astemizole — a drug withdrawn for blocking this
+    /// channel. Its filter is S624-V625-G626-F627-G628, which differs from
+    /// KcsA's at two of five positions, so a memorised `TVGYG` could not
+    /// find it.
+    @Test("hERG's four filters are the published SVGFG")
+    func hergFilter() throws {
+        let s = try st("7cn1.cif")
+        let got = try sequence(s, "the selectivity filter")
+        #expect(got == "SVGFGSVGFGSVGFGSVGFG",
+                """
+                hERG's filter is SVGFG in each of four chains and resolved \
+                to \(got)
+                """)
+    }
+
+    /// The name channel people actually use, from Doyle 1998.
+    @Test("signature sequence names the selectivity filter")
+    func signatureSequenceIsAnAlias() throws {
+        let s = try st("1bl8.cif")
+        let a = try sequence(s, "the selectivity filter")
+        let b = try sequence(s, "the signature sequence")
+        #expect(a == b,
+                """
+                the selectivity filter and the signature sequence are one \
+                region: got \(a) and \(b)
+                """)
+    }
+
+    /// **THE FOLD FEATURES ARE REFUSED, NOT APPROXIMATED.** The pore helix
+    /// has no sequence anchor at its start and S1–S6 have none at all. A
+    /// counted window would be the CDR-H2 mistake in another family.
+    @Test("the pore helix and S1 to S6 are refused, with reasons")
+    func foldFeaturesRefused() throws {
+        let s = try st("1bl8.cif")
+        for name in ["pore helix", "S4", "voltage sensor"] {
+            do {
+                _ = try resolve(s, name)
+                Issue.record("\(name) should not resolve: it has no anchor")
+            } catch let e as SelectionError {
+                guard case .cannotBePlaced = e else {
+                    Issue.record("\(name) refused with \(e), not cannotBePlaced")
+                    continue
+                }
+                #expect(e.description.contains("selectivity filter"),
+                        """
+                        the refusal for \(name) should point at what GAWP \
+                        can answer and said: \(e.description)
+                        """)
+            }
+        }
+    }
+
+    /// **THE NEGATIVE CONTROL IS THE SAME PROTEIN AS THE POSITIVE.**
+    ///
+    /// 5VA2 is hERG too, and it carries the same perfect `SVGFG` — but it
+    /// deposits a SINGLE PROTOMER and builds its tetramer with an assembly
+    /// operation, so the four copies are not in the coordinates. The
+    /// pattern is there and the pore is not, which is the whole argument
+    /// for the geometry gate: one chain is not a channel.
+    ///
+    /// Reading the depositor's assembly instead would be a different claim
+    /// from reading the coordinates, and `ANNOTATION.md` keeps those apart.
+    @Test("hERG deposited as one protomer carries the pattern and is no pore")
+    func oneProtomerIsNotAChannel() throws {
+        let s = try st("5va2.cif")
+        #expect(!FamilyMotifs.matches("[TS][VI]G[YF]G",
+                                      oneChainSequence(s, 0)).isEmpty,
+                """
+                5VA2's only chain must carry the hERG signature, or this \
+                test is measuring nothing
+                """)
+        #expect(FamilyMotifs.poreDomains(in: s).isEmpty,
+                """
+                one deposited protomer carries the signature and must not \
+                be called a pore, and was given \
+                \(FamilyMotifs.poreDomains(in: s).map(\.name))
+                """)
+        #expect(s.motifSource == nil,
+                """
+                a single protomer should claim no family and claimed \
+                \(s.motifSource ?? "nothing")
+                """)
+    }
+
 
     // MARK: - The wiring, not the computation
 
@@ -206,6 +448,174 @@ struct FamilyMotifTests {
                 return
             }
             #expect(source == "KLIFS", "KLIFS names the DFG motif, and the refusal said \(source)")
+        }
+    }
+}
+
+/// **THE RESIDUES A SELECTION NAMES, as a reader can check them against the
+/// literature.** Not `sequence()`: `Aligner.oneLetter` has no letter for
+/// `OCS`, so papain's oxidised catalytic cysteine would vanish from a
+/// one-letter string and the test would pass on two residues out of three.
+private func labels(_ s: Structure, _ phrase: String) throws -> [String] {
+    let sel = try resolve(s, phrase)
+    // `Residue.label(chainID:)`, not a string built here: `authSeqID` is
+    // an `Int?`, and the first version of this interpolated it directly and
+    // produced `SER Optional(195)/C` for every residue — so every
+    // comparison failed identically while the alias test, which compared
+    // these labels to each other, passed. A test helper that formats what
+    // the type already formats is a second spelling of the same thing.
+    return s.residueIndices(of: sel).map {
+        let r = s.residues[$0]
+        let chain = r.chainIndex >= 0 && r.chainIndex < s.chains.count
+            ? s.chains[r.chainIndex].authAsymID : "?"
+        return r.label(chainID: chain)
+    }
+}
+
+@Suite("The charge-relay triad, which is not a protease assignment")
+struct ChargeRelayTests {
+
+    @Test("chymotrypsin's triad spans two of its three chains")
+    func chymotrypsinSpansChains() throws {
+        let s = try st("4cha.cif")
+        // Activation cuts chymotrypsinogen into three chains. His57 and
+        // Asp102 end up in B and Ser195 in C, so a per-chain sequence
+        // scan — which is how the first four families work — cannot find
+        // this one at all. Two copies in the asymmetric unit, B/C and F/G.
+        #expect(try labels(s, "the charge-relay triad") == [
+            "HIS57/B", "ASP102/B", "SER195/C",
+            "HIS57/F", "ASP102/F", "SER195/G",
+        ])
+        #expect(s.motifSource == ComputedFamilies.chargeRelay)
+    }
+
+    @Test("subtilisin's triad is in the second alternate conformation")
+    func subtilisinAlternateConformer() throws {
+        let s = try st("1sup.cif")
+        // 1SUP models the catalytic imidazole twice over one backbone.
+        // Conformer A is NOT a triad: Ser221 OG to NE2 is 7.35 Å and
+        // Asp32 OD1 to ND1 is 5.10 Å. Conformer B is, at 3.21 and 3.42.
+        // A finder taking the first ring in the file finds nothing here.
+        #expect(try labels(s, "the catalytic triad")
+                == ["ASP32/A", "HIS64/A", "SER221/A"])
+    }
+
+    @Test("papain's catalytic cysteine is an oxidised HETATM and still counts")
+    func papainOxidisedNucleophile() throws {
+        let s = try st("9pap.cif")
+        // Deposited as OCS — cysteine sulfonic acid — which is why the
+        // nucleophile is keyed by ATOM NAME and not by residue name.
+        #expect(try labels(s, "the charge-relay triad")
+                == ["OCS25/A", "HIS159/A", "ASN175/A"])
+    }
+
+    @Test("papain reverses the tautomer, and the orienting residue is an amide")
+    func papainReversedTautomer() throws {
+        let s = try st("1ppn.cif")
+        // Nucleophile on ND1 and Asn175 on NE2 — the opposite way round
+        // from chymotrypsin — and the third member is an amide, not an
+        // acid. Both are why the rule tries each nitrogen as either role
+        // and why ASN is in `triadOrienters`.
+        #expect(try labels(s, "the charge-relay triad")
+                == ["CYS25/A", "HIS159/A", "ASN175/A"])
+    }
+
+    @Test("an aspartic dyad is not a triad")
+    func asparticDyadRefused() throws {
+        let s = try st("1hvr.cif")
+        // HIV-1 protease: two aspartates and no histidine in the relay.
+        // A real, famous, drug-targeted protease that this rule declines,
+        // which is the point — the rule measures a triad, not an enzyme.
+        #expect(throws: SelectionError.self) {
+            _ = try resolve(s, "the charge-relay triad")
+        }
+    }
+
+    @Test("a cysteine-histidine dyad oriented by water is not a triad")
+    func mproDyadRefused() throws {
+        let s = try st("6lu7.cif")
+        // SARS-CoV-2 main protease. Cys145 SG to His41 NE2 is 3.46 Å,
+        // inside the sulphur ceiling, so the nucleophile bond is there —
+        // and there is no third RESIDUE, because a buried water does the
+        // orienting. It fails on the half the definition requires.
+        #expect(throws: SelectionError.self) {
+            _ = try resolve(s, "the charge-relay triad")
+        }
+    }
+
+    @Test("the spike glycoprotein has one, and it is not called a protease")
+    func theSpikeHasOne() throws {
+        let s = try st("6vxx.cif")
+        // **THE MEASUREMENT THAT NAMED THIS FAMILY.** Ser1051, His1064
+        // and Glu725 at 2.89 Å and 2.90 Å in all three protomers of the
+        // SARS-CoV-2 spike, which is not an enzyme. Two discriminators
+        // were measured and both failed: planarity (papain's thiolate is
+        // 2.1 Å out of the imidazole plane, this serine 0.12) and solvent
+        // accessibility (subtilisin's catalytic Ser221 is 0.0 % exposed,
+        // exactly like this one).
+        //
+        // So this test asserts the HONEST NAME. If anybody renames the
+        // family `protease`, this goes red and says why — the figure
+        // would then title the spike as an enzyme, which is R2's
+        // plausible wrong answer in the place a reader would publish it.
+        #expect(try labels(s, "the charge-relay triad") == [
+            "GLU725/A", "SER1051/A", "HIS1064/A",
+            "GLU725/B", "SER1051/B", "HIS1064/B",
+            "GLU725/C", "SER1051/C", "HIS1064/C",
+        ])
+        #expect(s.motifSource == ComputedFamilies.chargeRelay)
+        #expect(s.motifSource != "protease", """
+            the spike is not a protease, and the family name is the one \
+            thing standing between this measurement and a figure that \
+            says it is
+            """)
+    }
+
+    @Test("the names a structural biologist actually types")
+    func aliases() throws {
+        let s = try st("4cha.cif")
+        let canonical = try labels(s, "the charge-relay triad")
+        for spelling in ["the catalytic triad", "the triad",
+                         "the charge-relay system", "catalytic triad"] {
+            let got = try labels(s, spelling)
+            #expect(got == canonical, """
+                \(spelling) resolved to \(got.count) residues, not the \
+                triad's \(canonical.count)
+                """)
+        }
+    }
+
+    @Test("the triad is a site, so it is not coloured and it is selectable")
+    func aTriadIsASite() throws {
+        let s = try st("1sup.cif")
+        // Three residues that are not adjacent are three runs of one, and
+        // `MotifRegions.split` sends a run shorter than three to `sites`.
+        // Marc's `regions-only` ruling means sites do not take a colour;
+        // they are still named, panelled and selectable. The engine
+        // resolves against motifs MERGED with sites, which is why this
+        // family works at all.
+        #expect(s.motifs?.isEmpty ?? true, """
+            a triad should produce no REGION; got \(s.motifs ?? [:])
+            """)
+        let sites = s.sites ?? [:]
+        #expect(Set(sites.values) == [FamilyMotifs.triadName])
+        #expect(sites.count == 3)
+    }
+
+    @Test("no other fixture has a charge-relay triad")
+    func sweep() throws {
+        // The sweep that found the spike. Every other committed fixture,
+        // including a kinase with a catalytic aspartate and a GPCR, is
+        // clean — so the one hit is a real arrangement and not a rule
+        // loose enough to fire anywhere.
+        let others = ["1atp.cif", "1bl8.cif", "1crn.cif", "1d3z.cif",
+                      "1ejg.cif", "1hho.cif", "1n8z.cif", "1ubi.cif",
+                      "1ubq.cif", "2rh1.cif", "3erd.cif", "5va2.cif",
+                      "6oim.cif", "7cn1.cif"]
+        for name in others {
+            let s = try st(name)
+            let found = (s.motifSource == ComputedFamilies.chargeRelay)
+            #expect(!found, "\(name) was given a charge-relay triad")
         }
     }
 }

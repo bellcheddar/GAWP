@@ -2027,7 +2027,17 @@ public struct SelectionEngine {
         // the assignment answers and this branch is simply not reached. A
         // refusal that outranked a real answer would freeze today's limit
         // into the grammar.
-        if let because = FamilyMotifs.unplaceable[MotifNames.normalise(text)] {
+        // **ONLY FOR A STRUCTURE OF THAT FAMILY.** A kinase asked for
+        // `CDR-H2` was being told GAWP would not guess its CDR2's length,
+        // which says the kinase has one. See `FamilyMotifs.unplaceable`.
+        // The table holds a LIST per name, because a name need not be
+        // unique across families, and the family picks the sentence. No
+        // match means this structure is not of a family that refuses the
+        // name, and it falls through to the true answer: `nothing in this
+        // structure is called '…'`.
+        if let nos = FamilyMotifs.unplaceable[MotifNames.normalise(text)],
+           let no = nos.first(where: { $0.family == s.motifSource }) {
+            let because = no.because
             throw SelectionError.cannotBePlaced(text, because: because)
         }
 

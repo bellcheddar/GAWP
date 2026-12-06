@@ -18220,3 +18220,268 @@ nothing at all.
 - 2 family names, previously 8 string literals across 2 modules, now 1 type
 - 0 rows when a database wins, so no load shows two headers for one
   assignment
+
+## Four filters on one axis, measured twice
+
+The third family of Marc's seven, and the first whose test is geometric
+rather than sequential. `ANNOTATION.md` §6 asks for *"S1–S6, selectivity
+filter, pore helix, voltage sensor"*. One of those four is anchored in the
+sequence; the other three are features of a fold, and all three are refused
+by name.
+
+`[TS][VI]G[YF]G` is five residues with eight spellings. Swept over the
+sixteen structures already committed — a kinase, a GPCR, haemoglobin, a
+3 × 1273-residue spike trimer, DNA and RNA among them — it hits **not
+once**, so the geometry gate is not here because chance hits are common.
+
+It is here because a hit is not the claim. What makes a pore is that **four
+copies ring one axis**: the signature's carbonyls *are* the ion path, and a
+potassium channel is four-fold by construction. The one structure in
+nineteen that proves the difference is 5VA2, below.
+
+| Entry | What it is | Copies | Filter | Auth | Radius (Å) | max/min |
+|---|---|---|---|---|---|---|
+| 1BL8 | KcsA, *S. lividans* | 4 | `TVGYG` | 75 | 3.92–3.96 | 1.010 |
+| 7CN1 | hERG + astemizole | 4 | `SVGFG` | 624 | 4.26–4.29 | 1.007 |
+| 5VA2 | hERG, one protomer | **1** | `SVGFG` | 624 | — | — |
+
+Both filters are the published ones: KcsA T75–G79 and hERG S624–G628. They
+differ at **two of five positions**, so the class is a class and not one
+memorised string — the same property that made the IMGT CDRs worth doing.
+
+The bounds are 2.5–8.0 Å with a spread ratio of 1.35, against measured
+radii of 3.92–4.29 Å and ratios of 1.010 and 1.007. Wide around two
+structures, deliberately; still nowhere near the tens of ångström four
+unrelated chance hits in one complex would sit at.
+
+### The negative control is the same protein as the positive
+
+5VA2 is hERG too. It carries the same perfect `SVGFG` and deposits a
+**single protomer**, building its tetramer with an assembly operation — so
+the four copies are not in the coordinates, and the family is not called.
+The pattern is there and the pore is not, which is the whole argument for
+the gate.
+
+It is committed as a fixture for exactly that reason. The strongest form
+this test can take is the same protein, the same signature, one chain,
+correctly refused — the shape the HER2-inside-the-Fab-file control already
+has for the Fv.
+
+Reading the depositor's assembly instead would be a *different claim* from
+reading the coordinates, and `ANNOTATION.md` §3 keeps those apart.
+
+### What is refused, and what the refusal says
+
+| Typed | Answer |
+|---|---|
+| `the selectivity filter` | the 20 residues, four chains |
+| `the signature sequence` | the same 20 (Doyle 1998's name) |
+| `the pore helix` | refused: its start is a secondary-structure boundary, and DSSP is not run at load |
+| `S4`, `the voltage sensor` | refused: features of the fold, no sequence anchor at all |
+
+Each refusal **names what GAWP can answer instead**, so it reads as a
+redirection rather than a denial. A ten-residue pore helix counted back
+from the filter would be the CDR-H2 mistake in another family.
+
+### The refusal was firing on structures with no such feature
+
+Found by running the CLI on four fixtures, which is the only reason it was
+found at all — every test asked the family's own structure, and on that
+structure the refusal was right.
+
+| Structure | Typed | Was | Is |
+|---|---|---|---|
+| 1ATP kinase | `CDR-H2` | *"GAWP will not guess it: measured on two antibodies…"* | `nothing in this structure is called 'CDR-H2'` |
+| 1N8Z Fab | `the pore helix` | an explanation about selectivity filters | `nothing in this structure is called 'the pore helix'` |
+| 1N8Z Fab | `CDR-H2` | the CDR2 reason | unchanged — it is an Fv |
+| 1BL8 KcsA | `the pore helix` | the pore-helix reason | unchanged — it is a pore |
+
+The table written to prevent R2's plausible wrong answer was producing one:
+"GAWP will not guess your kinase's CDR2 length" asserts the kinase has a
+CDR2. `S4` was also latently wrong on any entry with a chain or site called
+S4, since the refusal was reached before chain resolution.
+
+### Numbers
+
+- 6 new tests, all green; asserting filter **sequences**, not counts
+- 2 filter spellings, differing at 2 of 5 positions, both found
+- 3 new fixtures: 2 positive, 1 negative, all verified from `_struct.title`
+- 0 chance hits of the filter pattern across the 16 pre-existing fixtures
+- 1 structure in nineteen that carries the signature and is refused
+- 0 network calls at run time: the third family that answers in air-gap mode
+
+## The LxxLL inside the receptor is not the NR box
+
+The fourth family, and the first whose anchor is on the *partner* rather
+than on the protein being annotated. `ANNOTATION.md` §6 asks for
+*"NucleaRDB generic numbering, AF-2, helix 12"*. Generic numbering needs
+NucleaRDB. `H12` and `AF-2` are refused by name. What an anchor brackets
+exactly is the coactivator's `LxxLL` — and it is the interface that decides
+whether a ligand reads as agonist.
+
+Measured on 3ERD, the ER ligand-binding domain with diethylstilbestrol and
+GRIP1's NR box II peptide:
+
+| Chain | Residues | `L..LL` found | At | Is it an NR box? |
+|---|---|---|---|---|
+| A, B | 245, 237 | `LAQLL` | 504 | no — inside the receptor |
+| A, B | 245, 237 | `LYDLL` | 536 | no — inside the receptor |
+| C, D | 11, 11 | `LHRLL` | 690 | **yes** — GRIP1's box II |
+
+Three matches per copy and one real box. So the test is the arrangement,
+not the pattern: a short chain (≤ 25 observed residues), a long chain
+(≥ 60), and a contact between them — measured 6.4 Å α-carbon to α-carbon,
+bounded at 12.
+
+`select the NR box` returns ten residues: LEU690–LEU694 on C and on D.
+
+### The negative control had to be a bound peptide that is not a coactivator
+
+1ATP carries PKI(5–24), a **twenty-residue inhibitor peptide bound to a
+350-residue kinase** — the gate's shape exactly, in a structure already
+committed. It has no `LxxLL`, so it does not match, and that is the one
+fixture in nineteen that makes the sweep mean something rather than
+measuring the absence of short chains.
+
+Swept over all nineteen: no short-chain `LxxLL` anywhere but 3ERD.
+
+### A guard that could not fire, caught by its own test
+
+`select helix 12` fails at **parse**: *Expected end of statement, found
+"12"*. It never reaches the selection engine, so the `unplaceable` row
+written for it could never have run — the same shape as the β-prefix filter
+that excluded nothing. It was found because the test for the refusal failed
+with a parse error instead of passing, which is the only reason anyone
+looked. `H12` is the spelling that gets through.
+
+### And the number table that fails when the listing is right
+
+Adding a nineteenth fixture failed the gate on `ListingClaimsTests`, not
+because the App Store listing was wrong — it said "Nineteen structures",
+correctly — but because the test's spelled-number table stopped at
+eighteen and could not read the word. A guard that fails when the thing it
+guards is correct teaches people to edit the guard; this one has now been
+edited three times for that reason. It runs to thirty.
+
+### Numbers
+
+- 4 new tests, all green; asserting the NR box's **residues**, not a count
+- 3 `L..LL` matches per copy in 3ERD, of which 1 is an NR box
+- 1 fixture in nineteen with a bound peptide that is not a coactivator
+- 0 chance matches of the gate across the other eighteen
+- 4 of Marc's 7 families now answered with no network at all
+
+## The spike glycoprotein has a catalytic triad
+
+The fifth family answers Marc's `triad-only` ruling of 2026-12-06, and it
+is the first with **no sequence pattern at all**. A triad cannot be read
+off a sequence: chymotrypsin's is Ser195-His57-Asp102 and subtilisin's is
+Ser221-His64-Asp32 — the same chemistry in two unrelated folds, a hundred
+positions apart in both. In bovine α-chymotrypsin it does not even lie in
+one chain: activation cuts the protein into three, and **His57 and Asp102
+are in chain B while Ser195 is in chain C**. So the test is the two
+hydrogen bonds that make the charge-relay, and nothing else.
+
+Measured on four proteases, every one of which broke a different piece of
+the obvious implementation:
+
+| structure | nucleophile···N | orienter···N | what it broke |
+|---|---|---|---|
+| 4CHA α-chymotrypsin | Ser195 OG **2.82** | Asp102 OD1 **2.61** | the triad spans chains B and C |
+| 1SUP subtilisin BPN' | Ser221 OG **3.21** | Asp32 OD1 **3.42** | only alt conformer **B**; A is 7.35 / 5.10 |
+| 9PAP papain (oxidised) | OCS25 SG **3.65** | Asn175 OD1 **2.77** | the catalytic Cys is a HETATM named `OCS` |
+| 1PPN papain (reduced) | Cys25 SG **3.80** | Asn175 OD1 **2.55** | the tautomer is **reversed** |
+
+Four measurements, four forced design decisions:
+
+- **Keyed by atom, not by residue.** Papain's catalytic cysteine is
+  deposited as cysteine sulfonic acid. A table of residue names would have
+  to enumerate every oxidation state and would still be short one; `SG` is
+  the chemistry.
+- **Every alternate conformation, and the best of them.** 1SUP models the
+  catalytic imidazole twice. Conformer A is not a triad — 7.35 Å and
+  5.10 Å. Taking the first ring in the file finds no triad in the
+  best-resolved structure of the subtilisin fold.
+- **Both tautomers.** Papain puts the nucleophile on ND1 and the orienting
+  Asn on NE2, the opposite of chymotrypsin. Which nitrogen is called which
+  is the depositor's naming, not the chemistry.
+- **Two ceilings, because sulphur is not oxygen.** The oxygen bonds span
+  2.61–3.42 Å and the sulphur bonds 3.65–3.80 Å. One ceiling admitting
+  3.80 admits far too much; one stopping at 3.5 finds no cysteine protease.
+  Sulphur's van der Waals radius is 1.80 Å against oxygen's 1.52, and the
+  measured gap follows it. Not a fitted parameter.
+
+And two refusals that are correct: **1HVR**, HIV-1 protease, an aspartic
+dyad with no triad, and **6LU7**, the SARS-CoV-2 main protease, whose
+Cys145–His41 dyad is oriented by a buried water rather than by a residue.
+Both are real, famous, drug-targeted proteases that this rule declines.
+
+### Then the sweep found one, and it changed the family's name
+
+Over the twenty committed fixtures the rule fires **once**, on **6VXX, the
+SARS-CoV-2 spike glycoprotein**: Ser1051, His1064 and Glu725 at 2.89 Å and
+2.90 Å, in all three protomers. The spike is not a protease.
+
+Two discriminators were measured, and **both failed**:
+
+| | 1SUP Ser221 | 1PPN Cys25 | 6VXX Ser1051 |
+|---|---|---|---|
+| out of imidazole plane | 0.02 Å | **2.09 Å** | 0.12 Å |
+| solvent accessible | **0.0 %** | 4.9 % | **0.0 %** |
+
+The false positive is the more ideal of the two by planarity, and the
+catalytic serine of subtilisin is exactly as buried as the spike's. A
+neighbour count does separate them — 88–99 atoms within 8 Å for the four
+real triads against 114 for the spike — but that is five points and one
+threshold with no margin, which is a number fitted to the data in hand and
+the defect this project keeps finding in its own guards.
+
+So the honest conclusion is that **this geometry does not support the word
+"protease"**, and the family is named for what was measured: a
+**charge-relay triad**. The family claim is left to MEROPS, which
+`DATASOURCES.md` already carries a row for. R2 forbids the plausible wrong
+answer, and a figure of the spike titled `protease` is exactly one.
+
+### The subsite refusals were deleted for the same reason
+
+The first draft refused `S1`, `S2` and `oxyanion hole` with a sentence
+explaining that a subsite is named for where the substrate sits. On a
+charge-relay structure that sentence **asserts the structure has
+subsites** — and it would have said so to the spike. That is the defect
+fixed on 2026-12-06 (a refusal firing on the wrong family), reintroduced
+one level up by a family name that no longer claims a family. With no
+entry, `select S1` falls through to *nothing in this structure is called
+'S1'*, which is true of the spike, of an unidentified protease, and of
+ubiquitin. Marc's ruling is recorded in `ANNOTATION.md` §12, where a
+decision belongs, rather than enforced by a sentence that can only be said
+to the wrong reader.
+
+### The panel read half the assignment
+
+A triad is three residues that are not adjacent, so `MotifRegions.split`
+sends all three to `sites` rather than `regions` — correctly: a triad is a
+site. `SelectionEngine` has resolved motif names against `motifs` merged
+with `sites` since the §2 fix. `MarginPanels.computedFamilyChips`, written
+the day before, read `motifs` alone. Every family that existed then
+answers in runs, so it was right on all four — and this one would have
+been selectable, colourable, nameable in prose, and **invisible in the
+panel that exists to say which source answered**. Found by reading the two
+functions side by side before writing the code that would have exposed it.
+
+### The gate wedged rather than failed
+
+`scripts/test-fast.sh` runs eight bundles in parallel, one of which drives
+the GPU. On this run `GAWPRenderTests` vanished mid-test with **no failure
+in its log and no result file**, and `ci.sh` sat waiting on an exit code
+that was never coming — seven green bundles and a hang. A gate that wedges
+is worse than one that fails, because the screen looks like work in
+progress. Re-run alone, with the seven others not competing, the bundle
+behaves.
+
+### Numbers
+
+- 4 proteases measured, each breaking a different piece of the obvious rule
+- 2 proteases correctly refused (1HVR aspartic dyad, 6LU7 Cys-His dyad)
+- 1 false positive in 20 fixtures, which renamed the family
+- 2 candidate discriminators measured and discarded
+- 5 of Marc's 7 families now answer with no network at all

@@ -448,13 +448,33 @@ public enum MarginPanels {
     /// The header says where the answer came from instead of a count,
     /// because a reader who sees `Fv (IMGT)` in a column with `Pfam` and
     /// `UniProt` will assume IMGT was asked. It was not.
+    /// **SITES AS WELL AS REGIONS, because the engine already reads both
+    /// and a panel that reads one of the two is the defect this row was
+    /// written to close.**
+    ///
+    /// `MotifRegions.split` sends a named residue to `sites` when it is
+    /// not part of a run of three, and `SelectionEngine` resolves a motif
+    /// name against `motifs` merged with `sites` for exactly that reason.
+    /// This function read `motifs` alone. Every family that existed when
+    /// it was written answers in runs, so it was right on all four of
+    /// them — and the fifth, whose whole answer is three residues a
+    /// hundred positions apart, would have been selectable, colourable,
+    /// nameable in prose, and INVISIBLE in the panel that exists to say
+    /// which source answered.
+    ///
+    /// That is this project's commonest defect, caught this once before
+    /// the code that would have exposed it was written rather than after.
+    /// `motifs` wins a residue both name, the same way the engine breaks
+    /// the same tie: a region is the better answer where one exists.
     public static func computedFamilyChips(in s: Structure) -> [Chip] {
         guard let source = s.motifSource,
-              ComputedFamilies.isComputed(source),
-              let motifs = s.motifs, !motifs.isEmpty
+              ComputedFamilies.isComputed(source)
         else { return [] }
+        let assigned = (s.motifs ?? [:])
+            .merging(s.sites ?? [:]) { a, _ in a }
+        guard !assigned.isEmpty else { return [] }
         var byName: [String: [Int]] = [:]
-        for (index, name) in motifs { byName[name, default: []].append(index) }
+        for (index, name) in assigned { byName[name, default: []].append(index) }
         var chips = [Chip(
             id: "\(source)",
             label: "\(source) · "

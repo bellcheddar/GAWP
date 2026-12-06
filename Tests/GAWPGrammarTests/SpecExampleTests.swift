@@ -72,6 +72,23 @@ struct SpecExampleTests {
         // is here rather than reworded because the shorthand now refuses to
         // produce it, and `exceptionsStillFail` will say so if that ever
         // stops being true.
+        // **A PHRASE QUOTED BECAUSE IT DOES NOT PARSE, in the row that
+        // says so.**
+        //
+        // `ANNOTATION.md`, 2026-12-06: the nuclear receptor family refuses
+        // `H12` and `AF-2` by name, and `FamilyMotifs.unplaceable` once
+        // carried a third entry for `helix 12` — which could never fire,
+        // because the grammar rejects the phrase before the engine sees it
+        // (*Expected end of statement, found "12"*). The decision-log row
+        // names the sentence, so the sentence has to be quotable.
+        //
+        // **IF THE GRAMMAR EVER TAKES IT, THIS GOES RED,** and the entry
+        // deleted here comes back — the refusal would then be reachable and
+        // its absence would be the defect. That is `exceptionsStillFail`
+        // doing the job the `unplaceable` row could not.
+        "select helix 12":
+            "the grammar stops at the bare number; H12 is the spelling "
+            + "that reaches the engine",
         "colour atoms by chain E":
             "the stranded-object output the bare-property shorthand no "
             + "longer produces; quoted in GRAMMAR.md's row of 2026-12-01",

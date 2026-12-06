@@ -32,8 +32,43 @@ public enum ComputedFamilies {
     /// see `FamilyMotifs.unplaceable`.
     public static let fv = "Fv (IMGT)"
 
+    /// The potassium channel pore: `selectivity filter`, called only when
+    /// four copies of the signature ring one axis. `ANNOTATION.md` §6
+    /// spells it `K⁺ channel work`, so this spells it the same way.
+    public static let pore = "K⁺ channel pore"
+
+    /// The nuclear receptor coactivator interface: `NR box`, called only
+    /// for an `LxxLL` on a short chain bound to a long one. `ANNOTATION.md`
+    /// §6 asks for *"NucleaRDB generic numbering, AF-2, helix 12"*; this is
+    /// the one of the three that an anchor brackets.
+    public static let nuclearReceptor = "nuclear receptor"
+    /// **THE ONE FAMILY WITH NO SEQUENCE PATTERN, AND THE ONE WHOSE NAME
+    /// IS DELIBERATELY NOT THE FAMILY THE USER ASKED FOR.**
+    ///
+    /// Marc's ruling of 2026-12-06 is `triad-only`, and the triad is what
+    /// this finds. It is NOT called `protease`, because the measurement
+    /// does not support that word. Two hydrogen bonds across a histidine
+    /// are a charge-relay arrangement, and the SARS-CoV-2 spike
+    /// glycoprotein has one — Ser1051, His1064 and Glu725, at 2.89 Å and
+    /// 2.90 Å in all three protomers of 6VXX, a structure already
+    /// committed as a fixture. The spike is not a protease.
+    ///
+    /// Two discriminators were measured and BOTH failed. The nucleophile's
+    /// position relative to the imidazole plane does not separate them:
+    /// papain's thiolate is 2.6 Å out of plane and the spike's serine is
+    /// 0.12 Å, so the false positive is the more ideal of the two. Solvent
+    /// accessibility does not separate them either: subtilisin's catalytic
+    /// Ser221 OG is 0.0 % accessible and so is the spike's Ser1051.
+    ///
+    /// So the name is the arrangement, which is true of all of them, and
+    /// the family claim is left to MEROPS, which `DATASOURCES.md` already
+    /// carries a row for. R2 forbids the plausible wrong answer, and a
+    /// figure of the spike titled `protease` is exactly that.
+    public static let chargeRelay = "charge-relay triad"
+
     /// Every name a computed family can put in `Structure.motifSource`.
-    public static let all: Set<String> = [gDomain, fv]
+    public static let all: Set<String> =
+        [gDomain, fv, pore, nuclearReceptor, chargeRelay]
 
     /// Whether an assignment came from the sequence rather than a lookup.
     ///
@@ -57,6 +92,12 @@ public enum ComputedFamilies {
             return "from the sequence · no lookup"
         case fv:
             return "from the sequence · no database names a CDR"
+        case pore:
+            return "from the sequence · four filters on one axis"
+        case nuclearReceptor:
+            return "from the sequence · an LxxLL peptide in the groove"
+        case chargeRelay:
+            return "from the geometry · two bonds; MEROPS names the family"
         default:
             return nil
         }

@@ -123,4 +123,44 @@ struct ComputedFamilyChipTests {
                 """)
         #expect(MarginPanels.computedFamilyChips(in: s).isEmpty)
     }
+    @Test("a family whose whole answer is sites still gets its row")
+    func siteOnlyFamilyAppears() throws {
+        // **THE TEST THAT FOUND TWO DEFECTS, ONE BEHIND THE OTHER.**
+        //
+        // A charge-relay triad is three residues that are not adjacent, so
+        // `MotifRegions.split` sends all three to `sites` and leaves
+        // `regions` empty — correctly: a triad is a site.
+        //
+        // `computedFamilyChips` read `s.motifs` alone, so it returned
+        // nothing. That was fixed to read motifs merged with sites, the
+        // way `SelectionEngine` has since the §2 work. **And it still
+        // returned nothing**, because both readers set `motifSource` only
+        // when `split.regions` was non-empty — so a site-only family was
+        // selectable and nameless, and the chip's first guard failed on
+        // `motifSource == nil`.
+        //
+        // One assumption, that a family answers in runs, in three places.
+        // The engine had it right; the panel and the reader did not.
+        let s = try Self.fixture("1sup.cif")
+        #expect(s.motifs == nil, """
+            subtilisin's triad should produce no region at all; \
+            got \(s.motifs ?? [:])
+            """)
+        #expect(s.motifSource == ComputedFamilies.chargeRelay)
+
+        let chips = MarginPanels.computedFamilyChips(in: s)
+        let labels = chips.map(\.label)
+        #expect(labels.first?.hasPrefix(ComputedFamilies.chargeRelay) == true,
+                "the header row should name the source; got \(labels)")
+        #expect(labels.contains(ComputedFamilies.chargeRelay), """
+            no row for the triad itself; got \(labels)
+            """)
+        let row = chips.last { $0.label == ComputedFamilies.chargeRelay }
+        let residues = row?.residues ?? []
+        #expect(residues.contains { $0.contains("32") }, """
+            the row should carry the residues it covers, Asp32 among them; \
+            got \(residues)
+            """)
+    }
+
 }

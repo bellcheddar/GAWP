@@ -95,6 +95,27 @@ enum MotifNames {
         normalise("NKxD"): normalise("G4 box"),
         normalise("G5"): normalise("G5 box"),
         normalise("SAK"): normalise("G5 box"),
+        // Doyle 1998 calls the filter's five residues the *signature
+        // sequence*, and that is still what channel people say.
+        normalise("signature sequence"): normalise("selectivity filter"),
+        normalise("selectivity gate"): normalise("selectivity filter"),
+        normalise("K+ channel signature"): normalise("selectivity filter"),
+        // What the field calls it. `LxxLL motif` is NOT a separate entry:
+        // `normalise` strips a trailing " motif", so it already arrives
+        // here as `lxxll` — and writing both was a duplicate key that
+        // trapped at startup rather than at compile time.
+        normalise("LxxLL"): normalise("NR box"),
+        normalise("coactivator motif"): normalise("NR box"),
+        // **`catalytic triad` IS AN ALIAS, NOT THE STORED NAME.** The
+        // stored name is `charge-relay triad`, because that is what two
+        // hydrogen bonds across a histidine measure — the spike
+        // glycoprotein has one and is no enzyme. An alias is a SPELLING:
+        // somebody who types `the catalytic triad` gets the residues, and
+        // the legend and the panel still say what was actually measured.
+        // Blow's own 1969 term for it is kept too.
+        normalise("catalytic triad"): normalise("charge-relay triad"),
+        normalise("triad"): normalise("charge-relay triad"),
+        normalise("charge-relay system"): normalise("charge-relay triad"),
     ]
 
     /// **WHICH STORED MOTIF A PHRASE NAMES, or nil.**

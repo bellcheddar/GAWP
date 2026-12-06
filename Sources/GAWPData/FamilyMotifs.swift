@@ -61,6 +61,17 @@ enum FamilyMotifs {
             out += gDomain(letters, index)
             out += fvDomains(letters, index)
         }
+        // **THE PORE IS NOT A PER-CHAIN QUESTION.** Four chains make a
+        // potassium channel and one chain makes nothing, so this one is
+        // asked of the whole structure after the per-chain pass.
+        out += poreDomains(in: s)
+        // Nor is the NR box: it is a motif on one chain that only means
+        // anything because of its distance to another.
+        out += nrBoxes(in: s)
+        // Nor is the charge-relay triad, which is three residues that may
+        // sit in three different chains: in α-chymotrypsin His57 and Asp102
+        // are in chain B and Ser195 is in chain C.
+        out += catalyticTriads(in: s)
         return out
     }
 
@@ -210,26 +221,529 @@ enum FamilyMotifs {
     /// So CDR2 is refused by name rather than placed. A user who asks for
     /// it gets this sentence; a user who asks for CDR-H3 gets the right
     /// thirteen residues.
-    static let unplaceable: [String: String] = [
-        MotifNames.normalise("CDR-H2"):
-            "CDR2 has no conserved residue at its far end — IMGT's framework "
-            + "3 begins at position 66 with nothing to find — so its length "
-            + "cannot be read off the sequence. GAWP will not guess it: "
-            + "measured on two antibodies, a window calibrated on one was "
-            + "wrong on the other by two residues on the heavy chain and by "
-            + "seven on the light. CDR1 and CDR3 are bracketed by anchors "
-            + "and are exact.",
-        MotifNames.normalise("CDR-L2"):
-            "CDR2 has no conserved residue at its far end — IMGT's framework "
-            + "3 begins at position 66 with nothing to find — so its length "
-            + "cannot be read off the sequence. GAWP will not guess it: "
-            + "measured on two antibodies, a window calibrated on one was "
-            + "wrong on the other by two residues on the heavy chain and by "
-            + "seven on the light. CDR1 and CDR3 are bracketed by anchors "
-            + "and are exact.",
+    ///
+    /// **EACH REFUSAL CARRIES THE FAMILY IT BELONGS TO, and fires only on a
+    /// structure of that family.** The first version did not, and a kinase
+    /// answered `select CDR-H2` with *"GAWP will not guess it: measured on
+    /// two antibodies…"* — a sentence that tells a reader their kinase has a
+    /// CDR2 whose length is merely uncertain. An antibody answered
+    /// `select the pore helix` with an explanation about selectivity
+    /// filters. Both are R2's plausible wrong answer, which is the thing
+    /// this table was written to prevent, inverted. A structure that is not
+    /// of the family falls through to `nothing in this structure is called
+    /// '…'`, which is the true answer.
+    /// **THE FIFTH FAMILY, AND THE FIRST WITH NO SEQUENCE PATTERN.**
+    ///
+    /// Marc's wizard ruling of 2026-12-06 is `triad-only`: the catalytic
+    /// triad, and not the Schechter–Berger subsites.
+    ///
+    /// **A TRIAD CANNOT BE READ OFF THE SEQUENCE.** Chymotrypsin's is
+    /// Ser195-His57-Asp102 and subtilisin's is Ser221-His64-Asp32 — the
+    /// same chemistry in two unrelated folds, and in both the three
+    /// residues are a hundred positions apart and brought together only by
+    /// the fold. In bovine α-chymotrypsin the triad does not even lie in
+    /// one chain: activation cuts the protein into three, so His57 and
+    /// Asp102 are in chain B and Ser195 is in chain C. A per-chain
+    /// sequence scan cannot find it, and no pattern describes it. So the
+    /// test is the two hydrogen bonds that make the charge-relay, and the
+    /// four structures it was measured on each broke a different piece of
+    /// the obvious implementation — see `triadNucleophiles` and
+    /// `bestRelay`.
+    ///
+    /// **AND IT IS NOT CALLED `protease`, BECAUSE THE MEASUREMENT WILL NOT
+    /// CARRY THE WORD.** Over the twenty committed fixtures this rule
+    /// fires once, on 6VXX, the SARS-CoV-2 spike glycoprotein: Ser1051,
+    /// His1064 and Glu725 at 2.89 Å and 2.90 Å in all three protomers. The
+    /// spike is not a protease. Two discriminators were measured and both
+    /// failed — papain's thiolate sits 2.1 Å out of the imidazole plane
+    /// against the spike serine's 0.12, and subtilisin's catalytic Ser221
+    /// is 0.0 % solvent accessible, exactly as buried as the spike's. So
+    /// the name is the arrangement, which is true of all of them, and the
+    /// family claim is left to MEROPS.
+    ///
+    /// **THE ANSWER IS A SITE, NOT A REGION.** Three residues that are not
+    /// adjacent become three one-residue runs, and `MotifRegions.split`
+    /// sends them to `sites`. That is correct — a triad is a site — and it
+    /// is why `MarginPanels.computedFamilyChips` had to start reading
+    /// `sites`, which it did not when the first four families went in.
+    static func catalyticTriads(in s: Structure) -> [Region] {
+        var nucleophiles: [(r: Int, p: SIMD3<Float>, ceiling: Float)] = []
+        var orienters: [(r: Int, p: SIMD3<Float>)] = []
+        var rings: [Int: ([UInt8: SIMD3<Float>], [UInt8: SIMD3<Float>])] = [:]
+
+        for r in s.residues.indices {
+            let comp = s.residues[r].compID
+            for a in s.residues[r].atoms {
+                let name = s.atomName(a)
+                let p = SIMD3(s.atoms.x[a], s.atoms.y[a], s.atoms.z[a])
+                if let ceiling = triadNucleophiles[name] {
+                    nucleophiles.append((r, p, ceiling))
+                }
+                if triadOrienters[comp]?.contains(name) == true {
+                    orienters.append((r, p))
+                }
+                guard comp == "HIS", name == "ND1" || name == "NE2" else {
+                    continue
+                }
+                let alt = a < s.atoms.altLoc.count ? s.atoms.altLoc[a] : 0
+                var entry = rings[r] ?? ([:], [:])
+                if name == "ND1" { entry.0[alt] = p } else { entry.1[alt] = p }
+                rings[r] = entry
+            }
+        }
+        guard !rings.isEmpty else { return [] }
+
+        var out: [Region] = []
+        for hr in rings.keys.sorted() {
+            guard let best = bestRelay(hr, rings[hr]!, nucleophiles, orienters)
+            else { continue }
+            for r in [best.nucleophile, hr, best.orienter] {
+                out.append(Region(name: triadName, residues: r...r,
+                                  family: ComputedFamilies.chargeRelay))
+            }
+        }
+        return out
+    }
+
+    /// **EVERY ALTERNATE CONFORMATION, AND THE BEST OF THEM — NOT THE
+    /// FIRST.**
+    ///
+    /// Subtilisin BPN' at 1.6 Å (1SUP) models the catalytic histidine's
+    /// imidazole in two conformations, A and B, sharing one backbone. Only
+    /// B is the relay: Ser221 OG to NE2 is 3.21 Å and Asp32 OD1 to ND1 is
+    /// 3.42 Å in B, against 7.35 Å and 5.10 Å in A. A finder that takes
+    /// the first ring it meets finds NO triad in the best-resolved
+    /// structure of the second great serine-protease fold. So each
+    /// conformer is its own candidate and the shortest pair of bonds wins.
+    static func bestRelay(
+        _ hr: Int,
+        _ ring: ([UInt8: SIMD3<Float>], [UInt8: SIMD3<Float>]),
+        _ nucleophiles: [(r: Int, p: SIMD3<Float>, ceiling: Float)],
+        _ orienters: [(r: Int, p: SIMD3<Float>)]
+    ) -> (nucleophile: Int, orienter: Int, total: Float)? {
+        // An altloc of 0 (absent) or 46 (".") is not an alternate: it is
+        // the one conformation, shared by every alternate of its siblings.
+        let shared: Set<UInt8> = [0, 46]
+        var conformers = Set(ring.0.keys).union(ring.1.keys)
+            .subtracting(shared).sorted()
+        if conformers.isEmpty { conformers = [0] }
+
+        var best: (nucleophile: Int, orienter: Int, total: Float)?
+        for alt in conformers {
+            let nd1 = ring.0[alt]
+                ?? ring.0.first { shared.contains($0.key) }?.value
+            let ne2 = ring.1[alt]
+                ?? ring.1.first { shared.contains($0.key) }?.value
+            guard let nd1, let ne2 else { continue }
+            // **EITHER TAUTOMER.** Which nitrogen a deposition names ND1
+            // and which NE2 is the depositor's choice, not the chemistry,
+            // and papain reverses it: in 1PPN the nucleophile is on ND1
+            // and Asn175 on NE2, the opposite of chymotrypsin. What is
+            // REQUIRED is that the two partners sit on DIFFERENT
+            // nitrogens — a serine and an aspartate crowding one nitrogen
+            // is not a relay, and taking it for one would be R2's
+            // plausible wrong answer in the one family whose only claim
+            // is geometric.
+            for (nucN, oriN) in [(ne2, nd1), (nd1, ne2)] {
+                guard let nuc = nucleophiles
+                    .filter({ $0.r != hr
+                              && separation($0.p, nucN) <= $0.ceiling })
+                    .min(by: {
+                        separation($0.p, nucN) < separation($1.p, nucN)
+                    }) else { continue }
+                guard let ori = orienters
+                    .filter({ $0.r != hr && $0.r != nuc.r
+                              && separation($0.p, oriN)
+                                 <= triadOrienterCeiling })
+                    .min(by: {
+                        separation($0.p, oriN) < separation($1.p, oriN)
+                    }) else { continue }
+                let total = separation(nuc.p, nucN) + separation(ori.p, oriN)
+                if best == nil || total < best!.total {
+                    best = (nuc.r, ori.r, total)
+                }
+            }
+        }
+        return best
+    }
+
+    /// The region's name IS the family's name here, and the two are one
+    /// string rather than two equal ones. For the pore they differ — the
+    /// family is `K⁺ channel pore` and the region is `selectivity filter`
+    /// — because a pore has a named part. This family has no parts: the
+    /// arrangement is the whole finding, so a second spelling of it could
+    /// only ever drift from the first.
+    static let triadName = ComputedFamilies.chargeRelay
+
+    /// **THE NUCLEOPHILE IS KEYED BY ATOM, NOT BY RESIDUE, and papain is
+    /// why.** In 9PAP the catalytic Cys25 is deposited as `OCS` — cysteine
+    /// sulfonic acid, oxidised, and a HETATM. A table of residue names
+    /// would have to list every oxidation state and every selenocysteine
+    /// and would still be one short; the atom name IS the chemistry. A
+    /// residue donating an atom called SG at hydrogen-bonding distance to
+    /// an imidazole is a thiol pointed at a histidine, whatever the
+    /// residue is called.
+    ///
+    /// **TWO CEILINGS, BECAUSE SULPHUR IS NOT OXYGEN.** Measured: the
+    /// oxygen bonds are 2.61, 2.82, 3.21 and 3.42 Å (chymotrypsin 4CHA,
+    /// subtilisin 1SUP) and the sulphur bonds are 3.65 and 3.80 Å (papain
+    /// oxidised 9PAP and reduced 1PPN). One ceiling admitting 3.80 admits
+    /// far too much; one stopping at 3.5 finds no cysteine protease at
+    /// all. The split is not a fitted parameter — sulphur's van der Waals
+    /// radius is 1.80 Å against oxygen's 1.52, and the measured gap
+    /// follows it.
+    static let triadNucleophiles: [String: Float] =
+        ["OG": 3.5, "OG1": 3.5, "SG": 4.0]
+
+    /// The residue that orients the histidine, and the atoms that can
+    /// accept from it. **ASN AND GLN ARE HERE ON PURPOSE:** the papain
+    /// family's third member is Asn175, not an acid. A relay relays
+    /// through an amide carbonyl as readily as a carboxylate, and a table
+    /// holding only Asp and Glu would find every serine protease, no
+    /// cysteine protease, and still claim to name the class.
+    static let triadOrienters: [String: [String]] = [
+        "ASP": ["OD1", "OD2"], "GLU": ["OE1", "OE2"],
+        "ASN": ["OD1"], "GLN": ["OE1"],
     ]
 
+    static let triadOrienterCeiling: Float = 3.5
+
+    struct Unplaceable: Sendable {
+        let family: String
+        let because: String
+    }
+
+    /// **BUILT, NOT A LITERAL, AND THE CRASH IS WHY.**
+    ///
+    /// This was a dictionary literal, and twice on 2026-12-06 that shape
+    /// trapped at startup with *Dictionary literal contains duplicate
+    /// keys* — once because `normalise` strips a trailing `" motif"`, so
+    /// an alias table holding both `LxxLL motif` and `LxxLL` had one key
+    /// twice. Swift gives NO compile error for a duplicate key in a
+    /// literal: the package builds, every test that does not touch the
+    /// table passes, and the first load that reads it dies.
+    ///
+    /// **AND A SINGLE-VALUED DICTIONARY CANNOT HOLD ONE NAME FOR TWO
+    /// FAMILIES.** The family-conditional lookup added the same day made
+    /// the *question* family-aware and left the *table* unable to answer
+    /// it twice — and these keys are not unique across families: `S1` is
+    /// a voltage-sensor segment in a channel and the primary specificity
+    /// subsite in a protease. A list per name is the shape the lookup
+    /// always implied, and a builder that appends cannot crash.
+    static let unplaceable: [String: [Unplaceable]] = {
+        var t: [String: [Unplaceable]] = [:]
+        func no(_ names: [String], _ family: String, _ because: String) {
+            for n in names {
+                t[MotifNames.normalise(n), default: []]
+                    .append(Unplaceable(family: family, because: because))
+            }
+        }
+        // **`helix 12` IS NOT HERE, BECAUSE IT CANNOT ARRIVE.** The
+        // grammar rejects it before the engine sees it — `select helix 12`
+        // is *Expected end of statement, found "12"* — so an entry for it
+        // would be a guard that cannot fire, which this file has been
+        // caught shipping once already. `H12` is the spelling that gets
+        // through, and the sentence it answers names helix 12 anyway.
+        no(["H12", "AF-2"], ComputedFamilies.nuclearReceptor, helix12Reason)
+        no(["pore helix"], ComputedFamilies.pore, poreHelixReason)
+        no(["voltage sensor", "S1", "S2", "S3", "S4", "S5", "S6"],
+           ComputedFamilies.pore, voltageSensorReason)
+        no(["CDR-H2", "CDR-L2"], ComputedFamilies.fv, cdr2Reason)
+        // **THE PROTEASE SUBSITES ARE NOT HERE, AND THE SPIKE IS WHY.**
+        // Marc's `triad-only` ruling puts the subsites out of scope, and
+        // the first draft of this honoured it with entries for `S1`, `S2`
+        // and `oxyanion hole` carrying a sentence about where a substrate
+        // sits. But on a charge-relay structure that sentence ASSERTS the
+        // structure has subsites — and 6VXX, the spike glycoprotein, has
+        // a charge-relay triad and is no protease. It would have been
+        // told about its specificity pockets. That is the defect fixed
+        // earlier the same day — a refusal firing on the wrong family —
+        // reintroduced one level up by a family name that deliberately no
+        // longer claims a family.
+        //
+        // With no entry, `select S1` on anything but a channel falls
+        // through to `nothing in this structure is called 'S1'`, which is
+        // true of the spike, of a protease GAWP has not identified, and
+        // of ubiquitin. The ruling is recorded in `ANNOTATION.md` §12,
+        // where a decision belongs, rather than enforced by a sentence
+        // that can only be said to the wrong reader.
+        return t
+    }()
+
+    /// Why CDR2 is refused on an Fv. Written once and used for both
+    /// chains: the two entries held character-for-character identical
+    /// prose, which is a second copy waiting to be edited alone.
+    static let cdr2Reason =
+        "CDR2 has no conserved residue at its far end — IMGT's framework "
+        + "3 begins at position 66 with nothing to find — so its length "
+        + "cannot be read off the sequence. GAWP will not guess it: "
+        + "measured on two antibodies, a window calibrated on one was "
+        + "wrong on the other by two residues on the heavy chain and by "
+        + "seven on the light. CDR1 and CDR3 are bracketed by anchors "
+        + "and are exact."
+
+    /// Why `helix 12` and `AF-2` are refused on a nuclear receptor.
+    ///
+    /// H12 is the helix whose position decides agonist from antagonist, and
+    /// its extent is a secondary-structure boundary, which GAWP does not
+    /// compute at load. AF-2 is a surface, not a stretch: the receptor
+    /// residues of H3, H4 and H12 that line the groove the NR box sits in.
+    /// Both could be found — H12 from DSSP, AF-2 from contacts with the
+    /// peptide this family already locates — and neither is guessed in the
+    /// meantime.
+    static let helix12Reason =
+        "helix 12 and the AF-2 surface are not bracketed by any conserved "
+        + "residue: H12's extent is a secondary-structure boundary, and "
+        + "AF-2 is the set of receptor residues lining the coactivator "
+        + "groove rather than a stretch of sequence. GAWP names the NR box, "
+        + "which an LxxLL anchor does bracket exactly, and refuses these "
+        + "two rather than drawing a boundary it has not measured."
+
+    /// Why `pore helix` is refused rather than counted off the filter.
+    ///
+    /// The helix really is immediately before the filter, and its extent is
+    /// a secondary-structure question — which `DSSP` answers, on demand,
+    /// never at load. Counting a fixed ten residues instead is the mistake
+    /// CDR-H2 was refused for: a boundary that is guessed rather than found.
+    static let poreHelixReason =
+        "the pore helix runs up to the selectivity filter, but where it "
+        + "starts is a secondary-structure boundary rather than a sequence "
+        + "anchor, and GAWP assigns motifs at load without running DSSP. "
+        + "`select the selectivity filter` is exact; a ten-residue window "
+        + "counted back from it would be a guess."
+
+    /// Why S1–S6 and the voltage sensor are refused.
+    static let voltageSensorReason =
+        "S1 to S6 and the voltage sensor are features of the channel fold, "
+        + "not of its sequence: there is no conserved residue that marks "
+        + "where one transmembrane helix ends and the next begins. GAWP "
+        + "names the selectivity filter, which four copies of one signature "
+        + "do mark, and refuses the rest rather than drawing a boundary it "
+        + "cannot find."
+
+    // MARK: - Nuclear receptors
+
+    /// Longest chain that still counts as a bound peptide rather than a
+    /// domain, in observed residues. GRIP1's NR box II peptide in 3ERD is
+    /// eleven; the receptor it sits on is 245.
+    static let nrPeptideLimit = 25
+    /// Shortest chain that counts as the receptor it is bound to.
+    static let nrReceptorFloor = 60
+    /// How close the peptide must come to that receptor, Å between α-carbons.
+    /// Measured 6.4 Å in 3ERD, both copies.
+    static let nrContactLimit: Float = 12.0
+
+    /// **THE NR BOX: THE ONE ANCHORED THING IN A NUCLEAR RECEPTOR, AND IT
+    /// IS NOT ON THE RECEPTOR.**
+    ///
+    /// `which-families` includes `nuclear`, and `ANNOTATION.md` §6 asks for
+    /// *"NucleaRDB generic numbering, AF-2, helix 12"*. Generic numbering
+    /// needs NucleaRDB; `helix 12` and `AF-2` are secondary-structure
+    /// boundaries, and both are in `unplaceable`. What an anchor brackets
+    /// is the coactivator's `LxxLL` — five residues, exactly, and the
+    /// interface that decides whether a ligand reads as agonist.
+    ///
+    /// **THE PATTERN IS INSIDE THE RECEPTOR TOO, WHICH IS WHY THE GATE IS
+    /// NOT THE PATTERN.** Measured on 3ERD: `L..LL` matches three times per
+    /// copy — `LAQLL` at 504 and `LYDLL` at 536 inside the ER ligand-binding
+    /// domain itself, and `LHRLL` at 690 on the eleven-residue GRIP1
+    /// peptide. Only the third is an NR box. So the test is on the
+    /// ARRANGEMENT: a short chain, a long chain, and a contact between
+    /// them. Swept over the nineteen committed fixtures, which include a
+    /// kinase with a twenty-residue inhibitor peptide bound, that gate
+    /// matches nothing at all.
+    static func nrBoxes(in s: Structure) -> [Region] {
+        struct Observed { let letters: String; let index: [Int] }
+        var short: [Observed] = []
+        var longCAs: [[SIMD3<Float>]] = []
+        for chain in s.chains {
+            var letters = ""
+            var index: [Int] = []
+            for r in chain.residues {
+                guard r >= 0, r < s.residues.count,
+                      let one = Aligner.oneLetter(s.residues[r].compID)
+                else { continue }
+                letters.append(one)
+                index.append(r)
+            }
+            if index.count >= nrReceptorFloor {
+                longCAs.append(index.compactMap { alphaCarbon($0, in: s) })
+            } else if !index.isEmpty, index.count <= nrPeptideLimit {
+                short.append(Observed(letters: letters, index: index))
+            }
+        }
+        guard !longCAs.isEmpty, !short.isEmpty else { return [] }
+        var out: [Region] = []
+        for peptide in short {
+            for hit in matches("L..LL", peptide.letters) {
+                let residues = span(hit, peptide.index)
+                let cas = residues.compactMap { alphaCarbon($0, in: s) }
+                guard !cas.isEmpty else { continue }
+                let touches = longCAs.contains { receptor in
+                    cas.contains { a in
+                        receptor.contains { separation(a, $0) <= nrContactLimit }
+                    }
+                }
+                guard touches else { continue }
+                out.append(Region(name: "NR box", residues: residues,
+                                  family: ComputedFamilies.nuclearReceptor))
+            }
+        }
+        return out
+    }
+
+    /// One residue's α-carbon, or nil when it was not observed.
+    static func alphaCarbon(_ r: Int, in s: Structure) -> SIMD3<Float>? {
+        guard r >= 0, r < s.residues.count else { return nil }
+        for a in s.residues[r].atoms where s.atomName(a) == "CA" {
+            return SIMD3(s.atoms.x[a], s.atoms.y[a], s.atoms.z[a])
+        }
+        return nil
+    }
+
+    // MARK: - Potassium channels
+
+    /// How far the filter's own backbone may sit from the pore axis, in Å.
+    ///
+    /// **MEASURED, NOT CHOSEN.** The filter *is* the ion path, so its CA
+    /// ring is a few ångström from the axis by construction: 3.92–3.96 Å
+    /// in KcsA (1BL8) and 4.26–4.29 Å in hERG (7CN1). The bounds are wide
+    /// around those two numbers because two structures are two structures;
+    /// they are still nowhere near the tens of ångström four unrelated
+    /// chance hits in one complex would be.
+    ///
+    /// **THE FLOOR IS NOT SYMMETRY WITH THE CEILING.** An NMR ensemble
+    /// loads its models as repeated chains, so a chance hit in a 1D3Z-like
+    /// file appears ten times at almost the same place — four copies at a
+    /// radius near zero, which would pass any test that only had an upper
+    /// bound. Superposed copies are not a ring.
+    static let poreRadiusFloor: Float = 2.5
+    static let poreRadiusCeiling: Float = 8.0
+    /// The widest ratio between the four radii. Measured 1.010 and 1.007.
+    static let poreRadiusSpread: Float = 1.35
+
+    /// **THE POTASSIUM CHANNEL PORE: ONE SEQUENCE ANCHOR, AND A FOUR-FOLD
+    /// GEOMETRY GATE NO MONOMER CAN PASS.**
+    ///
+    /// `which-families` includes `channel`, and `ANNOTATION.md` §6 names
+    /// *"S1–S6, selectivity filter, pore helix, voltage sensor"*. Of those,
+    /// exactly one is anchored in the sequence: the selectivity filter,
+    /// whose signature is the most conserved five residues in ion channel
+    /// biology. S1–S6 and the voltage sensor are features of a fold, and
+    /// the pore helix is found from secondary structure, which `DSSP` is
+    /// asked for on demand and never at load. All three are in
+    /// `unplaceable` rather than approximated.
+    ///
+    /// **THE PATTERN ALONE IS NOT A CHANNEL.** Measured over the sixteen
+    /// structures already committed — a kinase, a GPCR, a 3 × 1273-residue
+    /// spike trimer among them — `[TS][VI]G[YF]G` hits NOT ONCE, so the
+    /// gate is not here because chance hits are common. It is here because
+    /// a hit is not the claim: what makes a pore is that FOUR COPIES RING
+    /// ONE AXIS — the signature's carbonyls are the ion path, and a
+    /// potassium channel is four-fold by construction. The family is
+    /// therefore called only when four copies sit at the same small radius
+    /// about their common centre: a test one chain cannot pass however
+    /// perfect its hit, the same discipline the G domain and the Fv are
+    /// called under.
+    ///
+    /// **A ONE-PROTOMER DEPOSIT ANSWERS NOTHING, AND THAT IS CORRECT.**
+    /// Measured: hERG 5VA2 deposits a single protomer and builds its
+    /// tetramer with an assembly operation, so the four copies are not in
+    /// the coordinates and this returns nothing for it. Reading the
+    /// depositor's assembly would be a different claim from reading the
+    /// coordinates, and `ANNOTATION.md` keeps those apart; 7CN1 is the
+    /// hERG fixture because its four chains are deposited.
+    ///
+    /// Covers both spellings this repository can check: KcsA's `TVGYG`
+    /// and hERG's `SVGFG`, which differ at two of five positions, so the
+    /// class is a class and not one memorised string.
+    static func poreDomains(in s: Structure) -> [Region] {
+        var found: [(residues: ClosedRange<Int>, centre: SIMD3<Float>)] = []
+        for chain in s.chains {
+            var letters = ""
+            var index: [Int] = []
+            for r in chain.residues {
+                guard r >= 0, r < s.residues.count,
+                      let one = Aligner.oneLetter(s.residues[r].compID)
+                else { continue }
+                letters.append(one)
+                index.append(r)
+            }
+            for hit in matches("[TS][VI]G[YF]G", letters) {
+                let residues = span(hit, index)
+                guard let c = backboneCentre(residues, in: s) else { continue }
+                found.append((residues, c))
+            }
+        }
+        guard found.count >= 4 else { return [] }
+        // The axis is taken over the four closest to the candidates' own
+        // centre, not over all of them: a fifth chance hit elsewhere in a
+        // large complex must not pull the axis off the pore.
+        var rough = SIMD3<Float>(repeating: 0)
+        for f in found { rough += f.centre }
+        rough /= Float(found.count)
+        let four = found
+            .map { (hit: $0, r: separation($0.centre, rough)) }
+            .sorted { $0.r < $1.r }
+            .prefix(4)
+            .map(\.hit)
+        var axis = SIMD3<Float>(repeating: 0)
+        for f in four { axis += f.centre }
+        axis /= 4
+        let radii = four.map { separation($0.centre, axis) }
+        guard let lo = radii.min(), let hi = radii.max(),
+              lo >= poreRadiusFloor, hi <= poreRadiusCeiling,
+              hi <= lo * poreRadiusSpread
+        else { return [] }
+        return four.map {
+            Region(name: "selectivity filter", residues: $0.residues,
+                   family: ComputedFamilies.pore)
+        }
+    }
+
+    /// Straight-line distance, written out rather than imported: `simd`'s
+    /// own `distance` would be the only reason this module needed it.
+    static func separation(_ a: SIMD3<Float>, _ b: SIMD3<Float>) -> Float {
+        let d = a - b
+        return (d.x * d.x + d.y * d.y + d.z * d.z).squareRoot()
+    }
+
+    /// The mean position of a span's backbone α-carbons, or nil when none
+    /// is observed. CA rather than every atom: a sidechain rotamer must not
+    /// move the axis a four-fold test is measured against.
+    static func backboneCentre(_ residues: ClosedRange<Int>,
+                               in s: Structure) -> SIMD3<Float>? {
+        var sum = SIMD3<Float>(repeating: 0)
+        var n = 0
+        for r in residues where r >= 0 && r < s.residues.count {
+            for a in s.residues[r].atoms where s.atomName(a) == "CA" {
+                sum += SIMD3(s.atoms.x[a], s.atoms.y[a], s.atoms.z[a])
+                n += 1
+                break
+            }
+        }
+        guard n > 0 else { return nil }
+        return sum / Float(n)
+    }
+
     // MARK: - Sequence helpers
+
+    /// Every match, not the first. `firstMatch` answers the anchored
+    /// searches the other two families are built from; a pore asks how
+    /// MANY copies a structure has, which is the whole test.
+    static func matches(_ pattern: String, _ s: String) -> [ClosedRange<Int>] {
+        let ns = s as NSString
+        guard ns.length > 0,
+              let rx = try? NSRegularExpression(pattern: pattern)
+        else { return [] }
+        return rx.matches(in: s,
+                          range: NSRange(location: 0, length: ns.length))
+            .compactMap { m in
+                guard m.range.length > 0 else { return nil }
+                return m.range.location
+                    ... (m.range.location + m.range.length - 1)
+            }
+    }
 
     static func char(_ s: String, _ i: Int) -> String? {
         let ns = s as NSString
