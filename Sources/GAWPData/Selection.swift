@@ -281,4 +281,20 @@ public extension Element {
     /// without building every atom's. Carbon's 1.70 Å is the fallback, which
     /// is also what the renderer uses for an element it does not know.
     public static func radius(z: UInt8) -> Float { vdwRadius[z] ?? 1.70 }
+
+    /// **THE WIDEST ATOM IN THE TABLE, for the neighbour-search probe.**
+    ///
+    /// A contact test asks the grid for everything within
+    /// `thisRadius + thatRadius + tolerance` and does not yet know what
+    /// `that` is, so the probe must assume the widest partner there could
+    /// be. `contacting` wrote **2.1** there: a number that covers carbon,
+    /// nitrogen, oxygen and sulfur and NOT potassium (2.75), calcium
+    /// (2.31) or sodium (2.27). An ion at the edge of a contact was dropped
+    /// before the distance was ever computed, in a function whose whole job
+    /// is to find contacts. Found 2026-12-05 while routing the
+    /// crystal-contact filter through the same rule.
+    ///
+    /// Derived from the table rather than typed, so a radius added above
+    /// widens the probe with it.
+    static let widestRadius: Float = vdwRadius.values.max() ?? 1.70
 }

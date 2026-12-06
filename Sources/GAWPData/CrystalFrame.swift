@@ -237,6 +237,38 @@ public enum SymmetryExpander {
     /// that freezes."*
     ///
     /// Deterministic from the file, so why freeze it at all? Because the
+    /// **THE OPERATOR A PROVENANCE NAMES, SPELLED OUT.**
+    ///
+    /// `symop 8` is GAWP's own index into `Symop.operators(ofSpaceGroup:)`,
+    /// and 1HHO's own CIF calls the SAME operation `7_555` — the deposited
+    /// assembly's `pdbx_struct_oper_list` row reads
+    /// `2 'crystal symmetry operation' 7_555 y,x,-z`. So the number GAWP
+    /// printed beside "in the assembly" was a number a crystallographer
+    /// would look up and not find: operator 8 of P4₁2₁2 in the file's
+    /// numbering is a different operation. The index cannot simply be
+    /// renumbered — the frozen record in `frozenRecord(of:within:)` writes
+    /// it, `GRAMMAR.md` §6 freezes what a figure records, and a published
+    /// figure's record must not change meaning under it.
+    ///
+    /// So the triplet is ADDED where a person reads it, and the token stays
+    /// what it was: `symop 8 (y,x,-z)` is unambiguous whatever either
+    /// numbering says, which is the point of printing an operator at all.
+    /// One function, because the CLI, the app's symmetry card and the
+    /// frozen-record reader would otherwise each parse this string.
+    public static func spelled(_ provenance: String,
+                               of s: Structure) -> String {
+        let parts = provenance.components(separatedBy: " + lattice ")
+        let token = parts[0].replacingOccurrences(of: "symop ", with: "")
+        guard let k = Int(token),
+              let group = s.spaceGroupName,
+              let ops = try? Symop.operators(ofSpaceGroup: group),
+              k >= 1, k <= ops.count
+        else { return provenance }
+        let triplet = ops[k - 1].triplet
+        return "symop \(k) (\(triplet))"
+            + (parts.count > 1 ? " + lattice \(parts[1])" : "")
+    }
+
     /// ATOMS can move: `mutate` is the one verb that changes coordinates,
     /// and a figure published with eight neighbours must not come back with
     /// seven because a sidechain was replaced. The set is a claim about the

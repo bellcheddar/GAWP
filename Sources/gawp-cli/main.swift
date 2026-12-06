@@ -960,6 +960,41 @@ do {
         print("\(statement.render())")
         print("  atoms          \(sel.count) of \(structure.atomCount)")
         print("  residues       \(residues.count) of \(structure.residueCount)")
+        // **A CLASSIFICATION STATES ITS AUTHORITY.**
+        //
+        // `SYMMETRY_MAPS.md` §1.5 and `ANNOTATION.md` §7 both say
+        // "PISA-style", meaning buried area and interaction energy. This is
+        // not that: GAWP sorts the contacts by whether the DEPOSITOR's own
+        // assembly generates the copy that makes them. That is an authority
+        // rather than a measurement, and a user writing "biological
+        // interface" in a legend is owed its source — so the source is
+        // printed beside the count rather than left in a doc comment.
+        if phrase.contains("crystal contact")
+            || phrase.contains("biological interface") {
+            // **THE TYPE IS NAMED, not inferred.** `ReachabilityTests`
+            // refused this build: `NeighbourContacts` was public and no
+            // module outside `GAWPData` mentioned it, which is that suite's
+            // definition of a feature nothing can reach — and it was right
+            // that nothing NAMED it, because `try? engine.neighbourContacts()`
+            // reaches the feature by inference and leaves no trace of the
+            // type. Writing the annotation is the fix rather than an
+            // exemption: the call site now says what it gets.
+            let split: NeighbourContacts? = try? engine.neighbourContacts()
+            if let split {
+                let bio = split.biologicalMates
+                print("  source         the deposited assembly, not a "
+                      + "PISA-style calculation")
+                // **THE OPERATOR, NOT JUST ITS INDEX.** `symop 8` is
+                // GAWP's numbering and 1HHO's own CIF calls that operation
+                // `7_555`; a bare index is a number the reader would look
+                // up in the wrong table. `SymmetryExpander.spelled` adds
+                // the triplet, which neither numbering can make ambiguous.
+                let named = bio.map { SymmetryExpander.spelled($0, of: structure) }
+                print("  copies         \(split.crystalMates.count) lattice, "
+                      + "\(bio.count) in the assembly"
+                      + (named.isEmpty ? "" : " (\(named.joined(separator: ", ")))"))
+            }
+        }
         let attrs = structure.renderAttributes(visible: sel)
         print("  GPU resident   \(attrs.residentBytes) bytes "
               + "(\(String(format: "%.1f", Double(attrs.residentBytes) / Double(max(structure.atomCount, 1)))) B/atom)")

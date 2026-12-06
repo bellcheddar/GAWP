@@ -5,6 +5,33 @@ extension Parser {
 
     // MARK: head detection (non-consuming)
 
+    /// **WHETHER A MULTI-WORD FLAG STARTS AT THE CURSOR**, without
+    /// consuming it.
+    ///
+    /// This test was written out longhand in THREE places — the `not`
+    /// branch above, the `well`/`a` arm below, and the adjective loop in
+    /// `Parser.swift` — and the fourth caller is what made `at a crystal
+    /// contact` unparseable: `filterHead()`'s `at` arm answered only for
+    /// `at frame 3`, so a phrase `Vocab.multiWordFlags` already listed
+    /// reached no filter at all and the statement died on *Expected end of
+    /// statement, found "crystal"*. One function, so a fifth spelling is
+    /// recognised everywhere at once.
+    func multiWordFlagHere(offset: Int = 0) -> String? {
+        for phrase in Vocab.multiWordFlags.sorted(by: {
+            $0.split(separator: " ").count > $1.split(separator: " ").count
+        }) {
+            let words = phrase.split(separator: " ").map(String.init)
+            var ok = true
+            for (k, w) in words.enumerated() {
+                guard let t = peek(k + offset), t.lower == w else {
+                    ok = false; break
+                }
+            }
+            if ok { return phrase }
+        }
+        return nil
+    }
+
     func filterHead() -> String? {
         guard let c = cur else { return nil }
         if c.lower == "not", let n = peek(1) {
@@ -15,16 +42,7 @@ extension Parser {
             // §2.4 names as the thing that must work — reached no code at all:
             // this early return runs BEFORE the switch, so a `case "not"`
             // added further down was dead code behind it.
-            for phrase in Vocab.multiWordFlags {
-                let words = phrase.split(separator: " ").map(String.init)
-                var ok = true
-                for (k, w) in words.enumerated() {
-                    guard let t = peek(k + 1), t.lower == w else {
-                        ok = false; break
-                    }
-                }
-                if ok { return "not" }
-            }
+            if multiWordFlagHere(offset: 1) != nil { return "not" }
             return nil
         }
         // "mutated from", "that moved", "present in", "missing from" outrank the
@@ -67,18 +85,17 @@ extension Parser {
             // modifierHead — claiming it here made `show the difference map at
             // 3 sigma` unparseable, because modifierHead defers to filterHead
             // and so never saw it.
-            return ["frame", "model", "seed", "class", "state"].contains(n.lower)
-                ? "at" : nil
+            if ["frame", "model", "seed", "class", "state"].contains(n.lower) {
+                return "at"
+            }
+            // **AND THE PREPOSITIONAL SPELLING OF A MULTI-WORD FLAG**:
+            // `residues at a crystal contact`, which is how
+            // `SYMMETRY_MAPS.md` §1.5 writes it. Tested after the members
+            // so `at frame 3` keeps its meaning.
+            return multiWordFlagHere() != nil ? "at" : nil
         case "well", "a":
             // Heads of the multi-word flags in ANNOTATION.md §7's list.
-            for phrase in Vocab.multiWordFlags where phrase.hasPrefix(c.lower) {
-                let words = phrase.split(separator: " ").map(String.init)
-                var ok = true
-                for (n, w) in words.enumerated() {
-                    guard let t = peek(n), t.lower == w else { ok = false; break }
-                }
-                if ok { return c.lower }
-            }
+            if multiWordFlagHere() != nil { return c.lower }
             return nil
         case "without":
             // GRAMMAR.md §5.4: "Unary negation on a single filter is legal —

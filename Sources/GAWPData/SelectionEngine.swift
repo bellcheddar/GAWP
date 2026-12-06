@@ -31,6 +31,15 @@ public enum SelectionError: Error, CustomStringConvertible, Equatable {
     /// means "load a map". Collapsing them would send someone looking for a
     /// missing feature that is already built.
     case needsDensityMap(String)
+    /// **A FILTER THAT NEEDS THE CRYSTAL, asked of a file that has none.**
+    ///
+    /// Distinct from `needsDensityMap` only in what is missing, and kept
+    /// apart for the same reason: an empty selection here would read as
+    /// "no residue is at a crystal contact", which is a statement about a
+    /// crystal rather than about the file — and false of every structure
+    /// that was ever in one. A predicted model, an NMR ensemble and a
+    /// stripped file all land here.
+    case needsCrystalSymmetry(String, because: String)
     /// A `GRAMMAR.md` §6 vague term with no resolver behind it.
     ///
     /// Distinct from `unresolvedReference` because the two say opposite
@@ -86,6 +95,13 @@ public enum SelectionError: Error, CustomStringConvertible, Equatable {
             + "that nothing here can find it. §6 requires such a term to "
             + "resolve ONCE and freeze its answer into the script, so a "
             + "guess would be frozen into a published figure."
+        case .needsCrystalSymmetry(let f, let because):
+            "'\(f)' needs the crystal — a unit cell and a space group — and "
+            + "\(because). GAWP will not answer it from the coordinates "
+            + "alone: without the lattice there are no neighbouring copies "
+            + "to be in contact with, and an empty answer would read as "
+            + "'no residue touches a neighbour', which is a claim about a "
+            + "crystal this file does not describe."
         case .needsDensityMap(let f):
             "'\(f)' needs a density map, and none is loaded. "
             + "Load one with `load <file>.ccp4` — GAWP will not answer this "
@@ -99,6 +115,24 @@ public enum SelectionError: Error, CustomStringConvertible, Equatable {
             "filter '\(f)' got an operand it cannot read: '\(o)'"
         }
     }
+}
+
+/// **THE TWO ANSWERS, AND WHICH COPY GAVE EACH.**
+///
+/// `SYMMETRY_MAPS.md` §1.5's first question is "is this interface real?",
+/// and an answer a figure legend can cite has to name its reason: a bare
+/// selection says *these residues* without saying *because symop 7 makes
+/// the tetramer the depositor declared*. The mate names are the renderer's
+/// own — the same strings `show the symmetry mates` labels copies with —
+/// so the sentence and the picture point at one object.
+public struct NeighbourContacts: Sendable {
+    /// Residues touching a copy the biological assembly does NOT generate.
+    public let crystal: Selection
+    /// Residues touching one it does.
+    public let biological: Selection
+    /// Those copies, by name.
+    public let biologicalMates: [String]
+    public let crystalMates: [String]
 }
 
 public struct SelectionEngine {
@@ -1088,6 +1122,35 @@ public struct SelectionEngine {
             return f.kind == .within ? near : near.inverted()
 
         case .touching:
+            // **`touching a symmetry mate` IS IN `GRAMMAR.md` §5.1'S OWN
+            // EBNF**, beside `a crystal contact`, and it answered
+            // *"nothing in this structure is called 'a symmetry mate'"* —
+            // a sentence that is false twice over. The mates exist; the
+            // phrase is not a name; and the spec lists the term as a
+            // filter. It reached `reference()` because a symmetry mate is
+            // not an atom of this structure and nothing above caught it.
+            //
+            // Routed to the SAME computation as `a crystal contact`, both
+            // kinds together, because touching any copy is what the words
+            // say: the lattice/biological split is the question the other
+            // two terms ask.
+            // The phrase is in `operands`, never in `targetPhrase`: a
+            // `NounPhrase` carries an `Entity` from a closed table, and
+            // "a symmetry mate" is not in it — which is exactly why this
+            // filter fell through to `reference()`.
+            if let phrase = f.operands.first,
+               Self.namesASymmetryMate(phrase) {
+                guard s.cell != nil, s.spaceGroupName != nil else {
+                    throw SelectionError.needsCrystalSymmetry(
+                        phrase,
+                        because: s.cell == nil
+                            ? "this file states no unit cell"
+                            : "this file states no space group")
+                }
+                let split = try neighbourContacts()
+                let both = split.crystal.union(split.biological)
+                return granular ? s.expandedToResidues(both) : both
+            }
             // Contact, not centre distance: two atoms touch when their van der
             // Waals spheres do, plus a small tolerance. `SYMMETRY_MAPS.md`
             // freezes the tolerance so a figure is reproducible.
@@ -1502,6 +1565,141 @@ public struct SelectionEngine {
             .sorted { $0.id < $1.id }
     }
 
+    /// **ONE GEOMETRY, TWO ANSWERS: the lattice contacts and the
+    /// interfaces the depositor calls biological.**
+    ///
+    /// Computed together because they are the same contacts sorted by the
+    /// transform that produced them, and computing them apart would mean
+    /// two definitions of one geometry that can disagree about a single
+    /// pair of atoms — this project's recurring defect, under another name.
+    ///
+    /// **WHAT DECIDES WHICH IS WHICH, and what does not.** A symmetry mate
+    /// whose transform the deposited assembly ALSO generates is biological:
+    /// haemoglobin's α₂β₂ in 1HHO is made by symop 7_555 (`y,x,-z`), so the
+    /// tetramer interface is crystallographic in origin and biological in
+    /// fact, and a selector that called it a crystal contact would be wrong
+    /// about the most-taught structure in the field. Everything else is
+    /// lattice.
+    ///
+    /// **THIS IS NOT PISA.** `SYMMETRY_MAPS.md` §1.5 and `ANNOTATION.md` §7
+    /// both say "PISA-style", meaning a classification from buried area and
+    /// interaction energy. GAWP computes no energy here: it reads the
+    /// depositor's own assembly, which is an AUTHORITY rather than a
+    /// measurement, and it says so when it answers — because a figure
+    /// legend reading "biological interface" is a claim, and the reader is
+    /// owed its source. A deposition whose assembly is wrong will be
+    /// repeated here, faithfully and visibly.
+    ///
+    /// **TOUCHING MEANS WHAT IT MEANS EVERYWHERE ELSE IN GAWP**: van der
+    /// Waals spheres plus the 0.5 Å tolerance, heavy atoms only, water
+    /// excluded — `contacting`'s rule, run the other way round, because a
+    /// mate has no atoms in this structure's grid. Two definitions of
+    /// "touching" in one program is how `residues touching ATP` and
+    /// `residues at a crystal contact` start disagreeing about one pair.
+    public func neighbourContacts() throws -> NeighbourContacts {
+        let s = structure
+        // 5 Å is §1.3's own default radius for the mates, and it BOUNDS the
+        // search rather than defining a contact: a van der Waals contact is
+        // under 5 Å by construction, so a copy further away cannot make one.
+        let mates = try SymmetryExpander.mates(of: s, within: 5.0)
+            .filter { !$0.isIdentity }
+        // The assembly's own transforms, for the sorting above. An absent
+        // or unreadable assembly is not an error here — it means every
+        // contact is lattice, which is what a file with no assembly says.
+        let biologicalTransforms = ((try? s.assemblyInstances()) ?? [])
+            .map(\.transform)
+        var crystal = Selection(universe: s.atomCount)
+        var biological = Selection(universe: s.atomCount)
+        // The mates by the names `SymmetryExpander` gave them — "symop 7 +
+        // lattice (0,1,0)" — so a caller can SAY which copy made the
+        // interface. A classification whose reason cannot be printed is a
+        // classification a figure legend cannot honestly cite.
+        var biologicalMates: [String] = []
+        var crystalMates: [String] = []
+        // NOT AN ERROR. A crystal whose neighbours all sit further than 5 Å
+        // away has no contacts, and that is an answer; the empty selection
+        // is right here and wrong when the lattice is UNKNOWN, which is why
+        // the two cases are separated at the call site.
+        guard !mates.isEmpty else {
+            return NeighbourContacts(crystal: crystal, biological: biological,
+                                     biologicalMates: [], crystalMates: [])
+        }
+        for m in mates {
+            let isBiological = biologicalTransforms.contains {
+                Self.sameTransform($0, m.transform)
+            }
+            // **COUNTED WHEN IT TOUCHES, not when it is near.** `mates`
+            // returns the copies within 5 Å, which is the search bound and
+            // not the contact rule: a copy can sit 4.8 Å away and touch
+            // nothing. Reporting it as a contact would overstate the
+            // packing by exactly the copies a reader would not see in the
+            // picture.
+            var touched = false
+            for t in 0..<s.atoms.count {
+                guard Self.contactable(s, t) else { continue }
+                let p = m.transform.apply(x: s.atoms.x[t], y: s.atoms.y[t],
+                                          z: s.atoms.z[t])
+                let rt = Element.radius(z: s.atoms.elementZ[t])
+                let probe = min(rt + Element.widestRadius + 0.5, gridCutoff)
+                for n in grid.neighbours(ofX: p.x, p.y, p.z, radius: probe) {
+                    guard Self.contactable(s, n) else { continue }
+                    let dx = s.atoms.x[n] - p.x
+                    let dy = s.atoms.y[n] - p.y
+                    let dz = s.atoms.z[n] - p.z
+                    let limit = rt + Element.radius(z: s.atoms.elementZ[n])
+                        + 0.5
+                    guard dx * dx + dy * dy + dz * dz <= limit * limit else {
+                        continue
+                    }
+                    touched = true
+                    if isBiological { biological.insert(n) }
+                    else { crystal.insert(n) }
+                }
+            }
+            guard touched else { continue }
+            if isBiological { biologicalMates.append(m.provenance) }
+            else { crystalMates.append(m.provenance) }
+        }
+        return NeighbourContacts(crystal: crystal, biological: biological,
+                                 biologicalMates: biologicalMates,
+                                 crystalMates: crystalMates)
+    }
+
+    /// Every spelling of the crystal copies, in one place. The noun table
+    /// maps `the crystal contacts` onto the same entity, so a sentence can
+    /// reach this phrase by either word.
+    static func namesASymmetryMate(_ phrase: String) -> Bool {
+        let p = phrase.lowercased()
+        return p.contains("symmetry mate") || p.contains("crystal contact")
+    }
+
+    /// Heavy atoms, and no water. Water is excluded on the way OUT, as in
+    /// `contacting`: a solvent shell is not what anybody writing "at a
+    /// crystal contact" in a figure legend means, and a sentence that names
+    /// water still gets it, because the exclusion lives here and not in the
+    /// parser.
+    private static func contactable(_ s: Structure, _ a: Int) -> Bool {
+        s.atoms.elementZ[a] != 1 && s.residue(ofAtom: a).compID != "HOH"
+    }
+
+    /// **TWO TRANSFORMS ARE THE SAME WHEN THEY PUT THE ATOMS IN THE SAME
+    /// PLACE**, to within a tolerance, because one comes from the symop
+    /// table through the cell and the other from the file's own matrix:
+    /// they agree in exact arithmetic and not in `Float`. 1e-3 on the
+    /// rotation and 0.05 Å on the translation — far inside the 0.5 Å that
+    /// decides a contact, and far outside the rounding in a deposited
+    /// matrix written to ten decimal places.
+    static func sameTransform(_ a: Transform, _ b: Transform) -> Bool {
+        for i in 0..<9 where abs(a.rotation[i] - b.rotation[i]) > 1e-3 {
+            return false
+        }
+        // Written out rather than `simd_distance`, because this file
+        // imports Foundation and the grammar and nothing else, and one
+        // comparison is not a reason to pull `simd` into it.
+        let d = a.translation - b.translation
+        return (d.x * d.x + d.y * d.y + d.z * d.z).squareRoot() < 0.05
+    }
+
     private func contacting(_ target: Selection, tolerance: Float,
                             granular: Bool,
                             subject: Entity? = nil) throws -> Selection {
@@ -1535,7 +1733,10 @@ public struct SelectionEngine {
         for t in target.atomIndices where s.atoms.elementZ[t] != 1 {
             let rt = Element.radius(z: s.atoms.elementZ[t])
             // Query at the largest possible contact distance, then test exactly.
-            let probe = min(rt + 2.1 + tolerance, gridCutoff)
+            // `Element.widestRadius`, not 2.1: see its own note. The
+            // crystal-contact filter runs this same rule the other way
+            // round, and the two must not disagree about one pair.
+            let probe = min(rt + Element.widestRadius + tolerance, gridCutoff)
             for n in grid.neighbours(ofX: s.atoms.x[t], s.atoms.y[t], s.atoms.z[t],
                                      radius: probe) {
                 let dx = s.atoms.x[n] - s.atoms.x[t]
@@ -1653,6 +1854,35 @@ public struct SelectionEngine {
             return byResidueName(ResidueChemistry.hydrophobic)
         case "sulfur-containing", "sulphur-containing":
             return byResidueName(ResidueChemistry.sulfurContaining)
+
+        // **`SYMMETRY_MAPS.md` §1.5: WHAT SYMMETRY IS ACTUALLY FOR.**
+        //
+        // > Not "show mates" as an end in itself. Two real daily questions:
+        // > **is this interface real?** and **is my ligand on a special
+        // > position or at a crystal contact?** … The useful selector is
+        // > contact-driven, and the filter term `a crystal contact`
+        // > (`ANNOTATION.md` §8) is exactly this.
+        //
+        // Both terms have parsed since the multi-word flags went in and
+        // both were refused here with "needs data GAWP has not computed
+        // yet" — accurate, and a description of a GAP rather than of a
+        // missing feature: the operators, the cell and
+        // `SymmetryExpander.mates` arrived on 2026-11-28 and nothing asked
+        // them either question.
+        case "a crystal contact", "at a crystal contact",
+             "a biological interface", "at a biological interface":
+            let wantsBiological = word.contains("biological")
+            guard s.cell != nil else {
+                throw SelectionError.needsCrystalSymmetry(
+                    word, because: "this file states no unit cell")
+            }
+            guard s.spaceGroupName != nil else {
+                throw SelectionError.needsCrystalSymmetry(
+                    word, because: "this file states no space group")
+            }
+            let split = try neighbourContacts()
+            let hit = wantsBiological ? split.biological : split.crystal
+            return granular ? s.expandedToResidues(hit) : hit
 
         // SYMMETRY_MAPS.md §2.4's worked example, and task 4.6's acceptance:
         // `select residues not well supported by density`.

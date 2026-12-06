@@ -837,6 +837,57 @@ check 12.2 "each structure takes its own colour" "wild type light grey" \
 check 4.18 "connectors with egress class and licence" "CC0" \
   $G connectors
 
+# ── 4c.1: §1.5's two questions ────────────────────────────────────────
+#
+# Both terms parsed and were refused for weeks, which no check here would
+# have caught: the audit asserts what a command PRINTS, and a refusal
+# prints. So these assert the counts and the authority line, not that the
+# words are accepted.
+check 4c.1 "a crystal contact selects residues" "residues       [1-9]" \
+  $G select fixtures/cif/1atp.cif "residues a crystal contact"
+
+# §1.5 writes the term with `at`, and that spelling did not parse at all.
+check 4c.1 "the spelling §1.5 itself uses parses" "residues       [1-9]" \
+  $G select fixtures/cif/1atp.cif "residues at a crystal contact"
+
+# **HAEMOGLOBIN.** 1HHO's assembly is `1,2` where operator 2 is a crystal
+# symmetry operation (7_555): the tetramer interface is made by a symop and
+# is biological. A classifier that asked only "did a symop make it" would
+# get this backwards, and this is the structure it would be most wrong
+# about.
+check 4c.1 "the tetramer interface is biological" "in the assembly" \
+  $G select fixtures/cif/1hho.cif "residues a biological interface"
+
+# And the answer names its authority, because "PISA-style" is what the
+# spec asks for and the depositor's assembly is what GAWP uses.
+check 4c.1 "the classification states its source" "not a PISA-style" \
+  $G select fixtures/cif/1hho.cif "residues a biological interface"
+
+# And it names the OPERATOR, not only GAWP's index for it: this file calls
+# the same operation `7_555`, so a bare `symop 8` sends the reader to the
+# wrong row of the wrong table.
+check 4c.1 "the mate names its operator" "(y,x,-z)" \
+  $G select fixtures/cif/1hho.cif "residues a biological interface"
+
+# **A FILE WITH NO CRYSTAL IS TOLD SO.** An empty selection would read as
+# "no residue is at a crystal contact", which is a claim about a crystal
+# this file does not describe.
+check 4c.1 "a predicted model is refused by name" "states no unit cell" \
+  $G select fixtures/cif/synth-pred.cif "residues a crystal contact"
+
+# **THE THIRD DEAD TERM.** `touching a symmetry mate` is in §5.1's own EBNF
+# and answered *"nothing in this structure is called 'a symmetry mate'"* —
+# a sentence that is false twice over. It is the union of the other two, so
+# a check on the count also checks that the split above is a partition: 44
+# residues here, 22 + 22 there.
+check 4c.1 "touching a symmetry mate is the union of the two" "residues       44" \
+  $G select fixtures/cif/1hho.cif "residues touching a symmetry mate"
+
+# And it is refused on the same ground, by the same sentence: a term that
+# needs the lattice says so whichever of the three spellings asks.
+check 4c.1 "the mate filter is refused without a cell" "states no unit cell" \
+  $G select fixtures/cif/synth-pred.cif "residues touching a symmetry mate"
+
 echo
 echo "  $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

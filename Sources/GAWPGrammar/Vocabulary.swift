@@ -567,7 +567,19 @@ enum Vocab {
     /// with the flags and not with the filter heads.
     static let multiWordFlags: [String] = [
         "well supported by density", "not well supported by density",
-        "a crystal contact", "a biological interface",
+        // **`at a crystal contact` IS THE SPELLING `SYMMETRY_MAPS.md`
+        // §1.5 ITSELF USES** — "is my ligand on a special position or at a
+        // crystal contact?" — and it did not parse: `residues at a crystal
+        // contact` died on *Expected end of statement, found "crystal"*
+        // while `residues a crystal contact`, which nobody says out loud,
+        // worked. Added as an INPUT spelling beside the canonical one, the
+        // way `sulphur-containing` sits beside `sulfur-containing`: both
+        // reach the same `case` in the engine and neither rewrites the
+        // user's words, because changing a canonical spelling is a spec
+        // change with retraining behind it (`V1_4.md` §3b) and adding a
+        // second way to say the same thing is not.
+        "a crystal contact", "at a crystal contact",
+        "a biological interface", "at a biological interface",
         // 2026-11-26: the two-word charge classes, and the sulfur one a
         // crystallographer asks for by name when they are phasing.
         "positively charged", "negatively charged",
