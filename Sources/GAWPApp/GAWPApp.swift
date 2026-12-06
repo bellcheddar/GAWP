@@ -2493,6 +2493,16 @@ struct ShellView: View {
         .onChange(of: requests.sequenceColouring) { _, mode in
             guard structure != nil,
                   let line = mode.structureStatement else { return }
+            // **THE SCRIPT ALREADY SAYS IT, SO DO NOT SAY IT TWICE.**
+            //
+            // Right on its own terms — a second identical `colour the
+            // protein by secondary structure` is a line that changes
+            // nothing and a card a reader has to look at twice. It is
+            // also what keeps `mirrorRulerToScript` from feeding this
+            // handler: that one moves the row to the scheme the script
+            // is in, and this one would answer by writing the sentence
+            // the row was moved to match.
+            guard scriptColourMode != mode else { return }
             submit(line)
         }
         .onChange(of: requests.workspaceRequested) { _, w in
@@ -5344,6 +5354,9 @@ struct ShellView: View {
                         onOpenResidues: setOpenResidues,
                         onRibbonColours: { c in
                             ribbonColours = c
+                            // Every apply lands here, which is where the
+                            // row can learn what the figure just became.
+                            mirrorRulerToScript()
                             if ProcessInfo.processInfo
                                 .environment["GAWP_ARGV_DEBUG"] != nil {
                                 let n = "seqpush   \(c.count) colour(s): "
@@ -6816,6 +6829,49 @@ struct ShellView: View {
         let whole = (s.motifs ?? [:]).merging(s.sites ?? [:]) { a, _ in a }
         guard !whole.isEmpty else { return nil }
         return MotifPrecedence.Answer(source: source, assignment: whole)
+    }
+
+    /// **THE RULER MODE THE SCRIPT ITSELF NAMES, if the row has one.**
+    ///
+    /// `SequenceColouring.structureStatement` already maps a button to the
+    /// sentence it writes — Marc, 2026-12-03: *"clicking the 'chemistry'
+    /// and 'Figure color' buttons on the ruler should update the structure
+    /// color to match"*. This is the same map read backwards, and it is
+    /// needed because the relationship was one-way: clicking the button
+    /// produced the statement, and the statement did not select the
+    /// button, so the window could show a state its own control would
+    /// have changed.
+    ///
+    /// Seen on 1CRN with `colour the protein by secondary structure` in
+    /// force, the figure in helix/strand/loop colours, a `Secondary
+    /// Structure` button in the row, and `Chemistry` selected.
+    ///
+    /// **nil FOR A SCHEME THE ROW CANNOT EXPRESS.** `colour the protein by
+    /// chain` has no button, and the answer there is to leave the row
+    /// alone rather than invent one: `.chemistry` is a deliberate default
+    /// — chemistry is information the figure does not carry, and it is
+    /// there before any sentence has been written.
+    private var scriptColourMode: SequenceColouring? {
+        for card in script.cards.reversed()
+        where card.statement.verb == .colour {
+            let text = card.statement.object?.text ?? ""
+            guard text.contains("protein") else { continue }
+            return SequenceColouring.allCases.first {
+                $0.structureStatement == card.line
+            }
+        }
+        return nil
+    }
+
+    /// Moves the row to the scheme the script is actually in. Only while
+    /// nobody has picked one, which is the rule `adoptMotifs` follows for
+    /// the same reason: a choice made a second earlier is a choice, and
+    /// this is a default.
+    private func mirrorRulerToScript() {
+        guard !requests.sequenceColouringChosen,
+              let mode = scriptColourMode,
+              requests.sequenceColouring != mode else { return }
+        requests.sequenceColouring = mode
     }
 
     private func adoptMotifs() {
