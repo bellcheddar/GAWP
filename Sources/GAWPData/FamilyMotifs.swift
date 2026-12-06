@@ -72,6 +72,9 @@ enum FamilyMotifs {
         // sit in three different chains: in α-chymotrypsin His57 and Asp102
         // are in chain B and Ser195 is in chain C.
         out += catalyticTriads(in: s)
+        // Nor is the zinc brace: its eight ligands are scattered through
+        // one chain and held together only by two ions.
+        out += zincBraces(in: s)
         return out
     }
 
@@ -408,6 +411,111 @@ enum FamilyMotifs {
 
     static let triadOrienterCeiling: Float = 3.5
 
+    /// **FAMILIES SIX AND SEVEN, AND ONE MEASUREMENT COVERS BOTH — which
+    /// is also why neither of them is named.**
+    ///
+    /// Marc's wizard ruling of 2026-12-06 is `zinc-anchors-only` for the
+    /// fold families. An epigenetic reader and an E3 ligase are folds, and
+    /// a fold has no sequence anchor. What does have one is the zinc
+    /// module at the heart of both — and it is a better anchor than any
+    /// pattern, because the ions are in the coordinates.
+    ///
+    /// **THE TOPOLOGY IS THE FINDING, NOT THE LIGANDS.** Eight Cys/His
+    /// over two zincs is either a pair of zinc fingers or a cross-brace,
+    /// and the difference is only which zinc takes which ligand. Measured,
+    /// with the eight ligands of a chain ranked in sequence order:
+    ///
+    ///     1CHC  isolated C3HC4 RING      Zn-I 1,2,5,6   Zn-II 3,4,7,8
+    ///     1FBV  Cbl RING, an E3 ligase   Zn-I 1,2,5,6   Zn-II 3,4,7,8
+    ///     2F6J  BPTF PHD, a reader       Zn-I 1,2,5,6   Zn-II 3,4,7,8
+    ///     1HCQ  ER DNA-binding domain    Zn-I 1,2,3,4   Zn-II 5,6,7,8
+    ///
+    /// The first three interleave; the fourth does not. So the rule is the
+    /// interleaving, and **1HCQ is the negative control that makes it mean
+    /// anything** — eight zincs across four chains, every one of them
+    /// real, and not a brace. It had to be that rather than a sweep: NOT
+    /// ONE of the twenty-six fixtures already committed contains a single
+    /// zinc atom, so a sweep over them could not have been a test of this
+    /// rule at all. It would have been a test of whether they have zinc.
+    ///
+    /// **AND A RING IS NOT TELLABLE FROM A PHD HERE.** 1FBV is an E3
+    /// ligase and 2F6J is a histone reader, and this measurement returns
+    /// the identical answer for both: cross-brace, C3HC4-like, one
+    /// histidine among eight ligands. What separates them is the spacing
+    /// register, which is a family assignment and InterPro's to make. So
+    /// the name is the topology — the same conclusion the charge-relay
+    /// triad reached from the spike glycoprotein, by a different route and
+    /// on a different kind of evidence.
+    ///
+    /// **AN UNMODELLED ION IS NO ANSWER, LOUDLY.** This needs the zincs in
+    /// the file. A RING solved without them, or a prediction, gets nothing
+    /// — which is correct, and `unplaceable` says so rather than letting
+    /// the cage of eight cysteines stand in for a measurement of the site.
+    static func zincBraces(in s: Structure) -> [Region] {
+        var sites: [(chain: Int, ligands: [Int])] = []
+        for zi in s.residues.indices where s.residues[zi].compID == "ZN" {
+            guard let zp = soleAtom(zi, named: "ZN", in: s) else { continue }
+            var ligands: [Int] = []
+            for r in s.residues.indices {
+                guard let wanted = zincLigands[s.residues[r].compID]
+                else { continue }
+                for a in s.residues[r].atoms
+                where wanted.contains(s.atomName(a)) {
+                    let p = SIMD3(s.atoms.x[a], s.atoms.y[a], s.atoms.z[a])
+                    if separation(p, zp) <= zincBondCeiling,
+                       !ligands.contains(r) { ligands.append(r) }
+                }
+            }
+            guard ligands.count == 4 else { continue }
+            let chains = Set(ligands.map { s.residues[$0].chainIndex })
+            guard chains.count == 1, let chain = chains.first else { continue }
+            sites.append((chain, ligands.sorted()))
+        }
+
+        var out: [Region] = []
+        var byChain: [Int: [[Int]]] = [:]
+        for site in sites { byChain[site.chain, default: []].append(site.ligands) }
+        for chain in byChain.keys.sorted() {
+            let pair = byChain[chain]!.sorted { ($0.first ?? 0) < ($1.first ?? 0) }
+            guard pair.count == 2 else { continue }
+            let ranked = (pair[0] + pair[1]).sorted()
+            guard ranked.count == 8 else { continue }
+            let rank = Dictionary(uniqueKeysWithValues:
+                ranked.enumerated().map { ($0.element, $0.offset + 1) })
+            let first = pair[0].compactMap { rank[$0] }.sorted()
+            let second = pair[1].compactMap { rank[$0] }.sorted()
+            guard first == [1, 2, 5, 6], second == [3, 4, 7, 8] else { continue }
+            for r in ranked {
+                out.append(Region(name: ComputedFamilies.zincBrace,
+                                  residues: r...r,
+                                  family: ComputedFamilies.zincBrace))
+            }
+        }
+        return out
+    }
+
+    /// Zinc's protein ligands, by residue and atom. Asp and Glu are here
+    /// because a treble-clef site can use a carboxylate, and leaving them
+    /// out would have the rule find three ligands and reject a real site.
+    static let zincLigands: [String: [String]] = [
+        "CYS": ["SG"], "HIS": ["ND1", "NE2"],
+        "ASP": ["OD1", "OD2"], "GLU": ["OE1", "OE2"],
+    ]
+
+    /// Measured on 1FBV, 2F6J, 1CHC and 1HCQ: every Zn–S is 2.2–2.4 Å and
+    /// every Zn–N 2.0–2.2 Å, so 2.8 Å is clear of all of them and well
+    /// short of a second shell.
+    static let zincBondCeiling: Float = 2.8
+
+    static func soleAtom(_ r: Int, named name: String,
+                         in s: Structure) -> SIMD3<Float>? {
+        guard r >= 0, r < s.residues.count else { return nil }
+        for a in s.residues[r].atoms where s.atomName(a) == name {
+            return SIMD3(s.atoms.x[a], s.atoms.y[a], s.atoms.z[a])
+        }
+        return nil
+    }
+
     struct Unplaceable: Sendable {
         let family: String
         let because: String
@@ -430,12 +538,25 @@ enum FamilyMotifs {
     /// a voltage-sensor segment in a channel and the primary specificity
     /// subsite in a protease. A list per name is the shape the lookup
     /// always implied, and a builder that appends cannot crash.
-    static let unplaceable: [String: [Unplaceable]] = {
+    static let unplaceable: [String: [Unplaceable]] = unplaceableTable.table
+
+    /// **THE SPELLINGS, FOR THE SAME REASON `MotifNames.aliasSpellings`
+    /// EXISTS.** A refusal keyed by normalised text cannot tell you
+    /// whether the phrase it refuses can be typed, and a refusal for a
+    /// phrase the grammar rejects is worse than no refusal: the user gets
+    /// a parse error instead of the sentence explaining why GAWP will not
+    /// answer. `helix 12` was caught by hand. These are caught by a test.
+    static let unplaceableSpellings: [String] = unplaceableTable.spellings
+
+    private static let unplaceableTable:
+        (table: [String: [Unplaceable]], spellings: [String]) = {
         var t: [String: [Unplaceable]] = [:]
+        var spellings: [String] = []
         func no(_ names: [String], _ family: String, _ because: String) {
             for n in names {
                 t[MotifNames.normalise(n), default: []]
                     .append(Unplaceable(family: family, because: because))
+                spellings.append(n)
             }
         }
         // **`helix 12` IS NOT HERE, BECAUSE IT CANNOT ARRIVE.** The
@@ -449,6 +570,9 @@ enum FamilyMotifs {
         no(["voltage sensor", "S1", "S2", "S3", "S4", "S5", "S6"],
            ComputedFamilies.pore, voltageSensorReason)
         no(["CDR-H2", "CDR-L2"], ComputedFamilies.fv, cdr2Reason)
+        no(["RING", "RING domain", "RING finger", "PHD", "PHD finger",
+            "U-box", "treble clef"],
+           ComputedFamilies.zincBrace, foldNameReason)
         // **THE PROTEASE SUBSITES ARE NOT HERE, AND THE SPIKE IS WHY.**
         // Marc's `triad-only` ruling puts the subsites out of scope, and
         // the first draft of this honoured it with entries for `S1`, `S2`
@@ -467,8 +591,30 @@ enum FamilyMotifs {
         // of ubiquitin. The ruling is recorded in `ANNOTATION.md` §12,
         // where a decision belongs, rather than enforced by a sentence
         // that can only be said to the wrong reader.
-        return t
+        return (t, spellings)
     }()
+
+    /// Why a RING and a PHD finger are refused on a structure that
+    /// demonstrably HAS a cross-brace zinc module.
+    ///
+    /// Because this is the one place GAWP can measure the module and
+    /// cannot measure which module it is. 1FBV, an E3 ligase, and 2F6J, a
+    /// histone reader, give the identical answer: two zincs, eight
+    /// ligands, one histidine among them, interleaved 1,2,5,6 / 3,4,7,8.
+    /// The difference is the spacing register — C3HC4 against C4HC3 — and
+    /// reading a register needs the domain boundary, which is a family
+    /// assignment. Answering `RING` here would be a coin toss dressed as
+    /// a measurement, on a question whose wrong answer says a reader's
+    /// chromatin protein is a ubiquitin ligase.
+    static let foldNameReason =
+        "GAWP can measure the zinc module here and cannot measure WHICH "
+        + "module it is. A RING and a PHD finger give the same answer to "
+        + "everything this reads — two zincs, eight cysteine and "
+        + "histidine ligands, interleaved across the two sites — and "
+        + "differ in the spacing register, which needs a domain boundary "
+        + "GAWP does not have without InterPro or Pfam. Ask for the "
+        + "cross-brace zinc module, which is measured: the ions are in "
+        + "the coordinates."
 
     /// Why CDR2 is refused on an Fv. Written once and used for both
     /// chains: the two entries held character-for-character identical

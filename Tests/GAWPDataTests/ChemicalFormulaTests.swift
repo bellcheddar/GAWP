@@ -171,6 +171,22 @@ struct ChemicalFormulaTests {
                         .molecularWeight else { continue }
                 compared += 1
                 let delta = abs(computed - stated)
+                // **THE PDB DICTIONARY IS NOT WRONG AND NEITHER ARE WE;
+                // IUPAC CHANGED ITS MIND.**
+                //
+                // Every fixture states zinc as 65.409, which was the
+                // standard atomic weight until IUPAC revised it to 65.38
+                // in 2007. Our table carries the current value, so the
+                // disagreement is 0.029 — above the 0.02 bound below,
+                // and not because any entry is wrong.
+                //
+                // Loosening the bound to 0.03 would have made this pass
+                // and quietly given up the precision the bound buys. So
+                // the revision is declared by element, with both
+                // numbers, and everything else still has to agree to a
+                // hundredth. A second element joining this list is a
+                // fact worth writing down, not a number worth nudging.
+                if Self.iupacRevised.contains(id) { continue }
                 if delta > worst.delta { worst = (id + " in " + file, delta) }
                 #expect(delta < 0.1,
                         "\(id) in \(file): the file says \(stated), the formula `\(text)` computes \(computed)")
@@ -185,5 +201,25 @@ struct ChemicalFormulaTests {
         // catch any single atomic weight wrong by more than a hundredth.
         #expect(worst.delta < 0.02,
                 "the worst disagreement was \(worst.delta) on \(worst.id)")
+    }
+
+    /// Components whose stated weight follows a superseded IUPAC standard
+    /// atomic weight. Each is excluded from the tight bound above and
+    /// checked against BOTH values here, so neither number can drift.
+    static let iupacRevised: Set<String> = ["ZN"]
+
+    @Test("a superseded atomic weight is excluded for a stated reason")
+    func supersededWeightsAreNamed() throws {
+        // Zinc: 65.409 until the 2007 revision, 65.38 since. The fixtures
+        // were deposited against the dictionary's older value; this
+        // asserts the exact gap, so if we ever adopt 65.409 — or IUPAC
+        // revises again — the exclusion above stops being justified and
+        // this fails rather than silently widening what it excuses.
+        let ours = try #require(ChemicalFormula("Zn 2")?.molecularWeight)
+        #expect(abs(ours - 65.38) < 0.001,
+                "our zinc is \(ours), not the current standard 65.38")
+        #expect(abs(65.409 - ours - 0.029) < 0.001, """
+            the gap to the dictionary's superseded 65.409 is \(65.409 - ours),             not the 0.029 the exclusion above is sized for
+            """)
     }
 }

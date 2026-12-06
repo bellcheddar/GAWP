@@ -89,6 +89,15 @@ struct SpecExampleTests {
         "select helix 12":
             "the grammar stops at the bare number; H12 is the spelling "
             + "that reaches the engine",
+        // Quoted in ANNOTATION.md's row of 2026-12-06 **as the thing
+        // that does not work.** `zinc` is an element token, so the
+        // phrase dies at `module`; two alias entries were written for it
+        // before anything noticed, and the row exists to say so. A row
+        // explaining an unparsable phrase has to be able to spell it.
+        "select the zinc module":
+            "the subject of the annotation that reports it as broken; "
+            + "`zinc` is an element token and the phrase that works is "
+            + "`the cross-brace zinc module`",
         "colour atoms by chain E":
             "the stranded-object output the bare-property shorthand no "
             + "longer produces; quoted in GRAMMAR.md's row of 2026-12-01",

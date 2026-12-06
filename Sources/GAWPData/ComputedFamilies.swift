@@ -66,9 +66,22 @@ public enum ComputedFamilies {
     /// figure of the spike titled `protease` is exactly that.
     public static let chargeRelay = "charge-relay triad"
 
+    /// **FAMILIES SIX AND SEVEN SHARE ONE NAME, and that is the finding.**
+    ///
+    /// Marc's ruling of 2026-12-06 is `zinc-anchors-only` for the fold
+    /// families, and the zinc module at the heart of an E3 ligase and of
+    /// an epigenetic reader is the same module. 1FBV is a Cbl RING and
+    /// 2F6J is a BPTF PHD finger, and the measurement returns the
+    /// identical answer for both: two zincs, eight Cys/His ligands, and
+    /// the cross-brace interleaving. What separates a RING from a PHD is
+    /// the spacing register, which is a family assignment and InterPro's
+    /// to make — so the name is the topology, the same conclusion the
+    /// charge-relay triad reached from the spike glycoprotein.
+    public static let zincBrace = "cross-brace zinc module"
+
     /// Every name a computed family can put in `Structure.motifSource`.
     public static let all: Set<String> =
-        [gDomain, fv, pore, nuclearReceptor, chargeRelay]
+        [gDomain, fv, pore, nuclearReceptor, chargeRelay, zincBrace]
 
     /// Whether an assignment came from the sequence rather than a lookup.
     ///
@@ -98,6 +111,8 @@ public enum ComputedFamilies {
             return "from the sequence · an LxxLL peptide in the groove"
         case chargeRelay:
             return "from the geometry · two bonds; MEROPS names the family"
+        case zincBrace:
+            return "from the ions · interleaved; InterPro names the fold"
         default:
             return nil
         }

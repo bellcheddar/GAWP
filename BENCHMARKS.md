@@ -18529,3 +18529,80 @@ with the answer rather than living only in a source comment.
   value, because a fact attributed to KLIFS on an air-gapped load would
   cite something that did not happen
 - 0 new `Source` cases needed
+
+## Families six and seven are one family, and the ions said so
+
+Marc's ruling was `zinc-anchors-only` for the fold families. An epigenetic
+reader and an E3 ligase are folds, and a fold has no sequence anchor —
+but the zinc module at the heart of both has a better one than any
+pattern, because the ions are in the coordinates.
+
+Rank the eight Cys/His ligands of a chain in sequence order and ask which
+zinc took which:
+
+| structure | what it is | Zn-I | Zn-II | brace? |
+|---|---|---|---|---|
+| 1CHC | isolated C3HC4 RING | 1,2,5,6 | 3,4,7,8 | yes |
+| 1FBV | Cbl RING, an E3 ligase | 1,2,5,6 | 3,4,7,8 | yes |
+| 2F6J | BPTF PHD, a histone reader | 1,2,5,6 | 3,4,7,8 | yes |
+| 1HCQ | ER DNA-binding domain | 1,2,3,4 | 5,6,7,8 | **no** |
+
+Every one of the eighteen zincs measured has exactly four protein
+ligands, each site entirely within one chain, two sites per chain. The
+interleaving is the whole rule.
+
+**1HCQ had to be the control, and a sweep could not have replaced it.**
+Not one of the twenty-six fixtures committed before this family contains
+a single zinc atom. A clean sweep over them would have measured whether
+they have zinc, not whether the rule is selective — a vacuous pass of
+exactly the kind this project keeps deleting. So the control is a
+structure with **eight** zincs, every one real and four-cysteine
+coordinated, that is still not a brace. A rule without it would have
+called every tandem zinc finger a RING.
+
+**And a RING is not tellable from a PHD here.** 1FBV is a ubiquitin
+ligase and 2F6J is a chromatin reader, and this measurement returns the
+identical answer for both. What separates them is the spacing register —
+C3HC4 against C4HC3 — which needs a domain boundary GAWP does not have.
+So `select the RING domain` on a structure that demonstrably has the
+module is refused, with the reason, and the family is named for the
+topology. That is the second time in two days that the measurement
+refused to supply a family name, by a different route and on a different
+kind of evidence, and both times the honest name was the one the geometry
+supports.
+
+### The third unreachable name, and the last
+
+`zinc module` and `zinc brace` were both written into the alias table and
+both were dead on arrival: `zinc` is an element token, so `select the
+zinc module` dies with *Expected end of statement, found "module"* before
+any table is consulted. `helix 12` was the same defect, caught by hand a
+day earlier. My own refusal sentence then told the user to *ask for the
+zinc module* — advice that does not parse.
+
+The tables could not be tested for this, because both store only
+`normalise`d keys and the human spelling is thrown away. Both now keep
+their spellings, and one suite parses every alias, every refusal and
+every family name. **It found one on its first run:** `Fv (IMGT)` does
+not parse — the parentheses read as nested boolean logic. That one stays,
+because which numbering scheme defines a CDR is the most load-bearing
+fact about the family and a bare `Fv` would be the half-answer R2
+forbids; it is declared, and asserted to still fail, so the exception
+cannot outlive its reason.
+
+The duplicate-key trap is gone too: `aliases` was a dictionary literal,
+so `LxxLL motif` and `LxxLL` collapsing to one key crashed at startup
+with no clue which key it was. The builder's `precondition` names it.
+
+### Numbers
+
+- 7 of Marc's 7 families now answer; 6 computed names, because two of
+  his are one measurement
+- 18 zincs measured, 4 ligands each, 0 carboxylates picked up
+- 3 brace structures, 1 negative control with 8 zincs
+- 0 of the 26 earlier fixtures contain zinc, which is why the control
+  exists
+- 3 unreachable names shipped before a test could see them; 1 found by
+  that test on its first run
+- `spelled(29)` returned the numeral `29` into App Store prose with
+  nothing failing; a missing entry now raises

@@ -59,11 +59,21 @@ SPELLED = {10: "Ten", 11: "Eleven", 12: "Twelve", 13: "Thirteen",
            14: "Fourteen", 15: "Fifteen", 16: "Sixteen", 17: "Seventeen",
            18: "Eighteen", 20: "Twenty", 24: "Twenty-four",
            25: "Twenty-five", 26: "Twenty-six", 27: "Twenty-seven",
-           28: "Twenty-eight", 30: "Thirty"}
+           28: "Twenty-eight", 29: "Twenty-nine", 30: "Thirty"}
 
 
 def spelled(n: int) -> str:
-    return SPELLED.get(n, str(n))
+    # **A MISSING ENTRY USED TO RETURN THE DIGIT, QUIETLY.** The fixture
+    # count went to 29, which was not in the table, and `spelled` handed
+    # back "29" — a numeral in the middle of a sentence where every other
+    # count is a word, on the App Store listing, with nothing failing.
+    # The listing is the one output nobody re-reads before a release, so
+    # the gap has to shout.
+    if n not in SPELLED:
+        raise SystemExit(
+            "make-site: no spelling for %d. Add it to SPELLED; the "
+            "listing prose needs a word, not a numeral." % n)
+    return SPELLED[n]
 
 
 # ── the three facts that are counted rather than written ──────────────

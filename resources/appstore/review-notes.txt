@@ -1,6 +1,6 @@
 GAWP is a protein structure viewer in which every figure is a script you can re-run. There is no account, no sign-in and no in-app purchase.
 
-IT CAN BE REVIEWED WITH NO NETWORK ACCESS. Twenty-six structures are bundled. Press Cmd-K to focus the command bar, then type:
+IT CAN BE REVIEWED WITH NO NETWORK ACCESS. Twenty-nine structures are bundled. Press Cmd-K to focus the command bar, then type:
     load 1ubq
     show the protein as cartoon
     colour the protein by rainbow

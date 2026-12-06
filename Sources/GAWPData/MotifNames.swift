@@ -84,28 +84,61 @@ enum MotifNames {
     /// widens what a region covers, and adding a row cannot change a figure.
     /// Both sides are already normalised, so the keys are written through
     /// `normalise` rather than by hand.
-    static let aliases: [String: String] = [
-        normalise("G3 box"): normalise("switch II"),
-        normalise("G3"): normalise("switch II"),
-        normalise("DxxG"): normalise("switch II"),
-        normalise("P-loop"): normalise("G1 box"),
-        normalise("G1"): normalise("G1 box"),
-        normalise("Walker A"): normalise("G1 box"),
-        normalise("G4"): normalise("G4 box"),
-        normalise("NKxD"): normalise("G4 box"),
-        normalise("G5"): normalise("G5 box"),
-        normalise("SAK"): normalise("G5 box"),
+    static let aliases: [String: String] = aliasTable.table
+
+    /// **THE SPELLINGS, KEPT BECAUSE A TEST NEEDS THEM AND THE KEYS NO
+    /// LONGER HAVE THEM.**
+    ///
+    /// `aliases` is keyed by `normalise`d text, so `cross-brace zinc
+    /// module` is stored as `crossbracezincmodule` and the human spelling
+    /// is gone. That is fine for lookup and useless for the one check
+    /// that matters: can a user actually TYPE this? Three times now a
+    /// name has shipped that the grammar rejects before any table is
+    /// consulted — `helix 12`, `zinc module`, `zinc brace` — and each
+    /// time the entry was a guard that could not fire, invisible to every
+    /// test because the test spelled the phrase the same wrong way.
+    /// `GAWPGrammarTests` parses every string in here.
+    static let aliasSpellings: [String] = aliasTable.spellings
+
+    private static let aliasTable:
+        (table: [String: String], spellings: [String]) = {
+        var table: [String: String] = [:]
+        var spellings: [String] = []
+        /// Records one spelling. The `precondition` is here because a
+        /// duplicate key in a dictionary LITERAL traps at startup with
+        /// no clue which key it was: `LxxLL motif` and `LxxLL` collapse
+        /// to the same key once the suffix is stripped, and finding that
+        /// out cost a debugger session. This names the offender.
+        func alias(_ spelling: String, _ canonical: String) {
+            let key = normalise(spelling)
+            precondition(table[key] == nil, """
+                two aliases normalise to \(key): \(spelling) is already                 taken. `normalise` strips a trailing " motif", " segment",                 " region" and " helix", so two spellings that differ only                 in a suffix are one key.
+                """)
+            table[key] = normalise(canonical)
+            spellings.append(spelling)
+        }
+
+        alias("G3 box", "switch II")
+        alias("G3", "switch II")
+        alias("DxxG", "switch II")
+        alias("P-loop", "G1 box")
+        alias("G1", "G1 box")
+        alias("Walker A", "G1 box")
+        alias("G4", "G4 box")
+        alias("NKxD", "G4 box")
+        alias("G5", "G5 box")
+        alias("SAK", "G5 box")
         // Doyle 1998 calls the filter's five residues the *signature
         // sequence*, and that is still what channel people say.
-        normalise("signature sequence"): normalise("selectivity filter"),
-        normalise("selectivity gate"): normalise("selectivity filter"),
-        normalise("K+ channel signature"): normalise("selectivity filter"),
+        alias("signature sequence", "selectivity filter")
+        alias("selectivity gate", "selectivity filter")
+        alias("K+ channel signature", "selectivity filter")
         // What the field calls it. `LxxLL motif` is NOT a separate entry:
         // `normalise` strips a trailing " motif", so it already arrives
         // here as `lxxll` — and writing both was a duplicate key that
         // trapped at startup rather than at compile time.
-        normalise("LxxLL"): normalise("NR box"),
-        normalise("coactivator motif"): normalise("NR box"),
+        alias("LxxLL", "NR box")
+        alias("coactivator motif", "NR box")
         // **`catalytic triad` IS AN ALIAS, NOT THE STORED NAME.** The
         // stored name is `charge-relay triad`, because that is what two
         // hydrogen bonds across a histidine measure — the spike
@@ -113,10 +146,26 @@ enum MotifNames {
         // somebody who types `the catalytic triad` gets the residues, and
         // the legend and the panel still say what was actually measured.
         // Blow's own 1969 term for it is kept too.
-        normalise("catalytic triad"): normalise("charge-relay triad"),
-        normalise("triad"): normalise("charge-relay triad"),
-        normalise("charge-relay system"): normalise("charge-relay triad"),
-    ]
+        alias("catalytic triad", "charge-relay triad")
+        alias("triad", "charge-relay triad")
+        alias("charge-relay system", "charge-relay triad")
+        // Spellings for the zinc module. `RING` and `PHD finger` are NOT
+        // here: they are not spellings of this, they are the two folds
+        // this measurement cannot tell apart, and they are refused by
+        // name in `FamilyMotifs.unplaceable`.
+        // **`zinc module` AND `zinc brace` ARE NOT HERE, and the reason
+        // is the grammar, not the chemistry.** `zinc` is an element
+        // token: `select zinc` means the ZN atoms, correctly, and
+        // `select the zinc module` dies with *Expected end of statement,
+        // found "module"* before any alias is consulted. Both entries
+        // were written, both were unreachable, and an alias that cannot
+        // be reached is a guard that cannot fail — this project has
+        // deleted three of those already. The spellings below are the
+        // ones measured to parse.
+        alias("cross-brace", "cross-brace zinc module")
+        alias("cross-brace module", "cross-brace zinc module")
+        return (table, spellings)
+    }()
 
     /// **WHICH STORED MOTIF A PHRASE NAMES, or nil.**
     ///

@@ -673,3 +673,216 @@ struct ComputedFamilyFactTests {
         #expect(facts.first { $0.key == "family" } == nil)
     }
 }
+
+@Suite("the cross-brace zinc module, which is two folds at once")
+struct ZincBraceTests {
+
+    @Test("the Cbl RING of an E3 ligase is a cross-brace")
+    func cblRing() throws {
+        let s = try st("1fbv.cif")
+        // Zn-I takes Cys381, Cys384, Cys401, Cys404 — ranks 1, 2, 5, 6 of
+        // the eight ligands in sequence order — and Zn-II takes Cys396,
+        // His398, Cys416, Cys419, ranks 3, 4, 7, 8. The interleaving IS
+        // the brace; a pair of zinc fingers would be 1,2,3,4 / 5,6,7,8.
+        #expect(try labels(s, "the cross-brace") == [
+            "CYS381/A", "CYS384/A", "CYS396/A", "HIS398/A",
+            "CYS401/A", "CYS404/A", "CYS416/A", "CYS419/A",
+        ])
+        #expect(s.motifSource == ComputedFamilies.zincBrace)
+    }
+
+    @Test("the BPTF PHD finger of a histone reader is the same brace")
+    func bptfPhd() throws {
+        let s = try st("2f6j.cif")
+        // Cys11, Cys13, His34, Cys37 on one zinc; Cys26, Cys29, Cys53,
+        // Cys56 on the other — the same 1,2,5,6 / 3,4,7,8 interleaving as
+        // the E3 ligase above, in three copies. **That these two give the
+        // same answer is the reason neither is named.**
+        let got = try labels(s, "the cross-brace zinc module")
+        #expect(got.prefix(8) == [
+            "CYS11/A", "CYS13/A", "CYS26/A", "CYS29/A",
+            "HIS34/A", "CYS37/A", "CYS53/A", "CYS56/A",
+        ])
+        #expect(got.count == 24, "three chains, eight ligands each; got \(got.count)")
+    }
+
+    @Test("two sequential zinc fingers are not a brace")
+    func sequentialFingersRefused() throws {
+        // **THE CONTROL, AND IT HAD TO BE A STRUCTURE WITH ZINC IN IT.**
+        //
+        // The estrogen receptor DNA-binding domain carries EIGHT zincs
+        // across four chains, every one of them real and four-cysteine
+        // coordinated — and Zn-I takes ligands 1,2,3,4 and Zn-II takes
+        // 5,6,7,8. Two modules in a row, not one brace. A rule that fired
+        // here would call every tandem zinc finger a RING.
+        let s = try st("1hcq.cif")
+        #expect(FamilyMotifs.zincBraces(in: s).isEmpty)
+        #expect(s.motifSource != ComputedFamilies.zincBrace)
+        #expect(throws: SelectionError.self) {
+            _ = try resolve(s, "the cross-brace")
+        }
+    }
+
+    @Test("a sweep over the other fixtures would have proved nothing")
+    func theSweepWouldHaveBeenVacuous() throws {
+        // **THIS TEST EXISTS TO SAY WHY 1HCQ IS THE CONTROL.**
+        //
+        // Every other family in this file was checked by sweeping the
+        // committed fixtures for false positives, and for the pore and
+        // the NR box that meant something: the pattern could have
+        // matched and did not. Here it could not. Not one fixture
+        // committed before this family contains a single zinc atom, so a
+        // clean sweep over them would have measured whether they have
+        // zinc, not whether the rule is selective — a vacuous pass of
+        // exactly the kind this project has spent days removing.
+        //
+        // If a zinc-bearing fixture is ever added, this goes red, and the
+        // right response is to put it in the sweep rather than to delete
+        // this.
+        let others = ["1atp.cif", "1bl8.cif", "1bna.cif", "1crn.cif",
+                      "1d3z.cif", "1ehz.cif", "1ejg.cif", "1hho.cif",
+                      "1hvr.cif", "1n8z.cif", "1ppn.cif", "1sup.cif",
+                      "1ubi.cif", "1ubq.cif", "2rh1.cif", "3erd.cif",
+                      "4cha.cif", "5va2.cif", "6lu7.cif", "6oim.cif",
+                      "6vxx.cif", "7cn1.cif", "9pap.cif"]
+        for name in others {
+            let s = try st(name)
+            let zincs = s.residues.filter { $0.compID == "ZN" }.count
+            #expect(zincs == 0, """
+                \(name) now carries \(zincs) zinc; put it in the brace \
+                sweep instead of leaving this test to claim the sweep \
+                was never possible
+                """)
+        }
+    }
+
+    @Test("a RING is not tellable from a PHD, and GAWP says so")
+    func foldNameRefused() throws {
+        for fixture in ["1fbv.cif", "2f6j.cif"] {
+            let s = try st(fixture)
+            for name in ["RING", "the RING domain", "the PHD finger"] {
+                #expect(throws: SelectionError.self, """
+                    \(fixture) answered \(name), which this measurement \
+                    cannot distinguish from the other fold
+                    """) {
+                    _ = try resolve(s, name)
+                }
+            }
+        }
+    }
+
+    @Test("the fold-name refusal does not fire on a structure with no brace")
+    func refusalStaysInItsFamily() throws {
+        // The lesson of the spike, applied before it could bite: a
+        // structure with no zinc module must not be told that GAWP
+        // cannot tell its RING from its PHD, because it has neither.
+        let s = try st("1ubq.cif")
+        do {
+            _ = try resolve(s, "the RING domain")
+            Issue.record("ubiquitin resolved a RING domain")
+        } catch let error as SelectionError {
+            let text = "\(error)"
+            #expect(!text.contains("spacing register"), """
+                ubiquitin was given the zinc-module refusal: \(text)
+                """)
+        }
+    }
+}
+
+@Suite("every name GAWP ships can actually be typed")
+struct SpellingReachabilityTests {
+
+    /// **THE GUARD THAT SHOULD HAVE EXISTED THREE NAMES AGO.**
+    ///
+    /// A motif name reaches a user through the grammar first and the
+    /// tables second. Three times a name has been added to a table that
+    /// the grammar rejects before the table is ever consulted, and each
+    /// time the entry was dead code that no test could see, because the
+    /// test spelled the phrase the same wrong way the table did:
+    ///
+    ///     helix 12      Expected end of statement, found "12"
+    ///     zinc module   Expected end of statement, found "module"
+    ///     zinc brace    Expected end of statement, found "brace"
+    ///
+    /// `zinc` is an element token — `select zinc` means the ZN atoms, and
+    /// correctly so — which is why the last two could never have worked
+    /// and why `cross-brace` is the spelling that ships. This parses
+    /// every one of them instead of trusting the next author to check.
+    ///
+    /// It asserts PARSING, not resolution: `select the cross-brace` on
+    /// ubiquitin is a legitimate *nothing here is called that*, and a
+    /// refusal is the whole point of `unplaceable`.
+    @Test("every alias parses")
+    func aliasesParse() throws {
+        #expect(!MotifNames.aliasSpellings.isEmpty)
+        for spelling in MotifNames.aliasSpellings {
+            #expect(throws: Never.self, """
+                the alias \(spelling) does not parse, so the row keyed by \
+                \(MotifNames.normalise(spelling)) can never be reached
+                """) {
+                _ = try Canon.parse("select \(spelling)")
+            }
+        }
+    }
+
+    @Test("every refusal parses")
+    func refusalsParse() throws {
+        #expect(!FamilyMotifs.unplaceableSpellings.isEmpty)
+        for spelling in FamilyMotifs.unplaceableSpellings {
+            #expect(throws: Never.self, """
+                the refusal \(spelling) does not parse, so a user asking \
+                for it gets a parse error instead of the sentence saying \
+                why GAWP will not answer
+                """) {
+                _ = try Canon.parse("select \(spelling)")
+            }
+        }
+    }
+
+    /// **FOUND BY THIS TEST ON ITS FIRST RUN: one family name is a
+    /// label, not a phrase.**
+    ///
+    /// A family name is printed twice — in the legend and in the `ask`
+    /// panel's provenance line — so a user who reads one is liable to
+    /// type it. Five of the six parse. `Fv (IMGT)` does not: the
+    /// parentheses are read as nested boolean logic, and the user gets
+    /// *Nested boolean logic is not part of the grammar* for a phrase
+    /// that was never a phrase.
+    ///
+    /// It stays. The parenthesis carries the numbering scheme, and which
+    /// scheme defines a CDR is the single most load-bearing fact about
+    /// that family — IMGT, Kabat and Chothia disagree about where CDR-H1
+    /// starts, so a bare `Fv` would be the kind of plausible-looking
+    /// half-answer R2 forbids. What a user selects on an Fv is `CDR-H3`,
+    /// which parses, and the four CDRs are what the panel lists.
+    ///
+    /// So this is declared, and asserted to STILL not parse: if the
+    /// grammar ever learns parentheses, this goes red and the exception
+    /// should go rather than sit here being wrong quietly.
+    static let labelNotAPhrase = ComputedFamilies.fv
+
+    @Test("every computed family's own name parses, or is a declared label")
+    func familyNamesParse() throws {
+        var declared = 0
+        for name in ComputedFamilies.all {
+            if name == Self.labelNotAPhrase {
+                declared += 1
+                #expect(throws: (any Error).self, """
+                    \(name) is declared unparsable and now parses; delete \
+                    the exception rather than leaving it to claim \
+                    otherwise
+                    """) {
+                    _ = try Canon.parse("select the \(name)")
+                }
+                continue
+            }
+            #expect(throws: Never.self, "the family name \(name) does not parse") {
+                _ = try Canon.parse("select the \(name)")
+            }
+        }
+        #expect(declared == 1, """
+            the declared exception \(Self.labelNotAPhrase) is no longer a \
+            family name; the exception outlived what it excepted
+            """)
+    }
+}
