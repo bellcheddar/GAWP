@@ -37,7 +37,28 @@ swift build --build-tests || exit 1
 T="${TMPDIR:-/tmp}/gawp-test-fast"
 rm -rf "$T"; mkdir -p "$T"
 
-echo "── 8 bundles, together ──"
+# **THE BUNDLES ARE NAMED BEFORE THEY RUN, so a bundle that dies can be
+# missed.**
+#
+# The aggregation below walks `$T/*.rc`, which only exists for a bundle that
+# finished. A bundle whose process is KILLED writes no rc file, the loop
+# never sees it, and the total is summed over the survivors -- while the
+# message said "across 8 bundles" from a hard-coded 8. Measured on
+# 2026-12-06: GAWPRenderTests was killed mid-test under the memory pressure
+# of eight parallel bundles, left a 42 KB log with no failure in it and no
+# rc, and the run hung in `wait`. Had it not hung it would have reported
+# green over seven bundles and written a total missing 516 tests to the file
+# the release table reads.
+#
+# That is a guard that cannot fail: nothing compared the number of results
+# to the number of bundles. Now the names are captured first and every one
+# of them must come back.
+expected=""
+for b in .build/debug/*.xctest; do
+  expected="$expected $(basename "$b" .xctest)"
+done
+set -- $expected
+echo "── $# bundles, together ──"
 pids=""
 for b in .build/debug/*.xctest; do
   n=$(basename "$b" .xctest)
@@ -50,7 +71,16 @@ for b in .build/debug/*.xctest; do
 done
 for p in $pids; do wait "$p"; done
 
-total=0; bad=0
+total=0; bad=0; missing=""
+for n in $expected; do
+  [ -f "$T/$n.rc" ] || missing="$missing $n"
+done
+if [ -n "$missing" ]; then
+  echo "  ✘ no result from:$missing"
+  echo "    (killed or crashed -- its tests are NOT in any total below)"
+  echo "  logs in $T"
+  exit 1
+fi
 for r in "$T"/*.rc; do
   n=$(basename "$r" .rc)
   rc=$(cat "$r")
@@ -66,7 +96,7 @@ done
 
 echo
 if [ "$bad" -eq 0 ]; then
-  echo "  $total tests passed across 8 bundles"
+  echo "  $total tests passed across $# bundles"
   # **THE COUNT, WHERE NOTHING CAN GARBLE IT.**
   #
   # CI used to recover this by grepping its own captured log. That log
