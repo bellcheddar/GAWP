@@ -268,3 +268,4 @@ Sequencing logic: tier 0 gets structures on screen, the resolver makes annotatio
 | 1FBV | Cbl–UbcH7, a RING E3 ligase | the cross-brace zinc module's positive case: two zincs, eight ligands, interleaved 1,2,5,6 / 3,4,7,8 | RCSB, 2026-12-06 |
 | 2F6J | BPTF PHD–bromodomain with H3K4me3 | the same brace in a histone reader, three copies — the measurement that makes the RING/PHD refusal honest | RCSB, 2026-12-06 |
 | 1HCQ | estrogen receptor DNA-binding domain on DNA | the brace's negative control: eight real zincs, four-cysteine, sequential not interleaved — and the only zinc-bearing structure available to test selectivity, since no earlier fixture has any | RCSB, 2026-12-06 |
+| 1CHC | equine herpes virus C3HC4 domain, solution NMR | the isolated RING: 71 residues, two zincs and nothing else, so the brace rule is shown to need no surrounding domain — and the structure four earlier citations rested on without it being in the tree | RCSB, 2026-12-06 |

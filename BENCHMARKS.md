@@ -18542,7 +18542,7 @@ zinc took which:
 
 | structure | what it is | Zn-I | Zn-II | brace? |
 |---|---|---|---|---|
-| 1CHC | isolated C3HC4 RING | 1,2,5,6 | 3,4,7,8 | yes |
+| 1CHC | isolated C3HC4 RING, alone | 1,2,5,6 | 3,4,7,8 | yes |
 | 1FBV | Cbl RING, an E3 ligase | 1,2,5,6 | 3,4,7,8 | yes |
 | 2F6J | BPTF PHD, a histone reader | 1,2,5,6 | 3,4,7,8 | yes |
 | 1HCQ | ER DNA-binding domain | 1,2,3,4 | 5,6,7,8 | **no** |
@@ -18663,3 +18663,33 @@ the script exits 1.
 - 30 parameterised cases now assert the sentence a user reads
 - 4 refusals asserted to stay refused, so the fix cannot eat them
 - 1 invalid artefact that a commit would have taken as a screenshot
+
+## The fixture four citations rested on, which was not in the tree
+
+The zinc-brace rule was designed against four structures and only three
+were committed. 1CHC — the row at the top of that table, the isolated
+C3HC4 RING — sat in a scratch directory, so BENCHMARKS, ANNOTATION and
+two source comments each cited a measurement no reader could repeat. R7
+commits the fixtures for exactly this reason: a cited number is evidence
+only if the thing measured is in the tree.
+
+It is not only a repair. 1FBV is a RING inside a 435-residue ubiquitin
+ligase and 2F6J a PHD inside a reader with a bromodomain attached, so a
+rule could in principle have found either by something about its
+surroundings. **1CHC is the C3HC4 domain alone** — 71 residues, two
+zincs, solution NMR, nothing else in the file — and the same
+1,2,5,6 / 3,4,7,8 interleaving is there:
+
+    Zn-I    CYS8   CYS11  CYS29  CYS32     ranks 1, 2, 5, 6
+    Zn-II   CYS24  HIS26  CYS43  CYS46     ranks 3, 4, 7, 8
+
+The histidine is the H of C3HC4 and sits on the second zinc, as it does
+in 1FBV.
+
+### Numbers
+
+- 4 citations rested on a structure that was not committed
+- 30 fixtures now, from 29
+- 3 positive brace cases, 1 of them with no other domain present
+- 1 negative control, still the only zinc-bearing structure that is not
+  a brace

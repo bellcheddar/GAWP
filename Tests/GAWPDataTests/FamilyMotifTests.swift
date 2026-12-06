@@ -739,12 +739,38 @@ struct ZincBraceTests {
         // If a zinc-bearing fixture is ever added, this goes red, and the
         // right response is to put it in the sweep rather than to delete
         // this.
-        let others = ["1atp.cif", "1bl8.cif", "1bna.cif", "1crn.cif",
-                      "1d3z.cif", "1ehz.cif", "1ejg.cif", "1hho.cif",
-                      "1hvr.cif", "1n8z.cif", "1ppn.cif", "1sup.cif",
-                      "1ubi.cif", "1ubq.cif", "2rh1.cif", "3erd.cif",
-                      "4cha.cif", "5va2.cif", "6lu7.cif", "6oim.cif",
-                      "6vxx.cif", "7cn1.cif", "9pap.cif"]
+        // **THE LIST USED TO BE TYPED OUT, AND THAT WAS THE DEFECT.**
+        //
+        // It named twenty-three fixtures. The directory held thirty, and
+        // the four brace fixtures account for only four of the gap:
+        // `dimer2f`, `synth-cofactors` and `synth-pred` were checked by
+        // nothing, because a hand-written list cannot notice a file it
+        // was never told about. A test whose coverage silently stops
+        // growing is the guard that cannot fail, and I wrote this one
+        // three commits ago while deleting others like it.
+        //
+        // So the directory is the list. Add a fixture and it is swept the
+        // same day; add a zinc-bearing one and this goes red, which is
+        // the point.
+        let dir = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("fixtures/cif")
+        let all = try FileManager.default
+            .contentsOfDirectory(atPath: dir.path)
+            .filter { $0.hasSuffix(".cif") }.sorted()
+        // The brace fixtures carry zinc on purpose and are measured by
+        // the tests above; every OTHER fixture is swept here.
+        let braces = ["1chc.cif", "1fbv.cif", "2f6j.cif", "1hcq.cif"]
+        let others = all.filter { !braces.contains($0) }
+        #expect(others.count == all.count - braces.count, """
+            a brace fixture named in this test is missing from \
+            fixtures/cif: \(braces.filter { !all.contains($0) })
+            """)
+        #expect(others.count >= 23, """
+            the sweep found only \(others.count) fixtures to check, \
+            fewer than the 23 it covered when it was a typed list
+            """)
         for name in others {
             let s = try st(name)
             let zincs = s.residues.filter { $0.compID == "ZN" }.count
@@ -786,6 +812,37 @@ struct ZincBraceTests {
                 ubiquitin was given the zinc-module refusal: \(text)
                 """)
         }
+    }
+
+    @Test("the isolated C3HC4 RING, with no other domain around it")
+    func isolatedRing() throws {
+        // **THE FIXTURE THAT WAS CITED AND NOT COMMITTED.**
+        //
+        // 1CHC was measured when the rule was designed and written into
+        // BENCHMARKS, ANNOTATION and two source comments as one of the
+        // three structures showing the 1,2,5,6 / 3,4,7,8 interleaving —
+        // and it was not a fixture, so not one of those four citations
+        // could be reproduced by anyone reading them. R7 says the
+        // fixtures are committed; a measurement cited in a spec whose
+        // structure is not in the tree is an assertion, not evidence.
+        //
+        // It also earns its place rather than merely repairing a
+        // citation: 1FBV is a RING inside a 435-residue ligase and 2F6J
+        // is a PHD inside a reader with a bromodomain attached, so both
+        // could in principle have been found by something about their
+        // neighbourhoods. 1CHC is the equine herpes virus C3HC4 domain
+        // ALONE, 71 residues and two zincs, solution NMR. The rule finds
+        // the same brace with nothing else in the file.
+        let s = try st("1chc.cif")
+        #expect(try labels(s, "the cross-brace") == [
+            "CYS8/A", "CYS11/A", "CYS24/A", "HIS26/A",
+            "CYS29/A", "CYS32/A", "CYS43/A", "CYS46/A",
+        ])
+        #expect(s.motifSource == ComputedFamilies.zincBrace)
+        // Zn-I takes 8, 11, 29, 32 — ranks 1, 2, 5, 6 — and Zn-II takes
+        // 24, 26, 43, 46, ranks 3, 4, 7, 8. The histidine is the H of
+        // C3HC4 and sits on the second zinc, as it does in 1FBV.
+        #expect(FamilyMotifs.zincBraces(in: s).count == 8)
     }
 }
 
