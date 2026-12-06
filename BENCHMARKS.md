@@ -18606,3 +18606,60 @@ with no clue which key it was. The builder's `precondition` names it.
   that test on its first run
 - `spelled(29)` returned the numeral `29` into App Store prose with
   nothing failing; a missing entry now raises
+
+## The canonical form is prose, and nothing was reading it as prose
+
+GAWP canonicalises what you type and prints the result in the command
+bar, writes it into saved scripts, and teaches by it. For ten forms it
+printed ungrammatical English:
+
+| typed | printed, before | printed, now |
+|---|---|---|
+| `zoom to chain A` | *look at **to** chain A* | `look at chain A` |
+| `zoom towards chain A` | *look at **towards** chain A* | `look at chain A` |
+| `centre to chain A` | *look at **to** chain A* | `look at chain A` |
+| `focus to chain A` | *look at **to** chain A* | `look at chain A` |
+| `orient to chain A` | *look at **to** chain A* | `look at chain A` |
+
+Five framing verbs × `to`/`towards`. `on`, `onto`, `in`, `upon` and `at`
+were all handled, by a rule written for exactly this, whose own comment
+reads: *`look at on the ligand` is what it produced, and it parsed, which
+is worse than failing.* `to` — the preposition anybody actually uses
+after `zoom` — was missing from its list.
+
+**Every mechanical test was blind to it by construction.** `look at to
+chain A` parses, means the right thing, is idempotent under a second
+canonicalisation, and `validate` calls it canonical. The defect is in the
+English, and nothing was comparing the English to a sentence. It was
+found by writing a screenshot script, typing `zoom to the cross-brace
+zinc module`, and reading what came back — the fifth time this project
+has learned more from looking at output than from a green gate.
+
+`CameraPrepositionTests` now asserts the sentence, across all five verbs
+and six prepositions, plus a general form that catches a verb added later
+without being added to the list. It also asserts the refusals survive:
+`zoom in` and `zoom out` are relative moves GAWP declines on purpose, and
+a fix that turned one into a silent reframing would be the exact R2
+failure this is about, introduced by its own repair.
+
+## A rejected screenshot stayed where a commit would find it
+
+`shots.sh` captured at 1440x900 because the session was locked and no
+window could take focus. `shot-check.sh` said so and exited non-zero,
+which is right — and the half-resolution PNG stayed in `screenshots/`, a
+TRACKED directory holding the App Store images, under the name a good
+capture would have had. A `git add -A` after a failed shot commits an
+image the script had just declared invalid.
+
+The loud failure was already there. What was missing is that the failure
+left behind no evidence that looks like a success. Verified by forcing
+`GAWP_SHOTS_PIXELS=9999x9999`: the check rejects it, the file is removed,
+the script exits 1.
+
+### Numbers
+
+- 10 canonical forms were ungrammatical; 5 verbs × 2 prepositions
+- 0 tests could see it: parses, correct, idempotent, validates
+- 30 parameterised cases now assert the sentence a user reads
+- 4 refusals asserted to stay refused, so the fix cannot eat them
+- 1 invalid artefact that a commit would have taken as a screenshot

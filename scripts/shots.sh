@@ -132,7 +132,24 @@ sleep "$SETTLE"
 
 png="$OUT/$NAME.png"
 screencapture -o -x -l"$win" "$png"
-./scripts/shot-check.sh "$png" "$PIXELS"
+
+# **A REJECTED CAPTURE IS DELETED, NOT LEFT WHERE A COMMIT WILL FIND IT.**
+#
+# `shot-check.sh` said *is 1440x900, not 2880x1800* and exited non-zero,
+# which is right -- and the 1440x900 PNG stayed in `screenshots/`, which
+# is a TRACKED directory holding the App Store images. `git add -A` after
+# a failed shot commits a screenshot the script itself just declared
+# invalid, at half the required resolution, under the name of a good one.
+# Found when the session was locked, so no window could take focus and
+# every capture was the wrong size.
+#
+# The loud failure was already there. What was missing is that the
+# failure left no evidence behind that looks like a success.
+if ! ./scripts/shot-check.sh "$png" "$PIXELS"; then
+  rm -f "$png"
+  echo "shot      removed $png: a rejected capture is not a screenshot" >&2
+  exit 1
+fi
 
 # **A SECOND FRAME, SECONDS LATER, OF A SCENE NOBODY TOUCHED.**
 #

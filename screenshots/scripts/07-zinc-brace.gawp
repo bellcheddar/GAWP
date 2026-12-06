@@ -1,0 +1,8 @@
+load 1fbv
+show the protein as cartoon
+colour the protein by chain
+colour the cross-brace zinc module in magenta
+show the cross-brace zinc module as sticks
+show the metals as spheres
+hide water
+look at the cross-brace zinc module

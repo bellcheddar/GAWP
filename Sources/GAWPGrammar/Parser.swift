@@ -2119,10 +2119,26 @@ extension Parser {
         // `centre on X`, `zoom on X`, `focus on X` — the preposition after a
         // framing verb. `look at on the ligand` is what it produced, and it
         // parsed, which is worse than failing.
+        //
+        // **`to` AND `towards` WERE MISSING FROM THIS LIST, which is the
+        // same defect this rule was written to fix.** `zoom to chain A` is
+        // the most natural way anybody says this, and it canonicalised to
+        // *look at to chain A* — ungrammatical English, in the one output
+        // GAWP teaches by. Ten forms were broken: `to` and `towards`
+        // across all five framing verbs. It survived because nothing
+        // reads canonical output as prose; it was found by writing a
+        // screenshot script, typing `zoom to the cross-brace zinc
+        // module`, and looking at what came back.
+        //
+        // `look at to X` parses and is idempotent, so the stray word was
+        // never a round-trip failure — which is exactly why no test saw
+        // it. `CameraPrepositionTests` now checks the sentence a user
+        // reads, not just that it survives a round trip.
         if ["centre", "center", "zoom", "focus", "orient", "look"]
             .contains(first.lower) {
             let onAt = first.lower == "look" ? i + 2 : i + 1
-            if onAt < t.count, ["on", "onto", "in", "upon", "at"]
+            if onAt < t.count,
+               ["on", "onto", "in", "upon", "at", "to", "towards", "toward"]
                 .contains(t[onAt].lower),
                // `look at` already has its preposition; `zoom in` is a
                // relative move and not a framing at all.
