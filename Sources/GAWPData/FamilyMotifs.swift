@@ -607,8 +607,19 @@ enum FamilyMotifs {
     /// a measurement, on a question whose wrong answer says a reader's
     /// chromatin protein is a ubiquitin ligase.
     static let foldNameReason =
-        "GAWP can measure the zinc module here and cannot measure WHICH "
-        + "module it is. A RING and a PHD finger give the same answer to "
+        // **EVERY NAME IN HERE IS ONE THE GRAMMAR ACCEPTS.** This
+        // sentence opened with "GAWP can measure the zinc module
+        // here", and `the zinc module` is the phrase whose aliases
+        // were deleted on 2026-12-06 BECAUSE IT DOES NOT PARSE —
+        // `zinc` is an element token, so `select the zinc module`
+        // answers "Expected end of statement, found 'module'". A
+        // refusal that names an unparsable phrase sends the reader
+        // to a second error. The closing sentence was fixed that
+        // morning and this one was not, which is the same defect
+        // twice in one string.
+        "GAWP can measure the cross-brace zinc module here and cannot "
+        + "measure WHICH fold it is. A RING and a PHD finger give the "
+        + "same answer to "
         + "everything this reads — two zincs, eight cysteine and "
         + "histidine ligands, interleaved across the two sites — and "
         + "differ in the spacing register, which needs a domain boundary "

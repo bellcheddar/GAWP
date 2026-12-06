@@ -983,3 +983,57 @@ struct MotifLegendKeyTests {
         #expect(s.motifNamed("chain A") == nil)
     }
 }
+
+@Suite("A refusal never names a phrase the grammar rejects")
+struct RefusalsNameTypeablePhrasesTests {
+
+    /// **THE PHRASES THIS PROJECT DELETED BECAUSE THEY DO NOT PARSE.**
+    ///
+    /// `zinc` is an element token, so `select the zinc module` answers
+    /// `Expected end of statement, found 'module'`. Two aliases pointing
+    /// at that phrase shipped, and so did a refusal sentence telling the
+    /// reader GAWP "can measure the zinc module here" — which sends them
+    /// to a second error on the thing they were just offered.
+    ///
+    /// The aliases went on 2026-12-06 and the refusal's CLOSING sentence
+    /// was fixed the same morning. Its OPENING sentence was not, and
+    /// nothing noticed for three commits, because the reachability suite
+    /// parses the names a table holds and never the prose explaining
+    /// them.
+    /// **THE TYPEABLE FORMS, not bare substrings.** The first version of
+    /// this listed `zinc module` on its own and fired on the CORRECTED
+    /// sentence, because `the cross-brace zinc module` contains it. The
+    /// question is not whether those two words appear; it is whether the
+    /// refusal hands the reader something to type that then fails. So
+    /// each entry is a whole phrase, article included, and none of them
+    /// is a substring of a name that parses.
+    static let deleted = ["the zinc module", "the zinc brace"]
+
+    @Test("the deleted phrases still do not parse, so this list stays true",
+          arguments: deleted)
+    func stillUnparsable(_ phrase: String) throws {
+        // If one of these ever starts parsing, the right move is to
+        // delete it from this list — not to keep a test asserting a
+        // limitation the grammar no longer has.
+        #expect(throws: (any Error).self) {
+            try Canon.parse("select \(phrase)")
+        }
+    }
+
+    @Test("no refusal offers the reader one of them")
+    func refusalsStayTypeable() throws {
+        for (_, entries) in FamilyMotifs.unplaceable {
+            for entry in entries {
+                for phrase in Self.deleted {
+                    #expect(!entry.because.lowercased()
+                              .contains(phrase.lowercased()), """
+                        a refusal for \(entry.family) names `\(phrase)`, \
+                        which the grammar rejects — the reader who tries \
+                        it gets a parse error on the one thing the \
+                        refusal told them to ask for
+                        """)
+                }
+            }
+        }
+    }
+}
