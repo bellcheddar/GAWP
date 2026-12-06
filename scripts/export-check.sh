@@ -101,5 +101,61 @@ run_case surface "255 255 255" "load 1ubq" "show the protein as surface"
 run_case ground "0 0 0" "load 1ubq" "show the protein as cartoon" \
                         "colour the background in black"
 
+# **DOES THE EXPORTED FIGURE CARRY THE KEY TO ITS OWN COLOURS?**
+#
+# A motif coloured by name gets a legend entry naming it, so a reader can
+# tell magenta from decoration. RENDERER.md's promise is about the EXPORT,
+# not only the viewport, and `Legend.isSelfEvident` says in as many words
+# that the two have different readers and do not agree. One value reaches
+# both -- `engine.legend` -- but nothing measured that it reaches the file.
+#
+# **SVG, BECAUSE SVG IS TEXT.** The raster cases above can only ask about
+# colour; a vector file can be asked whether the WORDS are in it.
+#
+# THE ASSERTION IS ON `<text>`, NOT ON THE PHRASE. The exporter is also
+# handed the script, and writes it into the file: in the first run of this
+# check `cross-brace zinc module` appeared TWICE, once on line 9 as the
+# statement the user typed and once as a `<text>` element. A grep for the
+# phrase alone would therefore have passed with no legend drawn at all --
+# a check that cannot fail, measuring the script's echo of itself.
+#
+# `control` is what proves it can: the same structure coloured by chain
+# names no motif, and the phrase must be absent from the file entirely.
+run_svg_case() {
+    label="$1"; want="$2"; shift 2
+    out="$DIR/export-check-$label.svg"
+    scr="$DIR/export-check-$label.gawp"
+    rm -f "$out"
+    : > "$scr"
+    for s in "$@"; do printf '%s\n' "$s" >> "$scr"; done
+    log=$(timeout 180 "$BIN" -ApplePersistenceIgnoreState YES \
+          --window 1440x900 --open "$scr" --exportto "$out" 2>&1)
+    if [ ! -s "$out" ]; then
+        echo "export    $label NOT WRITTEN -- ⌘E produced no SVG" >&2
+        printf '%s\n' "$log" | sed 's/^/          /' >&2
+        fail=1; return
+    fi
+    drawn=$(grep -c "<text[^>]*>$PHRASE</text>" "$out" 2>/dev/null || true)
+    [ -n "$drawn" ] || drawn=0
+    if [ "$want" = yes ] && [ "$drawn" -eq 0 ]; then
+        echo "export    $label has no legend entry reading '$PHRASE'." \
+             "The figure is magenta with nothing to read it by." >&2
+        fail=1; return
+    fi
+    if [ "$want" = no ] && [ "$drawn" -ne 0 ]; then
+        echo "export    $label names '$PHRASE' though nothing coloured it" >&2
+        fail=1; return
+    fi
+    echo "export    $label ok · legend entries reading the motif: $drawn"
+}
+
+PHRASE="cross-brace zinc module"
+# 1CHC is the isolated RING, 71 residues: the smallest structure any of the
+# families answer on, so this costs the least window time of the twelve.
+run_svg_case legend yes "load 1chc" "show the protein as cartoon" \
+             "colour the $PHRASE in magenta" "export the figure as svg"
+run_svg_case control no "load 1chc" "show the protein as cartoon" \
+             "colour the protein by chain" "export the figure as svg"
+
 [ "$fail" -eq 0 ] || exit 1
 echo "export    the app's own ⌘E writes what the script states"

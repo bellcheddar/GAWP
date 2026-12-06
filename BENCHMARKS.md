@@ -18874,3 +18874,29 @@ everything is a warning nobody reads. The failure `screenshots.sh` was
 written against — one screenshot from build 29 left on the store for
 thirty-two builds — is a different magnitude from a build's worth of chrome
 drift.
+
+## The export carries the key to its own colours, and now says so
+
+A motif coloured by name gets a legend entry naming it. That was wired
+through `engine.legend`, which the viewport and both exporters are handed,
+so the export got it by construction — but nothing measured it, and
+`Legend.isSelfEvident` states outright that the viewport and the export
+have different readers and do not agree. §7's provenance promise is about
+the exported figure.
+
+Measured instead of reasoned about: an SVG exported from 1CHC with the
+cross-brace zinc module coloured magenta contains
+`<text ...>cross-brace zinc module</text>`. It is in `export-check.sh` now,
+so it cannot quietly stop being true.
+
+**The first version of the check could not have failed.** The exporter is
+handed the script as well as the legend and writes it into the file, so the
+phrase appeared twice — once on line 9 as the statement the user typed, and
+once as a `<text>` element. A grep for the phrase would have passed with no
+legend drawn at all, measuring the script's echo of itself. The assertion
+is on the `<text>` form, and a `control` case colouring the same structure
+by chain reads 0 where the real case reads 1 — so both outcomes are
+reachable and the check is shown to discriminate rather than assumed to.
+
+SVG was chosen because SVG is text: the two raster cases beside it can only
+ask about colour, and a vector file can be asked whether the words are in it.
