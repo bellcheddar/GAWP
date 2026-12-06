@@ -18172,3 +18172,51 @@ front of it.
   with Herceptin Fab"*
 - 0 network calls at run time: both families are computed, so both answer in
   air-gap mode and in the CLI, which no previous motif source did
+
+## The answer coloured the figure and the panel said four sources pending
+
+The same defect, one surface further along. `FamilyMotifs` landed with the
+assignment reaching the figure, the legend, the ruler, the prose facts and
+the selection engine — and **not the annotations panel**, which draws its
+rows from a list of database chip builders that a non-database source had
+no entry in. What a reader saw on 1N8Z:
+
+| Surface | Before | After |
+|---|---|---|
+| figure | four CDRs coloured | unchanged |
+| legend title | `Fv (IMGT)` | unchanged |
+| `select CDR-H3` | the 13 published residues | unchanged |
+| annotations panel | `UniProt …` `Pfam …` `KLIFS …` `GPCRdb …` | + `Fv (IMGT) · from the sequence · no database names a CDR`, and four clickable CDR chips |
+
+The header carries its provenance **instead of** a count. A reader who sees
+a family name in a column with `Pfam` and `UniProt` will reasonably assume
+IMGT was asked; nothing was asked, and the measurement that says nothing
+could be is in the section above.
+
+### And the rule was being bypassed on the load path
+
+`MotifPrecedence` exists because 30 of 32 accessions get an answer from more
+than one source, and the last writer would otherwise win. The computed
+families are assigned **in the reader**, so by the time the fetches land the
+structure already carries an assignment — which the resolver's answer set,
+built from the fetches alone, could not see. The first database to return
+anything replaced it without the rule running: last-writer-wins, in the one
+path written to end it.
+
+Seeded into the set, a computed family is named nowhere in
+`MotifPrecedence.order`, so it ranks after every database and ahead of
+nothing at all.
+
+| Answers present | Colours the figure | Why |
+|---|---|---|
+| computed family only | the computed family | nobody else answered |
+| computed family + KLIFS | KLIFS | `specialist-wins`, rank 0 beats unranked |
+| computed family + an unnamed new source | the new source | both unranked; more residues wins, then the name |
+
+### Numbers
+
+- 6 new tests, all green: 5 on the panel row, 1 on the precedence rule
+- 1 chip row that drew nothing, on the one entry in sixteen it applies to
+- 2 family names, previously 8 string literals across 2 modules, now 1 type
+- 0 rows when a database wins, so no load shows two headers for one
+  assignment

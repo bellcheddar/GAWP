@@ -5498,6 +5498,10 @@ struct ShellView: View {
         guard let s = structure else { return [] }
         return MarginPanels.structureChips(derivedSites, in: s)
             + MarginPanels.pdbChips(s.depositedSites, in: s)
+            // **THE SEQUENCE-COMPUTED FAMILIES, which had no row at all.**
+            // Empty unless a computed family won, so this never competes
+            // with the KLIFS or GPCRdb header; see `computedFamilyChips`.
+            + MarginPanels.computedFamilyChips(in: s)
             + uniprotChips
             + MarginPanels.pendingAnnotations(
                 besides: ["UniProt", "Pfam", "KLIFS", "GPCRdb"])
@@ -5810,7 +5814,18 @@ struct ShellView: View {
             // must not take KLIFS down with it.
             // Cleared here as well as on load: a second fetch for the
             // same structure must not add a stale answer to a fresh one.
-            motifAnswers = []
+            //
+            // **SEEDED WITH WHAT THE LOAD ALREADY WORKED OUT.** The
+            // sequence-computed families are assigned in the reader, so by
+            // the time this runs the structure may already carry G boxes or
+            // IMGT CDRs. Leaving them out of the answer set did not mean
+            // they lost — it meant the first database to answer overwrote
+            // them without the rule being consulted, which is precisely the
+            // last-writer-wins that `MotifPrecedence` exists to end. In the
+            // set they rank after every named source, so `specialist-wins`
+            // reads the same whether the answer came over the network or
+            // out of the sequence.
+            motifAnswers = computedAnswer(in: s).map { [$0] } ?? []
             chips += await pfamChips(accession: accession, mapping: mapping,
                                      fetcher: fetcher, in: s, chain: chain)
             chips += await klifsChips(pdb: accession0, fetcher: fetcher, in: s)
@@ -6788,6 +6803,20 @@ struct ShellView: View {
     ///
     /// Extracted from the `onChange` because this file's type checker
     /// gives up on a closure of this size — the third time today.
+    /// The load's own assignment as an answer the precedence rule can weigh.
+    ///
+    /// Nil unless a computed family won at load; see `ComputedFamilies`.
+    /// `motifs` and `sites` are rejoined because they are two halves of one
+    /// split of one assignment, and the resolver splits again downstream.
+    private func computedAnswer(in s: Structure)
+        -> MotifPrecedence.Answer? {
+        guard let source = s.motifSource,
+              ComputedFamilies.isComputed(source) else { return nil }
+        let whole = (s.motifs ?? [:]).merging(s.sites ?? [:]) { a, _ in a }
+        guard !whole.isEmpty else { return nil }
+        return MotifPrecedence.Answer(source: source, assignment: whole)
+    }
+
     private func adoptMotifs() {
         guard !motifMap.isEmpty, let source = motifSource,
               var s = structure else { return }

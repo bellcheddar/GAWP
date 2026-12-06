@@ -426,6 +426,56 @@ public enum MarginPanels {
         return chips
     }
 
+    /// **THE ROW FOR A SOURCE THAT IS NOT A DATABASE.**
+    ///
+    /// `FamilyMotifs` assigns the G boxes and the IMGT CDRs from the
+    /// sequence at load. On 1N8Z that coloured the figure and titled the
+    /// legend `Fv (IMGT)` — and this panel showed four pending database
+    /// headers and nothing for the source that had answered. Built, and
+    /// wired on one path only: the defect the whole annotations task was
+    /// opened to fix, reproduced one surface further along.
+    ///
+    /// It reads `Structure.motifs` and `Structure.motifSource` rather than
+    /// taking an assignment, because for these two families the structure
+    /// IS where the answer lives — there was no fetch to carry it from, and
+    /// a parameter would invite the app to pass something else.
+    ///
+    /// **NOTHING WHEN A DATABASE WON.** `ComputedFamilies.isComputed` is
+    /// the whole guard: with `KLIFS` in `motifSource` this returns `[]` and
+    /// `klifsChips` draws that row, so no load can show two headers for one
+    /// assignment.
+    ///
+    /// The header says where the answer came from instead of a count,
+    /// because a reader who sees `Fv (IMGT)` in a column with `Pfam` and
+    /// `UniProt` will assume IMGT was asked. It was not.
+    public static func computedFamilyChips(in s: Structure) -> [Chip] {
+        guard let source = s.motifSource,
+              ComputedFamilies.isComputed(source),
+              let motifs = s.motifs, !motifs.isEmpty
+        else { return [] }
+        var byName: [String: [Int]] = [:]
+        for (index, name) in motifs { byName[name, default: []].append(index) }
+        var chips = [Chip(
+            id: "\(source)",
+            label: "\(source) · "
+                   + (ComputedFamilies.provenance(source) ?? "computed"),
+            count: byName.count, state: .ready, source: source)]
+        // By first residue, not by size: these are consecutive stretches of
+        // one chain and a panel that listed CDR-H3 before CDR-H1 would be
+        // ordering a sequence by how long its pieces are.
+        for name in byName.keys.sorted(by: {
+            let (a, b) = (byName[$0]!.min() ?? 0, byName[$1]!.min() ?? 0)
+            return a == b ? $0 < $1 : a < b
+        }) {
+            let indices = byName[name]!.sorted()
+            chips.append(Chip(id: "\(source).\(name)", label: name,
+                              count: indices.count,
+                              residues: ResiduePhrase.observed(indices, in: s),
+                              state: .ready, source: source))
+        }
+        return chips
+    }
+
     /// Author numbers to residue indices, for the one source that gives them.
     static func residueIndices(_ numbers: [Int], chain: String,
                                in s: Structure) -> [Int] {

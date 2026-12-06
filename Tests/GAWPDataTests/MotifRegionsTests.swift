@@ -245,6 +245,30 @@ struct MotifRegionsTests {
     /// This is the regression guard for the figure Marc has already
     /// approved. If a later change to `shortestRun` or to the run walk
     /// breaks the kinase up, it fails here rather than on his screen.
+    /// **A SEQUENCE-COMPUTED FAMILY IS AN ANSWER, NOT A DEFAULT.**
+    ///
+    /// `FamilyMotifs` assigns the G boxes and the IMGT CDRs in the reader,
+    /// so the structure already carries an assignment when the fetches
+    /// land. Until the app put it in this set, the first database to answer
+    /// overwrote it without the rule being consulted — the last writer
+    /// winning, which is the thing this type exists to end. Named nowhere
+    /// in `order`, it ranks after every database and ahead of nothing at
+    /// all: it colours the figure when nobody else answers, and yields the
+    /// moment a specialist does.
+    @Test("a computed family loses to a database and wins alone")
+    func computedFamilyRanksLast() {
+        let computed = MotifPrecedence.Answer(
+            source: ComputedFamilies.fv,
+            assignment: [1: "CDR-H1", 2: "CDR-H1", 3: "CDR-H1"])
+        #expect(MotifPrecedence.best([computed])?.source
+                == ComputedFamilies.fv)
+        let klifs = MotifPrecedence.Answer(
+            source: "KLIFS", assignment: [9: "DFG motif"])
+        #expect(MotifPrecedence.best([computed, klifs])?.source == "KLIFS")
+        #expect(MotifPrecedence.rank(ComputedFamilies.gDomain)
+                > MotifPrecedence.rank("InterPro"))
+    }
+
     @Test("the real 1ATP pocket keeps 16 motif runs and 6 markers")
     func shippedKinaseFigure() throws {
         let root = URL(fileURLWithPath: #filePath)

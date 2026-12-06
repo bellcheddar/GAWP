@@ -104,13 +104,17 @@ enum FamilyMotifs {
               let g4 = firstMatch("NK.D", letters, from: g3.upperBound + 40,
                                   before: g3.upperBound + 90)
         else { return [] }
+        let family = ComputedFamilies.gDomain
         var out = [
-            Region(name: "G1 box", residues: span(g1, index), family: "G domain"),
+            Region(name: "G1 box", residues: span(g1, index),
+                   family: family),
             // `ANNOTATION.md` §2: `select switch II  # P-loop NTPase G3
             // motif`. The spec names this region `switch II`, so that is
             // the stored name; `G3 box` and `DxxG` reach it as aliases.
-            Region(name: "switch II", residues: span(g3, index), family: "G domain"),
-            Region(name: "G4 box", residues: span(g4, index), family: "G domain"),
+            Region(name: "switch II", residues: span(g3, index),
+                   family: family),
+            Region(name: "G4 box", residues: span(g4, index),
+                   family: family),
         ]
         // G5 is three residues and the weakest of the four, so it is
         // optional: a G domain without a recognisable SAK is still a G
@@ -119,7 +123,7 @@ enum FamilyMotifs {
         if let g5 = firstMatch("[ST]AK", letters, from: g4.upperBound + 15,
                                before: g4.upperBound + 45) {
             out.append(Region(name: "G5 box", residues: span(g5, index),
-                              family: "G domain"))
+                              family: family))
         }
         return out
     }
@@ -184,10 +188,10 @@ enum FamilyMotifs {
             guard c23 + 4 <= w41 - 3, c104 + 1 <= j - 1 else { continue }
             out.append(Region(name: "CDR-\(tag)1",
                               residues: span(c23 + 4 ... w41 - 3, index),
-                              family: "Fv (IMGT)"))
+                              family: ComputedFamilies.fv))
             out.append(Region(name: "CDR-\(tag)3",
                               residues: span(c104 + 1 ... j - 1, index),
-                              family: "Fv (IMGT)"))
+                              family: ComputedFamilies.fv))
         }
         return out
     }
