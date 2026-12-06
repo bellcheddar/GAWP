@@ -251,3 +251,44 @@ struct PDBAnnotationTests {
         }
     }
 }
+
+@Suite("Two §2 layers must not share one word")
+struct LayerVocabularyTests {
+
+    /// **`4 motifs` SAT DIRECTLY ABOVE `cross-brace zinc module`.**
+    ///
+    /// One was six PROSITE regex hits — §2 layer ③, matched against a
+    /// pattern database — and the other a family measured from the
+    /// coordinates, layer ①. The margin called both a motif and gave a
+    /// reader nothing to tell them apart, which is exactly what §2's
+    /// "visually distinguishable at all times" forbids.
+    ///
+    /// Seen on 1FBV, in a screenshot, after the gate was green.
+    @Test("the derived kinds never say 'motif'")
+    func derivedKindsDoNotSayMotif() {
+        for kind in DerivedAnnotation.Kind.allCases {
+            for n in [1, 4] {
+                #expect(!kind.counted(n).contains("motif"), """
+                    the \(kind) heading reads `\(kind.counted(n))`, and \
+                    `motif` in this app means a named region from a motif \
+                    source — so this heading and a computed family's chip \
+                    claim the same word for two different §2 layers
+                    """)
+            }
+        }
+    }
+
+    /// The counterpart: the thing that IS a motif still says so, or the
+    /// rename above would have fixed the collision by making both sides
+    /// silent.
+    @Test("a computed family still names itself a motif source")
+    func computedFamiliesKeepTheWord() {
+        #expect(!ComputedFamilies.all.isEmpty)
+        for family in ComputedFamilies.all {
+            #expect(ComputedFamilies.isComputed(family), """
+                \(family) is not recognised as a computed family, so the \
+                margin would give it no header row
+                """)
+        }
+    }
+}

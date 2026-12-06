@@ -47,7 +47,22 @@ public struct DerivedAnnotation: Sendable, Equatable {
             case .disulphide:      one = "disulphide"
             case .metalSite:       one = "metal site"
             case .ligandContact:   one = "ligand site"
-            case .motif:           one = "motif"
+            // **NOT "motif", BECAUSE THAT WORD IS TAKEN.**
+            //
+            // These are PROSITE regex hits, and `motif` in this app means
+            // a named region from a motif source — KLIFS, GPCRdb or the
+            // computed families. The margin listed `4 motifs` from this
+            // kind directly above `cross-brace zinc module · from the
+            // ions`, two different `ANNOTATION.md` §2 layers under one
+            // word, with nothing to tell a reader which was measured from
+            // coordinates and which was matched against a pattern. §2
+            // asks that the layers be distinguishable at all times.
+            //
+            // The individual labels already got this right — the suite
+            // next door requires every pattern name to contain `pattern`
+            // or `sequon`, because a pattern hit is not a function. Only
+            // the heading that counted them had the ambiguous word.
+            case .motif:           one = "sequence pattern"
             case .modifiedResidue: one = "modified residue"
             case .chainBreak:      one = "gap"
             }
