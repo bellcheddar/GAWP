@@ -470,8 +470,13 @@ public enum MarginPanels {
         guard let source = s.motifSource,
               ComputedFamilies.isComputed(source)
         else { return [] }
-        let assigned = (s.motifs ?? [:])
-            .merging(s.sites ?? [:]) { a, _ in a }
+        // Regions AND sites: a triad is three residues that are not
+        // adjacent, so `MotifRegions.split` files it under `sites` and a
+        // panel reading `motifs` alone shows no row for it. One property
+        // says so now — this was the third place rebuilding the same
+        // merge, and `Structure.assignedMotifs` records what the other
+        // two cost.
+        let assigned = s.assignedMotifs
         guard !assigned.isEmpty else { return [] }
         var byName: [String: [Int]] = [:]
         for (index, name) in assigned { byName[name, default: []].append(index) }

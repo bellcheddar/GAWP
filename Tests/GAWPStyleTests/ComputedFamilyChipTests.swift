@@ -163,4 +163,43 @@ struct ComputedFamilyChipTests {
             """)
     }
 
+
+    /// **THE TWO FAMILIES THAT ARE SITES, NOT REGIONS.**
+    ///
+    /// Every family tested above answers in a run of three or more
+    /// residues, so it lands in `structure.motifs` and a panel reading
+    /// that alone looked complete. The charge-relay triad is three
+    /// residues that are NOT adjacent and the cross-brace zinc module is
+    /// eight; `MotifRegions.split` files both under `sites`. The chips
+    /// read the merge — but nothing asserted it, so the coverage stopped
+    /// growing exactly where the assumption starts being wrong.
+    @Test("a family that lives in sites still gets its rows",
+          arguments: [("6vxx.cif", "charge-relay triad", 1),
+                      ("1fbv.cif", "cross-brace zinc module", 1),
+                      ("1chc.cif", "cross-brace zinc module", 1)])
+    func siteFamiliesGetChips(
+        _ file: String, _ family: String, _ names: Int) throws {
+        let s = try Self.fixture(file)
+        let chips = MarginPanels.computedFamilyChips(in: s)
+        #expect(!chips.isEmpty, """
+            \(file) computes \(family) and the panel offered no row at \
+            all, so the figure names something the margin does not
+            """)
+        let header = try #require(chips.first)
+        #expect(header.label.hasPrefix(family), """
+            the header row reads `\(header.label)` and should name \
+            \(family)
+            """)
+        #expect(header.count == names)
+        // A row per name, under the header, each selecting real residues.
+        let rows = chips.dropFirst()
+        #expect(rows.count == names)
+        for row in rows {
+            #expect(row.label == family)
+            #expect((row.count ?? 0) > 0, """
+                the row for \(row.label) selects no residues, so clicking \
+                it does nothing
+                """)
+        }
+    }
 }
