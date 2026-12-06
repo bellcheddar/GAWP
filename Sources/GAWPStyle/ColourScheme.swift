@@ -278,6 +278,50 @@ public enum ColourScheme {
 
     /// The legend Marc asked to have back: one row per motif, in the same
     /// order and the same colours the figure uses.
+    /// **A MOTIF COLOURED BY NAME NEEDS A KEY TOO.**
+    ///
+    /// `colour the charge-relay triad in magenta` over a figure coloured by
+    /// chain puts a magenta region on screen and leaves the legend saying
+    /// `chain`, because the legend is chosen by the colour PROPERTY and a
+    /// flat colour has none. Measured on 6VXX and 1FBV: the triad and the
+    /// zinc brace each drew magenta with nothing anywhere to say what the
+    /// magenta was.
+    ///
+    /// `ANNOTATION.md` §2 asks that the four annotation layers be "visually
+    /// distinguishable at all times", and a colour with no key is the one
+    /// thing a reader cannot distinguish. §4 rule ② says the same of a
+    /// property-coloured figure: without a scale it is uninterpretable.
+    ///
+    /// **ONLY MOTIFS, and that is deliberate.** Giving every flat colour an
+    /// entry would put one under `colour wild type in light grey`, which is
+    /// what the defaults emit for every single-chain structure — a key
+    /// nobody asked for on almost every figure. A motif is a named thing
+    /// the user asked for by name, which is exactly the case §2 is about.
+    public static func withNamedMotifs(
+        _ base: Legend?,
+        _ named: [(label: String, colour: Colour)]) -> Legend? {
+        guard !named.isEmpty else { return base }
+        let extra = named.map {
+            Legend.Entry(label: $0.label, colour: $0.colour)
+        }
+        guard let base else {
+            return Legend(title: "coloured by name", entries: extra,
+                          note: "the rest of the figure keeps its colours")
+        }
+        // Short on purpose: the swatch already carries the name, so the
+        // note's whole job is to say that the last entries are not more
+        // of whatever the scheme is listing.
+        let names = named.map(\.label)
+        let sentence = names.count == 1
+            ? "\(names[0]) is a motif, not a \(base.title)"
+            : "the last \(names.count) are motifs, not \(base.title)"
+        return Legend(
+            title: base.title,
+            entries: base.entries + extra,
+            note: [base.note, sentence].compactMap { $0 }
+                  .joined(separator: " \u{2014} "))
+    }
+
     public static func motifLegend(_ s: Structure) -> Legend? {
         let order = motifOrder(s)
         guard !order.isEmpty else { return nil }

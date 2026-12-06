@@ -18766,3 +18766,69 @@ the entry boxes. It passed 20/20 after the fix and 11/12 before it, so
 there is no second defect to point at yet — only a check that has failed
 once in 38 runs and a note in `GAWPApp.swift` saying what it meant the
 last time it did.
+
+## The magenta had no key, on every figure the families produced
+
+The whole point of the annotation tranche is that a figure can show a
+named thing. Two screenshots of it — 1FBV's cross-brace zinc module and
+6VXX's charge-relay triad — each drew a magenta region over a chain-coloured
+cartoon and left the legend saying `chain`, with nothing anywhere on screen
+to say what the magenta was.
+
+`ANNOTATION.md` §2 asks that the annotation layers be "visually
+distinguishable at all times". §4 rule ② says a property-coloured figure
+without a key is uninterpretable. A colour with no key is the one thing a
+reader cannot place, and both figures had one.
+
+The cause is reasonable and was never a bug on its own: the legend is
+chosen by the colour PROPERTY, and `colour the charge-relay triad in
+magenta` has no property. The renderer's own comments show the care taken
+that a scheme with no key must not take somebody else's away. Nobody had
+asked the next question — what about a colour that deserves a key of its
+own.
+
+### Only motifs get one
+
+Giving every flat colour an entry would put one under `colour wild type in
+light grey`, which is what the defaults emit for every single-chain
+structure: a key nobody asked for on almost every figure. A motif is a
+named thing the user asked for by name, which is exactly the case §2 is
+about.
+
+### The assumption that has now been wrong four times
+
+`motifNamed` was written against `structure.motifs` and found nothing for
+either family. `MotifRegions.split` sends a residue into `sites` when it is
+not part of a run of three, and **the charge-relay triad is three residues
+that are not adjacent** — so the families live in `sites`, and the
+selection engine has always resolved against the two merged.
+
+`MMCIFReader` already records three places that assumed a family answers in
+regions: the engine had it right, the annotation panel did not, and nor did
+the line setting `motifSource`. This was the fourth, in a method written
+the same day, three commits after reading that comment. The merge is now
+one property, `Structure.assignedMotifs`, and the engine asks it too.
+
+### The note was never measured
+
+Adding a sentence to the chain legend's note made it run off the box and
+stop mid-word: `— charge-rela`. The box's width came from the entry labels
+and the title and never from the note, so the existing note fitted by luck
+and any longer one was silently cut. A note that says half a sentence is
+worse than no note, because the reader cannot tell they are missing the
+rest.
+
+Measured now — **and capped**, because `measurement` returns nil for a chip
+wider than half the viewport, which means no legend at all. Widening the
+box without a ceiling would have traded a clipped note for a missing key.
+The note is the junior partner: it is cut before the key disappears, and a
+test asserts that an absurd note still leaves a legend.
+
+### Numbers
+
+- 2 figures carried an unexplained colour; both now name it
+- 1 merge of motifs and sites, where there were 2 and the assumption had
+  been wrong in 4 places
+- 5 tests added: 4 phrases resolving to a stored motif, 1 that nothing
+  resolves to one, and 2 on the note's width
+- the note widens the box up to `width / 2 - 1` and never past it

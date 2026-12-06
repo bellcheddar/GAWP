@@ -718,6 +718,7 @@ public enum SceneRenderer {
                    + "\(Set(indices.prefix(total)).count) distinct over "
                    + "\(painted) atoms\(scale)")
         }
+        var namedMotifColours: [(label: String, colour: Colour)] = []
         for (key, name) in scene.inOrder(scene.colours) {
             guard let sel = atoms(of: key) else {
                 // LOUD. A colour statement that cannot resolve its selection
@@ -764,6 +765,12 @@ public enum SceneRenderer {
             } else {
                 notify("colour    \(key) \(name) → palette index "
                        + "\(paletteIndex), \(touched) atoms")
+                // It coloured something and it names a motif, so the
+                // legend has to account for it. See `withNamedMotifs`.
+                if let canonical = structure.motifNamed(key) {
+                    namedMotifColours.append((label: canonical,
+                                              colour: colour))
+                }
             }
         }
 
@@ -1063,6 +1070,16 @@ public enum SceneRenderer {
                 break
             }
         }
+        // **LAST, because the rules above take legends AWAY.**
+        //
+        // A flat colour that repaints everything the standing legend speaks
+        // for drops that legend, and hiding those atoms drops it too. Both
+        // are right, and both would throw away a motif key that is still on
+        // screen. Adding it here means the magenta survives whatever
+        // happened to the chain legend — and if the chain legend did go, the
+        // motif gets a legend of its own rather than none.
+        pendingLegend = ColourScheme.withNamedMotifs(pendingLegend,
+                                                     namedMotifColours)
         state.legend = pendingLegend
 
         // The assembly, read from the file rather than assumed. A structure

@@ -240,8 +240,28 @@ public enum LegendRenderer {
         let perColumn = Int((Double(legend.entries.count)
                              / Double(columnCount)).rounded(.up))
         let columnWidth = swatch + gap + textWidth
-        let chipWidth = gap * 2 + CGFloat(columnCount) * columnWidth
+        var chipWidth = gap * 2 + CGFloat(columnCount) * columnWidth
             + CGFloat(max(0, columnCount - 1)) * gap
+        // **THE NOTE WAS NEVER MEASURED, SO IT WAS SILENTLY CUT.**
+        //
+        // The width came from the entry labels and the title alone. The
+        // chain legend's own note — "18 chains, 12 colours, the palette
+        // wraps at 12" — fits by luck, and the moment a note was a word
+        // longer it ran off the box and stopped mid-word. A note that
+        // says half a sentence is worse than no note: the reader cannot
+        // tell they are missing the rest.
+        //
+        // **AND THE NOTE MUST NEVER COST THE LEGEND ITS LIFE.** The guard
+        // below returns nil — no legend at all — for a chip wider than
+        // half the viewport, so letting the note widen the box without a
+        // ceiling would trade a clipped note for a missing key, and §4
+        // rule \u2461 is that a property-coloured figure without one is
+        // uninterpretable. The note widens the box up to that ceiling and
+        // no further: in the narrow case it is cut, exactly as before,
+        // and the legend still draws.
+        let noteWidth = gap * 2 + measure(legend.note ?? "", font: font)
+        chipWidth = max(chipWidth,
+                        min(noteWidth, CGFloat(width) * 0.5 - 1))
         let chipHeight = gap * 2 + rowHeight * CGFloat(perColumn + 1)
         guard chipWidth < CGFloat(width) * 0.5,
               chipHeight < CGFloat(height) * 0.8 else { return nil }

@@ -1,0 +1,7 @@
+load 6vxx
+show the protein as cartoon
+colour the protein by chain
+colour the charge-relay triad in magenta
+show the charge-relay triad as sticks
+hide water
+look at the charge-relay triad

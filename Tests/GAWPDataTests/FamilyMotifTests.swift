@@ -943,3 +943,43 @@ struct SpellingReachabilityTests {
             """)
     }
 }
+
+@Suite("A motif coloured by name gets a key · ANNOTATION.md §2")
+struct MotifLegendKeyTests {
+
+    /// **THE LEGEND SAID `chain` WHILE A MOTIF SAT ON SCREEN IN MAGENTA.**
+    ///
+    /// Seen on 6VXX and 1FBV: `colour the charge-relay triad in magenta`
+    /// over a figure coloured by chain draws the magenta and leaves the
+    /// legend describing chains, because the legend is picked by the
+    /// colour PROPERTY and a flat colour has none. §2 asks that the
+    /// annotation layers be visually distinguishable at all times, and a
+    /// colour with no key is the one thing a reader cannot place.
+    ///
+    /// The renderer cannot normalise the phrase itself — `MotifNames` is
+    /// internal on purpose — so this is the method it asks instead.
+    @Test("the phrase a user types finds the motif the structure stores",
+          arguments: [
+            ("6vxx.cif", "the charge-relay triad", "charge-relay triad"),
+            ("6vxx.cif", "charge-relay triad", "charge-relay triad"),
+            ("1fbv.cif", "the cross-brace zinc module",
+             "cross-brace zinc module"),
+            ("1chc.cif", "cross-brace", "cross-brace zinc module"),
+          ])
+    func typedPhraseFindsTheMotif(
+        _ file: String, _ typed: String, _ stored: String) throws {
+        let s = try st(file)
+        #expect(s.motifNamed(typed) == stored, """
+            \(file): `\(typed)` found \(s.motifNamed(typed) ?? "nothing") \
+            and the legend needs \(stored)
+            """)
+    }
+
+    @Test("a phrase that names no motif finds none")
+    func nothingIsNotAMotif() throws {
+        let s = try st("6vxx.cif")
+        #expect(s.motifNamed("the protein") == nil)
+        #expect(s.motifNamed("") == nil)
+        #expect(s.motifNamed("chain A") == nil)
+    }
+}

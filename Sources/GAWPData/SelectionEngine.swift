@@ -1999,7 +1999,7 @@ public struct SelectionEngine {
         // `motifs` wins a residue both name, which is the same precedence
         // `MotifPrecedence` applies between sources: a region is the better
         // answer where one exists.
-        let assigned = (s.motifs ?? [:]).merging(s.sites ?? [:]) { a, _ in a }
+        let assigned = s.assignedMotifs
         if let name = MotifNames.match(text, in: assigned) {
             var hit = Selection(universe: s.atomCount)
             for r in MotifNames.residues(named: name, in: assigned)

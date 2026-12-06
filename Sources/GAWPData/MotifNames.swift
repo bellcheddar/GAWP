@@ -239,3 +239,47 @@ enum MotifNames {
         vocabulary[normalise(query)]
     }
 }
+
+extension Structure {
+
+    /// **REGIONS AND SITES, WHICH IS WHAT "THE MOTIFS" MEANS HERE.**
+    ///
+    /// `MotifRegions.split` sends a residue into `sites` when it is not
+    /// part of a run of three, so a family of scattered residues lives
+    /// there and not in `motifs`: the charge-relay triad is three
+    /// residues that are not adjacent, and the cross-brace zinc module is
+    /// eight. Anything asking "does this structure have a motif called X"
+    /// has to look at both, and `motifs` wins a residue both name \u2014 the
+    /// same precedence `MotifPrecedence` applies between sources, because
+    /// a region is the better answer where one exists.
+    ///
+    /// **THIS EXISTS BECAUSE THE ASSUMPTION HAS BEEN WRONG FOUR TIMES.**
+    /// `MMCIFReader` records three: the selection engine had it right, the
+    /// annotation panel did not, and nor did the line setting
+    /// `motifSource`. The fourth was `motifNamed` below, written against
+    /// `motifs` alone, which found nothing for either computed family and
+    /// shipped a legend with no key for the colour it was meant to
+    /// explain. One property now, named once.
+    public var assignedMotifs: [Int: String] {
+        (motifs ?? [:]).merging(sites ?? [:]) { a, _ in a }
+    }
+
+    /// **THE MOTIF A TYPED PHRASE NAMES, IN THIS STRUCTURE'S SPELLING.**
+    ///
+    /// The renderer needs this to give a motif coloured by name a key in
+    /// the legend, and it cannot do the matching itself: `MotifNames` is
+    /// internal on purpose, because a matching rule that two modules each
+    /// implement is two matching rules. The comment on that type says a
+    /// `public` type nobody outside can name is either dead or a feature
+    /// with no path to it; the answer to needing it outside is this
+    /// method, not making the rule public.
+    ///
+    /// It asks `MotifNames.match`, so it honours the aliases and the
+    /// normalisation every other surface honours: `cross-brace` finds the
+    /// cross-brace zinc module, as typing it into the command bar does.
+    public func motifNamed(_ phrase: String) -> String? {
+        let assigned = assignedMotifs
+        guard !assigned.isEmpty else { return nil }
+        return MotifNames.match(phrase, in: assigned)
+    }
+}
