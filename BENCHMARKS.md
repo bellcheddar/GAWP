@@ -18832,3 +18832,45 @@ test asserts that an absurd note still leaves a legend.
 - 5 tests added: 4 phrases resolving to a stored motif, 1 that nothing
   resolves to one, and 2 on the note's width
 - the note widens the box up to `width / 2 - 1` and never past it
+
+## The figures in the repo had drifted from the app
+
+`screenshots/01` through `05` are shot from scripts in
+`screenshots/scripts/` and are checked in. Re-shooting all five today
+produced five different files.
+
+Rendering is deterministic — two consecutive runs of the same script are
+byte-identical, which was measured rather than assumed before reading
+anything into the diff — so each of those five had genuinely stopped
+matching what the app draws. Nothing regenerates or compares them, so
+there was no way to notice.
+
+They are re-shot now, and 04 was read rather than trusted: surface,
+hydrophobicity key, the OXY site callout, the annotations and interactions
+panels all correct, and the ruler still on `Chemistry` because
+hydrophobicity has no button — which is the scoping the ruler change
+relies on.
+
+### The store's screenshots are a different set, and a release step
+
+`resources/appstore/screenshots/` is what `screenshots.sh` uploads, and it
+holds eight DIFFERENT pictures with their own scripts, last shot
+2026-12-04. Today's work changes what they would look like: the entry
+wells are a consistent height, the margin says `4 sequence patterns`, a
+motif coloured by name carries a key, and the ruler selects the button
+matching the script.
+
+**They are deliberately not re-shot here.** Two of them cannot be
+reproduced offline — `06-predicted` loads a UniProt accession from
+AlphaFold, and `01-kinase-motifs` shows KLIFS motifs that exist only after
+a fetch, so an offline re-shot would be a kinase screenshot with no motifs
+in it. Refreshing them is a release step with a tool of its own, and
+releases are Marc's.
+
+A gate check that the store's pictures match the current build was
+considered and rejected: it would fire on nearly every commit that touches
+`GAWPApp`, `GAWPStyle` or `GAWPRender`, and a warning that fires on
+everything is a warning nobody reads. The failure `screenshots.sh` was
+written against — one screenshot from build 29 left on the store for
+thirty-two builds — is a different magnitude from a build's worth of chrome
+drift.
