@@ -534,6 +534,76 @@ is still the molecule. Computing them separately would mean two definitions
 of the same geometry and a pair of answers that can disagree about one pair
 of atoms, which is the defect this project keeps finding under other names.
 
+# 4d. The annotation tranche — Marc's seven families
+
+Opened 2026-12-05, from `ANNOTATION.md` §2, and closed by a wizard ruling of
+2026-12-06.
+
+§2 divides annotation into four layers by where it came from, and layer ①
+is **the coordinates alone**, marked offline *always*. The app had almost
+nothing in that layer for motifs: it painted them from KLIFS for kinases —
+layer ③, a cached external database — and said *nothing loaded answers
+that* for everything else. Meanwhile §2's own example of a layer ④
+assertion, the thing a USER tells GAWP because GAWP cannot know it, is:
+
+> "this is the catalytic triad"
+
+**That sentence is the spec describing a gap, and it is now measurable.**
+The triad is computed from the coordinates, in layer ① where §2 puts
+what needs no network, and the user is no longer the only source for it.
+
+Marc was asked which families to cover and answered **all seven** — GTPase,
+protease, nuclear receptor, channel, epigenetic, E3 ligase, antibody — with
+the note *"find a way to cover CDRs"*, then ruled
+`protease-scope = triad-only` and `fold-families = zinc-anchors-only`.
+
+**The families are computed from the coordinates, not fetched.** That is the
+whole design, and it is why the answer is available with the network off and
+why every one of them carries a refusal for the part GAWP cannot measure.
+
+| # | Task | Acceptance criteria | Status |
+|---|---|---|---|
+| 4d.1 | Which source coloured the figure, written down | the legend and the panel name the source that answered; a colour means one thing | **done 2026-12-05** |
+| 4d.2 | The Fv CDRs | the four CDRs no database names, from the sequence; CDR2 refused with the reason its far end has no conserved residue; §2's four dead sentences removed rather than left describing a panel that could not answer | **done 2026-12-06** |
+| 4d.3 | A panel row for the computed source | the row names the family and is weighed by `MotifPrecedence`; sites as well as regions | **done 2026-12-06** |
+| 4d.4 | Three more families | the G domain's boxes, the pore's selectivity filter, the nuclear receptor's NR box; H12, the pore helix, the voltage sensor and the CDR2s each refused by name with a measured reason | **done 2026-12-06** |
+| 4d.5 | The charge-relay triad | Ser/Cys/Thr → His → Asp/Glu/Asn by geometry, across chains, through alternate conformations and both tautomers, with a ceiling per element; **named for the geometry and not `protease`, because the SARS-CoV-2 spike has one** and two candidate discriminators were measured and discarded | **done 2026-12-06** |
+| 4d.6 | The prose surface | `ask` names every computed family, sourced to this structure's coordinates — the fourth of four surfaces, and the fourth place the same assumption was made | **done 2026-12-06** |
+| 4d.7 | The cross-brace zinc module | families six and seven are one measurement: two zincs, eight Cys/His ligands, interleaved 1,2,5,6 / 3,4,7,8; 1HCQ is the negative control because **no earlier fixture contains a zinc atom at all**; RING and PHD both refused, since the spacing register needs a domain boundary GAWP does not have | **done 2026-12-06** |
+
+**Seven of Marc's seven answer; six computed names, because two of his are
+one measurement.** Twice in two days the geometry declined to supply a
+family name — the spike for the triad, a RING indistinguishable from a PHD
+for the brace — and both times the family was named for what was measured
+and the naming left to MEROPS and InterPro.
+
+## What this tranche fixed that was not a family
+
+Each was found by asking a user's question or reading the app's own output,
+not by a failing test:
+
+| what | how it was found |
+|---|---|
+| `motifSource` set only when a family answered in REGIONS, in both readers and the panel chip | a triad is three separate residues, so it is sites — the engine was the only one of four surfaces that had it right |
+| the gate's total silently dropped a killed bundle's 516 tests while its headline still claimed eight | a GPU test was killed mid-run and wrote no result file; the aggregation loop could not see what was not there, and the bundle count was the literal 8 rather than what reported |
+| three motif names the grammar rejects before any table is read | `helix 12`, `zinc module`, `zinc brace`; both tables now keep their spellings and one suite parses every one |
+| `zoom to chain A` canonicalising to *look at to chain A*, in ten forms | typing it into a screenshot script and reading the reply; it parses, is idempotent and validates, so no mechanical test could see it |
+| a screenshot the size check rejected, left where `git add -A` would commit it | the session was locked, so every capture was the wrong size |
+
+## A note on the version numbers above
+
+§4a is labelled v1.1 and §4b and §4c v1.2, and **those labels describe a
+release numbering that stopped existing on 2026-11-25**, when Marc ruled
+that the build number IS the minor version: build 34 is 1.34. Under that
+scheme there is no v1.3 — 1.3 < 1.34 — and every build is its own marketing
+version with its own release notes. §4c was opened on 2026-12-05, when the
+shipping version was 1.62.
+
+So these sections are tranches of post-Phase-4 work, not releases, and this
+one is numbered 4d rather than given a version it cannot have. What ships is
+read from `scripts/version.sh` and the build tags; what was decided is in
+the specs' decision logs, and what was measured is in `BENCHMARKS.md`.
+
 # 5. Phase dependency and effort
 
 Phases are strictly sequential; each depends on the prior one's artifacts.
