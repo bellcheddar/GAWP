@@ -619,3 +619,57 @@ struct ChargeRelayTests {
         }
     }
 }
+
+@Suite("the prose surface answers for a family nobody fetched")
+struct ComputedFamilyFactTests {
+
+    /// **THE FOURTH SURFACE, AND THE FOURTH TIME THE SAME ASSUMPTION WAS
+    /// MADE SOMEWHERE IT HAD NO BUSINESS BEING MADE.**
+    ///
+    /// `StructureFacts` already had a `motifs` fact. It sat inside the
+    /// KLIFS block, sourced `.klifs(id)`, so it existed only when a
+    /// database had answered — while reading `structure.motifs`, which
+    /// five families fill at load with no network at all. Measured on
+    /// 2026-12-06: `ask 4cha.cif "what motifs does this have"` replied
+    /// *nothing loaded answers that* about a structure whose figure was
+    /// coloured, whose legend was titled, whose panel carried a row, and
+    /// whose `select the catalytic triad` returned the right six residues
+    /// across two chains.
+    ///
+    /// `.coordinates` already prints *"this structure's coordinates"*,
+    /// which is exactly what happened, so no new source case was needed.
+    @Test("every computed family is a fact, from the coordinates",
+          arguments: [
+            ("4cha.cif", "charge-relay triad"),
+            ("6oim.cif", "G1 box"),
+            ("1n8z.cif", "CDR-H3"),
+            ("1bl8.cif", "selectivity filter"),
+            ("3erd.cif", "NR box"),
+          ])
+    func familyIsAFact(_ fixture: String, _ expected: String) throws {
+        let s = try st(fixture)
+        let facts = StructureFacts.build(structure: s).facts
+        let motifs = facts.first { $0.key == "motifs.computed" }
+        let value = try #require(motifs?.value, """
+            \(fixture) has motifSource \(s.motifSource ?? "nil") and no \
+            motifs.computed fact; the prose surface cannot name what the \
+            figure is coloured by
+            """)
+        #expect(value.contains(expected), """
+            \(fixture) should name \(expected); got \(value)
+            """)
+        // The source must be the coordinates, not a database that was
+        // never asked. A fact attributed to KLIFS on an air-gapped load
+        // would be a citation of something that did not happen.
+        #expect(motifs?.source.label == "this structure's coordinates",
+                "got \(motifs?.source.label ?? "nil")")
+    }
+
+    @Test("a structure with no computed family gets no such fact")
+    func noFamilyNoFact() throws {
+        let s = try st("1ubq.cif")
+        let facts = StructureFacts.build(structure: s).facts
+        #expect(facts.first { $0.key == "motifs.computed" } == nil)
+        #expect(facts.first { $0.key == "family" } == nil)
+    }
+}

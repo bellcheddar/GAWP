@@ -780,6 +780,56 @@ public struct StructureFacts: Sendable, Equatable {
                         "residues of chain \(chain.lowercased())"]))
         }
 
+        // **A FAMILY COMPUTED FROM THE COORDINATES IS A FACT, and the
+        // prose surface was the one place it never reached.**
+        //
+        // There is already a `motifs` fact — and it is nested inside the
+        // KLIFS block, sourced `.klifs(id)`, so it exists only when a
+        // database answered. It reads `structure.motifs`, which the five
+        // computed families fill at load with no network at all, and
+        // could never be reached by any of them. Measured on 2026-12-06:
+        // `ask 4cha.cif "what motifs does this have"` answered *nothing
+        // loaded answers that* on a structure whose figure was coloured,
+        // whose legend was titled, whose panel carried a row and whose
+        // `select the catalytic triad` returned the right six residues.
+        //
+        // The fourth surface, and the fourth time one assumption — that a
+        // family comes from a database, or answers in regions — was made
+        // in a place that had no business making it.
+        //
+        // `.coordinates` already reads *"this structure's coordinates"*,
+        // which is exactly true here and needs no new case. Sites as well
+        // as regions, the way the selection engine has read them since
+        // the §2 work.
+        if let family = structure.motifSource,
+           ComputedFamilies.isComputed(family) {
+            let assigned = (structure.motifs ?? [:])
+                .merging(structure.sites ?? [:]) { a, _ in a }
+            var order: [String] = []
+            for r in 0..<structure.residues.count {
+                guard let m = assigned[r] else { continue }
+                if !order.contains(m) { order.append(m) }
+            }
+            if !order.isEmpty {
+                facts.append(Fact(
+                    key: "family",
+                    value: family + (ComputedFamilies.provenance(family)
+                        .map { " · \($0)" } ?? ""),
+                    source: .coordinates,
+                    terms: ["family", "what family", "which family",
+                            "fold", "what is this"]))
+                facts.append(Fact(
+                    key: "motifs.computed",
+                    value: "\(order.count): " + order.joined(separator: ", "),
+                    source: .coordinates,
+                    terms: ["motif", "motifs", "which motifs",
+                            "what motifs", "regions", "sites",
+                            "catalytic triad", "triad", "cdr", "cdrs",
+                            "g box", "g boxes", "selectivity filter",
+                            "nr box"]))
+            }
+        }
+
         // A source that is still arriving is not absent, so it is taken
         // out of that list and reported as what it is.
         let stillComing = Set(pending.map { $0.lowercased() })

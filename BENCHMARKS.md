@@ -18482,6 +18482,50 @@ behaves.
 
 - 4 proteases measured, each breaking a different piece of the obvious rule
 - 2 proteases correctly refused (1HVR aspartic dyad, 6LU7 Cys-His dyad)
-- 1 false positive in 20 fixtures, which renamed the family
+- 1 false positive, 6VXX, in the 20 fixtures committed at the time —
+  and it renamed the family
 - 2 candidate discriminators measured and discarded
 - 5 of Marc's 7 families now answer with no network at all
+
+## The fourth surface, and the same assumption a fourth time
+
+A family computed at load reaches a reader by four routes: the figure's
+colours, the selection engine, the annotations panel, and the prose the
+`ask` panel prints. Three of them had been fixed in the last two commits.
+The fourth answered **nothing loaded answers that**.
+
+`StructureFacts` already had a `motifs` fact — and it sat *inside the
+KLIFS block*, sourced `.klifs(id)`, so it existed only when a database had
+answered, while reading `structure.motifs`, which five families fill with
+no network at all. Measured on 4CHA: the figure was coloured, the legend
+titled, the panel carried a row, `select the catalytic triad` returned the
+right six residues across two chains, and the prose surface said nothing
+was loaded that could answer.
+
+The same assumption — that a family comes from a database, or answers in
+regions rather than sites — made in four places. The selection engine had
+it right from the start. The panel, both readers, and this did not.
+
+`Source.coordinates` already prints *"this structure's coordinates"*, so
+no new case was needed; the honest attribution was already available and
+simply out of reach behind the KLIFS condition.
+
+| fixture | `what motifs does this have` |
+|---|---|
+| 4CHA chymotrypsin | 1: charge-relay triad |
+| 6OIM KRAS | 4: G1 box, switch II, G4 box, G5 box |
+| 1N8Z trastuzumab Fab | 4: CDR-L1, CDR-L3, CDR-H1, CDR-H3 |
+| 1BL8 KcsA | 1: selectivity filter |
+| 3ERD ER + GRIP1 | 1: NR box |
+
+And `what family is this` on 4CHA now answers *charge-relay triad · from
+the geometry · two bonds; MEROPS names the family* — the caveat travels
+with the answer rather than living only in a source comment.
+
+### Numbers
+
+- 4 surfaces a computed family must reach; 1 of them was right
+- 7 tests, 5 of them one per family, asserting the SOURCE as well as the
+  value, because a fact attributed to KLIFS on an air-gapped load would
+  cite something that did not happen
+- 0 new `Source` cases needed
