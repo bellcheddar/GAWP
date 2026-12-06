@@ -333,7 +333,7 @@ populated.
 
 **Status 2026-11-19 — Phase 4 complete, exercised.** `scripts/phase4-audit.sh`
 runs every acceptance criterion as a command and asserts against its **output**,
-never against the existence of a symbol. **82 checks, 0 failures**, and `ci.sh`
+never against the existence of a symbol. **85 checks, 0 failures**, and `ci.sh`
 runs it each build, so this status cannot drift from the code the way the last
 one did.
 
@@ -462,17 +462,36 @@ twelve presets and `gawp-cli` wrote three of the four.
 | 4b.1 | The script's `export` clause reaches the app | all twelve presets and all four formats read from the script; last clause wins | **done** |
 | 4b.2 | ⌘E uses the preset's width and dpi | no hard-coded `natureSingle`; the save panel states the preset and dpi it will use | **done** |
 | 4b.3 | TIFF from the app | written through `RasterExport.Container.tiff`, with provenance withheld because TIFF cannot carry it | **done** |
-| 4b.4 | `pdf` and `svg` refused by name | a card on the app's own surface naming the route that works, never a PNG under the asked-for name | **done** |
+| 4b.4 | `pdf` and `svg` refused by name | a card on the app's own surface naming the route that works, never a PNG under the asked-for name | **done** — and both are written now (4b.5, 4b.6), so the refusal it built is what guards the NEXT format rather than these two |
 | 4b.5 | Vector PDF from the app | `VectorExport.writePDF` reachable from ⌘E, building facets as `gawp-cli` does | **done**, via a shared `VectorFigure` both callers use |
-| 4b.6 | An SVG container | §14 names the format and nothing writes it; the vector writer exists and has no SVG serialiser | open |
+| 4b.6 | An SVG container | §14 names the format and nothing writes it; the vector writer exists and has no SVG serialiser | **done** 2026-12-05 |
 
-**4b.6 is the honest remainder**, and the store description still says PNG at
-300 dpi. That is deliberate and will stay until a build carrying 4b.5 is
-uploaded: **the listing describes the uploaded build, not the working tree.**
-The build in App Store Connect is `1.2 (1)`, which predates all of 4b, so a
-description claiming vector PDF today would be false about the binary a
-reader can actually install. The description is not a roadmap and it is not a
-changelog either.
+**4b is complete.** `export as svg` and `--out figure.svg` both write an SVG
+from the same `VectorFigure` the PDF comes from: the cartoon as `<polygon>`
+paths, the raster layer as an embedded data URI, the legend, measurement
+lines and scale bar as `<text>` and `<path>`. The furniture goes through a
+new `FigureCanvas` sink rather than a second serialiser, because the legend
+has already been laid out twice in this project's history and the two copies
+disagreed both times.
+
+**The evidence that it is the same figure**: `gawp-cli regenerate
+figure.svg` reads the script out of the file's `<metadata>` and the
+regenerated SVG is **byte-identical** to the original but for its creation
+timestamp — which is also how a defect in `regenerate` itself was found. A
+frozen statement was not re-resolved and was therefore not *executed*, so a
+figure regenerated from its own provenance came back **without its fifteen
+measurement lines**, in PNG as well as SVG, with both runs reporting
+success. §11's promise is that a reviewer can regenerate the figure; it was
+returning a different one. Fixed, and the audit now compares the figures and
+not only the logs.
+
+**The store description still says PNG at 300 dpi.** That is deliberate and
+stays until a build carrying 4b.5 and 4b.6 is uploaded: **the listing
+describes the uploaded build, not the working tree.** The build in App Store
+Connect is `1.2 (1)`, which predates all of 4b, so a description claiming
+vector PDF or SVG today would be false about the binary a reader can
+actually install. The description is not a roadmap and it is not a changelog
+either.
 
 **Two guards earned their keep closing 4b.1 to 4b.4**, both catching real
 faults of mine rather than hypothetical ones: `AppSurfaceTests.noModals`

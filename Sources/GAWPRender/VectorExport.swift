@@ -27,9 +27,16 @@ public enum VectorExport {
 
     public enum Failure: Error, CustomStringConvertible {
         case contextFailed(String)
+        /// A raster container reached the vector writer. See
+        /// `VectorFigure.write`'s `.png` case for why this is thrown rather
+        /// than quietly written.
+        case notVector(String)
         public var description: String {
             switch self {
             case .contextFailed(let p): "cannot open a PDF context at \(p)"
+            case .notVector(let c):
+                "`\(c)` is a raster container and the vector writer was "
+                + "asked for it; nothing was written"
             }
         }
     }
@@ -401,8 +408,23 @@ public enum VectorExport {
         }
         ctx.beginPDFPage(nil)
 
-        // Journals want white, and §7 makes the ground the FIGURE's property.
-        ctx.setFillColor(gray: 1, alpha: 1)
+        // **§7 MAKES THE GROUND THE FIGURE'S PROPERTY, and this filled
+        // white whatever the figure said.**
+        //
+        // Harmless for as long as a raster layer covered the page — every
+        // figure with atoms in it has one — and illegible for the figure
+        // that does not: a pure-vector cartoon on a stated dark ground
+        // came out as light furniture ink on a white page, because
+        // `FigureInk` follows the ground and the page did not. Found
+        // 2026-12-05 while writing the SVG container, which had to decide
+        // the same question and could not honestly answer it differently
+        // from the PDF.
+        //
+        // The sentence this replaces was "journals want white", and they
+        // do: the DEFAULT ground is white and a figure that says nothing
+        // still gets it.
+        ctx.setFillColor(red: CGFloat(ground.r), green: CGFloat(ground.g),
+                         blue: CGFloat(ground.b), alpha: 1)
         ctx.fill(box)
 
         // RASTER FIRST, because it is the backdrop the vectors sit on: a
@@ -431,17 +453,23 @@ public enum VectorExport {
             ctx.drawPath(using: .fillStroke)
         }
 
-        if let legend { drawLegend(legend, in: ctx, box: box) }
+        // **THROUGH THE SHARED CANVAS, as the SVG container does.** Not a
+        // detour: it is what makes the two formats the same drawing rather
+        // than two drawings that agree today.
+        let canvas = CoreGraphicsCanvas(ctx)
+        if let legend {
+            drawLegend(legend, on: canvas, box: box, ground: ground)
+        }
 
         // **THE FURNITURE, AS VECTORS, which is what §8 promises about this
         // format and what this format alone did not have.** A PDF's user
         // space is points, so the scale is 1: the same drawing the raster
         // exporter does at `dpi / 72`.
-        MeasurementRenderer.draw(measurements, in: ctx,
+        MeasurementRenderer.draw(measurements, on: canvas,
                                  width: box.width, height: box.height,
                                  scale: 1, ground: ground)
         if pointsPerAngstrom > 0 {
-            ScaleBarRenderer.draw(in: ctx, width: box.width,
+            ScaleBarRenderer.draw(on: canvas, width: box.width,
                                   height: box.height, scale: 1,
                                   pointsPerAngstrom: pointsPerAngstrom,
                                   ground: ground)
@@ -449,6 +477,184 @@ public enum VectorExport {
 
         ctx.endPDFPage()
         ctx.closePDF()
+    }
+
+    /// Writes the SAME hybrid figure as `writePDF`, as SVG.
+    ///
+    /// **TASK 4b.6, and the last of §14's four formats.** `FigureFormat`
+    /// refused `svg` by name, with a refusal that named what was missing:
+    /// *"GAWP has a vector writer (it is what `.pdf` uses) and no SVG
+    /// container for it."* This is the container.
+    ///
+    /// Sized in MILLIMETRES with a viewBox in POINTS. Both, deliberately:
+    /// the millimetres are what a journal specifies and what Illustrator
+    /// opens the file at, and the points are the PDF path's user space, so
+    /// the two formats of one figure are the same drawing at the same
+    /// coordinates rather than two layouts that agree by arithmetic.
+    ///
+    /// A PDF has no dpi and neither has this: `pointsPerAngstrom` is what
+    /// makes the scale bar measure the figure, and a figure laid out in
+    /// pixels is the thing journals reject.
+    public static func writeSVG(raster: [UInt8]?, rasterWidth: Int,
+                                rasterHeight: Int,
+                                facets: [Facet],
+                                legend: Legend?,
+                                widthMillimetres: Double,
+                                heightMillimetres: Double,
+                                measurements: [MeasurementLines.Placed],
+                                pointsPerAngstrom: Double,
+                                ground: Colour,
+                                provenance: FigureProvenance?,
+                                to path: String) throws {
+        let pointsPerMillimetre = 72.0 / 25.4
+        let w = widthMillimetres * pointsPerMillimetre
+        let h = heightMillimetres * pointsPerMillimetre
+        let box = CGRect(x: 0, y: 0, width: w, height: h)
+        func n(_ v: Double) -> String {
+            var s = String(format: "%.4f", v)
+            while s.contains("."), s.hasSuffix("0") { s.removeLast() }
+            if s.hasSuffix(".") { s.removeLast() }
+            return s
+        }
+
+        var parts: [String] = []
+        parts.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>")
+        parts.append(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" "
+            + "xmlns:xlink=\"http://www.w3.org/1999/xlink\" "
+            + "width=\"\(n(widthMillimetres))mm\" "
+            + "height=\"\(n(heightMillimetres))mm\" "
+            + "viewBox=\"0 0 \(n(w)) \(n(h))\">")
+
+        // **THE SCRIPT, IN THE FIGURE** — task 4.17, in the one container
+        // that can hold it as text a human reads without a tool. PNG needs
+        // `iTXt` chunks and a PDF needs its info dictionary; an SVG is a
+        // document, so the provenance is an element in it.
+        if let provenance {
+            parts.append("<metadata>")
+            parts.append("<gawp:provenance xmlns:gawp=\"\(provenanceNamespace)\">")
+            for (key, value) in provenance.entries() {
+                parts.append(
+                    "<gawp:entry key=\"\(SVGCanvas.escape(key))\">"
+                    + SVGCanvas.escape(value) + "</gawp:entry>")
+            }
+            parts.append("</gawp:provenance>")
+            parts.append("</metadata>")
+        }
+
+        // **THE FIGURE'S GROUND, not a white page.** §7 makes the ground
+        // the figure's own property, and the raster path and the furniture
+        // ink have honoured it since 2026-11-25. A pure-vector figure on a
+        // stated dark ground would otherwise come out as light ink on
+        // white — the one combination of this file's parts that is
+        // illegible.
+        parts.append(
+            "<rect x=\"0\" y=\"0\" width=\"\(n(w))\" height=\"\(n(h))\" "
+            + "fill=\"\(SVGCanvas.hex(Double(ground.r), Double(ground.g), Double(ground.b)))\"/>")
+
+        // RASTER FIRST, for the same reason as the PDF: it is the backdrop
+        // the vectors sit on. Referenced as a data URI rather than a
+        // sibling file, because a figure that depends on a second file
+        // beside it is a figure that arrives at a journal broken.
+        if let raster, rasterWidth > 0, rasterHeight > 0,
+           let png = pngData(raster, rasterWidth, rasterHeight) {
+            parts.append(
+                "<image x=\"0\" y=\"0\" width=\"\(n(w))\" "
+                + "height=\"\(n(h))\" "
+                // **`xlink:href`, AND ONLY ONCE.** My first version wrote
+                // the data URI twice — `href` for SVG 2 and `xlink:href`
+                // for SVG 1.1 — which is a 1.9 MB base64 payload in the
+                // file twice, measured on `fixtures/figure3.gawp`. SVG 2
+                // requires processors to keep reading `xlink:href`
+                // precisely so that files stay portable, and every
+                // renderer a figure meets — browsers, Illustrator,
+                // Inkscape, librsvg, Preview — reads it. A deliverable
+                // twice the size it needs to be is a worse defect than a
+                // deprecated attribute name.
+                + "xlink:href=\"data:image/png;base64,"
+                + "\(png.base64EncodedString())\" "
+                + "preserveAspectRatio=\"none\"/>")
+        }
+
+        // THE CARTOON, AS PATHS — already depth-sorted by `facets`, which
+        // is what makes a painter's-algorithm figure correct without a
+        // depth buffer.
+        for f in facets {
+            let a = point(f.a, box), b = point(f.b, box), c = point(f.c, box)
+            let col = f.colour * f.shade
+            let hex = SVGCanvas.hex(col.x, col.y, col.z)
+            parts.append(
+                "<polygon points=\""
+                + "\(n(Double(a.x))),\(n(h - Double(a.y))) "
+                + "\(n(Double(b.x))),\(n(h - Double(b.y))) "
+                + "\(n(Double(c.x))),\(n(h - Double(c.y)))\" "
+                + "fill=\"\(hex)\" stroke=\"\(hex)\" "
+                // Stroked as well as filled, at the PDF's width and for
+                // the PDF's reason: adjacent triangles otherwise leave
+                // hairline seams where the renderer rounds their shared
+                // edge, and a cartoon stippled with white threads is the
+                // most obvious way for a vector export to look worse than
+                // the raster it replaced.
+                + "stroke-width=\"0.15\"/>")
+        }
+
+        // THE FURNITURE, THROUGH THE SAME PAINTERS THE PDF USES. Not a
+        // second legend, not a second scale bar: `FigureCanvas` exists so
+        // that this file cannot lay them out differently.
+        let canvas = SVGCanvas(height: h)
+        if let legend {
+            drawLegend(legend, on: canvas, box: box, ground: ground)
+        }
+        MeasurementRenderer.draw(measurements, on: canvas,
+                                 width: box.width, height: box.height,
+                                 scale: 1, ground: ground)
+        if pointsPerAngstrom > 0 {
+            ScaleBarRenderer.draw(on: canvas, width: box.width,
+                                  height: box.height, scale: 1,
+                                  pointsPerAngstrom: pointsPerAngstrom,
+                                  ground: ground)
+        }
+        if !canvas.body.isEmpty { parts.append(canvas.body) }
+        parts.append("</svg>")
+
+        try (parts.joined(separator: "\n") + "\n")
+            .write(to: URL(fileURLWithPath: path), atomically: true,
+                   encoding: .utf8)
+    }
+
+    /// The namespace the provenance lives in, in one place, because the
+    /// writer and the reader must agree about it.
+    static let provenanceNamespace = "https://gawp.app/ns/provenance/1"
+
+    /// PNG bytes in memory, for the data URI.
+    ///
+    /// The same `CGImage` the PDF embeds, encoded rather than written —
+    /// ImageIO to a `CFMutableData` destination, so there is no temporary
+    /// file to clean up and no second opinion about byte order.
+    static func pngData(_ rgba: [UInt8], _ w: Int, _ h: Int) -> Data? {
+        guard let image = cgImage(rgba, w, h) else { return nil }
+        let data = NSMutableData()
+        guard let dest = CGImageDestinationCreateWithData(
+            data as CFMutableData, "public.png" as CFString, 1, nil) else {
+            return nil
+        }
+        CGImageDestinationAddImage(dest, image, nil)
+        guard CGImageDestinationFinalize(dest) else { return nil }
+        return data as Data
+    }
+
+    /// Reads provenance back out of an SVG GAWP wrote.
+    ///
+    /// **THE ROUND TRIP IS THE ACCEPTANCE CRITERION**, as it is for PNG:
+    /// §11 asks that a reviewer can regenerate the figure from the figure,
+    /// and a block nobody can parse back into a runnable script has not met
+    /// that whatever it contains. `gawp-cli regenerate` reads this.
+    public static func readSVGProvenance(_ path: String) throws
+        -> [String: String] {
+        let text = try String(contentsOf: URL(fileURLWithPath: path),
+                              encoding: .utf8)
+        let parser = ProvenanceParser()
+        return parser.parse(text)
     }
 
     static func point(_ ndc: SIMD2<Double>, _ box: CGRect) -> CGPoint {
@@ -483,16 +689,25 @@ public enum VectorExport {
     /// of their own swatches.** The raster legend had measured its text since
     /// the day it was written; I had not looked. It now uses the same layout
     /// and the same painting code, at 72 dpi so the "pixels" are points.
-    static func drawLegend(_ legend: Legend, in ctx: CGContext, box: CGRect) {
+    /// **`ground:` IS NOT DECORATION HERE.** This drew every legend with
+    /// `ink: 0.12, dark: false` — black type in a white panel — whatever
+    /// the figure's ground was, so a vector figure on a stated dark ground
+    /// carried a white legend box while the PNG of the same script carried
+    /// a dark one. Found 2026-12-05 by exporting `colour the background in
+    /// black` to both formats and LOOKING at them, which is also how the
+    /// white page under the same figure was found, one function above.
+    static func drawLegend(_ legend: Legend, on canvas: FigureCanvas,
+                           box: CGRect, ground: Colour) {
         guard let l = LegendRenderer.layout(
             legend, width: Int(box.width), height: Int(box.height),
             points: 7, dpi: 72) else { return }
-        LegendRenderer.paint(legend, in: ctx, x: l.x, y: l.y,
+        let dark = FigureInk.isDark(ground)
+        LegendRenderer.paint(legend, on: canvas, x: l.x, y: l.y,
                              chipWidth: l.chipWidth, chipHeight: l.chipHeight,
                              gap: l.gap, rowHeight: l.rowHeight,
                              swatch: l.swatch, font: l.font,
                              titleFont: l.titleFont,
-                             ink: 0.12, dark: false,
+                             ink: FigureInk.grey(on: ground), dark: dark,
                              // **THE COLUMNS TOO.** Without these the PDF
                              // drew a long key in one column while the PNG
                              // drew it in two, from the same figure.

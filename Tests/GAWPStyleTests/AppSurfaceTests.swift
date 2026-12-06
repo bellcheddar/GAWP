@@ -2546,9 +2546,16 @@ struct RenderPassWiringTests {
     func vectorSaysWhatItDropped() throws {
         let app = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
         #expect(app.contains("static let penPasses"),
-                "the app has no list of the passes a PDF cannot carry")
-        #expect(app.contains("not applied: a PDF"),
-                "the app writes a PDF without saying the pen passes were dropped")
+                "the app has no list of the passes a vector format cannot carry")
+        // **THE FORMAT IS NAMED BY THE CONTAINER, not written into the
+        // sentence.** This matched "not applied: a PDF" until task 4b.6
+        // gave the app a second vector container, at which point a figure
+        // exported as SVG would have been told about a PDF. The claim here
+        // is unchanged — a dropped pass is said out loud — and the string
+        // it is asserted on follows the code that says it.
+        #expect(app.contains("not applied: ")
+                && app.contains("carries vector paths"),
+                "the app writes a vector figure without saying the pen passes were dropped")
         // ONE parse of the decorations, reached from both paths.
         #expect(app.components(separatedBy: "$0.kind == .withDecoration").count == 2,
                 "the decoration parse is duplicated; the two export paths can drift")

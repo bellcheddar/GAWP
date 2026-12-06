@@ -33,7 +33,8 @@ struct VectorFigureTests {
 
     /// Builds a scene the way a script does and writes it as a PDF, returning
     /// what the figure turned out to be made of.
-    static func figure(_ script: [String], _ name: String = "1ubq.cif")
+    static func figure(_ script: [String], _ name: String = "1ubq.cif",
+                       container: FigureContainer = .pdf)
         throws -> (layers: VectorFigure.Layers, bytes: Data)? {
         guard let device = MTLCreateSystemDefaultDevice() else { return nil }
         let s = try structure(name)
@@ -52,18 +53,44 @@ struct VectorFigureTests {
         var camera = Camera(isOrthographic: false)
         _ = camera.frame(on: Array(0..<s.atomCount), in: s)
         let path = NSTemporaryDirectory()
-            + "gawp-vectorfigure-\(UUID().uuidString).pdf"
+            + "gawp-vectorfigure-\(UUID().uuidString)."
+            + container.rawValue
         defer { try? FileManager.default.removeItem(atPath: path) }
         let layers = try VectorFigure.write(
             state: state, camera: camera, renderer: renderer,
             pixelWidth: 600, pixelHeight: 450,
             widthMillimetres: 89, ground: Palette.white,
-            samples: 1, provenance: nil, measurements: [], to: path)
+            samples: 1, provenance: nil, measurements: [],
+            container: container, to: path)
         guard let bytes = FileManager.default.contents(atPath: path) else {
             Issue.record("no file at \(path)")
             return nil
         }
         return (layers, bytes)
+    }
+
+    /// **THE SAME SCENE, THE OTHER CONTAINER** — task 4b.6.
+    ///
+    /// `VectorFigure` builds one figure and serialises it twice, so the
+    /// claim worth testing is not that an SVG appears but that it is made
+    /// of the SAME facets as the PDF. A second path that built its own
+    /// geometry would pass a test that only looked at the file.
+    @Test("the same scene writes an SVG from the same facets")
+    func sameSceneWritesSVG() throws {
+        let script = ["load 1ubq", "hide water",
+                      "show the protein as cartoon"]
+        guard let pdf = try Self.figure(script),
+              let svg = try Self.figure(script, container: .svg)
+        else { return }
+        #expect(svg.bytes.starts(with: Array("<?xml".utf8)),
+                "the SVG does not begin as XML: \(svg.bytes.prefix(8))")
+        #expect(svg.layers == pdf.layers,
+                "the two containers report different layers: \(svg.layers) against \(pdf.layers)")
+        let text = String(decoding: svg.bytes, as: UTF8.self)
+        let polygons = text.components(separatedBy: "<polygon").count - 1
+        #expect(polygons == pdf.layers.cartoonFacets
+                    + pdf.layers.surfaceFacets,
+                "\(polygons) polygons for \(pdf.layers.cartoonFacets) cartoon and \(pdf.layers.surfaceFacets) surface facets")
     }
 
     @Test("a cartoon writes a real PDF made of paths")

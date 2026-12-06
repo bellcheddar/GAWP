@@ -18,21 +18,48 @@ struct FigureFormatTests {
 
     @Test("the formats with writers are not refused")
     func writableNotRefused() {
-        for f in ["png", "pdf", "tiff", "PNG", "Tiff"] {
+        for f in ["png", "pdf", "svg", "tiff", "PNG", "Tiff", "SVG"] {
             #expect(FigureFormat.refusal(for: f) == nil,
                     "\(f) has a writer and was refused")
         }
     }
 
-    @Test("svg is refused by name, in either case")
-    func svgRefused() throws {
+    /// **THIS TEST ASSERTED THE REFUSAL, AND IT WAS RIGHT TO FAIL.**
+    ///
+    /// `svg is refused by name, in either case` guarded the gap between
+    /// what the grammar accepts and what the exporter can write, for as
+    /// long as that gap held SVG. Task 4b.6 closed it, and the test fired
+    /// on the next run — which is what a guard is for, and the reason it
+    /// is rewritten here rather than deleted: the behaviour it protects
+    /// is that a format in `requestable` with no writer must say so, and
+    /// that is now about whatever format comes next.
+    @Test("svg is written, in either case")
+    func svgIsWritten() {
         for f in ["svg", "SVG", "Svg"] {
-            let why = try #require(FigureFormat.refusal(for: f),
-                                   "\(f) was not refused")
-            #expect(why.contains("NOT WRITTEN"), "the refusal is unclear: \(why)")
-            #expect(why.contains("pdf"),
-                    "a refusal should name the format that does work")
+            #expect(FigureFormat.refusal(for: f) == nil,
+                    "\(f) is written now and was refused: \(FigureFormat.refusal(for: f) ?? "")")
+            #expect(FigureFormat.named(f) == .svg,
+                    "\(f) does not name the svg format")
+            #expect(FigureFormat.isVector(f), "\(f) is not treated as vector")
         }
+    }
+
+    /// **AND A FORMAT WITH NO WRITER IS STILL REFUSED BY NAME**, which is
+    /// the rule the test above used to carry. Asserted on a format that
+    /// does not exist rather than on one that does, so closing the next gap
+    /// cannot quietly take this guard with it.
+    @Test("a requestable format with no writer is refused")
+    func unwritableIsRefused() throws {
+        // A grammar that accepts `eps` and an exporter that cannot write
+        // one: the state every format in this file has passed through, and
+        // the state `svg` was in until today.
+        let why = try #require(
+            FigureFormat.refusal(for: "eps", in: ["png", "pdf", "svg",
+                                                  "tiff", "eps"]),
+            "a format the grammar accepts and nothing writes was not refused")
+        #expect(why.contains("cannot write"), "the refusal is unclear: \(why)")
+        #expect(FigureFormat.refusal(for: "eps") == nil,
+                "a format this grammar does not accept is not this function's to refuse")
     }
 
     /// **EVERY REQUESTABLE FORMAT EITHER WRITES OR REFUSES.** A format the

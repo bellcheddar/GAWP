@@ -516,6 +516,43 @@ func executeScript(_ script: Script, to outPath: String,
                 print("\(statement.verb.canonical)    " + b.render()
                       + "  (frozen; `re-resolve` to update)")
             }
+            // **A FROZEN MEASUREMENT IS STILL DRAWN, and it was not.**
+            //
+            // "Not re-resolved" was implemented as "not executed", so this
+            // branch printed the record and `continue`d past the
+            // evaluation that produces the LINES. The effect is precisely
+            // the one task 4.17 exists to prevent: `gawp-cli regenerate
+            // figure.png` ran the script embedded in the figure and wrote
+            // a figure WITHOUT its fifteen measurement lines, because the
+            // regenerated script carries the binding the first run froze.
+            // A reviewer regenerating Figure 3 got a different Figure 3,
+            // and both runs reported success.
+            //
+            // Found on 2026-12-05 while writing the SVG container, by
+            // comparing the regenerated file with its original rather
+            // than by reading either log. It is NOT an SVG defect: PNG
+            // loses the lines the same way.
+            //
+            // **THE RECORD IS CHECKED, NOT REPLACED**, which is the rule
+            // the pocket and cofactor branch below already follows: the
+            // geometry is resolved from the structure, the frozen record
+            // is what is printed, and a disagreement between the two is
+            // said out loud rather than drawn in silence.
+            if statement.verb == .measure, let s = loaded,
+               let result = LoadDefaults.evaluate(
+                   statement, in: s, antecedent: scene.lastSelection) {
+                measured.append(result)
+                let recorded = statement.bindings.first.flatMap {
+                    Int($0.resolution.prefix { $0.isNumber })
+                }
+                if let recorded, recorded != result.count {
+                    print("\(statement.verb.canonical)    FROZEN AND NOW "
+                          + "DIFFER: the record is \(recorded) and this "
+                          + "structure gives \(result.count). The figure "
+                          + "is drawn from the structure; `re-resolve` "
+                          + "updates the record.", to: &stdErr)
+                }
+            }
             scene.apply(statement)
             frozenBindings += statement.bindings.count
             continue
@@ -1664,10 +1701,12 @@ func executeScript(_ script: Script, to outPath: String,
     // §4 RULE ②: the legend. A property-coloured figure without a scale is
     // uninterpretable, and every one this project has produced went out
     // without one.
-    // §14 defines `FORMAT := png | pdf | svg | tiff`. TIFF is written now;
-    // SVG is refused, because a raster named `.svg` sent to a journal that
-    // asked for vector is the most expensive silent wrong answer this
-    // exporter could produce.
+    // §14 defines `FORMAT := png | pdf | svg | tiff`, and since task 4b.6
+    // all four are written. SVG was refused for the right reason — a raster
+    // named `.svg` sent to a journal that asked for vector is the most
+    // expensive silent wrong answer this exporter could produce — and the
+    // refusal is replaced by a container rather than by a looser check:
+    // `FigureFormat.isVector` is what both branches below ask.
     let askedFormat = script.statements
         .filter { $0.verb == .export }
         .compactMap { st -> String? in
@@ -1690,7 +1729,12 @@ func executeScript(_ script: Script, to outPath: String,
     // beside it, which is worse than the silence this block was written to
     // end. Measured on `use the Press style`: 78,633 screened and 9,820
     // outlined pixels announced, and a plain shaded ribbon in the PDF.
-    let targetIsRaster = effectiveFormat != "pdf"
+    // **ASKED OF THE TYPE, not of the string.** This was
+    // `effectiveFormat != "pdf"` and the SVG container would have had to be
+    // remembered here, in the writer branch below and in the app — three
+    // edits for one format, which is how a format gets written and reached
+    // from one path only.
+    let targetIsRaster = !FigureFormat.isVector(effectiveFormat)
 
     // **THE FIGURE'S FURNITURE, PLACED BEFORE THE FORMAT BRANCHES.**
     //
@@ -1991,7 +2035,8 @@ func executeScript(_ script: Script, to outPath: String,
         print("export    \(why)", to: &stdErr)
         exit(2)
     }
-    if effectiveFormat == "pdf" {
+    if let vectorContainer = FigureContainer(rawValue: effectiveFormat),
+       FigureFormat.isVector(effectiveFormat) {
         let record = FigureProvenance(
             script: scene.script.joined(separator: "\n"),
             stamp: stamp, application: "GAWP", created: Date())
@@ -2010,7 +2055,7 @@ func executeScript(_ script: Script, to outPath: String,
             widthMillimetres: Double(preset.widthMillimetres),
             ground: ground, samples: samples,
             provenance: record, measurements: placedMeasurements,
-            to: outPath)
+            container: vectorContainer, to: outPath)
         print("layers    vector: \(layers.cartoonFacets) cartoon facets"
               + (layers.surfaceFacets == 0 ? ""
                  : ", \(layers.surfaceFacets) surface facets")
@@ -2027,12 +2072,18 @@ func executeScript(_ script: Script, to outPath: String,
             print("measure   \(placedMeasurements.count) line(s) drawn on "
                   + "the figure, as vectors")
         }
-        print("wrote     \(outPath)  "
-              + String(format: "%.1f×%.1f mm",
-                       Double(preset.widthMillimetres),
-                       Double(preset.widthMillimetres) * Double(height)
-                           / Double(plan.pixelWidth))
-              + " · spec \(stamp.version) · hybrid PDF")
+        // **THE FORMAT NAMED IN THE LINE THAT REPORTS IT.** This read
+        // "hybrid PDF" unconditionally, which was true of the only vector
+        // container there was and is a wrong sentence about an SVG — the
+        // class of defect §8 of `V1_4.md` is about, a status written from
+        // the wrong variable.
+        let millimetres = String(
+            format: "%.1f×%.1f mm", Double(preset.widthMillimetres),
+            Double(preset.widthMillimetres) * Double(height)
+                / Double(plan.pixelWidth))
+        print("wrote     \(outPath)  " + millimetres
+              + " · spec \(stamp.version) · hybrid "
+              + vectorContainer.rawValue.uppercased())
         return
     }
 

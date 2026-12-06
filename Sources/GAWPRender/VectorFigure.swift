@@ -58,6 +58,15 @@ public enum VectorFigure {
                              // furniture is exactly that shape of argument,
                              // and it reached the PDF path through nobody.
                              measurements: [MeasurementLines.Placed],
+                             // **WHICH VECTOR CONTAINER, WITH NO DEFAULT.**
+                             // Task 4b.6 added SVG beside the PDF, and a
+                             // default here would have let one of the two
+                             // callers keep writing PDF while the other
+                             // honoured the script — which is the exact
+                             // divergence task 4b.5 existed to close, and
+                             // what the `arrows: Bool = true` note above
+                             // records about defaults on figure arguments.
+                             container: FigureContainer,
                              to path: String) throws -> Layers {
         let aspect = Float(pixelWidth) / Float(pixelHeight)
         var facets: [VectorExport.Facet] = []
@@ -152,17 +161,43 @@ public enum VectorFigure {
         let pointsPerAngstrom = halfHeight > 0
             ? heightMillimetres * pointsPerMillimetre / (2 * halfHeight) : 0
 
-        try VectorExport.writePDF(
-            raster: needsRaster ? rasterPixels : nil,
-            rasterWidth: needsRaster ? pixelWidth : 0,
-            rasterHeight: needsRaster ? pixelHeight : 0,
-            facets: surfaceFacets + facets, legend: state.legend,
-            widthMillimetres: widthMillimetres,
-            heightMillimetres: heightMillimetres,
-            measurements: measurements,
-            pointsPerAngstrom: pointsPerAngstrom,
-            ground: ground,
-            provenance: provenance, to: path)
+        // ONE FIGURE, TWO SERIALISERS. Everything above — the facets, the
+        // raster layer, the furniture's placement — is the same work for
+        // both formats, which is why the branch is here at the end and not
+        // in the caller.
+        switch container {
+        case .pdf:
+            try VectorExport.writePDF(
+                raster: needsRaster ? rasterPixels : nil,
+                rasterWidth: needsRaster ? pixelWidth : 0,
+                rasterHeight: needsRaster ? pixelHeight : 0,
+                facets: surfaceFacets + facets, legend: state.legend,
+                widthMillimetres: widthMillimetres,
+                heightMillimetres: heightMillimetres,
+                measurements: measurements,
+                pointsPerAngstrom: pointsPerAngstrom,
+                ground: ground,
+                provenance: provenance, to: path)
+        case .svg:
+            try VectorExport.writeSVG(
+                raster: needsRaster ? rasterPixels : nil,
+                rasterWidth: needsRaster ? pixelWidth : 0,
+                rasterHeight: needsRaster ? pixelHeight : 0,
+                facets: surfaceFacets + facets, legend: state.legend,
+                widthMillimetres: widthMillimetres,
+                heightMillimetres: heightMillimetres,
+                measurements: measurements,
+                pointsPerAngstrom: pointsPerAngstrom,
+                ground: ground,
+                provenance: provenance, to: path)
+        case .png:
+            // **LOUD, PER R2.** A raster container cannot arrive here: the
+            // callers route `png` and `tiff` through `RasterExport`, and a
+            // caller that got this wrong would otherwise be handed a PDF
+            // under a `.png` name, which is the silent wrong answer this
+            // whole task is about.
+            throw VectorExport.Failure.notVector(container.rawValue)
+        }
 
         return Layers(cartoonFacets: facets.count,
                       surfaceFacets: surfaceFacets.count,

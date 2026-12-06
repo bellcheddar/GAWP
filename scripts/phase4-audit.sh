@@ -515,15 +515,55 @@ else
   fail=$((fail+1))
 fi
 
-# AND `as svg` REFUSES rather than writing a raster under a vector's name.
+# AND `as svg` WRITES AN SVG — task 4b.6.
+#
+# **THIS CHECK USED TO ASSERT THE REFUSAL**, which was right while there was
+# no container: `as svg` printed NOT WRITTEN and wrote nothing, because a
+# raster under a vector's name is the most expensive wrong answer this
+# exporter can give. The container exists now, so the check asserts the
+# FILE — and it asserts what is IN the file, because "an SVG was written" is
+# satisfied by a PNG renamed.
 cat > "$T/svg.gawp" <<'S'
 load 1ubq
 hide water
 show the protein as cartoon
 export as svg
 S
-check 4.16 "as svg refuses rather than writing a raster" "NOT WRITTEN" \
-  $G run "$T/svg.gawp" --export nature-single --out "$T/fmt.svg"
+$G run "$T/svg.gawp" --export nature-single --out "$T/fmt.svg" >/dev/null 2>&1
+if head -c 5 "$T/fmt.svg" 2>/dev/null | grep -q "<?xml" \
+   && grep -q "<polygon" "$T/fmt.svg" 2>/dev/null; then
+  printf '  %-5s ✔ %s\n' 4b.6 "as svg writes vector paths"; pass=$((pass+1))
+else
+  printf '  %-5s ✘ %s\n' 4b.6 \
+    "as svg wrote $(file -b "$T/fmt.svg" 2>/dev/null)"
+  fail=$((fail+1))
+fi
+
+# **AND THE OTHER SPELLING**, which is the one that used to write a PNG with
+# an `.svg` name while `as svg` was correctly refused. Both resolve into one
+# format now, so both are checked.
+cat > "$T/svgpath.gawp" <<'S'
+load 1ubq
+hide water
+show the protein as cartoon
+export as png
+S
+$G run "$T/svgpath.gawp" --export nature-single --out "$T/path.svg" \
+  >/dev/null 2>&1
+if head -c 5 "$T/path.svg" 2>/dev/null | grep -q "<?xml"; then
+  printf '  %-5s ✔ %s\n' 4b.6 "--out .svg writes an SVG, not a renamed PNG"
+  pass=$((pass+1))
+else
+  printf '  %-5s ✘ %s\n' 4b.6 \
+    "--out .svg wrote $(file -b "$T/path.svg" 2>/dev/null)"
+  fail=$((fail+1))
+fi
+
+# 4.17's promise in the new container: the script is in the file, and the
+# file regenerates.
+check 4b.6 "an SVG carries its script, and regenerates" \
+  "recovered from the figure" \
+  $G regenerate "$T/fmt.svg" "$T/fmt-regen.svg"
 
 # §6's LIGHT RIG. STYLE.md's own decision log says the five presets are
 # "implemented as a view-space light rig and reached through --lighting" — true
@@ -652,6 +692,21 @@ check 4.17 "a frozen record travels in the figure" "frozen; \`re-resolve\`" \
 
 check 4.17 "a reviewer regenerates from the figure" "recovered from the figure" \
   $G regenerate "$T/4_8.png" "$T/4_17.png"
+
+# **AND THE REGENERATED FIGURE IS THE SAME FIGURE.**
+#
+# It was not. A frozen statement was not re-resolved and was therefore not
+# EXECUTED, so `regenerate` ran the script out of the figure and drew none
+# of its measurement lines: `fixtures/figure3.gawp` writes fifteen, and its
+# regeneration wrote zero while both runs reported success. Found on
+# 2026-12-05 by comparing the two FILES rather than the two logs — the
+# check above, which both of them pass, is about the script being read back
+# and says nothing about what is drawn with it.
+$G run fixtures/figure3.gawp --export nature-single --out "$T/4_17c.png" \
+  >/dev/null 2>&1
+check 4.17 "a regenerated figure keeps its measurement lines" \
+  "15 line(s) drawn" \
+  $G regenerate "$T/4_17c.png" "$T/4_17d.png"
 
 # §1.4's reference register: `call that the site`, then style the name. Four
 # statements passed in silence and the figure showed none of them.

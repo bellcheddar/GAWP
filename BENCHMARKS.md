@@ -17966,3 +17966,52 @@ The concurrency item recorded above stops being optional if this lands:
 Pfam, KLIFS and GPCRdb are awaited in series though they share one SIFTS
 mapping, and a fifth serial request makes a cold first load measurably
 slower.
+
+## 2026-12-05 — the regenerated figure was a different figure
+
+`gawp-cli regenerate figure.png` is §11's whole promise: a reviewer gets the
+script out of the figure and rebuilds it. It rebuilt `fixtures/figure3.gawp`
+**without its fifteen measurement lines**, and reported success.
+
+The cause is one word read as another. A frozen statement must not be
+*re-resolved* — `GRAMMAR.md` §6: "replay uses the frozen binding, identical
+figure, forever" — and the CLI had implemented that as not *executed*: the
+branch printed the record and continued past the evaluation that produces
+the geometry. A regenerated script is nothing BUT frozen statements, so
+every measurement in it drew nothing.
+
+| | original | regenerated, before | regenerated, after |
+|---|---|---|---|
+| measurement lines | 15 | **0** | 15 |
+| exit code | 0 | **0** | 0 |
+| what it said | `wrote …` | `wrote …` | `wrote …` |
+
+**Neither run could tell you.** That is the property that makes this class
+expensive: the output is a complete, plausible figure, and the only way to
+see the difference is to put the two files side by side. It was found that
+way — by diffing a regenerated SVG against its original while building the
+SVG container, not by reading either log.
+
+The fix is the rule the pocket and cofactor branches already follow: resolve
+the geometry from the structure, PRINT the frozen record, and say so out
+loud when the two disagree. The record is checked, not replaced.
+
+**And the audit now compares the figures.** Check 4.17 asserted that
+`regenerate` exits 0 and writes a file — both true throughout. It now
+asserts the regenerated figure carries its `15 line(s) drawn`, and 4b.6
+asserts that an SVG regenerated from its own `<metadata>` is byte-identical
+to the original but for the creation timestamp.
+
+Two more came out of the same hour, both found by exporting `colour the
+background in black` and LOOKING at the files rather than at a test:
+
+- the vector page was filled white whatever the figure's ground said —
+  harmless while a raster layer covered it, illegible for a pure-vector
+  cartoon on a dark ground;
+- the legend ignored the ground in three of its four call sites
+  (`ink: 0.12, dark: false` in the vector writer, `dark: false` in the
+  app's raster path, the real ground only in `gawp-cli`'s), so one script
+  gave a white legend box from the app and a dark one from the CLI.
+
+Nothing failed. The furniture tests assert that the legend and the scale bar
+are DRAWN, which they were, in the wrong colour, on a white page.

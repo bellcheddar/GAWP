@@ -107,6 +107,30 @@ public enum ScaleBarRenderer {
                             pointsPerAngstrom: Double,
                             points: Double = 7,
                             ground: Colour) {
+        draw(on: CoreGraphicsCanvas(ctx), width: width, height: height,
+             scale: scale, pointsPerAngstrom: pointsPerAngstrom,
+             points: points, ground: ground)
+    }
+
+    /// The same bar again, onto any `FigureCanvas` — which is how the SVG
+    /// container draws it.
+    ///
+    /// **TASK 4b.6 CHANGED NOTHING ABOUT THE PLACEMENT**, and that is the
+    /// point of the split: the margin, the gap and the bar's length are
+    /// decided here, once, for every format. The two previous times a
+    /// figure's furniture was written per format, the PDF put legend
+    /// labels on top of their own swatches and then drew a one-column key
+    /// beside the PNG's two — both recorded on `LegendRenderer.paint`.
+    /// Internal, like `FigureCanvas` itself: the sink is a seam inside the
+    /// renderer and not API, so the overload that takes one cannot be
+    /// public either. `ReachabilityTests` named the type; the compiler
+    /// named these two.
+    static func draw(on canvas: FigureCanvas,
+                            width: CGFloat, height: CGFloat,
+                            scale: CGFloat,
+                            pointsPerAngstrom: Double,
+                            points: Double = 7,
+                            ground: Colour) {
         let bar = Shell.scaleBar(pointsPerAngstrom: pointsPerAngstrom,
                                  target: 96)
         guard bar.points > 0, bar.angstroms > 0 else { return }
@@ -125,11 +149,12 @@ public enum ScaleBarRenderer {
         let total = barLength + gap + textWidth
         let x = width - total - margin
         let y = margin
-        ctx.setFillColor(red: ink, green: ink, blue: ink, alpha: 1)
-        ctx.fill(CGRect(x: x, y: y, width: barLength, height: thickness))
-        draw(label, in: ctx, at: CGPoint(x: x + barLength + gap,
-                                         y: y - size * 0.3),
-             font: font, ink: ink)
+        canvas.fill(CGRect(x: x, y: y, width: barLength, height: thickness),
+                    red: Double(ink), green: Double(ink), blue: Double(ink),
+                    alpha: 1)
+        canvas.text(label, at: CGPoint(x: x + barLength + gap,
+                                       y: y - size * 0.3),
+                    font: font, grey: Double(ink))
     }
 
     static func measure(_ s: String, font: CTFont) -> CGFloat {
@@ -188,15 +213,25 @@ public enum MeasurementRenderer {
                             scale: CGFloat,
                             points: Double = 7,
                             ground: Colour) {
+        draw(placed, on: CoreGraphicsCanvas(ctx), width: width,
+             height: height, scale: scale, points: points, ground: ground)
+    }
+
+    /// The same lines onto any `FigureCanvas` — see
+    /// `ScaleBarRenderer.draw(on:)`.
+    static func draw(_ placed: [MeasurementLines.Placed],
+                     on canvas: FigureCanvas,
+                            width: CGFloat, height: CGFloat,
+                            scale: CGFloat,
+                            points: Double = 7,
+                            ground: Colour) {
         guard !placed.isEmpty else { return }
         let size = CGFloat(points) * scale
         let font = CTFontCreateWithName("Helvetica" as CFString, size, nil)
         let ink = FigureInk.grey(on: ground)
         let dash = max(2 * scale, scale * 2.5)
 
-        ctx.setStrokeColor(red: ink, green: ink, blue: ink, alpha: 1)
-        ctx.setLineWidth(max(scale, scale))
-        ctx.setLineDash(phase: 0, lengths: [dash, dash])
+        var segments: [(CGPoint, CGPoint)] = []
         for p in placed {
             // **THE PLACER'S Y IS SCREEN-DOWN AND A CONTEXT IS UP.** The app
             // draws into SwiftUI, whose y grows downward; `CGContext` has y
@@ -207,11 +242,10 @@ public enum MeasurementRenderer {
                             y: CGFloat(1 - p.ay) * height)
             let b = CGPoint(x: CGFloat(p.bx) * width,
                             y: CGFloat(1 - p.by) * height)
-            ctx.move(to: a)
-            ctx.addLine(to: b)
+            segments.append((a, b))
         }
-        ctx.strokePath()
-        ctx.setLineDash(phase: 0, lengths: [])
+        canvas.dashed(segments, width: Double(scale), dash: Double(dash),
+                      grey: Double(ink))
         // The numbers after the lines, so a value is never under a rule.
         for p in placed {
             let mid = CGPoint(
@@ -219,10 +253,8 @@ public enum MeasurementRenderer {
                 y: (CGFloat(1 - p.ay) + CGFloat(1 - p.by)) / 2 * height
                     + size * 0.3)
             let w = ScaleBarRenderer.measure(p.text, font: font)
-            ScaleBarRenderer.draw(
-                p.text, in: ctx,
-                at: CGPoint(x: mid.x - w / 2, y: mid.y),
-                font: font, ink: ink)
+            canvas.text(p.text, at: CGPoint(x: mid.x - w / 2, y: mid.y),
+                        font: font, grey: Double(ink))
         }
     }
 }

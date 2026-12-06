@@ -11,18 +11,29 @@
 // form got a raster file named `.svg` — which Illustrator will not open and
 // which a journal asking for vector would reject, after acceptance.
 //
+// **SVG IS WRITTEN SINCE 2026-12-05 (task 4b.6)**, so neither line above is
+// today's behaviour and both are kept: this type exists because of them.
+// What is permanent is the shape — the parser's set, the exporter's set, and
+// a refusal rather than the nearest thing that works — and `svg` moving from
+// one set to the other is the only change that should ever be needed.
+//
 // The cause is the usual one in this codebase: the rule lived at one call
 // site instead of in a type, so the second call site could not inherit it.
 // `Vocabulary.formats` is what the PARSER accepts; this is what the EXPORTER
 // can produce; and the gap between them is exactly what has to be refused
 // rather than quietly filled with the nearest thing that works.
 public enum FigureFormat: String, Sendable, CaseIterable {
-    case png, pdf, tiff
+    case png, pdf, svg, tiff
 
-    /// The formats a user may ASK for, which is deliberately larger than the
-    /// set above: `svg` parses, and is then refused by name. Dropping it from
-    /// the grammar would make `export as svg` a syntax error, which tells the
-    /// user they wrote it wrongly rather than that GAWP cannot do it yet.
+    /// The formats a user may ASK for.
+    ///
+    /// **IT IS NOW THE SAME SET AS `allCases`, and that is the point of
+    /// task 4b.6.** This list existed because `svg` parsed and could not be
+    /// written: §14 named four formats and the exporter had three. The SVG
+    /// container closed the gap, so the two lists agree — and the list stays
+    /// rather than being deleted, because the gap it models is the normal
+    /// state of a grammar that is ahead of its writers, and `refusal(for:)`
+    /// is the thing that must never be silent again.
     public static let requestable = ["png", "pdf", "svg", "tiff"]
 
     /// **FORMATS THAT ARE NOT A PICTURE AT ALL**, added 2026-11-27 with
@@ -49,22 +60,43 @@ public enum FigureFormat: String, Sendable, CaseIterable {
         FigureFormat(rawValue: s.lowercased())
     }
 
+    /// **WHETHER THIS FORMAT IS DRAWN FROM PATHS RATHER THAN PIXELS**, in
+    /// one place.
+    ///
+    /// Three call sites asked `format == "pdf"` — the CLI's raster branch,
+    /// the CLI's writer branch and the app's container guard — and the SVG
+    /// container had to be added to all three or it would have been written
+    /// and reachable from none, which is this project's commonest defect.
+    /// Asking the type instead means a fifth format is wired by adding a
+    /// case here.
+    public static func isVector(_ format: String) -> Bool {
+        switch named(format) {
+        case .pdf, .svg: true
+        case .png, .tiff, nil: false
+        }
+    }
+
     /// Why a requested format cannot be written, or `nil` if it can be.
     ///
     /// ONE SENTENCE OF REFUSAL, SHARED. Both the script spelling and the
     /// `--out` spelling call this, so they cannot drift apart again, and a
     /// format added to the exporter stops being refused in both at once.
-    public static func refusal(for format: String) -> String? {
+    /// **AND IT TAKES THE REQUESTABLE LIST**, so the refusal can be
+    /// exercised.
+    ///
+    /// Task 4b.6 wrote the last format in that list, which makes this
+    /// function return `nil` for every input the shipping grammar can
+    /// produce — a guard that cannot fail, and this project has a test
+    /// suite's worth of notes about those. The seam is the list itself: a
+    /// caller passing a format the exporter does not know gets the
+    /// refusal, which is exactly the state the next format will arrive in,
+    /// and `FigureFormatTests` proves the sentence still comes out.
+    public static func refusal(for format: String,
+                               in accepted: [String] = requestable)
+        -> String? {
         let f = format.lowercased()
         if named(f) != nil { return nil }
-        guard requestable.contains(f) else { return nil }
-        if f == "svg" {
-            return "`svg` NOT WRITTEN — GAWP has a vector writer (it is what "
-                + "`.pdf` uses) and no SVG container for it. Until there is "
-                + "one, writing a PNG under an `.svg` name would be a raster "
-                + "sent to a journal that asked for vector. Use `pdf`, which "
-                + "is vector for the cartoon and label layers."
-        }
+        guard accepted.contains(f) else { return nil }
         return "`\(f)` is a format GAWP accepts in a script but cannot write."
     }
 }

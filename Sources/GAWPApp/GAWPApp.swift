@@ -11323,13 +11323,19 @@ struct CanvasWorkspace: View {
                 return
             }
             let container = RasterExport.Container(rawValue: asked.format)
-            guard container != nil || asked.format == "pdf" else {
+            // **BOTH VECTOR CONTAINERS, ASKED OF THE TYPE.** This was
+            // `asked.format == "pdf"`, and task 4b.6's SVG writer would
+            // have been reachable from `gawp-cli` and not from ⌘E — the
+            // same split that made 4b.5 necessary, one format later.
+            let vector = FigureContainer(rawValue: asked.format)
+                .flatMap { FigureFormat.isVector($0.rawValue) ? $0 : nil }
+            guard container != nil || vector != nil else {
                 onExportRefused(
                     "`export as \(asked.format)` has no container in "
                     + "GAWP. A raster under that name would send a "
                     + "journal asking for vector a bitmap instead. "
-                    + "Use `export as pdf`, which is vector for the "
-                    + "cartoon and label layers.")
+                    + "Use `export as pdf` or `as svg`, which are vector "
+                    + "for the cartoon and label layers.")
                 return
             }
             // THE PRESET WINS, AND THE APP SAYS SO. `export at
@@ -11527,12 +11533,16 @@ struct CanvasWorkspace: View {
                 url = given
             } else {
                 let panel = NSSavePanel()
+                // THE PANEL OFFERS THE FORMAT THE SCRIPT ASKED FOR.
+                // Hard-coded to PDF for everything that was not a raster,
+                // which was right while PDF was the only vector container
+                // and would have saved an SVG figure under a `.pdf` name.
                 panel.allowedContentTypes = container.map {
                     $0 == .png ? [UTType.png] : [UTType.tiff]
-                } ?? [UTType.pdf]
+                } ?? [vector == .svg ? UTType.svg : UTType.pdf]
                 panel.nameFieldStringValue =
                     (structure?.id ?? "figure") + "."
-                    + (container?.rawValue ?? "pdf")
+                    + (container?.rawValue ?? vector?.rawValue ?? "pdf")
                 panel.message = "Export at \(width) px, "
                     + "\(asked.preset.minimumDPI) dpi — "
                     + asked.preset.rawValue
@@ -11629,6 +11639,7 @@ struct CanvasWorkspace: View {
                                  preset: asked.preset, ground: g,
                                  pixelWidth: width, pixelHeight: height,
                                  measurements: placed,
+                                 container: vector ?? .pdf,
                                  to: url, say: onExportRefused)
             }
     }
@@ -11885,6 +11896,7 @@ struct CanvasWorkspace: View {
                             preset: JournalPreset, ground: Colour,
                             pixelWidth: Int, pixelHeight: Int,
                             measurements: [MeasurementLines.Placed],
+                            container: FigureContainer,
                             to url: URL,
                             say: (String) -> Void) {
         let scoped = url.startAccessingSecurityScopedResource()
@@ -11911,7 +11923,7 @@ struct CanvasWorkspace: View {
                 ground: ground,
                 samples: ExportSampling.settle, provenance: record,
                 measurements: measurements,
-                to: url.path)
+                container: container, to: url.path)
             // WHAT THE FIGURE IS MADE OF, said out loud, because "vector" is
             // the claim a journal is being given and the honest answer is
             // sometimes "mostly". The CLI prints this same count.
@@ -11930,7 +11942,16 @@ struct CanvasWorkspace: View {
             let dropped = Self.penPasses
                 .filter { Self.asked($0, in: asked) }
             if !dropped.isEmpty {
-                say("\(dropped.joined(separator: ", ")) not applied: a PDF "
+                // NAMED, NOT ASSUMED. The sentence said "a PDF" whatever
+                // was being written, and an SVG export would have been
+                // told about a format it was not asking for.
+                // **THE PHRASE IS NOT SPLIT ACROSS TWO LITERALS.**
+                // `AppSurfaceTests` is a source-text check — the only kind
+                // available against an executable target no test bundle can
+                // import — so a sentence broken mid-phrase for line width
+                // is a sentence its guard cannot find.
+                say("\(dropped.joined(separator: ", ")) not applied: "
+                    + "\(container.rawValue.uppercased()) "
                     + "carries vector paths and a screen-space pass has "
                     + "none. Export to .png for it.")
             }
@@ -11938,7 +11959,8 @@ struct CanvasWorkspace: View {
             // A FAILED EXPORT IS NOT A SILENT ONE. The raster path above
             // uses `try?` and that is already one swallowed error too many
             // in this file's history.
-            say("The PDF could not be written: \(error)")
+            say("The \(container.rawValue.uppercased()) could not be "
+                + "written: \(error)")
         }
     }
 
@@ -12068,9 +12090,18 @@ struct CanvasWorkspace: View {
             // 7 pt, the figure's own minimum — the same number the CLI
             // passes, because a legend below the legibility floor is a scale
             // a reader cannot read.
+            // **AND THE FIGURE'S GROUND DECIDES ITS INK**, which this
+            // passed as `false` whatever the figure said. The scale bar and
+            // the measurement lines four lines above take `ground:` and
+            // have since 2026-11-25; the legend beside them did not, so
+            // `colour the background in black` gave a black figure with a
+            // WHITE legend panel from the app and a dark one from
+            // `gawp-cli`, which passes the real ground. Two callers, one
+            // rule, one of them holding a constant.
             LegendRenderer.draw(legend, into: &pixels,
                                 width: frame.width, height: frame.height,
-                                points: 7, dpi: dpi, dark: false)
+                                points: 7, dpi: dpi,
+                                dark: FigureInk.isDark(ground))
         }
         // §7: the script travels inside the figure. An empty script would be
         // a provenance block claiming a figure came from nothing, so a

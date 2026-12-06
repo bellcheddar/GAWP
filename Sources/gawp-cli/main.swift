@@ -271,7 +271,7 @@ func usage(_ why: UsageReason = .misuse) -> Never {
       dssp <file>              secondary structure from coordinates alone
       sasa <file>              solvent-accessible surface area
       measure <file> <kind> <A> [<B>]   §3 measurement with frozen criteria
-      regenerate <figure.png> [<out>]  rebuild a figure from its own metadata
+      regenerate <figure.png|.svg> [<out>]  rebuild a figure from its metadata
       palette                  print the OKLCH palette (STYLE.md §1)
       ramps                    print every ramp with its legend (STYLE.md §4)
       bench [atoms]            measure the RENDERER.md §9 raster line
@@ -1559,7 +1559,32 @@ do {
         }
         let figure = rest[0]
         let entries: [String: String]
-        do { entries = try PNGTextChunks.read(figure) } catch {
+        // **THE CONTAINER DECIDES HOW THE SCRIPT IS READ**, and until task
+        // 4b.6 there was one: `PNGTextChunks.read` was called on whatever
+        // path was given, so `regenerate figure.svg` failed with a PNG
+        // parser's complaint about a file that carries the script in plain
+        // text. A format that embeds provenance and cannot be regenerated
+        // from is 4.17's promise half-kept.
+        let ext = (figure as NSString).pathExtension.lowercased()
+        do {
+            switch ext {
+            case "svg": entries = try VectorExport.readSVGProvenance(figure)
+            case "pdf":
+                // LOUD, PER R2, rather than a PNG parser's error about a
+                // PDF. `writePDF` puts the script in the document
+                // information dictionary and nothing here reads it back,
+                // so the honest answer names the formats that work.
+                print("""
+                    \(figure) is a PDF, and `regenerate` reads PNG and SVG.
+                    The script IS embedded in it — `writePDF` puts it in the \
+                    document information dictionary — and nothing in GAWP \
+                    reads that back yet. Export the same script to .png or \
+                    .svg to regenerate from the figure.
+                    """)
+                exit(1)
+            default: entries = try PNGTextChunks.read(figure)
+            }
+        } catch {
             print("cannot read \(figure): \(error)"); exit(2)
         }
         guard let embedded = entries[FigureProvenance.Key.script.rawValue] else {
@@ -1581,9 +1606,13 @@ do {
         let tmp = FileManager.default.temporaryDirectory
             .appendingPathComponent("gawp-regen-\(UUID().uuidString).gawp")
         try embedded.write(to: tmp, atomically: true, encoding: .utf8)
+        // THE REGENERATION KEEPS THE FIGURE'S OWN FORMAT. Replacing
+        // `.png` in the name left an SVG regenerating to a file called
+        // `figure.svg` — the original, overwritten by its own
+        // regeneration, which is the one outcome a reviewer must not get.
         let out = rest.count > 1 ? rest[1]
-            : figure.replacingOccurrences(of: ".png",
-                                          with: "-regenerated.png")
+            : (figure as NSString).deletingPathExtension
+                + "-regenerated." + (ext.isEmpty ? "png" : ext)
         // Re-entered through `run` rather than reimplemented here. Building a
         // second export path would be the sixth duplication of this session,
         // and a regeneration that took a DIFFERENT path to the original would

@@ -29,15 +29,21 @@ import GAWPGrammar
 
 /// Where provenance is being embedded.
 public enum FigureContainer: String, Sendable, Equatable, CaseIterable {
-    case png, pdf
+    case png, pdf, svg
 
     /// PNG keywords are limited to 1–79 Latin-1 characters; PDF keys are freer.
     /// Stated because a key that a container silently truncates would make the
     /// block unreadable in exactly the case it is needed.
+    ///
+    /// **SVG HAS NO LIMIT WORTH MODELLING** — a key is an XML attribute
+    /// value — and the figure stated is 1024 rather than `Int.max` so that
+    /// `keysFit` stays a real question. A key a kilobyte long is a defect in
+    /// whatever generated it, not a container problem.
     public var maximumKeyLength: Int {
         switch self {
         case .png: 79
         case .pdf: 127
+        case .svg: 1024
         }
     }
 }

@@ -109,6 +109,22 @@ public enum LegendRenderer {
                       gap: CGFloat, rowHeight: CGFloat, swatch: CGFloat,
                       font: CTFont, titleFont: CTFont,
                       ink: CGFloat, dark: Bool,
+                      perColumn: Int = .max, columnWidth: CGFloat = 0) {
+        paint(legend, on: CoreGraphicsCanvas(ctx), x: x, y: y,
+              chipWidth: chipWidth, chipHeight: chipHeight, gap: gap,
+              rowHeight: rowHeight, swatch: swatch, font: font,
+              titleFont: titleFont, ink: ink, dark: dark,
+              perColumn: perColumn, columnWidth: columnWidth)
+    }
+
+    /// The same legend onto any `FigureCanvas`, which is what lets the SVG
+    /// container draw THIS legend rather than one of its own.
+    static func paint(_ legend: Legend, on canvas: FigureCanvas,
+                      x: CGFloat, y: CGFloat,
+                      chipWidth: CGFloat, chipHeight: CGFloat,
+                      gap: CGFloat, rowHeight: CGFloat, swatch: CGFloat,
+                      font: CTFont, titleFont: CTFont,
+                      ink: CGFloat, dark: Bool,
                       /// How many rows before the key starts a new column,
                       /// and how wide one column is. Defaulted so the
                       /// vector exporter's existing call still reads as one
@@ -119,12 +135,14 @@ public enum LegendRenderer {
             // well as over the ground. Semi-opaque rather than solid: §7 gives
             // the figure its background and a solid block would punch a hole
             // in it.
-            ctx.setFillColor(red: dark ? 0.08 : 1, green: dark ? 0.08 : 1,
-                             blue: dark ? 0.08 : 1, alpha: 0.82)
-            ctx.fill(CGRect(x: x, y: y, width: chipWidth, height: chipHeight))
+            let panel = dark ? 0.08 : 1.0
+            canvas.fill(CGRect(x: x, y: y, width: chipWidth,
+                               height: chipHeight),
+                        red: panel, green: panel, blue: panel, alpha: 0.82)
 
             var row = y + chipHeight - gap - rowHeight
-            drawText(legend.title, in: ctx, at: CGPoint(x: x + gap, y: row),
+            drawText(legend.title, on: canvas,
+                     at: CGPoint(x: x + gap, y: row),
                      font: titleFont, grey: ink)
             row -= rowHeight
 
@@ -137,12 +155,12 @@ public enum LegendRenderer {
                 let within = perColumn > 0 ? i % perColumn : i
                 let cx = x + gap + CGFloat(column) * step
                 row = top - rowHeight * CGFloat(within)
-                ctx.setFillColor(red: CGFloat(entry.colour.r),
-                                 green: CGFloat(entry.colour.g),
-                                 blue: CGFloat(entry.colour.b), alpha: 1)
-                ctx.fill(CGRect(x: cx, y: row + (rowHeight - swatch) / 2,
-                                width: swatch, height: swatch))
-                drawText(entry.label, in: ctx,
+                canvas.fill(CGRect(x: cx, y: row + (rowHeight - swatch) / 2,
+                                   width: swatch, height: swatch),
+                            red: Double(entry.colour.r),
+                            green: Double(entry.colour.g),
+                            blue: Double(entry.colour.b), alpha: 1)
+                drawText(entry.label, on: canvas,
                          at: CGPoint(x: cx + swatch + gap, y: row),
                          font: font, grey: ink)
             }
@@ -237,17 +255,15 @@ public enum LegendRenderer {
         return CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
     }
 
-    private static func drawText(_ s: String, in ctx: CGContext,
+    /// **THE `+ 3` IS THE LEGEND'S OWN BASELINE NUDGE**, and it stays
+    /// here rather than in either canvas: it is a layout decision, measured
+    /// against the row height this file computes, and a backend that
+    /// applied its own would put the SVG's labels three units off the
+    /// PDF's.
+    private static func drawText(_ s: String, on canvas: FigureCanvas,
                                  at point: CGPoint, font: CTFont,
                                  grey: CGFloat) {
-        let colour = CGColor(red: grey, green: grey, blue: grey, alpha: 1)
-        let line = CTLineCreateWithAttributedString(NSAttributedString(
-            string: s,
-            attributes: [
-                kCTFontAttributeName as NSAttributedString.Key: font,
-                kCTForegroundColorAttributeName as NSAttributedString.Key: colour,
-            ]))
-        ctx.textPosition = CGPoint(x: point.x, y: point.y + 3)
-        CTLineDraw(line, ctx)
+        canvas.text(s, at: CGPoint(x: point.x, y: point.y + 3),
+                    font: font, grey: Double(grey))
     }
 }
