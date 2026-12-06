@@ -76,7 +76,7 @@ let knownFlags: Set<String> = [
     "--check", "--cli", "--denoise", "--depict", "--dpi", "--dry-run",
     "--no-denoise", "--endpoint", "--export", "--grid", "--ground", "--help", "--lighting", "--simulate",
     "--material", "--model", "--offline", "--out", "--outliers", "--preset", "--print", "--report", "--resolution", "--sample", "--samples", "--sigma",
-    "--trace", "--version", ]
+    "--trace", "--version", "--json", ]
 
 /// Flags that take a VALUE, as opposed to the boolean ones.
 ///
@@ -148,6 +148,9 @@ let commandFlags: [String: Set<String>] = [
     // behaviour. A WRONG ENTRY REFUSES A FLAG THAT WORKS, which is worse
     // than the silence it replaces, so only the commands whose flag use is
     // self-contained are listed.
+    // `connectors` reads one flag and nothing else: the site generator asks
+    // for JSON, Marc asks for the table.
+    "connectors": ["--json"],
     "align": ["--all", "--backbone"],
     "mtz": ["--grid"],
     "rama": ["--outliers"],
@@ -262,7 +265,7 @@ func usage(_ why: UsageReason = .misuse) -> Never {
       mutate <in> <n> <chain> <to> [out]      mutate one residue
       align <mobile> <ref>     superpose without moving coordinates (GRAMMAR.md §9)
       resolve <cif> <sifts>    map chains to UniProt, offline (DATASOURCES.md §1.4)
-      connectors               list connectors with their egress class and licence
+      connectors [--json]      list connectors with their egress class and licence
       grammar                  every verb with a working example, as JSON
       compare <a> <b> <phrase> align two structures and run a §9.2 comparison
       dssp <file>              secondary structure from coordinates alone
@@ -1145,21 +1148,72 @@ do {
               + (placed.structure.atoms.x == before ? "bitwise identical" : "CHANGED"))
 
     case "connectors":
-        // Manual padding: String(format:) %s takes a C string, and handing it
-        // a Swift String segfaults rather than failing to compile.
-        func pad(_ s: String, _ n: Int) -> String {
-            s.count >= n ? s : s + String(repeating: " ", count: n - s.count)
-        }
-        print(pad("connector", 16) + pad("host", 27) + pad("endpoint", 11)
-              + pad("egress", 13) + pad("licence", 13) + "version")
-        for c in Connectors.all {
-            for e in c.endpoints {
-                print(pad(c.id, 16) + pad(c.host, 27) + pad(e.id, 11)
-                      + pad(e.egress.rawValue, 13) + pad(c.licence, 13) + c.version)
+        // **JSON WHEN A BUILD SCRIPT ASKS.**
+        //
+        // The `grammar` case below says why, and this is the second
+        // consumer of that reasoning: *"the consumer is a build script and
+        // a column-aligned table is a parser nobody wants to write twice"*.
+        //
+        // The site's "Every claim carries its source" row was eight
+        // hand-written `<div>`s in `make-site.py` while GAWP shipped twelve
+        // connectors — the same drift class as the hand-written support
+        // page beside a privacy policy that had already gone stale. The row
+        // is now built from this, so a connector cannot ship without
+        // appearing on the site and the site cannot name one that is not
+        // wired.
+        //
+        // The human table stays the default: `connectors` is a thing Marc
+        // types, and JSON is what a script asks for.
+        if rest.contains("--json") {
+            let payload = Connectors.all.map { c -> [String: Any] in
+                [
+                    "id": c.id,
+                    "name": c.name,
+                    "host": c.host,
+                    "summary": c.summary,
+                    "licence": c.licence,
+                    "version": c.version,
+                    // The row on the site shows every source that can make a
+                    // request. The local filesystem connector is declared
+                    // like the rest so the ledger sees it, and it asks
+                    // nothing of anybody — the consumer filters on this
+                    // rather than on the connector's id, because a filter
+                    // written as `id != "local"` is a rule about a name.
+                    // The CLASSES, not one per endpoint: PDBe validation
+                    // has three endpoints and all three send an accession,
+                    // and a consumer reading `["accession", "accession",
+                    // "accession"]` learns nothing a set does not say.
+                    "egress": Set(c.endpoints.map(\.egress.rawValue)).sorted(),
+                    "requests": c.endpoints.contains {
+                        $0.egress != .local
+                    },
+                ]
             }
+            let json = try JSONSerialization.data(
+                withJSONObject: payload,
+                options: [.prettyPrinted, .sortedKeys,
+                          .withoutEscapingSlashes])
+            print(String(decoding: json, as: UTF8.self))
+        } else {
+            // Manual padding: String(format:) %s takes a C string, and
+            // handing it a Swift String segfaults rather than failing to
+            // compile.
+            func pad(_ s: String, _ n: Int) -> String {
+                s.count >= n ? s : s + String(repeating: " ",
+                                              count: n - s.count)
+            }
+            print(pad("connector", 16) + pad("host", 27) + pad("endpoint", 11)
+                  + pad("egress", 13) + pad("licence", 13) + "version")
+            for c in Connectors.all {
+                for e in c.endpoints {
+                    print(pad(c.id, 16) + pad(c.host, 27) + pad(e.id, 11)
+                          + pad(e.egress.rawValue, 13) + pad(c.licence, 13)
+                          + c.version)
+                }
+            }
+            print("\nSequence and coordinate endpoints need explicit per-action consent")
+            print("naming the destination (DATASOURCES.md §1.2). Air-gap mode blocks all.")
         }
-        print("\nSequence and coordinate endpoints need explicit per-action consent")
-        print("naming the destination (DATASOURCES.md §1.2). Air-gap mode blocks all.")
 
     case "grammar":
         // **THE HELP PAGE, AS DATA.** `HelpContent` is what the app's own

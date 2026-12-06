@@ -21,6 +21,13 @@ So nothing load-bearing here is typed into the page:
     `resources/appstore`, and are published BOTH as tabs and as pages of
     their own at /privacy and /support, which is what Apple is given.
   * the bundled-structure count is counted, not written.
+  * the sources row comes from `gawp-cli connectors --json`, which prints
+    `Connectors.all` — the same manifests the resolver fetches through and
+    the egress ledger records. Until 2026-12-05 that row was eight
+    hand-written `<div>`s while GAWP shipped twelve connectors, so the site
+    had been silently wrong about RCSB Model Server, PDBe validation, the
+    Chemical Component Dictionary and the local filesystem for as long as
+    each had existed. A hand-typed list cannot disagree with anything.
 
 What IS written here is the prose around them, and the figures, which are
 photographs of the running app taken by `scripts/shots.sh`.
@@ -87,6 +94,20 @@ def cli() -> pathlib.Path:
 
 def grammar() -> dict:
     out = subprocess.run([str(cli()), "grammar"], check=True,
+                         capture_output=True, text=True).stdout
+    return json.loads(out)
+
+
+def connectors() -> list[dict]:
+    """Every data source GAWP can reach, from the shipping manifests.
+
+    `requests` is the connector's own answer to "does this ask anything of
+    anybody" — the local-filesystem connector is declared like the rest so
+    the egress ledger sees it, and it contacts nothing. Filtering on that
+    field rather than on `id != "local"` keeps the rule about egress and
+    not about a name.
+    """
+    out = subprocess.run([str(cli()), "connectors", "--json"], check=True,
                          capture_output=True, text=True).stdout
     return json.loads(out)
 
@@ -764,7 +785,39 @@ def panel_cards(panels: list[dict]) -> str:
         f'<p>{esc(p["says"])}</p></div>' for p in panels)
 
 
-def tab_annotation(g: dict) -> str:
+def source_cards(sources: list[dict]) -> str:
+    """The sources row, from `Connectors.all`.
+
+    Two rules, both data rather than typing:
+
+      * **a source that contacts nothing is not a destination.** The local
+        filesystem is a connector so the ledger sees it; it has no host and
+        belongs in no list of places data goes. Same reasoning as
+        `PrivacyPolicyTests.allHostsDeclared`, which skips it for having no
+        host at all.
+      * **CC-BY wants the licence named, CC0 does not.** Attribution is a
+        condition of the former and not of the latter, so the chip carries
+        the licence exactly when the licence asks to be carried. Written as
+        a test of the string rather than a list of connector names, so a
+        twelfth source under CC-BY is attributed without an edit here.
+    """
+    cards = []
+    for c in sources:
+        if not c["requests"]:
+            continue
+        says = esc(c["summary"])
+        if c["licence"].startswith("CC-BY"):
+            says += " &middot; " + esc(c["licence"])
+        cards.append(f'<div class="src"><b>{esc(c["name"])}</b>'
+                     f"<span>{says}</span></div>")
+    if not cards:                         # cli ran, manifests came back empty
+        raise SystemExit("site      no connectors in `gawp-cli connectors "
+                         "--json` — the sources row would be published "
+                         "blank.")
+    return "\n".join("        " + c for c in cards)
+
+
+def tab_annotation(g: dict, sources: list[dict]) -> str:
     return f"""<div class="panel" id="annotation">
   <div class="wrap">
     <section>
@@ -847,14 +900,7 @@ def tab_annotation(g: dict) -> str:
         release behind each assignment, and maps residue numbering between them
         rather than assuming they agree.</p>
       <div class="srcrow">
-        <div class="src"><b>RCSB PDB</b><span>coordinates, sites</span></div>
-        <div class="src"><b>PDBe SIFTS</b><span>residue mapping</span></div>
-        <div class="src"><b>UniProt</b><span>sequence features</span></div>
-        <div class="src"><b>Pfam via InterPro</b><span>domains</span></div>
-        <div class="src"><b>KLIFS</b><span>kinase pocket &middot; CC-BY 4.0</span></div>
-        <div class="src"><b>GPCRdb</b><span>receptor segments &middot; CC-BY 4.0</span></div>
-        <div class="src"><b>AlphaFold DB</b><span>predicted models</span></div>
-        <div class="src"><b>EMDB</b><span>density maps</span></div>
+{source_cards(sources)}
       </div>
       <div class="callout" style="margin-top:22px">
         <p><b>Only the accession ever leaves your Mac.</b> Looking something up
@@ -1046,7 +1092,7 @@ DESCRIPTION = ("GAWP is a macOS molecular viewer driven by plain English "
                "annotation. The script is the figure.")
 
 
-def index(g: dict, bundled: int) -> str:
+def index(g: dict, bundled: int, sources: list[dict]) -> str:
     return f"""<!doctype html>
 <html lang="en-GB">
 <head>
@@ -1081,7 +1127,7 @@ document.documentElement.setAttribute('data-theme','light');}}}}catch(e){{}}
 <main>
 {tab_start(bundled)}
 {tab_grammar(g)}
-{tab_annotation(g)}
+{tab_annotation(g, sources)}
 {tab_ondevice(g, bundled)}
 {tab_doc("privacy", "Privacy policy", "GAWP collects nothing about you",
          "resources/appstore/privacy-policy.md")}
@@ -1152,6 +1198,7 @@ def main() -> int:
     check = "--check" in sys.argv
     g = grammar()
     bundled = bundled_count()
+    sources = connectors()
 
     # A page that references an image nobody built is a page with holes in
     # it, and nothing else here would notice.
@@ -1165,7 +1212,7 @@ def main() -> int:
         return 1
 
     wanted = {
-        "index.html": index(g, bundled),
+        "index.html": index(g, bundled, sources),
         "gawp.css": CSS + target_rules(),
         "gawp.js": JS,
         # The two documents Apple is given links to, each at a URL that
@@ -1198,8 +1245,9 @@ def main() -> int:
         print(f"site      wrote {name} ({len(want):,} bytes)")
 
     if not check:
+        asked = sum(1 for c in sources if c["requests"])
         print(f"site      {len(g['verbs'])} verbs, {bundled} bundled "
-              f"structures, {len(g['panels'])} panels")
+              f"structures, {len(g['panels'])} panels, {asked} sources")
     return 1 if stale else 0
 
 

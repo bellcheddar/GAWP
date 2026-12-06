@@ -460,10 +460,13 @@ echo "versions  override reaches the plist, $refused malformed values refused"
 # ── the marketing site is generated too ────────────────────────────────────
 #
 # gawp.mdeller.com's grammar page is printed from `HelpContent` by
-# `gawp-cli grammar`, and its Privacy and Support tabs are the same two
-# markdown documents as the pages above. A verb added to the grammar
-# changes that page, and the change has to be committed with the verb or
-# the site quietly describes the previous release.
+# `gawp-cli grammar`, its sources row from `Connectors.all` by `gawp-cli
+# connectors --json`, and its Privacy and Support tabs are the same two
+# markdown documents as the pages above. A verb added to the grammar or a
+# connector added to the manifests changes that page, and the change has
+# to be committed with it or the site quietly describes the previous
+# release — which the sources row did for three connectors until
+# 2026-12-05, while it was eight hand-written `<div>`s.
 echo "── marketing site ──"
 if ! python3 ./scripts/make-site.py --check >/dev/null 2>&1; then
   echo "site      resources/site/web is not current. It is GENERATED from" >&2
@@ -472,7 +475,7 @@ if ! python3 ./scripts/make-site.py --check >/dev/null 2>&1; then
   python3 ./scripts/make-site.py --check >&2 || true
   exit 1
 fi
-echo "site      gawp.mdeller.com is generated from the grammar and current"
+echo "site      gawp.mdeller.com is generated from the grammar and the connectors, and current"
 
 echo "── appstore ──"
 # `set -o pipefail` IS ON, SO AN ASSIGNMENT FROM A PIPELINE CAN END THE RUN

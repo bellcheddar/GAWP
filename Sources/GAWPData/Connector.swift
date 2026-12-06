@@ -51,16 +51,34 @@ public struct ConnectorManifest: Sendable, Codable, Equatable {
     public let licence: String
     /// The source's current release, which becomes part of every cache key.
     public let version: String
+    /// **WHAT THIS SOURCE GIVES GAWP, IN ONE LINE, FOR THE READER WHO IS
+    /// NOT A STRUCTURAL BIOLOGIST.**
+    ///
+    /// It lives here because the marketing site's "Every claim carries its
+    /// source" row is BUILT from `Connectors.all` rather than typed. Before
+    /// 2026-12-05 that row was eight hand-written `<div>`s in
+    /// `scripts/make-site.py` while GAWP shipped twelve connectors, so the
+    /// site had been silently wrong about RCSB Model Server, PDBe
+    /// validation, the Chemical Component Dictionary and the local
+    /// filesystem for as long as they had existed. Nothing could have
+    /// noticed: a hand-typed list cannot disagree with anything.
+    ///
+    /// **REQUIRED, with no default.** A connector that ships without its
+    /// one line is a connector missing from the site, and the point of
+    /// putting it here is that the compiler asks for it rather than a test
+    /// discovering it later.
+    public let summary: String
     /// True when a local tool can answer the same question. §1.2 says prefer
     /// local compute, so the resolver can refuse to go out when this is set.
     public let hasLocalEquivalent: Bool
 
     public init(id: String, name: String, host: String, scheme: String = "https",
                 endpoints: [Endpoint], minRequestInterval: Double = 0.2,
-                licence: String, version: String, hasLocalEquivalent: Bool = false) {
+                licence: String, version: String, summary: String,
+                hasLocalEquivalent: Bool = false) {
         self.id = id; self.name = name; self.host = host; self.scheme = scheme
         self.endpoints = endpoints; self.minRequestInterval = minRequestInterval
-        self.licence = licence; self.version = version
+        self.licence = licence; self.version = version; self.summary = summary
         self.hasLocalEquivalent = hasLocalEquivalent
     }
 
@@ -304,7 +322,8 @@ public enum Connectors {
             Endpoint(id: "mmcif", path: "/download/{accession}.cif",
                      kind: "mmcif", egress: .accession),
         ],
-        licence: "CC0 1.0", version: "2026-11")
+        licence: "CC0 1.0", version: "2026-11",
+        summary: "coordinates and entry records")
 
     public static let rcsbModels = ConnectorManifest(
         id: "rcsb-models", name: "RCSB Model Server", host: "models.rcsb.org",
@@ -312,7 +331,8 @@ public enum Connectors {
             Endpoint(id: "bcif", path: "/{accession}.bcif",
                      kind: "bcif", egress: .accession),
         ],
-        licence: "CC0 1.0", version: "2026-11")
+        licence: "CC0 1.0", version: "2026-11",
+        summary: "binary mmCIF, for the large entries")
 
     /// SIFTS — the keystone of the resolver (`DATASOURCES.md` §1.4).
     /// **PDBe's VALIDATION REPORT**, for the experimental half of Marc's
@@ -356,7 +376,8 @@ public enum Connectors {
                      kind: "xml", egress: .accession,
                      lowercaseAccession: true),
         ],
-        licence: "CC0 1.0", version: "2026-11")
+        licence: "CC0 1.0", version: "2026-11",
+        summary: "per-residue fit to the density")
 
     public static let sifts = ConnectorManifest(
         id: "sifts", name: "PDBe SIFTS", host: "www.ebi.ac.uk",
@@ -364,7 +385,8 @@ public enum Connectors {
             Endpoint(id: "mappings", path: "/pdbe/api/mappings/uniprot/{accession}",
                      kind: "sifts", egress: .accession),
         ],
-        licence: "CC-BY 4.0", version: "2026-11")
+        licence: "CC-BY 4.0", version: "2026-11",
+        summary: "residue numbering between frames")
 
     /// **PFAM, through InterPro.** Keyed by the UniProt accession SIFTS
     /// already gives, so nothing of the user's leaves: `{accession}` is the
@@ -376,7 +398,8 @@ public enum Connectors {
                      path: "/interpro/api/entry/pfam/protein/uniprot/{accession}/",
                      kind: "pfam", egress: .accession),
         ],
-        licence: "CC0 1.0", version: "2026-11")
+        licence: "CC0 1.0", version: "2026-11",
+        summary: "domain ranges")
 
     /// **KLIFS — the kinase pocket, keyed by PDB ID and answering in AUTHOR
     /// numbering.**
@@ -400,7 +423,8 @@ public enum Connectors {
             Endpoint(id: "pocket", path: "/api/interactions_match_residues",
                      kind: "klifs", egress: .accession),
         ],
-        licence: "CC-BY 4.0", version: "2026-11")
+        licence: "CC-BY 4.0", version: "2026-11",
+        summary: "the 85-position kinase pocket")
 
     /// **GPCRdb — generic (Ballesteros–Weinstein) numbering and the
     /// transmembrane segments.**
@@ -417,7 +441,8 @@ public enum Connectors {
             Endpoint(id: "residues", path: "/services/residues/{accession}/",
                      kind: "gpcrdb", egress: .accession),
         ],
-        licence: "CC-BY 4.0", version: "2026-11")
+        licence: "CC-BY 4.0", version: "2026-11",
+        summary: "receptor segments and generic numbering")
 
     public static let uniprot = ConnectorManifest(
         id: "uniprot", name: "UniProt", host: "rest.uniprot.org",
@@ -429,6 +454,7 @@ public enum Connectors {
             Endpoint(id: "blast", path: "/blast", kind: "blast", egress: .sequence),
         ],
         licence: "CC-BY 4.0", version: "2026_05",
+        summary: "sequence features and function",
         hasLocalEquivalent: true)      // bundle MMseqs2 instead
 
     /// **MEASURED 2026-11-22: AlphaFold DB serves `model_v6`.**
@@ -463,7 +489,8 @@ public enum Connectors {
                      path: "/files/AF-{accession}-F1-predicted_aligned_error_v6.json",
                      kind: "json", egress: .accession),
         ],
-        licence: "CC-BY 4.0", version: "v6")
+        licence: "CC-BY 4.0", version: "v6",
+        summary: "predicted models and their PAE")
 
     /// The Chemical Component Dictionary — what a three-letter code means.
     ///
@@ -477,7 +504,8 @@ public enum Connectors {
             Endpoint(id: "component", path: "/ligands/view/{accession}.cif",
                      kind: "ccd", egress: .accession),
         ],
-        licence: "CC0 1.0", version: "2026-11")
+        licence: "CC0 1.0", version: "2026-11",
+        summary: "what a three-letter ligand code means")
 
     /// EMDB — cryo-EM maps.
     public static let emdb = ConnectorManifest(
@@ -490,7 +518,8 @@ public enum Connectors {
                      path: "/pub/databases/emdb/structures/{accession}/header/{accession}.xml",
                      kind: "emdb-header", egress: .accession),
         ],
-        licence: "CC0 1.0", version: "2026-11")
+        licence: "CC0 1.0", version: "2026-11",
+        summary: "cryo-EM density maps")
 
     /// The local filesystem, declared as a connector rather than special-cased.
     ///
@@ -509,6 +538,7 @@ public enum Connectors {
                      egress: .local),
         ],
         licence: "n/a", version: "1",
+        summary: "your own files, with no request at all",
         hasLocalEquivalent: true)
 
     public static let all: [ConnectorManifest] =
