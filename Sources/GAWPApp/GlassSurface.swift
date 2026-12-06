@@ -16,6 +16,7 @@
 // those images. Turning six surfaces into placeholders would have made the
 // store screenshots worse, not better — so the fallback lives here, once,
 // rather than being remembered at six call sites.
+import AppKit
 import SwiftUI
 import GAWPStyle
 
@@ -96,6 +97,37 @@ extension View {
     /// the fill is 0.70 rather than 0.55: a well sits on the panel's own
     /// 0.60 scrim, so the text inside it has about 0.88 under it, which is
     /// what makes a typed sentence readable over a moving structure.
+    /// **BOTH ENTRY WELLS ARE ONE LINE OF BODY TYPE TALL, BY CONSTRUCTION.**
+    ///
+    /// They used to be as tall as their `TextField` happened to report, and
+    /// that is not a stable number. Over eighteen runs of the interaction
+    /// harness on 2026-12-06 the command well measured **25, 28 and 30**
+    /// points while the find well measured 28 every single time, so
+    /// `the two entry boxes are two boxes` failed four times against an
+    /// application nobody had changed — three times on that check and once
+    /// on the hover check beside it.
+    ///
+    /// The check was right. Two wells of different heights really are two
+    /// different boxes, and a 13 pt line reporting a 13, 16 or 18 pt height
+    /// depending on when it is asked is a real instability — brief enough
+    /// that a user sees a flicker on launch and a gate sees luck.
+    ///
+    /// **The tempting fix was the budget**: the check waits 1.5 s for the two
+    /// to agree. `GAWPApp.swift` records what that costs. `pointing at a
+    /// residue names it` once failed with its own timeout message because of
+    /// a genuine main-thread stall, and raising the timeout then "would have
+    /// hidden a real stall behind a guard that cannot fail".
+    ///
+    /// So the height stops being a measurement and becomes a constant, taken
+    /// from the font rather than written down, so that it follows the type
+    /// scale instead of drifting the first time somebody changes
+    /// `TypeScale.body`. At 13 pt it is the 16 pt the passing runs reported,
+    /// so nothing moves on screen; what goes away is the other two answers.
+    func entryLine() -> some View {
+        let f = NSFont.systemFont(ofSize: CGFloat(TypeScale.size(.body)))
+        return frame(height: ceil(f.ascender - f.descender + f.leading))
+    }
+
     func entryWell(_ theme: Theme) -> some View {
         self
             .padding(.horizontal, Chrome.inner)

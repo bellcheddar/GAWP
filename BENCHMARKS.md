@@ -18693,3 +18693,76 @@ in 1FBV.
 - 3 positive brace cases, 1 of them with no other domain present
 - 1 negative control, still the only zinc-bearing structure that is not
   a brace
+
+## The gate needed luck, and the wobble was real
+
+Eighteen runs of the interaction stage on 2026-12-06 against an application
+whose behaviour nobody had changed:
+
+| run | where | result | which check failed |
+|---|---|---|---|
+| ci16 | full gate | FAIL | pointing at a residue names it |
+| alone (1) | straight after ci16 | FAIL | the two entry boxes are two boxes |
+| alone (2–3) | idle | 18/18 | — |
+| ci17 | full gate | 18/18 | — |
+| ci18 | full gate | FAIL | the two entry boxes are two boxes |
+| ci19, ci20 | full gate | 18/18 | — |
+| alone (1–12) | idle | 11 × 18/18, 1 FAIL | the two entry boxes are two boxes |
+
+**ci17 and ci18 ran the same application**: the tree differed by one
+fixture, one test and three documents, none of which the app reads.
+
+### Two wrong readings before the measurement
+
+First I read it as machine load, from six runs. Then I corrected that to an
+unexplained ~50% race, because ci17 and ci18 reached the stage the same way
+and disagreed. Both readings were built on six observations and a theory.
+
+Then I ran it twelve more times and the failure printed **28 and 30** —
+where every earlier failure had printed 28 and 25. That killed the story I
+had just written down, which claimed the pair was always 28 and 25 and
+therefore a discrete second state rather than a settling curve.
+
+### What it actually was
+
+Across eighteen runs the **find** well measured 28 points every single
+time, and the **command** well measured **25, 28 or 30**. `entryWell` adds
+12 points of padding to whatever its content reports, so a 13 pt line was
+reporting a 13, 16 or 18 pt height depending on when it was asked.
+
+The check was right all along: two wells of different heights are two
+different boxes. Brief enough that a user sees a flicker on launch and a
+gate sees luck.
+
+### The fix, and the fix it was not
+
+Not the budget. The check waits 1.5 s for the two to agree, and raising
+that was the tempting move — the same move `GAWPApp.swift` records being
+tempted by when `pointing at a residue names it` failed with its own
+timeout message because of a genuine main-thread stall. Raising it then
+"would have hidden a real stall behind a guard that cannot fail", and the
+trap is wider once a check is known to be noisy.
+
+Instead the height stops being a measurement. `entryLine()` fixes both
+wells at one line of body type, taken from `NSFont` rather than written
+down so it follows `TypeScale.body` instead of drifting from it. At 13 pt
+that is the 16 pt the passing runs reported, so nothing moves on screen;
+what goes away is the other two answers.
+
+### Numbers
+
+- before: **4 failures in 18 runs**, on 2 different checks
+- after: **0 failures in 20 runs**, both wells reporting 28
+- 3 text surfaces now share one height modifier: the find field and the
+  command field's two branches
+- 3 theories ruled out before measuring: the background release build
+  (collected at `ci.sh` line 311, the stage is line 1160), the late
+  parallel jobs (line 2548), `snapshotUtterance` switching the command
+  well between a `Text` and a `TextField` (nil outside the store-shot
+  path), and two `CommandBar`s writing one static (one call site)
+
+**One failure is not explained by this.** ci16's was the hover check, not
+the entry boxes. It passed 20/20 after the fix and 11/12 before it, so
+there is no second defect to point at yet — only a check that has failed
+once in 38 runs and a note in `GAWPApp.swift` saying what it meant the
+last time it did.

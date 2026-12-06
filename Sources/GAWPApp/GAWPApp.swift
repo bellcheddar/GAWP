@@ -5177,6 +5177,7 @@ struct ShellView: View {
                 // reasoning is written out once, over the `ask` field in
                 // `CommandBar`; this is the other half of the same pair.
                 .font(.system(size: CGFloat(TypeScale.size(.body))))
+                .entryLine()
                 .focused($searchFocused)
                 .onSubmit {
                     if let line = searchResult?.statement { submit(line) }
@@ -8816,6 +8817,7 @@ struct CommandBar: View {
                     .font(.system(size: CGFloat(TypeScale.size(.body))))
                     .foregroundStyle(swiftUIColour(
                         line.isEmpty ? theme.secondaryText : theme.text))
+                    .entryLine()
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 TextField(CommandLayer.placeholder(for: workspace),
@@ -8845,6 +8847,7 @@ struct CommandBar: View {
                     .font(.system(size: CGFloat(TypeScale.size(.body))))
                     .foregroundStyle(swiftUIColour(theme.text))
                     .focused($focused)
+                    .entryLine()
                     .onSubmit(onCompile)
             }
         }
