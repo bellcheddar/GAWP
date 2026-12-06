@@ -18900,3 +18900,25 @@ reachable and the check is shown to discriminate rather than assumed to.
 
 SVG was chosen because SVG is text: the two raster cases beside it can only
 ask about colour, and a vector file can be asked whether the words are in it.
+
+## The merge had five copies, and the fix claimed three
+
+`assignedMotifs` consolidated the motifs-and-sites merge, and its own
+comment said "One property now, named once". That sentence was false when
+it was written. Two more call sites were still spelling the merge inline:
+`computedAnswer` in GAWPApp and the family-order loop in `StructureFacts`.
+
+Both were CORRECT, which is the whole reason nothing complained — no test
+failed, no figure was wrong, and the gate was green over them. They are the
+next divergence rather than a present defect: the pattern this repository
+keeps producing is a rule implemented in several places, right in the old
+copies and wrong in the newest.
+
+The lesson is about the method, not the merge. A count of the copies found
+is not a count of the copies there are, and the first sweep stopped at the
+three `MMCIFReader` happened to record. Grepping for the shape afterwards
+found the other two in one command.
+
+All five call sites now read `structure.assignedMotifs`, and the comment
+records what it got wrong rather than quietly reading as though it had been
+right.

@@ -259,7 +259,18 @@ extension Structure {
     /// `motifSource`. The fourth was `motifNamed` below, written against
     /// `motifs` alone, which found nothing for either computed family and
     /// shipped a legend with no key for the colour it was meant to
-    /// explain. One property now, named once.
+    /// explain.
+    ///
+    /// **"ONE PROPERTY NOW, NAMED ONCE" IS WHAT THIS COMMENT SAID WHILE
+    /// TWO MORE COPIES WERE STILL THERE.** The merge was written out in
+    /// FIVE places, not three; the first consolidation converted the
+    /// three it had found and declared the job done. `computedAnswer` in
+    /// GAWPApp and the family-order loop in `StructureFacts` were still
+    /// spelling it inline an hour later, both of them correct, which is
+    /// exactly why nothing complained.
+    ///
+    /// A count of the copies you found is not a count of the copies there
+    /// are. Grep for the shape, not for the ones you remember editing.
     public var assignedMotifs: [Int: String] {
         (motifs ?? [:]).merging(sites ?? [:]) { a, _ in a }
     }

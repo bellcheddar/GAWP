@@ -6826,7 +6826,7 @@ struct ShellView: View {
         -> MotifPrecedence.Answer? {
         guard let source = s.motifSource,
               ComputedFamilies.isComputed(source) else { return nil }
-        let whole = (s.motifs ?? [:]).merging(s.sites ?? [:]) { a, _ in a }
+        let whole = s.assignedMotifs
         guard !whole.isEmpty else { return nil }
         return MotifPrecedence.Answer(source: source, assignment: whole)
     }

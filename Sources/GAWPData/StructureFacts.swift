@@ -803,8 +803,7 @@ public struct StructureFacts: Sendable, Equatable {
         // the §2 work.
         if let family = structure.motifSource,
            ComputedFamilies.isComputed(family) {
-            let assigned = (structure.motifs ?? [:])
-                .merging(structure.sites ?? [:]) { a, _ in a }
+            let assigned = structure.assignedMotifs
             var order: [String] = []
             for r in 0..<structure.residues.count {
                 guard let m = assigned[r] else { continue }
