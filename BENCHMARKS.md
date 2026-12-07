@@ -19392,3 +19392,113 @@ declines to do for a sleeping display. The skip names what went unchecked.
 Also removed: the loop computed a `before=` hash of `fixtures/` and never
 read it. The check is `git diff --quiet`, and the unused hash made the
 stage look as though it compared something it did not.
+
+## Task 3.4's acceptance, replaced on Marc's ruling — and what the new one found
+
+Marc answered the 2026-12-07 decision sheet: **amend the specs** for
+generator ③, and **defer** the eight store screenshots to the next release.
+`BUILD.md` §8 logs both.
+
+The amendment is not only prose. Task 3.4's acceptance was "≥90% of
+**scraped** scripts convert cleanly", which nothing could measure offline
+and nothing ever measured: `PymolCorpus` synthesises its scripts from its
+own pools and converts those, so the 100.0% it reported was the generator
+marking its own work. The replacement is **every idiom the reader *claims*
+to convert, exercised**:
+
+| what the reader claims | cases | where |
+| --- | --- | --- |
+| commands that emit (`fetch` … `util.cbc`) | 18 | `PymolIdiomCoverageTests` |
+| a bare axis command, a bare `ray` | 3 | same |
+| representation names (`putty` → `worm`) | 15 | same |
+| selection idioms (`byres`, `within`, `and not hydro`) | 30 | same |
+| colour names, **all of them**, not a sample of four | 79 | same |
+| commands with no GAWP equivalent, reported not dropped | 7 | same |
+| the sidechain restriction reaching `hide`, `colour`, `measure` | 1 | same |
+| every `case` in the switch having a case above | 2 guards | same |
+
+76 behavioural cases and two source-scan guards, in 0.22 s. Three of them
+are also audit lines, so `phase123-audit.sh` reports 76 rather than 73 and
+names 3.4 for the first time.
+
+**The two guards were fired before being trusted.** A `case "wibble"` added
+to `PymolReader.convert` and a `case "flurble"` added to
+`PymolSelection.translate` each produce exactly one failure naming the
+word; both sources were restored. The scan strips `//` comments first —
+`ReachabilityTests`' first version was satisfied by the comment explaining
+why a symbol must be called — and that cost one debugging round here too,
+because `// MARK: helpers` was the scan's end boundary and the stripper ate
+it. The boundary is `private func key(` now.
+
+### Two defects, both claims reachable from nowhere
+
+**`resn hoh` could not be reached.** `PymolSelection` listed
+`case "solvent", "resn hoh"` together, but the generic `^resn\s+(\S+)$`
+rule matched first and returned the capture, so `show spheres, resn HOH`
+converted to `show hoh as spheres` — a residue name GAWP will look for and
+not find, where `water` is a noun it has. PyMOL's own water names (HOH,
+WAT, H2O, DOD) are matched before the generic rule now, and the
+unreachable alternative is gone from the switch.
+
+**A backbone exclusion was dropped silently.** `and not name C+N+O` set
+`sidechainsOnly`, and exactly one of five call sites acted on it, with
+`noun.replacingOccurrences(of: "residues ", with: "sidechains ")` — which
+does nothing whenever the noun is not a residue phrase. So:
+
+    show sticks, polymer and not name C+N+O   →   show the protein as sticks
+
+The exclusion vanished, no warning, a figure that draws more than the
+script asked for: the wrong-selection failure `LLM.md` ④ calls the worst
+output available to the system. `hide`, `colour` and both `distance`
+operands never looked at the flag at all. The restriction travels on
+`Translated.resolvedNoun` now, so a caller cannot forget it, and the
+`byres (… within …)` branch — which resolves the entity itself — is left
+alone rather than resolved twice into `sidechains in sidechains within …`.
+
+Both were invisible to §12.1, the acceptance case: its noun begins
+`residues `, so the one call site's string replacement worked there.
+
+**Found while writing the measurement, not by it.** The suite's first run
+reported two green and two red guards; the two defects came out of reading
+what the behavioural rows actually printed. `elem N` came out of the same
+reading: `PymolSelection`'s own header comment has claimed
+`resn ATP / resi 45-67 / chain A / elem N` since task 1.12 and nothing
+implemented the last one, so every `elem N` threw. It translates to
+`atoms of element N`, the spelling the grammar canonicalises `nitrogens`
+to, and it is ordered after the switch so `elem h` still answers
+`hydrogens`.
+
+### The number now carries its provenance
+
+    scripts 40  clean 40  100.0%  pairs 40
+    provenance  SYNTHESISED PyMOL idiom — 10 accessions, 12 ligands,
+                4 chains, 10 representations, seed 20261118; not mined
+                usage, so the rate is the translator against idioms it
+                was built for
+
+`Report.provenance` is part of the report, not a comment in a file nobody
+reading the number will open — which is how the rate reached this document
+and `BUILD.md`'s Phase 3 status described as conversion of scripts found in
+the wild. Unchanged: 52,324 examples, the 250k split, and the seven
+`LLM.md` §6 gates. The real-world-distribution claim is **given up**, which
+is what amending the specs means.
+
+## The eight store screenshots: deferred, and now the repository says so
+
+Marc's other answer. The sheet's own wording for the cost was "the
+repository keeps eight pictures that do not match the app, with nothing
+flagging it but this sheet" — so the flag is now in the repository:
+`resources/appstore/screenshots/STALE.md` carries the date, the decision,
+the measured table (six differ, two are not checkable offline), why not to
+re-shoot only the six, and the three commands a refresh needs.
+
+`scripts/screenshots.sh` prints that note's first line before it uploads
+anything, because it is the one command that puts these pictures in front
+of buyers:
+
+    shots     NOTE: These eight pictures are older than the app — deferred, 2026-12-07
+    shots           see resources/appstore/screenshots/STALE.md
+
+The note says to delete itself in the same commit as the refreshed
+pictures. Nothing else about the release path changed: the screenshots are
+listing assets and no TestFlight build carries them.

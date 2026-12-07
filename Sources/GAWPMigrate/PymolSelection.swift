@@ -19,6 +19,40 @@ enum PymolSelection {
         var carbonsOnly = false
         /// Named selections this expression referenced.
         var references: [String] = []
+
+        /// The noun WITH the sidechain restriction already applied.
+        ///
+        /// **WHY THIS IS A PROPERTY AND NOT EACH CALLER'S JOB.** `sidechainsOnly`
+        /// is a fact about the selection, and the one caller that acted on it did
+        /// so with `noun.replacingOccurrences(of: "residues ", with: "sidechains ")`
+        /// — which silently did NOTHING whenever the noun was not a residue
+        /// phrase. `show sticks, polymer and not name C+N+O` therefore converted
+        /// to `show the protein as sticks`: the backbone exclusion dropped, no
+        /// warning, a figure that draws more than the script asked for. Three
+        /// other callers (`hide`, `colour`, and both `distance` operands) never
+        /// looked at the flag at all. The restriction travels with the noun now,
+        /// so a caller cannot forget it. Found by exercising every idiom the
+        /// reader claims to convert, which is BUILD.md task 3.4's acceptance.
+        var resolvedNoun: String {
+            guard sidechainsOnly else { return noun }
+            // ALREADY RESOLVED. The `byres (… within … of …)` branch chooses the
+            // entity itself, so its noun is a sidechain phrase already and the
+            // flag is still set; applying the rule twice would read
+            // `sidechains in sidechains within 4.5 Å of ATP`. That is exactly
+            // how the old caller-side `replacingOccurrences` survived here —
+            // by finding nothing to replace.
+            if noun == "sidechains" || noun.hasPrefix("sidechains ") { return noun }
+            if noun.hasPrefix("residues ") {
+                return "sidechains " + noun.dropFirst("residues ".count)
+            }
+            // `the protein`, `atoms` and `residues` ARE the whole scope, so the
+            // sidechains of them are just `sidechains`; anything narrower keeps
+            // its scope (`sidechains in chain A`, GRAMMAR.md §5).
+            if noun == "residues" || noun == "atoms" || noun == "the protein" {
+                return "sidechains"
+            }
+            return "sidechains in \(noun)"
+        }
     }
 
     static func translate(_ expr: String,
@@ -65,7 +99,7 @@ enum PymolSelection {
             let inner = try translate(m[3], names: names)
             let entity = (byres || out.sidechainsOnly) ? (out.sidechainsOnly ? "sidechains" : "residues")
                                                        : "atoms"
-            out.noun = "\(entity) within \(trimZero(dist)) Å of \(inner.noun)"
+            out.noun = "\(entity) within \(trimZero(dist)) Å of \(inner.resolvedNoun)"
             out.references = inner.references
             return out
         }
@@ -74,12 +108,23 @@ enum PymolSelection {
         if let m = s.firstMatch(#"^(.+?)\s+within\s+([0-9.]+)\s+of\s+(.+)$"#) {
             let lhs = try translate(m[1], names: names)
             let inner = try translate(m[3], names: names)
-            out.noun = "\(lhs.noun) within \(trimZero(m[2])) Å of \(inner.noun)"
+            out.noun = "\(lhs.resolvedNoun) within \(trimZero(m[2])) Å of \(inner.resolvedNoun)"
             out.references = lhs.references + inner.references
             return out
         }
 
         // resn ATP  /  resi 45-67  /  chain A  /  elem N
+        //
+        // **WATER FIRST, OR THE CLAIM BELOW IS UNREACHABLE.** The switch at the
+        // foot of this function lists `"solvent", "resn hoh"` together, but
+        // `resn hoh` never reached it: the generic `resn` rule matched first and
+        // returned the ligand code `hoh`, so `show spheres, resn HOH` converted
+        // to `show hoh as spheres` — a residue name GAWP will look for and not
+        // find, where `water` is a noun it has. PyMOL's own water residue names
+        // are HOH, WAT, H2O and DOD; `firstMatch` is case-insensitive.
+        if s.firstMatch(#"^resn\s+(hoh|wat|h2o|dod)$"#) != nil {
+            out.noun = "water"; return out
+        }
         if let m = s.firstMatch(#"^resn\s+(\S+)$"#) { out.noun = m[1]; return out }
         if let m = s.firstMatch(#"^resi\s+([0-9]+)-([0-9]+)$"#) {
             out.noun = "residues from \(m[1]) to \(m[2])"; return out
@@ -107,13 +152,25 @@ enum PymolSelection {
         switch s.lowercased() {
         case "polymer", "polymer.protein": out.noun = "the protein"; return out
         case "organic":                    out.noun = "the ligand"; return out
-        case "solvent", "resn hoh":        out.noun = "water"; return out
+        // `resn hoh` was listed here and could not be reached; it is handled
+        // with the other `resn` forms above, where the matching happens.
+        case "solvent":                    out.noun = "water"; return out
         case "hydro", "elem h":            out.noun = "hydrogens"; return out
         case "metals":                     out.noun = "metals"; return out
         case "sidechain":                  out.noun = "sidechains"; return out
         case "backbone":                   out.noun = "backbone"; return out
         case "all", "everything":          out.noun = "atoms"; return out
         default: break
+        }
+
+        // `elem N`, `elem O`, `elem S` — claimed by this function's own header
+        // comment since task 1.12 and implemented by nothing, so every one of
+        // them threw. It comes AFTER the switch so `elem h` keeps answering
+        // `hydrogens` rather than `atoms of element H`. The grammar
+        // canonicalises `nitrogens` to `atoms of element N`, so the canonical
+        // spelling is what is emitted.
+        if let m = s.firstMatch(#"^elem\s+([A-Za-z]{1,2})$"#) {
+            out.noun = "atoms of element \(m[1].uppercased())"; return out
         }
 
         throw MigrateError.untranslatableSelection(expr)

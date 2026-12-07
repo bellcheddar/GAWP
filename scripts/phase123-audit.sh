@@ -388,6 +388,24 @@ check 3.1 "constrained sampling is 100% grammatical" "= 100.00%" \
 check 3.2 "generator ① reports diversity" "templates" \
   $G generate 200 "$T/gen.jsonl"
 
+# 3.4 — AMENDED 2026-12-07 (BUILD.md §8). The acceptance was "≥90% of SCRAPED
+# scripts convert cleanly" and nothing scrapes: the generator synthesises the
+# scripts it then converts. The criterion is now that every idiom the reader
+# CLAIMS to convert is exercised — `PymolIdiomCoverageTests` is that, 76 cases
+# plus two guards that read the switch — and that the number cannot be read as
+# observed usage, which is this line.
+check 3.4 "generator ③ states its provenance beside its rate" \
+  "SYNTHESISED PyMOL idiom" $G pymol-corpus 50
+
+# And the two defects that criterion found, so the audit fails if either comes
+# back. Both were CLAIMS reachable from nowhere.
+printf 'show spheres, resn HOH\n' > "$T/water.pml"
+check 3.4 "resn HOH is water, not a residue called hoh" \
+  "show water as spheres" $G convert "$T/water.pml"
+printf 'show sticks, polymer and not name C+N+O\n' > "$T/sidechains.pml"
+check 3.4 "a backbone exclusion is not silently dropped" \
+  "show sidechains as sticks" $G convert "$T/sidechains.pml"
+
 # 3.5 — ambiguous and multi-turn pairs.
 # The generator's own checks are the interesting assertion here: the ask and
 # refuse channels must stay DISTINCT from the answer channel, or a model

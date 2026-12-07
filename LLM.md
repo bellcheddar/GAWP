@@ -149,14 +149,35 @@ Instantiate templates against real mmCIF entries so chain IDs, residue numbers a
 ligand codes are real. Without this the model learns to emit plausible-but-fictional
 residue identifiers — **the worst failure mode available to it**.
 
-### ③ Mined `.pml` scripts — ~50k
+### ③ Synthesised PyMOL idiom — ~50k
 
-GitHub holds tens of thousands of PyMOL scripts. Run them through **the
-deterministic `.pml` parser built for migration anyway** (`GRAMMAR.md` §10) to get
-canonical GAWP, then have a frontier model write the natural-language intent.
+**AMENDED 2026-12-07, and the amendment is the honest version.** This section
+used to read: "GitHub holds tens of thousands of PyMOL scripts … gives the
+real-world distribution of what people actually do." Nothing scrapes GitHub.
+`PymolCorpus` **synthesises** PyMOL-idiom scripts from its own pools — ten
+accessions, twelve ligands, four chains, ten representations, twenty colour
+names, under a fixed seed — and runs those through **the deterministic `.pml`
+parser built for migration anyway** (`GRAMMAR.md` §10) to get canonical GAWP,
+with a frontier model writing the natural-language intent. R7 keeps the corpus
+offline, so mining was never available to it.
 
-Gives the real-world distribution of what people actually do, and **the migration
-layer pays for itself twice**.
+**What that costs, stated rather than implied.** A synthesised script cannot
+surprise the translator: every idiom in the pools is one the reader already
+handles, so the clean-conversion rate measures the translator against its own
+author's list and not against the long tail where translators break. The
+real-world distribution claim is **given up**, not met. `Report.provenance`
+carries this sentence into every run's output, because the rate was quoted in
+`BENCHMARKS.md` and in `BUILD.md`'s Phase 3 status as though it described
+observed usage.
+
+**What it still buys, which is why the generator stays.** The reader is driven
+at scale against composed multi-line scripts rather than single lines, which is
+where the peephole merges either work or do not; the pairs teach the model a
+migration mapping that is a real product feature; and **the migration layer
+still pays for itself twice**. Task 3.4's acceptance is now the measurement that
+holds the translator honest offline — every idiom the reader *claims* to convert,
+exercised (`PymolIdiomCoverageTests`). It found two unreachable claims on its
+first run.
 
 ### ④ The ambiguity set — ~30k + ~20k multi-turn
 
@@ -295,6 +316,7 @@ that distinction auditable.
 
 | Date | Decision |
 |------|----------|
+| 2026-12-07 | **Generator ③'s description is amended to synthesis; the distribution claim is given up.** Marc's ruling, from the decision sheet of this date: of four options — amend the specs, commit a small real `.pml` corpus and measure against it, scrape at the scale ③ described, or leave the record as the answer — **amend the specs.** So §4 ③ is now "Synthesised PyMOL idiom", it says what the pools are and what the synthesis costs, and `Report.provenance` prints that sentence in every run so the rate cannot be read again as observed usage. `BUILD.md` 3.4's acceptance moves from "≥90% of SCRAPED scripts convert cleanly" — unmeasurable offline, and never measured — to every idiom the reader CLAIMS to convert being exercised, which `PymolIdiomCoverageTests` measures: 18 commands, 15 representations, 30 selection forms, every one of 79 colour names, 7 reported no-ops, and two source-scan guards that fail when a `case` exists with no case below. **It found two defects on its first run**, both the project's commonest kind: `case "solvent", "resn hoh"` could not be reached (the generic `resn` rule matched first, so `resn HOH` became the residue name `hoh` instead of `water`), and `and not name C+N+O` was applied by string replacement at one call site of five and only to nouns beginning `residues `, so a PyMOL `show sticks` of `polymer and not name C+N+O` dropped the backbone exclusion silently — the wrong-selection failure §4 ④ calls the worst output available. The restriction now travels on `Translated.resolvedNoun`, so `hide`, `colour` and both `distance` operands cannot forget it; `elem N`, claimed in a header comment since task 1.12 and implemented by nothing, translates too. Numbers unchanged: 52,324 examples, and the seven §6 gates. |
 | 2026-12-01 | **The on-device translator was measured against the whole vocabulary, and three things about it changed.** Marc asked for the foundation model to be "more adaptable with a bigger vocabulary", so its reach was measured rather than judged: one freeform request per member of the vocabulary (every style, hue, colour property, decoration, entity, flag, measurement kind and verb, and the keyword-led filters) — 174 requests with a definite answer, plus 14 that should be refused or answered with a question. Numbers and method are in `BENCHMARKS.md` under this date. **(1) The prompt showed the model half the language.** It listed the verbs and never the shape of `measure`, so not one of seventeen measurement kinds came back right; it named two colour properties of fourteen. The prompt now reads the hues, the properties and the measurement kinds from the grammar, and gains one pair for each sentence shape that failed. `PromptPairsTests` reads the pairs out of the source instead of holding a copy of them, and the first thing that found was a pair of mine that did not round-trip. **(2) With a structure loaded, the model could offer six verbs.** The app dropped any offer whose object did not resolve to atoms — and the object of a measurement, a camera move, a `call that`, an alignment or a `load` never does. It decides with `UnappliedStatements.forEmptyResolution` now, the rule `gawp-cli run` reports with. **(3) An offer GAWP would refuse on Return is no longer offered**: the unknown-clause rule is asked before "Did you mean". **What did not change, and is the limit:** the model is NOT constrained to the grammar. Apple's framework takes instructions and returns text; there is no token mask to hand it the exported automaton, so the constrained path in §2 remains the CLI's alone. The parser and the resolver are the only guard, which is why (2) and (3) matter. |
 | 2026-11-17 | Artifacts named `project_model_tokens_round` per house convention |
 | 2026-11-17 | Three jobs; exactly one model trained |

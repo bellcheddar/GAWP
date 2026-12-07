@@ -84,19 +84,18 @@ public struct PymolReader {
                 if let a = args.first?.lowercased(), a == "everything" || a == "all" { continue }
                 guard let a = args.last else { continue }
                 let t = try PymolSelection.translate(a, names: names)
-                out.append(Emitted(verb: "hide", noun: t.noun))
+                out.append(Emitted(verb: "hide", noun: t.resolvedNoun))
 
             case "show":
                 guard args.count >= 1 else { continue }
                 let style = pymolRep(args[0])
                 let selExpr = args.count > 1 ? args[1] : "all"
                 let t = try PymolSelection.translate(selExpr, names: names)
-                var noun = t.noun
-                // `and not name C+N+O` turns residues into sidechains.
-                if t.sidechainsOnly {
-                    noun = noun.replacingOccurrences(of: "residues ", with: "sidechains ")
-                    if noun == "residues" { noun = "sidechains" }
-                }
+                // `and not name C+N+O` turns residues into sidechains, and the
+                // selection carries that itself — see `Translated.resolvedNoun`,
+                // which exists because this call site had the rule and the other
+                // four did not.
+                let noun = t.resolvedNoun
                 var e = Emitted(verb: "show", noun: noun, style: style)
                 e.selectionKey = key(selExpr, t)
                 out.append(e)
@@ -121,7 +120,7 @@ public struct PymolReader {
                     out[idx].colour = colour
                     continue
                 }
-                out.append(Emitted(verb: "colour", noun: t.noun, colour: colour))
+                out.append(Emitted(verb: "colour", noun: t.resolvedNoun, colour: colour))
 
             case "set":
                 guard let setting = args.first?.lowercased() else { continue }
@@ -152,11 +151,11 @@ public struct PymolReader {
                 // Refer back with a pronoun when the operand is the thing just
                 // shown — that is what a person would write, and it is what
                 // GRAMMAR.md §12.1 records.
-                var bText = b.noun
+                var bText = b.resolvedNoun
                 let bKey = key(args[2], b)
                 if let lk = lastShownKey, lk == bKey, let ent = lastShownEntity {
                     bText = "those \(ent)"
-                } else if b.noun == lastShownNoun, let ent = lastShownEntity {
+                } else if b.resolvedNoun == lastShownNoun, let ent = lastShownEntity {
                     bText = "those \(ent)"
                 }
                 // `the distance`, not `distance`. Per-kind English:
@@ -181,14 +180,14 @@ public struct PymolReader {
                     .contains(kind) ? "the " : ""
                 out.append(Emitted(verb: "measure",
                                    noun: article + kind,
-                                   tail: ["between \(a.noun) and \(bText)"]))
+                                   tail: ["between \(a.resolvedNoun) and \(bText)"]))
 
             case "orient", "zoom", "center", "centre":
                 guard let a = args.first, !a.isEmpty else {
                     out.append(Emitted(verb: "look at", noun: "the protein")); continue
                 }
                 let t = try PymolSelection.translate(a, names: names)
-                out.append(Emitted(verb: "look at", noun: t.noun))
+                out.append(Emitted(verb: "look at", noun: t.resolvedNoun))
 
             case "ray":
                 if args.count >= 2 {

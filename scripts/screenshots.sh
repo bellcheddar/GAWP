@@ -19,6 +19,17 @@
 # draft.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+# SAY IT BEFORE UPLOADING IT. A deferred refresh is a decision, not a secret:
+# when `screenshots/STALE.md` exists, the set in this repository is known to be
+# older than the app, and this is the one command that puts it in front of
+# buyers. The note carries the date, the decision and what re-shooting needs.
+if [ -f resources/appstore/screenshots/STALE.md ]; then
+  echo "shots     NOTE: $(head -1 resources/appstore/screenshots/STALE.md \
+                          | sed 's/^# //')" >&2
+  echo "shots           see resources/appstore/screenshots/STALE.md" >&2
+fi
+
 # shellcheck disable=SC1091
 . ./scripts/credentials.sh
 

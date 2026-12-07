@@ -205,11 +205,30 @@ public struct PymolCorpus {
             scripts == 0 ? 0 : Double(clean) / Double(scripts)
         }
 
+        /// **THE PROVENANCE LINE IS PART OF THE REPORT, not a comment in a
+        /// source file nobody reading the number will open.** The rate below
+        /// was quoted in BENCHMARKS.md and in BUILD.md's status as though it
+        /// measured conversion of scripts found in the wild; it measures
+        /// conversion of scripts this generator wrote, from pools of idioms the
+        /// reader already handles. Marc's ruling of 2026-12-07 was to make the
+        /// specs describe what the code does, and a number that travels needs
+        /// its provenance travelling with it.
+        public var provenance: String {
+            "provenance  SYNTHESISED PyMOL idiom — "
+            + "\(PymolCorpus.accessions.count) accessions, "
+            + "\(PymolCorpus.ligands.count) ligands, "
+            + "\(PymolCorpus.chains.count) chains, "
+            + "\(PymolCorpus.reps.count) representations, seed 20261118; "
+            + "not mined usage, so the rate is the translator against idioms "
+            + "it was built for"
+        }
+
         public var text: String {
             var l: [String] = []
             l.append("scripts \(scripts)  clean \(clean)  "
                      + String(format: "%.1f%%", cleanRate * 100)
                      + "  pairs \(pairs)")
+            l.append(provenance)
             if !skippedCommands.isEmpty {
                 let top = skippedCommands.sorted { $0.value > $1.value }.prefix(8)
                     .map { "\($0.key):\($0.value)" }.joined(separator: " ")
