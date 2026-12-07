@@ -19054,3 +19054,30 @@ right. Recorded so nobody pays for the audit twice.
 The one that was wrong is the one nothing could see: every other item here
 is either visible in the figure or reported by a tool, and the note was a
 sentence whose absence looks exactly like a figure that never had one.
+
+## Which of the store's screenshots are stale, measured
+
+Earlier this session the store set was called stale on the strength of a
+date. That is now measured instead. Six of the eight shoot from local
+fixtures, so each was re-shot to a scratch name and compared against the
+shipped file — without touching it:
+
+| shipped asset | against the current app |
+| --- | --- |
+| `02-ligand` | differs |
+| `03-contacts` | differs |
+| `04-gpcr-helices` | differs |
+| `05-surface` | differs |
+| `07-duplex` | differs |
+| `08-help` | differs |
+| `01-kinase-motifs` | not checkable offline — the motifs are a KLIFS fetch |
+| `06-predicted` | not checkable offline — a UniProt accession from AlphaFold |
+
+All six that can be checked differ. The two that cannot were shot on the
+same day by the same hand, and the chrome has moved under them since in
+the same ways.
+
+Not re-shot here: an offline re-shot of `01-kinase-motifs` would be a
+kinase screenshot with no motifs in it, which is worse than a dated one,
+and refreshing the set feeds a release. `scripts/screenshots.sh` is the
+tool and the upload is Marc's.
