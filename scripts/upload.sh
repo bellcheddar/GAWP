@@ -196,6 +196,32 @@ echo "upload    delivered. The build appears in App Store Connect after"
 echo "upload    processing, usually within the hour, and TestFlight takes"
 echo "upload    internal testers with no review."
 
+# **THE TAG `build-notes.sh` READS, WRITTEN WHERE ITS COMMENT SAYS IT IS.**
+#
+# `build-notes.sh` line 14: "The previous build is found by its git tag,
+# written here after a successful upload." Nothing wrote it. `git tag --list
+# 'build-*'` stopped at `build-1.42-42`, so every commit-derived note since
+# build 43 would have taken its range from build 42 — twenty builds of
+# subjects in one list — and the hand-written branch is the only reason that
+# was never seen. The reader of a value and the writer of it, one wired and
+# one not: this project's commonest defect, in the release path.
+#
+# After delivery, so a tag never claims a build Apple did not take. Local
+# only; BUILD.md gate G4 forbids pushing anything.
+if [ -n "${GAWP_BUILD_NUMBER:-}" ]; then
+  # shellcheck disable=SC1091
+  . ./scripts/version.sh
+  up_tag="build-${VERSION}-${BUILD_NUMBER}"
+  if git rev-parse -q --verify "refs/tags/$up_tag" >/dev/null 2>&1; then
+    echo "upload    tag $up_tag exists already, left alone"
+  elif git tag "$up_tag" 2>/dev/null; then
+    echo "upload    tagged $up_tag — local, not pushed (G4)"
+  else
+    echo "upload    could not write tag $up_tag; notes will range from" >&2
+    echo "upload    $(git tag --list 'build-*' --sort=-creatordate | head -1)" >&2
+  fi
+fi
+
 # **AND THE LISTING, every build.** See the note in appstore.sh: the store
 # text lives in resources/appstore/ and is pushed from there, so a drifting
 # description is a diff rather than a discovery. Run after the upload because

@@ -1,29 +1,28 @@
-Structures now open the way you would draw them.
+Proteins now name their own functional parts, from the coordinates alone.
 
-A kinase opens with its N-lobe at the top and its KLIFS pocket motifs
-coloured, with a legend naming each one. A GPCR opens with its
-transmembrane helices vertical and the extracellular side up, coloured by
-GPCRdb segment. Both come from the database's own assignment, so a
-structure neither of them knows about keeps the frame it was deposited in.
+Open a protease and GAWP marks the charge-relay triad it measured — the
+catalytic serine, histidine and aspartate, found by geometry across chains
+and through alternate conformations. A GTPase shows its G boxes and switch
+II. A potassium channel shows the selectivity filter. A nuclear receptor
+shows the NR box. An antibody Fv shows four of its CDRs, read off the
+sequence because no database names them. A zinc module shows its
+cross-brace: two ions, eight ligands, interleaved.
 
-Selection outlines now run along bonds as well as atoms, so a selected
-residue is drawn as one continuous line rather than marked at its ends.
-Selected residues also show oxygen red, nitrogen blue and sulphur yellow,
-as ligands always have.
+None of that is fetched. It is computed from the file you opened, so it
+answers with the network off, and the legend and the annotations panel
+write down which source coloured the figure — a kinase from KLIFS, a
+protease from its own coordinates.
 
-Haem and the other porphyrins are drawn. They were refused before: a metal
-bonded to four ring nitrogens made the ring finder report rings that are
-not there, and GAWP would rather refuse a drawing than ship one that
-misreads the molecule.
+Each family also refuses, by name, the parts the coordinates cannot settle:
+helix 12 and the AF-2 surface on a nuclear receptor, the pore helix and the
+voltage sensor on a channel, CDR2 on an antibody, a RING against a PHD. Ask
+for one and GAWP says what it measured and why it will not draw a boundary
+it has not found.
 
-A new help page lists all 26 verbs with a worked example of each, explains
-the chat tab, and describes the six panels in the right margin. The blue
-help link opens it, from the opening screen or from the canvas.
-
-The sequence ruler's colour buttons now recolour the structure to match,
-and a third button colours both by secondary structure.
-
-Also in this build: the figure settles sooner after you stop moving it;
-waters no longer change size when selected; the annotations panel opens
-expanded; the scale bar no longer appears on the opening screen; and the
-scrollbars in the right margin line up.
+Also in this build: figure keys are correct where they were not — two
+entries of one colour, a swatch with no entry, a caption running off the
+end of the box — and an exported SVG regenerates the figure it came from.
+The sequence ruler's buttons read the colouring back instead of only
+writing it. Camera sentences like "zoom to chain A" canonicalise into
+English. A PyMOL script's "resn HOH" is water, and a backbone exclusion is
+no longer dropped in silence.
