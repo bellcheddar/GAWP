@@ -19502,3 +19502,49 @@ of buyers:
 The note says to delete itself in the same commit as the refreshed
 pictures. Nothing else about the release path changed: the screenshots are
 listing assets and no TestFlight build carries them.
+
+## 2026-12-07 — 1.63 (63) delivered, and the store text that could not go with it
+
+Marc: *"decisions are in, build new version when ready and upload to
+testflight."* Both decisions landed first (above), the gate ran green, and
+build 63 was cut from `fa7c2c1` + `12d2577`.
+
+| step | result |
+| --- | --- |
+| `appstore.sh` | `GAWP-1.63-63.pkg`, 22,987,701 bytes, Apple Distribution + 3rd Party Mac Developer Installer, entitlements read back from the artefact |
+| `upload.sh --validate-only` | VERIFY SUCCEEDED, no errors |
+| `upload.sh` | UPLOAD SUCCEEDED, delivery UUID `153f744c-d243-486f-a8a8-8aa8a69a310c`, 22.9 MB in 5.2 s |
+| build at Apple | **build 63, processingState VALID**, read back from `/builds` rather than assumed |
+| TestFlight notes | 2,935 characters of 4,000, attached to build 63 |
+| tag | `build-1.63-63`, written by `upload.sh` for the first time |
+
+**The listing refused itself, correctly.** `listing.sh` reported *"version
+1.62 is WAITING_FOR_REVIEW, which a build script must not rewrite"*, so the
+`whats-new.txt` and privacy-policy edits written for 1.63 are **in the
+repository and not at Apple**. That is the guard working — 1.62 is in review
+and its record is not a build script's to edit — and it means the 1.63 store
+text goes up when a 1.63 version record exists as a draft. Creating that
+record while 1.62 is under review is a release decision, not a build step,
+so it was left alone. TestFlight is unaffected: internal testers take a
+VALID build with no review, and the "What to Test" notes attach to the build
+rather than to the version.
+
+**`upload.sh` now writes the tag its reader has always looked for.**
+`build-notes.sh` says the previous build "is found by its git tag, written
+here after a successful upload"; nothing wrote one, and the newest was
+`build-1.42-42` — twenty-one builds stale. A commit-derived note would have
+ranged over all of them, and the hand-written branch is the only reason that
+never showed. The tag is written after delivery, so it cannot name a build
+Apple refused, and `build-1.62-62` was back-filled at `7e4d8e5`, the commit
+that carried 62's notes.
+
+**Every claim in the tester notes was run before it was written.** The six
+families were read out of `gawp-cli ask` on the committed fixtures — 4CHA
+charge-relay triad, 6OIM G1/switch II/G4/G5, 1BL8 selectivity filter, 3ERD
+NR box, 1N8Z CDR-L1/L3/H1/H3, 1CHC cross-brace zinc module — and the four
+refusals the notes invite a tester to type were run through `gawp-cli
+select`, which answers with the measured reason (CDR2: *"a window calibrated
+on one was wrong on the other by two residues on the heavy chain and by
+seven on the light"*). The notes say what is known and not fixed: the eight
+stale screenshots, the `--expand`/`--seqcolour` window, and the hover check
+that has failed once in 38 runs.

@@ -1,57 +1,65 @@
-GAWP 1.62 (62) — recent changes
+GAWP 1.63 (63) — recent changes
 
-Build 62 (1.62): what to test
+Build 63 (1.63): what to test
 
-THE CAMERA VERB FRAMED FIGURES WRONG, AND THIS IS THE FIX.
+STRUCTURES NAME THEIR OWN FUNCTIONAL PARTS NOW, FROM THE COORDINATES.
 
-`look at <something>` framed the subject to the whole window while the
-margin and the sequence panel sit over a fifth of it, so the figure was
-drawn larger than the space it had and clipped. Worth checking directly:
+Six families are computed from the file itself — no database, so they
+answer with the network off, and each says the answer came from this
+structure's coordinates. Open these one at a time and read the legend and
+the annotations row beside the figure:
 
-    load 1hho
-    hide water
-    show the protein as cartoon
-    look at the protein
+    4CHA   charge-relay triad, the catalytic Ser-His-Asp, by geometry
+    6OIM   G domain: G1 box, switch II, G4 box, G5 box (KRAS G12C)
+    1BL8   K+ channel pore: the selectivity filter, four on one axis
+    3ERD   nuclear receptor: the NR box, an LxxLL peptide in the groove
+    1N8Z   Fv: CDR-L1, CDR-L3, CDR-H1, CDR-H3, from the sequence
+    1CHC   cross-brace zinc module: two zincs, eight ligands interleaved
 
-Before, that came up cut off on all four edges with the scale bar reading
-5 Å. It should now sit inside the frame with a margin and read 10 Å, which
-is what the same script without the `look at` line has always done.
+WHAT THEY REFUSE IS THE OTHER HALF, and it is worth typing. Each of these
+is a name you can ask for and will not get:
 
-The load and an explicit `look at` now compute their framing from one
-place, so they cannot drift apart again, and the camera re-frames once the
-chrome's insets are measured rather than keeping the answer it had before
-they were.
+    select H12                 on 3ERD
+    select the CDR-H2          on 1N8Z
+    select the voltage sensor  on 1BL8
+    select the RING            on 1CHC
+
+Each answers with a sentence saying what was measured and why GAWP will
+not draw a boundary it cannot place — CDR2, for instance, because a window
+calibrated on one antibody was wrong on another by seven residues.
+
+The legend and the annotations panel now write down WHICH source coloured
+the figure, and one colour means one thing. A kinase still colours from
+KLIFS; a protease colours from its own coordinates; both say so.
 
 ALSO IN THIS BUILD
 
-The row above the sequence ruler is four glass chips instead of a
-segmented control pinned to 288 points. "Figure Colours" used to be cut to
-"Figure Col" at 1440x900, which is the size the App Store takes its
-screenshots at.
+The sequence ruler's buttons read the colouring back. They wrote a
+statement and then showed whatever they had been set to, so the ruler and
+the figure could disagree about what was in force.
 
-A kinase that loads into KLIFS motif colours now shows Motifs selected in
-that row. The figure went into motif colours with a motif legend beside it
-while the row still said Chemistry, which is two parts of one window
-disagreeing about what colouring is in force. A colouring you pick
-yourself is never overwritten by it.
+Camera sentences canonicalise into English. "zoom to chain A" became
+"look at to chain A" — it parsed, round-tripped and validated, which is
+why nothing mechanical caught it. Ten forms were affected.
 
-The help page covers the whole window. The sequence panel and the command
-bar used to draw over it, and because the page runs the full height, its
-text reappeared in the few points below the command bar and was cut off by
-the window edge, so a verb row read twice with the bar through it.
+Figure keys: a legend with two entries of one colour, a magenta swatch
+with no entry at all, a key whose caption ran off the end of the box, and
+on screen a key wide enough to take the figure with it. Exported figures
+carry the key, and an SVG regenerates the figure it came from.
 
-The glass panels are more transparent: the scrim under their text went
-from 0.60 to 0.52. This is a deliberate trade and worth an eye. Against a
-pale structure filling the area behind a panel, primary text now measures
-3.5:1 rather than 4.6:1, which is below what AA asks of normal text and
-above what it asks of large. Against anything mid-toned there is more
-headroom than there was before. If it reads badly over a white surface,
-that is the number to move.
+Opening a PyMOL script: "resn HOH" is water rather than a residue called
+hoh, and "and not name C+N+O" keeps the sidechain restriction instead of
+dropping it — before, that line drew the whole protein and said nothing.
+"elem N" translates at all.
 
 KNOWN, NOT FIXED
 
-`--expand` together with `--seqcolour` still brings the app up with no
-window when there is no recovered session, so no screenshot can combine an
-expanded panel with a forced ruler colouring. Neither flag is reachable by
-a user. The main thread is idle rather than blocked and nothing crashes;
-it is characterised in BENCHMARKS and left open rather than guessed at.
+The eight App Store screenshots are older than the app and were left that
+way deliberately; a re-shot without network would show a kinase with no
+motifs in it, which is worse than a dated picture.
+
+--expand with --seqcolour still brings the app up with no window when
+there is no recovered session. Neither flag is reachable by a user.
+
+One hover check, "pointing at a residue names it", has failed once in 38
+gate runs and is recorded rather than fixed.
