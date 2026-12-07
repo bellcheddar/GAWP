@@ -301,7 +301,7 @@ func usage(_ why: UsageReason = .misuse) -> Never {
       pymol-corpus <dir>       mine .pml scripts into training pairs
       mask-server [port]       constrained-decoding mask service (task 3.1)
       eval <predictions.jsonl> score predictions against the grammar
-      viability               the G3 viability line, measured
+      viability <statement>    the mask's verdict on each prefix
       --version
     """)
     // 2 for misuse, which is the convention and what a shell script tests.
@@ -3239,6 +3239,20 @@ do {
     case "viability":
         // Reports the parser-derived mask's verdict on each prefix of a
         // statement, which is how a mask bug becomes visible.
+        //
+        // **IT NEEDS THE STATEMENT, AND SAID SO NOWHERE.** The usage line
+        // read "viability   the G3 viability line, measured" with no
+        // argument, where every neighbour shows one (`[n]`, `[atoms]`,
+        // `<dir>`). Run as documented, the loop below ran once on an empty
+        // prefix and printed a bare `viablePrefix` with nothing after it,
+        // which reads as a measurement that measured nothing rather than
+        // as a command missing its argument — it was read that way here
+        // before the source settled it.
+        guard !rest.isEmpty else {
+            print("usage: gawp-cli viability <statement>")
+            print("       e.g. gawp-cli viability colour the protein red")
+            exit(2)
+        }
         let text = rest.joined(separator: " ")
         let words = text.split(separator: " ").map(String.init)
         for n in 1...max(1, words.count) {

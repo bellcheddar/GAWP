@@ -19269,3 +19269,31 @@ this structure is called 'the selection'*. Kept as typed and said out
 loud, which is §6's rule working. But it means a check on the script would
 pass with the pronoun dead, so the count is what is checked: `colour it in
 cyan` resolves to `the backbone cyan → palette index 31, 305 atoms`.
+
+## The same sweep on the CLI, and one command that read as broken
+
+Fifty-five subcommands; eight whose names appear nowhere in `scripts/`.
+Run by hand, seven are sound:
+
+| subcommand | run today | result |
+| --- | --- | --- |
+| `dssp 1ubq` | secondary structure from coordinates alone | H:11 E:24 B:2 G:4 T:15, 54 backbone H-bonds |
+| `ligands 1atp` | which ligand the card opens on | ATP 355 E, 31 heavy atoms, 27 protein contacts, score 116 |
+| `mutate 1ubq 76 A ALA` | one residue | GLY76 → ALA, and it says **"STILL CLASHING: CB overlaps GLY75 C by 0.43 Å"** beside a basis note disclaiming minimisation, backbone change and repacking |
+| `grounded 3` | generator ③ | 30 structures enumerated |
+| `bench 1000` | §9's raster line | filled sphere 0.15 ms median at 1920×1080, with its exclusions named |
+| `mask-server`, `pymol-corpus` | not run — a service and a tool needing a PyMOL corpus | |
+
+**The eighth printed a bare label.** `gawp-cli viability` reported
+`viablePrefix` and nothing else, exit 0, which reads as a measurement that
+measured nothing — and that is how it was read here for two calls. It
+needs a STATEMENT, and the usage line showed no argument where every
+neighbour shows one (`[n]`, `[atoms]`, `<dir>`): with none, the loop ran
+once over an empty prefix. It is `viability <statement>  the mask's
+verdict on each prefix` now, and with no argument it prints a usage line
+and exits 2, "which is the convention and what a shell script tests" as
+the file says fifteen lines above. `gawp-cli viability colour the protein
+red` reports `complete` at each of the four prefixes.
+
+Nothing was wrong with the mask. The command could not be run as
+documented, and its failure wore the costume of a broken measurement.
