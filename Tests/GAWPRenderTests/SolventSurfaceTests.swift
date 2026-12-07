@@ -253,3 +253,56 @@ struct StickRadiusTests {
     }
 }
 
+
+/// **HOW ROUND IS A ONE-ATOM SOLVENT-EXCLUDED SURFACE.**
+///
+/// One atom's excluded surface is exactly a sphere of the atom's own radius:
+/// a probe can touch it everywhere and reaches nothing concave, so every
+/// departure from that radius comes from the transform, not from chemistry.
+///
+/// The raw field is accurate to about 0.02 Å on a 0.4 Å grid. What this
+/// measures is what the chamfer sweep in `SolventExcluded` adds on top, and
+/// in particular whether the error has DIRECTION to it — a chamfer metric is
+/// "within a few per cent" on average and wrong by different amounts along
+/// an axis, a face diagonal and a body diagonal, which is not noise but
+/// faceting, and faceting is what a reader calls bobbly.
+@Suite struct ExcludedSurfaceRoundness {
+
+    @Test func oneAtomIsRound() {
+        var sdf = SparseSDF(voxelSize: 0.4, origin: SIMD3(repeating: -8))
+        let centre = SIMD3<Float>.zero
+        sdf.allocate(forAtoms: [centre], radii: [1.70], probeRadius: 1.4)
+        for k in sdf.bricks.keys {
+            sdf.compute(k, positions: [centre], radii: [1.70],
+                        probeRadius: 1.4)
+        }
+        #expect(SolventExcluded.apply(to: &sdf, probeRadius: 1.4))
+        let mesh = MarchingCubes.mesh(sdf, MeshRequest())
+        guard !mesh.positions.isEmpty else {
+            Issue.record("the excluded surface of one atom is empty"); return
+        }
+        var radii = mesh.positions.map { simd_length($0 - centre) }
+        radii.sort()
+        let mean = radii.reduce(0, +) / Float(radii.count)
+        var worst: Float = 0, sq: Float = 0
+        for r in radii { let e = r - mean; worst = max(worst, abs(e)); sq += e * e }
+        let rms = (sq / Float(radii.count)).squareRoot()
+        // Reported whatever happens: the number is the point of the test.
+        let said = "one atom's excluded surface has mean radius "
+            + "\(mean) Å against the 1.70 Å it must be, rms \(rms) Å, "
+            + "worst \(worst) Å over \(radii.count) vertices, on a 0.4 Å "
+            + "grid"
+        // **THE RADIUS IS THE POINT, NOT THE ROUGHNESS.**
+        //
+        // With the chamfer sweep this read 1.826 Å — every atom in every
+        // surface 0.126 Å too fat, a systematic 7.4%, and nothing measured
+        // it because the only radius test in this file reads the RAW field,
+        // which the chamfer never touched. The exact transform brings it to
+        // 1.770 Å. What is left is the seeding: the solvent region is marked
+        // per cell, so the boundary it measures from is quantised to cell
+        // centres on a 0.4 Å grid. 0.09 Å is tight enough to catch the
+        // chamfer coming back and loose enough not to fail on that.
+        #expect(abs(mean - 1.70) < 0.09, "\(said)")
+        #expect(rms < 0.03, "\(said)")
+    }
+}

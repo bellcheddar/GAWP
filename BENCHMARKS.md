@@ -19705,3 +19705,206 @@ against a 20× margin and would hide the next occurrence of whatever this
 actually is. The gate now prints the margin on every pass, so the next failure
 arrives with its own distribution to be read against.
 
+
+## 2026-12-07 — a surface wearing hues its colouring never emitted
+
+Marc, against the 1.63 build: *"weird-looking artifacts"*, and then
+*"the surface are not smooth, especially color transitions which show heavy
+triangulation"*.
+
+`colour the protein by hydrophobicity` emits exactly **three** palette slots —
+orange, blue and grey 80%. The figure on screen contained green, yellow and
+magenta. Two separate defects, each measured on a real window rather than
+reasoned about.
+
+### The rainbow at every colour boundary
+
+`RibbonOut.colourIndex` was an ordinary interpolated varying, read as
+`palette.read(uint(in.colourIndex))`. The palette is twelve hues × five steps,
+so a triangle spanning a blue vertex and an orange one read every unrelated
+slot in between. The same hazard is spelled out two lines below, on `pickID
+[[flat]]` — *"blending two atom indices into a third that belongs to
+neither"* — and again in the tracer's closest-hit code. Both guarded; the
+raster path was not. Every surface the app draws goes through this shader.
+
+A hue test grey cannot trip: saturation above 0.25 and a hue in the
+yellow-green or magenta arcs, over the canvas region of a 1440×900 window
+rendering 1ATP, same camera both times, the binary rebuilt between them.
+
+| | canvas pixels on a hue the figure's three slots cannot make |
+|---|---|
+| before | **1.890%** |
+| `[[flat]]` | 0.000% |
+| vertex-stage lookup, interpolated colour | 0.000% |
+
+**Three answers, and Marc rejected two of them in the hour between them.**
+
+| tried | the rainbow | what he said next |
+|---|---|---|
+| `[[flat]]` on the varying | gone, 1.890% → 0.000% | *"heavy triangulation"* — the colour steps along mesh edges |
+| lookup moved to the vertex stage, COLOUR interpolated | gone | *"still gray borders between the orange and blue"* |
+| fragment snaps to the nearest of its triangle's three vertex colours | gone | stands |
+
+The second is the one worth keeping on the record. Orange and blue are near
+complementary, so a linear blend between them is desaturated at the midpoint
+— and in *this* figure grey is not an artefact of blending, it is the
+legend's third category. A smooth transition therefore drew a band of
+neutral residues that do not exist, which is a worse failure than the
+rainbow: it is legible, and it is wrong.
+
+So the fragment invents nothing. It keeps the interpolated colour only as a
+reference and draws whichever of its own triangle's three vertex colours that
+value is nearest — the vertex with the largest barycentric weight, which is
+the choice the tracer makes directly. Snapping to the figure's palette
+instead of to the triangle would have been simpler and brings the grey back:
+grey 80% is in a hydrophobicity figure's own set, and it sits near the
+orange–blue midpoint.
+
+### And the staircase that was left
+
+Snapping moves the boundary off the mesh edge and into the triangle, which
+halves the step and does not remove it: a vertex carries one slot, so the
+path is only ever as fine as the 0.5 Å sampling. A finer surface everywhere
+would fix it and cost everywhere, for detail nothing but the boundary can
+show. So only triangles whose three vertices disagree are split, two levels
+deep, each midpoint taking its colour from the field at its own position.
+
+| 1ATP, `colour the protein by hydrophobicity` | vertices | triangles | export |
+|---|---|---|---|
+| 0.5 Å, no refinement | 88,106 | 180,348 | — |
+| boundary refined ×2 | **176,692** | **314,118** | 2.3 s total |
+
+The cost scales with the length of the boundary, not the area of the surface,
+which is why 2× the vertices buys a 4× finer boundary.
+
+### The neutral band that was green
+
+`PaletteTexture.indices()` appends a block of grey slots, with a note saying
+exactly what they are for: *"A desaturated colour has no near hue, so it
+landed on green. The figure came out green while the script said light grey,
+which is worse than the silent no-op it replaced: a wrong answer that looks
+deliberate."*
+
+The block was added. `nearestPaletteIndex` — the function that produced the
+defect — still walked `Palette.all`, the twelve hues and nothing else. So
+every grey in every scheme kept landing on a hue, and the fix had been in the
+table for weeks without being wired to the search.
+
+| resolved through `nearestPaletteIndex` | slot | drawn |
+|---|---|---|
+| grey 80% (hydrophobicity's neutral band) | 17 | r0.60 g0.84 b0.63 — a green |
+| grey 0% | 53 | r0.04 g0.34 b0.13 — a dark green |
+
+`colour the protein by hydrophobicity` therefore drew its neutral band pale
+green beneath a legend whose own swatch is grey. The figure contradicted its
+own key, on the one property §4 says a figure may never get wrong.
+
+End to end, through the `gawp-cli` export of the same script:
+
+| | export pixels on an impossible hue |
+|---|---|
+| before | **2.552%** |
+| colour interpolated | 2.353% |
+| and greys searched | **0.003%** |
+
+`GreyLandsOnGrey` holds it: every published grey must resolve to a slot whose
+drawn colour has a channel spread under 0.04. It was written before the fix
+and failed on all seven greys, naming the slot and the rgb each time.
+
+### A ramp through the same path, photographed rather than argued
+
+I wrote here that a continuous ramp would be unaffected, because its slots
+are a contiguous run and neighbouring vertices differ by one. Then I rendered
+one — `1UBQ`, `colour the protein by B-factor`, as a surface — and the claim
+was wrong in two ways at once.
+
+**The figure holds a colour its legend does not.** Patches of MAGENTA sit in
+the low-B core, under a key that runs dark purple → slate → teal → green →
+yellow and contains no magenta anywhere. `nearestPaletteIndex`'s own comment
+describes this exact failure — *"matched viridis's teal midpoint to a MAGENTA
+of similar lightness, which viridis does not contain and a reader would
+notice immediately"* — as something an earlier version did and this one
+fixed. It is still on screen, because `stops(of:)` sends every ramp stop
+through that same approximation: nine samples of a smooth ramp, each snapped
+to the nearest of twelve hues × five steps.
+
+**And the ramp is not a ramp.** `colour by B-factor → 6 distinct over 602
+atoms`. A continuous quantity is being drawn in six flat bands, with the
+boundaries now crisp, which the refinement above makes *more* legible rather
+than less.
+
+`PaletteTexture.indices()` already carries the fix: a contiguous block of
+smooth rainbow samples, added because *"`colour by rainbow` came out as five
+bands over 76 residues"*. `byRainbow` was wired to it. The sequential ramps
+were not. That is the third thing found today whose repair was already in the
+table and had never been connected to the path that needed it — the other two
+being the grey slots above and `[[flat]]` on the raster varying.
+
+Not fixed here. It is a different defect with a different blast radius —
+every ramp in every figure — and it belongs in its own change behind its own
+gate.
+
+## 2026-12-07 — "smoother and less bobbly", and where the bobble actually was
+
+Marc, against the same build: *"Surfaces need to be smoother and less
+bobbly"*.
+
+### The obvious answer, measured and removed
+
+A Taubin pass over the finished mesh. Written, measured, deleted the same
+hour. On a single carbon — whose solvent surface is exactly a sphere, so
+every departure is sampling and not chemistry:
+
+| | worst radial error | rms |
+|---|---|---|
+| mesh as built | 0.0177 Å | 0.0126 Å |
+| four Taubin passes | 0.0203 Å | 0.0111 Å |
+
+An 11% improvement in rms, a slightly worse worst case, on a 0.4 Å grid.
+There was nothing to smooth. `SolventSurfaceTests.singleAtomIsASphere`
+tolerates a whole voxel of error and reads as though there might be — the
+tolerance was written for what surface nets *could* do, not for what it does.
+
+Two things were learned the expensive way before that number existed, and
+both are in the code as comments now: Surface Nets emits its quads with
+inconsistent winding, which nothing had noticed because every normal came
+from the field, so area-weighted normals came back inside out in patches and
+covered the figure in dark scribbles; and orienting them against the field's
+own normal fixes that and leaves dark dashes wherever a vertex's triangles
+nearly cancel.
+
+### Where it actually was: every surface was 7.4% too fat
+
+`SolventExcluded` turned the accessible field into an excluded one with a
+3×3×3 chamfer sweep, under a note reading *"chamfer is within a few per cent
+at this voxel size, and the error is far below the probe radius it is
+compared against"*. The second half does not follow: the distance is compared
+**against** the probe, so a few per cent of the distance becomes a few per
+cent of the probe in the surface's position — and in one direction only,
+because a chamfer path can never be shorter than the straight line.
+
+One carbon, whose excluded surface must be a sphere of its own 1.70 Å radius:
+
+| transform | mean radius | rms | worst |
+|---|---|---|---|
+| chamfer ⟨1, √2, √3⟩ | **1.826 Å** — 7.4% too fat | 0.0178 Å | 0.0357 Å |
+| exact Euclidean (Felzenszwalb–Huttenlocher) | **1.770 Å** | 0.0246 Å | 0.0438 Å |
+
+Every surface GAWP has ever drawn was inflated by an eighth of an ångström,
+everywhere, and no test saw it: the only radius test in the file reads the
+**raw** field, which the chamfer never touches. `ExcludedSurfaceRoundness`
+reads the excluded one.
+
+The 0.07 Å that remains is the seeding — the solvent region is marked per
+cell, so the boundary the transform measures from is quantised to cell
+centres. That is the next thing to improve, and it is a different kind of
+error from the one just removed.
+
+### What is left is the molecule
+
+The lumps that remain are not artefacts. A solvent-excluded surface is a
+union of spheres rolled by a probe, and it is bumpy at the atomic scale
+because the molecule is. Making it visibly smoother than that means drawing
+something other than the solvent-excluded surface — a Gaussian or blobby
+surface, or a larger probe — which changes what the figure claims, not how it
+is computed. That is Marc's call and not mine.

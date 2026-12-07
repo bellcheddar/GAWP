@@ -196,6 +196,24 @@ public enum MarchingCubes {
                 mesh.indices.append(contentsOf: [v0, v2, v3])
             }
         }
+        // **THERE IS NO SMOOTHING PASS, AND THE REASON IS A NUMBER.**
+        //
+        // Marc, 2026-12-07: *"Surfaces need to be smoother and less
+        // bobbly"*. A Taubin pass over this mesh was the obvious answer and
+        // was written, measured and removed the same hour: on a single atom,
+        // whose surface is exactly a sphere, the mesh's own radial error is
+        // 0.013 Å rms on a 0.4 Å grid, and four passes took it to 0.011 Å
+        // while making the WORST vertex slightly worse. There was nothing
+        // for it to smooth. `SolventSurfaceTests.singleAtomIsASphere`
+        // tolerates a whole voxel of error and so reads as though there
+        // might be; there is not.
+        //
+        // What was actually wrong sat one layer down, in `SolventExcluded`,
+        // and was a systematic 7.4% inflation rather than roughness. The
+        // lumps that remain are the molecular surface itself — a union of
+        // spheres rolled by a probe is bumpy at the atomic scale because
+        // the molecule is.
         return mesh
     }
+
 }

@@ -800,8 +800,36 @@ done
 
 # §3's `with N Å carve` — "the most common surface idiom in med-chem figures",
 # a v1 item that parsed WITH its target and recorded neither radius nor target.
-check 3    "a surface carves to its target" "→ 8472 triangles" \
-  $G run "$T/carve.gawp" --export nature-single --out "$T/carve.png"
+# **THE NUMBER WAS 8472 AND IT MEASURED THE MESHER, NOT THE CARVE.**
+#
+# Frozen exact counts are the defect this repository keeps meeting: they are
+# green for months and then break on an edit that has nothing to do with what
+# they claim to check. This one broke on 2026-12-07, when triangles that
+# straddle a colour boundary began to be split — the carve was untouched and
+# still removed 94% of the mesh, and the check failed because 8472 had become
+# 11293.
+#
+# So it asks what the sentence promises instead: the carve ran, it took most
+# of the surface away, and what is left is still a surface. A mesh that got
+# finer passes; a carve that silently did nothing, or that removed
+# everything, does not.
+carve_out=$($G run "$T/carve.gawp" --export nature-single \
+  --out "$T/carve.png" 2>&1)
+carve_before=$(printf '%s' "$carve_out" \
+  | sed -n 's/^carve .* \([0-9][0-9]*\) → .*/\1/p' | head -1)
+carve_after=$(printf '%s' "$carve_out" \
+  | sed -n 's/^carve .*→ \([0-9][0-9]*\) triangles.*/\1/p' | head -1)
+if [ -n "$carve_before" ] && [ -n "$carve_after" ] \
+   && [ "$carve_after" -gt 0 ] \
+   && [ $((carve_after * 4)) -lt "$carve_before" ]; then
+  printf '  %-5s ✔ %s\n' 3 "a surface carves to its target"
+  pass=$((pass+1))
+else
+  printf '  %-5s ✘ %s\n' 3 "a surface carves to its target"
+  printf '        carved %s → %s triangles\n' \
+    "${carve_before:-no count}" "${carve_after:-no count}"
+  fail=$((fail+1))
+fi
 
 # §3's `with outlines` — a v1 item that parsed, round-tripped, and produced a
 # pixel-identical figure. Six decorations were silent no-ops.
