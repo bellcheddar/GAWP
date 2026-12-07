@@ -253,7 +253,7 @@ func usage(_ why: UsageReason = .misuse) -> Never {
       automaton [out.json]     export the decoding automaton (LLM.md §2)
       constrain [n]            sample n parser-constrained statements (task 3.1)
       allowed <prefix…>        words that may legally follow a prefix
-      generate <n> [out.jsonl] generator ① with a diversity report (task 3.2)
+      generate [n=10k] [out]   generator ① with a diversity report (task 3.2)
       cif <file.cif|.bcif>     parse a structure and report what was read
       fetch <src> <accession>  fetch through the audited path (--air-gap, --out)
       plan "<request>"         plan a multi-step figure (needs the planner model)
@@ -295,9 +295,9 @@ func usage(_ why: UsageReason = .misuse) -> Never {
       rama <cif>               Ramachandran outliers (task 4.7)
 
       -- model and corpus (Phase 3) --
-      corpus <n> [out]         generator ② from real structures
-      grounded <n> [out]       generator ③, grounded in a structure
-      ambiguity <n> [out]      ambiguous and multi-turn pairs (task 3.5)
+      corpus [n=250k] [out]    generator ② from real structures
+      grounded [n=20k] [out]   generator ③, grounded in a structure
+      ambiguity [n=30k] [out]  ambiguous + 20k multi-turn pairs (task 3.5)
       pymol-corpus [n] [out]   SYNTHESISE n PyMOL-idiom scripts, convert
       mask-server [port]       constrained-decoding mask service (task 3.1)
       eval <predictions.jsonl> score predictions against the grammar
@@ -3541,6 +3541,18 @@ do {
             }
         }
         if !arep.answerProblems.isEmpty || !arep.proseThatParses.isEmpty { exit(1) }
+
+    // **THE GENERATORS' COUNTS ARE OPTIONAL AND WERE WRITTEN `<n>`.**
+    //
+    // `generate`, `corpus` and `ambiguity` each showed a REQUIRED `<n>` and
+    // then defaulted when it was missing -- `corpus` to 250,000, which is a
+    // quarter of a million pairs begun by a command a reader had been told
+    // would refuse. The defaults are not arbitrary: they are the specs' own
+    // targets (§4's 200k-250k for generator ②, task 3.5's 30k + 20k,
+    // 20k grounded, 10k for a diversity report), so they are kept and NAMED in the usage
+    // line rather than turned into a refusal. The angle brackets were the
+    // defect; `pymol-corpus` had the same shape and a wrong argument type
+    // besides.
 
     case "pymol-corpus":
         // Generator ③ (task 3.4).

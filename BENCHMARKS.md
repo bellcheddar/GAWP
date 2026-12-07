@@ -19331,3 +19331,28 @@ The usage line did claim the stronger thing — `pymol-corpus <dir>   mine
 .pml scripts into training pairs`, an argument the command does not accept
 for work it does not do — and is now `pymol-corpus [n] [out]   SYNTHESISE
 n PyMOL-idiom scripts, convert`.
+
+## Five usage lines that asked for an argument and then chose one
+
+Running all 55 subcommands with no arguments — and reading the REAL exit
+code, not the one `head` returns through a pipe, which reported 0 for
+everything on the first attempt and was my own measurement error — gives a
+clean picture: nearly every subcommand exits **2** on a missing argument,
+which is the convention `main.swift` states and "what a shell script
+tests".
+
+Five did not. Each advertised a required `<n>` and then supplied one:
+
+| usage line, before | what it did with no argument |
+| --- | --- |
+| `generate <n> [out.jsonl]` | 10,000 pairs |
+| `corpus <n> [out]` | **250,000 pairs** |
+| `grounded <n> [out]` | 20,000 pairs |
+| `ambiguity <n> [out]` | 30,000 + 20,000 multi-turn |
+| `pymol-corpus <dir>` | 5,000 synthesised scripts, and `<dir>` is not an argument it takes |
+
+A quarter of a million pairs begun by a command whose own help said it
+would refuse. The defaults are not arbitrary — they are the specs' own
+targets (§4's 200k–250k for generator ②, task 3.5's 30k + 20k) — so they
+are kept and NAMED: `corpus [n=250k] [out]`. The angle brackets were the
+defect.
