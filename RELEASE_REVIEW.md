@@ -1199,6 +1199,50 @@ have File ▸ Open, and the alternative is putting both in the grammar, where
 `export` would still need a save panel at the moment of writing. Happy either
 way; it is a visible choice, so it should be his.
 
+> **Correction, 2026-12-07 — all three of those were settled weeks ago and
+> this section went on saying they were not.**
+>
+> It was written on 2026-11-20 and never revisited. `ci.sh` rewrites this
+> file's benchmark table and its test count on every run, which is exactly
+> what made the rest of it look maintained.
+>
+> - **The membership exists.** Builds 1 through 63 have gone to App Store
+>   Connect; 1.63 (63) is the most recent. A section claiming *"nothing can
+>   be submitted"* has been false for every one of them.
+> - **The signing identity exists.** `scripts/upload.sh` does not merely use
+>   it, it REFUSES to upload without it: it reads `codesign -dv` and requires
+>   `Authority=Apple Distribution`, and `pkgutil` and requires `3rd Party Mac
+>   Developer Installer`, naming what it found when either is wrong. The
+>   ad-hoc signature the paragraph describes is the LOCAL bundle's, which
+>   `scripts/bundle.sh` makes for the gate and for running the app here —
+>   true of that artefact and not of what ships. That refusal is itself
+>   held: `ci.sh`'s `── upload ──` stage builds a real unsigned package with
+>   `pkgbuild` and requires `upload.sh` to turn it away saying *"is not
+>   signed for the store"*, so this correction cannot quietly stop being
+>   true either.
+> - **The design question was decided.** `INTERFACE.md` §2 now reads *"the
+>   menu bar carries both"*, struck through against the rail-and-tabs wording
+>   it replaced, with the reasoning in its decision log of 2026-11-27: every
+>   menu item goes through `statementRequested`, so a click is a way of
+>   typing and there is no second route into the scene.
+>
+> Left above rather than deleted, because what this file got wrong is part of
+> what it is for. The failure is the ordinary one: a status is a claim like
+> any other, and "CI touches this file" guards the lines CI writes, not the
+> prose around them — the same sentence `BUILD.md` already carries about its
+> own Phase 4 status, which drifted for the identical reason.
+>
+> **No new guard was added, deliberately.** `StaleClaimsTests` is the right
+> shape for a user-facing MESSAGE — delete the false sentence, and a list of
+> forbidden phrases catches its return. A spec is the opposite: the wrong
+> text stays, with the correction under it, because the history is the
+> point. A phrase check pointed at this file would flag the paragraph above
+> and the quotation in this one, and a guard whose first report is its own
+> documentation is the failure mode `StaleClaimsTests`' own comment
+> describes. The two claims that CAN be checked already are, by the `──
+> upload ──` stage named above. The rest was caught by reading, which is
+> what this file is read for.
+
 
 - **Predicted-model fixture: now synthetic, and labelled as such.**
   `alphafold.ebi.ac.uk` returns 403 to this client — with curl's own
