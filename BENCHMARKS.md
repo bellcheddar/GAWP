@@ -19035,3 +19035,22 @@ code and will not become one. The policy they share has to be stated twice
 and can therefore drift twice, which is this repository's most reliable
 defect and the reason both copies now carry the same reason in a comment
 beside the number.
+
+## What else the export was asked, and answered
+
+The note was missing, so the rest of the exported figure was worth asking
+about rather than assuming. Everything below was measured on real files
+written by the app's own ⌘E through `--exportto`, and all of it was already
+right. Recorded so nobody pays for the audit twice.
+
+| asked of the export | answer |
+| --- | --- |
+| does the key list the motif? | yes — `<text>cross-brace zinc module</text>` |
+| does the note reach it? | **no, until this session** — now wrapped over three rows |
+| do measurements reach it? | yes — `3.33 Å`, `2.86 Å` … as `<text>` in the SVG |
+| is a raster figure publication resolution? | yes — a correct `pHYs`, 11811 px/m, exactly 300 dpi |
+| does a PNG carry its own provenance? | yes — `gawp:script`, `gawp:stamp`, `gawp:application`, `gawp:created`, `Description` |
+
+The one that was wrong is the one nothing could see: every other item here
+is either visible in the figure or reported by a tool, and the note was a
+sentence whose absence looks exactly like a figure that never had one.
