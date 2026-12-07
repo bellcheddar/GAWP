@@ -172,11 +172,53 @@ public enum LegendRenderer {
             // mid-word without saying so is worse than no note, which is
             // the whole argument the measurement above is built on.
             if let note = legend.note, !note.isEmpty {
-                drawText(fit(note, to: chipWidth - gap * 2, font: font),
-                         on: canvas, at: CGPoint(x: x + gap, y: y + gap),
-                         font: font, grey: ink)
+                // Wrapped by the SAME call `measurement` used to decide
+                // how many rows to reserve. Two copies of a wrap is one
+                // copy that disagrees, which this file has already paid
+                // for once between the raster legend and the PDF one.
+                let wrapped = lines(note, to: chipWidth - gap * 2,
+                                    font: font)
+                for (i, line) in wrapped.enumerated() {
+                    let up = CGFloat(wrapped.count - 1 - i) * rowHeight
+                    drawText(line, on: canvas,
+                             at: CGPoint(x: x + gap, y: y + gap + up),
+                             font: font, grey: ink)
+                }
             }
         }
+    }
+
+    /// `s` broken into lines that each fit `width`, at most `limit` of
+    /// them.
+    ///
+    /// Greedy, on spaces, which is what a one-sentence note wants. A
+    /// single word wider than the box is cut by `fit` rather than left to
+    /// run out of it, and a note needing more lines than `limit` ends in
+    /// an ellipsis on the last one -- the box is not allowed to eat the
+    /// figure either.
+    static func lines(_ s: String, to width: CGFloat, font: CTFont,
+                      limit: Int = 3) -> [String] {
+        guard width > 0, !s.isEmpty else { return [] }
+        var all: [String] = []
+        var current = ""
+        for word in s.split(separator: " ") {
+            let w = String(word)
+            let candidate = current.isEmpty ? w : current + " " + w
+            if measure(candidate, font: font) <= width {
+                current = candidate
+            } else if current.isEmpty {
+                all.append(fit(w, to: width, font: font))
+            } else {
+                all.append(current)
+                current = w
+            }
+        }
+        if !current.isEmpty { all.append(current) }
+        guard all.count > limit else { return all }
+        var kept = Array(all.prefix(limit))
+        kept[limit - 1] = fit(kept[limit - 1] + "\u{2026}",
+                              to: width, font: font)
+        return kept
     }
 
     /// `s`, or as much of it as fits in `width` with an ellipsis.
@@ -295,7 +337,14 @@ public enum LegendRenderer {
         // it, and once the families landed, a magenta motif with nothing
         // saying it was the same colour as chain C. RENDERER.md's
         // provenance promise is about the EXPORT.
-        let noteRows: CGFloat = legend.note == nil ? 0 : 1
+        // The note WRAPS rather than being cut. The box may not grow
+        // wider -- half the figure is the ceiling, above which
+        // `measurement` returns nil and the figure loses its key -- so
+        // the only direction left is down. Before this it was cut at an
+        // ellipsis, which was honest and still lost the sentence.
+        let noteRows = legend.note.map {
+            CGFloat(lines($0, to: chipWidth - gap * 2, font: font).count)
+        } ?? 0
         let chipHeight = gap * 2
             + rowHeight * (CGFloat(perColumn + 1) + noteRows)
         guard chipWidth < CGFloat(width) * 0.5,

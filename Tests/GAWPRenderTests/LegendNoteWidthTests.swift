@@ -103,23 +103,48 @@ struct LegendNoteDrawnTests {
                 "a note the box was measured to hold was cut anyway")
     }
 
-    /// **AND ONE THAT CANNOT FIT SAYS SO.** The box may not exceed half
-    /// the figure, because `measurement` returns nil above that and the
-    /// figure loses its key entirely. A note longer than the ceiling is
-    /// therefore cut — but it ends in an ellipsis, so the reader can see
-    /// that it was. A note that stops mid-word without saying so is the
-    /// defect the measurement above exists to prevent.
-    @Test("a note too long for the ceiling is cut visibly")
+    /// **A NOTE TOO WIDE FOR THE BOX GOES DOWN, NOT AWAY.** The box may
+    /// not exceed half the figure — `measurement` returns nil above that
+    /// and the figure loses its key — so the only direction left is down.
+    /// It was cut at an ellipsis before this, which was honest and still
+    /// lost the sentence.
+    @Test("a note wider than the box wraps onto further rows")
+    func anOverlongNoteWraps() throws {
+        // Long enough to exceed the ceiling at this width, which is what
+        // forces the wrap: a note the box can widen to hold stays on one
+        // row, and should.
+        let note = "restarts at each chain and then says a great deal more "
+                 + "than one row of this box is ever going to hold, long "
+                 + "past the half-figure ceiling the measurement will not "
+                 + "widen beyond, so the only direction left to it is down"
+        let one = try #require(LegendRenderer.measurement(
+            legend(note: "short"), width: 2000, height: 1200,
+            points: 11, dpi: 144))
+        let many = try #require(LegendRenderer.measurement(
+            legend(note: note), width: 2000, height: 1200,
+            points: 11, dpi: 144))
+        let wrapped = LegendRenderer.lines(
+            note, to: many.chipWidth - many.gap * 2, font: many.font)
+        #expect(wrapped.count > 1, "the note stayed on one row: \(wrapped)")
+        #expect(wrapped.joined(separator: " ") == note,
+                "wrapping changed the words: \(wrapped.joined(separator: " "))")
+        #expect(many.chipHeight > one.chipHeight,
+                "\(many.chipHeight) pt for \(wrapped.count) note rows and \(one.chipHeight) pt for one: the extra rows have no space and will be drawn over the entries")
+    }
+
+    /// The box is not allowed to eat the figure either: past the row
+    /// limit the last row ends in an ellipsis.
+    @Test("a note too long even to wrap is cut visibly")
     func anOverlongNoteEndsInAnEllipsis() throws {
         let m = try #require(LegendRenderer.measurement(
             legend(note: "x"), width: 2000, height: 1200,
             points: 11, dpi: 144))
-        let long = String(repeating: "wide ", count: 60)
-        let cut = LegendRenderer.fit(long, to: m.chipWidth - m.gap * 2,
-                                     font: m.font)
-        #expect(cut.hasSuffix("\u{2026}"),
-                "the note was cut with no sign of it: \(cut)")
-        #expect(cut.count < long.count,
-                "nothing was cut from a note that cannot fit")
+        let long = String(repeating: "wide ", count: 200)
+        let rows = LegendRenderer.lines(long, to: m.chipWidth - m.gap * 2,
+                                        font: m.font)
+        #expect(rows.count <= 3,
+                "the note grew to \(rows.count) rows and will eat the figure")
+        #expect(rows.last?.hasSuffix("\u{2026}") == true,
+                "the note was cut with no sign of it: \(rows.last ?? "")")
     }
 }

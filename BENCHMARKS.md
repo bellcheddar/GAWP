@@ -18992,3 +18992,21 @@ the 1CHC export — but it ends in an ellipsis, so the reader can see that it
 was. Wrapping the note onto a second row would carry all of it and is the
 better answer; it is not done here, and this is the record that it is
 owed rather than overlooked.
+
+### The note wraps now, and the ellipsis is no longer the usual case
+
+The entry above recorded the cut sentence as owed. It is paid here: the
+note breaks onto further rows instead of ending at an ellipsis, measured
+and drawn by one `lines` call so the reserved rows and the drawn rows
+cannot disagree — the mistake this file already paid for once between the
+raster legend and the PDF one.
+
+The same 1CHC export now reads, over three rows:
+
+> restarts at each chain — cross-brace
+> zinc module is a motif, not a position
+> in chain
+
+The ellipsis survives for the two cases wrapping cannot answer: a single
+word wider than the box, and a note needing more than three rows, because
+a key is not allowed to eat the figure it explains either.
