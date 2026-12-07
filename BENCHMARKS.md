@@ -19239,3 +19239,33 @@ site marker `--sitetest` clicks two stages earlier. So do `GLU`,
 apart by what they look like — and a ligand is none of them. Written down
 because the first reading of that empty result was a broken resolver on a
 structure that demonstrably has the thing being searched for.
+
+## The menu bar, a statement after launch, and the panel's window
+
+The last three instruments nothing invoked, each wired with the sentence
+or the count asserted rather than the exit code — all three exit 0
+whatever happens, so a code check would pass with the thing disconnected,
+which is the failure each was written for.
+
+| instrument | written because | what the gate now asserts |
+| --- | --- | --- |
+| `--menu` + `--printscript` | "the menu bar can be exercised without a pointer. The alternative is believing it works" | `Show Protein as Sticks` fires and `show the protein as sticks` arrives as script line 4 AND in the file that would be saved |
+| `--run` + `--printscript` | "verifying anything that needs a STATEMENT … had no route" | `select the backbone` then `colour it cyan` colours **305 atoms**, palette index 31 |
+| `--seqwindow` | "the only way to tell 'windowed but still unreadable' from 'not windowed' — they look identical" | 1UBQ's 76 residues report `whole true`; 1ATP's 350 report `whole false`, windowed to 119…231 |
+
+Each assertion was fired against a deliberately wrong expectation and
+failed: a sentence the menu never wrote, the opposite `whole` on each
+structure, and a zero-atom colouring.
+
+### The pronoun, and a sentence that is not GAWP
+
+The `--run` case asserts the ATOM COUNT because the script line proves
+nothing. `colour the selection cyan` is not GAWP — there is no such noun;
+§576 makes `it` the pronoun for the current selection, which is how
+`invert the selection` and `expand the selection by 4 Å` are both
+rewritten. Typed anyway, that line is written into the script as line 5
+exactly like a good one, and the renderer reports beside it: *nothing in
+this structure is called 'the selection'*. Kept as typed and said out
+loud, which is §6's rule working. But it means a check on the script would
+pass with the pronoun dead, so the count is what is checked: `colour it in
+cyan` resolves to `the backbone cyan → palette index 31, 305 atoms`.

@@ -1355,6 +1355,110 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   fi
   done
 
+  # **THE MENU BAR, END TO END, AND THE SEQUENCE PANEL'S WINDOW.**
+  #
+  # `--menu "<title>"` fires a catalogue item "through the real channel, so
+  # the menu bar can be exercised without a pointer. The alternative is
+  # believing it works." `--printscript` prints the script the app holds,
+  # "the only way to compare what the margin SAYS with what the renderer
+  # DID without reading pixels". Together they are one check the pair could
+  # not make alone: the item fires, and the sentence it names arrives in
+  # the script and in the file that would be saved.
+  #
+  # BOTH EXIT 0 WHATEVER HAPPENS, so both cases assert on the OUTPUT. An
+  # exit-code check here would pass with the menu disconnected, which is
+  # the failure the instrument was written for.
+  echo "── interaction · the menu bar, into the script ──"
+  m_log=/tmp/gawp-ci-menu.log
+  set +e
+  timeout 90 ./build/GAWP.app/Contents/MacOS/GAWP \
+       -ApplePersistenceIgnoreState YES --open 1ubq \
+       --menu "Show Protein as Sticks" --printscript > "$m_log" 2>&1
+  m_status=$?
+  set -e
+  if [ "$m_status" -eq 2 ]; then
+    echo "menu      NOT VERIFIED THIS RUN — no item of that name" >&2
+    grep -E '^menu ' "$m_log" >&2
+    exit 1
+  elif [ "$m_status" -ne 0 ]; then
+    echo "the menu item failed to fire:" >&2
+    grep -E '^(menu|script) ' "$m_log" >&2
+    exit 1
+  elif ! grep -qE '^script +[0-9]+\. show the protein as sticks$' "$m_log" \
+    || ! grep -qxF 'file      show the protein as sticks' "$m_log"; then
+    echo "the menu item fired and its sentence never reached the script:" >&2
+    grep -E '^(menu|script|file) ' "$m_log" >&2
+    exit 1
+  else
+    grep -E '^menu ' "$m_log" | sed 's/^/menu      /'
+    echo "menu      and it arrived in the script and in the saved file"
+  fi
+
+  # **A STATEMENT AFTER THE FIGURE IS UP, AND THE PRONOUN.** `--run`
+  # exists because "verifying anything that needs a STATEMENT -- a
+  # measurement drawn, a selection styled -- had no route", and nothing
+  # ran it either. Two lines, because the second is the interesting one:
+  # `it` is the pronoun for the current selection (GRAMMAR.md §576 --
+  # `invert the selection` and `expand the selection by 4 Å` are both
+  # rewritten through it), so this asks whether a pronoun written one
+  # statement earlier still resolves when the renderer gets it.
+  #
+  # The ATOM COUNT is asserted, not the script line. The line is written
+  # whether or not it resolved -- `colour the selection cyan`, which is NOT
+  # GAWP (there is no such noun), lands in the script exactly the same way
+  # and reports "nothing in this structure is called 'the selection'". So a
+  # check on the script would pass with the pronoun dead.
+  echo "── interaction · a statement after the figure, and `it` ──"
+  r_log=/tmp/gawp-ci-run.log
+  set +e
+  timeout 90 ./build/GAWP.app/Contents/MacOS/GAWP \
+       -ApplePersistenceIgnoreState YES --open 1ubq \
+       --run "select the backbone" --run "colour it cyan" --printscript \
+       > "$r_log" 2>&1
+  r_status=$?
+  set -e
+  if [ "$r_status" -ne 0 ]; then
+    echo "a statement submitted after launch failed:" >&2
+    grep -E '^(script|notice) ' "$r_log" >&2
+    exit 1
+  elif ! grep -qE 'notice .*colour +the backbone cyan . palette index [0-9]+, [1-9][0-9]* atoms' "$r_log"; then
+    echo "\`colour it cyan\` after \`select the backbone\` coloured nothing:" >&2
+    grep -E '^(script|notice) ' "$r_log" >&2
+    exit 1
+  else
+    grep -E 'notice .*colour +the backbone cyan' "$r_log" \
+      | sed 's/^notice   */pronoun   /'
+  fi
+
+  # **THE SEQUENCE PANEL'S WINDOW, BOTH WAYS.** `--seqwindow` exists
+  # because "windowed but still unreadable" and "not windowed" look
+  # identical. One structure small enough to show whole and one too large
+  # for it, so a panel that had stopped windowing and a panel that windowed
+  # everything would each fail one case.
+  for w_case in "1ubq:true" "1atp:false"; do
+  w_s="${w_case%%:*}"
+  w_whole="${w_case#*:}"
+  echo "── interaction · the sequence window · $w_s ──"
+  w_log=/tmp/gawp-ci-seqwindow.log
+  set +e
+  timeout 90 ./build/GAWP.app/Contents/MacOS/GAWP \
+       -ApplePersistenceIgnoreState YES --open $w_s --seqwindow \
+       > "$w_log" 2>&1
+  w_status=$?
+  set -e
+  if [ "$w_status" -ne 0 ]; then
+    echo "the sequence window could not be read on $w_s:" >&2
+    grep -E '^seq ' "$w_log" >&2
+    exit 1
+  elif ! grep -qE "^seq +.*whole $w_whole\$" "$w_log"; then
+    echo "$w_s should report whole=$w_whole and did not:" >&2
+    grep -E '^seq ' "$w_log" >&2
+    exit 1
+  else
+    grep -E '^seq ' "$w_log" | sed 's/^/panel     /'
+  fi
+  done
+
   # **⌥⌘F, AND THE TWO SEARCHES `INTERFACE.md` SAYS IT VERIFIED LIVE.**
   #
   # `--find` exists "so the resolver can be exercised against a real
