@@ -57,3 +57,69 @@ struct LegendNoteWidthTests {
             """)
     }
 }
+
+@Suite("The exported legend carries its note · §7 provenance")
+struct LegendNoteDrawnTests {
+
+    private func legend(note: String?) -> Legend {
+        Legend(title: "chain",
+               entries: [Legend.Entry(label: "A", colour: Palette.all[0].colour),
+                         Legend.Entry(label: "B", colour: Palette.all[1].colour)],
+               note: note)
+    }
+
+    /// **THE NOTE HAD NO ROW TO BE DRAWN IN, because nothing drew it.**
+    ///
+    /// The viewport has its own legend in SwiftUI and shows the note.
+    /// `paint` — which is what BOTH exports go through, the raster one
+    /// and the vector one — drew the title and the entries and stopped,
+    /// so an exported figure carried a key with no sentence under it.
+    /// Measured on an exported SVG: the file held `cross-brace zinc
+    /// module` as a `<text>` element and nothing of the note at all.
+    @Test("a legend with a note is one row taller than one without")
+    func theNoteIsGivenARow() throws {
+        let without = try #require(LegendRenderer.measurement(
+            legend(note: nil), width: 2000, height: 1200,
+            points: 11, dpi: 144))
+        let with = try #require(LegendRenderer.measurement(
+            legend(note: "restarts at each chain"), width: 2000,
+            height: 1200, points: 11, dpi: 144))
+        #expect(with.chipHeight > without.chipHeight, """
+            \(with.chipHeight) pt with a note and \(without.chipHeight) pt \
+            without: the note has no row, so drawing it puts it on top of \
+            the bottom entry
+            """)
+    }
+
+    /// A note short enough is left exactly alone.
+    @Test("a note that fits is not touched")
+    func aFittingNoteIsUnchanged() throws {
+        let m = try #require(LegendRenderer.measurement(
+            legend(note: "restarts at each chain"), width: 2000,
+            height: 1200, points: 11, dpi: 144))
+        let note = "restarts at each chain"
+        #expect(LegendRenderer.fit(note, to: m.chipWidth - m.gap * 2,
+                                   font: m.font) == note,
+                "a note the box was measured to hold was cut anyway")
+    }
+
+    /// **AND ONE THAT CANNOT FIT SAYS SO.** The box may not exceed half
+    /// the figure, because `measurement` returns nil above that and the
+    /// figure loses its key entirely. A note longer than the ceiling is
+    /// therefore cut — but it ends in an ellipsis, so the reader can see
+    /// that it was. A note that stops mid-word without saying so is the
+    /// defect the measurement above exists to prevent.
+    @Test("a note too long for the ceiling is cut visibly")
+    func anOverlongNoteEndsInAnEllipsis() throws {
+        let m = try #require(LegendRenderer.measurement(
+            legend(note: "x"), width: 2000, height: 1200,
+            points: 11, dpi: 144))
+        let long = String(repeating: "wide ", count: 60)
+        let cut = LegendRenderer.fit(long, to: m.chipWidth - m.gap * 2,
+                                     font: m.font)
+        #expect(cut.hasSuffix("\u{2026}"),
+                "the note was cut with no sign of it: \(cut)")
+        #expect(cut.count < long.count,
+                "nothing was cut from a note that cannot fit")
+    }
+}

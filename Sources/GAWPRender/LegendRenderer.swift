@@ -164,7 +164,31 @@ public enum LegendRenderer {
                          at: CGPoint(x: cx + swatch + gap, y: row),
                          font: font, grey: ink)
             }
+            // The note sits under the key, where the viewport puts it.
+            // `measurement` has already reserved both the row and the
+            // width; `fit` is for the one case it cannot -- a note longer
+            // than the half-viewport ceiling -- and it ends in an ellipsis
+            // so the reader can SEE that it was cut. A note that stops
+            // mid-word without saying so is worse than no note, which is
+            // the whole argument the measurement above is built on.
+            if let note = legend.note, !note.isEmpty {
+                drawText(fit(note, to: chipWidth - gap * 2, font: font),
+                         on: canvas, at: CGPoint(x: x + gap, y: y + gap),
+                         font: font, grey: ink)
+            }
         }
+    }
+
+    /// `s`, or as much of it as fits in `width` with an ellipsis.
+    static func fit(_ s: String, to width: CGFloat, font: CTFont) -> String {
+        guard width > 0 else { return "" }
+        guard measure(s, font: font) > width else { return s }
+        var kept = s
+        while !kept.isEmpty,
+              measure(kept + "\u{2026}", font: font) > width {
+            kept.removeLast()
+        }
+        return kept.isEmpty ? "" : kept + "\u{2026}"
     }
 
     /// Computes the legend's layout and hands it to a caller's context.
@@ -262,7 +286,18 @@ public enum LegendRenderer {
         let noteWidth = gap * 2 + measure(legend.note ?? "", font: font)
         chipWidth = max(chipWidth,
                         min(noteWidth, CGFloat(width) * 0.5 - 1))
-        let chipHeight = gap * 2 + rowHeight * CGFloat(perColumn + 1)
+        // **AND THE NOTE NEEDS A ROW TO BE DRAWN IN.** It had none, because
+        // for most of this file's life nothing drew it: the viewport has
+        // its own legend in SwiftUI and shows the note, and `paint` --
+        // which is what BOTH exports go through -- drew the title and the
+        // entries and stopped. An exported figure carried `coloured by
+        // name` with no `the rest of the figure keeps its colours` under
+        // it, and once the families landed, a magenta motif with nothing
+        // saying it was the same colour as chain C. RENDERER.md's
+        // provenance promise is about the EXPORT.
+        let noteRows: CGFloat = legend.note == nil ? 0 : 1
+        let chipHeight = gap * 2
+            + rowHeight * (CGFloat(perColumn + 1) + noteRows)
         guard chipWidth < CGFloat(width) * 0.5,
               chipHeight < CGFloat(height) * 0.8 else { return nil }
         return (swatch, gap, font, titleFont, rowHeight,

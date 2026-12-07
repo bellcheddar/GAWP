@@ -146,10 +146,31 @@ run_svg_case() {
         echo "export    $label names '$PHRASE' though nothing coloured it" >&2
         fail=1; return
     fi
+    if [ "$want" = yes ]; then
+        noted=$(grep -c "<text[^>]*>$NOTE" "$out" 2>/dev/null || true)
+        [ -n "$noted" ] || noted=0
+        if [ "$noted" -eq 0 ]; then
+            echo "export    $label drew the key and not the sentence" \
+                 "under it: '$NOTE' is not in the file" >&2
+            fail=1; return
+        fi
+    fi
     echo "export    $label ok · legend entries reading the motif: $drawn"
 }
 
 PHRASE="cross-brace zinc module"
+# **THE SENTENCE UNDER THE KEY.** `paint` drew the title and the entries
+# and stopped, so every exported figure carried a key with no note, while
+# the viewport -- a different legend, written in SwiftUI -- showed one.
+#
+# The default colouring is a rainbow, so the note here is the rainbow
+# legend's own, merged with the motif sentence: `restarts at each chain
+# -- cross-brace zinc module is a motif, not a position in chain`. That
+# is longer than the half-figure ceiling the box may not exceed, so the
+# file holds it cut at an ellipsis. Matched on its opening, which is the
+# part that proves the row was drawn at all; the ellipsis is the subject
+# of its own note in BENCHMARKS.
+NOTE="restarts at each chain"
 # 1CHC is the isolated RING, 71 residues: the smallest structure any of the
 # families answer on, so this costs the least window time of the twelve.
 run_svg_case legend yes "load 1chc" "show the protein as cartoon" \

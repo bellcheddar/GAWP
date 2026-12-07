@@ -18951,3 +18951,44 @@ the legend entirely — and a repeated 23-character name is exactly what
 pushes a note into that cap on a narrow export.
 
 `screenshots/legend-colour-clash.gawp` reproduces it.
+
+## The exported figure's legend had no sentence under it
+
+`paint` is the one legend both exports go through — the raster one and the
+vector one, deliberately, because an earlier PDF legend that invented its
+own spacing put the labels on top of their own swatches. It drew the title
+and the entries and stopped. It never drew the note.
+
+The viewport was never affected: it has its own legend in SwiftUI, and
+shows the note. So every screenshot in this repository showed a sentence
+that no exported figure has ever carried.
+
+Measured, not inferred. An SVG exported from 1CHC held
+`<text ...>cross-brace zinc module</text>` and nothing of the note at all.
+That is where the provenance sentences live: `the rest of the figure keeps
+its colours`, `the palette wraps at 12, so some share a hue`, and the
+colour-clash warning added hours earlier — none of which reached a figure
+anybody would publish. RENDERER.md's promise is about the EXPORT.
+
+The note has a row now and is drawn under the key, and `export-check.sh`
+asserts a `<text>` element carrying it, so this cannot go back to being
+true quietly.
+
+### It was my own width fix that made the gap visible
+
+Earlier today `measurement` was taught to widen the box for the note. In
+the path that never drew one, that reserved width for nothing — an
+exported legend with blank space on its right. The fix for the first half
+made the second half worse, which is the argument for looking at the thing
+rather than at the diff.
+
+### The ellipsis is a known limit, not a silence
+
+The box may not exceed half the figure: above that `measurement` returns
+nil and the figure loses its key entirely, and §4 rule ② says a
+property-coloured figure without one is uninterpretable. A note longer than
+that ceiling is therefore cut — `restarts at each chain — cross-bra…` on
+the 1CHC export — but it ends in an ellipsis, so the reader can see that it
+was. Wrapping the note onto a second row would carry all of it and is the
+better answer; it is not done here, and this is the record that it is
+owed rather than overlooked.
