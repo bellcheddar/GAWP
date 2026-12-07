@@ -19147,3 +19147,24 @@ would have made its own Description — "a 6-line GAWP script embedded in
 gawp:script" — false on its face. It has one. The grep used `[^<]*`, and a
 script has newlines in it, so a multi-line entry never matched while every
 single-line entry did. The app was right and the measurement was wrong.
+
+## Every number GAWP publishes, checked against the thing it counts
+
+The §7 demos were wrong, so the other published claims were worth running
+rather than reading. These were all correct.
+
+| claim | where | checked by | result |
+| --- | --- | --- | --- |
+| "every verb with a working example" | `gawp-cli grammar`, which builds the website | canonicalising all 26 examples | 0 of 26 refused |
+| 26 verbs | README, help page, site | the grammar's own `Verb.allCases` | 26 |
+| 30 bundled structures | splash, site, store text | the app bundle's own fixtures | 30 |
+| 6 panels | site | the grammar JSON | 6 |
+| 11 sources | site | `connectors --json` | 12 connectors, 11 that request anything |
+| 2,710 tests green | README | the gate | 2,710 |
+
+The sources row is the one worth keeping: there are TWELVE connectors and
+the site says eleven, because `local` is filtered on its own `requests`
+field rather than on its name — "keeps the rule about egress and not about
+a name", as `make-site.py` puts it. A count that disagrees with the
+manifest by one, for a stated reason, is the kind that looks like a defect
+until it is read.
