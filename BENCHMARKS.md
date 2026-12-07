@@ -19081,3 +19081,35 @@ Not re-shot here: an offline re-shot of `01-kinase-motifs` would be a
 kinase screenshot with no motifs in it, which is worse than a dated one,
 and refreshing the set feeds a release. `scripts/screenshots.sh` is the
 tool and the upload is Marc's.
+
+## §7 calls the demos runnable, and two of the four were not
+
+`BUILD.md` §7 makes *"a runnable demo command written into this file under
+the phase"* part of the definition of done. All four were run today rather
+than read.
+
+| phase | the command as written | result |
+| --- | --- | --- |
+| 1 | `gawp-cli run fixtures/figure3.gawp --dry-run` | runs — 8 statements, en-GB, 0 frozen |
+| 2 | `gawp open fixtures/capsid.cif --bench` | **cannot run** — no `gawp` binary, no such fixture |
+| 3 | `gawp ask "…"` | **cannot run** — no `gawp` binary |
+| 4 | `gawp-cli run … --export nature-single` | runs, and contradicts its own caption |
+
+There is no `gawp`: the tool is `gawp-cli`, and `fixtures/capsid.cif` is in
+no commit. Those two have been unrunnable for as long as the file has
+offered them as the proof that the phases are done.
+
+Phase 4's ran and reported `layers raster only — a PNG has no vector layer`
+directly under a caption claiming **hybrid layers**, because the command
+named no `--out` and the script's own `as png` decided the container. Every
+other claim on that caption was true as written: 89 mm, 300 dpi, 1051 px,
+white ground, minimum legible 5 pt, provenance regenerable.
+
+All four run now, and each carries its measured output on this host: the
+renderer's `--frametest` for Phase 2, `gawp-cli translate` for Phase 3, and
+`--out figure3.pdf` for Phase 4, which reports `vector: 45274 cartoon
+facets · raster: 134 atoms`.
+
+The command was fixed rather than the caption softened. The hybrid export
+is Phase 4's headline, and a demo that skips it demonstrates a different
+phase.

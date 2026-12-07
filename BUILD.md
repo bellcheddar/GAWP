@@ -659,11 +659,25 @@ Each phase ends with, in one commit:
 
 ```
 Phase 1   gawp-cli run fixtures/figure3.gawp --dry-run
-Phase 2   gawp open fixtures/capsid.cif --bench
-Phase 3   gawp ask "show the ATP site as sticks with cyan carbons"
-Phase 4   gawp-cli run fixtures/figure3.gawp --export nature-single
-          # 89 mm · 300 dpi · 1051 px, white ground, hybrid layers,
+Phase 2   ./build/GAWP.app/Contents/MacOS/GAWP -ApplePersistenceIgnoreState YES \
+              --open 1ubq --frametest 3
+          # tier B settled over 261 samples · gpu 8.56 ms median,
+          # 26.21 ms p95 · 160 frames in 3.0 s (55.5 fps), 660 atoms,
+          # 160 of 160 path traced live
+Phase 3   gawp-cli translate "show the ATP site as sticks with cyan carbons"
+          # authored with gawp_qwen3-1.7b_250k_r6_fused
+          # -> show the ATP site as sticks with cyan carbons
+Phase 4   gawp-cli run fixtures/figure3.gawp --export nature-single \
+              --out figure3.pdf
+          # 89 mm · 300 dpi · 1051 px, white ground, hybrid layers
+          # (vector: 45274 cartoon facets · raster: 134 atoms),
           # legible-type check, provenance regenerable
+          #
+          # **--out NAMES A PDF, and that is the whole of the fix.** The
+          # command here had no --out, so the script's own `as png` stood
+          # and the run reported `layers raster only -- a PNG has no
+          # vector layer`. The line above it claimed hybrid layers. See
+          # §7a, 2026-12-06.
 ```
 
 ---
@@ -673,6 +687,8 @@ Phase 4   gawp-cli run fixtures/figure3.gawp --export nature-single
 | Date | Rule | Deviation and why |
 |------|------|-------------------|
 | 2026-11-18 | **R5** | **All four phases were developed on `phase-1-core`**, not one branch per phase, and `main` did not exist. Found by auditing §0 rule by rule rather than from memory. The history is linear and cannot be retroactively split into per-phase branches without rewriting it, which would be worse than the deviation. `main` is now created from the completed work, which is what R5's "phase merges to `main` only with all acceptance criteria green" asks for — the criteria are green for all four. Recorded here per R1 rather than silently corrected. |
+| 2026-12-06 | **R1** | **Two of §7's four demos could not be run at all.** §7 makes *"a runnable demo command written into this file under the phase"* part of the definition of done, and Phase 2's was `gawp open fixtures/capsid.cif --bench` and Phase 3's `gawp ask "…"`. There is no `gawp` binary — the tool is `gawp-cli` — and `fixtures/capsid.cif` does not exist and is in no commit. Both have been unrunnable for as long as the file has said they were the proof the phases were done. Replaced with commands that run and demonstrate the same thing: Phase 2 by the app's own `--frametest`, which is what `ci.sh` measures the renderer with, and Phase 3 by `gawp-cli translate`, which is the freeform-English path the phase is about. Both outputs are pasted under them, measured on this host today. Found by running all four rather than reading them. |
+| 2026-12-06 | **R1** | **§7's Phase 4 demo did not demonstrate what §7 claimed.** The command had no `--out`, so `fixtures/figure3.gawp`'s own `as png` decided the container and the run printed *"layers raster only — a PNG has no vector layer; export to .pdf for cartoon, label"* — directly under a line claiming **hybrid layers**. Every other claim on that line was true as written and was checked by running it: 89 mm, 300 dpi, 1051 px, white ground, minimum legible 5 pt, provenance regenerable. Found by running the demo rather than reading it, which §7 asks for by calling it runnable. The command now names `figure3.pdf` and the run reports *"vector: 45274 cartoon facets · raster: 134 atoms"*. Fixing the command rather than softening the claim, because the hybrid export is Phase 4's headline and a demo that skips it demonstrates the wrong phase. |
 | 2026-11-18 | **R4** | `RENDERER.md` §4's trajectory claim — 10,000 frames × 50,000 atoms at 16-bit fixed point = 3.0 GB, "resident, GPU-addressable, zero streaming" — **had no measurement**, though R4 requires one for every performance claim. Now measured: the buffer allocates, `maxBufferLength` accommodates it, and it is written through and read back at frame granularity. The Timeline that would scrub it is v1.1 per `INTERFACE.md` §8, but the memory claim is v1's architectural argument and is now evidence rather than arithmetic. |
 
 ---
