@@ -2558,8 +2558,30 @@ echo "── fixtures reproduce from their generators ──"
 # `make-assembly-fixture` joined this list on 2026-11-28 with the fixture it
 # writes. A generator absent here is a fixture nobody re-derives, which is how
 # a committed file and the script that claims to produce it drift apart.
-for gen in make-pdb-fixture make-predicted-fixture make-assembly-fixture; do
-  before=$(find fixtures -newer scripts/$gen.py -prune -o -type f -print0 2>/dev/null | xargs -0 shasum -a 256 2>/dev/null | shasum -a 256)
+#
+# **`make-crippen-fixtures` WAS THAT GENERATOR, and this list is the only
+# place it could have been noticed from.** It writes 37 components and
+# `expected.json` to `fixtures/ccd/ref`, pinning the 68-row Wildman-Crippen
+# table whose own header says "a wrong row still produces a number" --
+# dasatinib summing to 3.584 against a published 3.314, and "nothing
+# refused". So the one fixture set that exists BECAUSE a silent wrong answer
+# was possible was the one nobody re-derived. It reproduces byte-identically
+# today, which is the moment to make that a stage rather than a coincidence,
+# in the words three paragraphs up. Found by listing scripts/ for generators
+# and comparing against this line.
+#
+# The loop also computed a `before=` hash of `fixtures/` and never read it:
+# the check is `git diff --quiet`, which is what the working tree says, and
+# the hash made the stage LOOK like it compared something it did not.
+#
+# **AND IT IS THE ONE GENERATOR WITH A DEPENDENCY, so it skips aloud.** The
+# other three import only `pathlib`, `sys`, `math` and `re`; this one needs
+# RDKit, unguarded, at module scope. Added to the loop unconditionally it
+# would turn a missing optional package into a red gate on any machine but
+# this one -- the inverse of the defect being fixed, and the thing ci.sh
+# already refuses to do for a sleeping display.
+re_derive() {
+  local gen="$1"
   python3 "scripts/$gen.py" > /dev/null || { echo "$gen.py failed"; exit 1; }
   if ! git diff --quiet -- fixtures/; then
     echo "error: scripts/$gen.py no longer reproduces its committed fixture" >&2
@@ -2568,7 +2590,16 @@ for gen in make-pdb-fixture make-predicted-fixture make-assembly-fixture; do
     exit 1
   fi
   echo "  $gen.py reproduces its fixture exactly"
+}
+for gen in make-pdb-fixture make-predicted-fixture make-assembly-fixture; do
+  re_derive "$gen"
 done
+if python3 -c "import rdkit" 2>/dev/null; then
+  re_derive make-crippen-fixtures
+else
+  echo "  make-crippen-fixtures.py SKIPPED — no rdkit in this python3;" \
+       "its 37 components and expected.json are NOT re-derived this run" >&2
+fi
 
 # **THE SPACE-GROUP TABLE IS GENERATED FROM GEMMI AND COMMITTED.**
 #

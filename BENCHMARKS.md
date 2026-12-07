@@ -19356,3 +19356,39 @@ would refuse. The defaults are not arbitrary — they are the specs' own
 targets (§4's 200k–250k for generator ②, task 3.5's 30k + 20k) — so they
 are kept and NAMED: `corpus [n=250k] [out]`. The angle brackets were the
 defect.
+
+## The generator absent from the list that exists to catch absent generators
+
+`ci.sh`'s "fixtures reproduce from their generators" stage says why it
+exists: "A generator absent here is a fixture nobody re-derives, which is
+how a committed file and the script that claims to produce it drift
+apart." It named three generators. `scripts/` holds four.
+
+The missing one is `make-crippen-fixtures.py`, and it is the one whose own
+header explains why silence is the danger: `CrippenLogP` sums a 68-row
+table, "a wrong row still produces a number", and on 2026-12-02 dasatinib
+typed every atom and summed to **3.584 against a published 3.314** —
+"Nothing refused." The 37 components and `expected.json` in
+`fixtures/ccd/ref` exist precisely because a wrong answer is silent there,
+and they were the fixtures nobody re-derived.
+
+They reproduce byte-identically today. The check is a stage now, and it
+was fired in both directions:
+
+- perturbing the committed `expected.json` showed **nothing**, because the
+  generator rewrites it — the wrong direction to mutate, and the first one
+  tried here;
+- perturbing the GENERATOR (one digit of rounding on
+  `Crippen.MolLogP(mol)`) produces 32 insertions and 32 deletions and the
+  stage fails, which is the direction that matters.
+
+**It skips aloud rather than failing when RDKit is missing.** The other
+three generators import only `pathlib`, `sys`, `math` and `re`; this one
+needs RDKit, unguarded, at module scope. In the loop unconditionally it
+would turn a missing optional package into a red gate on every machine but
+this one — the inverse of the defect being fixed, and what `ci.sh` already
+declines to do for a sleeping display. The skip names what went unchecked.
+
+Also removed: the loop computed a `before=` hash of `fixtures/` and never
+read it. The check is `git diff --quiet`, and the unused hash made the
+stage look as though it compared something it did not.
