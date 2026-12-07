@@ -18767,6 +18767,12 @@ there is no second defect to point at yet — only a check that has failed
 once in 38 runs and a note in `GAWPApp.swift` saying what it meant the
 last time it did.
 
+> **2026-12-07 — and that note turned out to be the wrong explanation.**
+> The threshold story was carried over from the entry-box check and never
+> tested against the hover one. Measured: 1,152 check executions with no
+> failure, and a margin of 7–20× on every wait, unmoved by compile load.
+> See the entry of that date at the end of this file.
+
 ## The magenta had no key, on every figure the families produced
 
 The whole point of the annotation tranche is that a figure can show a
@@ -19662,4 +19668,40 @@ independent ways: its `runFraction` window 0.82–0.9 never matched, so the
 `if let ringIndex` body never ran, and its width helper still indexed
 `ring * 4 + k` from the four-corner era. All three are rewritten against real
 1UBQ geometry and fail on the defect.
+
+
+### 2026-12-07 — the gate's one unreliable check: measured, not loosened
+
+`BENCHMARKS.md` has carried *"a check that has failed once in 38 runs"* since
+2026-12-02, with the explanation inherited from a different check: a timing
+threshold on a busy machine. Nobody had tested that against the check it was
+being used to explain.
+
+**First, it does not reproduce.** The interaction suite was run 40 times on an
+idle machine and 24 times with a release build compiling continuously
+throughout — 64 runs, 18 checks each, **1,152 check executions, 0 failures**.
+Compile load is the condition the threshold story blames and it produced
+nothing.
+
+**Second, the check could not say how close it was.** `pointingNamesWhatIsUnderIt`'s
+own comment claims it *"polls for up to two seconds and reports how long it
+took"*. It polled; `waitFor` computed the elapsed time and threw it away, and
+no verdict ever printed it — so a run that answered in 1.9 s and one that
+answered in 0.1 s produced the same line. That is why one failure in 38 has
+stayed unreadable for a week. `waitFor` now returns `(value, waited)` and all
+three call sites report it.
+
+**With the number in hand, the threshold story is wrong.** Over 32 further
+runs, half of them under the same compile load:
+
+| | answers in | patience | margin |
+|---|---|---|---|
+| the sequence row names a residue | **0.1 s**, all 32 | 2.0 s | 20× |
+| the figure previews a residue | **0.2–0.3 s** | 2.0 s | 7–10× |
+| the two entry boxes agree | **0.0 s**, all 32 | 1.5 s | first read |
+
+Load moved none of them. **No budget was raised**, which would buy nothing
+against a 20× margin and would hide the next occurrence of whatever this
+actually is. The gate now prints the margin on every pass, so the next failure
+arrives with its own distribution to be read against.
 

@@ -789,6 +789,13 @@ extension InteractionTest {
         var faults: [String] = []
         // Kept, because moving on to the viewport clears it — correctly.
         var rowSaid: String?
+        // **HOW LONG EACH ANSWER TOOK**, reported whether or not the check
+        // passes. The budget is two seconds and the margin was never
+        // written down, so a run that answered in 1.9 s read exactly like
+        // one that answered in 0.1 — and the difference between those two
+        // is the difference between a healthy check and one about to fail.
+        var rowWait = 0.0
+        var figureWait = 0.0
         // Where the pointer was, to put it back afterwards.
         let here = NSEvent.mouseLocation
         let parked = CGPoint(x: here.x,
@@ -831,7 +838,25 @@ extension InteractionTest {
             // A hover that never arrives still fails, which is the defect
             // this exists to catch; a flaky gate catches nothing, because
             // the first thing anybody does with one is re-run it.
-            rowSaid = await waitFor(0.1, 2.0) { pointedLabel }
+            //
+            // **AND THE REMAINING FAILURE IS NOT THE BUDGET.** One gate run
+            // in 38 has failed this check SINCE that fix, and the sentence
+            // above — a threshold, not a defect — was carried forward as
+            // the explanation without being tested against it. Measured
+            // 2026-12-07, now that the waits are reported: **32 runs, the
+            // row answered in 0.1 s on every one of them** and the figure
+            // in 0.2–0.3 s, against a patience of 2.0 s each. Sixteen of
+            // those runs had a release build compiling throughout, which
+            // is the load the threshold story blames, and the numbers did
+            // not move.
+            //
+            // A 20x margin is not a threshold about to trip. Whatever
+            // happened on ci16 was something else, and the budget is left
+            // where it is: raising it would buy nothing and would hide the
+            // next occurrence of whatever this actually is.
+            let row = await waitFor(0.1, 2.0) { pointedLabel }
+            rowSaid = row.value
+            rowWait = row.waited
             if rowSaid == nil {
                 faults.append("a sequence cell under the pointer named "
                     + "nothing, after two seconds of asking")
@@ -909,7 +934,7 @@ extension InteractionTest {
         // pick is one texture read, so anything that is going to arrive
         // arrives inside two seconds. Waiting for it rather than for a
         // deadline is what keeps the check about hover.
-        _ = await waitFor(0.1, 2.0) { haloPreview }
+        figureWait = await waitFor(0.1, 2.0) { haloPreview }.waited
         if haloPreview == nil {
             let aimed = CGPoint(x: (target.x - metal.minX) * scale,
                                 y: (target.y - metal.minY) * scale)
@@ -955,10 +980,20 @@ extension InteractionTest {
         moveCursor(to: parked)
         return Result(
             name: name, passed: faults.isEmpty,
+            // **THE TWO WAITS, ON A PASS AS WELL AS ON A FAILURE.** The
+            // budget is two seconds each; what the gate printed was only
+            // that both answers came inside it. An answer at 1.9 s and one
+            // at 0.1 s read identically, and the difference between them
+            // is the difference between a check with room and one about
+            // to fail. The single failure in 38 gate runs has stayed
+            // unreadable for exactly this reason.
             note: faults.isEmpty
-                ? "the row named `\(rowSaid ?? "?")` with no button "
-                  + "down, and pointing at the figure previewed "
-                  + "`\(haloPreview ?? "?")` on \(haloAtoms) atoms"
+                ? String(format: "the row named `%@` in %.1f s with no "
+                         + "button down, and pointing at the figure "
+                         + "previewed `%@` on %d atoms in %.1f s "
+                         + "(the patience is 2.0 s each)",
+                         rowSaid ?? "?", rowWait, haloPreview ?? "?",
+                         haloAtoms, figureWait)
                 : faults.joined(separator: "; "))
     }
 
@@ -969,15 +1004,32 @@ extension InteractionTest {
     /// the release. A check that measures latency when it means to measure
     /// behaviour fails for the wrong reason, and a gate that fails for the
     /// wrong reason teaches everybody to re-run it.
+    /// **AND IT SAYS HOW LONG IT WAITED**, which it did not until
+    /// 2026-12-07 although `pointingNamesWhatIsUnderIt`'s own comment said
+    /// *"the check now polls for up to two seconds and reports how long it
+    /// took"*. It polled; nothing reported anything. The elapsed time was
+    /// computed here and thrown away, so every passing run said only that
+    /// the answer arrived inside the budget and not whether it arrived in
+    /// 100 ms or 1,900.
+    ///
+    /// That is what has made the one failure in 38 gate runs unreadable.
+    /// Re-measured 2026-12-07 after it: **64 runs, 1,152 checks, 0
+    /// failures** — 40 on an idle machine and 24 with a release build
+    /// compiling throughout, which is the condition the note blamed. Not
+    /// reproduced either way, and nothing here is loosened on the strength
+    /// of a failure nobody can see. What is added is the number that would
+    /// have made it legible, so the next one is a data point rather than a
+    /// mystery.
     static func waitFor<T>(_ step: Double, _ limit: Double,
-                           _ read: @MainActor () -> T?) async -> T? {
+                           _ read: @MainActor () -> T?)
+        async -> (value: T?, waited: Double) {
         var waited = 0.0
         while waited < limit {
-            if let v = read() { return v }
+            if let v = read() { return (v, waited) }
             await settle(step)
             waited += step
         }
-        return read()
+        return (read(), waited)
     }
 
     /// **A CLICK OPENS A RESIDUE, A SECOND CLICK CLOSES IT, ⌘ ADDS.**
@@ -2197,11 +2249,12 @@ extension InteractionTest {
         // reading taken afterwards is the one asserted, so this cannot
         // pass by having waited: if they never agree, the last read is
         // still the lopsided one and the check fails on it.
-        let settled = await waitFor(0.1, 1.5) { () -> Bool? in
+        let agreed = await waitFor(0.1, 1.5) { () -> Bool? in
             let f = findField, c = commandField
             guard f != .zero, c != .zero else { return nil }
             return abs(f.height - c.height) <= 1 ? true : nil
-        } ?? false
+        }
+        let settled = agreed.value ?? false
         let find = findField, command = commandField
         guard find != .zero, command != .zero else {
             return Result(
@@ -2229,8 +2282,10 @@ extension InteractionTest {
             name: name, passed: faults.isEmpty,
             note: faults.isEmpty
                 ? String(format: "find %.0f×%.0f at x %.0f, command %.0f×%.0f "
-                         + "at x %.0f%@", find.width, find.height, find.minX,
+                         + "at x %.0f, agreed after %.1f s%@",
+                         find.width, find.height, find.minX,
                          command.width, command.height, command.minX,
+                         agreed.waited,
                          settled ? "" : " (they never agreed; the readings above are the last taken)")
                 : faults.joined(separator: "; "))
     }
