@@ -19168,3 +19168,42 @@ field rather than on its name — "keeps the rule about egress and not about
 a name", as `make-site.py` puts it. A count that disagrees with the
 manifest by one, for a stated reason, is the kind that looks like a defect
 until it is read.
+
+## Three instruments for this project's commonest defect, run by nothing
+
+`ci.sh` says it plainly about a harness it had forgotten to call: "a
+harness nothing invokes is a harness that cannot fail, which is this
+project's commonest defect wearing a lab coat." Comparing every app flag
+against the flags any script passes found eleven invoked by no script, and
+three of those are instruments written for exactly that defect.
+
+| flag | written because | measured today |
+| --- | --- | --- |
+| `--picktest` | picking moved to the live ID buffer "would simply never select anything again" while the app compiled and held 60 fps | `pick 1440,900 -> atom 563` |
+| `--sitetest` | "a marker that draws and does not select is this project's commonest defect, and a screenshot cannot tell the two apart" | column 48, ATP site, 27 residues → residue 49 of chain E, one sentence written, popover at 0.34, 0.31 |
+| `--chrome script\|sequence\|focus` | "a toggle that flips a flag no view reads looks identical from outside" | `script=true → false`; `sequence=true → false`; focus clears all three |
+
+All three already exit non-zero on the failure they were written for —
+`--chrome` compares the chrome before and after and fails on
+`before == after` — so nothing needed writing, only calling. They are five
+cases in `ci.sh` now, about 20 s, and the gate ran them.
+
+**Both failure paths were fired rather than assumed**: `--sitetest` on
+1UBQ, which has no ATP site, exits 1 with "no marker on this structure";
+`--chrome nonsense` exits 2. That second one found a defect in the stage I
+had just written. 2 is the instruments' word for "no engine, drawable or
+ribbon", which the frame checks skip aloud on, and it is ALSO `--chrome`'s
+word for an unknown toggle — and the toggle names come from my own case
+list. A typo there would have read as an environmental limit: five stages
+that never ran, reported as five that could not. The skip is narrowed to
+exit 2 without "unknown toggle".
+
+### And the instruments did not hang, zsh did
+
+Five runs in a loop all timed out at 90 s while the same commands worked
+one at a time, which read as a wedged app. It was the shell: this session
+runs zsh, where an unquoted `$inst_args` does not word-split, so the app
+got `--open 1ubq --picktest` as ONE argument, recognised no flag, and sat
+there with a window open until `timeout` killed it. `ci.sh` runs under
+bash, where it splits. Re-run under `bash -c`, all five pass in 3.5 s each.
+A harness tested in the wrong shell measures the shell.

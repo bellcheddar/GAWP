@@ -1301,6 +1301,60 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
     exit 1
   fi
 
+  # **THREE INSTRUMENTS BUILT FOR THIS PROJECT'S COMMONEST DEFECT, AND
+  # NOTHING RAN ANY OF THEM.** `--picktest`, `--sitetest` and `--chrome`
+  # were each written with the same reasoning in their own comments:
+  # picking moved onto the live ID buffer "would simply never select
+  # anything again" while the app compiled and held 60 fps; "a marker that
+  # draws and does not select is this project's commonest defect, and a
+  # screenshot cannot tell the two apart"; "a toggle that flips a flag no
+  # view reads looks identical from outside". All three exit non-zero on
+  # the failure they were written for -- `--chrome` compares the chrome
+  # state before and after and fails on `before == after` -- and no script
+  # in this repository invoked any of them, so all three could have been
+  # dead for a release and every stage here would have stayed green.
+  #
+  # `--sitetest` runs on 1ATP: it needs a structure that HAS a marker, and
+  # it exits 1 on "no marker on this structure", so a structure without one
+  # would fail for the wrong reason.
+  for inst_case in "picking:--open 1ubq --picktest" \
+                   "a site marker:--open 1atp --sitetest" \
+                   "the script toggle:--open 1ubq --chrome script" \
+                   "the sequence toggle:--open 1ubq --chrome sequence" \
+                   "focus mode:--open 1ubq --chrome focus"; do
+  inst_label="${inst_case%%:*}"
+  inst_args="${inst_case#*:}"
+  echo "── interaction · $inst_label ──"
+  inst_log=/tmp/gawp-ci-inst.log
+  set +e
+  # shellcheck disable=SC2086
+  timeout 90 ./build/GAWP.app/Contents/MacOS/GAWP \
+       -ApplePersistenceIgnoreState YES $inst_args > "$inst_log" 2>&1
+  inst_status=$?
+  set -e
+  if [ "$inst_status" -eq 0 ]; then
+    grep -E '^(pick|site|chrome) ' "$inst_log" | sed "s/^/instrument /"
+  elif [ "$inst_status" -eq 2 ] \
+       && ! grep -q "unknown toggle" "$inst_log"; then
+    # 2 is the instruments' word for "the viewport was not there to ask" --
+    # no engine, drawable or ribbon -- which is the condition the frame
+    # checks skip aloud on, so it is reported and passed over.
+    #
+    # EXCEPT for `--chrome`, where 2 ALSO means "unknown toggle", and the
+    # toggle names come from the case list right above rather than from the
+    # app. Skipping on that would have made a typo in my own list read as
+    # an environmental limit: five stages that never ran, reported as five
+    # that could not. Checked by passing `--chrome nonsense`, which exits
+    # 2 and now fails.
+    grep -E '^(pick|site|chrome) ' "$inst_log" >&2
+    echo "instrument $inst_label NOT VERIFIED THIS RUN — no engine, drawable or ribbon" >&2
+  else
+    echo "$inst_label failed — the instrument reported:" >&2
+    grep -E '^(pick|site|chrome) ' "$inst_log" >&2
+    exit 1
+  fi
+  done
+
   # **THE APP'S OWN ⌘E, WHICH NOTHING HAS EVER RUN.** `performExport` ends
   # in a save panel, so no unattended stage could reach it, and three
   # defects lived in it at once — including a surface that exported as a
