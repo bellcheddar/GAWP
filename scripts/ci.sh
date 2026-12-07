@@ -1355,6 +1355,65 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   fi
   done
 
+  # **⌥⌘F, AND THE TWO SEARCHES `INTERFACE.md` SAYS IT VERIFIED LIVE.**
+  #
+  # `--find` exists "so the resolver can be exercised against a real
+  # structure's real ribbon rather than a fixture", and no script ran it.
+  # §299's entry of 2026-11-24 ends: "Verified live on 1ATP: `GxGxxG` finds
+  # residues 50 to 55 (PKA's glycine-rich loop) and `DFG` finds 184 to
+  # 186." Both still do, and now something asks every build.
+  #
+  # THE SENTENCE IS CHECKED, NOT THE EXIT CODE. `--find` exits 0 on one or
+  # more columns, so a resolver that matched the WRONG residues would pass
+  # on the code alone -- and matching the wrong residues is the whole
+  # failure worth catching here. The control below is a query that must
+  # find nothing, so this stage has been seen to fail as well as pass.
+  for f_case in "GxGxxG:select residues 50 to 55 of chain E" \
+                "DFG:select residues 184 to 186 of chain E"; do
+  f_q="${f_case%%:*}"
+  f_want="${f_case#*:}"
+  echo "── interaction · ⌥⌘F · $f_q ──"
+  f_log=/tmp/gawp-ci-find.log
+  set +e
+  timeout 90 ./build/GAWP.app/Contents/MacOS/GAWP \
+       -ApplePersistenceIgnoreState YES --open 1atp --find "$f_q" \
+       > "$f_log" 2>&1
+  f_status=$?
+  set -e
+  if [ "$f_status" -eq 2 ]; then
+    echo "search    $f_q NOT VERIFIED THIS RUN — no ribbon" >&2
+  elif [ "$f_status" -ne 0 ]; then
+    echo "⌥⌘F found nothing for $f_q, which INTERFACE.md §299 says it finds:" >&2
+    grep -E '^find ' "$f_log" >&2
+    exit 1
+  elif ! grep -qF "find      Return: $f_want" "$f_log"; then
+    echo "⌥⌘F matched something other than INTERFACE.md §299's residues:" >&2
+    echo "  wanted  Return: $f_want" >&2
+    grep -E '^find ' "$f_log" >&2
+    exit 1
+  else
+    grep -E '^find ' "$f_log" | sed "s/^/search    /"
+  fi
+  done
+  # THE CONTROL. A query that matches nothing must exit 1, or the two cases
+  # above are a check that cannot fail.
+  echo "── interaction · ⌥⌘F · a query that must miss ──"
+  set +e
+  timeout 90 ./build/GAWP.app/Contents/MacOS/GAWP \
+       -ApplePersistenceIgnoreState YES --open 1ubq --find "zzzznotathing" \
+       > /tmp/gawp-ci-find-control.log 2>&1
+  f_control=$?
+  set -e
+  if [ "$f_control" -eq 1 ]; then
+    echo "search    a query for nothing finds nothing, and says so"
+  elif [ "$f_control" -eq 2 ]; then
+    echo "search    the control NOT VERIFIED THIS RUN — no ribbon" >&2
+  else
+    echo "⌥⌘F reported a match for a query that cannot match (exit $f_control):" >&2
+    grep -E '^find ' /tmp/gawp-ci-find-control.log >&2
+    exit 1
+  fi
+
   # **THE APP'S OWN ⌘E, WHICH NOTHING HAS EVER RUN.** `performExport` ends
   # in a save panel, so no unattended stage could reach it, and three
   # defects lived in it at once — including a surface that exported as a

@@ -19207,3 +19207,35 @@ got `--open 1ubq --picktest` as ONE argument, recognised no flag, and sat
 there with a window open until `timeout` killed it. `ci.sh` runs under
 bash, where it splits. Re-run under `bash -c`, all five pass in 3.5 s each.
 A harness tested in the wrong shell measures the shell.
+
+## ⌥⌘F, and the two searches the spec says it verified live
+
+`--find` is the fifth instrument no script invoked. It exists "so the
+resolver can be exercised against a real structure's real ribbon rather
+than a fixture", and `INTERFACE.md` §299 (2026-11-24) ends with a claim
+precise enough to check: "Verified live on 1ATP: `GxGxxG` finds residues
+50 to 55 (PKA's glycine-rich loop) and `DFG` finds 184 to 186."
+
+Both hold, to the residue:
+
+| query | columns | what Return would submit |
+| --- | --- | --- |
+| `GxGxxG` | 49–54 | `select residues 50 to 55 of chain E` |
+| `DFG` | 183–185 | `select residues 184 to 186 of chain E` |
+
+Three cases in the gate now, and **the SENTENCE is asserted rather than
+the exit code**: `--find` exits 0 on one or more columns, so a resolver
+that matched the wrong residues would pass on the code alone, and matching
+the wrong residues is the failure worth catching. Proved by mutation —
+the same two runs against a deliberately wrong expectation fail. The third
+case is a control, a query that must find nothing and exit 1.
+
+### What ⌥⌘F does not search, which looks like a defect and is not
+
+`--find "ATP"` on 1ATP reports no match, on the very structure whose ATP
+site marker `--sitetest` clicks two stages earlier. So do `GLU`,
+`glutamate`, `chain E` and `ATP site`. §299 defines the field as number
+(`170`), name (`E170`) and motif (`DFG`, `GxGxxG`) — three shapes told
+apart by what they look like — and a ligand is none of them. Written down
+because the first reading of that empty result was a broken resolver on a
+structure that demonstrably has the thing being searched for.
