@@ -19297,3 +19297,37 @@ red` reports `complete` at each of the four prefixes.
 
 Nothing was wrong with the mask. The command could not be run as
 documented, and its failure wore the costume of a broken measurement.
+
+## Generator ③ measures itself
+
+`gawp-cli pymol-corpus 20` reports **scripts 20 · clean 20 · 100.0% ·
+pairs 20**, and skips `bg_color:10 dss:5 remove:4` as having no GAWP
+equivalent. The rate is near-100% by construction: `PymolCorpus`
+synthesises the scripts from its own idiom pools — ten accessions, twelve
+ligands, four chains, fixed seed 20261118 — and then converts them, so
+every script is built from idioms the `.pml` reader already handles.
+
+What the specs describe is a different thing. `BUILD.md` task 3.4's
+acceptance is "≥90% of **scraped** scripts convert cleanly". `LLM.md` ③ is
+"GitHub holds tens of thousands of PyMOL scripts… Gives the real-world
+distribution of what people actually do." Nothing scrapes, nothing reads a
+directory, and there is no network in this path at all.
+
+The seeded RNG is deliberate and well-argued in its own comment — "an
+unreproducible training set is the wrong default" for a project that
+freezes bindings to get byte-reproducible figures. The gap is not the
+synthesis. It is that no file recorded the synthesis, while two files
+describe mining, and the 2026-11-18 Phase 3 status discusses generator
+③'s 52,324 examples without saying where they come from.
+
+**Not changed: the status, or the number.** The repository holds one real
+`.pml` — `fixtures/pml/figure3.pml`, task 1.12's own acceptance case — so
+no honest conversion rate over real scripts is available offline beyond
+n=1. What a reader needs to know is recorded instead: generator ③'s share
+of the 250k split is synthetic PyMOL *idiom*, not observed PyMOL *usage*,
+and `LLM.md` ③'s distribution claim is unmet.
+
+The usage line did claim the stronger thing — `pymol-corpus <dir>   mine
+.pml scripts into training pairs`, an argument the command does not accept
+for work it does not do — and is now `pymol-corpus [n] [out]   SYNTHESISE
+n PyMOL-idiom scripts, convert`.

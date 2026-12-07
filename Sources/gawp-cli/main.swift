@@ -298,7 +298,7 @@ func usage(_ why: UsageReason = .misuse) -> Never {
       corpus <n> [out]         generator ② from real structures
       grounded <n> [out]       generator ③, grounded in a structure
       ambiguity <n> [out]      ambiguous and multi-turn pairs (task 3.5)
-      pymol-corpus <dir>       mine .pml scripts into training pairs
+      pymol-corpus [n] [out]   SYNTHESISE n PyMOL-idiom scripts, convert
       mask-server [port]       constrained-decoding mask service (task 3.1)
       eval <predictions.jsonl> score predictions against the grammar
       viability <statement>    the mask's verdict on each prefix
@@ -3544,6 +3544,27 @@ do {
 
     case "pymol-corpus":
         // Generator ③ (task 3.4).
+        //
+        // **IT SYNTHESISES THE SCRIPTS IT THEN CONVERTS, and the usage
+        // line said it mined them.** That line read
+        // `pymol-corpus <dir>   mine .pml scripts into training pairs`:
+        // an argument this command does not accept, for work it does not
+        // do. `PymolCorpus` builds PyMOL-idiom scripts from its own pools
+        // -- ten accessions, twelve ligands, four chains -- under a fixed
+        // seed, and `generate(scripts:)` converts those. There is no
+        // directory, no scraping and no network.
+        //
+        // The number that follows is therefore the generator measured
+        // against itself: `pymol-corpus 20` reports "scripts 20 clean 20
+        // 100.0%", which is near-100% by construction because the pools
+        // are made of idioms the reader already handles. `BUILD.md` task
+        // 3.4 asks for "≥90% of SCRAPED scripts convert cleanly" and
+        // `LLM.md` ③ describes GitHub's "tens of thousands of PyMOL
+        // scripts" for "the real-world distribution of what people
+        // actually do". Neither is what this measures. Recorded in
+        // BENCHMARKS.md and BUILD.md's log rather than changed here: what
+        // would close it is a corpus of real scripts, which needs network
+        // or a commit, and that is the author's call.
         let pn = rest.compactMap { Int($0) }.first ?? 5000
         var pc = PymolCorpus()
         let (ppairs, prep) = pc.generate(scripts: pn)
