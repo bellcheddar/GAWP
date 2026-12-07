@@ -315,10 +315,40 @@ public enum ColourScheme {
         let sentence = names.count == 1
             ? "\(names[0]) is a motif, not a \(base.title)"
             : "the last \(names.count) are motifs, not \(base.title)"
+        // **A KEY THAT KEYS NOTHING, unless it says so.**
+        //
+        // `colour the cross-brace zinc module in magenta` on a 1FBV
+        // coloured by chain gives the motif (197, 113, 194) and gives
+        // chain C (197, 113, 194): measured off the figure, not guessed.
+        // The legend then carried TWO entries of one colour, so a magenta
+        // ribbon could be read as either and the key resolved nothing --
+        // the one thing a legend exists to do.
+        //
+        // The colour is NOT changed. The user asked for magenta by name
+        // and gets magenta; silently nudging it would make the figure
+        // disagree with the sentence that produced it, which is the
+        // defect this whole surface is about. GAWP says what it cannot
+        // resolve instead of resolving it on the reader's behalf.
+        let hits = named.compactMap { n in
+            base.entries.first { $0.colour == n.colour }
+                .map { (motif: n.label, entry: $0.label) }
+        }
+        // The sentence above has already said the motif's name when there
+        // is one of it, so this does not say it again: the note is capped
+        // at half the figure's width and a repeated 23-character name is
+        // what pushes it into the cap on a narrow export.
+        let clash: String?
+        switch (hits.count, names.count) {
+        case (0, _):  clash = nil
+        case (1, 1):  clash = "and the same colour as \(hits[0].entry)"
+        case (1, _):  clash = "\(hits[0].motif) and \(hits[0].entry) "
+                            + "are the same colour"
+        default:      clash = "\(hits.count) pairs here are the same colour"
+        }
         return Legend(
             title: base.title,
             entries: base.entries + extra,
-            note: [base.note, sentence].compactMap { $0 }
+            note: [base.note, sentence, clash].compactMap { $0 }
                   .joined(separator: " \u{2014} "))
     }
 

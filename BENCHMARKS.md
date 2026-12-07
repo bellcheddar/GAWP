@@ -18922,3 +18922,32 @@ found the other two in one command.
 All five call sites now read `structure.assignedMotifs`, and the comment
 records what it got wrong rather than quietly reading as though it had been
 right.
+
+## Two legend entries, one colour, and a key that keyed nothing
+
+Found by looking at the figure, not by a test. `colour the protein by
+chain` then `colour the cross-brace zinc module in magenta` on 1FBV gives a
+legend of four entries — A, B, C and the motif — and chain C and the motif
+are the SAME magenta. Sampled off the rendered PNG with the repository's
+own dependency-free decoder rather than judged by eye: both are exactly
+(197, 113, 194).
+
+So the legend listed two things in one colour. A magenta ribbon could be
+read as either, and the key resolved nothing, which is the single thing a
+legend exists to do. Every check was green over it: the colouring is
+correct, the legend is correct, and the figure is ambiguous.
+
+**The colour is not changed.** The user asked for magenta by name and gets
+magenta; nudging it would make the figure disagree with the sentence that
+produced it, which is the defect this whole surface exists to prevent. The
+note says what GAWP cannot resolve instead of resolving it for the reader:
+
+> cross-brace zinc module is a motif, not a chain — and the same colour as C
+
+The clash half of that sentence does not repeat the motif's name, because
+the half before it has already said it. The note is capped at half the
+figure's width — the cap that stops `measurement` returning nil and losing
+the legend entirely — and a repeated 23-character name is exactly what
+pushes a note into that cap on a narrow export.
+
+`screenshots/legend-colour-clash.gawp` reproduces it.
