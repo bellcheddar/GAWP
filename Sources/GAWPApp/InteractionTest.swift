@@ -2877,3 +2877,255 @@ extension InteractionTest {
         return failures
     }
 }
+
+// MARK: - `--zoomtest`, which measures a REAL scroll
+
+extension InteractionTest {
+    /// How many camera sentences have been written into the script, by any
+    /// route. `dragSentences` counts only the drag's own `turn`; this
+    /// counts every `turn`, `pan` and `zoom` that reaches the script, which
+    /// is what a gesture OTHER than the drag has to be judged on.
+    @MainActor static var cameraSentences = 0
+
+    /// `--zoomtest <seconds>`: scroll over the viewport for that long and
+    /// say how the frames went.
+    ///
+    /// **WHY THIS EXISTS.** Marc's ruling of 2026-12-02 was about cost:
+    /// a drag used to rewrite its sentence on every change, *"each rewrite
+    /// is a new `SceneState.revision` and SwiftUI re-evaluates the shell
+    /// for it: on 1ATP that was 865 of 1230 main-thread samples and a drag
+    /// at 52 frames a second, against 59.9 with the write held back"*. The
+    /// drag was fixed and `--dragtest` was built to hold it fixed.
+    ///
+    /// **The wheel was never looked at.** `theWheelZooms` posts four
+    /// notches 80 ms apart and asks only whether the distance changed —
+    /// four events in a third of a second cost nothing and prove nothing
+    /// about a trackpad, which delivers a continuous stream of precise
+    /// deltas, many per frame. So this posts that stream, for seconds, and
+    /// reports the things a hand feels: the frame INTERVAL's median, 95th
+    /// percentile and worst; how many frames traced and how many fell back
+    /// to the rasteriser; how many sentences the gesture wrote; and whether
+    /// the scene or the tracer was rebuilt by something that moved only the
+    /// camera.
+    static var zoomTestSeconds: Double? {
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: "--zoomtest"), i + 1 < args.count
+        else { return nil }
+        return Double(args[i + 1])
+    }
+
+    static func runZoomTest(seconds: Double, camera: @escaping () -> Camera) {
+        Task { @MainActor in
+            await zoomTest(seconds: seconds, camera: camera)
+        }
+    }
+
+    /// One precise-delta scroll event, the kind a trackpad sends.
+    ///
+    /// `units: .pixel` is what makes `hasPreciseScrollingDeltas` true in
+    /// the `NSEvent` the view receives, which is the branch
+    /// `LayerBackedView.scrollWheel` takes for a trackpad. Posting
+    /// `units: .line` would measure the mouse wheel's branch instead, and
+    /// the mouse is the gesture that CANNOT produce a stream.
+    private static func postScroll(_ delta: Int32) {
+        guard let e = CGEvent(scrollWheelEvent2Source: nil, units: .pixel,
+                              wheelCount: 1, wheel1: delta,
+                              wheel2: 0, wheel3: 0) else { return }
+        e.post(tap: .cghidEventTap)
+    }
+
+    private static func zoomTest(seconds: Double,
+                                 camera: @escaping () -> Camera) async {
+        guard let window = NSApplication.shared.windows.first(
+                where: { $0.isVisible }),
+              let view = window.contentView else {
+            print("zoom      COULD NOT MEASURE — no visible window")
+            exit(2)
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        await settle(0.5)
+        guard NSApp.isActive, window.isKeyWindow else {
+            let other = NSWorkspace.shared.frontmostApplication?
+                .localizedName ?? "another application"
+            print("zoom      COULD NOT MEASURE — GAWP did not become "
+                  + "active (\(other) is frontmost), so synthetic scroll "
+                  + "events would be discarded.")
+            exit(2)
+        }
+        ImpostorRenderer.gpuTimeSink = { t in
+            Task { @MainActor in FrameCounter.shared.recordGPU(t) }
+        }
+        let counter = FrameCounter.shared
+        // The pointer has to be OVER the viewport: a scroll event is
+        // delivered by position, and one over the margin scrolls the
+        // margin.
+        guard let metal = metalFrame(in: window),
+              let main = NSScreen.screens.first else {
+            print("zoom      COULD NOT MEASURE — no viewport on screen")
+            exit(2)
+        }
+        let onScreen = window.convertPoint(
+            toScreen: CGPoint(x: metal.midX,
+                              y: view.bounds.height - metal.midY))
+        moveCursor(to: CGPoint(x: onScreen.x,
+                               y: main.frame.height - onScreen.y))
+        await settle(0.3)
+        // **A WARM-UP SCROLL, so the measured one is not the first after a
+        // load.** `--dragtest` does the same and for the same reason: the
+        // first gesture after a structure opens lands while the scene is
+        // still being finished, and the rebuilds that belong to the LOAD
+        // are then counted against the gesture. Measured on 1ATP without
+        // this: three scene rebuilds and one tracer rebuild during a
+        // scroll that wrote no sentence at all.
+        for _ in 0..<12 { postScroll(2); await settle(0.008) }
+        for _ in 0..<12 { postScroll(-2); await settle(0.008) }
+        await settle(1.0)
+
+        let before = camera().distance
+        let sentencesBefore = cameraSentences
+        let tracedBefore = counter.tracedFrames
+        let newBefore = counter.tracedNewFrames
+        let rasterBefore = counter.rasterFrames
+        let sceneBefore = FrameCounter.sceneBuilds
+        let tracerBefore = FrameCounter.tracerBuilds
+        let gpuBefore = counter.gpuSamples.count
+        counter.recordingFrames = true
+        let firstStamp = counter.frameStamps.count
+
+        // **IN AND OUT, so the camera neither flies into the molecule nor
+        // away from it.** A one-way scroll ends either inside the figure or
+        // with it a dot, and both measure a view nobody is looking at.
+        let start = CACurrentMediaTime()
+        var now = start
+        var events = 0
+        while now - start < seconds {
+            // ±2 px a tick at 125 Hz is a brisk two-finger scroll, which is
+            // several events per displayed frame — the case a notch at 80 ms
+            // cannot produce.
+            let phase = (now - start) / 1.6 * 2 * .pi
+            postScroll(sin(phase) > 0 ? 2 : -2)
+            events += 1
+            await settle(0.008)
+            now = CACurrentMediaTime()
+        }
+        let lastStamp = counter.frameStamps.count
+        let duration = CACurrentMediaTime() - start
+        let sentencesWhileMoving = cameraSentences - sentencesBefore
+        // **READ BEFORE THE SETTLE, so the shares are of the frames the
+        // stamps counted.** Taking them after the one-second wait reported
+        // "105 of 43 frames path traced" — the traced count included the
+        // settle and the frame count did not.
+        let traced = counter.tracedFrames - tracedBefore
+        let new = counter.tracedNewFrames - newBefore
+        let raster = counter.rasterFrames - rasterBefore
+        let scene = FrameCounter.sceneBuilds - sceneBefore
+        let tracer = FrameCounter.tracerBuilds - tracerBefore
+        await settle(1.0)
+        counter.recordingFrames = false
+        let sentences = cameraSentences - sentencesBefore
+
+        let stamps = counter.frameStamps
+        let held = Phase(intervals: intervals(stamps[firstStamp..<lastStamp]))
+        let frames = lastStamp - firstStamp
+        let hz = Double(window.screen?.maximumFramesPerSecond ?? 60)
+        let displayMs = 1000 / hz
+        let after = camera().distance
+
+        if abs(after - before) < 0.001 {
+            print("zoom      COULD NOT MEASURE — \(events) scroll events "
+                  + "left the camera at \(after) Å, so they are not "
+                  + "reaching the viewport. This says nothing about the app.")
+            exit(2)
+        }
+        print(String(format: "zoom      %d frames in %.1f s (%.1f fps) over "
+                     + "%d scroll events; the camera went %.1f Å to %.1f Å",
+                     frames, duration, Double(frames) / duration,
+                     events, Double(before), Double(after)))
+        print(String(format: "zoom      frame interval %.1f ms median, "
+                     + "%.1f ms p95, %.1f ms worst (the display's is "
+                     + "%.1f ms)",
+                     held.at(0.5), held.at(0.95), held.worst, displayMs))
+        print("zoom      \(traced) of \(frames) frames path traced "
+              + "(\(new) a new sample, \(traced - new) the held image), "
+              + "\(raster) rastered")
+        print("zoom      scene rebuilt \(scene) times and the tracer "
+              + "\(tracer) times while only the camera moved")
+        let gpu = Array(counter.gpuSamples[gpuBefore...]).sorted()
+        var gpuMedian = 0.0
+        if !gpu.isEmpty {
+            gpuMedian = gpu[gpu.count / 2]
+            print(String(format: "zoom      gpu %.2f ms median, %.2f ms p95, "
+                         + "%.2f ms worst over %d frames ",
+                         gpuMedian,
+                         gpu[min(Int(Double(gpu.count) * 0.95), gpu.count - 1)],
+                         gpu[gpu.count - 1], gpu.count)
+                  + "(\(FrameBudget.sentence))")
+        }
+        print("zoom      \(sentencesWhileMoving) sentence(s) written while "
+              + "the scroll was moving and \(sentences) by the time it "
+              + "stopped")
+        // **THE PART OF A FRAME THE GPU DID NOT SPEND**, which is the only
+        // part a gesture is answerable for. See the verdict below.
+        let overhead = held.at(0.5) - gpuMedian
+        print(String(format: "zoom      %.1f ms of the median frame was not "
+                     + "the GPU drawing it", overhead))
+
+        // **THE VERDICT, in the same terms as a drag's.** The gesture is
+        // different; what a hand feels is not.
+        var failures: [String] = []
+        // **ONE SENTENCE A GESTURE, WRITTEN WHEN THE HAND STOPS.** Marc's
+        // ruling of 2026-12-02 was made about the drag and is a rule about
+        // the SCRIPT, not about one gesture: a number that changes sixty
+        // times a second cannot be read, and each write is a
+        // `SceneState.revision` that re-evaluates the shell.
+        if sentencesWhileMoving > 1 {
+            failures.append("the scroll wrote its sentence "
+                + "\(sentencesWhileMoving) times while it was still moving")
+        }
+        if sentences != 1 {
+            failures.append("the gesture left \(sentences) writes of its "
+                + "sentence behind, not one")
+        }
+        // **NOT A FRAME RATE, AND THAT IS NOT A SOFTER BAR.**
+        //
+        // `--dragtest` can hold one because a turn leaves the figure the
+        // same size on the glass, so a traced frame costs what it costs
+        // whichever way the molecule is facing. **A zoom changes exactly
+        // that.** Scrolling in makes the molecule cover more of the frame,
+        // more primary rays meet it, and the trace gets dearer — measured,
+        // 1ATP from 139.8 Å to 112.6 Å took the GPU from 11.7 to 23.0 ms a
+        // frame. A rate bar here would fail on the figure getting bigger,
+        // which is physics and not a defect, and it would pass a gesture
+        // that wasted 100 ms of CPU on a figure cheap enough to hide it.
+        //
+        // What the gesture IS answerable for is the time a frame takes
+        // that the GPU did not spend drawing it. That is where the defect
+        // this instrument was built for lived: 1UBQ scrolled at 116.7 ms a
+        // frame while the GPU wanted 10.0 — **107 ms of main thread**, one
+        // `SceneState.revision` and one re-evaluated shell per scroll
+        // event. Fixed, the same figure leaves 5 ms.
+        //
+        // Half a display interval is the bar. Medians, because the GPU
+        // samples and the frame stamps are separate series and cannot be
+        // paired frame by frame; it is enough to tell 5 ms from 107.
+        if gpuMedian > 0, overhead > displayMs / 2 {
+            failures.append(String(
+                format: "%.1f ms of the median %.1f ms frame was not the "
+                    + "GPU drawing it, with the GPU taking %.1f ms: the "
+                    + "gesture is costing the main thread",
+                overhead, held.at(0.5), gpuMedian))
+        }
+        if scene > 0 || tracer > 0 {
+            failures.append("the scene was rebuilt \(scene) times and the "
+                + "tracer \(tracer) times by a gesture that changed "
+                + "nothing but the camera")
+        }
+        if failures.isEmpty {
+            print("ok   zoom — one sentence, and smooth")
+            exit(0)
+        }
+        for f in failures { print("FAIL zoom — \(f)") }
+        exit(1)
+    }
+}

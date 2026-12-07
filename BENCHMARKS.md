@@ -19548,3 +19548,118 @@ on one was wrong on the other by two residues on the heavy chain and by
 seven on the light"*). The notes say what is known and not fixed: the eight
 stale screenshots, the `--expand`/`--seqcolour` window, and the hover check
 that has failed once in 38 runs.
+
+### 2026-12-07 — four defects on the 1.63 build, each measured before and after
+
+Marc, on the TestFlight build: *"1) Structure moves and shakes when moving the
+screen. 2) Structure raytracing is still flickering and speckling after
+rotation. 3) On the canvas, move the 'help' link so it is in the same position
+as the 'close' link is on the help panel. 4) We are getting some weird-looking
+artifacts for beta strands where the sheet is a thin line edge on."*
+
+#### 1 · the scroll wheel wrote a script sentence per event
+
+`--dragtest` reported both 1UBQ and 1N8Z clean — 59.6 fps, 0 sentences while
+the pointer moved — so the drag was not it. The **other** route to the camera
+had never been measured: `theWheelZooms` posts four notches 80 ms apart and
+asserts only that the distance changed, which four events cannot fail to do. A
+trackpad sends a continuous stream of precise deltas, several per frame, and
+`zoomBy` called `onCameraSentence` on every one of them.
+
+New instrument `--zoomtest <s>`, posting ~125 precise deltas a second over the
+viewport. 1UBQ at 1440×900, the smallest structure there is:
+
+| | before | after |
+|---|---|---|
+| frames a second | **8.6** | **59.9** |
+| frame interval, median | **116.7 ms** | **16.7 ms** |
+| of that, not the GPU drawing | **104.8 ms** | **4.1 ms** |
+| sentences written while scrolling | **43** | **0** |
+| sentences left by the gesture | 43 | 1 |
+
+The fix is the drag's own machinery, which Marc's ruling of 2026-12-02 built
+and the wheel never received: `beginInteraction()` while the gesture is live,
+the sentence deferred by `dragPause` and written once when the scroll rests,
+`settle()` after the write. Measured green on 1ATP (−5.2 ms) and on 1UBQ with
+a surface (−17.3 ms, GPU-bound); both figures 0 sentences while moving, 1 at
+the end.
+
+**The verdict is not a frame rate, and that is not a softer bar.** A drag
+leaves the figure the same size on the glass; a zoom does not, and tracing a
+nearer figure honestly costs more — 1ATP from 139.8 Å to 112.6 Å took the GPU
+from 11.7 to 23.0 ms a frame. A rate bar would fail on that and pass a wasted
+100 ms on any figure cheap enough to hide it. The bar is instead the part of a
+frame the GPU did not spend, which is exactly where the defect lived. Fired
+against the restored defect before being trusted: *"104.8 ms of the median
+116.7 ms frame was not the GPU drawing it"*.
+
+#### 2 · the settle handed over from a composite to a mean, in one frame
+
+`MotionFlickerTests` measures a figure WHILE it turns and must subtract the
+motion to do it. Nothing measured the frames AFTER the hand comes off — the
+easier measurement, and the one the complaint is about: the camera is still, so
+a converged renderer changes nothing between frames and every change is flicker
+by definition. New `SettleFlickerTests` holds the camera still for 24 frames
+after an eight-frame drag.
+
+Ubiquitin as sticks, mean frame-to-frame change in luma of 255:
+
+| frames | before | after |
+|---|---|---|
+| 1–13 (the composite) | **1.1 every frame** | 0.9 falling to 0.2 |
+| 14 (the hand-over) | **1.42**, a 29% step | no step |
+| 15–24 (the mean) | 0.1 | 0.1 |
+| pixels per thousand moving > 16 of 255, at the step | **30** | under 2 |
+
+The composite is an exponential average with a 16-frame window, so it never
+converges; the accumulator is a true 1/N mean, which does. `tracedLiveFrame`
+showed one whole for fifteen samples and the other whole from the sixteenth.
+`MovingFrame.compose` now crossfades between them across the window. At
+`blend == 0` — every frame of a drag — the arithmetic is bit-for-bit what it
+was, which is what leaves `MotionFlickerTests` untouched.
+
+#### 3 · the canvas `help` link
+
+Moved to `close`'s position, confirmed by photographing the real window rather
+than by reading the code. Two wrong positions on the way, both found by eye and
+neither visible to any test:
+
+1. In the splash's overlay the link **did not appear at all**. That container
+   is full bleed to the WINDOW — the margin is a `safeAreaInset` and the Metal
+   view under it ignores the safe area — so the link drew behind the script
+   column. `SplashDoors` carries the same note about its three doors.
+2. Padded clear of the margin it appeared in the right column and **30 pt
+   above** `close`, because that container also starts under the title bar and
+   the help page's does not.
+
+Both gaps would have closed with a constant, and both constants would have been
+wrong at the next window chrome or type scale. The link is now drawn in the
+same overlay as `HelpPage`, as its `else` — one container, so the two cannot
+drift, and `help` is off screen while the page is open without a rule for it.
+Measured on 1UBQ at 2880×1800: `close` ends at x 2192, `help` at x 2195, both
+on the same baseline.
+
+#### 4 · β-strand arrowheads collapsed to a point
+
+Isolated by rendering the same figure with and without arrows: the notches and
+slivers in Marc's screenshot vanished with arrows off, which named
+`RibbonProfile.widthScale`. The taper `1.5 * (f - 0.85) / 0.15` was driven by
+`runFraction`, which takes only the few values `k / span` a strand's residue
+count produces. For a six-residue strand those are 0, 1/6 … 1, and the only one
+inside the head is `f = 1`, **where the scale is exactly zero** — so an
+ordinary strand got no flare and one ring of nothing.
+
+`RibbonSample.arrowTail` now counts residues to the end of the stretch, a
+continuous quantity, and the taper is sampled every `1/subdivisions` of a
+residue instead of once. The widest head ring is `1.5 * (1 - 1/8)` = 1.3125 and
+the tip is under 0.02 Å.
+
+**Three tests passed throughout and two of them could not have failed.**
+`arrowhead()` asked the pure function for `f = 0.86`, a value no strand
+produces. `perStrandFractions` asserted `max() > 0.8`, true of the collapse as
+well as of an arrow. `arrowWidens` asserted *nothing at all*, in two
+independent ways: its `runFraction` window 0.82–0.9 never matched, so the
+`if let ringIndex` body never ran, and its width helper still indexed
+`ring * 4 + k` from the four-corner era. All three are rewritten against real
+1UBQ geometry and fail on the defect.
+

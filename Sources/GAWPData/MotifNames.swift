@@ -249,7 +249,7 @@ extension Structure {
     /// there and not in `motifs`: the charge-relay triad is three
     /// residues that are not adjacent, and the cross-brace zinc module is
     /// eight. Anything asking "does this structure have a motif called X"
-    /// has to look at both, and `motifs` wins a residue both name \u2014 the
+    /// has to look at both, and `motifs` wins a residue both name — the
     /// same precedence `MotifPrecedence` applies between sources, because
     /// a region is the better answer where one exists.
     ///

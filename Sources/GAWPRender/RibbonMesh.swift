@@ -88,7 +88,7 @@ public final class RibbonMesh {
             ?? RibbonProfile.dimensions(style: style, kind: s.kind,
                                         nucleic: s.isNucleic)
         halfWidth *= RibbonProfile.widthScale(kind: s.kind,
-                                              runFraction: s.runFraction,
+                                              tail: s.arrowTail,
                                               arrows: arrows)
         let e = RibbonProfile.profileExponent(style: style, kind: s.kind,
                                               nucleic: s.isNucleic)
@@ -121,7 +121,7 @@ public final class RibbonMesh {
             ?? RibbonProfile.dimensions(style: style, kind: s.kind,
                                         nucleic: s.isNucleic)
         halfWidth *= RibbonProfile.widthScale(kind: s.kind,
-                                              runFraction: s.runFraction,
+                                              tail: s.arrowTail,
                                               arrows: arrows)
         let e = RibbonProfile.profileExponent(style: style, kind: s.kind,
                                               nucleic: s.isNucleic)

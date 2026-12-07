@@ -1268,6 +1268,56 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   fi
   done
 
+  # **AND THE OTHER WAY THE CAMERA MOVES.**
+  #
+  # Every word of the stage above is about a DRAG, and the ruling it holds
+  # — one sentence a gesture, written when the hand stops — is about the
+  # script rather than about one gesture. The wheel never got it. The only
+  # check that had ever touched the wheel posted four notches 80 ms apart
+  # and asked whether the distance changed, which four events cannot fail
+  # to do; a trackpad sends a continuous stream, several events per frame.
+  #
+  # Measured on 1UBQ, the smallest structure there is, before the fix:
+  # 8.6 frames a second, a 116.7 ms frame interval, and 43 rewrites of
+  # `zoom the view to N angstroms` in five seconds. That is Marc's
+  # "structure moves and shakes when moving the screen", 2026-12-07.
+  #
+  # `--zoomtest` fails on a sentence written while the scroll moves, on
+  # other than one sentence a gesture, on any scene or tracer rebuild, and
+  # on more than half a display interval of a frame that the GPU did not
+  # spend. **It does NOT hold a frame rate, and that is not a softer bar:**
+  # scrolling in makes the figure cover more of the glass and a traced
+  # frame honestly costs more, so a rate here would fail on physics and
+  # pass a wasted 100 ms on any figure cheap enough to hide it.
+  for zm_case in "1ubq:--open 1ubq" "1atp:--open 1atp" \
+                 "1ubq-surface:--open 1ubq --zoomtest 6 --surface"; do
+  zm_structure="${zm_case%%:*}"
+  zm_args="${zm_case#*:}"
+  case "$zm_args" in
+    *--zoomtest*) : ;;
+    *) zm_args="$zm_args --zoomtest 6" ;;
+  esac
+  echo "── interaction · a sustained scroll · $zm_structure ──"
+  zm_log=/tmp/gawp-ci-zoom-$zm_structure.log
+  set +e
+  # shellcheck disable=SC2086
+  timeout 90 ./build/GAWP.app/Contents/MacOS/GAWP \
+       -ApplePersistenceIgnoreState YES $zm_args \
+       > "$zm_log" 2>&1
+  zm_status=$?
+  set -e
+  if [ "$zm_status" -eq 0 ]; then
+    grep -E '^(zoom|ok  ) ' "$zm_log" | sed "s/^/wheel     $zm_structure · /"
+  elif [ "$zm_status" -eq 2 ]; then
+    grep -E '^zoom ' "$zm_log" | sed "s/^/wheel     $zm_structure · /"
+    echo "wheel     SCROLL NOT VERIFIED THIS RUN on $zm_structure — re-run with GAWP able to come to the front" >&2
+  else
+    echo "the sustained scroll failed on $zm_structure. Its output:" >&2
+    grep -E '^(zoom|FAIL|ok) ' "$zm_log" >&2
+    exit 1
+  fi
+  done
+
   # **THE SPLASH IS A SECOND LAUNCH, BECAUSE IT IS A DIFFERENT SCREEN.**
   #
   # Every check in the run above needs a figure, which is why it launches

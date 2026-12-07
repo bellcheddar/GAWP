@@ -2049,22 +2049,27 @@ struct AppTierTests {
         }
         let drops = calls("beginInteraction()")
         let restores = calls("settle()")
-        // **THREE CONTINUOUS GESTURES DROP, AND FOUR THINGS RESTORE.**
+        // **FOUR CONTINUOUS GESTURES DROP, AND FOUR THINGS RESTORE.**
         //
         // The orbit, the pan and the pinch are continuous: they hold the
         // renderer at interactive quality for as long as the fingers are
         // down, so each drops the tier on its first change and restores it
         // on end.
         //
-        // The scroll wheel, added 2026-11-26, is DISCRETE. There is no end
-        // to settle at, and dropping the tier and restoring it in the same
-        // statement would cost a frame and buy nothing — so it only
-        // restores, which is also what resets the accumulation after the
-        // camera has moved. An unpaired DROP would still be the defect this
-        // test is named for; an unpaired restore is not.
-        #expect(drops == 3, "\(drops) gestures drop the tier, expected 3")
+        // **AND SO IS A SCROLL, since 2026-12-07.** This test said the
+        // wheel was *"DISCRETE. There is no end to settle at"* and counted
+        // three drops because of it. That was true of a MOUSE notch and
+        // was never true of a trackpad, which sends a continuous stream of
+        // precise deltas, several per displayed frame — and `zoomBy` is
+        // the same call for both. Giving the scroll the drag's own
+        // machinery gave it the end it was said not to have: the sentence
+        // is written once when the scroll rests, and `writeZoomSentence`
+        // settles the tier there. Measured by `--zoomtest`, 1UBQ went from
+        // 8.6 frames a second to 59.9. See `INTERFACE.md`, 2026-12-07.
+        #expect(drops == 4,
+                "\(drops) gestures drop the tier, expected 4")
         #expect(restores == 4,
-                "\(restores) things restore it, expected 4 — three gestures and the wheel")
+                "\(restores) things restore it, expected 4 — three gestures and the scroll")
         #expect(restores >= drops,
                 "\(drops) gestures drop the tier and only \(restores) restore it, so one leaves the renderer at interactive quality")
     }
@@ -2075,12 +2080,39 @@ struct AppTierTests {
     @Test("the drop happens inside onChanged")
     func dropIsImmediate() throws {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
-        // Each `setTier(.interactive)` must be preceded by an onChanged with
-        // no onEnded between them.
+        // **THE DEFECT IS A DROP IN `onEnded`**, which spends the frame
+        // the drop was meant to save and leaves the gesture that needed
+        // interactive quality running without it.
+        //
+        // A drop may also sit in a named helper rather than in a gesture
+        // at all, and that is not the defect: `zoomBy` is called by the
+        // scroll callback, by the two zoom buttons and by the scrubber's
+        // own `onChanged`, so there is no ONE gesture to put it in. The
+        // helper is named here rather than the case being waved through,
+        // because a drop that belongs to nothing is still unpaired — and
+        // `gesturesSwitchTiers` above is what counts the pairing.
+        let helpers = ["zoomBy"]
         for part in src.components(separatedBy: "engine.beginInteraction()")
             .dropLast() {
             let lastChanged = part.range(of: ".onChanged", options: .backwards)
             let lastEnded = part.range(of: ".onEnded", options: .backwards)
+            let lastFunc = part.range(of: "    func ", options: .backwards)
+            // Whichever came last is what the call actually sits in.
+            let inHelper = lastFunc != nil
+                && (lastChanged == nil
+                    || lastFunc!.lowerBound > lastChanged!.lowerBound)
+                && (lastEnded == nil
+                    || lastFunc!.lowerBound > lastEnded!.lowerBound)
+            if inHelper {
+                let name = part[lastFunc!.upperBound...]
+                    .prefix(while: { $0 != "(" })
+                // ONE interpolated literal: `#expect`'s comment is a
+                // `Comment?` and a `+` of two strings will not convert.
+                let stray = "a tier drop sits in \(name), which is not one "
+                    + "of the helpers allowed to hold one"
+                #expect(helpers.contains(String(name)), "\(stray)")
+                continue
+            }
             guard let lastChanged else {
                 Issue.record("a tier drop sits outside any gesture")
                 continue

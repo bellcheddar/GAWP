@@ -210,25 +210,25 @@ struct RibbonTests {
     /// `without arrows` is a decoration rather than the default.
     @Test("a strand's arrowhead widens then tapers to a point")
     func arrowhead() {
-        // Along the body, no change.
-        #expect(RibbonProfile.widthScale(kind: .betaStrand, runFraction: 0.5) == 1)
-        // At the base of the head it is widest. The head now begins at 0.85
-        // rather than 0.8: PyMOL's `ExtrudeCGOSurfaceStrand` gives the arrow
-        // the last `sampling` samples — about one residue — and scales it by
-        // `1.5 * ((N-1) - a) / sampling`, so 1.5 at the base and 0 at the tip.
-        // A sample at 0.81 is now strand body, which is why this moved.
-        #expect(RibbonProfile.widthScale(kind: .betaStrand,
-                                         runFraction: 0.81) == 1)
-        let base = RibbonProfile.widthScale(kind: .betaStrand, runFraction: 0.86)
-        #expect(base > 1.3, "\(base)")
+        // Along the body, no change. The head is the LAST RESIDUE, so
+        // anything a residue or more from the end is body whatever the
+        // strand's length is — which is the whole point of counting
+        // residues rather than taking a fraction of the run.
+        #expect(RibbonProfile.widthScale(kind: .betaStrand, tail: 4) == 1)
+        #expect(RibbonProfile.widthScale(kind: .betaStrand, tail: 1) == 1)
+        // At the base of the head it is widest.
+        let base = RibbonProfile.widthScale(kind: .betaStrand, tail: 0.99)
+        #expect(base > 1.4, "\(base)")
         // And it tapers to nothing at the tip.
-        let tip = RibbonProfile.widthScale(kind: .betaStrand, runFraction: 1.0)
-        #expect(tip < 0.05)
-        #expect(base > tip)
+        let tip = RibbonProfile.widthScale(kind: .betaStrand, tail: 0)
+        #expect(tip == 0)
+        // Linearly between the two, so no sample sits on a cliff.
+        let half = RibbonProfile.widthScale(kind: .betaStrand, tail: 0.5)
+        #expect(abs(half - 0.75) < 1e-6, "\(half)")
         // A helix gets no arrow.
-        #expect(RibbonProfile.widthScale(kind: .alphaHelix, runFraction: 0.95) == 1)
+        #expect(RibbonProfile.widthScale(kind: .alphaHelix, tail: 0.5) == 1)
         // And `without arrows` suppresses it.
-        #expect(RibbonProfile.widthScale(kind: .betaStrand, runFraction: 0.9,
+        #expect(RibbonProfile.widthScale(kind: .betaStrand, tail: 0.5,
                                          arrows: false) == 1)
     }
 
@@ -263,6 +263,63 @@ struct RibbonTests {
         // Helices do too, which is what makes the fraction generally useful.
         let helix = r.samples.filter(\.kind.isHelix).map(\.runFraction)
         #expect(helix.max()! > 0.8)
+    }
+
+    /// **THE DEFECT THE TWO TESTS ABOVE COULD NOT SEE**, and the reason this
+    /// one measures samples rather than a pure function.
+    ///
+    /// `widthScale` was driven by `runFraction`, which is assigned once per
+    /// control point. Ubiquitin's five strands are five to seven residues
+    /// long, so their fractions are 0, 1/6, … 1 and the taper
+    /// `1.5 * (1 - (f - 0.85) / 0.15)` was only ever evaluated at `f = 1`,
+    /// where it is **zero**. Every strand therefore ran at full width to its
+    /// second-to-last residue and then collapsed to a zero-width sliver for a
+    /// whole residue — no flare, no taper. `arrowhead()` passed because it
+    /// asked the function for 0.86, a value no strand in any structure
+    /// produces; `perStrandFractions` passed because `max() > 0.8` is true of
+    /// the collapse as well as of an arrow.
+    ///
+    /// So this asserts the shape of the head over the samples that are
+    /// actually drawn: one residue long, strictly tapering, zero at the tip.
+    @Test("the arrowhead is one residue long and tapers over every sample of it")
+    func arrowTapersOverAResidue() throws {
+        let s = try rf("1ubq.cif")
+        let r = RibbonBuilder.build(s)
+
+        var runs: [[Float]] = []
+        var current: [Float] = []
+        for sample in r.samples {
+            if sample.kind == .betaStrand {
+                current.append(sample.arrowTail)
+            } else if !current.isEmpty {
+                runs.append(current); current = []
+            }
+        }
+        if !current.isEmpty { runs.append(current) }
+        #expect(runs.count >= 5, "found \(runs.count) strand runs")
+
+        let subdivisions = RibbonBuilder.subdivisions
+        for (k, run) in runs.enumerated() {
+            // The tip is the stretch's last sample, and it is a point.
+            #expect(run.last == 0, "strand \(k) ends at tail \(run.last!)")
+            #expect(RibbonProfile.widthScale(kind: .betaStrand,
+                                             tail: run.last!) == 0)
+            // Counting down, one step per sample, so nothing jumps.
+            for j in 1..<run.count {
+                let step = run[j - 1] - run[j]
+                #expect(abs(step - 1 / Float(subdivisions)) < 1e-5,
+                        "strand \(k) stepped \(step) at sample \(j)")
+            }
+            // The head is ONE RESIDUE: `subdivisions` samples inside it, and
+            // the widest of them is the 1.5x shoulder rather than the body.
+            let inHead = run.filter { $0 < 1 }.count
+            #expect(inHead == min(subdivisions, run.count),
+                    "strand \(k) has \(inHead) samples in its head")
+            let widest = run.map {
+                RibbonProfile.widthScale(kind: .betaStrand, tail: $0)
+            }.max()!
+            #expect(widest > 1.3, "strand \(k) never flares: \(widest)")
+        }
     }
 
     @Test("a structure with no polymer yields no ribbon rather than crashing")

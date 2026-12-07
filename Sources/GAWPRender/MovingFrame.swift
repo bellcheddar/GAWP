@@ -43,7 +43,30 @@ final class MovingFrame {
 
     /// `direct + indirect`, with the staircases blended. `edges: false` is
     /// the sum alone, for the test of what the blending is worth.
+    ///
+    /// **AND THE HAND-OVER TO THE SETTLED MEAN, which used to be a cliff.**
+    ///
+    /// `settled` is the accumulator's running mean and `blend` how much of
+    /// it to show, 0 for all of this composite and 1 for all of the mean.
+    /// `ImpostorRenderer.tracedLiveFrame` showed the composite whole for
+    /// the first fifteen samples of a settle and the mean whole from the
+    /// sixteenth, and the two are not the same picture: the composite is an
+    /// exponential average with a sixteen-frame window, so it never stops
+    /// moving, while the mean is a true 1/N average, which does. Measured
+    /// by `SettleFlickerTests` with the camera STILL: ubiquitin as sticks
+    /// changed by 1.1 of 255 every frame up to the fifteenth, jumped 1.4 at
+    /// it, and then changed by 0.1. Marc, 2026-12-07: *"raytracing is still
+    /// flickering and speckling after rotation"* — that, and the jump is
+    /// the flicker.
+    ///
+    /// Crossfading costs nothing a sum does not and removes both: the
+    /// composite's wobble is weighted down as the mean takes over, and the
+    /// frame the switch used to happen on is now 1/16 of a step rather than
+    /// a whole one. At `blend == 0` the arithmetic is bit-for-bit what it
+    /// was, which is what keeps a DRAG — where every frame is sample zero —
+    /// exactly as `MotionFlickerTests` measured it.
     func compose(direct: MTLTexture, indirect: MTLTexture,
+                 settled: MTLTexture? = nil, blend: Float = 0,
                  edges: Bool = true,
                  in buffer: MTLCommandBuffer) -> MTLTexture? {
         if output?.width != direct.width || output?.height != direct.height {
@@ -60,8 +83,14 @@ final class MovingFrame {
         enc.setTexture(direct, index: 0)
         enc.setTexture(indirect, index: 1)
         enc.setTexture(output, index: 2)
-        var flag: Float = edges ? 1 : 0
-        enc.setBytes(&flag, length: MemoryLayout<Float>.stride, index: 0)
+        // The mean, or the composite again when there is none: the kernel
+        // reads texture 3 unconditionally, and binding `indirect` twice
+        // with a weight of zero is cheaper than a second pipeline.
+        enc.setTexture(settled ?? indirect, index: 3)
+        var flag = SIMD2<Float>(edges ? 1 : 0,
+                                settled == nil ? 0 : max(0, min(1, blend)))
+        enc.setBytes(&flag, length: MemoryLayout<SIMD2<Float>>.stride,
+                     index: 0)
         let w = pipeline.threadExecutionWidth
         let h = max(pipeline.maxTotalThreadsPerThreadgroup / w, 1)
         enc.dispatchThreads(
@@ -89,13 +118,23 @@ final class MovingFrame {
                         texture2d<float, access::sample> direct [[texture(0)]],
                         texture2d<float, access::sample> indirect [[texture(1)]],
                         texture2d<float, access::write> outTex [[texture(2)]],
-                        constant float &edges [[buffer(0)]]) {
+                        texture2d<float, access::sample> settled [[texture(3)]],
+                        constant float2 &params [[buffer(0)]]) {
+        constexpr sampler ms(filter::linear, address::clamp_to_edge);
+        float edges = params.x, blend = params.y;
         uint w = outTex.get_width(), h = outTex.get_height();
         if (tid.x >= w || tid.y >= h) { return; }
         float2 px = 1.0 / float2(w, h);
         float2 uv = (float2(tid) + 0.5) * px;
+        // THE SETTLED MEAN this pixel hands over to. Sampled once, mixed in
+        // at the end, so the edge blending below still runs on the moving
+        // picture rather than on the mixture.
+        float3 settledColour = settled.sample(ms, uv, level(0)).xyz;
         float3 m = both(direct, indirect, uv);
-        if (edges < 0.5) { outTex.write(float4(m, 1.0), tid); return; }
+        if (edges < 0.5) {
+            outTex.write(float4(mix(m, settledColour, blend), 1.0), tid);
+            return;
+        }
 
         // The four diagonal neighbours, each a bilinear tap on a corner, so
         // four fetches see all eight pixels round this one.
@@ -109,7 +148,7 @@ final class MovingFrame {
         float hi = max(lm, max(max(lnw, lne), max(lsw, lse)));
         // NOT AN EDGE: leave it exactly as it was traced.
         if (hi - lo < max(0.03, hi * 0.125)) {
-            outTex.write(float4(m, 1.0), tid);
+            outTex.write(float4(mix(m, settledColour, blend), 1.0), tid);
             return;
         }
         // Along the edge, which is across the gradient.
@@ -125,7 +164,8 @@ final class MovingFrame {
                     + both(direct, indirect, uv + dir * 0.5));
         float lf = luma(far);
         // The long tap ran off the edge it was following: keep the short.
-        outTex.write(float4((lf < lo || lf > hi) ? near : far, 1.0), tid);
+        float3 moving = (lf < lo || lf > hi) ? near : far;
+        outTex.write(float4(mix(moving, settledColour, blend), 1.0), tid);
     }
     """
 }

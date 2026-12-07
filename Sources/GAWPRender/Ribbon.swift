@@ -36,6 +36,30 @@ public struct RibbonSample: Sendable {
     /// 0 at the start of a secondary-structure run, 1 at its end. The arrow on
     /// a strand needs to know where it is along the run.
     public var runFraction: Float
+    /// **HOW MANY RESIDUES ARE LEFT BEFORE THIS STRAND STOPS BEING DRAWN**,
+    /// as a continuous number: 0 at the last sample of the stretch, 1 one
+    /// residue earlier, `.infinity` where no arrow applies.
+    ///
+    /// **WHY THIS EXISTS RATHER THAN `runFraction`.** The arrowhead was
+    /// scaled from `runFraction`, which is assigned PER CONTROL POINT and so
+    /// is piecewise constant across a residue's `subdivisions` samples. The
+    /// taper `1.5 * (f - 0.85) / 0.15` was therefore sampled at the few
+    /// values `k / span` a run happens to produce. For a six-residue strand
+    /// those are 0, 1/6 … 1 — and the ONLY one inside the head is `f = 1`,
+    /// where the scale is exactly **zero**. So a strand kept its full width
+    /// to its second-to-last residue and then collapsed to a zero-width
+    /// sliver for a whole residue: no flare, no taper, a hard cliff and a
+    /// degenerate ribbon. The 1.5x base only ever appeared when a residue
+    /// landed exactly on 0.85, which needs a run of 20, 40 … residues.
+    /// Marc, 2026-12-07: *"weird-looking artifacts for beta strands where
+    /// the sheet is a thin line edge on"* — that sliver, seen edge-on.
+    ///
+    /// Counting residues BACKWARDS from the end of the drawn stretch makes
+    /// the head one residue long whatever the strand's length, which is what
+    /// `ExtrudeCGOSurfaceStrand` does with its `sampling` samples, and it is
+    /// continuous between samples because it is interpolated rather than
+    /// looked up per residue.
+    public var arrowTail: Float = .infinity
     /// Whether this sample traces a nucleic-acid backbone.
     ///
     /// DSSP calls every nucleotide coil, so without this the duplex was drawn
@@ -952,9 +976,40 @@ public enum RibbonBuilder {
                     isNucleic: last.isNucleic))
             }
             segments.append(start..<samples.count)
+            Self.markArrows(&samples, in: start..<samples.count)
         }
         return RibbonGeometry(samples: samples, segments: segments,
                               rungs: ladder(s, residues: onlyResidues))
+    }
+
+    /// Counts each strand's samples back from its last one, so the arrowhead
+    /// is one residue long wherever the strand ends.
+    ///
+    /// **MEASURED OVER THE SAMPLES, NOT THE RESIDUES.** The arrow has to
+    /// reach zero at the last sample a strand actually draws, and where that
+    /// sample is depends on what follows: a strand that runs into a loop is
+    /// drawn as far as the junction, while one that ends the chain stops on
+    /// its final Ca. Both are "the last sample with `kind == .betaStrand`",
+    /// which is why this walks the samples instead of the control points —
+    /// and walking them is also what makes the tail CONTINUOUS, which
+    /// `runFraction` could not be. See `RibbonSample.arrowTail`.
+    static func markArrows(_ samples: inout [RibbonSample],
+                           in segment: Range<Int>) {
+        var j = segment.lowerBound
+        while j < segment.upperBound {
+            guard samples[j].kind == .betaStrand
+                    || samples[j].kind == .isolatedBridge else {
+                j += 1; continue
+            }
+            var k = j
+            while k + 1 < segment.upperBound,
+                  samples[k + 1].kind == samples[j].kind { k += 1 }
+            for m in j...k {
+                samples[m].arrowTail =
+                    Float(k - m) / Float(subdivisions)
+            }
+            j = k + 1
+        }
     }
 
     /// Catmull–Rom INTERPOLATES its control points, which is why it is used
@@ -1166,20 +1221,29 @@ public enum RibbonProfile {
         }
     }
 
-    /// Strands get an arrowhead over the last fifth of the run. The arrow is
-    /// what makes sheet direction readable, and it is why `without arrows` is
-    /// a decoration rather than the default.
+    /// Strands get an arrowhead over their LAST RESIDUE. The arrow is what
+    /// makes sheet direction readable, and it is why `without arrows` is a
+    /// decoration rather than the default.
+    ///
+    /// `tail` is `RibbonSample.arrowTail` — residues remaining before the
+    /// strand stops being drawn, 0 at the tip. **It is not a fraction of the
+    /// run**, and the comment that replaced says why: a fraction is assigned
+    /// per residue, so the taper was only ever evaluated at `k / span` and a
+    /// strand of ordinary length hit exactly one value inside the head —
+    /// 1, where the scale is zero. The head was a cliff to nothing.
+    ///
+    /// `ExtrudeCGOSurfaceStrand` scales by `1.5 * ((N-1) - a) / sampling`:
+    /// 1.5 one `sampling` — one residue — from the end, 0 at the end. This
+    /// is that, said in residues.
+    ///
+    /// **The shoulder at the base is a step, and it belongs there.** An
+    /// arrowhead is wider than its shaft; the barbs ARE a discontinuity, and
+    /// smoothing them away is how the arrow stopped reading as an arrow.
     public static func widthScale(kind: SecondaryStructureKind,
-                                  runFraction f: Float,
+                                  tail: Float,
                                   arrows: Bool = true) -> Float {
-        guard arrows, kind == .betaStrand, f > 0.85 else { return 1 }
-        // 1.6x at the base of the head tapering to a point at the tip.
-        // 1.5× at the base, tapering to a point — PyMOL's
-        // `ExtrudeCGOSurfaceStrand` scales by `1.5 * ((N-1) - a) / sampling`,
-        // which is 1.5 at the arrow's base and 0 at the tip. Its arrow spans
-        // the last `sampling` samples, about one residue, so this tapers over
-        // the last 15% of the run rather than the 20% it used.
-        let u = (f - 0.85) / 0.15
-        return 1.5 * (1 - u)
+        guard arrows, kind == .betaStrand || kind == .isolatedBridge,
+              tail < 1 else { return 1 }
+        return 1.5 * max(0, tail)
     }
 }

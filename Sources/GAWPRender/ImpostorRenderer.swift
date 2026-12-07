@@ -1773,8 +1773,17 @@ public extension ImpostorRenderer {
                     liveMoving = try? MovingFrame(device: device)
                 }
                 let smooth = filtered(blended.indirect, perPixel: true)
+                // **HAND OVER TO THE MEAN ACROSS THE WHOLE WINDOW, not on
+                // one frame at the end of it.** 0 at the first sample of a
+                // view — which is every frame of a drag — and 1 at the
+                // last the history is carried for, so the frame after this
+                // branch stops running shows the mean it had already very
+                // nearly become. See `MovingFrame.compose`.
+                let span = Float(TemporalReuse.maxHistory - 1)
                 if let whole = liveMoving?.compose(
-                    direct: blended.direct, indirect: smooth, in: cmd) {
+                    direct: blended.direct, indirect: smooth,
+                    settled: mean, blend: Float(sampleIndex) / span,
+                    in: cmd) {
                     return whole
                 }
             }

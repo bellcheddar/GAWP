@@ -6675,6 +6675,10 @@ struct ShellView: View {
         guard let st = try? Canon.parse(line),
               st.verb == .turn || st.verb == .pan || st.verb == .zoom
         else { return }
+        // For `--zoomtest`. `dragSentences` counts the drag's own `turn`
+        // and nothing else, so no instrument could see what a gesture
+        // other than the drag was costing the script.
+        InteractionTest.cameraSentences += 1
         scene.replaceTrailingCamera(st)
         // **AND THE CARDS, WHICH ARE WHAT GETS SAVED.** This line alone
         // was missing, so every orientation reached by mouse was in the
@@ -7240,7 +7244,7 @@ struct ShellView: View {
     private static let instrumentFlags = [
         "--script", "--frametest", "--screenshot", "--storeshot",
         "--printscript", "--picktest", "--sitetest", "--translate",
-        "--dragtest",
+        "--dragtest", "--zoomtest",
     ]
 
     /// **AND THE HARNESS REDIRECTS IT RATHER THAN LOSING IT.**
@@ -9343,6 +9347,8 @@ struct CanvasWorkspace: View {
     /// The pending write for a pointer that has stopped with the button
     /// still down. See `scheduleDragSentence`.
     @State private var dragPauseWork: DispatchWorkItem?
+    /// The zoom's own deferred write. See `scheduleZoomSentence`.
+    @State private var zoomPauseWork: DispatchWorkItem?
     /// How long the pointer must rest before a held drag writes its
     /// sentence. A quarter of a second is longer than any gap between two
     /// events of a moving hand and shorter than the time it takes to look
@@ -10900,12 +10906,66 @@ struct CanvasWorkspace: View {
     /// state change without a statement and the camera is state, so a zoom
     /// that moved the figure and wrote no line would be the viewport
     /// click's old defect rebuilt in a new control.
+    ///
+    /// **AND THE SENTENCE IS WRITTEN WHEN THE SCROLL STOPS, not on every
+    /// event of it.** Marc's ruling of 2026-12-02 was made about the drag:
+    /// *"a number that changes sixty times a second cannot be read"*, and
+    /// each write is a `SceneState.revision` that re-evaluates the whole
+    /// shell. It is a rule about the SCRIPT, and the wheel was never given
+    /// it — `theWheelZooms` posts four notches 80 ms apart and asks only
+    /// whether the distance changed, which four events cannot fail to do.
+    ///
+    /// A trackpad sends a continuous stream of precise deltas, several per
+    /// displayed frame. Measured on 1UBQ — the smallest structure there
+    /// is — with `--zoomtest 5`, which exists because of this:
+    ///
+    ///     zoom  43 frames in 5.0 s (8.6 fps) over 84 scroll events
+    ///     zoom  frame interval 116.7 ms median, 117.1 ms worst
+    ///     zoom  43 sentence(s) written while the scroll was moving
+    ///
+    /// against 59.6 fps for a DRAG of the same figure in the same window.
+    /// Nine frames a second with a 117 ms interval is Marc's *"structure
+    /// moves and shakes when moving the screen"*, 2026-12-07: the figure
+    /// lurches a seventh of a second at a time under the fingers.
+    ///
+    /// So: the hand on the control is an interaction, like a drag; the
+    /// sentence is put off until `dragPause` after the last event; and the
+    /// tier settles once it is written — written FIRST, because the
+    /// revision observer re-applies the script's camera and a settle
+    /// before the write would hand it the previous line.
     func zoomBy(_ factor: Float, _ engine: Engine) {
         engine.camera.zoom(factor: factor)
+        engine.beginInteraction()
+        scheduleZoomSentence(engine)
+    }
+
+    /// Puts off the one write that happens `dragPause` after the last zoom
+    /// event. The twin of `scheduleDragSentence`, and deliberately the same
+    /// pause: a hand that stops scrolling and a hand that stops dragging
+    /// are the same hand, and a script that caught up at two different
+    /// speeds would read as haunted.
+    private func scheduleZoomSentence(_ engine: Engine) {
+        zoomPauseWork?.cancel()
+        let work = DispatchWorkItem { writeZoomSentence(engine) }
+        zoomPauseWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.dragPause,
+                                      execute: work)
+    }
+
+    /// **NOT MEMOISED on the line, unlike the drag's.**
+    ///
+    /// `writeDragSentence` skips a write whose text equals the last one it
+    /// wrote, which is safe there because a turn that lands back where it
+    /// started has nothing to say. It is NOT safe here: `pan` and `turn`
+    /// also write to the trailing camera, so zooming out, rotating, and
+    /// zooming back to the same distance would find the remembered line
+    /// equal and leave the script with the rotation and no zoom.
+    private func writeZoomSentence(_ engine: Engine) {
+        zoomPauseWork = nil
+        let line = "zoom the view to "
+            + "\(Self.coordinate(engine.camera.distance)) angstroms"
+        if (try? Canon.parse(line)) != nil { onCameraSentence(line) }
         engine.settle()
-        onCameraSentence(
-            "zoom the view to "
-            + "\(Self.coordinate(engine.camera.distance)) angstroms")
     }
 
     /// **A ZOOM CONTROL THAT IS NOT A MOUSE.**
@@ -10970,6 +11030,63 @@ struct CanvasWorkspace: View {
                     })
             .padding(.trailing, Chrome.tight)
             .accessibilityLabel("Zoom")
+        }
+    }
+
+    /// **THE `help` LINK ON THE CANVAS, WHERE `close` IS ON THE PAGE.**
+    ///
+    /// Marc, 2026-12-07: *"move the 'help' link so it is in the same
+    /// position as the 'close' link is on the help panel"*. It was at the
+    /// top LEFT; `close` is top RIGHT, on the baseline of the page's
+    /// display-size title. Open the page and close it again and the
+    /// pointer does not travel at all now.
+    ///
+    /// **IT IS DRAWN IN THE SAME OVERLAY AS `HelpPage`, and that is the
+    /// whole of why it lands in the same place.** It first went into the
+    /// splash's overlay near the top of the chain, and that container is
+    /// not the one the page is laid out in:
+    ///
+    ///   * it is full bleed to the WINDOW, so `help` was drawn behind the
+    ///     script column — invisible and unclickable. Photographed on 1UBQ
+    ///     at 1440x900: nothing blue anywhere along the top of the canvas.
+    ///   * padding it clear of the margin by `requests.marginWidth` fixed
+    ///     the across, and left it 30 pt ABOVE `close`, because that
+    ///     container also starts under the title bar and the page's does
+    ///     not.
+    ///
+    /// Two constants would have closed that gap and both would have been
+    /// wrong at the next window chrome or type scale. Sharing the
+    /// container is one fact instead of two numbers — and the `else`
+    /// is also what keeps `help` off the screen while the page is open,
+    /// which no longer needs a rule of its own.
+    ///
+    /// The invisible `GAWP` sets the baseline for the same reason: `close`
+    /// sits in an `HStack(alignment: .firstTextBaseline)` beside a
+    /// display-size title, so its height off the top is the difference
+    /// between two font metrics. See `HelpPage.topStrip`, which this
+    /// mirrors rather than copies.
+    @ViewBuilder private var canvasHelpLink: some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .firstTextBaseline,
+                   spacing: CGFloat(IconMetrics.gridUnit) * 3) {
+                Text("GAWP")
+                    .font(.system(size: CGFloat(TypeScale.size(.display)),
+                                  weight: .semibold))
+                    .hidden()
+                    .accessibilityHidden(true)
+                Spacer(minLength: CGFloat(IconMetrics.gridUnit) * 2)
+                Button { requests.showingHelp = true } label: {
+                    Text("help")
+                        .font(.system(size: CGFloat(TypeScale.size(.body)),
+                                      design: .monospaced))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(swiftUIColour(theme.accent))
+                .help("Every sentence the viewer understands")
+            }
+            .padding(.horizontal, CGFloat(IconMetrics.gridUnit) * 4)
+            .padding(.top, CGFloat(IconMetrics.gridUnit) * 3)
+            Spacer()
         }
     }
 
@@ -12674,14 +12791,17 @@ struct CanvasWorkspace: View {
                     // at all. Through `Camera.zoom`, which is the same call
                     // the pinch makes and now moves the clip planes with it.
                     //
-                    // NO TIER DROP, unlike the pinch. `beginInteraction`
-                    // exists to hold the renderer at interactive quality
-                    // for the length of a continuous gesture, and
-                    // `AppSurfaceTests.dropIsImmediate` requires every drop
-                    // to sit inside an `onChanged` for exactly that reason.
-                    // A wheel notch is a discrete event with no end to
-                    // settle at: dropping the tier and restoring it in the
-                    // same statement would cost a frame and buy nothing.
+                    // **IT DROPS THE TIER NOW, like every other
+                    // continuous gesture.** This said *"a wheel notch is a
+                    // discrete event with no end to settle at"*, which was
+                    // true of a MOUSE and never of a trackpad: the same
+                    // `zoomBy` serves both, and a trackpad sends a
+                    // continuous stream of precise deltas, several per
+                    // displayed frame. `zoomBy` gives the scroll the end
+                    // it was said not to have — the sentence is written
+                    // once when it rests, and the tier settles there. See
+                    // `zoomBy` and `--zoomtest`, which measured 1UBQ at
+                    // 8.6 frames a second before this.
                     onZoom: { factor in zoomBy(factor, engine) })
                 }
             }
@@ -12752,26 +12872,6 @@ struct CanvasWorkspace: View {
                 // is a screenshot of the wrong thing.
                 if structure == nil, GAWPApp.snapshotFigure == nil {
                     SplashDoors(theme: theme, onStatement: onStatement)
-                } else if structure != nil, GAWPApp.snapshotFigure == nil {
-                    // **THE SAME LINK, IN THE SAME PLACE.** Top left of
-                    // the canvas, where the splash's own `help` sits, so
-                    // it does not move when a structure loads.
-                    VStack {
-                        HStack {
-                            Button { requests.showingHelp = true } label: {
-                                Text("help")
-                                    .font(.system(
-                                        size: CGFloat(TypeScale.size(.body)),
-                                        design: .monospaced))
-                            }
-                            .buttonStyle(.plain)
-                            .foregroundStyle(swiftUIColour(theme.accent))
-                            .help("Every sentence the viewer understands")
-                            Spacer()
-                        }
-                        Spacer()
-                    }
-                    .padding(CGFloat(IconMetrics.gridUnit) * 2)
                 }
             }
             // DROP A STRUCTURE ON THE VIEWPORT.
@@ -13454,6 +13554,12 @@ struct CanvasWorkspace: View {
                             seconds: seconds, camera: { engine.camera })
                     }
                 }
+                if let seconds = InteractionTest.zoomTestSeconds {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+                        InteractionTest.runZoomTest(
+                            seconds: seconds, camera: { engine.camera })
+                    }
+                }
                 if let n = stressAtoms {
                     engine.stress(atoms: n)
                 } else if let structure {
@@ -13506,6 +13612,8 @@ struct CanvasWorkspace: View {
                         requests.showingHelp = false
                         onStatement($0)
                     }, onClose: { requests.showingHelp = false })
+                } else if structure != nil, GAWPApp.snapshotFigure == nil {
+                    canvasHelpLink
                 }
             }
         } else {

@@ -253,6 +253,26 @@ struct RibbonMeshTests {
                 "cartoon \(cartoonPx) vs trace \(tracePx)")
     }
 
+    /// **THIS TEST ASSERTED NOTHING FOR AS LONG AS IT HAS EXISTED**, in two
+    /// independent ways, and both are worth keeping written down.
+    ///
+    /// It looked for a ring with `runFraction` between 0.82 and 0.9. That
+    /// value is assigned per control point as `k / span`, so a five-residue
+    /// strand produces 0, 0.25, 0.5, 0.75, 1 and a seven-residue one 0, 1/6,
+    /// … 1. **No strand in ubiquitin lands in the window**, `first` returned
+    /// nil, and `if let ringIndex` then skipped the only expectation in the
+    /// test. Meanwhile the arrow it was meant to measure did not exist: at
+    /// `runFraction == 1` the old scale was exactly zero, so a strand ran at
+    /// full width and then collapsed to a sliver.
+    ///
+    /// And its `width` helper indexed `ring * 4 + k`, from the days when a
+    /// cross-section was four corners. It has been a 16-sided superellipse
+    /// since 2026-11-20, so even had the ring been found, the two "corners"
+    /// compared were adjacent points on one edge.
+    ///
+    /// It now finds the head by the quantity the mesh actually uses, fails
+    /// rather than skips when there is none, and reads the ring with the
+    /// section's real size.
     @Test("an arrowhead makes a strand wider than its own body")
     func arrowWidens() throws {
         let s = try mf("1ubq.cif")
@@ -265,23 +285,55 @@ struct RibbonMeshTests {
         #expect(withArrows.vertexCount == without.vertexCount)
         #expect(withArrows.indexCount == without.indexCount)
 
+        // One segment covering every sample, so ring index IS sample index.
+        // Asserted rather than assumed: a skipped segment would shift every
+        // ring and this test would measure the wrong residue in silence.
+        #expect(ribbon.segments.count == 1)
+        #expect(ribbon.segments.first == 0..<ribbon.samples.count)
+        let sides = RibbonMesh.defaultSides
+        #expect(withArrows.vertexCount == ribbon.samples.count * sides)
+
         func width(_ m: RibbonMesh, _ ring: Int) -> Float {
             let v = m.vertices!.contents()
                 .bindMemory(to: Float.self, capacity: m.vertexCount * 8)
             func p(_ k: Int) -> SIMD3<Float> {
-                SIMD3(v[(ring * 4 + k) * 8], v[(ring * 4 + k) * 8 + 1],
-                      v[(ring * 4 + k) * 8 + 2])
+                SIMD3(v[(ring * sides + k) * 8], v[(ring * sides + k) * 8 + 1],
+                      v[(ring * sides + k) * 8 + 2])
             }
-            return simd_distance(p(0), p(1))
+            // i = 0 sits at the widest point of the section and i = n/2
+            // opposite it, so this is the ribbon's width across.
+            return simd_distance(p(0), p(sides / 2))
         }
-        // Find a strand ring late in its run, where the arrow is.
-        let ringIndex = ribbon.samples.indices.first {
+
+        // The head is every sample inside a strand's last residue. Both
+        // meshes use the same blended dimensions at a given ring, so the
+        // ratio between them IS `widthScale` and nothing else.
+        let head = ribbon.samples.indices.filter {
             ribbon.samples[$0].kind == .betaStrand
-                && ribbon.samples[$0].runFraction > 0.82
-                && ribbon.samples[$0].runFraction < 0.9
+                && ribbon.samples[$0].arrowTail < 1
         }
-        if let ringIndex {
-            #expect(width(withArrows, ringIndex) > width(without, ringIndex) * 1.2)
+        #expect(!head.isEmpty, "no strand in 1UBQ has an arrowhead at all")
+        // The widest sample sits ONE SUBDIVISION short of the tip, so the
+        // flare it reaches is 1.5 * (1 - 1/8) = 1.3125 rather than the 1.5
+        // of the base itself, which falls between two samples.
+        let shoulder = 1.5 * (1 - 1 / Float(RibbonBuilder.subdivisions))
+        let widest = head.map { width(withArrows, $0) / width(without, $0) }
+            .max()!
+        #expect(abs(widest - shoulder) < 0.02, "widest ring is \(widest)x")
+        // And none of them is NARROWER than the body, which is what the
+        // whole head was before: a collapse rather than an arrow.
+        #expect(head.contains { width(withArrows, $0) > width(without, $0) })
+
+        // And the tip is a point, which is the half of the shape the old
+        // scale got right by accident and for the wrong reason.
+        let tips = ribbon.samples.indices.filter {
+            ribbon.samples[$0].kind == .betaStrand
+                && ribbon.samples[$0].arrowTail == 0
+        }
+        #expect(tips.count >= 5, "found \(tips.count) strand tips")
+        for ring in tips {
+            #expect(width(withArrows, ring) < 0.02,
+                    "ring \(ring) tip is \(width(withArrows, ring)) Å wide")
         }
     }
 
