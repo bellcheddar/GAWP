@@ -1229,12 +1229,30 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # anything written while the pointer moves, on other than one sentence a
   # gesture, on a view that moves more than 0.2 degrees when the button comes
   # up, and on less than 95% of the display's rate.
-  for dr_structure in 1ubq 1atp; do
+  # **AND ONE OF THEM IS A SURFACE, because TASK 4.1's acceptance is
+  # "surface visible DURING DRAG" and nothing here dragged one.** The stage
+  # above named that criterion and then measured a STILL camera:
+  # `--frametest` renders one by its own documentation, so the check for a
+  # drag-time claim never pressed the button. `RENDERER.md`'s own traced
+  # surface measurement -- "336 of 336 frames traced, 56.0 fps" -- was
+  # taken by hand on 2026-12-01 and by nothing since.
+  #
+  # `--surface` goes LAST in each case for the adjacency rule above, which
+  # is why the cases carry their whole flag tail rather than a structure.
+  for dr_case in "1ubq:--open 1ubq" "1atp:--open 1atp" \
+                 "1ubq-surface:--open 1ubq --dragtest 6 --surface"; do
+  dr_structure="${dr_case%%:*}"
+  dr_args="${dr_case#*:}"
+  case "$dr_args" in
+    *--dragtest*) : ;;
+    *) dr_args="$dr_args --dragtest 6" ;;
+  esac
   echo "── interaction · a sustained drag · $dr_structure ──"
   dr_log=/tmp/gawp-ci-drag-$dr_structure.log
   set +e
+  # shellcheck disable=SC2086
   timeout 90 ./build/GAWP.app/Contents/MacOS/GAWP \
-       -ApplePersistenceIgnoreState YES --open $dr_structure --dragtest 6 \
+       -ApplePersistenceIgnoreState YES $dr_args \
        > "$dr_log" 2>&1
   dr_status=$?
   set -e

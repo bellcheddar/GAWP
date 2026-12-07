@@ -661,9 +661,10 @@ Each phase ends with, in one commit:
 Phase 1   gawp-cli run fixtures/figure3.gawp --dry-run
 Phase 2   ./build/GAWP.app/Contents/MacOS/GAWP -ApplePersistenceIgnoreState YES \
               --open 1ubq --frametest 3
-          # tier B settled over 261 samples · gpu 8.56 ms median,
-          # 26.21 ms p95 · 160 frames in 3.0 s (55.5 fps), 660 atoms,
-          # 160 of 160 path traced live
+          # tier B settled over 261 samples · gpu 8.39 ms median,
+          # 29.68 ms p95 (budget 11.7 ms — 70% of this 60 Hz panel's
+          # frame) · 159 frames in 3.0 s (55.0 fps), 660 atoms,
+          # all path traced live
 Phase 3   gawp-cli translate "show the ATP site as sticks with cyan carbons"
           # authored with gawp_qwen3-1.7b_250k_r6_fused
           # -> show the ATP site as sticks with cyan carbons

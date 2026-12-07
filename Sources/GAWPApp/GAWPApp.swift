@@ -2078,8 +2078,13 @@ struct ShellView: View {
             let median = FrameCounter.shared.gpuMedian
             let p95 = FrameCounter.shared.gpuP95
             if median > 0 {
-                print(String(format: "gpu       %.2f ms median, %.2f ms p95 "
-                             + "(§2 budget 8.3 ms)", median, p95))
+                // The sentence is appended, NOT interpolated into the
+                // format string: it contains a literal `%` and
+                // `String(format:)` read it as a conversion, eating an
+                // argument and printing `7012335450167f this 60 Hz`.
+                print(String(format: "gpu       %.2f ms median, %.2f ms p95 ",
+                             median, p95)
+                      + "(\(FrameBudget.sentence))")
             }
             print(String(format: "frames %d in %.1fs  (%.1f fps), %d atoms",
                          n, seconds, rate, atoms))

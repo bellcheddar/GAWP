@@ -26,6 +26,46 @@ import SwiftUI
 import simd
 import GAWPRender
 
+/// **THE BUDGET A FRAME IS ACTUALLY HELD TO, named in the reports.**
+///
+/// `RENDERER.md` §2 tabulates 8.3 ms for the interactive tier and the
+/// frame reports printed that number flat. §2's 8.3 ms is 1/120 s, and
+/// the project stopped holding frames to it on 2026-11-30: `RENDERER.md`'s
+/// decision log of that date replaces it with **70% of the PANEL's own
+/// frame** — "stricter than §2 at 120 Hz, honest at 60" — after spending
+/// 8.3 ms on a 60 Hz panel dropped 1ubq to 0.7× at 8.76 ms, half of the
+/// 16.7 ms the display actually had, for nothing.
+///
+/// The reports kept naming the superseded figure. On a 60 Hz panel that
+/// reads `8.56 ms median … (§2 budget 8.3 ms)` and looks over, when the
+/// budget in force is 11.7 ms and the frame is comfortably inside it. A
+/// number a reader compares against is a claim, and this one had been
+/// replaced in the spec and not in the sentence.
+enum FrameBudget {
+    /// 70% of this panel's frame, in milliseconds, and the panel's rate.
+    static var current: (ms: Double, hz: Int) {
+        let hz = NSScreen.main?.maximumFramesPerSecond ?? 60
+        return (0.7 * 1000 / Double(max(hz, 1)), hz)
+    }
+
+    /// The parenthetical the frame reports carry.
+    static var sentence: String {
+        let b = current
+        // **INTERPOLATED, NOT `String(format:)`.** The first version was
+        // `"… 70%% of this %d Hz …"` and printed
+        // `7036263102520f this 60 Hz`: in a format string carrying an em
+        // dash and a §, the escaped percent stopped being one and the
+        // text after it was read as a conversion that ate an argument.
+        // A sentence with one number in it does not need a format string,
+        // and this one was being read by someone deciding whether a frame
+        // was over budget.
+        let ms = String(format: "%.1f", b.ms)
+        return "budget \(ms) ms — 70% of this \(b.hz) Hz panel's frame; "
+             + "§2's 8.3 ms is 1/120 s"
+    }
+}
+
+
 @MainActor
 enum InteractionTest {
 
@@ -2426,11 +2466,15 @@ extension InteractionTest {
               + "\(widthChanges) times while the button was held")
         let gpu = Array(counter.gpuSamples[gpuBefore...]).sorted()
         if !gpu.isEmpty {
+            // Appended, not interpolated into the format string: the
+            // sentence carries a literal `%`. See the same call in
+            // `GAWPApp.runFrameTest`.
             print(String(format: "drag      gpu %.2f ms median, %.2f ms p95, "
-                         + "%.2f ms worst over %d frames (§2 budget 8.3 ms)",
+                         + "%.2f ms worst over %d frames ",
                          gpu[gpu.count / 2],
                          gpu[min(Int(Double(gpu.count) * 0.95), gpu.count - 1)],
-                         gpu[gpu.count - 1], gpu.count))
+                         gpu[gpu.count - 1], gpu.count)
+                  + "(\(FrameBudget.sentence))")
         }
 
         print(String(format: "drag      %d sentence(s) written while the "
