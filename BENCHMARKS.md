@@ -19010,3 +19010,28 @@ The same 1CHC export now reads, over three rows:
 The ellipsis survives for the two cases wrapping cannot answer: a single
 word wider than the box, and a note needing more than three rows, because
 a key is not allowed to eat the figure it explains either.
+
+## The viewport's legend had no width to respect
+
+The note on screen is a bare SwiftUI `Text`, so SwiftUI gave it one long
+line and grew the box to hold it. On 6VXX that is three clauses at once —
+18 chains wrapping a 12-colour palette, a motif, and the motif sharing a
+colour with chain C — and the legend covered most of the viewport's width,
+over the molecule it exists to explain. Seen in the figure; no check looks
+at how much of a figure its own key is covering.
+
+The exporter wraps at half the figure, and has since the commit before
+this. The screen does the same now, which `RENDERER.md` asks for in as
+many words: the viewport IS the render, and a legend shaped one way on
+screen and another in the file is that claim being false in the one place
+a reader would notice.
+
+The box on 6VXX is about 40% of the width it was, the note reads in full
+over three rows, and the molecule is visible behind it.
+
+**Two implementations, one policy.** The viewport's legend is SwiftUI and
+the exporter's is CoreGraphics, deliberately — they are not one piece of
+code and will not become one. The policy they share has to be stated twice
+and can therefore drift twice, which is this repository's most reliable
+defect and the reason both copies now carry the same reason in a comment
+beside the number.

@@ -15594,9 +15594,25 @@ struct ViewportLegendOverlay: View {
                 }
             }
             if let note = legend.note {
+                // **BOUNDED, so the key cannot eat the figure.**
+                //
+                // A bare `Text` has no width to respect, so SwiftUI gave
+                // the note one long line and the box grew to hold it. On
+                // 6VXX that is three clauses at once -- 18 chains wrapping
+                // a 12-colour palette, a motif, and the motif sharing a
+                // colour with chain C -- and the legend covered most of
+                // the viewport's width, over the molecule it explains.
+                //
+                // The exporter wraps at half the figure for the same
+                // reason. This is the same policy on the screen, which
+                // `RENDERER.md` asks for outright: the viewport IS the
+                // render, and a legend shaped one way on screen and
+                // another in the file is that claim being false.
                 Text(note)
                     .font(.system(size: CGFloat(TypeScale.size(.secondary))))
                     .foregroundStyle(swiftUIColour(theme.secondaryText))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: unit * 45, alignment: .leading)
             }
         }
         .padding(unit)
