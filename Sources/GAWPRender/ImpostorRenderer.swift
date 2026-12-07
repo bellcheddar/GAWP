@@ -1229,7 +1229,20 @@ public final class ImpostorRenderer {
                 var identity: [Float] = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]
                 enc.setVertexBytes(&identity, length: 48, index: 4)
             }
+            // THE VERTEX STAGE NEEDS IT TOO, because the ribbon and the
+            // surface look their colour up per vertex and interpolate the
+            // COLOUR across the triangle. Interpolating the palette index
+            // instead reads unrelated slots between the two ends; see
+            // `RibbonOut.colour`.
+            enc.setVertexTexture(palette, index: 0)
             enc.setFragmentTexture(palette, index: 0)
+            // AND THE MESH ITSELF, to the fragment stage. It reads the three
+            // vertex colours of the triangle it is shading and draws the
+            // nearest of them rather than a blend, so a boundary between two
+            // categories invents no third colour. `RibbonOut.colour` has the
+            // whole argument.
+            enc.setFragmentBuffer(ib, offset: 0, index: 5)
+            enc.setFragmentBuffer(vb, offset: 0, index: 6)
             enc.drawIndexedPrimitives(type: .triangle, indexCount: ribbon.indexCount,
                                       indexType: .uint32, indexBuffer: ib,
                                       indexBufferOffset: 0,

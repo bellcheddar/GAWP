@@ -892,7 +892,12 @@ public final class RayTracedTierC {
             }
             float3 p = origin + dir * hit.distance;
             float3 n;
-            uint idx;
+            uint idx = 0;
+            // Set by the ribbon branch, which blends three palette colours
+            // rather than picking one slot. Every other branch leaves it
+            // alone and the slot lookup below stands.
+            float3 albedo = float3(0.0);
+            bool albedoSet = false;
             bool selected = false;
             if (hit.type == intersection_type::triangle
                 && ribGeometry >= 0
@@ -930,11 +935,34 @@ public final class RayTracedTierC {
                 // A ribbon is two-sided: a sheet lit from behind would come
                 // back black without this.
                 if (dot(n, dir) > 0.0) { n = -n; }
-                // THE PALETTE INDEX IS NOT INTERPOLATED. Index 3.5 is not a
-                // colour, and blending two indices picks an unrelated third
-                // entry. Colour is constant along a ribbon segment, so the
-                // first vertex of the triangle is the right one.
-                idx = uint(ribVerts[i0 * 2u].w);
+                // **THE INDEX IS NOT INTERPOLATED; THE COLOUR IS.**
+                //
+                // Index 3.5 is not a colour, and blending two indices picks
+                // an unrelated third entry — the rainbow banding Marc met on
+                // a hydrophobicity surface on 2026-12-07. The slot therefore
+                // never crosses the triangle.
+                //
+                // Taking the first vertex's slot for the whole triangle
+                // avoids that too, and is what this line did until Marc
+                // said the transitions *"show heavy triangulation"*. They
+                // did: a figure that steps colour along triangle edges draws
+                // the approximation instead of the object. So each vertex is
+                // looked up and the three COLOURS are blended on the same
+                // barycentric weights as the normal above — which is also
+                // what `RibbonOut.colour` now does on the raster path, so
+                // the two tiers agree.
+                // The vertex with the largest barycentric weight, which
+                // is what the rasteriser's fragment arrives at by taking
+                // the nearest of the three to its interpolated colour. The
+                // two tiers therefore draw the same boundary in the same
+                // place, and neither draws a colour no vertex holds --
+                // which matters because orange and blue blend to a GREY,
+                // and grey is a category in the very legend beside them.
+                float w0 = 1.0 - bc.x - bc.y;
+                uint pick = (w0 >= bc.x && w0 >= bc.y) ? i0
+                          : (bc.x >= bc.y ? i1 : i2);
+                albedo = palette[uint(ribVerts[pick * 2u].w)].rgb;
+                albedoSet = true;
                 // The selection flag is the LOW BIT of the normal's fourth
                 // float; the rest of it is the residue's pick id, packed as
                 // `id * 2 + selected`. Reading the float whole lit every
@@ -964,7 +992,7 @@ public final class RayTracedTierC {
                 // figure is the same colours as the one it was approved from.
                 idx = uint(colours[hit.primitive_id]);
             }
-            float3 albedo = palette[idx].rgb;
+            if (!albedoSet) { albedo = palette[idx].rgb; }
             // **A SELECTED CARTOON RESIDUE, AS THE RASTERISER MARKS ONE.**
             // `RibbonMesh`'s fragment stage lifts a selected residue away
             // from its own luminance and adds an unlit cyan glow where the

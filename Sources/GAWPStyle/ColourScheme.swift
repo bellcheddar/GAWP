@@ -886,6 +886,33 @@ public enum ColourScheme {
             let d = dr * dr + dg * dg + db * db
             if d < bestDistance { bestDistance = d; best = i + 1 }
         }
+        // **AND THE GREYS, WHICH ARE IN THE TABLE FOR EXACTLY THIS.**
+        //
+        // `PaletteTexture.indices()` appends them and says why: "A
+        // desaturated colour has no near hue, so it landed on green. The
+        // figure came out green while the script said light grey, which is
+        // worse than the silent no-op it replaced: a wrong answer that looks
+        // deliberate."
+        //
+        // The block was added and THIS SEARCH WAS NOT CHANGED TO SEE IT, so
+        // the defect it was added to fix was still live everywhere this
+        // function is the one that chooses: `colour the protein by
+        // hydrophobicity` drew its neutral band at slot 17, r0.60 g0.84
+        // b0.63, a green, under a legend whose own swatch is grey. Marc met
+        // it on 1ATP on 2026-12-07. Measured the same day: grey 0% resolved
+        // to a dark green at slot 53, and every published grey missed.
+        //
+        // Slot 0 is deliberately NOT a candidate. It holds grey 80% too, but
+        // it means "whatever the style's default is", so resolving a written
+        // grey onto it would make a figure that follows the style rather
+        // than the sentence the moment the style changed.
+        let greyBase = 1 + Palette.all.count
+        for (i, percent) in PaletteSlots.greys.enumerated() {
+            let c = Palette.grey(percent: percent)
+            let dr = c.r - target.r, dg = c.g - target.g, db = c.b - target.b
+            let d = dr * dr + dg * dg + db * db
+            if d < bestDistance { bestDistance = d; best = greyBase + i }
+        }
         return UInt8(min(best, 255))
     }
 

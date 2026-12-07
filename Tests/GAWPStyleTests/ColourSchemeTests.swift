@@ -432,3 +432,69 @@ struct UnknownColouringTests {
         }
     }
 }
+
+/// **A NEUTRAL BAND MUST NOT COME BACK GREEN.**
+///
+/// `PaletteTexture.indices()` appends a block of greys with this note:
+/// "A desaturated colour has no near hue, so it landed on green. The figure
+/// came out green while the script said light grey, which is worse than the
+/// silent no-op it replaced: a wrong answer that looks deliberate."
+///
+/// The block was added. **The search that produced the defect was not
+/// changed to look at it** — `nearestPaletteIndex` walked `Palette.all`,
+/// which is the twelve hues and nothing else, so every grey in every scheme
+/// still landed on a hue. `colour the protein by hydrophobicity` drew its
+/// neutral band pale green under a legend whose swatch is grey, which is a
+/// figure contradicting its own key.
+@Suite struct GreyLandsOnGrey {
+
+    /// The greys the palette publishes, as `PaletteSlots` lays them out.
+    private static func greySlots() -> [UInt8] {
+        let base = 1 + Palette.all.count
+        return PaletteSlots.greys.indices.map { UInt8(base + $0) }
+    }
+
+    /// The colour a slot actually draws.
+    ///
+    /// `PaletteTexture.indices()` builds this table in GAWPRender, which a
+    /// style test cannot import. It is rebuilt here from `PaletteSlots`,
+    /// which is the type that OWNS the layout and which that table forwards
+    /// to — so this is the same arithmetic, not a second copy of it.
+    private static func drawn(_ slot: UInt8) -> Colour {
+        var table = [Palette.grey(percent: 80)] + Palette.all.map(\.colour)
+        table += PaletteSlots.greys.map { Palette.grey(percent: $0) }
+        return Int(slot) < table.count ? table[Int(slot)]
+                                       : Palette.grey(percent: 80)
+    }
+
+    @Test func aGreyResolvesToAGreySlot() {
+        for percent in PaletteSlots.greys {
+            let want = Palette.grey(percent: percent)
+            let slot = ColourScheme.nearestPaletteIndex(want)
+            let greys = Set(Self.greySlots() + [0])
+            let drawn = Self.drawn(slot)
+            // A hue has chroma; a grey has none. The channels of the colour
+            // actually drawn are what a reader sees, so they are what this
+            // measures rather than the slot number alone.
+            let spread = max(drawn.r, max(drawn.g, drawn.b))
+                - min(drawn.r, min(drawn.g, drawn.b))
+            let near = "grey \(Int(percent))% resolved to slot \(slot), which "
+                + "draws r\(drawn.r) g\(drawn.g) b\(drawn.b) — a spread of "
+                + "\(spread), so the figure shows a hue where the script and "
+                + "the legend both say grey"
+            #expect(spread < 0.04, "\(near)")
+            #expect(greys.contains(slot), "\(near)")
+        }
+    }
+
+    /// The band Marc met: hydrophobicity's middle category.
+    @Test func hydrophobicityNeutralIsNotGreen() {
+        let slot = ColourScheme.nearestPaletteIndex(Palette.grey(percent: 80))
+        let drawn = Self.drawn(slot)
+        let green = drawn.g > drawn.r + 0.02 && drawn.g > drawn.b + 0.02
+        let said = "the neutral band of `colour the protein by "
+            + "hydrophobicity` draws r\(drawn.r) g\(drawn.g) b\(drawn.b) "
+            + "from slot \(slot), under a legend whose swatch is grey"
+        #expect(!green, "\(said)")
+    }
+}

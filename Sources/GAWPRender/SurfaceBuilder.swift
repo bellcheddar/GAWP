@@ -23,13 +23,84 @@ public struct InterleavedMesh: Sendable {
 
     public init() {}
 
-    public init(_ mesh: SurfaceMesh, colourFor: (SIMD3<Float>) -> UInt8) {
-        indices = mesh.indices
-        vertices.reserveCapacity(mesh.positions.count * 8)
-        for (i, p) in mesh.positions.enumerated() {
-            let n = i < mesh.normals.count ? mesh.normals[i]
-                                           : SIMD3<Float>(0, 1, 0)
-            vertices.append(contentsOf: [p.x, p.y, p.z, Float(colourFor(p)),
+    /// **A COLOUR BOUNDARY IS REFINED; THE REST OF THE SURFACE IS NOT.**
+    ///
+    /// A vertex carries one palette slot, so the line where two categories
+    /// meet can only run between vertices — and at the 0.5 Å sampling that
+    /// is a visible staircase on a 300 dpi page, which is what Marc reported
+    /// on 2026-12-07 as *"heavy triangulation"* in the colour transitions.
+    /// Nothing about the SHADING fixes that: the path itself is quantised.
+    ///
+    /// Making the whole surface finer would fix it and costs everywhere —
+    /// 1ATP is 88k vertices at 0.5 Å and would be ~350k at 0.25 Å, for
+    /// detail no part of the figure but the boundary can show. So only the
+    /// triangles that actually straddle a colour change are split, each into
+    /// four, and only those; a triangle whose three vertices agree is passed
+    /// through untouched. Each level quarters the step, and the work is
+    /// proportional to the LENGTH of the boundary rather than the area of
+    /// the surface.
+    ///
+    /// A midpoint takes its colour from the field at its own position, which
+    /// is what moves the boundary — interpolating the two ends' slots would
+    /// reproduce the staircase one level down and, worse, could average two
+    /// slots into a third (see `RibbonOut.colour`). Its normal is the
+    /// normalised sum of the two ends', so the split changes where the
+    /// colour changes and not how the surface is lit.
+    public init(_ mesh: SurfaceMesh, colourFor: (SIMD3<Float>) -> UInt8,
+                refiningColourEdges levels: Int = 2) {
+        var positions = mesh.positions
+        var normals = (0..<positions.count).map {
+            $0 < mesh.normals.count ? mesh.normals[$0] : SIMD3<Float>(0, 1, 0)
+        }
+        var colours = positions.map(colourFor)
+        var tris = mesh.indices
+
+        for _ in 0..<max(0, levels) {
+            var next: [UInt32] = []
+            next.reserveCapacity(tris.count)
+            // One midpoint per EDGE, not per triangle corner: the two
+            // triangles sharing an edge must get the same new vertex or the
+            // surface tears along the boundary it was refining.
+            var midpoints: [UInt64: UInt32] = [:]
+            func midpoint(_ a: UInt32, _ b: UInt32) -> UInt32 {
+                let key = a < b ? UInt64(a) << 32 | UInt64(b)
+                                : UInt64(b) << 32 | UInt64(a)
+                if let hit = midpoints[key] { return hit }
+                let p = (positions[Int(a)] + positions[Int(b)]) * 0.5
+                let n = normals[Int(a)] + normals[Int(b)]
+                let len = simd_length(n)
+                positions.append(p)
+                normals.append(len > 1e-6 ? n / len : normals[Int(a)])
+                colours.append(colourFor(p))
+                let made = UInt32(positions.count - 1)
+                midpoints[key] = made
+                return made
+            }
+            var i = 0
+            while i + 2 < tris.count {
+                let a = tris[i], b = tris[i + 1], c = tris[i + 2]
+                i += 3
+                let ca = colours[Int(a)], cb = colours[Int(b)]
+                let cc = colours[Int(c)]
+                if ca == cb, cb == cc {
+                    next.append(contentsOf: [a, b, c])
+                    continue
+                }
+                let ab = midpoint(a, b), bc = midpoint(b, c)
+                let caI = midpoint(c, a)
+                next.append(contentsOf: [a, ab, caI,
+                                         ab, b, bc,
+                                         caI, bc, c,
+                                         ab, bc, caI])
+            }
+            tris = next
+        }
+
+        indices = tris
+        vertices.reserveCapacity(positions.count * 8)
+        for (i, p) in positions.enumerated() {
+            let n = normals[i]
+            vertices.append(contentsOf: [p.x, p.y, p.z, Float(colours[i]),
                                          n.x, n.y, n.z, 0])
         }
     }

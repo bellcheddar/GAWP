@@ -590,7 +590,44 @@ public enum RibbonShaders {
     struct RibbonOut {
         float4 position [[position]];
         float3 normalView;
-        float  colourIndex;
+        // **THE COLOUR, NOT THE INDEX — AND IT IS A REFERENCE, NOT
+        // WHAT GETS DRAWN.**
+        //
+        // A palette SLOT cannot be interpolated: index 17.4 is not "between"
+        // slots 17 and 18, and `uint()` truncates it to whichever unrelated
+        // hue the table holds there. The palette is twelve hues x five
+        // steps, so a triangle spanning a blue vertex and an orange one read
+        // every hue in between. Marc, 2026-12-07: *"weird-looking
+        // artifacts"* -- 1.890% of the canvas in a hue that figure's three
+        // slots cannot make.
+        //
+        // Three things were tried, in this order, and the first two are
+        // written down because each fixed one complaint and caused the next:
+        //
+        //  1. `[[flat]]`. Kills the rainbow (1.890% -> 0.000%) and gives
+        //     every triangle its provoking vertex's slot, so the colour
+        //     steps along mesh edges. Marc: *"heavy triangulation"*.
+        //  2. The lookup moved here, to the vertex stage, so an RGBA colour
+        //     interpolates. Smooth -- and orange and blue are near
+        //     complementary, so the blend is DESATURATED at the midpoint.
+        //     Marc: *"still gray borders between the orange and blue"*. In a
+        //     hydrophobicity figure grey is not a neutral artefact, it is
+        //     the legend's third category, so that border claimed neutral
+        //     residues that are not there.
+        //  3. What is here. The interpolated colour is kept, and the
+        //     fragment uses it only to choose: it draws whichever of its own
+        //     triangle's three vertex colours this value is nearest, which
+        //     is the vertex with the largest barycentric weight. No colour
+        //     that no vertex holds is ever drawn, so no grey appears between
+        //     orange and blue -- and the line where the choice changes runs
+        //     through the triangle's INTERIOR on a continuous path, not
+        //     along its edges, so it curves instead of stepping.
+        //
+        // Snapping to the figure's palette instead of to the triangle would
+        // have been simpler and is wrong: grey 80% is in a hydrophobicity
+        // figure's own set and sits near the orange-blue midpoint, so the
+        // band would come back, crisp rather than soft.
+        float4 colour;
         // 1 where the residue is selected. Interpolates across the ring, but
         // every vertex of a residue carries the same value, so the only
         // blending is at the boundary between a selected residue and its
@@ -609,7 +646,8 @@ public enum RibbonShaders {
         uint iid                            [[instance_id]],
         const device RibbonVertex *verts    [[buffer(0)]],
         constant CameraUniforms &cam        [[buffer(3)]],
-        const device float *instances       [[buffer(4)]])
+        const device float *instances       [[buffer(4)]],
+        texture1d<float> palette            [[texture(0)]])
     {
         RibbonOut out;
         RibbonVertex v = verts[vid];
@@ -651,7 +689,7 @@ public enum RibbonShaders {
         // is a rigid transform, so its upper 3x3 is orthonormal and the inverse
         // transpose is unnecessary.
         out.normalView = normalize((cam.view * float4(v.normal.xyz, 0.0)).xyz);
-        out.colourIndex = v.positionColour.w;
+        out.colour = palette.read(uint(v.positionColour.w));
         // Unpacked; see the note where it is written.
         float packed = v.normal.w;
         out.selected = fmod(packed, 2.0);
@@ -673,10 +711,28 @@ public enum RibbonShaders {
         // material lives in the fragment stage because that is where
         // shading happens, so the buffer has to be bound to both.
         constant CameraUniforms& cam    [[buffer(1)]],
+        // The triangle this fragment belongs to, and the mesh behind it, so
+        // the three candidate colours can be read. See `RibbonOut.colour`.
+        uint primitive                  [[primitive_id]],
+        const device uint *meshIndex    [[buffer(5)]],
+        const device RibbonVertex *meshVertex [[buffer(6)]],
         texture1d<float> palette        [[texture(0)]])
     {
         RibbonFragmentOut out;
-        float4 base = palette.read(uint(in.colourIndex));
+        // **ONE OF THE TRIANGLE'S OWN THREE, NEVER A MIX OF THEM.**
+        float3 candidate[3];
+        for (uint k = 0; k < 3u; ++k) {
+            uint v = meshIndex[primitive * 3u + k];
+            candidate[k] =
+                palette.read(uint(meshVertex[v].positionColour.w)).rgb;
+        }
+        float3 nearest = candidate[0];
+        float nearestD = distance_squared(in.colour.rgb, candidate[0]);
+        for (uint k = 1; k < 3u; ++k) {
+            float d = distance_squared(in.colour.rgb, candidate[k]);
+            if (d < nearestD) { nearestD = d; nearest = candidate[k]; }
+        }
+        float4 base = float4(nearest, in.colour.a);
         // Two-sided lighting: a ribbon is thin and its inside face is visible
         // wherever the chain turns back on itself, so a one-sided term leaves
         // black patches inside every helix.
