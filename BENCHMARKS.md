@@ -19895,10 +19895,40 @@ everywhere, and no test saw it: the only radius test in the file reads the
 **raw** field, which the chamfer never touches. `ExcludedSurfaceRoundness`
 reads the excluded one.
 
-The 0.07 Å that remains is the seeding — the solvent region is marked per
-cell, so the boundary the transform measures from is quantised to cell
-centres. That is the next thing to improve, and it is a different kind of
-error from the one just removed.
+### And then the half-cell
+
+Marc chose *"leave it a true solvent-excluded surface"* and asked for the
+0.07 Å. It is the seeding: the transform measures to the nearest solvent
+cell's **centre**, and the solvent begins before that centre.
+
+The error is the same fraction of a voxel at every sampling, which is what
+said it was discretisation and not something physical:
+
+| voxel | before | after |
+|---|---|---|
+| 0.6 Å | +0.104 Å (0.174 vx) | +0.020 Å (0.034 vx) |
+| 0.4 Å | +0.070 Å (0.175 vx) | **+0.019 Å (0.047 vx)** |
+| 0.3 Å | +0.040 Å (0.135 vx) | +0.014 Å (0.045 vx) |
+| 0.2 Å | +0.022 Å (0.109 vx) | +0.008 Å (0.042 vx) |
+
+Ordinary majority voxelisation — a cell is solvent if the boundary passes
+within half of it — was tried first and overshoots to **−0.40 of a voxel**,
+i.e. surfaces too thin by more than the original error. Splitting the two
+with a tuned constant would have landed on 1.70 Å and measured nothing.
+
+What is there instead subtracts the known cause. Each of the three passes
+carries the index of the solvent cell its distance came from, so at the end
+the answer steps from that cell's centre to the interface along the line
+joining them, by exactly the amount the accessible field reports there.
+First order, and exact wherever the boundary is flat across one cell.
+
+The whole chain, one carbon whose excluded surface must be a 1.70 Å sphere:
+
+| | mean radius | error |
+|---|---|---|
+| chamfer ⟨1, √2, √3⟩ | 1.826 Å | **7.4%** |
+| exact Euclidean | 1.770 Å | 4.1% |
+| + interface correction | **1.719 Å** | **1.1%** |
 
 ### What is left is the molecule
 

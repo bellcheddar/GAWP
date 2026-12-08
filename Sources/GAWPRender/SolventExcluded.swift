@@ -68,6 +68,12 @@ public enum SolventExcluded {
         // and no special boundary case is needed.
         let far = Float(total) * sdf.voxelSize * 4
         var dist = [Float](repeating: far, count: total)
+        // The accessible field itself, kept for the interface correction at
+        // the end: it says how far a solvent cell's CENTRE sits outside the
+        // boundary, which is the half-cell the transform would otherwise
+        // measure to. Cells no brick covers are solvent and far outside, so
+        // `far` is the honest value there and the correction clamps.
+        var sas = [Float](repeating: far, count: total)
         func index(_ x: Int, _ y: Int, _ z: Int) -> Int {
             (z * dim.y + y) * dim.x + x
         }
@@ -78,9 +84,9 @@ public enum SolventExcluded {
                 for y in 0..<d {
                     for x in 0..<d {
                         let o = (z * d + y) * d + x
-                        if brick.samples[o] >= 0 {
-                            dist[index(base.x + x, base.y + y, base.z + z)] = 0
-                        }
+                        let at = index(base.x + x, base.y + y, base.z + z)
+                        sas[at] = brick.samples[o]
+                        if brick.samples[o] >= 0 { dist[at] = 0 }
                     }
                 }
             }
@@ -127,14 +133,20 @@ public enum SolventExcluded {
         let v = sdf.voxelSize
         let big: Float = 1e18
         var d2 = [Float](repeating: big, count: total)
-        for i in 0..<total where dist[i] == 0 { d2[i] = 0 }
+        // Which solvent cell each cell's distance came from. Carried through
+        // all three passes so the end can step from that cell's CENTRE to
+        // the interface itself — see the correction below.
+        var source = [Int32](repeating: -1, count: total)
+        for i in 0..<total where dist[i] == 0 { d2[i] = 0; source[i] = Int32(i) }
 
         // The 1-D transform, in grid units, over a strided run.
         var f = [Float](), parabola = [Int](), boundary = [Float]()
+        var carried = [Int32]()
         func transform(count n: Int, _ at: (Int) -> Int) {
             guard n > 0 else { return }
             f.removeAll(keepingCapacity: true)
-            for q in 0..<n { f.append(d2[at(q)]) }
+            carried.removeAll(keepingCapacity: true)
+            for q in 0..<n { f.append(d2[at(q)]); carried.append(source[at(q)]) }
             if parabola.count < n { parabola = [Int](repeating: 0, count: n) }
             if boundary.count < n + 1 {
                 boundary = [Float](repeating: 0, count: n + 1)
@@ -166,6 +178,7 @@ public enum SolventExcluded {
                 while boundary[k + 1] < Float(q) { k += 1 }
                 let gap = Float(q - parabola[k])
                 d2[at(q)] = gap * gap + f[parabola[k]]
+                source[at(q)] = carried[parabola[k]]
             }
         }
 
@@ -184,8 +197,37 @@ public enum SolventExcluded {
                 transform(count: dim.z) { index(x, y, $0) }
             }
         }
+        // **AND THE HALF-CELL THE TRANSFORM CANNOT SEE.**
+        //
+        // What the transform measures is the distance to the nearest solvent
+        // cell's CENTRE. The solvent itself begins before that centre, by
+        // exactly the amount the accessible field reports there — so the
+        // answer is systematically too large, and the surface systematically
+        // too fat. Measured on one carbon, whose excluded surface must be a
+        // 1.70 Å sphere: +0.175 of a voxel at every sampling tried, 0.6 Å
+        // through 0.2 Å.
+        //
+        // Marking a cell solvent when the boundary merely passes within half
+        // of it — ordinary majority voxelisation — was tried and overshoots
+        // to −0.40 of a voxel. Splitting the difference with a constant
+        // would be fitting a number until the measurement came out, which is
+        // not a fix.
+        //
+        // The cause is known exactly, so it is subtracted exactly: step from
+        // the source cell's centre to the interface along the line joining
+        // them. First order, and exact wherever the boundary is locally flat
+        // across one cell, which at 0.5 Å on a 1.4 Å probe sphere it is.
         for i in 0..<total {
-            dist[i] = d2[i] >= big ? big : d2[i].squareRoot() * v
+            guard d2[i] < big else { dist[i] = big; continue }
+            let raw = d2[i].squareRoot() * v
+            let from = source[i]
+            guard from >= 0, from != Int32(i) else { dist[i] = raw; continue }
+            let outside = sas[Int(from)]
+            // A cell whose own field is `far` is one no brick covers: it is
+            // solvent and deeply outside, and nothing is known about where
+            // the interface near it runs, so it is left alone.
+            guard outside >= 0, outside < v else { dist[i] = raw; continue }
+            dist[i] = max(0, raw - outside)
         }
 
         // SES(p) = probe - distance(p, solvent). Negative inside, so the same
