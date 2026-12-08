@@ -1304,6 +1304,10 @@ final class FrameCounter {
     /// `--movetest` reads it to tell a window that moved under a still
     /// camera from a camera that turned under a hand that meant to move
     /// the window.
+    /// How many times a REFINING traced image has been put on screen.
+    /// `--dragtest` reads it across a settle: one per frame is the crawl
+    /// Marc reported, and `RefinementSteps` makes it nine.
+    var refinementsShown = 0
     var cameraEye: SIMD3<Float> = .zero
     var cameraTarget: SIMD3<Float>?
     var cameraRight: SIMD3<Float>?
@@ -12686,6 +12690,14 @@ struct CanvasWorkspace: View {
                             // anyway.
                             let batch = engine.traceBatch(
                                 limit: Self.idleTraceBatch)
+                            // **SHOWN AT DOUBLINGS, NOT EVERY FRAME.**
+                            // See `RefinementSteps`: the samples are taken
+                            // at the same rate, and only the showing is
+                            // thinned, which is what turns a second and a
+                            // half of crawl into nine steps.
+                            let shows = RefinementSteps.shows(
+                                from: acc.samples,
+                                to: acc.samples + batch)
                             try? engine.renderer.drawTraced(
                                 into: drawable, tracer: tracer,
                                 camera: engine.camera, accumulation: acc,
@@ -12696,9 +12708,13 @@ struct CanvasWorkspace: View {
                                 // the pass above has refreshed them.
                                 outline: !engine.pickIDsStale,
                                 colourVision: colourVision,
-                                samplesThisFrame: batch)
+                                samplesThisFrame: batch,
+                                present: shows)
                             FrameCounter.shared.tracedFrames += 1
                             FrameCounter.shared.tracedNewFrames += 1
+                            if shows {
+                                FrameCounter.shared.refinementsShown += 1
+                            }
                             return
                         }
                         // Settled: show it again, trace nothing. If there is

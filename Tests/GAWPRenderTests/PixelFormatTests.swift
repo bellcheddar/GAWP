@@ -78,24 +78,30 @@ struct PixelFormatTests {
         let src = try Self.source("Sources/GAWPRender/ImpostorRenderer.swift")
         #expect(src.contains("accumulation.resolve(mean, onto: drawable.texture"),
                 "the accumulated frame no longer goes through a render pass")
-        // **THE RULE IS THE DESTINATION, not the word `blit`.**
+        // **THE RULE IS STRUCTURAL NOW, not a sentence about the code.**
         //
-        // This forbade `blit.copy(from: mean` outright, as a proxy for the
-        // defect it was written for: the accumulated frame reaching the
-        // DRAWABLE through a blit, which Metal refuses because rgba16Float
-        // and bgra8Unorm differ and a blit converts nothing.
+        // Two proxies for this defect have been tried and both were wrong
+        // in the same way. First `blit.copy(from: mean` was forbidden
+        // outright, which failed the live denoiser's legal copy of the mean
+        // into a same-format scratch texture. Then the DESTINATION was
+        // forbidden — `to: drawable.texture, destinationSlice` — and on
+        // 2026-12-07 that failed a copy of one `bgra8Unorm` texture to
+        // another, which is exactly what a blit is for. The second comment
+        // had written down why the first was wrong and then made the same
+        // mistake: *"a proxy that fails on a correct use teaches people to
+        // edit the test"*.
         //
-        // The live denoiser copies the mean into a scratch texture of the
-        // SAME format before filtering, because the denoiser ping-pongs into
-        // whatever it is handed and the accumulator's own texture is the
-        // running mean — filtering it in place fed each frame its own output
-        // and rendered as saturated blocks on black. That copy is legal and
-        // is not what this guards.
-        //
-        // So the check now names the destination that cannot work. A proxy
-        // that fails on a correct use teaches people to edit the test.
-        #expect(!src.contains("to: drawable.texture, destinationSlice"),
-                "the accumulated frame blits to the drawable again, and a blit cannot convert rgba16Float to bgra8Unorm")
+        // So the hazard is designed out instead of described. Every copy in
+        // the file goes through `copyTexture`, which cannot carry a pair of
+        // formats a blit would refuse because it checks them. What is
+        // asserted is that arrangement: one copy site, and the guard above
+        // it. Both are properties of the code, and a new raw blit — the
+        // thing that would reintroduce the defect — is what breaks them.
+        let copies = src.components(separatedBy: "blit.copy(").count - 1
+        #expect(copies == 1,
+                "\(copies) copy sites in ImpostorRenderer, not 1: a blit that does not go through copyTexture can be handed two formats Metal will refuse, which is how the accumulated mean once reached the drawable")
+        #expect(src.contains("guard src.pixelFormat == dst.pixelFormat"),
+                "copyTexture no longer refuses a pair of formats a blit cannot carry, so the one copy site is unguarded")
         let acc = try Self.source("Sources/GAWPRender/AccumulationPass.swift")
         #expect(acc.contains("resolve_fragment"),
                 "the resolve shader is gone")

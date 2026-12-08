@@ -964,6 +964,74 @@ public final class ImpostorRenderer {
     /// cost a frame's worth of texture reads.
     static let denoiseBelow = 8
 
+    /// **ONE PLACE WHERE A TEXTURE IS COPIED, AND IT REFUSES A FORMAT IT
+    /// CANNOT COPY.**
+    ///
+    /// A Metal blit converts nothing: `rgba16Float` to `bgra8Unorm` is
+    /// not a copy, it is a conversion, and the API says so by failing —
+    ///
+    ///     [sourceTexture pixelFormat](MTLPixelFormatRGBA16Float) must
+    ///     equal [destinationTexture pixelFormat](MTLPixelFormatBGRA8Unorm)
+    ///
+    /// — which is how the accumulated mean once reached the drawable.
+    /// `PixelFormatTests` used to forbid the DESTINATION as a proxy for
+    /// that, and on 2026-12-07 the proxy failed a copy that was correct:
+    /// one `bgra8Unorm` texture to another, which is exactly what a blit
+    /// is for. Its own comment had predicted it — *"a proxy that fails on
+    /// a correct use teaches people to edit the test"*.
+    ///
+    /// So the rule is structural now rather than textual. Every blit in
+    /// this file goes through here, and here cannot copy between formats
+    /// because it checks. A test can ask that there is one `blit.copy` in
+    /// the file and that this guard stands above it, which is a property
+    /// of the code rather than a sentence about it.
+    @discardableResult
+    func copyTexture(_ src: MTLTexture, to dst: MTLTexture,
+                     in cmd: MTLCommandBuffer) -> Bool {
+        guard src.pixelFormat == dst.pixelFormat,
+              src.width == dst.width, src.height == dst.height,
+              let blit = cmd.makeBlitCommandEncoder() else { return false }
+        blit.copy(from: src, sourceSlice: 0, sourceLevel: 0,
+                  sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),
+                  sourceSize: MTLSize(width: src.width, height: src.height,
+                                      depth: 1),
+                  to: dst, destinationSlice: 0, destinationLevel: 0,
+                  destinationOrigin: MTLOrigin(x: 0, y: 0, z: 0))
+        blit.endEncoding()
+        return true
+    }
+
+    /// The last composed traced frame, kept so the frames between two
+    /// doublings can show it again rather than a slightly different mean.
+    /// See the note in `drawTraced`: this is what makes a settling image
+    /// hold still without disturbing the drawable pool.
+    private var shownTraced: MTLTexture?
+
+    private func keepShownTraced(_ drawable: CAMetalDrawable,
+                                 in cmd: MTLCommandBuffer) {
+        let w = drawable.texture.width, h = drawable.texture.height
+        if shownTraced?.width != w || shownTraced?.height != h {
+            let d = MTLTextureDescriptor.texture2DDescriptor(
+                pixelFormat: drawable.texture.pixelFormat,
+                width: w, height: h, mipmapped: false)
+            d.usage = [.shaderRead, .renderTarget]
+            d.storageMode = .private
+            shownTraced = device.makeTexture(descriptor: d)
+        }
+        guard let kept = shownTraced else { return }
+        copyTexture(drawable.texture, to: kept, in: cmd)
+    }
+
+    /// False when there is nothing kept at this size, so the caller
+    /// composes a fresh frame instead.
+    private func copyShownTraced(onto drawable: CAMetalDrawable,
+                                 in cmd: MTLCommandBuffer) -> Bool {
+        let w = drawable.texture.width, h = drawable.texture.height
+        guard let kept = shownTraced, kept.width == w, kept.height == h
+        else { return false }
+        return copyTexture(kept, to: drawable.texture, in: cmd)
+    }
+
     func tracedTarget(width: Int, height: Int) throws -> MTLTexture {
         if let t = liveTracedTarget, t.width == width, t.height == height {
             return t
@@ -1758,15 +1826,10 @@ public extension ImpostorRenderer {
         // ping-pongs into whatever it is handed. See `liveFiltered`. The
         // same holds for the temporal history.
         func filtered(_ source: MTLTexture, perPixel: Bool) -> MTLTexture {
-            guard let d = liveDenoiser,
-                  let blit = cmd.makeBlitCommandEncoder() else { return source }
-            blit.copy(from: source, sourceSlice: 0, sourceLevel: 0,
-                      sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),
-                      sourceSize: MTLSize(width: source.width,
-                                          height: source.height, depth: 1),
-                      to: copy, destinationSlice: 0, destinationLevel: 0,
-                      destinationOrigin: MTLOrigin(x: 0, y: 0, z: 0))
-            blit.endEncoding()
+            guard let d = liveDenoiser else { return source }
+            // Through `copyTexture`, which refuses a pair of formats a
+            // blit cannot carry — the hazard this file once shipped.
+            guard copyTexture(source, to: copy, in: cmd) else { return source }
             // THE ACCUMULATED MEAN, not the raw sample: the export's own
             // reason, that filtering each sample and averaging blurs the
             // detail n times while removing the noise once.
@@ -1858,7 +1921,20 @@ public extension ImpostorRenderer {
                     /// resolve and one present between them instead of
                     /// one each, and the viewport is idle while it
                     /// happens.
-                    samplesThisFrame: Int = 1) throws {
+                    samplesThisFrame: Int = 1,
+                    /// **WHETHER THIS FRAME GOES ON SCREEN.**
+                    ///
+                    /// A settling image shown every frame is a few percent
+                    /// of pixels changing every frame, which is what reads
+                    /// as crawling — measured on 1UBQ after a real
+                    /// release, 6% of a patch still changing a second
+                    /// afterwards. The samples are taken at the same rate
+                    /// either way; what changes is that the drawable is
+                    /// presented at doublings. See
+                    /// `RefinementSteps.shows(from:to:)`, which the caller
+                    /// asks. False leaves the previously presented frame
+                    /// up, which is the whole point of it.
+                    present: Bool = true) throws {
         let width = drawable.texture.width
         let height = drawable.texture.height
         guard width > 0, height > 0 else { return }
@@ -1887,14 +1963,51 @@ public extension ImpostorRenderer {
         // tracer accumulates into `rgba16Float` and the drawable is
         // `bgra8Unorm`, and a Metal blit does not convert. Found by the
         // test written for the live path, which read the whole file.
-        try accumulation.resolve(mean, onto: drawable.texture, in: cmd)
-        // **THE TRACED FRAME'S GPU TIME, which nothing was measuring.** The
-        // sink was attached to the raster pass alone, so `--frametest` on a
-        // traced figure reported the median of the one or two RASTER frames
-        // in the run and called it the frame's cost. The 11 to 13 ms quoted
-        // against §2's budget in 1.50 was that, and not a trace at all.
-        finishTraced(drawable, outline: outline, colourVision: colourVision,
-                     in: cmd)
+        // **EVERY FRAME IS PRESENTED. ONLY THE PICTURE HOLDS STILL.**
+        //
+        // The first form of this skipped `present` between doublings, and
+        // it cost the heaviest case a fifth of its frame rate: 1UBQ's
+        // surface fell from 59.1 to 54.6 frames a second with a 336 ms
+        // worst frame, where it had been 33 ms. A drawable is taken from
+        // the layer's pool of three whether or not it is presented, and an
+        // unpresented one is only returned when the frame completes, so
+        // the pool runs dry and `nextDrawable` waits — on the one scene
+        // already spending 22 ms a frame, which is where starvation shows
+        // first.
+        //
+        // So the drawable cycle is left exactly as it was and the IMAGE is
+        // what repeats: the composed frame is kept, and between doublings
+        // it is copied forward instead of a newer mean being resolved.
+        // Same number of presents, same pacing, and the screen holds the
+        // picture it was given until there is a visibly better one.
+        if present {
+            try accumulation.resolve(mean, onto: drawable.texture, in: cmd)
+            // **THE TRACED FRAME'S GPU TIME, which nothing was measuring.**
+            // The sink was attached to the raster pass alone, so
+            // `--frametest` on a traced figure reported the median of the
+            // one or two RASTER frames in the run and called it the
+            // frame's cost. The 11 to 13 ms quoted against §2's budget in
+            // 1.50 was that, and not a trace at all.
+            finishTraced(drawable, outline: outline,
+                         colourVision: colourVision, in: cmd)
+            // **AND NOT WHILE THE CAMERA IS MOVING.** A moving camera
+            // resets the accumulator every frame, so `sampleIndex` is 0
+            // and a copy kept here could never be shown again — it would
+            // be a full-screen blit per frame for nothing. Measured: with
+            // the copy running on dragged frames too, 1UBQ's surface held
+            // 55.9 fps with a 31.6 ms p95 against 59.1 and 16.9 without
+            // it. The one scene already spending 22 ms a frame is where
+            // an extra 41 MB of copy shows.
+            if sampleIndex > 0 { keepShownTraced(drawable, in: cmd) }
+        } else if !copyShownTraced(onto: drawable, in: cmd) {
+            // Nothing kept yet — the first frame after a reset. It shows,
+            // whatever the rule said, because the alternative is leaving
+            // the view the camera has already left on screen.
+            try accumulation.resolve(mean, onto: drawable.texture, in: cmd)
+            finishTraced(drawable, outline: outline,
+                         colourVision: colourVision, in: cmd)
+            keepShownTraced(drawable, in: cmd)
+        }
         if let sink = Self.gpuTimeSink {
             cmd.addCompletedHandler { buffer in
                 sink(buffer.gpuEndTime - buffer.gpuStartTime)

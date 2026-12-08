@@ -20133,3 +20133,107 @@ The type checker gave up on `cameraHalfHeight`'s one-line form when one
 more closure was added to that view body. It is spelled out now, with the
 reason: an expression that compiles only while nothing near it grows is a
 trap for the next edit.
+
+## 2026-12-07 — the shimmer was the noise moving, not the noise
+
+Marc, for the third build running: *"I'm still seeing speckling/shimmering
+artifacts after a rotation stops."* Twice before I fixed something next to
+it — the crossfade, then the sample batching, which took convergence from
+3.70 s to 1.58 s — and he still saw it. So this time I photographed it.
+
+A 400 × 400 patch of 1UBQ, captured about seven times a second through a
+real `--dragtest` release, measuring each capture against the one before:
+
+| after the release | mean \|Δ\| per pixel | pixels changing > 6/255 |
+|---|---|---|
+| 0.1 s | 3.27 | 27 % |
+| 0.5 s | 1.09 | 18 % |
+| 1.0 s | 0.46 | 6 % |
+| 1.5 s | 0.25 | 1.2 % |
+| settled | **0.000** | **0.00 %** |
+
+The settled image is perfectly still — so nothing is wrong with it, and
+`--dragtest`'s existing claim that a still scene is pixel-stable holds. And
+the amount of noise cannot usefully come down: the denoiser stops at eight
+samples because past that it was measured moving the image FURTHER from a
+512-sample reference. Filtering harder makes a worse picture, not a calmer
+one.
+
+What the eye is actually given is a few percent of pixels changing **every
+frame** for a second and a half. A changing noise pattern reads as crawling
+whatever its amplitude, and that is the complaint.
+
+### Fewer showings, not fewer samples
+
+So nothing about the tracing changed. The same samples are taken at the
+same rate; what is thinned is how often the picture on screen changes —
+`RefinementSteps.shows(from:to:)`, which admits a new image when the sample
+count crosses a power of two. Nine showings over a whole convergence
+instead of about a hundred, and fewer still when a batch steps over several
+boundaries at once.
+
+### The first form of it cost a fifth of the frame rate
+
+Skipping `cmd.present` between doublings was the obvious way to do that and
+it was wrong. **1UBQ's surface fell from 59.1 to 54.6 frames a second with
+a 336 ms worst frame**, against 33 ms before — caught by the gate's own
+surface drag, which is the heaviest case there is.
+
+A drawable comes out of the layer's pool of three whether or not it is
+presented, and an unpresented one is only returned when the frame
+completes. The pool runs dry and `nextDrawable` waits, and it shows up
+first on the one scene already spending 22 ms a frame.
+
+So the drawable cycle is left exactly as it was — **every frame is
+presented** — and the IMAGE is what repeats: the composed frame is kept in
+a texture and copied forward between doublings instead of a newer mean
+being resolved onto the drawable. Same presents, same pacing.
+
+### And the check that had failed a correct copy twice
+
+`PixelFormatTests` then failed the new copy — one `bgra8Unorm` texture to
+another, which is exactly what a blit is for. The check was a proxy for a
+real defect, the accumulated mean reaching the drawable through a blit,
+which Metal refuses because `rgba16Float` and `bgra8Unorm` differ and a
+blit converts nothing. The proxy had already been wrong once and been
+loosened, and its own comment said why: *"a proxy that fails on a correct
+use teaches people to edit the test"*. Then it did it again.
+
+So the hazard is designed out rather than described. All three copies in
+`ImpostorRenderer` go through one `copyTexture`, which refuses a pair of
+formats a blit cannot carry because it checks them, and the test asserts
+that arrangement — one copy site, and the guard above it. Both are
+properties of the code, and the thing that breaks them is a new raw blit,
+which is the thing that would bring the defect back.
+
+That copy then has to be kept off the dragged frames, which was worth
+another measurement: with it running while the camera moved, where a reset
+every frame means the kept copy could never be shown again, the surface
+held 55.9 fps at a 31.6 ms p95. Confined to the settle, 57.5 fps at 19.1 ms
+and the stage passes.
+
+Same patch, same sampling, same gesture:
+
+| of the 20 captures after the last gesture frame | shown every frame | skipping the present | holding the image |
+|---|---|---|---|
+| differed from the one before | **17** | 7 | **8** |
+| pixel-identical | 3 | 13 | **12** |
+| consecutive changing before the first still one | **17** | 4 | **5** |
+
+The middle column is the version that cost the frame rate; it is there
+because the two are within noise of each other visually, which is what
+makes the cheaper mechanism the right one. Convergence is unchanged:
+1.58 s before, 1.53 s on 1UBQ now, and 2.25 s on the surface against the
+2.14 s it had before any of this.
+
+A crawl became four steps. `--dragtest` now reports the count directly —
+*"converged 1.53 s after the release (256 traced samples), shown 3 time(s)
+on the way"* — and fails above a dozen, because a hundred showings is
+exactly how this would quietly come back.
+
+### And a check whose words could not reach the log
+
+Writing that failure exposed another: `--dragtest` printed its verdict
+BEFORE the convergence block ran, so a failure appended there would have
+changed the exit code and never been printed. The verdict is now printed
+after everything that can add to it.

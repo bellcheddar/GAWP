@@ -2620,8 +2620,16 @@ extension InteractionTest {
         // that its readbacks are not counted as frames.
         failures += await centreWhileTurning(window: window, mid: mid,
                                              camera: camera)
-        for f in failures { print("FAIL drag — \(f)") }
-        if failures.isEmpty { print("ok   drag — traced and smooth") }
+        // **THE VERDICT IS PRINTED AFTER THE SETTLE IS MEASURED**, not
+        // before it. It used to come first, so a failure appended by the
+        // convergence block below — the one that counts how many times a
+        // settling image is put on screen — would have been collected into
+        // `failures`, changed the exit code, and never been printed. A
+        // check whose words cannot reach the log is half a check.
+        func verdict() {
+            for f in failures { print("FAIL drag — \(f)") }
+            if failures.isEmpty { print("ok   drag — traced and smooth") }
+        }
         // **`GAWP_DRAG_HOLD` KEEPS THE WINDOW ALIVE AFTER THE RELEASE.**
         //
         // Marc: *"the structure still shimmers/speckles after movement is
@@ -2643,6 +2651,14 @@ extension InteractionTest {
         // confirmed him: `--frametest` renders a still camera and this
         // instrument stopped at the release.
         var convergedAfter: Double?
+        // **AND HOW MANY TIMES IT WAS PUT ON SCREEN GETTING THERE.**
+        //
+        // The convergence TIME was never the complaint: a still figure is
+        // pixel-stable and 1.58 s is not long. What Marc sees is a few
+        // percent of pixels changing every frame for the whole of it, and
+        // the count of showings is the number that describes that. One per
+        // frame is a crawl; `RefinementSteps` makes it nine.
+        let shownAtRelease = FrameCounter.shared.refinementsShown
         do {
             let start = CACurrentMediaTime()
             while CACurrentMediaTime() - start < 8 {
@@ -2654,9 +2670,22 @@ extension InteractionTest {
             }
         }
         if let took = convergedAfter {
+            let shown = FrameCounter.shared.refinementsShown - shownAtRelease
             print(String(format:
                 "drag      the image converged %.2f s after the release "
-                + "(256 traced samples)", took))
+                + "(256 traced samples), shown %d time(s) on the way",
+                took, shown))
+            // **A CRAWL IS A COUNT, NOT A DURATION.** At 60 Hz a 1.6 s
+            // settle shown every frame is about a hundred showings. The
+            // rule in `RefinementSteps` admits nine, and a batch that
+            // steps over boundaries makes it fewer — so anything above a
+            // dozen means the thinning is not reaching this path, which is
+            // exactly the way it would quietly come undone.
+            if shown > 12 {
+                failures.append("the settling image was shown \(shown) "
+                    + "times between the release and convergence, which is "
+                    + "a frame-by-frame crawl rather than steps")
+            }
             // **A BOUND, NOT A BENCHMARK.** One sample a frame took
             // 3.70 s, and the denoiser gives up at eight samples, so
             // almost all of that was raw Monte Carlo speckle in full
@@ -2689,9 +2718,11 @@ extension InteractionTest {
             // timeout and Swift's buffered stdout dies with it, which
             // threw away this measurement twice before it was written
             // down.
+            verdict()
             try? await Task.sleep(for: .seconds(8))
-            exit(0)
+            exit(failures.isEmpty ? 0 : 1)
         }
+        verdict()
         exit(failures.isEmpty ? 0 : 1)
     }
 }

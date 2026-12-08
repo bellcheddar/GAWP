@@ -1,0 +1,62 @@
+import Foundation
+
+/// **HOW OFTEN A SETTLING IMAGE SHOULD BE SHOWN, which is not "every
+/// frame".**
+///
+/// Marc, of three builds running: *"still seeing speckling/shimmering
+/// artifacts after a rotation stops"*. Measured in the running app on
+/// 2026-12-07, photographing a 400 × 400 patch of 1UBQ seven times a
+/// second through a real release:
+///
+///     after the release   mean |Δ| per pixel   pixels changing > 6/255
+///     0.1 s                     3.27                  27 %
+///     0.5 s                     1.09                  18 %
+///     1.0 s                     0.46                   6 %
+///     1.5 s                     0.25                   1.2 %
+///     once settled              0.000                  0.00 %
+///
+/// A still scene really is pixel-stable, so nothing is wrong with the
+/// converged image. What the eye is given for a second and a half is a few
+/// percent of pixels changing EVERY FRAME — and a changing noise pattern
+/// is what reads as crawling, whatever its amplitude. The amount of noise
+/// is already as low as it can be: the denoiser stops at eight samples
+/// because past that it was measured moving the image further from a
+/// 512-sample reference, so filtering harder makes a worse picture, not a
+/// calmer one.
+///
+/// So the fix is not fewer samples or more filtering: it is fewer
+/// SHOWINGS. The same samples are taken at the same rate; the drawable is
+/// presented only when the count crosses a power of two. Nine refinements
+/// instead of a hundred, each one a visible step down in noise rather than
+/// a frame of crawl, and the time to convergence is unchanged because
+/// nothing about the tracing changed.
+public enum RefinementSteps {
+    /// Samples at which a traced image is considered settled; past this
+    /// the app re-presents the held image every frame, which is
+    /// pixel-identical and therefore still.
+    public static let settled = 256
+
+    /// Whether a frame that takes the accumulator from `before` samples to
+    /// `after` should be put on screen.
+    ///
+    /// **THE FIRST ONE ALWAYS SHOWS.** After a reset there is nothing on
+    /// screen but the view that is gone; holding that back to wait for a
+    /// doubling would leave the old picture up while the camera has
+    /// already moved, which is a worse artefact than the one this fixes.
+    ///
+    /// **AND THE LAST ONE ALWAYS SHOWS**, so the converged image is never
+    /// left waiting behind a boundary that a batch stepped over.
+    public static func shows(from before: Int, to after: Int,
+                             settleAt: Int = settled) -> Bool {
+        guard after > before else { return false }
+        if before <= 0 { return true }
+        if after >= settleAt { return true }
+        // A batch may step over several boundaries at once; it is one
+        // showing either way. `bitWidth - leadingZeroBitCount` is the
+        // index of the highest bit set, so this asks whether the count has
+        // gained one — which is exactly "has it doubled".
+        let wasAt = Int.bitWidth - before.leadingZeroBitCount
+        let isAt = Int.bitWidth - after.leadingZeroBitCount
+        return isAt > wasAt
+    }
+}
