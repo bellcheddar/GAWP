@@ -48,12 +48,25 @@ struct LigandCard: View {
     /// exactly as it does for every other panel.
     private func depiction(_ drawn: LigandDepiction.Layout) -> some View {
         Canvas { context, size in
-            let inset: CGFloat = 10
-            let w = max(1, size.width - inset * 2)
-            let h = max(1, size.height - inset * 2)
+            // **ONE SCALE FOR BOTH AXES**, which is the whole of a
+            // skeletal drawing: every bond the same length, every ring a
+            // regular polygon. This used to be `x * w` and `y * h` with w
+            // and h the canvas's own 260 × 130, so ATP's horizontal bonds
+            // were drawn exactly twice its vertical ones and its angles
+            // were out by up to 35°. See `Layout.placement`, where the
+            // arithmetic now lives so that a test can measure it.
+            //
+            // The inset carries the label room: a label is centred on its
+            // atom and `finish` leaves half a bond at the edges, which is
+            // enough for one letter and not for `NH2` at the end of a
+            // chain that reaches the border.
+            let inset: CGFloat = 16
+            let place = drawn.placement(inWidth: Double(size.width),
+                                        height: Double(size.height),
+                                        inset: Double(inset))
             func point(_ x: Double, _ y: Double) -> CGPoint {
-                CGPoint(x: inset + CGFloat(x) * w,
-                        y: inset + CGFloat(y) * h)
+                let p = place.point(x, y)
+                return CGPoint(x: CGFloat(p.x), y: CGFloat(p.y))
             }
             var placed: [Int: LigandDepiction.Placed] = [:]
             for p in drawn.atoms { placed[p.atom] = p }

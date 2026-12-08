@@ -403,3 +403,219 @@ struct LigandDepictionTests {
                 "it said: \(layout.refusal ?? "nothing")")
     }
 }
+
+/// **WHAT THE CARD ACTUALLY DRAWS, which nothing measured.**
+///
+/// Every test in the suite above reads `Layout`'s unit coordinates, and so
+/// does `gawp-cli component --depict`. They were all green while the ligand
+/// card multiplied x by its canvas width and y by its height — 260 and 130
+/// points — so ATP reached the screen with its horizontal bonds exactly
+/// 2.000 times its vertical ones and its bond angles out by a mean of 14.9°
+/// and a worst of 35.4°. Marc: *"fix the ligand rendering so the bonds and
+/// angles look chemically correct, the structure is squished and not a
+/// correct projection."*
+///
+/// The arithmetic moved out of the `Canvas` closure into
+/// `Layout.placement(inWidth:height:inset:)` so that this suite can exist
+/// at all. A drawing step no test can reach is a drawing step that will be
+/// wrong again.
+@Suite("a ligand is drawn with the geometry the layout worked out")
+struct LigandDrawnGeometry {
+    /// The card's own shape, its transpose, a square, and a sliver. The
+    /// point is that the ANSWER DOES NOT DEPEND ON THE BOX.
+    static let boxes: [(String, Double, Double)] = [
+        ("the card, 304 × 150", 304, 150),
+        ("upright, 150 × 304", 150, 304),
+        ("square, 200 × 200", 200, 200),
+        ("a sliver, 400 × 90", 400, 90),
+    ]
+
+    private static func drawn(_ layout: LigandDepiction.Layout,
+                              _ w: Double, _ h: Double,
+                              inset: Double = 16) -> [(x: Double, y: Double)] {
+        let p = layout.placement(inWidth: w, height: h, inset: inset)
+        return layout.atoms.map { p.point($0.x, $0.y) }
+    }
+
+    @Test("every drawn bond is the same length, whatever the box")
+    func bondsStayEqual() throws {
+        for (name, c) in try LigandDepictionTests.all() {
+            let layout = LigandDepiction.place(c)
+            guard layout.refusal == nil, layout.bonds.count > 1 else { continue }
+            for (shape, w, h) in Self.boxes {
+                let pts = Self.drawn(layout, w, h)
+                var lengths: [Double] = []
+                for b in layout.bonds {
+                    // Haem's iron-to-nitrogen lines are longer by design;
+                    // the suite above says why.
+                    if Element.isCoordinatingMetal(layout.atoms[b.a].elementZ)
+                        || Element.isCoordinatingMetal(layout.atoms[b.b].elementZ) {
+                        continue
+                    }
+                    let p = pts[b.a], q = pts[b.b]
+                    lengths.append(((p.x - q.x) * (p.x - q.x)
+                                    + (p.y - q.y) * (p.y - q.y)).squareRoot())
+                }
+                let low = lengths.min() ?? 0, high = lengths.max() ?? 0
+                #expect(low > 0, "\(name) in \(shape) has a bond of no length")
+                #expect(high / max(low, 1e-9) < 1.02,
+                        "\(name) drawn in \(shape) runs \(low) to \(high) points — a ratio of \(high / max(low, 1e-9)), where the card's old mapping gave exactly 2.000")
+            }
+        }
+    }
+
+    @Test("drawn angles are the layout's own angles")
+    func anglesSurvive() throws {
+        for (name, c) in try LigandDepictionTests.all() {
+            let layout = LigandDepiction.place(c)
+            guard layout.refusal == nil, layout.bonds.count > 1 else { continue }
+            var neighbours: [Int: [Int]] = [:]
+            for b in layout.bonds {
+                neighbours[b.a, default: []].append(b.b)
+                neighbours[b.b, default: []].append(b.a)
+            }
+            func angles(_ pts: [(x: Double, y: Double)]) -> [Double] {
+                var out: [Double] = []
+                for centre in neighbours.keys.sorted() {
+                    let ns = neighbours[centre]!
+                    guard ns.count > 1 else { continue }
+                    for i in 0..<ns.count {
+                        for j in (i + 1)..<ns.count {
+                            let o = pts[centre], a = pts[ns[i]], b = pts[ns[j]]
+                            let v1 = (a.x - o.x, a.y - o.y)
+                            let v2 = (b.x - o.x, b.y - o.y)
+                            let n1 = (v1.0 * v1.0 + v1.1 * v1.1).squareRoot()
+                            let n2 = (v2.0 * v2.0 + v2.1 * v2.1).squareRoot()
+                            guard n1 > 1e-9, n2 > 1e-9 else { continue }
+                            let cosine = max(-1, min(1,
+                                (v1.0 * v2.0 + v1.1 * v2.1) / (n1 * n2)))
+                            out.append(acos(cosine) * 180 / .pi)
+                        }
+                    }
+                }
+                return out
+            }
+            // The layout's own geometry, read straight out of the unit
+            // coordinates: this is what a chemist's drawing says.
+            let want = angles(layout.atoms.map { (x: $0.x, y: $0.y) })
+            for (shape, w, h) in Self.boxes {
+                let got = angles(Self.drawn(layout, w, h))
+                guard got.count == want.count else {
+                    Issue.record("\(name) in \(shape): \(got.count) angles, expected \(want.count)")
+                    continue
+                }
+                let worst = zip(got, want).map { abs($0 - $1) }.max() ?? 0
+                #expect(worst < 0.01,
+                        "\(name) drawn in \(shape) bends an angle by \(worst)°, where the card's old mapping bent ATP's by up to 35.4°")
+            }
+        }
+    }
+
+    @Test("the drawing lands inside the box it was given")
+    func insideTheBox() throws {
+        for (name, c) in try LigandDepictionTests.all() {
+            let layout = LigandDepiction.place(c)
+            guard layout.refusal == nil, !layout.atoms.isEmpty else { continue }
+            for (shape, w, h) in Self.boxes {
+                let pts = Self.drawn(layout, w, h)
+                let outside = pts.filter {
+                    $0.x < -0.001 || $0.x > w + 0.001
+                        || $0.y < -0.001 || $0.y > h + 0.001
+                }
+                #expect(outside.isEmpty,
+                        "\(name) in \(shape) puts \(outside.count) atoms outside the canvas")
+            }
+        }
+    }
+
+    /// **AND IT STILL FILLS THE CARD.** Holding a wide molecule to the
+    /// short side would preserve every angle and draw ATP at a third of
+    /// the size — correct and useless. The content's own box is fitted,
+    /// so one of the two axes is always tight against the inset.
+    @Test("a wide molecule in a wide card is drawn across it")
+    func fillsTheCard() throws {
+        let layout = LigandDepiction.place(
+            try LigandDepictionTests.component("fixtures/ccd/ATP.cif"))
+        let pts = Self.drawn(layout, 304, 150)
+        let w = (pts.map(\.x).max() ?? 0) - (pts.map(\.x).min() ?? 0)
+        let h = (pts.map(\.y).max() ?? 0) - (pts.map(\.y).min() ?? 0)
+        // 304 − 2 × 16 of inset = 272 across, 118 down.
+        #expect(w > 272 * 0.95 || h > 118 * 0.95,
+                "ATP is drawn \(w) × \(h) in a 272 × 118 box, touching neither side")
+    }
+
+    /// **AND THE CHECKS ABOVE ARE LIVE.**
+    ///
+    /// A suite that passes tells you nothing until you know it can fail.
+    /// This runs the card's own mapping until 2026-12-07 — `x * w` and
+    /// `y * h`, independently — through the same two measurements, and
+    /// insists it breaks both of them. If a later change makes the stretch
+    /// look acceptable here, it is this test that goes red first.
+    @Test("the mapping this replaced fails these very checks")
+    func theOldMappingWouldFail() throws {
+        let layout = LigandDepiction.place(
+            try LigandDepictionTests.component("fixtures/ccd/ATP.cif"))
+        let inset = 10.0, w = 260.0, h = 130.0   // the card's old numbers
+        let pts = layout.atoms.map {
+            (x: inset + $0.x * w, y: inset + $0.y * h)
+        }
+        var lengths: [Double] = []
+        for b in layout.bonds {
+            let p = pts[b.a], q = pts[b.b]
+            lengths.append(((p.x - q.x) * (p.x - q.x)
+                            + (p.y - q.y) * (p.y - q.y)).squareRoot())
+        }
+        let ratio = (lengths.max() ?? 0) / max(lengths.min() ?? 1, 1e-9)
+        #expect(ratio > 1.9,
+                "the old mapping drew ATP's bonds at a ratio of \(ratio); it was 2.000, and the check above refuses anything over 1.02")
+
+        var neighbours: [Int: [Int]] = [:]
+        for b in layout.bonds {
+            neighbours[b.a, default: []].append(b.b)
+            neighbours[b.b, default: []].append(b.a)
+        }
+        func angles(_ q: [(x: Double, y: Double)]) -> [Double] {
+            var out: [Double] = []
+            for centre in neighbours.keys.sorted() {
+                let ns = neighbours[centre]!
+                guard ns.count > 1 else { continue }
+                for i in 0..<ns.count {
+                    for j in (i + 1)..<ns.count {
+                        let o = q[centre], a = q[ns[i]], b = q[ns[j]]
+                        let v1 = (a.x - o.x, a.y - o.y)
+                        let v2 = (b.x - o.x, b.y - o.y)
+                        let n1 = (v1.0 * v1.0 + v1.1 * v1.1).squareRoot()
+                        let n2 = (v2.0 * v2.0 + v2.1 * v2.1).squareRoot()
+                        guard n1 > 1e-9, n2 > 1e-9 else { continue }
+                        let cosine = max(-1, min(1,
+                            (v1.0 * v2.0 + v1.1 * v2.1) / (n1 * n2)))
+                        out.append(acos(cosine) * 180 / .pi)
+                    }
+                }
+            }
+            return out
+        }
+        let want = angles(layout.atoms.map { (x: $0.x, y: $0.y) })
+        let worst = zip(angles(pts), want).map { abs($0 - $1) }.max() ?? 0
+        #expect(worst > 30,
+                "the old mapping bent ATP's angles by \(worst)° at worst; it was 35.4°, and the check above refuses anything over 0.01°")
+    }
+
+    /// **A LONE ATOM HAS NO EXTENT**, and dividing the box by that extent
+    /// would put it at infinity. R2: the degenerate case is answered, not
+    /// left to arithmetic.
+    @Test("a single atom is centred rather than sent to infinity")
+    func lonelyAtom() {
+        let one = LigandDepiction.Layout(
+            atoms: [LigandDepiction.Placed(
+                atom: 0, x: 0.5, y: 0.5, element: "Zn", elementZ: 30,
+                charge: 2, hydrogens: 0, label: "Zn")],
+            bonds: [], refusal: nil)
+        let p = one.placement(inWidth: 304, height: 150, inset: 16)
+        let where0 = p.point(0.5, 0.5)
+        #expect(where0.x.isFinite && where0.y.isFinite,
+                "a lone atom landed at \(where0)")
+        #expect(abs(where0.x - 152) < 0.001 && abs(where0.y - 75) < 0.001,
+                "a lone atom should sit in the middle of the card, not at \(where0)")
+    }
+}

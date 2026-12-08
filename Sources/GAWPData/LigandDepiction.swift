@@ -79,6 +79,76 @@ public enum LigandDepiction {
         public let refusal: String?
 
         public var isEmpty: Bool { atoms.isEmpty }
+
+        /// **WHERE THE DRAWING GOES IN A BOX, WITH ONE SCALE FOR BOTH
+        /// AXES.**
+        ///
+        /// `finish` is at pains to normalise with the aspect kept — one
+        /// `span`, one `scale`, both axes — because a skeletal drawing is
+        /// only right if every bond is the same length and every ring is
+        /// a regular polygon. The ligand card then multiplied x by the
+        /// canvas width and y by its height, which are 260 and 130 points:
+        /// so ATP was drawn with its horizontal bonds exactly **2.000**
+        /// times its vertical ones, and its bond angles a mean of 14.9°
+        /// and up to **35.4°** away from the geometry above. A 120° ring
+        /// angle came out at 84°.
+        ///
+        /// Nothing caught it because the depiction's tests, and
+        /// `gawp-cli component --depict`, both read these unit
+        /// coordinates — which were right all along. The distortion was
+        /// in the one step between them and the screen, and that step
+        /// lived in a `Canvas` closure where nothing could measure it.
+        /// It lives here now, which is the point: it is the drawing's
+        /// geometry, not the view's layout.
+        ///
+        /// The CONTENT's box is fitted rather than the unit square, so a
+        /// wide molecule in a wide card is drawn large instead of being
+        /// held to the height; `finish` already leaves half a bond of
+        /// margin for the labels, and `inset` is for whatever the view
+        /// wants on top.
+        public func placement(inWidth width: Double, height: Double,
+                              inset: Double = 0) -> Placement {
+            let w = max(width - inset * 2, 1)
+            let h = max(height - inset * 2, 1)
+            let xs = atoms.map(\.x), ys = atoms.map(\.y)
+            let minX = xs.min() ?? 0, maxX = xs.max() ?? 0
+            let minY = ys.min() ?? 0, maxY = ys.max() ?? 0
+            let bw = maxX - minX, bh = maxY - minY
+            // A single atom has no extent in either direction, and a
+            // straight molecule none in one. Scaling by 1/0 would put it
+            // at infinity; it is centred at whatever scale the other axis
+            // allows, and a lone atom at the scale of the box.
+            let sx = bw > 1e-9 ? w / bw : Double.infinity
+            let sy = bh > 1e-9 ? h / bh : Double.infinity
+            let scale = min(sx, sy).isFinite ? min(sx, sy) : min(w, h)
+            return Placement(
+                scale: scale,
+                offsetX: inset + (w - bw * scale) / 2 - minX * scale,
+                offsetY: inset + (h - bh * scale) / 2 - minY * scale)
+        }
+    }
+
+    /// The transform from a `Layout`'s unit coordinates to a view's, as
+    /// `Layout.placement(inWidth:height:inset:)` works it out.
+    public struct Placement: Sendable, Equatable {
+        public let scale: Double
+        public let offsetX: Double
+        public let offsetY: Double
+
+        public init(scale: Double, offsetX: Double, offsetY: Double) {
+            self.scale = scale; self.offsetX = offsetX; self.offsetY = offsetY
+        }
+
+        public func point(_ x: Double, _ y: Double) -> (x: Double, y: Double) {
+            (x * scale + offsetX, y * scale + offsetY)
+        }
+
+        /// The inverse, for turning a click back into the drawing's own
+        /// coordinates so `hit(_:_:)` can be asked about it.
+        public func unit(_ x: Double, _ y: Double) -> (x: Double, y: Double) {
+            guard scale > 1e-12 else { return (0, 0) }
+            return ((x - offsetX) / scale, (y - offsetY) / scale)
+        }
     }
 
     /// **THE SAME MOLECULE IS DRAWN THE SAME WAY EVERY TIME.**
