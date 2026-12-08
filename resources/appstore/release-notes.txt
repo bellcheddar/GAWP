@@ -1,89 +1,91 @@
-Build 64 (1.64): what to test
+Build 65 (1.65): what to test
 
-This build is your 1.63 review, and the three things you said while I was
-fixing it. Every number below was measured on the real window before and
-after, not reasoned about.
+Three things, all of them yours, all measured on the real window before and
+after. Two had never been tested at all, which is why they survived 64.
 
-SCROLL TO ZOOM NO LONGER STUTTERS.
+THE FIGURE NO LONGER MOVES WHEN YOU MOVE THE WINDOW.
 
-    "Structure moves and shakes when moving the screen."
+    "the structure jiggles when i move the app window"
 
-It was the wheel, not the drag. A trackpad sends a continuous stream of
-scroll events and the viewer wrote a script sentence for each one. Zoom
-hard on something big — 1ATP, 1N8Z — with two fingers, and watch the
-statement list on the right while you do it.
+Drag the window around by its title bar — fast, in circles — and watch the
+molecule. It should sit perfectly still. Then let a figure settle, drag the
+window, and check that the smooth image is still smooth afterwards.
 
-    1UBQ, scrolling     8.6 -> 59.9 frames a second
-                        117 ms -> 16.7 ms a frame
-                        43 sentences written during one gesture -> 1, at
-                        the end
+The canvas runs edge to edge under the title bar, so the 32 points you grab
+the window by were also the top of the viewport: one hand both moved the
+window and orbited the camera. Nothing in the suite had ever moved the
+window, so nothing had ever seen it.
 
-THE TRACED VIEW SETTLES INSTEAD OF FLICKERING.
+    moving the window 90.2 pt    turned the camera 4.39 A  ->  0.00 A
+                                 shifted the figure 3.02 pt -> 0.00 pt
+                                 discarded 130 traced samples -> none
 
-    "Structure raytracing is still flickering and speckling after
-    rotation."
+A drag that BEGINS in the title strip now belongs to the window; one that
+begins on the canvas still turns the molecule, so grabbing the figure just
+below the title bar works as it did.
 
-The hand-over from the moving image to the still one changed the arithmetic
-in a single frame. Rotate a figure with shadows on, let go, and watch the
-first second: a 29% jump at frame 14 is now a falling curve.
+THE SPECKLING AFTER A ROTATION STOPS.
 
-BETA STRANDS EDGE-ON.
+    "I'm still seeing speckling/shimmering artifacts after a rotation
+    stops"
 
-    "We are getting some weird-looking artifacts for beta strands where the
-    sheet is a thin line edge on."
+The third time you have reported this. Twice I fixed something next to it,
+so this time I photographed the screen instead: a 400 x 400 patch, seven
+captures a second through a real release.
 
-The arrowhead's width was being sampled only where a residue count happened
-to land, and the one sample inside the head had a scale of exactly zero.
-Look at a sheet edge-on — 1UBQ does it — and at the arrowheads from the
-side.
+    after the release    pixels changing more than 6/255 per frame
+    0.1 s                     27 %
+    1.0 s                      6 %
+    1.5 s                      1.2 %
+    settled                   0.00 %
 
-THE HELP LINK.
+The settled picture is perfectly still, so nothing is wrong with it. What
+your eye was being given is a few percent of pixels changing EVERY FRAME
+for a second and a half — and a noise pattern that moves reads as crawling
+however small it is. That is also why filtering harder was never the
+answer: past eight samples the denoiser was measured moving the image
+further from the truth, not closer.
 
-    "Move the 'help' link so it is in the same position as the 'close' link
-    is on the help panel."
+So the samples are unchanged and the SHOWING is thinned. The refining image
+goes on screen when its sample count doubles, which is about nine times
+instead of a hundred. Of twenty captures after a release, seventeen used to
+differ from the one before; eight do now, and twelve are pixel-identical.
 
-Open the help panel, close it, and watch the one word. Same baseline, three
-pixels apart.
+Rotate something with shadows on, let go, and watch the first two seconds.
+It should step down in a few clear stages and then stop, rather than
+simmer. Convergence still takes the same time: 1.54 s on 1UBQ, 2.10 s on
+its surface.
 
-SURFACES, WHICH TURNED INTO FOUR SEPARATE THINGS.
+THE LIGAND PANEL DREW ITS MOLECULE TWICE AS WIDE AS IT WORKED OUT.
 
-Load 1ATP, hide water, show the protein as surface, colour it by
-hydrophobicity, and look closely at where two colours meet.
+    "fix the ligand rendering so the bonds and angles look chemically
+    correct, the structure is squished and not a correct projection"
 
-    1. No rainbow. A palette slot was being interpolated across each
-       triangle, so a blue vertex and an orange one read every unrelated
-       colour in the table between them. 1.890% of the canvas was a hue
-       that figure's three colours cannot make; it is 0.000% now.
-    2. No grey borders. Orange and blue are near opposites, so blending
-       them passes through grey -- and grey is this legend's third
-       category, so the border was claiming neutral residues that are not
-       there. Nothing is blended now: every pixel is a colour some vertex
-       actually holds.
-    3. The edges are smooth, not stepped. Only the triangles that straddle
-       a colour change are split, so the boundary is four times finer and
-       the rest of the surface is untouched.
-    4. The neutral band is GREY, as the legend always said. It was drawing
-       green, because grey had no slot in the colour search.
+Open 1ATP and look at the ligand panel. ATP's rings should be round, its
+bonds all about the same length, and its angles near 120 degrees.
 
-AND SURFACES ARE THE RIGHT SIZE NOW, WHICH NOBODY HAD REPORTED.
+The depiction code had the geometry right and the card threw it away in its
+last line before the screen: it multiplied x by the card's width and y by
+its height, so on a 260 x 130 panel every horizontal bond came out exactly
+twice the length of every vertical one.
 
-The solvent-excluded surface was computed with a chamfer sweep, which can
-only ever over-estimate distance. Every atom in every surface this program
-has drawn was too fat.
+    ATP on a 304 x 150 card    longest bond / shortest    2.000 -> 1.000
+                               mean angle error           14.9 deg -> 0.0
+                               worst angle error          35.4 deg -> 0.0
+                               widest the drawing gets    118 pt -> 272 pt
 
-    one carbon, whose surface must be a 1.70 A sphere
+It also fills the card now rather than being held to the smaller side, so
+the drawing is more than twice as wide as it was. Try the panel at several
+window widths; it should stay correct and stay inside its box.
 
-        chamfer                    1.826 A    7.4% too fat
-        exact Euclidean            1.770 A    4.1%
-        + interface correction     1.719 A    1.1%
+WHAT ELSE IS IN HERE.
 
-Nothing caught it because the only radius test in that file reads the raw
-field, which the chamfer never touched.
+A check that failed with the wrong explanation. It said "nothing is
+accumulated" and sent me twenty minutes into the accumulator, which was
+fine; it had been reading the top-left corner of the frame, where 1UBQ
+happens to have no molecule. It reads the whole frame now.
 
-ONE THING I DID NOT DO.
+ONE I KNOW ABOUT AND HAVE NOT FIXED.
 
-You asked for surfaces "smoother and less bobbly" and then chose to leave
-it a true solvent-excluded surface. The lumps that remain are the molecule:
-a union of spheres rolled by a water-sized probe is bumpy at the atomic
-scale because the protein is. A mesh-smoothing pass was written, measured
-(0.0126 -> 0.0111 A rms, worst case slightly worse) and deleted.
+A ligand atom in the 2-D panel is not clickable yet. The hit-testing was
+written and never connected to anything.

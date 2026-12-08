@@ -1,20 +1,22 @@
-Surfaces, fixed four ways, and a figure that no longer disagrees with its
-own legend.
+The figure holds still while you move the window, and a traced image
+settles in a few clear steps instead of simmering.
 
-Colour a surface by hydrophobicity and the boundaries between its three
-categories are now clean: no rainbow fringing where blue meets orange, no
-grey halo between them, and edges that curve instead of stepping along the
-mesh. The neutral band is grey, as the key beside it always said — it had
-been drawing green, because no grey existed in the colour search.
+Dragging the window by its title bar used to turn the molecule with it: the
+canvas runs edge to edge beneath the title bar, so the strip you grab the
+window by was also the top of the viewport and one hand did both. Moving
+the window 90 points turned the camera by 4.4 angstroms and threw away a
+settled image; it now moves nothing at all.
 
-Surfaces are also the right size. The solvent-excluded surface was computed
-with an approximation that can only over-estimate distance, so every atom
-was drawn 7.4% too fat; it is now computed exactly, and a lone carbon comes
-back within 1% of the radius it must have.
+The speckling after a rotation stops is gone, and it was not what it
+looked like. The settled picture was always perfectly still — what the eye
+was given was a few percent of pixels changing every single frame for a
+second and a half, which reads as crawling however small it is. The
+refining image is now shown when its detail doubles, about nine times
+instead of a hundred, so it steps down and stops. It takes just as long to
+converge as before.
 
-Zooming with a trackpad no longer stutters — a continuous scroll was
-writing a script sentence per event, and a large structure dropped to nine
-frames a second. Ray-traced figures settle smoothly when you stop rotating
-instead of flickering once. Beta-strand arrowheads no longer throw slivers
-where a sheet is edge-on. The help link on the canvas sits where close sits
-on the help panel.
+The ligand panel also drew its molecule twice as wide as it had worked out,
+stretching x and y to the card independently: on a typical panel every
+horizontal bond came out exactly double every vertical one, with angles
+wrong by up to 35 degrees. ATP's rings are round now, its bonds are even,
+and the drawing fills the card instead of being held to its shorter side.
