@@ -155,6 +155,17 @@ struct SourceAssertionReachTests {
         // keeps "a complete list of all grammar" complete — this file
         // only lays the rows out.
         "HelpPage.swift",
+        // Added 2026-12-07 with the window-move fix. **No assertion reads
+        // this file, on purpose.** What it holds that can be checked
+        // without a window is one predicate, and that predicate lives in
+        // `WindowChrome` in GAWPStyle where `WindowChromeTests` measures
+        // its edges directly; what is left here is the AppKit question
+        // "how tall is this window's strip", which only a window can
+        // answer. The wiring — that the canvas no longer orbits when the
+        // title bar is dragged — is measured in the running app by
+        // `--movetest`, which the gate runs: 4.39 Å of camera movement
+        // before it, 0.0000 Å after.
+        "TitleStrip.swift",
     ]
 
     @Test("the app target has not gained a file the assertions cannot see")

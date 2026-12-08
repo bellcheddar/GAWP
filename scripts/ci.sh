@@ -1268,6 +1268,42 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   fi
   done
 
+  # **AND THE WINDOW ITSELF, WHICH NOTHING HERE HAD EVER MOVED.**
+  #
+  # Marc, three times across three builds: "the structure jiggles when i
+  # move the app window". Every instrument above drags INSIDE a window that
+  # stays where it is, so the one thing he described was the one thing
+  # nothing did, and three fixes aimed near it changed nothing he could see.
+  #
+  # Measured on 2026-12-07, before the fix: a real title-bar drag of 96
+  # points moved the window 90.2 pt AND turned the camera 4.39 A, leaving
+  # the figure 3.0 pt from where it was inside its own frame and discarding
+  # 130 traced samples. The app moving its own window with setFrameOrigin
+  # did neither, which is why only a synthetic HID drag finds it.
+  #
+  # Three phases, deliberately separate so a report cannot confuse them: a
+  # move, a resize, and a drag on the title bar. The resize is ALLOWED to
+  # cost the settled image -- the drawable really is a different size --
+  # and fails only on being asked for a size that has not changed.
+  echo "── interaction · the window moves ──"
+  mv_log=/tmp/gawp-ci-move.log
+  set +e
+  timeout 120 ./build/GAWP.app/Contents/MacOS/GAWP \
+       -ApplePersistenceIgnoreState YES --open 1ubq --movetest \
+       > "$mv_log" 2>&1
+  mv_status=$?
+  set -e
+  if [ "$mv_status" -eq 0 ]; then
+    grep -E '^(move|ok  ) ' "$mv_log" | sed 's/^/mouse     1ubq · /'
+  elif [ "$mv_status" -eq 2 ]; then
+    grep -E '^move ' "$mv_log" | sed 's/^/mouse     1ubq · /'
+    echo "mouse     THE WINDOW MOVE WAS NOT VERIFIED THIS RUN — re-run with GAWP able to come to the front" >&2
+  else
+    echo "moving the window disturbed the figure. Its output:" >&2
+    grep -E '^(move|FAIL|ok) ' "$mv_log" >&2
+    exit 1
+  fi
+
   # **AND THE OTHER WAY THE CAMERA MOVES.**
   #
   # Every word of the stage above is about a DRAG, and the ruling it holds

@@ -1300,6 +1300,11 @@ final class FrameCounter {
     /// bar has to know the target and the camera's own axes. Written from
     /// the draw closure; nil until a frame has been drawn, which is what
     /// keeps `pan left` refused where there is no camera.
+    /// Where the camera's eye is, written once a frame beside the target.
+    /// `--movetest` reads it to tell a window that moved under a still
+    /// camera from a camera that turned under a hand that meant to move
+    /// the window.
+    var cameraEye: SIMD3<Float> = .zero
     var cameraTarget: SIMD3<Float>?
     var cameraRight: SIMD3<Float>?
     var cameraUp: SIMD3<Float>?
@@ -11297,6 +11302,7 @@ struct CanvasWorkspace: View {
     private var panGesture: some Gesture {
             DragGesture().modifiers(.shift)
                 .onChanged { v in
+                    if TitleStrip.owns(v.startLocation) { return }
                     engine?.beginInteraction()
                     let dx = Float(v.translation.width - lastDrag.width)
                     let dy = Float(v.translation.height - lastDrag.height)
@@ -12491,11 +12497,25 @@ struct CanvasWorkspace: View {
                 // See `FrameCounter.cameraTarget`: `pan left` resolves into
                 // an absolute sentence and needs the basis to do it.
                 FrameCounter.shared.cameraTarget = engine.camera.target
+                // **AND WHERE THE EYE IS**, for `--movetest`: telling a
+                // window that moved under a still camera from a camera that
+                // turned needs the camera, and this block already carries
+                // the rest of it. It goes here rather than into
+                // `CentreProbe` because that probe is built inside the view
+                // body, and one more closure there put the type checker
+                // over its budget three statements away.
+                FrameCounter.shared.cameraEye = engine.camera.eye
                 FrameCounter.shared.cameraRight = engine.camera.right
                 FrameCounter.shared.cameraUp = engine.camera.up
+                // Spelled out rather than inferred: with one more closure
+                // in this function the type checker gave up on the one-line
+                // form ("unable to type-check this expression in reasonable
+                // time"), and an expression that compiles only while nothing
+                // near it grows is a trap for the next edit.
+                let halfAngle: Float = engine.camera.fieldOfView
+                    * Float.pi / 360
                 FrameCounter.shared.cameraHalfHeight =
-                    engine.camera.distance
-                    * tan(engine.camera.fieldOfView * .pi / 360)
+                    engine.camera.distance * tan(halfAngle)
                 // A traced figure needs far more samples than a rastered
                 // one to stop being speckled: see `ExportSampling.liveTraced`.
                 // **WHETHER IT WILL TRACE, not whether it was asked to.**
@@ -13187,6 +13207,9 @@ struct CanvasWorkspace: View {
                         // failing interaction test can be told apart from an
                         // instrument that cannot deliver events.
                         InteractionTest.dragArrivals += 1
+                        // The window's own strip drags the window. See
+                        // `TitleStrip`: measured, one hand was doing both.
+                        if TitleStrip.owns(v.startLocation) { return }
                         // **THE LASSO, which until now did nothing at all.**
                         //
                         // §2 groups it with select and measure as a mode that
@@ -13510,7 +13533,8 @@ struct CanvasWorkspace: View {
                         }
                     }
                 }
-                if let seconds = InteractionTest.dragTestSeconds {
+                if InteractionTest.dragTestSeconds != nil
+                    || InteractionTest.moveTestRequested {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
                         // **WHERE THE PIVOT AND THE PICTURE ARE**, for
                         // `centreWhileTurning`. The pivot is the camera's
@@ -13549,9 +13573,23 @@ struct CanvasWorkspace: View {
                                     scale ?? RenderTier.interactive
                                         .resolutionScale)
                             },
-                            scale: { Double(engine.host.resolutionScale) })
-                        InteractionTest.runDragTest(
-                            seconds: seconds, camera: { engine.camera })
+                            scale: { Double(engine.host.resolutionScale) },
+                            resizes: {
+                                (engine.host.resizeCalls,
+                                 engine.host.resizeNoChange)
+                            },
+                            chrome: {
+                                (Double(ChromeInsets.trailing),
+                                 Double(ChromeInsets.bottom),
+                                 Double(engine.camera.viewportShift.x),
+                                 Double(engine.camera.viewportShift.y))
+                            })
+                        if let seconds = InteractionTest.dragTestSeconds {
+                            InteractionTest.runDragTest(
+                                seconds: seconds, camera: { engine.camera })
+                        } else {
+                            InteractionTest.runMoveTest()
+                        }
                     }
                 }
                 if let seconds = InteractionTest.zoomTestSeconds {

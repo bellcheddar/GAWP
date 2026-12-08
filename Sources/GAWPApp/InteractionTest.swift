@@ -2712,6 +2712,12 @@ extension InteractionTest {
         /// Forces the drag's resolution and holds it there; nil lets go.
         var holdScale: (Double?) -> Void
         var scale: () -> Double
+        /// How many times `layout()` has asked the host to resize, and how
+        /// many of those asked for the size it already had.
+        var resizes: () -> (calls: Int, unchanged: Int) = { (0, 0) }
+        /// The chrome's measured insets and the camera shift they produce.
+        var chrome: () -> (trailing: Double, bottom: Double,
+                           shiftX: Double, shiftY: Double) = { (0, 0, 0, 0) }
     }
     @MainActor static var centreProbe: CentreProbe?
 
@@ -3184,5 +3190,353 @@ extension InteractionTest {
         }
         for f in failures { print("FAIL zoom — \(f)") }
         exit(1)
+    }
+}
+
+// MARK: - the window moves and the figure does not
+
+extension InteractionTest {
+    /// **NOTHING IN THIS SUITE HAD EVER MOVED THE WINDOW.**
+    ///
+    /// Marc, against build 64 and twice before it: *"the structure jiggles
+    /// when i move the app window"*. Every instrument here drags inside a
+    /// window that stays where it is, so the one thing he was describing
+    /// was the one thing nothing did — which is how it survived three
+    /// reports and three fixes aimed near it.
+    ///
+    /// Moving a window changes nothing a renderer should care about: the
+    /// drawable is the same size, the camera has not turned, and the
+    /// figure must stay exactly where it is inside its own frame. So all
+    /// three are measured against the window's origin changing underneath
+    /// them:
+    ///
+    ///   * where the figure's own pixels centre, in viewport points;
+    ///   * whether what has been accumulated survives;
+    ///   * whether the viewport's size in points changes at all, which is
+    ///     the suspect — `layout()` runs on a move and calls `resize`
+    ///     unconditionally, and `ChromeInsets.apply` turns the point size
+    ///     into `Camera.viewportShift`, which `Camera`'s own equality
+    ///     includes. A window landing on a half point would then read as
+    ///     a camera move, and a camera move discards the image.
+    static var moveTestRequested: Bool {
+        CommandLine.arguments.contains("--movetest")
+    }
+
+    static func runMoveTest() {
+        Task { @MainActor in await moveTest() }
+    }
+
+    private static func moveTest() async {
+        guard let window = NSApplication.shared.windows.first(
+                where: { $0.isVisible }) else {
+            print("move      COULD NOT MEASURE — no visible window")
+            exit(2)
+        }
+        guard let probe = centreProbe else {
+            print("move      COULD NOT MEASURE — no centre probe")
+            exit(2)
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        await settle(0.5)
+
+        // **MEASURED FROM A SETTLED FIGURE**, because the question is what
+        // a move does to one. Reading a figure that is still converging
+        // would report the convergence as the defect.
+        let waitUntil = CACurrentMediaTime() + 10
+        while FrameCounter.shared.settledSamples < 128,
+              CACurrentMediaTime() < waitUntil {
+            try? await Task.sleep(for: .milliseconds(30))
+        }
+        let settledBefore = FrameCounter.shared.settledSamples
+        guard settledBefore > 0 else {
+            print("move      COULD NOT MEASURE — nothing settled in 10 s")
+            exit(2)
+        }
+        guard let start = probe.figure() else {
+            print("move      COULD NOT MEASURE — the frame is not traced")
+            exit(2)
+        }
+        let viewportBefore = probe.viewport()
+        let resizesBefore = probe.resizes()
+        let origin = window.frame.origin
+
+        var worstShift = 0.0
+        var restarts = 0
+        var viewportChanges = 0
+        var previous = settledBefore
+        var travelled = 0.0
+        var last = origin
+
+        // Sixty steps of a hand pushing a window about: a few points at a
+        // time, both axes, including the half-point positions a real drag
+        // lands on and a programmatic `setFrameOrigin` otherwise never
+        // would.
+        for step in 0..<60 {
+            let dx = CGFloat(step % 21 - 10) * 3.5
+            let dy = CGFloat((step / 3) % 9 - 4) * 2.5
+            let to = CGPoint(x: origin.x + dx, y: origin.y + dy)
+            window.setFrameOrigin(to)
+            travelled += Double(hypot(to.x - last.x, to.y - last.y))
+            last = to
+            try? await Task.sleep(for: .milliseconds(25))
+
+            let now = FrameCounter.shared.settledSamples
+            if now < previous { restarts += 1 }
+            previous = now
+            if probe.viewport() != viewportBefore { viewportChanges += 1 }
+            if let here = probe.figure() {
+                worstShift = max(worstShift, Double(hypot(
+                    here.at.x - start.at.x, here.at.y - start.at.y)))
+            }
+        }
+        window.setFrameOrigin(origin)
+        await settle(0.5)
+
+        let settledAfter = FrameCounter.shared.settledSamples
+        print(String(format:
+            "move      the window travelled %.0f pt over 60 moves; the "
+            + "figure's centre moved %.2f pt within it", travelled,
+            worstShift))
+        let resizesAfter = probe.resizes()
+        print("move      layout asked the host to resize "
+              + "\(resizesAfter.calls - resizesBefore.calls) time(s) during "
+              + "the move, "
+              + "\(resizesAfter.unchanged - resizesBefore.unchanged) of them "
+              + "for the size it already had")
+        print("move      accumulation restarted \(restarts) time(s) "
+              + "(\(settledBefore) samples before, \(settledAfter) after) "
+              + "and the viewport's point size changed "
+              + "\(viewportChanges) time(s)")
+
+        var failures: [String] = []
+        // A quarter of a point is below anything an eye can follow and
+        // well above the arithmetic's own noise.
+        if worstShift > 0.25 {
+            failures.append(String(format:
+                "the figure moved %.2f pt inside a window that only "
+                + "changed position", worstShift))
+        }
+        if restarts > 0 {
+            failures.append("moving the window discarded what had been "
+                + "accumulated \(restarts) time(s), so the image restarts "
+                + "its convergence in full view")
+        }
+        if viewportChanges > 0 {
+            failures.append("the viewport's size in points changed "
+                + "\(viewportChanges) time(s) during a move, which "
+                + "reaches the camera through ChromeInsets.apply")
+        }
+        for f in failures { print("FAIL move — \(f)") }
+        if failures.isEmpty {
+            print("ok   move — the figure holds still while the window moves")
+        }
+
+        // **AND THEN THE SAME QUESTION OF A RESIZE**, which is the one that
+        // genuinely changes what the renderer is being asked for: the point
+        // size reaches `Camera.viewportShift` through `ChromeInsets.apply`,
+        // and `Camera`'s equality includes the shift, so every resize is a
+        // camera change and every camera change discards the image.
+        //
+        // Separated from the move so that the two cannot be confused in a
+        // report. A move that disturbs nothing and a resize that disturbs
+        // everything are different findings, and "I moved the window" can
+        // honestly mean either.
+        failures += await resizePhase(window: window, probe: probe)
+        failures += await titleBarDragPhase(window: window, probe: probe)
+        exit(failures.isEmpty ? 0 : 1)
+    }
+
+    /// **AND THE WAY A PERSON ACTUALLY MOVES A WINDOW.**
+    ///
+    /// `setFrameOrigin` is the app moving its own window and it disturbs
+    /// nothing — measured above, 0.00 pt and 0 restarts. A hand on the
+    /// title bar is a different path: the events go through the window
+    /// server, AppKit runs its own modal tracking loop, and the layer is
+    /// composited at positions the app never chose. That is the only part
+    /// of "I move the app window" the two phases above do not reach.
+    ///
+    /// Posted to `.cghidEventTap`, the same tap `postScroll` uses, because
+    /// an event posted into the app's own queue would not start the window
+    /// server's drag at all — it would be the app moving its own window
+    /// again, which is the thing already measured.
+    ///
+    /// Measured after the fact rather than during: the tracking loop owns
+    /// the main thread while it runs, so nothing on it can read a counter
+    /// until the mouse comes up. What survives the drag is the question
+    /// anyway.
+    private static func titleBarDragPhase(window: NSWindow,
+                                          probe: CentreProbe) async
+        -> [String] {
+        let waitUntil = CACurrentMediaTime() + 8
+        while FrameCounter.shared.settledSamples < 128,
+              CACurrentMediaTime() < waitUntil {
+            try? await Task.sleep(for: .milliseconds(30))
+        }
+        let before = FrameCounter.shared.settledSamples
+        let figureBefore = probe.figure()
+        let resizesBefore = probe.resizes()
+        let chromeBefore = probe.chrome()
+        let eyeBefore = FrameCounter.shared.cameraEye
+        guard before > 0, let screen = window.screen ?? NSScreen.main else {
+            print("move      COULD NOT MEASURE the title-bar drag — "
+                  + "nothing settled")
+            return []
+        }
+        let frame = window.frame
+        // The title bar's middle, converted from Cocoa's bottom-left origin
+        // to the event tap's top-left one.
+        func cg(_ p: CGPoint) -> CGPoint {
+            CGPoint(x: p.x, y: screen.frame.maxY - p.y)
+        }
+        // **WHOSE STRIP IS THIS?** Printed because the answer decides
+        // what the defect even is: a content view that reaches under the
+        // title bar can take a drag the title bar is also taking.
+        let content = window.contentLayoutRect
+        print(String(format:
+            "move      window %.0f×%.0f, content layout %.0f×%.0f at "
+            + "y %.0f — title strip %.0f pt%@", frame.width, frame.height,
+            content.width, content.height, content.minY - frame.minY,
+            frame.height - content.height,
+            window.styleMask.contains(.fullSizeContentView)
+                ? ", fullSizeContentView" : ""))
+        let grab = cg(CGPoint(x: frame.midX, y: frame.maxY - 14))
+        func post(_ type: CGEventType, _ at: CGPoint) {
+            guard let e = CGEvent(mouseEventSource: nil, mouseType: type,
+                                  mouseCursorPosition: at,
+                                  mouseButton: .left) else { return }
+            e.post(tap: .cghidEventTap)
+        }
+        post(.leftMouseDown, grab)
+        try? await Task.sleep(for: .milliseconds(80))
+        for step in 1...24 {
+            let wobble = CGFloat((step % 4) - 2) * 3
+            post(.leftMouseDragged,
+                 CGPoint(x: grab.x + CGFloat(step) * 4 + wobble,
+                         y: grab.y + wobble))
+            try? await Task.sleep(for: .milliseconds(25))
+        }
+        post(.leftMouseUp, CGPoint(x: grab.x + 96, y: grab.y))
+        try? await Task.sleep(for: .milliseconds(400))
+        // **WHERE THE WINDOW ENDED UP, read before it is put back.** The
+        // whole question is whether the drag moved the window, turned the
+        // molecule, or did both, and a restore that happens first throws
+        // that away.
+        let endedAt = window.frame.origin
+        let windowTravel = hypot(endedAt.x - frame.origin.x,
+                                 endedAt.y - frame.origin.y)
+        window.setFrameOrigin(frame.origin)
+        await settle(0.6)
+
+        let after = FrameCounter.shared.settledSamples
+        let figureAfter = probe.figure()
+        let resizesAfter = probe.resizes()
+        let moved = frame.origin != window.frame.origin
+        var shift = 0.0
+        if let a = figureBefore, let b = figureAfter {
+            shift = Double(hypot(b.at.x - a.at.x, b.at.y - a.at.y))
+        }
+        print(String(format:
+            "move      a title-bar drag of 96 pt left the figure %.2f pt "
+            + "from where it was; accumulation %@ (%d samples before, %d "
+            + "after), host resized %d time(s)", shift,
+            after < before ? "was discarded" : "survived", before, after,
+            resizesAfter.calls - resizesBefore.calls))
+        let eyeAfter = FrameCounter.shared.cameraEye
+        let eyeMoved = Double(simd_length(eyeAfter - eyeBefore))
+        print(String(format:
+            "move      the window itself travelled %.1f pt and the camera's "
+            + "eye moved %.4f Å", windowTravel, eyeMoved))
+        let chromeAfter = probe.chrome()
+        print(String(format:
+            "move      chrome insets %.2f/%.2f → %.2f/%.2f, camera shift "
+            + "(%.5f, %.5f) → (%.5f, %.5f)",
+            chromeBefore.trailing, chromeBefore.bottom,
+            chromeAfter.trailing, chromeAfter.bottom,
+            chromeBefore.shiftX, chromeBefore.shiftY,
+            chromeAfter.shiftX, chromeAfter.shiftY))
+        var out: [String] = []
+        if shift > 0.25 {
+            out.append(String(format:
+                "a title-bar drag moved the figure %.2f pt inside its own "
+                + "window", shift))
+        }
+        if after < before {
+            out.append("a title-bar drag discarded the settled image "
+                + "(\(before) samples → \(after)), so the figure "
+                + "re-converges in full view after every window move")
+        }
+        if windowTravel < 1 {
+            out.append(String(format:
+                "a 96 pt drag on the title bar moved the window %.1f pt: "
+                + "the canvas is full-bleed under the title bar, so the "
+                + "grab landed on the molecule instead", windowTravel))
+        }
+        if eyeMoved > 0.01 {
+            out.append(String(format:
+                "a drag on the title bar turned the camera (the eye moved "
+                + "%.4f Å), which is the figure moving under a hand that "
+                + "was moving the window", eyeMoved))
+        }
+        _ = moved
+        for f in out { print("FAIL move — \(f)") }
+        if out.isEmpty {
+            print("ok   move — a title-bar drag disturbs neither the "
+                  + "figure nor the settled image")
+        }
+        return out
+    }
+
+    private static func resizePhase(window: NSWindow,
+                                    probe: CentreProbe) async -> [String] {
+        let waitUntil = CACurrentMediaTime() + 8
+        while FrameCounter.shared.settledSamples < 128,
+              CACurrentMediaTime() < waitUntil {
+            try? await Task.sleep(for: .milliseconds(30))
+        }
+        let settledBefore = FrameCounter.shared.settledSamples
+        let frame = window.frame
+        let resizesBefore = probe.resizes()
+        var restarts = 0
+        var previous = settledBefore
+        var worstDrop = 0
+
+        // Twenty steps of an edge being dragged: a few points at a time, the
+        // way a hand does it, not one jump from one size to another.
+        for step in 0..<20 {
+            var f = frame
+            f.size.width += CGFloat(step % 11 - 5) * 7
+            f.size.height += CGFloat(step % 7 - 3) * 5
+            window.setFrame(f, display: true)
+            try? await Task.sleep(for: .milliseconds(40))
+            let now = FrameCounter.shared.settledSamples
+            if now < previous {
+                restarts += 1
+                worstDrop = max(worstDrop, previous - now)
+            }
+            previous = now
+        }
+        window.setFrame(frame, display: true)
+        await settle(0.5)
+        let resizesAfter = probe.resizes()
+
+        print("move      resizing 20 times asked the host to resize "
+              + "\(resizesAfter.calls - resizesBefore.calls) time(s), "
+              + "\(resizesAfter.unchanged - resizesBefore.unchanged) of them "
+              + "for a size it already had")
+        print("move      accumulation restarted \(restarts) time(s) during "
+              + "the resizes, worst drop \(worstDrop) samples "
+              + "(\(settledBefore) before)")
+
+        // **A RESIZE IS ALLOWED TO COST THE IMAGE**: the drawable really is
+        // a different size and the old samples really are the wrong shape.
+        // What is NOT allowed is being asked for a size that has not
+        // changed, because that discards a settled image for nothing — and
+        // it is the shape of defect that makes a window feel unsteady.
+        let pointless = resizesAfter.unchanged - resizesBefore.unchanged
+        return pointless > 0
+            ? ["the host was asked to resize \(pointless) time(s) for a "
+               + "size it already had"]
+            : []
     }
 }

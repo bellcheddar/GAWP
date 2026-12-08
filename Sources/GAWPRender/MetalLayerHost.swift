@@ -81,8 +81,23 @@ public final class MetalLayerHost {
     private var lastSize: CGSize = .zero
     private var lastScale: CGFloat = 1
 
+    /// **HOW OFTEN THIS IS ASKED, AND HOW OFTEN IT HAD ANYTHING TO DO.**
+    ///
+    /// `layout()` calls `resize` unconditionally, and AppKit runs
+    /// `layout()` for reasons that have nothing to do with size — a window
+    /// being moved among them. Counted rather than assumed because the
+    /// question "does moving the window disturb the drawable" has been
+    /// asked three times from the outside (Marc: *"the structure jiggles
+    /// when i move the app window"*) and never once measured.
+    /// `--movetest` reads both.
+    public private(set) var resizeCalls = 0
+    public private(set) var resizeNoChange = 0
+
     public func resize(width: Int, height: Int, scale: CGFloat = 1) {
-        lastSize = CGSize(width: max(width, 1), height: max(height, 1))
+        resizeCalls += 1
+        let wanted = CGSize(width: max(width, 1), height: max(height, 1))
+        if wanted == lastSize, scale == lastScale { resizeNoChange += 1 }
+        lastSize = wanted
         lastScale = scale
         let effective = scale * resolutionScale
         layer.drawableSize = CGSize(width: lastSize.width * effective,

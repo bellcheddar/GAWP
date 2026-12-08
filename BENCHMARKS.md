@@ -20071,3 +20071,65 @@ pixels, and nil means what it says. 18/18 on 1ubq and 18/18 on 1atp.
 
 Worth its own line because of the cost shape: the message named a
 subsystem that was working, and I went and measured that subsystem.
+
+## 2026-12-07 — one hand moved the window and turned the molecule
+
+Marc, against build 64 and twice before it: *"the structure jiggles when i
+move the app window"*. Three builds, three fixes aimed near it, no change
+he could see — because **nothing in the suite had ever moved the window.**
+Every instrument drags inside a window that stays where it is.
+
+`--movetest` moves it, in three phases kept apart on purpose:
+
+| | figure moved | accumulation | host resized |
+|---|---|---|---|
+| 60 `setFrameOrigin` moves, 422 pt | 0.00 pt | survived | **0 times** |
+| 20 resizes | — | restarted 6× | 21, none pointless |
+| **a real title-bar drag, 96 pt** | **3.02 pt** | **130 → 94 samples** | 0 |
+
+The app moving its own window disturbs nothing at all, which is why this
+survived: `setFrameOrigin` does not even provoke a `layout()`. A hand on
+the title bar is a different path, and it had to be posted to
+`.cghidEventTap` — the same tap `postScroll` uses — because an event put
+into the app's own queue is the app moving its own window again.
+
+### What it was
+
+The drag moved the window 90.2 pt **and turned the camera 4.39 Å at the
+same time.** Not the chrome: the insets read 312.00/225.00 before and
+after, and the camera's shift (−0.21667, 0.25000) both times. Not a
+resize: the host was not asked once.
+
+`INTERFACE.md` §28 keeps the figure full-bleed under the glass, so the
+window carries `fullSizeContentView` and the canvas reaches the top edge —
+measured in the instrument, 1440 × 900 with a **32-point title strip** over
+a content view the full height. The molecule is drawn under the strip
+AppKit drags the window by, and both took the gesture.
+
+Full-bleed is Marc's own ruling and stays. What changed is that a drag
+**beginning** in that strip belongs to the window: the figure still draws
+there, it just does not take the gesture. The test is on `startLocation`,
+so a drag that begins on the molecule and wanders up into the strip is
+untouched — cancelling one half way would be a worse defect than this.
+
+| after | |
+|---|---|
+| figure moved | **0.00 pt** |
+| camera's eye moved | **0.0000 Å** |
+| settled image | **survived**, 131 → 263 samples |
+| the window still travelled | 90.2 pt |
+
+Rotation is unharmed: 18/18 on the interaction suite, and `--dragtest`
+turns 537° at 59.8 fps.
+
+### Two things measured and deliberately not changed
+
+`layout()` calls `resize()` unconditionally, which looked like the cause
+before any of this was measured. **It is asked 21 times across 20 resizes
+and not once for a size it already has** — so the guard I was about to add
+is a guard that could never fire, and it is not there.
+
+The type checker gave up on `cameraHalfHeight`'s one-line form when one
+more closure was added to that view body. It is spelled out now, with the
+reason: an expression that compiles only while nothing near it grows is a
+trap for the next edit.
