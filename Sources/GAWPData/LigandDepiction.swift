@@ -106,6 +106,40 @@ public enum LigandDepiction {
         /// held to the height; `finish` already leaves half a bond of
         /// margin for the labels, and `inset` is for whatever the view
         /// wants on top.
+        /// **THE SHAPE OF THE DRAWING ITSELF**, width over height of
+        /// the atoms' own bounding box.
+        ///
+        /// `placement` fits that box with ONE scale for both axes and
+        /// takes `min(sx, sy)`, so a card whose shape does not match
+        /// the molecule wastes the difference: the scale is held down
+        /// by whichever axis runs out first and the drawing sits in a
+        /// box of empty space. Marc, of the ligand panel: *"resize so
+        /// it fits the panel"*.
+        ///
+        /// A view that asks for this ratio is offered the largest box
+        /// of that shape its parent has, which is the whole of fitting.
+        ///
+        /// **THE DEGENERATE CASES ARE THE ONES `placement` ALREADY
+        /// HANDLES.** A single atom has no extent either way and a
+        /// straight molecule none in one, where a ratio is 0 or
+        /// infinite and a view asked for either lays out nothing. They
+        /// are clamped to shapes a card can actually be.
+        public var contentAspect: Double {
+            let xs = atoms.map(\.x), ys = atoms.map(\.y)
+            guard let minX = xs.min(), let maxX = xs.max(),
+                  let minY = ys.min(), let maxY = ys.max()
+            else { return 1 }
+            let bw = maxX - minX, bh = maxY - minY
+            guard bw > 1e-9 else { return Self.narrowest }
+            guard bh > 1e-9 else { return Self.widest }
+            return min(max(bw / bh, Self.narrowest), Self.widest)
+        }
+
+        /// Bounds on the ratio a card is asked for. A drawing wider
+        /// than 6:1 in a 248 pt column would be 41 pt tall, which is
+        /// smaller than the labels on it.
+        static let widest: Double = 6
+        static let narrowest: Double = 1.0 / 6.0
         public func placement(inWidth width: Double, height: Double,
                               inset: Double = 0) -> Placement {
             let w = max(width - inset * 2, 1)

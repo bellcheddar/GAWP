@@ -20530,3 +20530,50 @@ was the one that reached the clicking without asking.
 
 `declineIfLocked` is now called by all five: drag, zoom, move, ligand and
 reset.
+
+## "Resize so it fits the panel" (task 2, the fit half)
+
+The third of Marc's complaints about the ligand card, and the only one that
+needed no decision. `LigandCard.depiction` ended in `.frame(height: 150)`,
+so the card measured 248×150 in the EXPANDED panel too, with several
+hundred points of it empty underneath.
+
+`placement` fits the content's box with ONE scale for both axes and takes
+`min(sx, sy)`, so a height nobody chose for the molecule holds the whole
+drawing down. `Placement.scale` IS the bond length in points, which makes
+this arithmetic rather than an opinion about a screenshot:
+
+| in the 248 pt column | aspect | bond at 150 pt | fitted | gain |
+|---|---|---|---|---|
+| ATP | 1.79 | 234 | 239 | 1.02× |
+| haem | 1.14 | 146 | 235 | **1.61×** |
+| 1N1 | 1.95 | 232 | 232 | 1.00× |
+
+**IT HELPS A SQUARE MOLECULE AND NOT A WIDE ONE**, which is the whole of
+why the fixed height was wrong: ATP and 1N1 are wider than 248:150 and were
+already limited by the width, haem is nearly square and lost a third of its
+size. Asserted as two different claims rather than one `>=` that both
+satisfy by changing nothing.
+
+### The idiomatic answer was the wrong one
+
+Written first as `.aspectRatio(aspect, contentMode: .fit)` with a
+`maxHeight`, which **collapsed the card to 40×22**: a `maxHeight` caps and
+does not propose, the enclosing `VStack` proposes no height, and an
+aspect-ratio view with `maxWidth: .infinity` and nothing to divide has no
+size to pick. The expanded panel went 248×150 → 248×138 — smaller, in the
+change meant to make it bigger. Caught by measuring the card's own frame,
+which the harness already published for the click test.
+
+So the height is arithmetic on a measured width, and it settles in one
+extra layout pass because the column's width does not depend on it.
+
+| measured through `--ligandtest` | closed | panel open |
+|---|---|---|
+| 1ATP (ATP) | 248×150 | **248×170** |
+| 1HHO (haem) | 248×150 | **248×250** |
+
+The gate asserts the open panel exceeds the closed column's height, and
+that check runs **even on a locked screen**: a layout needs no focus, so
+the decline moved to just before the click rather than the top of the test,
+where it had been hiding the measurement.

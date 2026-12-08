@@ -1360,7 +1360,25 @@ struct MarginView: View {
                 // reaches the other way round: from the atom to its
                 // contacts rather than from a contact to its two residues.
                 LigandCard(component: component, theme: theme,
-                           onPick: { name in pickLigandAtom(name, of: shown) })
+                           onPick: { name in
+                               pickLigandAtom(name, of: shown)
+                           },
+                           // **AS TALL AS THE PANEL IT IS IN.**
+                           //
+                           // Marc: *"resize so it fits the panel"*.
+                           // Closed, this is one section of a column
+                           // and 150 pt is what it has always had, so
+                           // nothing in the margin moves. Open, the
+                           // whole margin height is free and the card
+                           // was still 248×150.
+                           //
+                           // 420 covers every ideal height the
+                           // fixtures ask for — 159 for 1N1, 170 for
+                           // ATP, 250 for haem — with room for a
+                           // molecule taller than it is wide, and
+                           // still leaves the numbers and the caption
+                           // below it on screen.
+                           maxHeight: featureOpen ? 420 : 150)
             } else if let failure = ligandFailure {
                 // **R2: SAY WHAT HAPPENED.** A blank card and a card for
                 // a component with nothing in it look identical.

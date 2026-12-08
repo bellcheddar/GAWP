@@ -3870,7 +3870,6 @@ extension InteractionTest {
             print("ligand    COULD NOT MEASURE — no visible window")
             exit(2)
         }
-        declineIfLocked("ligand")
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
         await settle(0.6)
@@ -3910,6 +3909,8 @@ extension InteractionTest {
         // never fired", which is true of a wrong conversion, a window
         // behind another app's and a card that is not where it says. These
         // three numbers tell them apart.
+        print("ligand    \(ligandPublishes) publish(es), card frame "
+              + "\(ligandCardFrame.map { "(\(Int($0.minX)), \(Int($0.minY))) \(Int($0.width))×\(Int($0.height))" } ?? "none")")
         print(String(format:
             "ligand    window (%.0f, %.0f) %.0f×%.0f, screen (%.0f, %.0f) "
             + "%.0f×%.0f, so screen point (%.0f, %.0f)",
@@ -3917,6 +3918,36 @@ extension InteractionTest {
             window.frame.width, window.frame.height,
             screen.frame.minX, screen.frame.minY,
             screen.frame.width, screen.frame.height, at.x, at.y))
+        // **AND IT IS CHECKED, NOT JUST PRINTED.** Marc: *"resize so
+        // it fits the panel"*. With the panel open the drawing may be
+        // as tall as the molecule wants; the defect was a hard 150 pt
+        // that held every ligand to the same box. Measured: ATP 150 →
+        // 170, haem 150 → 250, a 1.61× larger drawing, and the closed
+        // margin unchanged at 150.
+        //
+        // This runs before the lock check because a layout needs no
+        // focus — it is the half of this test that can always run.
+        if CommandLine.arguments.contains("--expand"),
+           let card = ligandCardFrame {
+            guard card.height > 150.5 else {
+                print("ligand    FAIL — the panel is open and the "
+                      + "drawing is \(Int(card.height)) pt tall, which "
+                      + "is the closed column's height. It is not "
+                      + "using the panel.")
+                exit(1)
+            }
+            print("ligand    the open panel gives the drawing "
+                  + "\(Int(card.width))×\(Int(card.height)) pt, "
+                  + "against 248×150 closed")
+        }
+        // **THE GEOMETRY IS MEASURED EVEN ON A LOCKED SCREEN.**
+        //
+        // Only the CLICK needs focus. The card's size and its atoms'
+        // positions are laid out whether or not anything can come to the
+        // front, and they are what "resize so it fits the panel" is about
+        // — so the decline belongs here, after they are printed, not at
+        // the top where it hid them.
+        declineIfLocked("ligand")
         // **RAISED AGAIN JUST BEFORE THE CLICK.** Twenty seconds of
         // waiting for the panel to draw is twenty seconds in which the
         // window can stop being the one under the pointer, and a click
@@ -3929,8 +3960,6 @@ extension InteractionTest {
         // asked in the window's coordinates, says whether the click is
         // landing on the depiction or on something drawn over it — which
         // no amount of reasoning about two coordinate systems could.
-        print("ligand    \(ligandPublishes) publish(es), card frame "
-              + "\(ligandCardFrame.map { "(\(Int($0.minX)), \(Int($0.minY))) \(Int($0.width))×\(Int($0.height))" } ?? "none")")
         if let content = window.contentView {
             let inWindow = CGPoint(
                 x: target.at.x,

@@ -31,6 +31,41 @@ struct LigandCard: View {
     /// test can read it without a window.
     var onPick: (String) -> Void = { _ in }
 
+    /// **HOW TALL THE DRAWING MAY BE**, which the context decides.
+    ///
+    /// Marc: *"resize so it fits the panel"*. This was a hard 150,
+    /// and the card measured 248×150 in the EXPANDED panel too, with
+    /// several hundred points of it empty underneath.
+    ///
+    /// `placement` fits the content box with one scale and takes
+    /// `min(sx, sy)`, so a height nobody chose for the molecule holds
+    /// the whole drawing down. Measured in the 248 pt column, bond
+    /// length in points: haem 146 → 235, a 1.61× gain, because it is
+    /// nearly square; ATP 234 → 239 and 1N1 232 → 232, because both
+    /// are wider than 248:150 and were already limited by the width.
+    ///
+    /// The collapsed margin still passes 150, so nothing in the
+    /// column moves; the open panel passes what it has.
+    var maxHeight: CGFloat = 150
+
+    /// The width the card was last given. Nought until it has been
+    /// laid out once, which is why `height(of:)` falls back.
+    @State private var widthSeen: CGFloat = 0
+
+    /// **AS TALL AS THE MOLECULE WANTS, WITHIN THE SPACE THERE IS.**
+    ///
+    /// A drawing shorter than `shortest` is smaller than the labels
+    /// on it, which is the one way this can be worse than the fixed
+    /// height it replaces.
+    static let shortest: CGFloat = 120
+
+    private func height(of drawn: LigandDepiction.Layout) -> CGFloat {
+        guard widthSeen > 1 else { return min(maxHeight, 150) }
+        let ideal = widthSeen / CGFloat(drawn.contentAspect)
+            + CGFloat(Self.inset) * 2
+        return min(maxHeight, max(Self.shortest, ideal))
+    }
+
     /// Drawn once per component rather than per frame. The layout walks
     /// every ring and relaxes the result, and `body` runs on every draw.
     private var layout: LigandDepiction.Layout {
@@ -77,7 +112,23 @@ struct LigandCard: View {
                     publishPoints(drawn, in: space)
                 }
         }
-        .frame(height: 150)
+        // **THE DRAWING'S OWN SHAPE, UP TO WHAT THE CONTEXT ALLOWS.**
+        //
+        // Written first as `.aspectRatio(aspect, contentMode: .fit)`
+        // with a `maxHeight`, which COLLAPSED THE CARD TO 40×22: a
+        // `maxHeight` caps and does not propose, the enclosing VStack
+        // proposes no height at all, and an aspect-ratio view with
+        // `maxWidth: .infinity` and nothing to divide has no size to
+        // pick. Measured, not reasoned about — the expanded panel
+        // went 248×150 to 248×138, which is smaller, in the change
+        // meant to make it bigger.
+        //
+        // So the height is arithmetic on a width that has been
+        // measured. `widthSeen` is set from the same GeometryReader
+        // the gesture reads; the column's width does not depend on
+        // this height, so the extra layout pass settles rather than
+        // oscillating.
+        .frame(height: height(of: drawn))
         .frame(maxWidth: .infinity)
     }
 
@@ -179,6 +230,9 @@ struct LigandCard: View {
             out.append((component.atoms[p.atom].id,
                         CGPoint(x: origin.x + CGFloat(q.x),
                                 y: origin.y + CGFloat(q.y))))
+        }
+        if abs(widthSeen - space.size.width) > 0.5 {
+            widthSeen = space.size.width
         }
         InteractionTest.ligandPublishes += 1
         InteractionTest.ligandCardFrame = space.frame(in: .global)
