@@ -20449,3 +20449,84 @@ assertion at all.** They are not in the exception list — an exception list
 is where a gap goes to be forgotten — so the failure message names them
 every run. `LigandCard.swift` is about to be rewritten for the ligand panel
 and will gain assertions with it.
+
+## The ligand depiction is clickable (task 2, the click half)
+
+Marc, on build 65: *"use a direct RDkit render, and resize so it fits the
+panel, also make it clickable"*, and asked what a click should do:
+**"Both: select and highlight"**.
+
+**THERE WAS NO SENTENCE FOR ONE ATOM.** §1 allows no change to the figure
+without a script line, and `select atoms named PG of residue 355 of chain E`
+parsed exactly right — three filters — then refused with *"nothing in this
+structure is called 'residue 355'"* about a residue plainly in the file.
+`chain E` resolved by the same `of <kind> <id>` shape; the resolver had a
+branch for chains and none for residues. `ContactTable.phrases` had already
+been forced to compromise by it, and says so: *"It names the two residues
+rather than the atoms, because the grammar has a noun for a residue and none
+for an atom."*
+
+The ways round it were wrong rather than inconvenient. `atoms named O of
+chain E` takes the backbone oxygen of every residue in the chain, and the
+`and` form is a union — it returned all 31 atoms of the ATP. Both would have
+made a click that selects the wrong thing and looks like it worked.
+
+| phrase | before | after |
+|---|---|---|
+| `atoms named PG of residue 355 of chain E` | refused | **1 atom** |
+| `atoms named CA of residue 50 of chain E` | refused | **1 atom** |
+| `atoms named CA of chain E` | 336 atoms | 336 atoms |
+
+`LigandClick` turns a clicked atom into that phrase plus the residues it
+touches, asserted against 1ATP with no window: a click on `O2G` opens its
+own phrase and its partners, and a click on `PG` opens one phrase, because
+**a phosphate's interactions are made by its oxygens and the phosphorus
+they surround touches nothing** — 16 of ATP's 31 atoms carry a contact and
+`PG`, `PA` and `PB` are not among them. That read as broken matching first.
+
+### What is measured, and what is not yet
+
+`--ligandtest` posts a real click where the card says its atoms are, because
+the half that cannot be asserted away from a window is the half this
+codebase gets wrong most often: `--resettest` was green while the molecule it
+should have cleared sat on the canvas. The card's data normally arrives over
+the `ccd` connector and R7 forbids a networked test, so `GAWP_CCD_DIR` points
+the same loader at `fixtures/ccd`; every step after the bytes arrive is the
+real path.
+
+**IT HAS NOT RUN YET.** The screen is locked, and no application can take
+focus while it is, so a posted click reaches nothing:
+
+* `--resettest` printed three FAILs — *"the structure is still loaded, so the
+  splash did not come back"* — on code that had passed the same check twice
+  this morning. The lock was the only thing that had changed. A screenshot
+  refusing with *"could not create image from window"* at the same moment was
+  the clue.
+* Both click tests now exit 2, which the gate reads as "not verified", rather
+  than reporting something false. `scripts/stay-awake.sh` has declined on a
+  locked screen since the screenshots needed it; the click tests did not.
+
+### And a harness flag that lied quietly
+
+`--tab ligands` is the panel's own LABEL and one letter from its raw value,
+and `FeatureTab(rawValue:) ?? .chat` opened chat in silence. Two runs of
+`--ligandtest` then reported that the depiction had never drawn an atom,
+which was true and was about a panel nobody had opened. It now prints the
+names it would have accepted.
+
+### Every test that posts an event declines on a locked screen
+
+The gate after the lock guard went into `--resettest` and `--ligandtest`
+still exited 1, on a different stage: *"a 96 pt drag on the title bar moved
+the window 0.0 pt: the canvas is full-bleed under the title bar, so the grab
+landed on the molecule instead"* — a specific, plausible diagnosis of a
+defect that was not there. `--movetest` had no lock guard.
+
+The drag, zoom and hover stages all declined correctly, because
+`runChecks` has refused to measure an application that could not come to
+the front since 2026-11-27, when QuickTime Player being frontmost produced
+eight failures against a build that was green hours earlier. `--movetest`
+was the one that reached the clicking without asking.
+
+`declineIfLocked` is now called by all five: drag, zoom, move, ligand and
+reset.

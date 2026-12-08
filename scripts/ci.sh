@@ -1335,6 +1335,35 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
     exit 1
   fi
 
+  # **A CLICK ON THE LIGAND DEPICTION, WHICH HAS NO NETWORK HERE.**
+  #
+  # The card's component normally arrives over the `ccd` connector, and
+  # R7 forbids a test that touches the network — which is why the one
+  # defect this codebase keeps producing, code that works and is called
+  # from nowhere, was unreachable for the depiction. `GAWP_CCD_DIR`
+  # points the same loader at the committed fixtures instead; every
+  # step after the bytes arrive is the real path.
+  echo "── interaction · the depiction is clickable ──"
+  lc_log=/tmp/gawp-ci-ligand.log
+  set +e
+  GAWP_CCD_DIR="$PWD/fixtures/ccd" \
+  timeout 120 ./build/GAWP.app/Contents/MacOS/GAWP \
+       -ApplePersistenceIgnoreState YES --open 1atp \
+       --tab ligand --expand --ligandtest \
+       > "$lc_log" 2>&1
+  lc_status=$?
+  set -e
+  if [ "$lc_status" -eq 0 ]; then
+    grep -E '^ligand ' "$lc_log" | sed 's/^/mouse     1atp · /'
+  elif [ "$lc_status" -eq 2 ]; then
+    grep -E '^ligand ' "$lc_log" | sed 's/^/mouse     1atp · /'
+    echo "mouse     THE DEPICTION CLICK WAS NOT VERIFIED THIS RUN — re-run with the screen unlocked" >&2
+  else
+    echo "a click on the ligand depiction did not select its atom. Its output:" >&2
+    grep -E '^(ligand|tab|FAIL) ' "$lc_log" >&2
+    exit 1
+  fi
+
   # **AND THE OTHER WAY THE CAMERA MOVES.**
   #
   # Every word of the stage above is about a DRAG, and the ruling it holds

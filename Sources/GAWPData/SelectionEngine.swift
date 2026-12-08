@@ -2115,6 +2115,52 @@ public struct SelectionEngine {
         }
 
         // "chain A", "chains A and B"
+        // **`of residue 355`, WHICH ONLY WORKED WITHOUT THE WORD.**
+        //
+        // A bare number resolves a few lines above, but only when the
+        // noun being filtered is already residue-granular. `atoms named
+        // PG of residue 355 of chain E` parses exactly right — three
+        // filters, `named`, `of residue 355`, `of chain E` — and then
+        // refused with *"nothing in this structure is called 'residue
+        // 355'"*, about a residue plainly there, because this fell
+        // through to the vague-term branch. `chain E` works one case
+        // below by exactly this shape, and the asymmetry was invisible:
+        // both are "of <kind> <id>".
+        //
+        // Found on 2026-12-08 looking for the sentence a click on a
+        // ligand atom should write. Without it there is NO WAY TO SAY ONE
+        // ATOM OF ONE RESIDUE: `atoms named O of chain E` takes the
+        // backbone oxygen of every residue in the chain, and the `and`
+        // form is a union, which returned all 31 atoms of ATP. §1 says
+        // nothing changes the figure without a script line, so a click
+        // that cannot be said is a click that cannot be made.
+        //
+        // **ONE NUMBER, not a list.** The chain branch below loops over
+        // ids and unions them, and this was written to match it until
+        // `atoms named CA of residues 50 and 51 of chain E` turned out to
+        // be refused by the PARSER — "nested boolean logic is not part of
+        // the grammar" — so the loop handled input that cannot arrive. A
+        // union that never runs is a guard that cannot fail.
+        if lower.hasPrefix("residue ") || lower.hasPrefix("residues ") {
+            let rest = text.split(separator: " ").dropFirst()
+                .joined(separator: " ")
+                .trimmingCharacters(in: CharacterSet(charactersIn: " ,"))
+            guard let n = Int(rest) else {
+                throw SelectionError.unresolvedReference(text)
+            }
+            let sel = s.selection { a in
+                s.residue(ofAtom: a).authSeqID == n
+            }
+            // LOUD when the number is not in the file, for the same reason
+            // the bare-number branch above is: a typo would otherwise
+            // quietly select nothing and leave the figure unchanged with
+            // nothing said.
+            guard !sel.isEmpty else {
+                throw SelectionError.unresolvedReference(text)
+            }
+            return sel
+        }
+
         if lower.hasPrefix("chain ") || lower.hasPrefix("chains ") {
             let ids = text.split(separator: " ").dropFirst()
                 .map { String($0) }.filter { $0 != "and" && $0 != "," }

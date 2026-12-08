@@ -2380,6 +2380,7 @@ extension InteractionTest {
             print("drag      COULD NOT MEASURE — no visible window")
             exit(2)
         }
+        declineIfLocked("drag")
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
         await settle(0.5)
@@ -3209,6 +3210,7 @@ extension InteractionTest {
             print("zoom      COULD NOT MEASURE — no visible window")
             exit(2)
         }
+        declineIfLocked("zoom")
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
         await settle(0.5)
@@ -3440,6 +3442,7 @@ extension InteractionTest {
             print("move      COULD NOT MEASURE — no centre probe")
             exit(2)
         }
+        declineIfLocked("move")
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
         await settle(0.5)
@@ -3781,8 +3784,221 @@ extension InteractionTest {
     /// pointer meets.
     nonisolated(unsafe) static var resetLinkFrame: CGRect?
 
+    /// **WHERE THE LIGAND DEPICTION'S ATOMS ARE ON SCREEN, and which atom
+    /// each one is.**
+    ///
+    /// `--ligandtest` posts a real click on one. The alternative was
+    /// computing the position from the card's placement arithmetic, which
+    /// would test my arithmetic twice and blame the card when it missed —
+    /// the mistake `resetLinkFrame` was added to avoid.
+    nonisolated(unsafe) static var ligandAtomPoints: [(name: String,
+                                                       at: CGPoint)] = []
+    /// What the last depiction click resolved to, for the harness to read
+    /// back: the atom's name and how many phrases it opened.
+    nonisolated(unsafe) static var lastLigandPick: (name: String,
+                                                    phrases: Int)?
+    /// **WHICH STAGE RAN.** "Resolved to nothing" cannot tell a gesture
+    /// that never fired from a hit test that missed from a margin that
+    /// refused, and the first run of `--ligandtest` hit exactly that: one
+    /// message for three different defects. Each stage records its own
+    /// arrival, so the failure names itself.
+    nonisolated(unsafe) static var ligandPublishes = 0
+    nonisolated(unsafe) static var ligandCardFrame: CGRect?
+    nonisolated(unsafe) static var ligandGestures = 0
+    nonisolated(unsafe) static var ligandHits = 0
+    nonisolated(unsafe) static var lastLigandRefusal: String?
+
     static var resetTestRequested: Bool {
         CommandLine.arguments.contains("--resettest")
+    }
+
+    static var ligandTestRequested: Bool {
+        CommandLine.arguments.contains("--ligandtest")
+    }
+
+    /// **A LOCKED SCREEN IS NOT A FAILING FEATURE.**
+    ///
+    /// No application can take focus while the session is locked, so a
+    /// posted click goes nowhere and every number reads as though the
+    /// control did nothing. On 2026-12-08 `--resettest` printed three
+    /// FAILs — "the structure is still loaded, so the splash did not come
+    /// back" — on code that had passed the same check twice that morning,
+    /// and the only thing that had changed was the lock. A screenshot
+    /// refusing with "could not create image from window" at the same
+    /// moment was the clue.
+    ///
+    /// `scripts/stay-awake.sh` has declined to measure on a locked screen
+    /// since the screenshots needed it; the click tests did not, and said
+    /// something false instead of saying nothing. They exit 2 now, which
+    /// the gate already reads as "not verified".
+    static var screenIsLocked: Bool {
+        guard let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        else { return false }
+        return (session["CGSSessionScreenIsLocked"] as? Int) == 1
+            || (session["CGSSessionScreenIsLocked"] as? Bool) == true
+    }
+
+    /// Prints the refusal and exits 2. Shared so that a new click test
+    /// cannot forget it.
+    static func declineIfLocked(_ tag: String) {
+        guard screenIsLocked else { return }
+        print("\(tag)    NOT VERIFIED — the session is LOCKED, so no "
+              + "application can take focus and a posted click reaches "
+              + "nothing. This says nothing about the control. Unlock the "
+              + "screen and re-run this stage.")
+        exit(2)
+    }
+
+    static func runLigandTest() {
+        Task { @MainActor in await ligandTest() }
+    }
+
+    /// **A REAL CLICK ON A REAL ATOM OF THE REAL DEPICTION.**
+    ///
+    /// Marc asked for the ligand depiction to be clickable. The parts that
+    /// can be asserted away from a window are — `LigandClickTests` reads a
+    /// structure and a contact list and needs no screen — and what is left
+    /// is exactly the thing this codebase gets wrong most often: code that
+    /// works and is called from nowhere. `--resettest` was green while the
+    /// molecule it was supposed to have cleared sat on the canvas.
+    ///
+    /// So this clicks where the card says its atoms are, and reads back
+    /// what the click resolved to.
+    private static func ligandTest() async {
+        guard let window = NSApplication.shared.windows.first(
+                where: { $0.isVisible }) else {
+            print("ligand    COULD NOT MEASURE — no visible window")
+            exit(2)
+        }
+        declineIfLocked("ligand")
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        await settle(0.6)
+
+        // The panel has to be on screen and drawn before its atoms have
+        // positions. Waited for rather than assumed.
+        let by = CACurrentMediaTime() + 20
+        while CACurrentMediaTime() < by, ligandAtomPoints.isEmpty {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        guard !ligandAtomPoints.isEmpty else {
+            print("ligand    INCONCLUSIVE — the depiction never reported "
+                  + "an atom position in 20 s, so there was nothing to aim "
+                  + "at. This is the harness failing to find the drawing, "
+                  + "not the drawing failing to work.")
+            exit(2)
+        }
+        // **AN ATOM WITH PARTNERS, so the highlight half is measured too.**
+        // A click on an atom that touches nothing opens one phrase, which
+        // a broken interaction lookup would also produce.
+        let wanted = ["O2G", "O1B", "O2A", "O3'"]
+        let target = ligandAtomPoints.first(where: {
+            wanted.contains($0.name)
+        }) ?? ligandAtomPoints[0]
+        guard let screen = window.screen ?? NSScreen.main else {
+            print("ligand    COULD NOT MEASURE — no screen")
+            exit(2)
+        }
+        let fromTop = screen.frame.maxY - window.frame.maxY
+        let at = CGPoint(x: window.frame.minX + target.at.x,
+                         y: fromTop + target.at.y)
+        print(String(format:
+            "ligand    %d atom(s) placed, clicking %@ at (%.0f, %.0f) "
+            + "in the window", ligandAtomPoints.count, target.name,
+            target.at.x, target.at.y))
+        // **THE GEOMETRY, PRINTED.** The first run said only "the gesture
+        // never fired", which is true of a wrong conversion, a window
+        // behind another app's and a card that is not where it says. These
+        // three numbers tell them apart.
+        print(String(format:
+            "ligand    window (%.0f, %.0f) %.0f×%.0f, screen (%.0f, %.0f) "
+            + "%.0f×%.0f, so screen point (%.0f, %.0f)",
+            window.frame.minX, window.frame.minY,
+            window.frame.width, window.frame.height,
+            screen.frame.minX, screen.frame.minY,
+            screen.frame.width, screen.frame.height, at.x, at.y))
+        // **RAISED AGAIN JUST BEFORE THE CLICK.** Twenty seconds of
+        // waiting for the panel to draw is twenty seconds in which the
+        // window can stop being the one under the pointer, and a click
+        // posted to the screen goes to whatever is on top there — not to
+        // the application that asked for it.
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        await settle(0.4)
+        // **WHAT IS ACTUALLY UNDER THE POINT.** The window's own hit test,
+        // asked in the window's coordinates, says whether the click is
+        // landing on the depiction or on something drawn over it — which
+        // no amount of reasoning about two coordinate systems could.
+        print("ligand    \(ligandPublishes) publish(es), card frame "
+              + "\(ligandCardFrame.map { "(\(Int($0.minX)), \(Int($0.minY))) \(Int($0.width))×\(Int($0.height))" } ?? "none")")
+        if let content = window.contentView {
+            let inWindow = CGPoint(
+                x: target.at.x,
+                y: content.bounds.height - target.at.y)
+            let hit = content.hitTest(inWindow)
+            print("ligand    hit test at window (\(Int(inWindow.x)), "
+                  + "\(Int(inWindow.y))) of \(Int(content.bounds.width))×"
+                  + "\(Int(content.bounds.height)) found "
+                  + "\(hit.map { String(describing: type(of: $0)) } ?? "nothing")")
+        }
+
+        func post(_ type: CGEventType, _ p: CGPoint) {
+            guard let e = CGEvent(mouseEventSource: nil, mouseType: type,
+                                  mouseCursorPosition: p,
+                                  mouseButton: .left) else { return }
+            e.post(tap: .cghidEventTap)
+        }
+        lastLigandPick = nil
+        let before = FrameCounter.shared.sessionStatements
+        post(.mouseMoved, at)
+        await settle(0.15)
+        post(.leftMouseDown, at)
+        await settle(0.1)
+        post(.leftMouseUp, at)
+        await settle(1.2)
+
+        guard let pick = lastLigandPick else {
+            let where_ = ligandGestures == 0
+                ? "the gesture never fired, so the click did not reach the "
+                  + "card at all — the aim, the coordinate conversion or "
+                  + "something drawn on top of it"
+                : ligandHits == 0
+                ? "\(ligandGestures) click(s) reached the card and the hit "
+                  + "test matched no atom, so the drawing the gesture is "
+                  + "measured against is not the one on screen"
+                : lastLigandRefusal.map {
+                    "the margin refused it: \($0)"
+                  } ?? "the card found the atom and the margin never ran"
+            print("ligand    FAIL — a click on \(target.name) at "
+                  + "(\(Int(at.x)), \(Int(at.y))) resolved to nothing: "
+                  + where_)
+            exit(1)
+        }
+        let after = FrameCounter.shared.sessionStatements
+        print("ligand    clicked \(pick.name), opened \(pick.phrases) "
+              + "phrase(s), statements \(before) → \(after)")
+        guard pick.name == target.name else {
+            print("ligand    FAIL — clicked \(target.name) and the card "
+                  + "reported \(pick.name), so the hit test is reading a "
+                  + "different drawing from the one on screen")
+            exit(1)
+        }
+        guard after > before else {
+            print("ligand    FAIL — the click resolved and the journal "
+                  + "gained no statement, so the figure changed without a "
+                  + "script line or did not change at all (§1)")
+            exit(1)
+        }
+        if wanted.contains(target.name) && pick.phrases < 2 {
+            print("ligand    FAIL — \(pick.name) makes interactions in "
+                  + "this structure and the click opened only its own "
+                  + "phrase, so the atom is selected and nothing it "
+                  + "touches is highlighted")
+            exit(1)
+        }
+        print("ligand    ok — the atom selected and \(pick.phrases - 1) "
+              + "partner(s) highlighted")
+        exit(0)
     }
 
     static func runResetTest() {
@@ -3825,6 +4041,7 @@ extension InteractionTest {
             print("reset     COULD NOT MEASURE — no visible window")
             exit(2)
         }
+        declineIfLocked("reset")
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
         await settle(0.6)

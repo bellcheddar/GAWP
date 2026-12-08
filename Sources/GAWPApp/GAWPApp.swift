@@ -5472,6 +5472,9 @@ struct ShellView: View {
             // change without a script line.
             onStatement: { submit($0) },
             onOpen: { openFromPanel($0) },
+            // A panel refusal lands where every other consequence does,
+            // against the statement that was current when it happened.
+            onNotice: { recordNotices($0) },
             annotations: marginAnnotationChips,
             interactions: marginInteractions,
             modelRows: structure.map { ModelDetails.all(of: $0) } ?? [],
@@ -5486,7 +5489,7 @@ struct ShellView: View {
             contacts: marginContacts,
             // The same points the ⌘R overlay draws, already computed and
             // already kept in step with the structure.
-            ramaStructure: structure,
+            structure: structure,
             ramaPoints: marginRamaPoints,
             // **THE SAME SELECTION THE SEQUENCE RULER DRAWS.**
             // `selectedSpan` already resolves the scene's selection key to
@@ -5626,6 +5629,38 @@ struct ShellView: View {
               !ligandAsking.contains(code) else { return }
         ligandAsking.insert(code)
         defer { ligandAsking.remove(code) }
+
+        // **A DICTIONARY ON DISK, BEFORE THE NETWORK.**
+        //
+        // `GAWP_CCD_DIR` names a directory of component cifs. It exists
+        // because the depiction's click could not be checked by the gate
+        // at all: the card's data arrives over the `ccd` connector, R7
+        // forbids a test that touches the network, and so the one defect
+        // this codebase produces most often — code that works and is
+        // called from nowhere — was the one thing about a clickable
+        // depiction nothing could catch.
+        //
+        // **IT IS NOT A LOOKALIKE PATH.** The bytes come from a file
+        // instead of a host and everything after that is the real route:
+        // the same `ChemComponent.read`, the same layout, the same hit
+        // test, the same click, the same resolution in the margin. The
+        // flag that reads `--storeshot --script` and never calls submit is
+        // the mistake this is written against.
+        //
+        // It is also the shape the ligand panel wants anyway: Marc's
+        // pending choice is whether GAWP ships depiction data, and a panel
+        // that reads a local dictionary first is a panel that works with
+        // no network at all.
+        if let dir = ProcessInfo.processInfo.environment["GAWP_CCD_DIR"],
+           !dir.isEmpty {
+            let file = URL(fileURLWithPath: dir)
+                .appendingPathComponent("\(code).cif")
+            if let text = try? String(contentsOf: file, encoding: .utf8),
+               let component = try? ChemComponent.read(text: text) {
+                ligandEntries[code] = component
+                return
+            }
+        }
 
         guard FileRequests.shared.networkReachable else {
             ligandFailures[code] =
@@ -13881,6 +13916,13 @@ struct CanvasWorkspace: View {
                 if InteractionTest.resetTestRequested {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
                         InteractionTest.runResetTest()
+                    }
+                }
+                // Same reasoning: a click on a drawing in a panel, read
+                // back from the panel. No probe, no camera.
+                if InteractionTest.ligandTestRequested {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                        InteractionTest.runLigandTest()
                     }
                 }
                 if let seconds = InteractionTest.zoomTestSeconds {

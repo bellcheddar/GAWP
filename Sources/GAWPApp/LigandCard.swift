@@ -20,6 +20,17 @@ struct LigandCard: View {
     let component: ChemComponent
     let theme: Theme
 
+    /// **WHICH ATOM WAS CLICKED, AND NOTHING ABOUT WHAT THAT MEANS.**
+    ///
+    /// Marc asked for the depiction to be clickable and chose what a click
+    /// does: *"Both: select and highlight"*. Turning an atom into that
+    /// needs the structure, the ligand's chain and number, and the
+    /// interaction profile — none of which a drawing of a dictionary
+    /// component has any business holding. So the card reports the atom's
+    /// own name and `LigandClick` in `GAWPData` does the rest, where a
+    /// test can read it without a window.
+    var onPick: (String) -> Void = { _ in }
+
     /// Drawn once per component rather than per frame. The layout walks
     /// every ring and relaxes the result, and `body` runs on every draw.
     private var layout: LigandDepiction.Layout {
@@ -47,6 +58,52 @@ struct LigandCard: View {
     /// and labels and nothing else, so the glass behind it shows through
     /// exactly as it does for every other panel.
     private func depiction(_ drawn: LigandDepiction.Layout) -> some View {
+        // **THE GESTURE AND THE DRAWING MUST AGREE ABOUT THE SIZE.**
+        //
+        // `Canvas` is handed its own size and the placement is derived
+        // from it, so a click has to be mapped back through the SAME
+        // placement or it hit-tests against a drawing that is not on
+        // screen. A `GeometryReader` gives both the one size, which is
+        // why the gesture lives out here rather than on the Canvas with
+        // a size of its own guessing.
+        GeometryReader { space in
+            depictionCanvas(drawn)
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0).onEnded { value in
+                    pick(at: value.location, in: space.size, of: drawn)
+                })
+                .onAppear { publishPoints(drawn, in: space) }
+                .onChange(of: space.frame(in: .global)) { _, _ in
+                    publishPoints(drawn, in: space)
+                }
+        }
+        .frame(height: 150)
+        .frame(maxWidth: .infinity)
+    }
+
+    /// **BACK TO THE LAYOUT'S OWN COORDINATES BEFORE HIT-TESTING**, so
+    /// the model never sees a view's coordinate system — the same rule
+    /// the Ramachandran plot's click follows.
+    private func pick(at location: CGPoint, in size: CGSize,
+                      of drawn: LigandDepiction.Layout) {
+        InteractionTest.ligandGestures += 1
+        guard size.width > 0, size.height > 0 else { return }
+        let place = drawn.placement(inWidth: Double(size.width),
+                                    height: Double(size.height),
+                                    inset: Self.inset)
+        let u = place.unit(Double(location.x), Double(location.y))
+        guard let p = LigandDepiction.hit(x: u.x, y: u.y, in: drawn),
+              p.atom >= 0, p.atom < component.atoms.count else { return }
+        InteractionTest.ligandHits += 1
+        onPick(component.atoms[p.atom].id)
+    }
+
+    /// The label room the drawing leaves at the edges. A label is centred
+    /// on its atom and `finish` leaves half a bond at the border, which is
+    /// enough for one letter and not for `NH2` at the end of a chain.
+    static let inset: Double = 16
+
+    private func depictionCanvas(_ drawn: LigandDepiction.Layout) -> some View {
         Canvas { context, size in
             // **ONE SCALE FOR BOTH AXES**, which is the whole of a
             // skeletal drawing: every bond the same length, every ring a
@@ -60,10 +117,10 @@ struct LigandCard: View {
             // atom and `finish` leaves half a bond at the edges, which is
             // enough for one letter and not for `NH2` at the end of a
             // chain that reaches the border.
-            let inset: CGFloat = 16
+            let inset = CGFloat(Self.inset)
             let place = drawn.placement(inWidth: Double(size.width),
                                         height: Double(size.height),
-                                        inset: Double(inset))
+                                        inset: Self.inset)
             func point(_ x: Double, _ y: Double) -> CGPoint {
                 let p = place.point(x, y)
                 return CGPoint(x: CGFloat(p.x), y: CGFloat(p.y))
@@ -101,8 +158,31 @@ struct LigandCard: View {
                 context.draw(text, at: point(p.x, p.y))
             }
         }
-        .frame(height: 150)
-        .frame(maxWidth: .infinity)
+    }
+
+    /// **THE ATOMS' POSITIONS, FOR `--ligandtest` TO CLICK ONE.**
+    ///
+    /// Published from the same `GeometryReader` the gesture reads, so the
+    /// harness clicks where the drawing actually is rather than where the
+    /// paddings say it should be.
+    private func publishPoints(_ drawn: LigandDepiction.Layout,
+                               in space: GeometryProxy) {
+        guard space.size.width > 0, space.size.height > 0 else { return }
+        let place = drawn.placement(inWidth: Double(space.size.width),
+                                    height: Double(space.size.height),
+                                    inset: Self.inset)
+        let origin = space.frame(in: .global).origin
+        var out: [(name: String, at: CGPoint)] = []
+        for p in drawn.atoms where p.atom >= 0
+                                  && p.atom < component.atoms.count {
+            let q = place.point(p.x, p.y)
+            out.append((component.atoms[p.atom].id,
+                        CGPoint(x: origin.x + CGFloat(q.x),
+                                y: origin.y + CGFloat(q.y))))
+        }
+        InteractionTest.ligandPublishes += 1
+        InteractionTest.ligandCardFrame = space.frame(in: .global)
+        InteractionTest.ligandAtomPoints = out
     }
 
     /// One bond, with its order drawn as the lines a chemist expects.

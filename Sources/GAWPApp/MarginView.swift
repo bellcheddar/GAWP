@@ -128,6 +128,15 @@ struct MarginView: View {
     /// the grammar has a noun for. A chip that has residues uses this.
     var onOpen: ([String]) -> Void = { _ in }
 
+    /// **SOMETHING THE PANEL COULD NOT DO, SAID WHERE NOTICES ARE SAID.**
+    ///
+    /// Added 2026-12-08 for the one click that has a truthful refusal: an
+    /// atom the dictionary draws and the file has not got. Without it the
+    /// click did nothing at all, which is the silent nothing R2 forbids —
+    /// and the margin had no channel for saying so, because until now
+    /// every panel click either resolved or was not offered.
+    var onNotice: ([String]) -> Void = { _ in }
+
     /// Annotations, as chips with counts. Concept 04 of the five Marc was
     /// shown on 2026-11-29: *"all chips should be interactive with the
     /// structure"*.
@@ -163,7 +172,14 @@ struct MarginView: View {
     /// writes the statement a click means; the tab reuses it rather than
     /// implementing a second plot whose region boundaries would drift
     /// from the first.
-    var ramaStructure: Structure? = nil
+    /// **THE LOADED STRUCTURE**, which two panels now read.
+    ///
+    /// Called `ramaStructure` until 2026-12-08, after the one panel that
+    /// used it; the ligand depiction's click needs the same structure to
+    /// turn a clicked atom into the sentence that selects it, and a
+    /// parameter named after a caller is a parameter the next caller has
+    /// to ignore the name of.
+    var structure: Structure? = nil
     var ramaPoints: [RamachandranPlot.Placed] = []
     /// Residue indices selected in the figure, drawn filled, so the plot
     /// and the molecule agree about what is chosen.
@@ -238,13 +254,31 @@ struct MarginView: View {
     //
     // It exists because the tabs cannot otherwise be LOOKED AT, and the
     // defects in this panel so far have all been ones only looking found.
-    @State private var featureTab: FeatureTab =
-        FeatureTab(rawValue: CommandLine.arguments
-            .firstIndex(of: "--tab")
-            .flatMap { i -> String? in
-                i + 1 < CommandLine.arguments.count
-                    ? CommandLine.arguments[i + 1] : nil
-            } ?? "chat") ?? .chat
+    @State private var featureTab: FeatureTab = Self.requestedTab()
+
+    /// **AN UNKNOWN TAB NAME SAYS SO.**
+    ///
+    /// This read `FeatureTab(rawValue:) ?? .chat`, so `--tab ligands`
+    /// — the PANEL'S OWN LABEL, and one letter from the raw value —
+    /// opened chat in silence. Two runs of `--ligandtest` then
+    /// reported that the depiction had never drawn an atom, which was
+    /// true and was about a panel nobody had opened. R2: a flag that
+    /// cannot do what it was asked prints the names it would have
+    /// accepted.
+    static func requestedTab() -> FeatureTab {
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: "--tab"), i + 1 < args.count
+        else { return .chat }
+        let asked = args[i + 1]
+        if let tab = FeatureTab(rawValue: asked) { return tab }
+        let names = FeatureTab.allCases.map(\.rawValue)
+            .joined(separator: ", ")
+        let line = "tab       no panel is called \(asked) — the names "
+            + "are \(names). Showing chat, which is not what was "
+            + "asked for.\n"
+        FileHandle.standardError.write(Data(line.utf8))
+        return .chat
+    }
     /// `--expand` opens it, which is the same `@State` the panel's own
     /// expand button toggles. See `featureTab` above for why a screenshot
     /// is allowed to reach it.
@@ -1089,7 +1123,7 @@ struct MarginView: View {
                 ligandTab
             }
         case .rama:
-            if let s = ramaStructure, ramaPoints.isEmpty {
+            if let s = structure, ramaPoints.isEmpty {
                 // **R2 AGAIN: AN EMPTY PLOT IS NOT AN ANSWER.**
                 //
                 // 1BNA and 1EHZ put ZERO points on this plot, because a
@@ -1100,7 +1134,7 @@ struct MarginView: View {
                 // that has failed — the same defect the matrix tab had
                 // for a cryo-EM entry, found the same way, an hour apart.
                 noRamachandran(s)
-            } else if let s = ramaStructure, !ramaPoints.isEmpty {
+            } else if let s = structure, !ramaPoints.isEmpty {
                 // **THE SQUARE FITS THE SPACE, OR IT IS NOT A PLOT.**
                 //
                 // Sized to the margin's width alone, the plot was 264 pt
@@ -1314,7 +1348,19 @@ struct MarginView: View {
             .help(shown.statement)
 
             if let component = ligandComponent {
-                LigandCard(component: component, theme: theme)
+                // **A CLICK ON AN ATOM SELECTS IT AND LIGHTS WHAT IT
+                // TOUCHES.** Marc's answer when asked what a click should
+                // do: *"Both: select and highlight"*.
+                //
+                // `onOpen` is the ruler's path — sticks, selection and
+                // `look at` — so the atom and its partners are lit AND on
+                // screen; a bare `select` would be true to §1 and useless
+                // to a reader whose atom is behind the molecule. The same
+                // reasoning as the interaction rows above, which this
+                // reaches the other way round: from the atom to its
+                // contacts rather than from a contact to its two residues.
+                LigandCard(component: component, theme: theme,
+                           onPick: { name in pickLigandAtom(name, of: shown) })
             } else if let failure = ligandFailure {
                 // **R2: SAY WHAT HAPPENED.** A blank card and a card for
                 // a component with nothing in it look identical.
@@ -1444,6 +1490,40 @@ struct MarginView: View {
                 LazyVStack(alignment: .leading, spacing: 0) { contactRows }
             }
         }
+    }
+
+    /// **THE CLICKED ATOM, TURNED INTO A SENTENCE.**
+    ///
+    /// The card reports a name — `PG`, `O2G`, `C5'` — and everything that
+    /// makes it mean something lives here: which ligand is shown, the
+    /// structure the atom is in, and the interaction profile already
+    /// computed for the panel above.
+    ///
+    /// R2: an atom the file has not got says so rather than selecting the
+    /// ligand instead. The dictionary carries hydrogens the experiment
+    /// could not place, and a click on one of those must not quietly
+    /// become a click on something else.
+    private func pickLigandAtom(_ name: String,
+                                of ligand: LigandChoice.Candidate) {
+        guard let s = structure else {
+            InteractionTest.lastLigandRefusal =
+                "the margin has no structure"
+            return
+        }
+        guard let target = LigandClick.target(
+            atomNamed: name, residue: ligand.number, chain: ligand.chain,
+            in: s, contacts: interactions.flatMap({ $0.contacts }))
+        else {
+            InteractionTest.lastLigandRefusal =
+                "\(name) is not in residue \(ligand.number) of chain "
+                + "\(ligand.chain)"
+            onNotice(["\(name) is in the \(ligand.code) dictionary "
+                              + "and not in this file, so there is nothing "
+                              + "to select"])
+            return
+        }
+        InteractionTest.lastLigandPick = (name, target.phrases.count)
+        onOpen(target.phrases)
     }
 
     @ViewBuilder private var contactRows: some View {
