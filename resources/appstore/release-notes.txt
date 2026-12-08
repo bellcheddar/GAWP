@@ -78,13 +78,6 @@ It also fills the card now rather than being held to the smaller side, so
 the drawing is more than twice as wide as it was. Try the panel at several
 window widths; it should stay correct and stay inside its box.
 
-WHAT ELSE IS IN HERE.
-
-A check that failed with the wrong explanation. It said "nothing is
-accumulated" and sent me twenty minutes into the accumulator, which was
-fine; it had been reading the top-left corner of the frame, where 1UBQ
-happens to have no molecule. It reads the whole frame now.
-
 ONE I KNOW ABOUT AND HAVE NOT FIXED.
 
 A ligand atom in the 2-D panel is not clickable yet. The hit-testing was

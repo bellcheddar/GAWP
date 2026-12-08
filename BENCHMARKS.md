@@ -20237,3 +20237,37 @@ Writing that failure exposed another: `--dragtest` printed its verdict
 BEFORE the convergence block ran, so a failure appended there would have
 changed the exit code and never been printed. The verdict is now printed
 after everything that can add to it.
+
+## 2026-12-08 — 1.65 delivered, and the tag derivation that proved itself
+
+Build 65 carries the three defects Marc reported against 64: the window
+drag that also turned the molecule, the speckling that turned out to be a
+moving noise pattern rather than a noisy image, and the ligand panel that
+drew its molecule twice as wide as it had worked out.
+
+| | |
+|---|---|
+| package | 23,027,464 bytes |
+| signed | Apple Distribution + 3rd Party Mac Developer Installer |
+| profile | GAWP-macOS-App-Store.provisionprofile, 12,202 bytes |
+| validation | VERIFY SUCCEEDED, no errors |
+| upload | UPLOAD SUCCEEDED, UUID `a5cffb14-4c2e-4000-9ed0-0d68853195e0` |
+| read back | build 65, processingState **VALID**, 2026-12-07T21:35:13-08:00 |
+| tag | `build-1.65-65` at `1eaa7aa`, local only (G4) |
+
+**The tag wrote itself this time.** Nothing tagged build 64 until I did it
+by hand, because `upload.sh` had gated its tag on `GAWP_BUILD_NUMBER` —
+which only `appstore.sh` needs. The derivation now reads the package
+filename, and `build-1.65-65` appeared without being asked for.
+
+**The notes were 4,230 characters against TestFlight's 4,000** and the
+packaging script refused them, naming the shortfall and counting the
+35-character header it adds itself. Dropped the section about a check that
+had failed with the wrong explanation — true, and the least use to someone
+being asked what to test. 3,936 now.
+
+### What 65 does not fix
+
+A ligand atom in the 2-D panel is still not clickable: the hit-testing in
+`LigandDepiction.hit` was written on 2026-12-02 and has no callers. It is
+named in the release notes rather than left for Marc to find.
