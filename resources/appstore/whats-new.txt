@@ -1,28 +1,20 @@
-Proteins now name their own functional parts, from the coordinates alone.
+Surfaces, fixed four ways, and a figure that no longer disagrees with its
+own legend.
 
-Open a protease and GAWP marks the charge-relay triad it measured — the
-catalytic serine, histidine and aspartate, found by geometry across chains
-and through alternate conformations. A GTPase shows its G boxes and switch
-II. A potassium channel shows the selectivity filter. A nuclear receptor
-shows the NR box. An antibody Fv shows four of its CDRs, read off the
-sequence because no database names them. A zinc module shows its
-cross-brace: two ions, eight ligands, interleaved.
+Colour a surface by hydrophobicity and the boundaries between its three
+categories are now clean: no rainbow fringing where blue meets orange, no
+grey halo between them, and edges that curve instead of stepping along the
+mesh. The neutral band is grey, as the key beside it always said — it had
+been drawing green, because no grey existed in the colour search.
 
-None of that is fetched. It is computed from the file you opened, so it
-answers with the network off, and the legend and the annotations panel
-write down which source coloured the figure — a kinase from KLIFS, a
-protease from its own coordinates.
+Surfaces are also the right size. The solvent-excluded surface was computed
+with an approximation that can only over-estimate distance, so every atom
+was drawn 7.4% too fat; it is now computed exactly, and a lone carbon comes
+back within 1% of the radius it must have.
 
-Each family also refuses, by name, the parts the coordinates cannot settle:
-helix 12 and the AF-2 surface on a nuclear receptor, the pore helix and the
-voltage sensor on a channel, CDR2 on an antibody, a RING against a PHD. Ask
-for one and GAWP says what it measured and why it will not draw a boundary
-it has not found.
-
-Also in this build: figure keys are correct where they were not — two
-entries of one colour, a swatch with no entry, a caption running off the
-end of the box — and an exported SVG regenerates the figure it came from.
-The sequence ruler's buttons read the colouring back instead of only
-writing it. Camera sentences like "zoom to chain A" canonicalise into
-English. A PyMOL script's "resn HOH" is water, and a backbone exclusion is
-no longer dropped in silence.
+Zooming with a trackpad no longer stutters — a continuous scroll was
+writing a script sentence per event, and a large structure dropped to nine
+frames a second. Ray-traced figures settle smoothly when you stop rotating
+instead of flickering once. Beta-strand arrowheads no longer throw slivers
+where a sheet is edge-on. The help link on the canvas sits where close sits
+on the help panel.

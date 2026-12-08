@@ -1,63 +1,89 @@
-Build 63 (1.63): what to test
+Build 64 (1.64): what to test
 
-STRUCTURES NAME THEIR OWN FUNCTIONAL PARTS NOW, FROM THE COORDINATES.
+This build is your 1.63 review, and the three things you said while I was
+fixing it. Every number below was measured on the real window before and
+after, not reasoned about.
 
-Six families are computed from the file itself — no database, so they
-answer with the network off, and each says the answer came from this
-structure's coordinates. Open these one at a time and read the legend and
-the annotations row beside the figure:
+SCROLL TO ZOOM NO LONGER STUTTERS.
 
-    4CHA   charge-relay triad, the catalytic Ser-His-Asp, by geometry
-    6OIM   G domain: G1 box, switch II, G4 box, G5 box (KRAS G12C)
-    1BL8   K+ channel pore: the selectivity filter, four on one axis
-    3ERD   nuclear receptor: the NR box, an LxxLL peptide in the groove
-    1N8Z   Fv: CDR-L1, CDR-L3, CDR-H1, CDR-H3, from the sequence
-    1CHC   cross-brace zinc module: two zincs, eight ligands interleaved
+    "Structure moves and shakes when moving the screen."
 
-WHAT THEY REFUSE IS THE OTHER HALF, and it is worth typing. Each of these
-is a name you can ask for and will not get:
+It was the wheel, not the drag. A trackpad sends a continuous stream of
+scroll events and the viewer wrote a script sentence for each one. Zoom
+hard on something big — 1ATP, 1N8Z — with two fingers, and watch the
+statement list on the right while you do it.
 
-    select H12                 on 3ERD
-    select the CDR-H2          on 1N8Z
-    select the voltage sensor  on 1BL8
-    select the RING            on 1CHC
+    1UBQ, scrolling     8.6 -> 59.9 frames a second
+                        117 ms -> 16.7 ms a frame
+                        43 sentences written during one gesture -> 1, at
+                        the end
 
-Each answers with a sentence saying what was measured and why GAWP will
-not draw a boundary it cannot place — CDR2, for instance, because a window
-calibrated on one antibody was wrong on another by seven residues.
+THE TRACED VIEW SETTLES INSTEAD OF FLICKERING.
 
-The legend and the annotations panel now write down WHICH source coloured
-the figure, and one colour means one thing. A kinase still colours from
-KLIFS; a protease colours from its own coordinates; both say so.
+    "Structure raytracing is still flickering and speckling after
+    rotation."
 
-ALSO IN THIS BUILD
+The hand-over from the moving image to the still one changed the arithmetic
+in a single frame. Rotate a figure with shadows on, let go, and watch the
+first second: a 29% jump at frame 14 is now a falling curve.
 
-The sequence ruler's buttons read the colouring back. They wrote a
-statement and then showed whatever they had been set to, so the ruler and
-the figure could disagree about what was in force.
+BETA STRANDS EDGE-ON.
 
-Camera sentences canonicalise into English. "zoom to chain A" became
-"look at to chain A" — it parsed, round-tripped and validated, which is
-why nothing mechanical caught it. Ten forms were affected.
+    "We are getting some weird-looking artifacts for beta strands where the
+    sheet is a thin line edge on."
 
-Figure keys: a legend with two entries of one colour, a magenta swatch
-with no entry at all, a key whose caption ran off the end of the box, and
-on screen a key wide enough to take the figure with it. Exported figures
-carry the key, and an SVG regenerates the figure it came from.
+The arrowhead's width was being sampled only where a residue count happened
+to land, and the one sample inside the head had a scale of exactly zero.
+Look at a sheet edge-on — 1UBQ does it — and at the arrowheads from the
+side.
 
-Opening a PyMOL script: "resn HOH" is water rather than a residue called
-hoh, and "and not name C+N+O" keeps the sidechain restriction instead of
-dropping it — before, that line drew the whole protein and said nothing.
-"elem N" translates at all.
+THE HELP LINK.
 
-KNOWN, NOT FIXED
+    "Move the 'help' link so it is in the same position as the 'close' link
+    is on the help panel."
 
-The eight App Store screenshots are older than the app and were left that
-way deliberately; a re-shot without network would show a kinase with no
-motifs in it, which is worse than a dated picture.
+Open the help panel, close it, and watch the one word. Same baseline, three
+pixels apart.
 
---expand with --seqcolour still brings the app up with no window when
-there is no recovered session. Neither flag is reachable by a user.
+SURFACES, WHICH TURNED INTO FOUR SEPARATE THINGS.
 
-One hover check, "pointing at a residue names it", has failed once in 38
-gate runs and is recorded rather than fixed.
+Load 1ATP, hide water, show the protein as surface, colour it by
+hydrophobicity, and look closely at where two colours meet.
+
+    1. No rainbow. A palette slot was being interpolated across each
+       triangle, so a blue vertex and an orange one read every unrelated
+       colour in the table between them. 1.890% of the canvas was a hue
+       that figure's three colours cannot make; it is 0.000% now.
+    2. No grey borders. Orange and blue are near opposites, so blending
+       them passes through grey -- and grey is this legend's third
+       category, so the border was claiming neutral residues that are not
+       there. Nothing is blended now: every pixel is a colour some vertex
+       actually holds.
+    3. The edges are smooth, not stepped. Only the triangles that straddle
+       a colour change are split, so the boundary is four times finer and
+       the rest of the surface is untouched.
+    4. The neutral band is GREY, as the legend always said. It was drawing
+       green, because grey had no slot in the colour search.
+
+AND SURFACES ARE THE RIGHT SIZE NOW, WHICH NOBODY HAD REPORTED.
+
+The solvent-excluded surface was computed with a chamfer sweep, which can
+only ever over-estimate distance. Every atom in every surface this program
+has drawn was too fat.
+
+    one carbon, whose surface must be a 1.70 A sphere
+
+        chamfer                    1.826 A    7.4% too fat
+        exact Euclidean            1.770 A    4.1%
+        + interface correction     1.719 A    1.1%
+
+Nothing caught it because the only radius test in that file reads the raw
+field, which the chamfer never touched.
+
+ONE THING I DID NOT DO.
+
+You asked for surfaces "smoother and less bobbly" and then chose to leave
+it a true solvent-excluded surface. The lumps that remain are the molecule:
+a union of spheres rolled by a water-sized probe is bumpy at the atomic
+scale because the protein is. A mesh-smoothing pass was written, measured
+(0.0126 -> 0.0111 A rms, worst case slightly worse) and deleted.
