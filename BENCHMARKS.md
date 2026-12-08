@@ -19938,3 +19938,136 @@ because the molecule is. Making it visibly smoother than that means drawing
 something other than the solvent-excluded surface — a Gaussian or blobby
 surface, or a larger probe — which changes what the figure claims, not how it
 is computed. That is Marc's call and not mine.
+
+## 2026-12-07 — 1.64 (64) delivered, and the tag that nothing wrote again
+
+`GAWP-1.64-64.pkg`, 23,011,131 bytes, signed Apple Distribution and
+3rd Party Mac Developer Installer, profile embedded. Validated by Apple
+(`VERIFY SUCCEEDED with no errors`), then delivered — UUID
+`40ed532e-a2dd-43ab-83d8-47d7d215e2eb`, 23 MB in 3.5 s. Read back from
+`/v1/builds` rather than assumed: **build 64, processingState VALID**,
+uploaded 2026-12-07T16:14:27-08:00.
+
+Marc's answers on the sheet, taken as given: upload now; the eight App Store
+screenshots are **not** due, because a TestFlight build does not read them —
+`upload.sh` and `listing.sh` mention a screenshot zero times each; and the
+surface stays a true solvent-excluded one.
+
+### The tag, a second time
+
+`upload.sh` carries a long comment about `build-notes.sh` reading a tag that
+nothing wrote — *"The reader of a value and the writer of it, one wired and
+one not: this project's commonest defect, in the release path."* The repair
+was a `git tag` after delivery, inside `if [ -n "${GAWP_BUILD_NUMBER:-}" ]`.
+
+That guard put the same defect back one step further out. `GAWP_BUILD_NUMBER`
+is what **`appstore.sh`** needs; the upload is a separate command. Build 64
+was signed with `GAWP_BUILD_NUMBER=64 ./scripts/appstore.sh` and delivered
+with a plain `./scripts/upload.sh …` — which is the obvious way to run the
+two — the delivery succeeded, and no tag was written. A writer that only
+fires when the caller happens to have exported something for a *different*
+command is not wired.
+
+The tag is now read off the package's own name, which `appstore.sh` builds
+from the same `version.sh`: the package is what was actually uploaded, so a
+tag taken from it cannot disagree with the build Apple received. Verified on
+four names before it was trusted:
+
+| package | tag |
+|---|---|
+| `GAWP-1.64-64.pkg` | `build-1.64-64` |
+| `GAWP-2.5-5.pkg` | `build-2.5-5` — a major release still works |
+| `GAWP-1.64-beta.pkg` | none; falls back to the environment |
+| `something.pkg` | none; falls back to the environment |
+
+`build-1.64-64` was written by hand at `36794f0`, the commit the package was
+built from.
+
+## 2026-12-07 — the ligand card drew a different molecule from the one it worked out
+
+Marc, against build 64: *"fix the ligand rendering so the bonds and angles
+look chemically correct, the structure is squished and not a correct
+projection"* — and then, when I started on the 3-D view: *"The ligand in the
+ligand panel."*
+
+`LigandDepiction.finish` is at pains to keep the aspect: one `span`, one
+`scale`, both axes, because a skeletal drawing is only right if every bond
+is the same length. The card threw that away in its last line before the
+screen:
+
+```swift
+CGPoint(x: inset + CGFloat(x) * w,     // w = 260
+        y: inset + CGFloat(y) * h)     // h = 130
+```
+
+ATP, 31 atoms, measured through both mappings:
+
+| | shortest bond | longest | ratio | worst angle error |
+|---|---|---|---|---|
+| the layout itself | 107.26 | 107.26 | 1.000 | — |
+| **as the card drew it** | 12.59 pt | 25.19 pt | **2.000** | **35.45°** |
+| one scale for both axes | 25.02 pt | 25.02 pt | 1.000 | 0.00° |
+
+A ratio of exactly 2.000 because that is 260/130. The mean angle error was
+14.9° over 52 bond pairs: a 120° aromatic angle drawn at 84°.
+
+### Why every test was green
+
+`uniformBonds`, `ringsAreRegular`, `inUnitSquare`, `noOverlaps`,
+`noCrossings` — and `gawp-cli component --depict`, which exists so the
+drawing *"can be LOOKED at rather than asserted about"* — all read `Layout`'s
+unit coordinates. Those were correct. The distortion was in the single step
+between them and the screen, and that step was four lines inside a
+SwiftUI `Canvas` closure, where no test could reach it.
+
+So it moved: `Layout.placement(inWidth:height:inset:)` in GAWPData, with
+`LigandDrawnGeometry` measuring **drawn** bond lengths and **drawn** angles
+at four box shapes — the card's 304 × 150, its transpose, a square, and a
+400 × 90 sliver — and insisting the answer does not depend on the box. One
+test runs the old mapping through the same two checks and requires it to
+fail both, so the suite cannot go quietly dead.
+
+Fitting the content's own box rather than the unit square keeps the drawing
+large: ATP crosses the card at 272 points instead of being held to its
+118-point height.
+
+### Two things found while looking, not fixed
+
+**`--expand` and `--open` together produce no window at all.** The flag
+exists so panels can be photographed — *"It exists because the tabs cannot
+otherwise be LOOKED AT, and the defects in this panel so far have all been
+ones only looking found"* — and with a script to open, the app launches,
+sits idle in its run loop at 25 MB, and never makes a window. With
+`--window` as well, the 10-second watchdog then calls `exit(1)`, which reads
+as a sizing failure. `--tab ligand --open` alone is fine, which is how the
+picture above was taken.
+
+**`LigandDepiction.hit` has no callers.** Its own comment says it is there
+*"so the panel can make an atom interactive the same way it makes a φ/ψ
+point interactive"*, and `hitTesting` proves it works — on a function
+nothing calls. The clickable ligand atom Marc asked for on 2026-12-02 was
+built and never wired.
+
+### A check that accused the accumulator of the figure's whereabouts
+
+The gate went red on the ligand work with
+
+    FAIL the canvas follows the appearance switch — INCONCLUSIVE: nothing
+    is accumulated, so there is no settled image to read
+
+and it was neither flaky nor anything to do with the change: twice in a
+row, on a build whose `--dragtest` converged in 1.58 s with 256 traced
+samples. `liveGroundCorner` reads `gAlbedo.w < 0` — pixels where the first
+ray met nothing — **out of the top-left 64 × 64 only**, and returns nil
+below sixteen of them. By the eighteenth check the figure covers that
+block, so nil, so an accusation against the accumulator.
+
+Its own comment had already caught this once: the read was moved off "a
+corner" and onto "pixels the tracer itself called ground" because a zoom
+left the molecule over the corner — and then kept reading the corner. The
+frame is now scanned whole and every ground pixel in it is averaged, so
+there is no position a figure can take that makes it read the wrong
+pixels, and nil means what it says. 18/18 on 1ubq and 18/18 on 1atp.
+
+Worth its own line because of the cost shape: the message named a
+subsystem that was working, and I went and measured that subsystem.

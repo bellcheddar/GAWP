@@ -1729,8 +1729,10 @@ extension InteractionTest {
         defer { FileRequests.shared.appearance = was }
         guard let before = canvasCorner() else {
             return Result(name: name, passed: false,
-                          note: "INCONCLUSIVE: nothing is accumulated, so "
-                              + "there is no settled image to read")
+                          note: "INCONCLUSIVE: the traced frame has no "
+                              + "ground pixel anywhere in it — either "
+                              + "nothing has been traced yet, or the "
+                              + "figure fills the canvas edge to edge")
         }
         FileRequests.shared.appearance = was == .light ? .dark : .light
         await settle(1.5)

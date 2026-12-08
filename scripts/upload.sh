@@ -208,10 +208,43 @@ echo "upload    internal testers with no review."
 #
 # After delivery, so a tag never claims a build Apple did not take. Local
 # only; BUILD.md gate G4 forbids pushing anything.
-if [ -n "${GAWP_BUILD_NUMBER:-}" ]; then
+#
+# **AND IT IS READ OFF THE PACKAGE, NOT OFF THE ENVIRONMENT.**
+#
+# This block used to run only `if [ -n "${GAWP_BUILD_NUMBER:-}" ]`, which
+# reintroduced the very defect the paragraph above describes fixing, one
+# step further out: `appstore.sh` is what needs that variable, and an
+# upload is a separate command. On 2026-12-07 build 64 was signed with
+# `GAWP_BUILD_NUMBER=64 ./scripts/appstore.sh` and then delivered with a
+# plain `./scripts/upload.sh …`, which is the obvious way to run the two —
+# the delivery succeeded, and nothing tagged it. A writer that only fires
+# when the caller happens to have exported something is not wired.
+#
+# `appstore.sh` names the package `GAWP-<version>-<build>.pkg`, and that
+# name is derived from the same `version.sh` the tag wants. The package is
+# the thing that was actually uploaded, so it is the honest source: a tag
+# taken from it cannot disagree with the build Apple received, which an
+# environment variable set for a different command can.
+up_tag=""
+pkg_name=$(basename "$PKG")
+case "$pkg_name" in
+  GAWP-*-*.pkg)
+    stripped=${pkg_name%.pkg}
+    up_build=${stripped##*-}
+    up_version=${stripped#GAWP-}
+    up_version=${up_version%-*}
+    case "$up_build" in
+      ''|*[!0-9]*) ;;
+      *) up_tag="build-${up_version}-${up_build}" ;;
+    esac
+    ;;
+esac
+if [ -z "$up_tag" ] && [ -n "${GAWP_BUILD_NUMBER:-}" ]; then
   # shellcheck disable=SC1091
   . ./scripts/version.sh
   up_tag="build-${VERSION}-${BUILD_NUMBER}"
+fi
+if [ -n "$up_tag" ]; then
   if git rev-parse -q --verify "refs/tags/$up_tag" >/dev/null 2>&1; then
     echo "upload    tag $up_tag exists already, left alone"
   elif git tag "$up_tag" 2>/dev/null; then

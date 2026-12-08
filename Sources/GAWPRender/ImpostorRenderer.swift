@@ -1048,14 +1048,31 @@ public final class ImpostorRenderer {
         //
         // `gAlbedo.w` is -1 where the first ray met nothing and the hit
         // distance where it met something, so the ground is not a guess.
-        let n = 64
-        var raw = [UInt16](repeating: 0, count: n * n * 4)
+        // **AND THE GROUND IS WHEREVER THE GROUND IS.**
+        //
+        // The paragraph above moved this off "a corner" and onto "pixels
+        // the tracer called ground", and then read those pixels out of
+        // the top-left 64 × 64 anyway. On 2026-12-07 the figure covered
+        // that block by the eighteenth check and the whole thing returned
+        // nil, which the harness reports as *"nothing is accumulated, so
+        // there is no settled image to read"* — an accusation about the
+        // accumulator, which was fine, caused by where the molecule
+        // happened to sit. A message that names the wrong cause is worse
+        // than no message: it sends the next reader to the wrong file,
+        // and it sent me there for twenty minutes.
+        //
+        // So the whole frame is scanned and every ground pixel in it is
+        // averaged. There is no position a figure can take that makes
+        // this read the wrong pixels, and nil now means what it says:
+        // the frame is ALL figure, or there is no frame.
+        let w = tex.width, h = tex.height
+        var raw = [UInt16](repeating: 0, count: w * h * 4)
         raw.withUnsafeMutableBytes {
-            tex.getBytes($0.baseAddress!, bytesPerRow: n * 8,
-                         from: MTLRegionMake2D(0, 0, n, n), mipmapLevel: 0)
+            tex.getBytes($0.baseAddress!, bytesPerRow: w * 8,
+                         from: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0)
         }
         var r = 0.0, g = 0.0, b = 0.0, count = 0.0
-        for i in 0..<(n * n) {
+        for i in 0..<(w * h) {
             guard Float(Float16(bitPattern: raw[i * 4 + 3])) < 0 else {
                 continue
             }
@@ -1064,10 +1081,10 @@ public final class ImpostorRenderer {
             b += Double(Float16(bitPattern: raw[i * 4 + 2]))
             count += 1
         }
-        // Nothing in this block is ground. Nil, which the caller reports
-        // as INCONCLUSIVE — the one answer that is neither a false pass
-        // nor a false failure.
-        guard count >= 16 else { return nil }
+        // Nothing in the whole frame is ground. Nil, which the caller
+        // reports as INCONCLUSIVE — the one answer that is neither a
+        // false pass nor a false failure.
+        guard count >= 64 else { return nil }
         return (r / count, g / count, b / count)
     }
 
