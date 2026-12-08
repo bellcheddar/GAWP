@@ -36,6 +36,33 @@ public enum RefinementSteps {
     /// pixel-identical and therefore still.
     public static let settled = 256
 
+    /// **THE FEWEST SAMPLES WORTH SHOWING.**
+    ///
+    /// Measured on 1UBQ through a real release, grain against the finished
+    /// picture's own 4.13:
+    ///
+    ///     1 sample      3.68   (the held image, not the new mean)
+    ///     2 samples     4.67
+    ///     4 samples     5.18
+    ///     8 samples     5.90   ← 1.43× the finished picture
+    ///     18 samples    4.24
+    ///     34 samples    4.17
+    ///
+    /// The first means after the camera stops are the noisiest thing the
+    /// renderer ever produces, and the filter cannot bring them below the
+    /// finished picture — that spike IS Marc's *"speckling after stopping
+    /// the rotation"*, and showing it in held steps gives the eye longer
+    /// on it than the old crawl did.
+    ///
+    /// **THE CAMERA HAS NOT MOVED, so the picture already on screen is a
+    /// picture of this view.** The argument for always showing the first
+    /// sample after a reset is about a MOVING camera, where the held
+    /// image is of somewhere the camera has left; a settle is the same
+    /// view getting cleaner. So the last moving frame — already smooth,
+    /// already of this orientation — is held for the fifth of a second it
+    /// takes to accumulate something better.
+    public static let fewestWorthShowing = 16
+
     /// Whether a frame that takes the accumulator from `before` samples to
     /// `after` should be put on screen.
     ///
@@ -49,8 +76,12 @@ public enum RefinementSteps {
     public static func shows(from before: Int, to after: Int,
                              settleAt: Int = settled) -> Bool {
         guard after > before else { return false }
-        if before <= 0 { return true }
         if after >= settleAt { return true }
+        // Below this the new mean is grainier than the finished picture,
+        // so the frame already on screen is the better one. See
+        // `fewestWorthShowing`.
+        if after < fewestWorthShowing { return false }
+        if before < fewestWorthShowing { return true }
         // A batch may step over several boundaries at once; it is one
         // showing either way. `bitWidth - leadingZeroBitCount` is the
         // index of the highest bit set, so this asks whether the count has

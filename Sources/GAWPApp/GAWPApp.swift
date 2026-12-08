@@ -1242,6 +1242,22 @@ final class FrameCounter {
     /// what a hand on the mouse calls jerky. So the drag harness keeps the
     /// stamps and reports the interval's median, 95th percentile and worst.
     /// Off in normal use, so a session does not grow an array for ever.
+    /// **WHAT THE SESSION HOLDS, so the harness can ask whether a reset
+    /// emptied it.** Written by `ShellView` once a frame beside the
+    /// camera: the splash is shown when there is no structure, so these
+    /// two are what "back to the splash, fresh session" means in state
+    /// rather than in pixels. `--resettest` reads them either side of a
+    /// real click on the link.
+    /// **WHAT THE ENGINE IS HOLDING**, which is not the same question as
+    /// what the session is holding — and the difference is a whole defect.
+    /// The reset link emptied every piece of session state and left the
+    /// molecule on the canvas, because the engine was never told. Every
+    /// number `--resettest` read was already correct; only the photograph
+    /// showed it. This is that photograph as a number.
+    var canvasAtoms = 0
+    var sessionHasStructure = false
+    var sessionStatements = 0
+    var sessionCards = 0
     var recordingFrames = false
     private(set) var frameStamps: [Double] = []
     /// Frames the RASTERISER drew, counted beside `tracedFrames` so that
@@ -2195,7 +2211,30 @@ struct ShellView: View {
     }
 
     var body: some View {
-        // **ONE TOOLBAR, NOT A RAIL AND A TAB ROW.**
+        // **WHAT THE SESSION HOLDS, for the harness only.**
+        //
+        // `--resettest` posts a real click on the `reset` link and has to
+        // be able to ask whether the session emptied. It cannot read
+        // SwiftUI state, and a screenshot of the splash would say the
+        // doors are back without saying the script behind them is gone —
+        // which is exactly the half-done reset the link must not be.
+        //
+        // Written here rather than in `resetSession` and at every load:
+        // one place that re-reads the state whenever the view rebuilds
+        // cannot drift from it, and two places that write it on their own
+        // events can. This project's commonest defect is the second
+        // shape.
+        //
+        // **AND IT IS A CALL WITH A `return` AFTER IT**, not three
+        // statements in the builder. Written inline, the three assignments
+        // turned `body` into a multi-statement `ViewBuilder` closure and
+        // the compiler gave up on it: *"unable to type-check this
+        // expression in reasonable time"*, 200 lines further down. One
+        // call and an explicit `return` leaves the view a single
+        // expression, which is what it was. The same thing happened on
+        // 2026-12-07 adding a closure to `CentreProbe`.
+        noteSessionForHarness()
+        return // **ONE TOOLBAR, NOT A RAIL AND A TAB ROW.**
         //
         // Fable's third finding: a 60 pt column down the left held seven
         // icons, and a separate row above held two words, so the window
@@ -5380,6 +5419,7 @@ struct ShellView: View {
                             }
                         },
                         onCameraReset: { scene.dropTrailingTurn() },
+                        onResetSession: { resetSession() },
                         onSelection: { name, detail in
                             // **THE PHRASE COMES FROM THE SCRIPT,
                             // THE NAME FROM THE STRUCTURE.** A
@@ -8760,6 +8800,125 @@ struct ShellView: View {
         assert(scene.invariantHolds,
                "a command changed the scene without writing a script line")
     }
+
+    /// **A FRESH SESSION: every piece of state this view owns, back to the
+    /// value it had at launch.**
+    ///
+    /// Marc, 2026-12-08: *"Add a 'reset' link to the left of the 'help'
+    /// link which resets to the initial splash screen to start a fresh
+    /// session."* The splash shows when `structure` is nil, so clearing
+    /// the structure alone would put the doors back — and leave the new
+    /// session holding the old one's script, selections, measurements,
+    /// fetched panels, chat log and undo history. That is this project's
+    /// named defect class wearing a different hat: a path that does some
+    /// of what its name says.
+    ///
+    /// **SO IT IS ALL OF THEM, AND A TEST COUNTS THEM.** There are
+    /// 77 here; `SessionResetTests` reads this file, lists every
+    /// `@State` ShellView declares, and fails if one is not assigned
+    /// below. Adding state to this view without deciding what a reset does
+    /// to it is the way this comes undone, and that is the thing the test
+    /// catches rather than any behaviour of today's fields.
+    ///
+    /// The values are not retyped from memory: each is the initializer on
+    /// the declaration itself, so "back to launch" means what the
+    /// declaration says and the two cannot drift apart silently.
+    ///
+    /// `ledger` goes too. Its own comment says *"every outbound request
+    /// this session made or refused"* — it is the receipts panel for THIS
+    /// session, not an audit log that outlives one, and a new session
+    /// showing the last one's fetches would be wrong in the other
+    /// direction.
+    /// The three numbers `--resettest` reads. See the note at the top of
+    /// `body`, which calls this.
+    private func noteSessionForHarness() {
+        FrameCounter.shared.sessionHasStructure = structure != nil
+        FrameCounter.shared.sessionStatements = script.cards.count
+        FrameCounter.shared.sessionCards = cards.count
+    }
+
+    func resetSession() {
+        // An in-flight completion would otherwise land in the new session.
+        completionTask?.cancel()
+        workspace = .canvas
+        contents = SessionContents()
+        measurements = []
+        ledger = EgressLedger()
+        assertions = []
+        derivedSites = []
+        completions = []
+        completionTask = nil
+        currentModel = 1
+        scene = JournalledScene()
+        script = ScriptWorkspace()
+        utterance = ""
+        cards = []
+        pending = nil
+        structureName = nil
+        ribbon = nil
+        ribbonChain = "A"
+        structure = nil
+        pristine = nil
+        structureRevision = 0
+        interactionCache = InteractionCache()
+        ligandIndex = 0
+        ligandEntries = [:]
+        ligandFailures = [:]
+        ligandAsking = []
+        paeMatrix = nil
+        validation = nil
+        matrixFailure = nil
+        chatLog = []
+        chatCounter = 0
+        toolMode = .select
+        selectionDetail = nil
+        selectionName = nil
+        rendererNotices = [:]
+        problemDismissed = false
+        liveAnswer = nil
+        lastTally = nil
+        actBegan = 0
+        pointed = nil
+        ribbonColours = []
+        bottomStrip = 0
+        showScript = true
+        showSequence = true
+        marginFilter = nil
+        loadedInThisRun = []
+        redoStack = []
+        lastMutation = nil
+        seqWindow = nil
+        searchQuery = ""
+        focusRestoreScript = true
+        focusRestoreSequence = true
+        focusMode = false
+        spinAxis = nil
+        structures = StructureSet()
+        memberOrder = []
+        alignments = [:]
+        reResolved = []
+        pendingMeasurement = nil
+        volumeMap = nil
+        mapURL = nil
+        mapSharpenB = 0
+        mutationsApplied = false
+        uniprotState = .pending
+        uniprotResult = nil
+        uniprotEntry = nil
+        pfamDomains = []
+        klifsEntry = nil
+        motifMap = [:]
+        siteMap = [:]
+        motifAnswers = []
+        motifSource = nil
+        defaultColourLine = nil
+        replayBindings = [:]
+        replayStatements = []
+        pendingOpeningLook = nil
+        deferringOpeningLook = false
+        annotationRecords = [:]
+    }
+
 }
 
 // MARK: - Chrome
@@ -9259,6 +9418,12 @@ struct CanvasWorkspace: View {
     /// so the shell can take the sentence back out again. Separate from
     /// `onCameraSentence` because "no rotation" has no sentence to send.
     var onCameraReset: () -> Void = { }
+    /// **A FRESH SESSION.** Marc, 2026-12-08: *"Add a 'reset' link to the
+    /// left of the 'help' link which resets to the initial splash screen
+    /// to start a fresh session."* The state it clears lives in
+    /// `ShellView`, which owns the structure and the script; this view
+    /// owns the link. See `ShellView.resetSession`.
+    var onResetSession: () -> Void = { }
     /// Reports what the last selection RESOLVED to, which is the detail
     /// half of the one line's selection level.
     ///
@@ -9999,6 +10164,52 @@ struct CanvasWorkspace: View {
             camera.orient(points, up: up)
             home = camera.orientation
             fitVisible(spheres)
+        }
+
+        /// **BACK TO WHAT THE ENGINE HELD AT LAUNCH, which `show` is the
+        /// only thing that ever undid.**
+        ///
+        /// Marc's `reset` link, 2026-12-08, clears `structure`, and the
+        /// splash comes back because the splash is drawn when there is no
+        /// structure. Photographed, the ubiquitin cartoon was **still on
+        /// the canvas behind the doors**: the engine was never told, so it
+        /// kept its geometry, its scene and its last presented frame.
+        /// Every number the harness could read said the session was empty
+        /// and the picture said otherwise — the splash printed over a
+        /// molecule, which is the exact complaint the store screenshot
+        /// raised about the splash in the first place.
+        ///
+        /// Nothing had ever taken this path: `structure` had no route
+        /// back to nil before the link existed, so the `if let structure`
+        /// that rebuilds the figure needed no `else` and did not have one.
+        ///
+        /// The empty `GPUGeometry` is the same one `init` makes, and for
+        /// the reason written there: an empty viewport is loud by
+        /// absence, and a stale figure is the most plausible wrong answer
+        /// a viewer can give.
+        func forget() {
+            guard let g = try? GPUGeometry(device: renderer.device,
+                                           atomCount: 0) else { return }
+            geometry = g
+            bonds = nil
+            ribbon = nil
+            instances = nil
+            scene = nil
+            legend = nil
+            tracer = nil
+            tracedGround = nil
+            lastScene = nil
+            lastStructure = nil
+            previewing = nil
+            framedFor = []
+            tracedRevision = -1
+            pickIDsStale = true
+            var cam = Camera(isOrthographic: true)
+            cam.frame(centre: .zero, radius: 10)
+            camera = cam
+            home = nil
+            accumulation?.reset()
+            scheduler.settle()
         }
 
         func show(_ s: Structure) {
@@ -11084,6 +11295,37 @@ struct CanvasWorkspace: View {
                     .hidden()
                     .accessibilityHidden(true)
                 Spacer(minLength: CGFloat(IconMetrics.gridUnit) * 2)
+                // **`reset` SITS IN THE SAME ROW AS `help`, not beside
+                // it in a container of its own.** The row is an
+                // `HStack(alignment: .firstTextBaseline)`, so sharing it
+                // is what makes the two words sit on one baseline at any
+                // type scale — the same argument the comment above makes
+                // for `help` sharing the help page's container. Two
+                // paddings would have agreed today and parted at the next
+                // type scale.
+                Button(action: onResetSession) {
+                    Text("reset")
+                        .font(.system(size: CGFloat(TypeScale.size(.body)),
+                                      design: .monospaced))
+                }
+                // **THE LINK REPORTS WHERE IT IS.** `--resettest` posts a
+                // real click, and the alternative was computing the
+                // position from these paddings — which would test my
+                // arithmetic and blame the link when it missed. See
+                // `InteractionTest.resetLinkFrame`.
+                .background(
+                    GeometryReader { geo in
+                        Color.clear.onAppear {
+                            InteractionTest.resetLinkFrame =
+                                geo.frame(in: .global)
+                        }
+                        .onChange(of: geo.frame(in: .global)) { _, new in
+                            InteractionTest.resetLinkFrame = new
+                        }
+                    })
+                .buttonStyle(.plain)
+                .foregroundStyle(swiftUIColour(theme.accent))
+                .help("Clear the session and go back to the splash")
                 Button { requests.showingHelp = true } label: {
                     Text("help")
                         .font(.system(size: CGFloat(TypeScale.size(.body)),
@@ -12509,6 +12751,7 @@ struct CanvasWorkspace: View {
                 // body, and one more closure there put the type checker
                 // over its budget three statements away.
                 FrameCounter.shared.cameraEye = engine.camera.eye
+                FrameCounter.shared.canvasAtoms = engine.geometry.atomCount
                 FrameCounter.shared.cameraRight = engine.camera.right
                 FrameCounter.shared.cameraUp = engine.camera.up
                 // Spelled out rather than inferred: with one more closure
@@ -13422,6 +13665,17 @@ struct CanvasWorkspace: View {
                     // The scene changed, so what was accumulated is of a
                     // different molecule.
                     engine.accumulation?.reset()
+                } else {
+                    // **AND WHEN THERE IS NO STRUCTURE, THE ENGINE IS
+                    // TOLD.** See `Engine.forget`: without this the reset
+                    // link put the splash back over the molecule it had
+                    // just cleared, because nothing in this branch had
+                    // ever run — `structure` had no route back to nil
+                    // until the link gave it one.
+                    engine.forget()
+                    ramaPoints = []
+                    onRibbonColours([])
+                    onRendererNotice(engine.drainNotices())
                 }
             }
             // Every script line redraws. §1: nothing changes state without a
@@ -13600,12 +13854,33 @@ struct CanvasWorkspace: View {
                                  Double(engine.camera.viewportShift.x),
                                  Double(engine.camera.viewportShift.y))
                             })
+                        // **THE GRAIN CLOSURE IS ATTACHED AFTER THE
+                        // LITERAL, not inside it.** Adding a tenth
+                        // closure to `CentreProbe` where it is built cost
+                        // a "cannot type-check this expression in
+                        // reasonable time" 200 lines away, annotated or
+                        // not — the third time this view body has done
+                        // that. One assignment out here costs the
+                        // compiler nothing.
+                        InteractionTest.centreProbe?.grain = {
+                            engine.renderer.shownGrain()
+                        }
                         if let seconds = InteractionTest.dragTestSeconds {
                             InteractionTest.runDragTest(
                                 seconds: seconds, camera: { engine.camera })
                         } else {
                             InteractionTest.runMoveTest()
                         }
+                    }
+                }
+                // **`--resettest` NEEDS NO PROBE AND NO CAMERA.** It
+                // clicks a link and reads three numbers, so it is started
+                // on its own rather than inside the probe block above,
+                // which exists to give the drag and move tests a view of
+                // the traced frame.
+                if InteractionTest.resetTestRequested {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                        InteractionTest.runResetTest()
                     }
                 }
                 if let seconds = InteractionTest.zoomTestSeconds {

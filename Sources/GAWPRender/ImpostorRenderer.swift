@@ -964,6 +964,50 @@ public final class ImpostorRenderer {
     /// cost a frame's worth of texture reads.
     static let denoiseBelow = 8
 
+    /// **AND THE SAMPLE COUNT BELOW WHICH A FRAME THAT IS BEING SHOWN IS
+    /// FILTERED, which is a different question and has a different
+    /// answer.**
+    ///
+    /// Marc, 2026-12-08: *"I am still seeing some after stopping the
+    /// rotation; I want no speckling or shimmer to be visible at all."*
+    ///
+    /// `denoiseBelow` is eight because the filter was measured AGAINST A
+    /// CONVERGED REFERENCE: past eight samples the filtered frame is no
+    /// nearer the truth than the raw one, so filtering costs detail and
+    /// buys nothing. That is the right answer to "is this frame more
+    /// accurate". It is the wrong answer to "is this frame visibly
+    /// grainy", and the second is what Marc is asking.
+    ///
+    /// Measured on 1UBQ, grain as the mean difference between a pixel and
+    /// its eight neighbours over the molecule — a number that works on a
+    /// STILL image, which the frame-to-frame measurement that found the
+    /// crawl cannot:
+    ///
+    ///     a shown step at ~16 samples      6.90
+    ///     a shown step at ~32 samples      5.28
+    ///     a shown step at ~64 samples      4.22
+    ///     the converged picture           3.91
+    ///
+    /// So the steps are up to **1.77× as grainy as the final picture**,
+    /// and holding each one still — which is what stopped the crawl —
+    /// gives the eye longer to see it.
+    ///
+    /// **THE COST IS ALMOST NOTHING NOW.** Filtering every frame to 256
+    /// samples would be two hundred filter passes; since `RefinementSteps`
+    /// put the image on screen only when its sample count doubles, it is
+    /// about nine. A frame nobody sees does not need to be smooth.
+    static let denoiseShownBelow = 256
+
+    /// Whether this frame's mean goes through the filter.
+    ///
+    /// Two thresholds and not one, because "is it more accurate" and "is
+    /// it visibly grainy" are different questions. A frame on its way to
+    /// the screen is judged by the second.
+    static func shouldFilter(sampleIndex: Int, shown: Bool) -> Bool {
+        if shown { return sampleIndex + 1 < denoiseShownBelow }
+        return sampleIndex < denoiseBelow
+    }
+
     /// **ONE PLACE WHERE A TEXTURE IS COPIED, AND IT REFUSES A FORMAT IT
     /// CANNOT COPY.**
     ///
@@ -1015,7 +1059,13 @@ public final class ImpostorRenderer {
                 pixelFormat: drawable.texture.pixelFormat,
                 width: w, height: h, mipmapped: false)
             d.usage = [.shaderRead, .renderTarget]
-            d.storageMode = .private
+            // **`.shared` SO `shownGrain()` CAN READ IT.** On this
+            // architecture the memory is unified, so a shared texture the
+            // GPU writes by blit costs nothing to keep readable — and the
+            // alternative was a second texture existing only to be
+            // measured, which is a copy of the picture rather than the
+            // picture.
+            d.storageMode = .shared
             shownTraced = device.makeTexture(descriptor: d)
         }
         guard let kept = shownTraced else { return }
@@ -1031,6 +1081,77 @@ public final class ImpostorRenderer {
         else { return false }
         return copyTexture(kept, to: drawable.texture, in: cmd)
     }
+
+    /// **HOW GRAINY THE PICTURE ON SCREEN IS**, over a square in the
+    /// middle of it.
+    ///
+    /// Marc, 2026-12-08: *"I want no speckling or shimmer to be visible at
+    /// all."* Two requirements, and the frame-to-frame measurement that
+    /// found the crawl can only see the second: **a still picture full of
+    /// speckle has a frame-to-frame difference of exactly zero.** So this
+    /// measures the grain of one picture — the mean absolute difference
+    /// between a pixel and the mean of its eight neighbours, over pixels
+    /// that are not flat background.
+    ///
+    /// A converged trace has some of this legitimately, in edges and
+    /// texture, so the number means nothing on its own. What means
+    /// something is a settling frame's value AGAINST THE CONVERGED ONE'S:
+    /// at or below it, nothing grainy is visible that is not in the
+    /// finished picture.
+    ///
+    /// It reads `shownTraced`, which is the frame that was last PUT ON
+    /// SCREEN rather than the mean the accumulator currently holds —
+    /// between doublings those are different pictures, and the one the eye
+    /// has is this.
+    ///
+    /// One readback of a square of the window: an instrument, never called
+    /// by the app.
+    public func shownGrain(window: Int = 400) -> Double? {
+        guard let tex = shownTraced, tex.width > 2, tex.height > 2
+        else { return nil }
+        let side = min(window, min(tex.width, tex.height))
+        let x0 = (tex.width - side) / 2, y0 = (tex.height - side) / 2
+        var raw = [UInt8](repeating: 0, count: side * side * 4)
+        raw.withUnsafeMutableBytes {
+            tex.getBytes($0.baseAddress!, bytesPerRow: side * 4,
+                         from: MTLRegionMake2D(x0, y0, side, side),
+                         mipmapLevel: 0)
+        }
+        // bgra8Unorm, so the luminance weights are read in that order.
+        func lum(_ x: Int, _ y: Int) -> Double {
+            let i = (y * side + x) * 4
+            return (Double(raw[i + 2]) * 299 + Double(raw[i + 1]) * 587
+                    + Double(raw[i]) * 114) / 1000
+        }
+        var total = 0.0, n = 0
+        for y in 1..<(side - 1) {
+            for x in 1..<(side - 1) {
+                let c = lum(x, y)
+                var ring = 0.0, peak = c
+                for dy in -1...1 {
+                    for dx in -1...1 where dx != 0 || dy != 0 {
+                        let v = lum(x + dx, y + dy)
+                        ring += v
+                        peak = max(peak, v)
+                    }
+                }
+                // Flat background carries no grain and would only dilute
+                // the number with pixels nobody is looking at.
+                guard peak >= 12 else { continue }
+                total += abs(c - ring / 8)
+                n += 1
+            }
+        }
+        Self.lastGrainPixels = n
+        Self.lastGrainWindow = side
+        return n > 0 ? total / Double(n) : nil
+    }
+
+    /// How many pixels the last `shownGrain` actually measured, and over
+    /// what square. A grain figure taken from a handful of pixels is not a
+    /// measurement, and this is how that is noticed rather than trusted.
+    nonisolated(unsafe) public static var lastGrainPixels = 0
+    nonisolated(unsafe) public static var lastGrainWindow = 0
 
     func tracedTarget(width: Int, height: Int) throws -> MTLTexture {
         if let t = liveTracedTarget, t.width == width, t.height == height {
@@ -1774,6 +1895,12 @@ public extension ImpostorRenderer {
                          /// as `temporal`: `MotionFlickerTests` is the
                          /// difference between the two.
                          split: Bool = true,
+                         /// **WHETHER THIS FRAME REACHES THE SCREEN.**
+                         /// A frame nobody sees does not need to be
+                         /// smooth, and one that is held on screen for a
+                         /// few hundred milliseconds does. See
+                         /// `denoiseShownBelow`.
+                         shown: Bool = false,
                          width: Int, height: Int,
                          in cmd: MTLCommandBuffer) throws -> MTLTexture {
         let target = try tracedTarget(width: width, height: height)
@@ -1789,9 +1916,25 @@ public extension ImpostorRenderer {
         // for as long as either the history or the filter wants them.
         let carried = split && temporal
             && sampleIndex + 1 < TemporalReuse.maxHistory
+        // **AND FOR A FRAME THAT IS BEING SHOWN**, which is the thing
+        // the filter could not see.
+        //
+        // The denoiser is edge-stopped on normals and albedo, so with no
+        // guides it cannot run at all — `tracedLiveFrame` returns the raw
+        // mean before reaching it. Traced on 1UBQ: *"sample 17: guides
+        // nil"*, and from there to convergence every shown step went
+        // through untouched. That is why filtering them changed the grain
+        // by nothing, twice: first with the true sample count, then with
+        // the stop forced to its widest. Neither reached the filter.
+        //
+        // The guides cost a tracer output, which is why they stop at
+        // eight. Nine extra frames carry them now — the ones
+        // `RefinementSteps` puts on screen — and nothing else does.
         let noisy = sampleIndex < Self.denoiseBelow || carried
-        let guides = noisy ? try? liveGuides(width: width, height: height)
-                           : nil
+        let wanted = noisy || Self.shouldFilter(sampleIndex: sampleIndex,
+                                                shown: shown)
+        let guides = wanted ? try? liveGuides(width: width, height: height)
+                            : nil
         // **A NEW SEED EVERY FRAME, not the accumulator's index.** The
         // sampler was seeded with `sampleIndex`, which is the accumulator's
         // count — and a moving frame resets the accumulator, so every frame
@@ -1833,9 +1976,26 @@ public extension ImpostorRenderer {
             // THE ACCUMULATED MEAN, not the raw sample: the export's own
             // reason, that filtering each sample and averaging blurs the
             // detail n times while removing the noise once.
+            // **THE STOP IS SIZED FOR THE GRAIN, NOT FOR THE COUNT, on a
+            // frame that is being shown.**
+            //
+            // The denoiser narrows its colour stop as 1/√N, so by thirty
+            // samples it passes the picture through all but untouched —
+            // which is what `denoiseBelow = 8` records: *"past that the
+            // stop is so narrow the pass does nothing but cost a frame's
+            // worth of texture reads."* Filtering the shown frames with
+            // their true count therefore changed nothing, measured: grain
+            // 6.95, 6.15, 5.31, 4.25 before and after, to three figures.
+            //
+            // A frame held on screen is judged by eye, so it is filtered
+            // as hard as the frame at `denoiseBelow` is — the widest stop
+            // this filter was ever measured to be an improvement at.
+            let forStop = shown
+                ? min(sampleIndex + 1, Self.denoiseBelow)
+                : sampleIndex + 1
             return d.denoise(copy, scratch: g.scratch,
                              normal: g.normal, albedo: g.albedo,
-                             samples: sampleIndex + 1,
+                             samples: forStop,
                              perPixelSamples: perPixel, in: cmd)
         }
         // **THE LAST FRAME'S PICTURE, WHERE IT IS STILL A PICTURE OF
@@ -1882,7 +2042,7 @@ public extension ImpostorRenderer {
             }
             // The history is full, or could not be had: the mean, filtered
             // while it is still noisy enough for a filter to help.
-            if sampleIndex < Self.denoiseBelow {
+            if Self.shouldFilter(sampleIndex: sampleIndex, shown: shown) {
                 mean = filtered(mean, perPixel: false)
             }
             return mean
@@ -1891,7 +2051,7 @@ public extension ImpostorRenderer {
         if let blended, sampleIndex + 1 < TemporalReuse.legacyHistory {
             return filtered(blended.picture, perPixel: true)
         }
-        return sampleIndex < Self.denoiseBelow
+        return Self.shouldFilter(sampleIndex: sampleIndex, shown: shown)
             ? filtered(mean, perPixel: false) : mean
     }
 
@@ -1941,10 +2101,15 @@ public extension ImpostorRenderer {
         guard let cmd = queue.makeCommandBuffer() else {
             throw RenderError.noCommandQueue
         }
+        // **ONLY THE LAST SAMPLE OF THE BATCH IS THE ONE SHOWN.** The
+        // earlier ones are intermediate states nobody sees, so they are
+        // not worth filtering — see the loop below, which already resolves
+        // only the last.
         var mean = try tracedLiveFrame(
             tracer: tracer, camera: camera, accumulation: accumulation,
             sampleIndex: sampleIndex, background: background,
             bounces: bounces, lighting: lighting,
+            shown: present && samplesThisFrame == 1,
             width: width, height: height, in: cmd)
         // The rest of this frame's batch, each one a further sample into
         // the same accumulator. Only the last mean is resolved, because
@@ -1956,6 +2121,7 @@ public extension ImpostorRenderer {
                     accumulation: accumulation,
                     sampleIndex: sampleIndex + extra, background: background,
                     bounces: bounces, lighting: lighting,
+                    shown: present && extra == samplesThisFrame - 1,
                     width: width, height: height, in: cmd)
             }
         }

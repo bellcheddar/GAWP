@@ -25,6 +25,7 @@ import AppKit
 import SwiftUI
 import simd
 import GAWPRender
+import GAWPStyle
 
 /// **THE BUDGET A FRAME IS ACTUALLY HELD TO, named in the reports.**
 ///
@@ -2651,6 +2652,15 @@ extension InteractionTest {
         // confirmed him: `--frametest` renders a still camera and this
         // instrument stopped at the release.
         var convergedAfter: Double?
+        // **AND HOW GRAINY EACH STEP WAS, which is the other half of
+        // "no speckling visible".**
+        //
+        // The showing count above answers "is it crawling". A picture held
+        // perfectly still can still be full of speckle, and its
+        // frame-to-frame difference is exactly zero, so nothing measured
+        // so far could see it. Sampled through the settle and compared
+        // with the converged picture's own grain at the end.
+        var grainSeen: [(samples: Int, grain: Double)] = []
         // **AND HOW MANY TIMES IT WAS PUT ON SCREEN GETTING THERE.**
         //
         // The convergence TIME was never the complaint: a still figure is
@@ -2669,8 +2679,74 @@ extension InteractionTest {
                 try? await Task.sleep(for: .milliseconds(30))
             }
         }
+        // **READ BEFORE THE GRAIN PHASE BELOW RESETS THE ACCUMULATOR.**
+        // That phase settles the figure a second time, which shows the
+        // image again — counted in, the total said 14 showings for a
+        // settle that had 3.
+        let shownAtConvergence = FrameCounter.shared.refinementsShown
+        // The converged picture's own grain: edges and texture, which are
+        // in the finished figure and are not speckle. Every step is judged
+        // against this rather than against zero.
+        let settledGrain = centreProbe?.grain() ?? nil
+
+        // **A SETTLE MEASURED ON PURPOSE, rather than one caught in
+        // passing.**
+        //
+        // Sampling grain inside the convergence loop above read nothing
+        // below **49 samples**: the loop starts after the gesture's own
+        // readbacks, by which time the first third of a second has gone
+        // and with it every grainy step. The check could not fail — it
+        // reported 3.52 against 3.44 with the fix in place and 3.54
+        // against 3.68 with it taken out, because neither run ever looked
+        // at the part of the settle that differs.
+        //
+        // So the accumulator is reset deliberately and watched from one
+        // sample up. A single pixel of mouse movement is enough — the
+        // camera barely turns, so the figure is the same figure and the
+        // converged grain just read is still the right reference.
+        if settledGrain != nil, let screen = window.screen ?? NSScreen.main {
+            let frame = window.frame
+            let at = CGPoint(x: frame.midX,
+                             y: screen.frame.maxY - frame.midY)
+            func post(_ type: CGEventType, _ p: CGPoint) {
+                guard let e = CGEvent(mouseEventSource: nil, mouseType: type,
+                                      mouseCursorPosition: p,
+                                      mouseButton: .left) else { return }
+                e.post(tap: .cghidEventTap)
+            }
+            // **ENOUGH MOVEMENT TO RESET THE ACCUMULATOR.** One pixel
+            // was not: the samples never dropped from 262 and the series
+            // had a single reading in it. Forty points turns the figure a
+            // little, which is why the reference is re-read at the END of
+            // this settle rather than taken from the one before it.
+            post(.leftMouseDown, at)
+            for step in 1...8 {
+                post(.leftMouseDragged,
+                     CGPoint(x: at.x + Double(step) * 5, y: at.y))
+            }
+            post(.leftMouseUp, CGPoint(x: at.x + 40, y: at.y))
+            // **WAIT FOR THE RESET BEFORE SAMPLING.** Without this the
+            // first pass read the OLD count — still 262, already past
+            // convergence — and broke out of the loop on the spot, so the
+            // series had one reading in it and no step below 256 to
+            // judge. The click's effect lands a frame or two later.
+            let resetBy = CACurrentMediaTime() + 3
+            while FrameCounter.shared.settledSamples > 32,
+                  CACurrentMediaTime() < resetBy {
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+            let until = CACurrentMediaTime() + 10
+            while CACurrentMediaTime() < until {
+                let n = FrameCounter.shared.settledSamples
+                if let g = centreProbe?.grain() {
+                    grainSeen.append((n, g))
+                }
+                if n >= 256 { break }
+                try? await Task.sleep(for: .milliseconds(20))
+            }
+        }
         if let took = convergedAfter {
-            let shown = FrameCounter.shared.refinementsShown - shownAtRelease
+            let shown = shownAtConvergence - shownAtRelease
             print(String(format:
                 "drag      the image converged %.2f s after the release "
                 + "(256 traced samples), shown %d time(s) on the way",
@@ -2681,6 +2757,98 @@ extension InteractionTest {
             // steps over boundaries makes it fewer — so anything above a
             // dozen means the thinning is not reaching this path, which is
             // exactly the way it would quietly come undone.
+            // The reference is the last reading of the settle just
+            // measured, so it is the same figure in the same orientation
+            // as the steps it judges.
+            let reference = grainSeen.last(where: { $0.samples >= 256 })?.grain
+                ?? settledGrain
+            // **A READING AT ZERO SAMPLES IS NOT A SETTLING STEP.**
+            //
+            // It is the frame left on screen by the gesture — the moving
+            // path's own image, traced at a lower resolution and blended
+            // through the temporal history, which this rule does not
+            // govern. On 1UBQ's surface it read 1.16 against 0.95
+            // settled and failed the gate with a sentence about "a
+            // settling step", which was a true number attached to the
+            // wrong claim. It is reported below on its own terms instead.
+            //
+            // **AND NEITHER IS ANYTHING BELOW THE FLOOR.** Under
+            // `RefinementSteps.fewestWorthShowing` the screen is still
+            // showing that same held frame — deliberately, because the
+            // means below it are grainier than the finished picture. So
+            // every reading there measures the handover too, which is why
+            // excluding only `samples == 0` left the worst step reading
+            // 1.16 "at 1 samples": the same picture, read again.
+            //
+            // **AND THE SAMPLE COUNT IS NOT WHAT SAYS WHICH PICTURE IS ON
+            // SCREEN.** The counter moves a frame before the image does,
+            // so a reading taken as the count crosses the floor still
+            // measures the held frame — which is how the surface case
+            // reported "1.15 at 17 samples" when the step at 19 read
+            // 0.98. Both true, one misattributed.
+            //
+            // Consecutive readings with the same grain are the same
+            // picture read again, so the series is cut into plateaus and
+            // the FIRST one is the held frame by construction: nothing is
+            // shown below `RefinementSteps.fewestWorthShowing`, so the
+            // picture at the start of a settle is always the one the
+            // gesture left. What this rule governs is every plateau after
+            // it.
+            var plateaus: [(samples: Int, grain: Double)] = []
+            for r in grainSeen where abs(r.grain - (plateaus.last?.grain ?? -1)) > 0.005 {
+                plateaus.append(r)
+            }
+            let handover = plateaus.first?.grain
+            let steps = plateaus.dropFirst().filter { $0.samples < 256 }
+            if let settled = reference, !steps.isEmpty {
+                let worst = steps.max(by: { $0.grain < $1.grain })!
+                // Only where the picture changed: a reading every 20 ms
+                // across a settle is ninety numbers, and eighty-five of
+                // them are the same held image read again.
+                var steps: [String] = []
+                var previous = -1.0
+                for r in grainSeen where abs(r.grain - previous) > 0.005 {
+                    steps.append(String(format: "%d:%.2f", r.samples, r.grain))
+                    previous = r.grain
+                }
+                print("drag      grain by step: " + steps.joined(separator: " "))
+                print(String(format:
+                    "drag      grain %.2f at %d samples at worst, %.2f "
+                    + "settled (%d readings, %d px of a %d pt square)",
+                    worst.grain, worst.samples, settled, grainSeen.count,
+                    ImpostorRenderer.lastGrainPixels,
+                    ImpostorRenderer.lastGrainWindow))
+                // **AT OR BELOW THE FINISHED PICTURE'S OWN GRAIN.**
+                // Measured on 1UBQ before the shown frames were filtered:
+                // 6.90 at a step against 3.91 settled, 1.77× as grainy,
+                // and held still for a few hundred milliseconds each,
+                // which is longer to look at it rather than shorter. A
+                // tenth is allowed for the readings landing at slightly
+                // different moments.
+                if worst.grain > settled * 1.10 {
+                    failures.append(String(format:
+                        "a settling step was %.2f grainy against the "
+                        + "finished picture's %.2f — %.2f× — so speckle is "
+                        + "visible that is not in the figure",
+                        worst.grain, settled, worst.grain / settled))
+                }
+            }
+            // **THE HANDOVER, MEASURED AND NOT YET GATED.** What the eye
+            // has for the first fifth of a second after the hand stops is
+            // this frame, so its grain is part of Marc's question — but
+            // it is made by the drag path, at a drag's resolution, and
+            // fixing it is a different change from this one. Measured on
+            // 2026-12-08: 1UBQ 5.00 against 4.77 settled, 1ATP 7.52
+            // against 7.77, the surface 1.16 against 0.95. Printed every
+            // run so it cannot be forgotten, and recorded in
+            // `BENCHMARKS.md` as open.
+            if let held = handover, let settled = reference {
+                print(String(format:
+                    "drag      the frame held at the release was %.2f "
+                    + "grainy against %.2f settled (%.2f×) — the drag "
+                    + "path's own image, not a settling step",
+                    held, settled, held / settled))
+            }
             if shown > 12 {
                 failures.append("the settling image was shown \(shown) "
                     + "times between the release and convergence, which is "
@@ -2749,6 +2917,11 @@ extension InteractionTest {
         /// The chrome's measured insets and the camera shift they produce.
         var chrome: () -> (trailing: Double, bottom: Double,
                            shiftX: Double, shiftY: Double) = { (0, 0, 0, 0) }
+        /// How grainy the picture currently on screen is. See
+        /// `ImpostorRenderer.shownGrain`: the frame-to-frame measurement
+        /// cannot see speckle that is holding still, and holding the
+        /// image still is exactly what stopped the crawl.
+        var grain: () -> Double? = { nil }
     }
     @MainActor static var centreProbe: CentreProbe?
 
@@ -3569,5 +3742,205 @@ extension InteractionTest {
             ? ["the host was asked to resize \(pointless) time(s) for a "
                + "size it already had"]
             : []
+    }
+}
+
+// MARK: - `--resettest`, which clicks the REAL `reset` link
+
+/// **A RESET IS TWO CLAIMS: the doors come back, and the room behind them
+/// is empty.**
+///
+/// Marc, 2026-12-08: *"Add a 'reset' link to the left of the 'help' link
+/// which resets to the initial splash screen to start a fresh session."*
+/// The splash is shown when `structure` is nil, so one assignment satisfies
+/// the first claim and leaves the second false — a fresh-looking session
+/// still holding the old script, selections, measurements and chat. That is
+/// this project's named defect class, and a screenshot cannot tell the two
+/// apart because they look identical.
+///
+/// So this posts a real click at the link's real position and reads the
+/// session either side of it.
+@MainActor
+extension InteractionTest {
+
+    /// **WHERE THE APP LAID THE `reset` LINK OUT**, in the window's own
+    /// coordinate space with a top-left origin.
+    ///
+    /// The first version of this walked `contentView.accessibilityChildren()`
+    /// looking for an element titled `reset` and found nothing: SwiftUI
+    /// does not publish its tree to an in-process walk of the hosting
+    /// view, so the harness reported INCONCLUSIVE — correctly, which is
+    /// the only reason it did not report the reset as broken.
+    ///
+    /// Calculating the position from the paddings instead would make this
+    /// a test of my arithmetic: two points out and the click hits nothing,
+    /// the session does not change, and the log blames the link. So the
+    /// link reports its own frame from the layout that drew it. It is
+    /// written unconditionally, not behind the flag, because a position
+    /// that only exists while being measured is not the position the
+    /// pointer meets.
+    nonisolated(unsafe) static var resetLinkFrame: CGRect?
+
+    static var resetTestRequested: Bool {
+        CommandLine.arguments.contains("--resettest")
+    }
+
+    static func runResetTest() {
+        Task { @MainActor in await resetTest() }
+    }
+
+    /// **THE LINK IS FOUND, NOT CALCULATED.**
+    ///
+    /// Computing "just left of help" from the paddings would make this a
+    /// test of my arithmetic: a click that lands two points off hits
+    /// nothing, the session does not change, and the harness reports the
+    /// reset as broken when the aim was. The accessibility tree knows
+    /// where the button is, so it is asked — and when it cannot answer,
+    /// this says INCONCLUSIVE rather than FAIL.
+    private static func findLink(_ title: String,
+                                 in element: Any) -> CGRect? {
+        // `NSAccessibilityProtocol` is what the tree's nodes conform to;
+        // `NSObject` alone does not carry these.
+        guard let node = element as? NSAccessibilityProtocol else {
+            return nil
+        }
+        let label = (node.accessibilityLabel() ?? "")
+            .trimmingCharacters(in: .whitespaces)
+        let shown = (node.accessibilityTitle() ?? "")
+            .trimmingCharacters(in: .whitespaces)
+        if label.caseInsensitiveCompare(title) == .orderedSame
+            || shown.caseInsensitiveCompare(title) == .orderedSame {
+            let frame = node.accessibilityFrame()
+            if frame.width > 0, frame.height > 0 { return frame }
+        }
+        for child in node.accessibilityChildren() ?? [] {
+            if let found = findLink(title, in: child) { return found }
+        }
+        return nil
+    }
+
+    private static func resetTest() async {
+        guard let window = NSApplication.shared.windows.first(
+                where: { $0.isVisible }) else {
+            print("reset     COULD NOT MEASURE — no visible window")
+            exit(2)
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        await settle(0.6)
+
+        // **A SESSION WORTH RESETTING FIRST.** Clicking reset on an empty
+        // session proves nothing: every number is already zero, so the
+        // check would pass with the link disconnected. Waited for rather
+        // than assumed, because `--open` is asynchronous.
+        let loadBy = CACurrentMediaTime() + 20
+        while CACurrentMediaTime() < loadBy,
+              !(FrameCounter.shared.sessionHasStructure
+                && FrameCounter.shared.sessionStatements > 0) {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        let hadStructure = FrameCounter.shared.sessionHasStructure
+        let statements = FrameCounter.shared.sessionStatements
+        let cards = FrameCounter.shared.sessionCards
+        guard hadStructure, statements > 0 else {
+            print("reset     COULD NOT MEASURE — nothing loaded in 20 s "
+                  + "(structure \(hadStructure), \(statements) statements), "
+                  + "so a cleared session would be indistinguishable from "
+                  + "a link that does nothing")
+            exit(2)
+        }
+        print("reset     before: structure yes, \(statements) statement(s), "
+              + "\(cards) card(s)")
+
+        guard let link = resetLinkFrame, link.width > 0, link.height > 0
+        else {
+            print("reset     INCONCLUSIVE — the reset link never reported "
+                  + "a frame, so it could not be aimed at. This is the "
+                  + "harness failing to find the control, not the control "
+                  + "failing to work.")
+            exit(2)
+        }
+        guard let screen = window.screen ?? NSScreen.main else {
+            print("reset     COULD NOT MEASURE — no screen")
+            exit(2)
+        }
+        // The link's frame is in the window's space, top-left origin. The
+        // event tap wants the screen's, also top-left — so the window's
+        // own offset from the top of the screen is the whole conversion.
+        let fromTop = screen.frame.maxY - window.frame.maxY
+        let middle = CGPoint(x: window.frame.minX + link.midX,
+                             y: fromTop + link.midY)
+        print(String(format:
+            "reset     link %.0f×%.0f pt at (%.0f, %.0f) in the window, "
+            + "clicking (%.0f, %.0f) on screen",
+            link.width, link.height, link.midX, link.midY,
+            middle.x, middle.y))
+
+        func post(_ type: CGEventType, _ at: CGPoint) {
+            guard let e = CGEvent(mouseEventSource: nil, mouseType: type,
+                                  mouseCursorPosition: at,
+                                  mouseButton: .left) else { return }
+            e.post(tap: .cghidEventTap)
+        }
+        post(.mouseMoved, middle)
+        await settle(0.15)
+        post(.leftMouseDown, middle)
+        await settle(0.1)
+        post(.leftMouseUp, middle)
+
+        // The click runs through SwiftUI's own event handling, so the
+        // state change lands a frame or two later.
+        let clearBy = CACurrentMediaTime() + 5
+        while CACurrentMediaTime() < clearBy,
+              FrameCounter.shared.sessionHasStructure {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        await settle(0.4)
+
+        let afterAtoms = FrameCounter.shared.canvasAtoms
+        let afterStructure = FrameCounter.shared.sessionHasStructure
+        let afterStatements = FrameCounter.shared.sessionStatements
+        let afterCards = FrameCounter.shared.sessionCards
+        print("reset     after:  \(afterAtoms) atom(s) on the canvas, "
+              + "structure "
+              + (afterStructure ? "yes" : "no")
+              + ", \(afterStatements) statement(s), \(afterCards) card(s)")
+
+        var failures: [String] = []
+        if afterStructure {
+            failures.append("the structure is still loaded, so the splash "
+                            + "did not come back")
+        }
+        if afterStatements > 0 {
+            failures.append("\(afterStatements) statement(s) survived the "
+                            + "reset, so the new session is holding the old "
+                            + "one's script")
+        }
+        if afterCards > 0 {
+            failures.append("\(afterCards) card(s) survived the reset")
+        }
+        // **AND THE CANVAS, which is a different question from the
+        // session.** Photographed on 2026-12-08: every number above was
+        // already zero and the ubiquitin cartoon was still on screen
+        // behind the splash doors, because `Engine` kept its geometry.
+        // The session being empty does not make the picture empty, and
+        // the picture is what Marc sees.
+        if afterAtoms > 0 {
+            failures.append("the canvas still holds \(afterAtoms) atoms, "
+                            + "so the splash came back over the molecule "
+                            + "it was supposed to clear")
+        }
+        for f in failures { print("FAIL reset — \(f)") }
+        if failures.isEmpty {
+            print("ok   reset — the session is empty and the splash is back")
+        }
+        // **`GAWP_RESET_HOLD=1` KEEPS THE WINDOW UP TO BE PHOTOGRAPHED.**
+        // The numbers say the state is empty; only a picture says the
+        // splash came back and the two links read correctly. Same reason
+        // `GAWP_DRAG_HOLD` exists.
+        if ProcessInfo.processInfo.environment["GAWP_RESET_HOLD"] == "1" {
+            try? await Task.sleep(for: .seconds(10))
+        }
+        exit(failures.isEmpty ? 0 : 1)
     }
 }

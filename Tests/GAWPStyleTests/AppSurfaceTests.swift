@@ -2965,9 +2965,26 @@ struct FailureChannelTests {
     @Test("structureName carries the name and nothing else")
     func nameOnly() throws {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        // **THE RULE IS WHAT IS ASSIGNED, not how many places assign it.**
+        //
+        // This counted the assignments and required exactly one, as a proxy
+        // for "nothing writes a message here". On 2026-12-08 the reset link
+        // added `structureName = nil` — clearing the name, which is the one
+        // thing other than setting it that can legitimately happen — and the
+        // count failed a correct use. The same shape as the pixel-format
+        // proxy that failed a legal blit the day before, and the comment on
+        // that one is worth repeating: a proxy that fails on a correct use
+        // teaches people to edit the test.
+        //
+        // What the defect actually was: error text assigned to the badge's
+        // string. So that is what is forbidden — a literal — and the count
+        // is replaced by a rule that cannot fire on clearing it or on
+        // setting it from a loaded structure.
         let assignments = src.components(separatedBy: "structureName = ").count - 1
-        #expect(assignments == 1,
-                "\(assignments) places assign structureName; it is the name, and errors belong on cards")
+        #expect(assignments >= 1, "nothing assigns structureName at all")
+        let literals = src.components(separatedBy: "structureName = \"").count - 1
+        #expect(literals == 0,
+                "\(literals) place(s) assign a literal string to structureName; it is the name, and errors belong on cards")
     }
 
     /// THE FAILURES THEMSELVES, each named. A regression here is a message

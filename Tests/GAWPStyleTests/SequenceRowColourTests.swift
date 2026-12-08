@@ -30,9 +30,15 @@ struct SequenceRowColourTests {
         // the two cannot drift apart.
         #expect(src.contains("var onRibbonColours: ([UInt8]) -> Void"),
                 "the canvas has no channel for the figure's colours")
-        let pushes = src.components(
-            separatedBy: "onRibbonColours(engine.scene?.ribbonResidueColours")
-            .count - 1
+        // **ANY PUSH COUNTS, not only the one spelling.**
+        //
+        // This matched `onRibbonColours(engine.scene?.ribbonResidueColours`
+        // alone. On 2026-12-08 the branch that runs when the structure goes
+        // away — the reset link's path — pushes `onRibbonColours([])`,
+        // which is the correct thing to push when there is no figure, and
+        // the narrower pattern could not see it. An apply that pushes empty
+        // colours is still an apply that pushed.
+        let pushes = src.components(separatedBy: "onRibbonColours(").count - 1
         let applies = src.components(
             separatedBy: "onRendererNotice(engine.drainNotices())").count - 1
         #expect(pushes == applies,

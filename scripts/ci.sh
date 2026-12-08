@@ -1304,6 +1304,37 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
     exit 1
   fi
 
+  # **AND THE `reset` LINK, which is two claims and not one.**
+  #
+  # Marc, 2026-12-08: a link that goes back to the splash and starts a
+  # fresh session. The splash is shown when there is no structure, so one
+  # assignment satisfies the look of it and leaves the session holding the
+  # old script, selections and panels. This clicks the real link at the
+  # position the app reports for it and reads what is left.
+  #
+  # It checks the CANVAS as well as the session, because the first version
+  # cleared all 77 pieces of session state and left the molecule on screen
+  # — the splash printed over the ubiquitin cartoon, every number already
+  # correct, found only by photographing it.
+  echo "── interaction · the session resets ──"
+  rs_log=/tmp/gawp-ci-reset.log
+  set +e
+  timeout 120 ./build/GAWP.app/Contents/MacOS/GAWP \
+       -ApplePersistenceIgnoreState YES --open 1ubq --resettest \
+       > "$rs_log" 2>&1
+  rs_status=$?
+  set -e
+  if [ "$rs_status" -eq 0 ]; then
+    grep -E '^(reset|ok  ) ' "$rs_log" | sed 's/^/mouse     1ubq · /'
+  elif [ "$rs_status" -eq 2 ]; then
+    grep -E '^reset ' "$rs_log" | sed 's/^/mouse     1ubq · /'
+    echo "mouse     THE RESET WAS NOT VERIFIED THIS RUN — re-run with GAWP able to come to the front" >&2
+  else
+    echo "the reset link left the session or the canvas holding something. Its output:" >&2
+    grep -E '^(reset|FAIL|ok) ' "$rs_log" >&2
+    exit 1
+  fi
+
   # **AND THE OTHER WAY THE CAMERA MOVES.**
   #
   # Every word of the stage above is about a DRAG, and the ruling it holds

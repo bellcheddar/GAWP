@@ -20271,3 +20271,181 @@ being asked what to test. 3,936 now.
 A ligand atom in the 2-D panel is still not clickable: the hit-testing in
 `LigandDepiction.hit` was written on 2026-12-02 and has no callers. It is
 named in the release notes rather than left for Marc to find.
+
+## 2026-12-08 — a reset is two claims, and the second one is the picture
+
+Marc: *"Add a 'reset' link to the left of the 'help' link which resets to
+the initial splash screen to start a fresh session."*
+
+The splash is drawn when `structure` is nil, so **one assignment satisfies
+the look of it**. Behind the doors the session would still hold the old
+script, selections, measurements, fetched panels, chat log and undo stack.
+`ShellView.resetSession` therefore assigns every one of the **77** `@State`
+fields the view declares, with the initial value taken from the declaration
+itself rather than retyped, and `SessionResetTests` reads the source and
+fails if a field is declared and not cleared.
+
+That test was itself nearly a guard that cannot fail. Deleting
+`chatLog = []` to check it, the test stayed green — because there are two
+such lines and the deletion hit the per-load clear at line 4902, not the
+reset. Removing the right line reports *"resetSession does not clear 1 of
+ShellView's 77 fields: annotationRecords"*.
+
+### The numbers were all correct and the picture was wrong
+
+`--resettest` clicks the real link and reads the session either side:
+3 statements and 5 cards before, 0 and 0 after, structure gone. Green.
+
+Photographed, **the ubiquitin cartoon was still on the canvas behind the
+splash doors.** The engine was never told. `onChange(of: structureRevision)`
+rebuilds the figure under `if let structure` and had no `else`, because
+until this link existed `structure` had no route back to nil — nothing had
+ever taken that path. `Engine.forget()` now returns it to the empty
+geometry `init` makes, for the reason written there: an empty viewport is
+loud by absence, and a stale figure is the most plausible wrong answer a
+viewer can give.
+
+The harness reads `canvasAtoms` now as well as the session, so the thing
+only a photograph could see is a number: *"0 atom(s) on the canvas,
+structure no, 0 statement(s), 0 card(s)"*.
+
+### Where the link is, and how it is aimed at
+
+`reset` shares `help`'s `HStack(alignment: .firstTextBaseline)` rather than
+carrying paddings of its own, so the two words sit on one baseline at any
+type scale — the same argument the existing comment makes for `help`
+sharing the help page's container.
+
+The harness first looked for it by walking `accessibilityChildren()` and
+found nothing: SwiftUI does not publish its tree to an in-process walk, and
+the check said INCONCLUSIVE, which is the only reason it did not report the
+reset as broken. Computing the position from the paddings would have made
+it a test of my arithmetic. The link reports its own frame from the layout
+that drew it, unconditionally rather than behind the flag, because a
+position that only exists while being measured is not the position the
+pointer meets.
+
+## 2026-12-08 — the speckle that frame-to-frame measurement cannot see
+
+Marc, on build 65: *"The speckling in the ray tracing is much better, but I
+am still seeing some after stopping the rotation; I want no speckling or
+shimmer to be visible at all."*
+
+**Two requirements, and the measurement that found the crawl can only see
+one of them.** A still picture full of speckle has a frame-to-frame
+difference of exactly zero. So: grain, the mean absolute difference between
+a pixel and the mean of its eight neighbours, over pixels that are not flat
+background. A finished trace has some of this legitimately — edges and
+texture — so the number that means anything is a settling step's value
+against the FINISHED picture's.
+
+Measured on 1UBQ, against the finished picture's 4.13:
+
+| samples | grain | |
+|---|---|---|
+| 1 | 3.68 | the held image, not the new mean |
+| 2 | 4.67 | |
+| 4 | 5.18 | |
+| 8 | **5.90** | **1.43× the finished picture** |
+| 18 | 4.24 | |
+| 34 | 4.17 | |
+
+The first means after the camera stops are the grainiest pictures the
+renderer makes, and holding each step still — which is what stopped the
+crawl — gives the eye longer on them, not less.
+
+### Three attempts, two of which changed nothing at all
+
+1. **Filter the shown frames.** Grain 6.95, 6.15, 5.31, 4.25 before and
+   after, to three figures.
+2. **Force the filter's stop to its widest.** Identical again.
+3. Traced it: **`guides nil` from sample 17 on.** The denoiser is
+   edge-stopped on normals and albedo, which the tracer stops writing past
+   `denoiseBelow` — so `tracedLiveFrame` returned the raw mean before ever
+   reaching the filter. Neither attempt had run. The guides follow the
+   shown frame now, which is nine extra frames' worth and nothing else.
+
+That got the later steps below the finished picture. The spike at 2–8
+samples survived it, because no filter brings a two-sample mean below a
+converged image.
+
+### So the noisiest frames are not shown at all
+
+`RefinementSteps.fewestWorthShowing = 16`. **The camera has not moved**, so
+the picture already on screen is a picture of this view — the argument for
+always showing the first sample after a reset is about a MOVING camera,
+which does not come through this rule at all. The last moving frame is held
+for the fifth of a second it takes to accumulate something better.
+
+| | before | after |
+|---|---|---|
+| worst grain during a settle | 5.90 | **4.25** |
+| the finished picture's own | 4.13 | 4.12 |
+| ratio | **1.43×** | **1.03×** |
+| showings before convergence | 9 | 5 |
+| time to converge | 1.53 s | 1.53 s |
+
+### The check that could not fail, twice
+
+`--dragtest` now reads grain through a settle and fails above 1.10×. Both
+earlier versions of that check were worthless:
+
+- Sampling inside the convergence loop never read below **49 samples** —
+  the loop starts after the gesture's own readbacks, by which time the
+  grainy part is over. It passed at 3.52 with the fix and 3.54 without it.
+- Resetting the accumulator with a one-pixel nudge did not reset it. The
+  series had one reading in it.
+
+It resets with a real forty-point drag now, waits for the count to fall,
+and samples from one sample up — and with `denoiseShownBelow` put back to 8
+it reports *"a settling step was 5.90 grainy against the finished picture's
+4.13 — 1.43×"*, which is the defect it is for.
+
+### What the check judges, after two misattributions
+
+The gate failed on 1UBQ's surface with *"a settling step was 1.16 grainy
+against the finished picture's 0.95 — 1.22×"*. True number, wrong claim:
+the reading was at **0 samples**, which is the frame the GESTURE left on
+screen — the drag path's own image, traced at a drag's resolution and
+blended through the temporal history. Excluding `samples == 0` moved the
+accusation to "1.15 at 1 samples", the same picture read again, because
+nothing is shown below the floor and every reading under it measures the
+held frame. Excluding everything under the floor still reported "1.15 at
+17 samples", because **the sample counter moves a frame before the image
+does.**
+
+So the series is cut into plateaus — consecutive readings with the same
+grain are one picture read repeatedly — and the first plateau is the held
+frame by construction. Every plateau after it is a settling step.
+
+| 1UBQ | steps | the finished picture | ratio |
+|---|---|---|---|
+| spheres | 3.08 worst | 3.19 | **0.97×** |
+| surface | 1.20 worst | 1.16 | **1.03×** |
+
+### Open: the frame held at the release
+
+The first fifth of a second after the hand stops shows the drag path's own
+image, and on a surface that is **1.30× the finished picture's grain**
+(1.50 against 1.16); on spheres it is 1.01×. That is part of Marc's
+question and it is not part of this change — it is made by a different path,
+at a drag's resolution. `--dragtest` prints it every run and does not yet
+fail on it.
+
+### Found while fixing the canary: five app files no assertion reads
+
+`SourceAssertionReachTests` failed on 2026-12-08 because `--resettest` and
+the grain measurement added about 300 lines to `InteractionTest.swift` —
+the one file the suite documents as deliberately unread, since it is the
+harness that drives the real mouse and is checked by running it. A line
+share taken over the whole target drifts with the size of the files it is
+not about. **The third proxy in two days to fail on a correct change**,
+after the pixel-format blit and the `structureName` count.
+
+Taking the share over the files that are supposed to be read exposed what
+the old 80% hid: **`FactRouter.swift`, `FeaturePanel.swift`,
+`HelpPage.swift`, `LigandCard.swift` and `MatrixCard.swift` are named by no
+assertion at all.** They are not in the exception list — an exception list
+is where a gap goes to be forgotten — so the failure message names them
+every run. `LigandCard.swift` is about to be rewritten for the ligand panel
+and will gain assertions with it.
