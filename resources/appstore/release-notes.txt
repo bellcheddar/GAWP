@@ -1,84 +1,43 @@
-Build 66 (1.66): what to test
+Build 67 (1.67): what to test
 
-Your three from 65, and a colour defect found while looking. One of the
-three is only half done and says so at the bottom.
+ONE THING. Build 66 broke rotation and 67 fixes it. Please replace 66.
 
-THE SPECKLING AFTER A ROTATION STOPS, THIS TIME COMPLETELY.
+THE FIGURE TURNS WHEN YOU DRAG IT AGAIN.
 
-    "I am still seeing some after stopping the rotation; I want no
-    speckling or shimmer to be visible at all"
+    "GAWP 66 is a real regression, structure is not rotating at all"
 
-Rotate, let go, and watch. 65 showed the refining image nine times instead
-of a hundred so it stepped down and stopped; what you were still seeing was
-the FIRST of those steps. That frame is the one held during the gesture,
-which is the grainiest picture the renderer makes — so the sequence began
-with its worst frame and visibly cleaned up from there.
+Drag the figure. It should turn under the pointer exactly as it did in 65.
+Then let it settle and check the speckling is still gone, because the fix
+for that is what broke this and both have to hold at once.
 
-    grain of the worst frame while settling, against the finished picture
-    build 65      1.43x coarser
-    build 66      1.03x coarser
+66 added a rule for the speckling: do not put a frame on screen if it is
+grainier than the frame already there. A MOVING camera resets the sample
+accumulator every frame, so every frame of a drag arrived with one sample,
+fell under that rule, and was never shown. The camera turned correctly the
+whole time and the screen kept the picture from before the gesture.
 
-    time to converge   1.53 s -> 1.53 s   (unchanged)
+The rule now asks whether the screen is showing THIS view. If it is not, the
+frame goes up however few samples it has, because a rough picture of where
+the camera is beats a clean picture of where it was. While the camera is
+still, the old rule applies unchanged, which is where the speckling fix
+lives.
 
-The steps that follow are indistinguishable from the finished image. One
-number is still open: the single handover frame on a SURFACE is 1.30x, one
-frame at the instant you release.
+    frames reaching the screen across 8 drag events
+    build 66      0
+    build 67      7
 
-A RESET LINK, LEFT OF HELP.
+WHY THE SUITE DID NOT CATCH IT, since that is the real failure. Every drag
+check compared the state BEFORE a gesture with the state AFTER it: degrees
+turned, the camera's eye, the pixels at rest. All of them passed, because
+all of them were right. The defect existed only DURING the gesture, which
+nothing looked at, and one counter that might have shown it counts frames
+TRACED rather than frames SHOWN.
 
-    "Add a reset link to the left of the help link which resets to the
-    initial splash screen to start a fresh session"
+There is now a check that drags for real, 30 ms a step, and fails if the
+picture does not reach the screen while the hand is moving. It was run
+against 66's behaviour first and reported zero frames.
 
-Click it from a loaded session with panels open and chat history. It clears
-77 pieces of session state and the canvas itself. Tested by a real click
-this time, not by calling the function: 3 statements and 5 cards and a
-structure, then 0 atoms, no structure, 0 statements, 0 cards, splash back.
-
-THE LIGAND DRAWING IS CLICKABLE, AND FITS.
-
-    "resize so it fits the panel, also make it clickable"
-
-Open the ligands panel and click an atom in the 2-D drawing. It selects that
-atom in the 3-D figure and highlights its interactions. A real click on
-ATP's O2G opened 4 phrases, took the session from 5 statements to 15, and
-lit 3 partners.
-
-It needed a phrase the language did not have: "atoms named PG of residue
-355 of chain E" was refused, because a residue could be named and an atom
-within one could not. Both resolve to 1 atom now.
-
-The panel also grows to fit its molecule instead of being held to one
-height.
-
-    1ATP   248x150 -> 248x170 pt        ATP's bonds   234 -> 239 pt
-    1HHO   248x150 -> 248x250 pt        haem's bonds  146 -> 235 pt (1.61x)
-
-COLOURING BY A PROPERTY NOW DRAWS THAT PROPERTY'S SCALE.
-
-Found while looking at the panel. 1UBQ by B-factor as a surface had SIX
-distinct colours across the whole protein, and magenta patches in the low-B
-core under a key containing no magenta. The scale was being approximated by
-the nine nearest matches from a 60-colour palette, and one match was a hue
-the scale does not contain.
-
-    1UBQ by B-factor    6 -> 56 distinct colours over 660 atoms
-    by occupancy        -> 24        by charge   -> 4
-
-Worth a look: B-factor, occupancy, charge and pLDDT, as cartoon and as
-surface. Three figures were also disagreeing with their own key. RMSF was
-drawn on the B-factor scale while its key showed a different scale in
-different units; occupancy carried no key at all; and AlphaFold's four
-confidence colours were drawn as the nearest palette colours to them rather
-than AlphaFold's own.
-
-STILL NOT FIXED: THE BOND ANGLES.
-
-    "the 2D projection is still distorted with non-standard looking bond
-    angles, use a direct RDkit render"
-
-Half of this one is in the build above and half is not. The angles are still
-GAWP's own layout, because fetching a ready-made depiction turned out to be
-impossible: the dictionary publishes 3-D coordinates and the drawing
-services return finished pictures, not atom positions a clickable panel can
-use. The choice between shipping the coordinates and computing them properly
-is with you, on the decision page.
+Everything else in 66 stands: the clickable ligand drawing, the panel that
+fits, the reset link, and colouring by a property drawing that property's
+own scale. The 2-D bond angles are still GAWP's own layout and still
+waiting on a decision about where the geometry comes from.

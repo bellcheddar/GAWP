@@ -9931,6 +9931,17 @@ struct CanvasWorkspace: View {
         /// gesture, twice.
         var lastCameraMove: CFTimeInterval = 0
 
+        /// **THE VIEW THE SCREEN IS ACTUALLY SHOWING.**
+        ///
+        /// Not the current camera, and not the last camera traced: the one
+        /// belonging to the last frame that was PRESENTED. The grain floor
+        /// in `RefinementSteps` withholds frames that are worse than what
+        /// is on screen, and that is only sound while what is on screen is
+        /// of this view. In build 66 nothing tracked that, so a drag — which
+        /// resets the accumulator every frame, putting every frame under the
+        /// floor — showed nothing at all.
+        var lastShownCamera: Camera?
+
         func cameraMovedSinceLastFrame() -> Bool {
             guard drawnCamera != camera else { return false }
             drawnCamera = camera
@@ -12993,9 +13004,26 @@ struct CanvasWorkspace: View {
                             // at the same rate, and only the showing is
                             // thinned, which is what turns a second and a
                             // half of crawl into nine steps.
+                            // **IS THE SCREEN SHOWING THIS VIEW?**
+                            //
+                            // Build 66 withheld every frame of a drag,
+                            // because a moving camera resets the
+                            // accumulator and 0 → 1 samples is under the
+                            // grain floor. Marc: "structure is not
+                            // rotating at all". The floor is right for a
+                            // settling picture and wrong for a moving one,
+                            // and the sample count cannot tell them apart:
+                            // both arrive at 0 → 1.
+                            //
+                            // The camera of the last PRESENTED frame can.
+                            // If it is not this camera, the screen holds a
+                            // picture of somewhere the camera has left.
+                            let viewChanged =
+                                engine.lastShownCamera != engine.camera
                             let shows = RefinementSteps.shows(
                                 from: acc.samples,
-                                to: acc.samples + batch)
+                                to: acc.samples + batch,
+                                viewChanged: viewChanged)
                             try? engine.renderer.drawTraced(
                                 into: drawable, tracer: tracer,
                                 camera: engine.camera, accumulation: acc,
@@ -13012,6 +13040,9 @@ struct CanvasWorkspace: View {
                             FrameCounter.shared.tracedNewFrames += 1
                             if shows {
                                 FrameCounter.shared.refinementsShown += 1
+                                // What is on screen now, so the next frame
+                                // can ask the same question.
+                                engine.lastShownCamera = engine.camera
                             }
                             return
                         }

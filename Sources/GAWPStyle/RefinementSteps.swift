@@ -73,13 +73,41 @@ public enum RefinementSteps {
     ///
     /// **AND THE LAST ONE ALWAYS SHOWS**, so the converged image is never
     /// left waiting behind a boundary that a batch stepped over.
+    /// **AND A FRAME OF A DIFFERENT VIEW ALWAYS SHOWS, which this rule
+    /// got wrong in build 66 and Marc reported as "structure is not
+    /// rotating at all".**
+    ///
+    /// The paragraph above says it: *"holding that back to wait for a
+    /// doubling would leave the old picture up while the camera has
+    /// already moved, which is a worse artefact than the one this fixes."*
+    /// The code then did exactly that. A moving camera resets the
+    /// accumulator every frame, so every frame of a drag arrives as 0 → 1
+    /// samples, fell under `fewestWorthShowing`, and was not presented.
+    /// **The figure did not appear to turn at all while the hand moved.**
+    ///
+    /// The sample count cannot answer this on its own, because the first
+    /// still frame after a stop also arrives at 0 → 1 and there the old
+    /// picture IS of this view — that frame is the one worth withholding.
+    /// So the caller, which knows whether the camera has moved since the
+    /// last frame it put on screen, says so.
+    ///
+    /// Every drag check in the suite compared the state before a gesture
+    /// with the state after it, and the camera moved correctly in all of
+    /// them. The defect existed only DURING the gesture, which is the one
+    /// moment nothing looked at.
     public static func shows(from before: Int, to after: Int,
-                             settleAt: Int = settled) -> Bool {
+                             settleAt: Int = settled,
+                             viewChanged: Bool = false) -> Bool {
         guard after > before else { return false }
+        // The screen is showing a view the camera has left. Any frame of
+        // the view it is on now is better than a sharp picture of
+        // somewhere else, however few samples it has.
+        if viewChanged { return true }
         if after >= settleAt { return true }
         // Below this the new mean is grainier than the finished picture,
         // so the frame already on screen is the better one. See
-        // `fewestWorthShowing`.
+        // `fewestWorthShowing`. Reached only when the view has NOT
+        // changed, so "the frame already on screen" is of this view.
         if after < fewestWorthShowing { return false }
         if before < fewestWorthShowing { return true }
         // A batch may step over several boundaries at once; it is one

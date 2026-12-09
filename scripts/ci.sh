@@ -62,6 +62,38 @@ PWD_SAVE="$PWD"
 #
 # Renaming 190 paths would also fix it; refusing to overlap fixes it in six
 # lines and takes the SwiftPM lock contention with it.
+# **NOTHING HERE WAS TIMED, WHICH IS WHY NOBODY KNEW WHERE THE TIME WENT.**
+#
+# Marc asked on 2026-12-08 why a gate takes twenty minutes. The test stage
+# was then measured and fixed — GAWPRenderTests 1,008 s -> 293 s — and the
+# gate still took 1,014 s, so about 700 s is in these thirty-odd stages and
+# not one of them reported its cost. A number nobody has is a number nobody
+# can argue with.
+#
+# `stage` prints the header it replaces and records what the PREVIOUS stage
+# cost. The slowest are listed at the end, so the next change of this kind
+# starts from a measurement rather than a guess.
+_stage_at=$(date +%s)
+_stage_now=""
+_stage_file="${TMPDIR:-/tmp}/gawp-ci-stages.$$"
+: > "$_stage_file"
+stage() {
+  if [ -n "$_stage_now" ]; then
+    printf '%s|%s\n' "$(( $(date +%s) - _stage_at ))" "$_stage_now" \
+      >> "$_stage_file"
+  fi
+  _stage_now="$1"
+  _stage_at=$(date +%s)
+  # **PRINTED WITH `printf`, NOT `echo "── ... ──"`.**
+  #
+  # It was written as that echo, and the same pass that rewrote every stage
+  # header into a `stage` call rewrote THIS LINE TOO — so `stage` called
+  # itself, bash ran out of stack, and the gate died with signal 11 after
+  # 84 s having written not one line of output. A script that edits a file
+  # it is part of edits itself.
+  printf '\xe2\x94\x80\xe2\x94\x80 %s \xe2\x94\x80\xe2\x94\x80\n' "$1"
+}
+
 lockdir="${TMPDIR:-/tmp}/gawp-ci.lock"
 if ! mkdir "$lockdir" 2>/dev/null; then
   other=$(cat "$lockdir/pid" 2>/dev/null || echo "")
@@ -114,7 +146,7 @@ if [ -n "${GAWP_FAST-}" ]; then
   exit 1
 fi
 
-echo "── build ──"
+stage "build"
 # **A VALUE COMPUTED AND NEVER READ IS A FEATURE THAT IS NOT WIRED**, and the
 # compiler already says so.
 #
@@ -201,11 +233,11 @@ fi
 # eight test bundles run through `xcrun xctest` and hold no SwiftPM lock, so a
 # release build can proceed throughout. It is started here and collected before
 # the first thing that needs it.
-echo "── release (background) ──"
+stage "release (background)"
 ( swift build -c release > /tmp/gawp-ci-release.log 2>&1; echo $? > /tmp/gawp-ci-release.rc ) &
 releasepid=$!
 
-echo "── test  ──"
+stage "test "
 ./scripts/test-fast.sh 2>&1 | tee /tmp/gawp-ci-test.log
 testrc=${PIPESTATUS[0]}
 [ "$testrc" -eq 0 ] || exit "$testrc"
@@ -336,7 +368,7 @@ if [ "$(cat /tmp/gawp-ci-release.rc 2>/dev/null)" != "0" ]; then
 fi
 echo "      release build collected"
 
-echo "── bundle ──"; ./scripts/bundle.sh "$@"
+stage "bundle"; ./scripts/bundle.sh "$@"
 
 # SIGNING SURVIVES THE iCloud STAMPS, AND SAYS WHY WHEN IT DOES NOT.
 #
@@ -401,7 +433,7 @@ echo "bundle    signs through the iCloud stamps, names codesign's reason on fail
 # override reaches the plist, and that each malformed value is refused. The
 # second half is the one that matters, because a guard that cannot fail is not
 # a guard, and the first version of this one could not see an empty string.
-echo "── versions ──"
+stage "versions"
 # SAYS SO WHEN IT CANNOT BUILD. This was `>/dev/null 2>&1` with no error
 # path, so under `set -e` a failed build aborted the whole run after printing
 # the stage header and nothing else: ci=1 with no reason anywhere. The two
@@ -487,7 +519,7 @@ echo "versions  override reaches the plist, $refused malformed values refused"
 # to be committed with it or the site quietly describes the previous
 # release — which the sources row did for three connectors until
 # 2026-12-05, while it was eight hand-written `<div>`s.
-echo "── marketing site ──"
+stage "marketing site"
 if ! python3 ./scripts/make-site.py --check >/dev/null 2>&1; then
   echo "site      resources/site/web is not current. It is GENERATED from" >&2
   echo "          the shipping grammar: run ./scripts/make-site.py and" >&2
@@ -497,7 +529,7 @@ if ! python3 ./scripts/make-site.py --check >/dev/null 2>&1; then
 fi
 echo "site      gawp.mdeller.com is generated from the grammar and the connectors, and current"
 
-echo "── appstore ──"
+stage "appstore"
 # `set -o pipefail` IS ON, SO AN ASSIGNMENT FROM A PIPELINE CAN END THE RUN
 # WITH NOTHING PRINTED. This line used to be
 #
@@ -567,7 +599,7 @@ echo "appstore  dry-run pkg built and verified, $refused wrong configurations re
 # requests into a temp directory rather than reading `~/.gawp-signing`, so the
 # stage always runs: a stage that skips when a file is absent is a stage that
 # skips, and four of those went unnoticed for a session.
-echo "── asc ──"
+stage "asc"
 ascdir="${TMPDIR:-/tmp}/gawp-ci-signing.$$"
 rm -rf "$ascdir"
 GAWP_SIGNING_DIR="$ascdir" ./scripts/make-csr.sh >/dev/null
@@ -678,7 +710,7 @@ echo "asc       dry run asks for the three Apple allows, never /apps, $refused r
 # first byte leaves. The pass case needs a real Apple Distribution identity
 # and cannot run in CI; these are the refusals, which are what protect a
 # round trip.
-echo "── upload ──"
+stage "upload"
 ud="${TMPDIR:-/tmp}/gawp-ci-upload.$$"
 rm -rf "$ud"; mkdir -p "$ud"
 up_refused=0
@@ -720,7 +752,7 @@ echo "upload    refuses $up_refused packages the store would reject"
 # runs before the pid file is written and before the EXIT trap is armed, so a
 # nested run cannot release its parent's lock. That ordering is the whole
 # safety of it, which is why it is asserted rather than read.
-echo "── one run at a time ──"
+stage "one run at a time"
 if nested=$(./scripts/ci.sh 2>&1); then
   echo "ci        A SECOND RUN STARTED WHILE THIS ONE HOLDS THE LOCK" >&2
   exit 1
@@ -735,7 +767,7 @@ test "$(cat "$lockdir/pid")" = "$$" || {
   echo "ci        the nested run overwrote the lock's pid" >&2; exit 1; }
 echo "ci        a second run refuses while this one holds the lock"
 
-echo "── cert keys ──"
+stage "cert keys"
 kd="${TMPDIR:-/tmp}/gawp-ci-certkeys.$$"
 rm -rf "$kd"; mkdir -p "$kd"; chmod 700 "$kd"
 openssl genrsa -out "$kd/mine.key" 2048 2>/dev/null
@@ -962,7 +994,7 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # must reach a run loop, so "did not start" can never quietly mean "the
   # probe is broken". That control caught a false negative in the probe's own
   # first version.
-  echo "── launch ──"
+  stage "launch"
   ./scripts/launch-check.sh || exit 1
 
   # THE CHROME RENDER, which nothing exercised until now.
@@ -987,7 +1019,7 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # Writes INTO THE CONTAINER because the app is sandboxed and may not write
   # anywhere else. The container exists by now: the launch stage above ran the
   # real identifier, which is what creates it.
-  echo "── shot ──"
+  stage "shot"
   shot_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' \
             build/GAWP.app/Contents/Info.plist)
   shot="$HOME/Library/Containers/$shot_id/Data/gawp-ci-shot.png"
@@ -1127,7 +1159,7 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # and both of its branches are proved without the app.
   ./scripts/palette-check.sh "$shot" "$lshot"
 
-  echo "── frames ──"
+  stage "frames"
   frame_check frames ./build/GAWP.app/Contents/MacOS/GAWP -ApplePersistenceIgnoreState YES \
     --open 1ubq --frametest 3
   # FROM A DIFFERENT DIRECTORY, because the app resolved fixtures against the
@@ -1138,13 +1170,13 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # the shipped application's own command buffers at a scale no committed
   # fixture reaches. 500k rather than 2M so CI stays quick — the 2M figure is
   # in BENCHMARKS.md and is reproduced with --stress 2000000.
-  echo "── budget ──"
+  stage "budget"
   frame_check budget ./build/GAWP.app/Contents/MacOS/GAWP -ApplePersistenceIgnoreState YES \
     --stress 500000 --frametest 3
   # TASK 4.1's acceptance: "surface visible during drag". A raymarched surface
   # must hold the frame budget where a meshed one cannot — rebuilding the mesh
   # for ubiquitin takes 0.44 s, which is two frames per second.
-  echo "── surface ──"
+  stage "surface"
   # `--surface` LAST, deliberately: see the adjacency note in `frame_check`.
   frame_check surface ./build/GAWP.app/Contents/MacOS/GAWP -ApplePersistenceIgnoreState YES \
     --open 1ubq --frametest 3 --surface
@@ -1178,7 +1210,7 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # works on kinases. 1atp has two chains, a ligand, two metals, waters
   # and markers over the middle of the figure.
   for it_structure in 1ubq 1atp; do
-  echo "── interaction · $it_structure ──"
+  stage "interaction · $it_structure"
   it_log=/tmp/gawp-ci-interaction-$it_structure.log
   set +e
   timeout 180 ./build/GAWP.app/Contents/MacOS/GAWP \
@@ -1267,7 +1299,7 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
     *--dragtest*) : ;;
     *) dr_args="$dr_args --dragtest 6" ;;
   esac
-  echo "── interaction · a sustained drag · $dr_structure ──"
+  stage "interaction · a sustained drag · $dr_structure"
   dr_log=/tmp/gawp-ci-drag-$dr_structure.log
   set +e
   # shellcheck disable=SC2086
@@ -1305,7 +1337,7 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # move, a resize, and a drag on the title bar. The resize is ALLOWED to
   # cost the settled image -- the drawable really is a different size --
   # and fails only on being asked for a size that has not changed.
-  echo "── interaction · the window moves ──"
+  stage "interaction · the window moves"
   mv_log=/tmp/gawp-ci-move.log
   set +e
   timeout 120 ./build/GAWP.app/Contents/MacOS/GAWP \
@@ -1336,7 +1368,7 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # cleared all 77 pieces of session state and left the molecule on screen
   # — the splash printed over the ubiquitin cartoon, every number already
   # correct, found only by photographing it.
-  echo "── interaction · the session resets ──"
+  stage "interaction · the session resets"
   rs_log=/tmp/gawp-ci-reset.log
   set +e
   timeout 120 ./build/GAWP.app/Contents/MacOS/GAWP \
@@ -1363,7 +1395,7 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # from nowhere, was unreachable for the depiction. `GAWP_CCD_DIR`
   # points the same loader at the committed fixtures instead; every
   # step after the bytes arrive is the real path.
-  echo "── interaction · the depiction is clickable ──"
+  stage "interaction · the depiction is clickable"
   lc_log=/tmp/gawp-ci-ligand.log
   set +e
   GAWP_CCD_DIR="$PWD/fixtures/ccd" \
@@ -1413,7 +1445,7 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
     *--zoomtest*) : ;;
     *) zm_args="$zm_args --zoomtest 6" ;;
   esac
-  echo "── interaction · a sustained scroll · $zm_structure ──"
+  stage "interaction · a sustained scroll · $zm_structure"
   zm_log=/tmp/gawp-ci-zoom-$zm_structure.log
   set +e
   # shellcheck disable=SC2086
@@ -1447,7 +1479,7 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # would be exercised by nothing at all: drawn correctly and connected to
   # who knows what, which is this project's commonest defect sitting where
   # it would be seen first.
-  echo "── interaction · the splash ──"
+  stage "interaction · the splash"
   sp_log=/tmp/gawp-ci-splash.log
   set +e
   timeout 120 ./build/GAWP.app/Contents/MacOS/GAWP \
@@ -1490,7 +1522,7 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
                    "focus mode:--open 1ubq --chrome focus"; do
   inst_label="${inst_case%%:*}"
   inst_args="${inst_case#*:}"
-  echo "── interaction · $inst_label ──"
+  stage "interaction · $inst_label"
   inst_log=/tmp/gawp-ci-inst.log
   set +e
   # shellcheck disable=SC2086
@@ -1534,7 +1566,7 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # BOTH EXIT 0 WHATEVER HAPPENS, so both cases assert on the OUTPUT. An
   # exit-code check here would pass with the menu disconnected, which is
   # the failure the instrument was written for.
-  echo "── interaction · the menu bar, into the script ──"
+  stage "interaction · the menu bar, into the script"
   m_log=/tmp/gawp-ci-menu.log
   set +e
   timeout 90 ./build/GAWP.app/Contents/MacOS/GAWP \
@@ -1574,7 +1606,7 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # GAWP (there is no such noun), lands in the script exactly the same way
   # and reports "nothing in this structure is called 'the selection'". So a
   # check on the script would pass with the pronoun dead.
-  echo "── interaction · a statement after the figure, and `it` ──"
+  stage "interaction · a statement after the figure, and `it`"
   r_log=/tmp/gawp-ci-run.log
   set +e
   timeout 90 ./build/GAWP.app/Contents/MacOS/GAWP \
@@ -1604,7 +1636,7 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   for w_case in "1ubq:true" "1atp:false"; do
   w_s="${w_case%%:*}"
   w_whole="${w_case#*:}"
-  echo "── interaction · the sequence window · $w_s ──"
+  stage "interaction · the sequence window · $w_s"
   w_log=/tmp/gawp-ci-seqwindow.log
   set +e
   timeout 90 ./build/GAWP.app/Contents/MacOS/GAWP \
@@ -1642,7 +1674,7 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
                 "DFG:select residues 184 to 186 of chain E"; do
   f_q="${f_case%%:*}"
   f_want="${f_case#*:}"
-  echo "── interaction · ⌥⌘F · $f_q ──"
+  stage "interaction · ⌥⌘F · $f_q"
   f_log=/tmp/gawp-ci-find.log
   set +e
   timeout 90 ./build/GAWP.app/Contents/MacOS/GAWP \
@@ -1667,7 +1699,7 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   done
   # THE CONTROL. A query that matches nothing must exit 1, or the two cases
   # above are a check that cannot fail.
-  echo "── interaction · ⌥⌘F · a query that must miss ──"
+  stage "interaction · ⌥⌘F · a query that must miss"
   set +e
   timeout 90 ./build/GAWP.app/Contents/MacOS/GAWP \
        -ApplePersistenceIgnoreState YES --open 1ubq --find "zzzznotathing" \
@@ -1689,10 +1721,10 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # defects lived in it at once — including a surface that exported as a
   # blank page while the app reported the figure written. It needs a drawn
   # window, which is why it sits among the stages that do.
-  echo "── the app's export ──"
+  stage "the app's export"
   ./scripts/export-check.sh || exit 1
 
-  echo "── frames (outside the checkout) ──"
+  stage "frames (outside the checkout)"
   ( cd / && frame_check outside \
       "$PWD_SAVE/build/GAWP.app/Contents/MacOS/GAWP" \
       -ApplePersistenceIgnoreState YES --open 1ubq \
@@ -1707,7 +1739,7 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   #
   # Checked on the DUPLEX, because `the protein` selects nothing in B-DNA and
   # a default naming the wrong polymer is the failure that hides best.
-  echo "── app defaults ──"
+  stage "app defaults"
   timeout 60 ./build/GAWP.app/Contents/MacOS/GAWP -ApplePersistenceIgnoreState YES --open 1bna --frametest 2 \
     > /tmp/gawp-ci-appdef.log 2>&1 || true
   for want in "show the nucleic acid as cartoon" \
@@ -1726,7 +1758,7 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # went to the structure reader and came back "could not be read". Claiming
   # a file type is a promise to the operating system, made in the bundle and
   # broken in the handler.
-  echo "── app scripts ──"
+  stage "app scripts"
   timeout 60 ./build/GAWP.app/Contents/MacOS/GAWP -ApplePersistenceIgnoreState YES --open demo --frametest 2 \
     > /tmp/gawp-ci-appscript.log 2>&1 || true
   grep -qE "^script    demo\.gawp · [0-9]+ statements" \
@@ -1748,7 +1780,7 @@ fi
 # the tool is FOR, and until today it did not exist — `run` validated and wrote
 # nothing, `render` took one statement. A CI that never runs a script has never
 # checked the thing the user actually does.
-echo "── script ──"
+stage "script"
 cat > /tmp/gawp-ci.gawp <<'SCRIPT'
 load 1ubq
 hide water
@@ -1769,7 +1801,7 @@ cmp -s /tmp/gawp-ci.png /tmp/gawp-ci-1.png \
 # TIER C. §2 budgets a publication render under one second; this traces one and
 # says how long it took, so the claim is measured on every build rather than
 # computed by a cost model about a renderer that may not exist.
-echo "── tier C ──"
+stage "tier C"
 ./.build/release/gawp-cli pathtrace fixtures/cif/1ubq.cif /tmp/gawp-ci-pt.png \
   --samples 64 --bounces 3
 test -s /tmp/gawp-ci-pt.png || { echo "no traced figure"; exit 1; }
@@ -1945,7 +1977,7 @@ echo "shadows   a meshed surface traces as triangles; a transparent one is refus
 #     atom flat, so the figure came out in one blue under a legend reading
 #     "position in chain · N-terminus · C-terminus". §4 rule ② inverted, and
 #     worse than the original, because a reader has no reason to doubt it.
-echo "── stylisation ──"
+stage "stylisation"
 cat > /tmp/gawp-ci-ink.gawp <<'SCRIPT'
 load 1ubq
 hide water
@@ -2129,7 +2161,7 @@ echo "stylise   a PDF says which passes it cannot carry, instead of claiming the
 # format was the one carrying neither them nor a scale bar: `FigureFurniture`
 # was written into the raster exporter on 2026-11-25 and reached the PDF path
 # through nobody.
-echo "── furniture ──"
+stage "furniture"
 cat > /tmp/gawp-ci-furniture.gawp <<'SCRIPT'
 load 1ubq
 hide water
@@ -2159,7 +2191,7 @@ echo "furniture the measurement and the bar reach both formats"
 # A REAL MULTIMERIC ASSEMBLY. Every other fixture is a monomer whose assembly
 # is the identity, so until 1HHO was committed nothing could catch a pass that
 # ignored the assembly transforms — and the cartoon pass did.
-echo "── assembly ──"
+stage "assembly"
 cat > /tmp/gawp-ci-hb.gawp <<'SCRIPT'
 load 1hho
 hide water
@@ -2185,7 +2217,7 @@ grep -q "assembly  2 copies" /tmp/gawp-ci-hb.log \
 # accepted" is what the broken version also reported: `look at the ligand`
 # printed `view look at the ligand` while framing the whole protein,
 # having been handed 3070 spheres for a 31-atom selection.
-echo "── camera, in render ──"
+stage "camera, in render"
 ./.build/release/gawp-cli render fixtures/cif/1ubq.cif /tmp/gawp-ci-cam0.png \
   "show the protein as cartoon" > /tmp/gawp-ci-cam0.log 2>&1
 ./.build/release/gawp-cli render fixtures/cif/1ubq.cif /tmp/gawp-ci-cam1.png \
@@ -2257,7 +2289,7 @@ echo "camera    the exported figure follows look at, not just its scale bar"
 # NUCLEIC ACID. Every other fixture is a protein, which is why `the protein`
 # matched any polymer and the ribbon's break threshold was wrong for a
 # backbone it had never seen.
-echo "── nucleic ──"
+stage "nucleic"
 ./.build/release/gawp-cli render fixtures/cif/1bna.cif /tmp/gawp-ci-dna.png \
   "show the nucleic acid as cartoon in deep blue" > /tmp/gawp-ci-dna.log 2>&1
 grep -q "2 segments" /tmp/gawp-ci-dna.log \
@@ -2327,7 +2359,7 @@ grep -q "24 bases as rungs" /tmp/gawp-ci-dna-lad.log || {
 echo "ladder    rungs span Watson-Crick pairs, halves meeting in the middle"
 # MULTI-MODEL. Every other fixture has one model, which is why modelNumber sat
 # unused since Phase 1 and DSSP happily formed hydrogen bonds between models.
-echo "── ensemble ──"
+stage "ensemble"
 ./.build/release/gawp-cli render fixtures/cif/1d3z.cif /tmp/gawp-ci-nmr.png \
   "show the protein as cartoon in deep blue" > /tmp/gawp-ci-nmr.log 2>&1
 grep -q "10 segments" /tmp/gawp-ci-nmr.log \
@@ -2335,7 +2367,7 @@ grep -q "10 segments" /tmp/gawp-ci-nmr.log \
 # ALTERNATE CONFORMATIONS. Seven fixtures and not one altloc between them,
 # while any structure better than ~1.8 A has them. Crambin at 0.54 A has 381
 # of 843 atoms disordered, including three-way.
-echo "── conformers ──"
+stage "conformers"
 ./.build/release/gawp-cli render fixtures/cif/1ejg.cif /tmp/gawp-ci-alt.png \
   "show conformer A as sticks in deep blue" > /tmp/gawp-ci-alt.log 2>&1
 grep -q "637 of 843" /tmp/gawp-ci-alt.log \
@@ -2343,7 +2375,7 @@ grep -q "637 of 843" /tmp/gawp-ci-alt.log \
 # A GLYCOPROTEIN TRIMER. 51 asym chains for three protomers, 927 unobserved
 # residues, and the one structure that needed `colour by chain` to actually
 # produce more than one colour.
-echo "── trimer ──"
+stage "trimer"
 cat > /tmp/gawp-ci-spike.gawp <<'SCRIPT'
 load 6vxx
 hide water
@@ -2358,7 +2390,7 @@ grep -q "36 segments" /tmp/gawp-ci-spike.log \
 # §4 RULE ③ — an explicit, frozen ramp range. This crashed the exporter with a
 # Swift trap until the clamp was applied at both ends, and auto-scaling could
 # never have revealed it.
-echo "── frozen scale ──"
+stage "frozen scale"
 cat > /tmp/gawp-ci-frozen.gawp <<'SCRIPT'
 load 1ubq
 hide water
@@ -2374,13 +2406,13 @@ grep -q "10.0…40.0 \[frozen\]" /tmp/gawp-ci-frozen.log \
 # §4 RULE ② — the legend. Every property-coloured figure this project made
 # before today went out with no scale, which is the PyMOL behaviour the rule
 # names as the thing to fix.
-echo "── legend ──"
+stage "legend"
 grep -q "legend    B-factor" /tmp/gawp-ci-frozen.log \
   || { echo "a property-coloured figure carried no legend"; exit 1; }
 # TASK 4.5 — an omit difference map with automatic signed contours, and the
 # script lines they write. §1 applies to automatic behaviour as much as to
 # anything typed.
-echo "── omit map ──"
+stage "omit map"
 ./.build/release/gawp-cli omit fixtures/cif/1atp.cif /tmp/gawp-ci-omit.png \
   > /tmp/gawp-ci-omit.log 2>&1
 grep -q "+3 sigma in green" /tmp/gawp-ci-omit.log \
@@ -2388,7 +2420,7 @@ grep -q "+3 sigma in green" /tmp/gawp-ci-omit.log \
 # TASK 4.11 — a measurement in a script must actually measure, and its
 # criteria must land in the frozen record. 'four hydrogen bonds' means nothing
 # without the cut-offs that produced it.
-echo "── measure ──"
+stage "measure"
 cat > /tmp/gawp-ci-meas.gawp <<'SCRIPT'
 load 1atp
 hide water
@@ -2418,7 +2450,7 @@ grep -q "1 frozen binding(s) after execution" /tmp/gawp-ci-meas.log \
 # TASK 4.4 — the detector was tested from Phase 4's start and every test built
 # an MTZFile by hand. Nothing could read one, so the check that makes the
 # wrong-column class of error impossible could not be pointed at a file.
-echo "── mtz ──"
+stage "mtz"
 ./.build/release/gawp-cli mtz fixtures/maps/synthetic.mtz \
   > /tmp/gawp-ci-mtz.log 2>&1 || { echo "MTZ read failed"; exit 1; }
 grep -q "FWT/PHWT" /tmp/gawp-ci-mtz.log \
@@ -2427,7 +2459,7 @@ grep -q "DELFWT/PHDELWT" /tmp/gawp-ci-mtz.log \
   || { echo "the difference map columns were not kept distinct"; exit 1; }
 grep -q "transform" /tmp/gawp-ci-mtz.log \
   || { echo "reflections were never transformed"; exit 1; }
-echo "── honesty ──"
+stage "honesty"
 cat > /tmp/gawp-ci-hon.gawp <<'SCRIPT'
 load 1ejg
 show the protein as spheres
@@ -2446,7 +2478,7 @@ grep -q "alternate conformations → hatched" /tmp/gawp-ci-hon.log \
 # colour', so a figure must show B-factor AND honesty at once.
 grep -q "legend    B-factor" /tmp/gawp-ci-hon.log \
   || { echo "the colour channel stopped carrying its property"; exit 1; }
-echo "── annotate ──"
+stage "annotate"
 cat > /tmp/gawp-ci-anno.gawp <<'SCRIPT'
 load 1atp
 hide water
@@ -2464,7 +2496,7 @@ grep -q "ATP355/E" /tmp/gawp-ci-anno.log \
   || { echo "regeneration failed"; exit 1; }
 grep -q "annotate the ligand as the nucleotide pocket" /tmp/gawp-ci-anno2.log \
   || { echo "the assertion did not survive the figure round trip"; exit 1; }
-echo "── vector ──"
+stage "vector"
 cat > /tmp/gawp-ci-vec.gawp <<'SCRIPT'
 load 1ubq
 hide water
@@ -2540,7 +2572,7 @@ PYEOF
 # TASK 4.2 — a SURFACE as vector geometry. The mesh was built on the export
 # path already and the triangles were thrown away after upload, so a vector
 # figure of a surface fell back to raster.
-echo "── surface vector ──"
+stage "surface vector"
 cat > /tmp/gawp-ci-surf.gawp <<'SCRIPT'
 load 1crn
 hide water
@@ -2575,7 +2607,7 @@ grep -q "entirely vector" /tmp/gawp-ci-surf.log \
 #
 # GAWP_CREDENTIALS_ONLY pins the search to one path, so these checks do not
 # change meaning the day the real credentials exist on this machine.
-echo "── credentials ──"
+stage "credentials"
 cred_dir=$(mktemp -d /tmp/gawp-cred.XXXXXX)
 # BOTH, because a second `trap ... EXIT` REPLACES the first: setting this one
 # for $cred_dir alone would silently stop the lock being released, and the
@@ -2611,7 +2643,7 @@ grep -q "NO CREDENTIALS USED, NOTHING SENT" "$cred_dir/ok.log" || {
   echo "cred      the dry run did not announce itself as a dry run" >&2; exit 1; }
 echo "credentials 3 refusals, each with a reason, and a complete set gets through"
 
-echo "── surface colour ──"
+stage "surface colour"
 cat > /tmp/gawp-ci-surfcol.gawp <<'SCRIPT'
 load "fixtures/cif/1hho.cif"
 hide water
@@ -2653,7 +2685,7 @@ oneN=$(sed -n 's/^surface .*triangles, \([0-9]*\) colours.*/\1/p' \
   echo "colour must be one colour."; exit 1; }
 echo "surface   by chain $chainN, by hydrophobicity $hydroN, in pale blue $oneN"
 
-echo "── the egress ledger records what it refused ──"
+stage "the egress ledger records what it refused"
 #
 # **THE PRIVACY POLICY'S CLAIM AN IRB WOULD RELY ON.**
 #
@@ -2708,7 +2740,7 @@ fi
 echo "      append-only across two refusals"
 rm -f "$led"
 
-echo "── fixtures reproduce from their generators ──"
+stage "fixtures reproduce from their generators"
 #
 # **A DERIVED FIXTURE IS ONLY AS GOOD AS THE CLAIM THAT IT IS DERIVED.**
 #
@@ -2795,7 +2827,7 @@ else
   echo "             pip install gemmi --break-system-packages"
 fi
 
-echo "── regenerate ──"
+stage "regenerate"
 cat > /tmp/gawp-ci-prov.gawp <<'SCRIPT'
 load 1ubq
 hide water
@@ -2837,7 +2869,7 @@ PYEOF
 # Both faults are visible and neither is subtle, so both are checked: nothing
 # may touch the border, and the subject must fill enough of the frame that a
 # margin has not quietly crept back.
-echo "── framing ──"
+stage "framing"
 for style in cartoon spheres surface; do
   cat > /tmp/gawp-ci-frame.gawp <<SCRIPT
 load "fixtures/cif/1ubq.cif"
@@ -2913,13 +2945,13 @@ print(f"framing   {style} fills {frac:.0%}, nothing touches the border")
 PYEOF
 done
 
-echo "── sweep ──"
+stage "sweep"
 for f in fixtures/cif/*.cif; do
   ./.build/release/gawp-cli render "$f" /tmp/gawp-ci-sweep.png \
     "show the protein as cartoon in deep blue" > /tmp/gawp-ci-sweep.log 2>&1 \
     || { echo "sweep failed on $f"; exit 1; }
 done
-echo "── density ──"
+stage "density"
 ./.build/release/gawp-cli density fixtures/cif/1ubq.cif /tmp/gawp-ci-map.png \
   --sigma 1.5
 test -s /tmp/gawp-ci-map.png || { echo "no density figure"; exit 1; }
@@ -2954,7 +2986,7 @@ export GAWP_CONSTRAIN_N=200
 # the app through `submit(_:)`, the CLI from inside `executeScript`'s loop --
 # and this fails the build when they disagree about whether a statement was
 # applied, or about how many atoms it touched.
-echo "── parity ──"
+stage "parity"
 # ONE STRUCTURE, THEN TWO. The single-structure script compares every number
 # the report carries; the two-structure ones compare what both binaries agree
 # on by construction -- the atoms in the figure and the ribbon drawn -- for
@@ -2975,7 +3007,7 @@ for corpus in fixtures/scripts/parity*.gawp; do
   ./scripts/parity.sh "$corpus"
 done
 
-echo "── phase 1-3 and phase 4, together ──"
+stage "phase 1-3 and phase 4, together"
 ./scripts/phase123-audit.sh > /tmp/gawp-ci-audit123.log 2>&1 &
 pid123=$!
 ./scripts/phase4-audit.sh > /tmp/gawp-ci-audit.log 2>&1 &
@@ -3063,4 +3095,12 @@ fi
 echo "      cited counts agree: README $rmP4/$rmP13, BUILD $bd, actual $a4/$a123"
 [ "$rc123" -eq 0 ] && [ "$rc4" -eq 0 ] || exit 1
 
-echo "── done  ──"
+stage "done "
+# The previous stage's cost is only written when the next one starts, so a
+# final call is what closes the last of them.
+stage "timings"
+sort -t'|' -k1 -rn "$_stage_file" | head -12 | while IFS='|' read -r secs name; do
+  printf '          %5ss  %s\n' "$secs" "$name"
+done
+awk -F'|' '{s+=$1} END {printf "          %5ds  ALL STAGES\n", s}' "$_stage_file"
+rm -f "$_stage_file"

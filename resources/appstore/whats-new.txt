@@ -1,37 +1,19 @@
-The traced image settles completely still, a continuous colour scale is
-drawn as a scale rather than six nearest matches, and there is a reset link
-for starting fresh.
+Build 66 broke rotation. This fixes it; please replace 66.
 
-The speckling after a rotation stops is gone for good this time. The earlier
-fix showed the refining image fewer times so it stepped down and stopped;
-what remained was that the first of those steps was the frame held during
-the gesture, which is the grainiest picture the renderer makes. The worst
-frame you now see while a trace settles is within three percent of the
-finished picture's own grain, where before it was forty-three percent
-coarser. Convergence takes exactly as long as before.
+Dragging the figure turned the camera correctly but the screen kept the
+picture from before the gesture, so the structure appeared not to rotate at
+all. The cause was 66's own speckling fix: it stops a frame reaching the
+screen when that frame is grainier than the one already there, and a moving
+camera resets the sample accumulator every frame, so every frame of a drag
+arrived with a single sample and was held back.
 
-Colouring by a continuous property — B-factor, occupancy, charge, pLDDT —
-now draws the property's own scale. The palette's last sixty-four slots are
-given to whichever scale the current figure uses, so a B-factor figure that
-had six distinct colours across the whole protein now has fifty-six, and a
-colour that is not on the scale is no longer possible. One ubiquitin surface
-had magenta patches in its low-B core under a key containing no magenta;
-that was the nearest-colour search reaching for a hue the scale does not
-contain.
+The rule now asks whether the screen is showing the view the camera is
+actually on. If it is not, the frame is shown however few samples it has,
+because a rough picture of where you are beats a clean picture of where you
+were. Once the camera stops, the original rule applies unchanged, so the
+speckling fix is intact.
 
-Three figures were disagreeing with their own key, and all three now match.
-RMSF was drawn on the B-factor scale while its key showed a different scale
-in different units. Occupancy carried no key at all. The four AlphaFold
-confidence bands were drawn as the nearest palette colours to AlphaFold's
-while the key showed the real ones — those four colours are meant to be read
-instantly by anyone, so they are now exact.
-
-A reset link sits beside help. It clears the session and returns to the
-opening screen: every panel, every loaded structure, the camera, the chat
-history and the canvas itself.
-
-Clicking an atom in the ligand panel's 2-D drawing now selects that atom in
-the 3-D figure and highlights its interactions. Asking for a single atom
-needed a phrase the language did not have — an atom within a named residue —
-and that now resolves too. The panel also grows to fit its molecule rather
-than being held to one height: a haem drawing is sixty-one percent larger.
+Everything else in 66 is unchanged: the clickable 2-D ligand drawing, the
+panel that grows to fit its molecule, the reset link beside help, and
+colouring by a continuous property drawing that property's own scale
+instead of the six nearest palette colours to it.

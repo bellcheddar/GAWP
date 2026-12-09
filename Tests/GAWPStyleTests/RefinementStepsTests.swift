@@ -97,3 +97,64 @@ struct RefinementStepsTests {
         #expect(!RefinementSteps.shows(from: 40, to: 39))
     }
 }
+
+/// **THE REGRESSION MARC REPORTED AGAINST BUILD 66.**
+///
+/// *"GAWP 66 is a real regression, structure is not rotating at all"*.
+///
+/// A moving camera resets the accumulator every frame, so every frame of a
+/// drag arrives as 0 → 1 samples. The grain floor added for the speckling
+/// refused all of them, and the screen kept the picture from before the
+/// gesture while the camera turned perfectly underneath it.
+///
+/// `shows`'s own docstring had warned about this before the code was
+/// written: *"holding that back to wait for a doubling would leave the old
+/// picture up while the camera has already moved, which is a worse artefact
+/// than the one this fixes."*
+@Suite("a frame of a view the screen is not showing")
+struct ViewChangedShowsTests {
+    @Test("every frame of a drag reaches the screen")
+    func dragFramesShow() {
+        // What a drag actually looks like: reset, one sample, repeat.
+        for _ in 0..<8 {
+            #expect(RefinementSteps.shows(from: 0, to: 1, viewChanged: true),
+                    "a frame of the view the camera is on now was withheld")
+        }
+    }
+
+    @Test("the floor still holds for a settling picture")
+    func settlingIsStillThinned() {
+        // The camera has stopped: the picture on screen IS this view, and a
+        // two-sample mean is grainier than it. That is the speckling fix
+        // and it has to survive.
+        #expect(!RefinementSteps.shows(from: 0, to: 2, viewChanged: false))
+        #expect(!RefinementSteps.shows(from: 2, to: 4, viewChanged: false))
+        #expect(!RefinementSteps.shows(from: 4, to: 8, viewChanged: false))
+        #expect(RefinementSteps.shows(from: 8, to: 16, viewChanged: false),
+                "the first frame worth showing was withheld")
+    }
+
+    @Test("a changed view outranks the floor, at any sample count")
+    func viewChangedBeatsTheFloor() {
+        for (before, after) in [(0, 1), (0, 2), (1, 2), (3, 4), (7, 9)] {
+            #expect(!RefinementSteps.shows(from: before, to: after,
+                                           viewChanged: false), """
+                \(before)→\(after) shows while settling, which is the \
+                speckle Marc reported against 65
+                """)
+            #expect(RefinementSteps.shows(from: before, to: after,
+                                          viewChanged: true), """
+                \(before)→\(after) is withheld while the view has changed, \
+                which is the freeze he reported against 66
+                """)
+        }
+    }
+
+    /// A frame that adds nothing is still not shown, moving or not: there is
+    /// no new picture to put up.
+    @Test("no new samples, no showing, however the camera moved")
+    func nothingNewShowsNothing() {
+        #expect(!RefinementSteps.shows(from: 4, to: 4, viewChanged: true))
+        #expect(!RefinementSteps.shows(from: 9, to: 4, viewChanged: true))
+    }
+}

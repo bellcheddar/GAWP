@@ -20774,3 +20774,74 @@ guards — a skipped test is a test that does not run — so `ci.sh` REFUSES to
 start with `GAWP_FAST` set, by name, and that refusal was run and seen to
 fire rather than assumed. The exact-count check against `RELEASE_REVIEW.md`
 would catch it a second time.
+
+## Build 66 did not rotate, and the docstring said it would
+
+Marc, 2026-12-08: *"GAWP 66 is a real regression, structure is not rotating
+at all"*.
+
+66's speckling fix withholds a frame that is grainier than the one already
+on screen. **A moving camera resets the accumulator every frame**, so every
+frame of a drag arrived as 0 → 1 samples, fell under
+`RefinementSteps.fewestWorthShowing`, and was never presented. The camera
+turned correctly throughout; the screen kept the picture from before the
+gesture.
+
+The warning was written directly above the code that broke it, in the same
+commit: *"holding that back to wait for a doubling would leave the old
+picture up while the camera has already moved, which is a worse artefact
+than the one this fixes."* Then `if after < fewestWorthShowing { return
+false }` was written underneath it.
+
+| frames reaching the screen across 8 drag events, 30 ms apart | |
+|---|---|
+| build 66's rule | **0** |
+| the rule now | **7** |
+
+The sample count cannot answer this alone, because the first STILL frame
+after a stop also arrives as 0 → 1 — and that one is worth withholding,
+because there the old picture is of this view. So the engine remembers the
+camera of the last frame it PRESENTED, and `shows` takes `viewChanged`. A
+settling picture is thinned exactly as before.
+
+### The real failure is that a green gate shipped it
+
+Every drag check compared the state BEFORE a gesture with the state AFTER
+it — 18.0° against 18.0°, the eye moving from one position to another, the
+picture 60 px along after a 60 pt pan. **All of them passed, because all of
+them were correct.** The defect existed only during the gesture.
+
+`--dragtest` even reported *"180 of 180 frames path traced (180 a new
+sample, 0 the held image)"* through the whole regression, because that
+counter counts frames TRACED, not frames put on screen. A counter next to
+the right one.
+
+`FrameCounter.refinementsShown` was the number that could have shown it, and
+the drag test read it at the release and at convergence — never between two
+gesture events. It now drags with 30 ms between events and fails below four
+frames. **Run against 66's behaviour it reported zero**, which is how the
+check is known to work rather than assumed to.
+
+### And the instrumentation segfaulted the gate
+
+Timing the stages meant rewriting every `echo "── name ──"` into a `stage`
+call. The pass rewrote the helper's OWN echo, so `stage` called itself —
+12,150 times in the trace — until bash ran out of stack. The gate died with
+signal 11 after 84 s having written not one line, because its output was
+still in a buffer. A script that edits a file it is part of edits itself.
+
+### The first stage timings, which is what this was for
+
+| stage | s |
+|---|---|
+| test | 630 |
+| phase 1-3 and phase 4, together | 242 |
+| the app's export | 30 |
+| launch | 27 |
+| interaction · 1ubq | 27 |
+| ALL STAGES | **1,281** |
+
+The test stage is still the biggest single cost even after 1,008 s → 293 s
+on `GAWPRenderTests`, because the floor is now `GAWPCorpusTests` at 385 s
+and `GAWPGrammarTests` at 359 s. Those two are where the next of this work
+goes, and `phase 1-3 and phase 4, together` at 242 s is the one after.

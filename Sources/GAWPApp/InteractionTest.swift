@@ -2720,12 +2720,45 @@ extension InteractionTest {
             // had a single reading in it. Forty points turns the figure a
             // little, which is why the reference is re-read at the END of
             // this settle rather than taken from the one before it.
+            // **AND HOW MANY FRAMES REACH THE SCREEN WHILE THE HAND IS
+            // MOVING, which is the check build 66 shipped without.**
+            //
+            // Marc, on 66: *"structure is not rotating at all"*. A moving
+            // camera resets the accumulator every frame, so every frame of
+            // a drag arrived at 0 → 1 samples, fell under the grain floor
+            // added for the speckling, and was never presented. The camera
+            // turned perfectly and the screen kept the picture from before
+            // the gesture.
+            //
+            // Every drag check here compared the state BEFORE a gesture
+            // with the state AFTER it — the camera, the eye, the degrees
+            // turned — and all of them passed, because all of them were
+            // right. The defect lived entirely inside the gesture.
+            //
+            // The events are spaced now, because eight posted back to back
+            // need not give the app a single frame in between, and a count
+            // of zero would then mean nothing at all.
+            let shownBeforeDrag = FrameCounter.shared.refinementsShown
             post(.leftMouseDown, at)
             for step in 1...8 {
                 post(.leftMouseDragged,
                      CGPoint(x: at.x + Double(step) * 5, y: at.y))
+                await settle(0.03)
             }
+            let drawnWhileMoving =
+                FrameCounter.shared.refinementsShown - shownBeforeDrag
             post(.leftMouseUp, CGPoint(x: at.x + 40, y: at.y))
+            print("drag      \(drawnWhileMoving) frame(s) put on screen "
+                  + "across 8 drag events, 30 ms apart")
+            if drawnWhileMoving < 4 {
+                print("FAIL drag — the figure did not redraw while the hand "
+                      + "moved: \(drawnWhileMoving) frame(s) reached the "
+                      + "screen across 8 drag events. The camera turns and "
+                      + "the screen keeps the picture from before the "
+                      + "gesture, which is Marc's \"not rotating at all\" "
+                      + "on build 66.")
+                exit(1)
+            }
             // **WAIT FOR THE RESET BEFORE SAMPLING.** Without this the
             // first pass read the OLD count — still 262, already past
             // convergence — and broke out of the loop on the spot, so the
