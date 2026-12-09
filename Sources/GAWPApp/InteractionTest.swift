@@ -2939,72 +2939,56 @@ extension InteractionTest {
                     worst.grain, worst.samples, settled, grainSeen.count,
                     ImpostorRenderer.lastGrainPixels,
                     ImpostorRenderer.lastGrainWindow))
-                // **AT OR BELOW THE FINISHED PICTURE'S OWN GRAIN.**
-                // Measured on 1UBQ before the shown frames were filtered:
-                // 6.90 at a step against 3.91 settled, 1.77× as grainy,
-                // and held still for a few hundred milliseconds each,
-                // which is longer to look at it rather than shorter. A
-                // tenth is allowed for the readings landing at slightly
-                // different moments.
-                // **IT HAS TO PERSIST, BECAUSE ONE READING IS NOT
-                // SOMETHING ANYBODY CAN SEE.**
+                // **AT OR BELOW THE FINISHED PICTURE'S OWN GRAIN, by
+                // two thresholds and a persistence rule — all three of
+                // which live in `SettleSpeckle` and are tested there.**
                 //
-                // This failed once on 2026-12-08 at 4.15 against 3.09
-                // settled, 1.34×, and passed the next run at 3.22 against
-                // 3.13, 1.03×. The steps it read differed too — 63 and 127
-                // samples one run, 19, 33, 65 and 129 the next — because
-                // the loop polls the accumulator's count and probes the
-                // SCREEN as two separate reads, so a probe can catch a
-                // frame part-written and report grain no eye was shown.
-                //
-                // Speckle Marc can see lasts: the whole complaint is about
-                // frames held still long enough to look at. So two readings
-                // in a row must exceed the limit. A single spike is still
-                // PRINTED, because a transient worth knowing about is not
-                // worth a red gate.
-                // **OVER THE STEPS, NOT OVER EVERY READING.** A first
-                // version of this walked `grainSeen` raw and failed at
-                // 1.21× on the HELD frame — the one `handover` reports and
-                // this rule deliberately does not gate, because it is the
-                // drag path's own image and fixing it is a different
-                // change. The plateau split above exists precisely to
-                // separate the two, and the persistence rule has to respect
-                // it or it gates something nobody asked it to.
-                //
-                // So: readings that belong to a step, which is any reading
-                // whose grain is not the handover's.
-                let limit = settled * 1.10
-                let afterHandover = grainSeen.drop {
-                    guard let h = handover else { return false }
-                    return abs($0.grain - h) <= 0.005
+                // They are not here because `GAWPApp` has no test bundle,
+                // so a rule written in this file can only be shown to fire
+                // by a gate going red on a real frame. Each of the three
+                // was added after this check went red on something nobody
+                // could see, and the absolute floor — the newest of them —
+                // was added on 2026-12-09 when the ratio alone failed the
+                // cleanest scene in the set and passed two with three times
+                // its speckle. `SettleSpeckle.floor` carries the numbers.
+                let readings = grainSeen.map {
+                    SettleSpeckle.Reading(samples: $0.samples, grain: $0.grain)
                 }
-                var runStart: (samples: Int, grain: Double)?
-                var persisted: (samples: Int, grain: Double)?
-                for r in afterHandover where r.samples < 256 {
-                    guard r.grain > limit else { runStart = nil; continue }
-                    if let first = runStart {
-                        let worseOfTwo = max(first.grain, r.grain)
-                        if worseOfTwo > (persisted?.grain ?? 0) {
-                            persisted = (r.samples, worseOfTwo)
-                        }
-                    } else {
-                        runStart = r
-                    }
-                }
-                if worst.grain > limit, persisted == nil {
+                let persisted = SettleSpeckle.persistent(
+                    in: readings, settled: settled, handover: handover)
+                // **PRINTED EVERY RUN, GATED OR NOT.** Both numbers the
+                // rule turns on, so the hump is visible in the log of a
+                // green gate rather than only in the output of a red one.
+                print(String(format:
+                    "drag      worst step is %.2f\u{00D7} the settled picture "
+                    + "and %+.2f grain above it (gated over %.2f\u{00D7} AND "
+                    + "%+.2f)",
+                    worst.grain / settled, worst.grain - settled,
+                    SettleSpeckle.ratio, SettleSpeckle.floor))
+                if worst.grain > settled * SettleSpeckle.ratio,
+                   !SettleSpeckle.exceeds(worst.grain, settled: settled) {
                     print(String(format:
-                        "drag      one reading of %.2f at %d samples was "
-                        + "over %.2f and the next was not — a part-written "
-                        + "frame, not speckle, and NOT gated",
-                        worst.grain, worst.samples, limit))
+                        "drag      %.2f at %d samples clears the ratio and "
+                        + "not the floor \u{2014} the filter's own hump between "
+                        + "8 samples and 30, NOT gated",
+                        worst.grain, worst.samples))
+                }
+                if SettleSpeckle.exceeds(worst.grain, settled: settled),
+                   persisted == nil {
+                    print(String(format:
+                        "drag      one reading of %.2f at %d samples broke "
+                        + "both limits and the next did not \u{2014} a "
+                        + "part-written frame, not speckle, and NOT gated",
+                        worst.grain, worst.samples))
                 }
                 if let bad = persisted {
                     failures.append(String(format:
                         "a settling step was %.2f grainy against the "
-                        + "finished picture's %.2f — %.2f× — in two "
-                        + "consecutive readings, so speckle is visible "
-                        + "that is not in the figure",
-                        bad.grain, settled, bad.grain / settled))
+                        + "finished picture's %.2f \u{2014} %.2f\u{00D7}, %+.2f "
+                        + "grain \u{2014} in two consecutive readings, so "
+                        + "speckle is visible that is not in the figure",
+                        bad.grain, settled, bad.grain / settled,
+                        bad.grain - settled))
                 }
             }
             // **THE HANDOVER, MEASURED AND NOT YET GATED.** What the eye

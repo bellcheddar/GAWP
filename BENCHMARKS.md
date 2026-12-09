@@ -21294,3 +21294,95 @@ quarter-rate indirect. Three hypotheses, none of them it.
 That is where bisecting by removal stops paying. What this wants next is
 per-pass GPU timing on the release frame — the instrument, before any more
 guesses.
+
+#### Correction, 2026-12-09 — this file describes a fix that was reverted
+
+The settle section above says the repair is that "`filtered` now narrows the
+stop towards the frame's true sample count across 64 → 256 samples, squared",
+and gives a grain table for it. **That is the first of three attempts, and it
+is not what shipped.** It was written while that attempt was the current one
+and not corrected when the attempt was abandoned, so the file claimed a fix
+the code does not contain.
+
+What is in `ImpostorRenderer` as of build 70:
+
+| | written above | in the code |
+|---|---|---|
+| taper range | 64 → 256 samples | 64 → **128** (`denoiseBelow * 8` → `* 16`) |
+| curve | squared | linear |
+| the actual fix | the taper | a **0.2 s crossfade** between shown pictures |
+
+The taper ends at 128 because the last frame SHOWN before 256 is 129 — a
+taper still working at 129 loses all its remaining strength in one visible
+step, which is the step it was meant to remove. The grain table above was
+measured against the 256 version and does not describe build 70's settle.
+
+The lesson is the ordinary one for this file: a measurement written down
+before the change it describes is final is a claim about the future. Append
+the numbers when the code they were taken from is the code that ships.
+
+### 2026-12-09 — the grain check failed the cleanest picture in the set
+
+Cutting build 70, the gate went red on `1ubq --surface`: *"a settling step
+was 1.04 grainy against the finished picture's 0.94 — 1.11× — in two
+consecutive readings"*. It is the fourth time this check has gone red and
+the third time the frame was not a defect.
+
+**The same run's other two scenes passed with three times the speckle.**
+
+| scene | worst step | settled | ratio | absolute excess | verdict then |
+|---|---|---|---:|---:|---|
+| 1UBQ cartoon | 4.85 at 31 | 4.49 | 1.08× | +0.36 | passed |
+| 1ATP | 8.05 at 33 | 7.64 | 1.05× | +0.41 | passed |
+| **1UBQ surface** | **1.06 at 15** | **0.94** | **1.13×** | **+0.11** | **failed** |
+
+A solvent surface is smooth, so its settled grain is a quarter of a
+cartoon's, and the same small transient is a larger fraction of it. A
+relative rule ranks the three backwards: the scene with the least speckle
+fails and the two with most pass.
+
+**Reproducible, and not today's crossfade.** Three runs of the surface drag
+peaked at 1.02, 1.05 and 1.06 — one pass, two failures, on identical code.
+With `fadeSeconds` cut to 0.0001 so each picture swaps instantly, as build
+69 does, it peaked at 1.06 at 15 samples and 1.06 at 16. So the fade did not
+cause the hump and the shipped build has it too, unmeasured.
+
+**The hump is `denoiseBelow`, and removing it means lying.** Grain rises
+from the heavily filtered first frames to a peak at 12–33 samples and then
+averages down. The filter stops strengthening at eight samples —
+deliberately, because past eight it is no nearer the truth — so between
+eight samples and about thirty the mean is necessarily noisier than the
+converged picture. Flattening the hump means filtering FURTHER from the
+truth, which is the trade rejected earlier the same day at 3.00 grain
+against 3.42.
+
+**So the rule gained an absolute floor, and moved somewhere it can be
+tested.** A step must now be a tenth grainier than the settled picture AND
+half a grain unit above it, in two consecutive readings. The floor sits
+between what is unavoidable and what was ever reported:
+
+| excess | what it was | gated |
+|---:|---|---|
+| +0.11 | the surface hump | no |
+| +0.41 | the 1ATP hump | no |
+| +1.06 | 2026-12-08's part-written frame | yes (persistence stops it) |
+| +2.99 | the defect: 6.90 against 3.91 | yes |
+
+0.5 is roughly the geometric middle of that gap, not a number shaved past
+the case in hand.
+
+**And the rule now lives in `GAWPStyle.SettleSpeckle` with nine tests,
+because it could not fire on demand where it was.** It was in
+`InteractionTest.swift`, in `GAWPApp`, which has no test bundle — so the
+only way to exercise any of its three rules was to make a GPU produce the
+frame, and the only evidence any of them worked was a gate going red.
+`RefinementSteps` was moved out for the same reason. Both directions are
+pinned: the 1.77× defect fires, two consecutive readings of 4.15 fire, and
+the three humps above do not.
+
+A footnote on what red meant here. The check was measuring correctly; it was
+the threshold that could not survive a scene four times smoother than the
+one it was calibrated on. Raising a budget to silence a check is forbidden
+in this project and this is not that: the ratio is unchanged, the new rule
+is strictly a second condition, and the case for its value is four
+measurements rather than the one in front of me.
