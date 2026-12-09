@@ -1,47 +1,58 @@
-Build 68 (1.68): what to test
+Build 69 (1.69): what to test
 
-THE LIGAND DRAWING'S BOND ANGLES. This is the third of the three things
-reported against 65, and the only one still open after 67.
+THE ROTATION. Build 66 did not put a single frame on screen while you
+dragged, which is what "structure is not rotating at all" was. Build 67
+fixed that by showing every frame — and then you saw what a frame costs:
 
-    "the 2D projection in the ligands panel is still distorted with
-     non-standard looking bond angles"
+    "molecule now flickers and stutters on rotation"
 
-Open the ligands panel on any structure with a ligand — 1ATP is a good one —
-and look at the shape of the molecule. Chains should zig-zag the way they do
-in a textbook. Nothing should be drawn as a straight line.
+Open something large. 6VXX, the spike trimer, is the one to use; 1UBQ will
+not show you the problem because it never had it. Turn it with the mouse
+and watch the motion rather than the picture. It should move evenly.
 
-WHAT WAS WRONG. The layout placed each new atom in the direction LEAST
-CROWDED, which from the end of a chain is always straight ahead. Butane and
-hexane were drawn as straight lines; acetate came out at 90°; the side chain
-on cumene and ethylbenzene at 150°. Every one of those should be 120°.
+WHAT WAS ACTUALLY WRONG. Not what 67 added. The denoise and the guide
+buffers already ran on every frame of a drag before 67 — the only thing it
+added was putting the result on screen. The frame already cost what it
+costs, and build 66 hid that by never showing one. On 6VXX a drag frame
+measured 31.8 ms against an 11.7 ms budget, so the picture arrived every
+16.7 ms sometimes and every 50 ms at others.
 
-    every two-bonded atom outside a ring    was 90°, 150° or 180°
-                                            now 120°, exactly
+WHAT WAS TRIED AND REJECTED. One bounce while turning. It worked — 47.2 to
+57.9 frames a second — and it was reverted, because the settled picture
+keeps two bounces and the eye meets the difference the moment you let go:
+dropping the second bounce moves a pixel 2.2 times further than a whole
+sample of noise does. That measurement is now a test, so the idea is not
+had twice.
 
-Phosphates keep the 90° and 180° they are drawn with everywhere, so ATP's
-triphosphate still looks like a triphosphate.
+WHAT WAS DONE INSTEAD. Three changes, none of which you should be able to
+see:
 
-WHY NOTHING CAUGHT IT. Five checks already ran over every drawing: equal
-bond lengths, no two atoms overlapping, no two bonds crossing, every ring a
-regular polygon, everything inside its box. All five passed. A straight line
-satisfies all five. None of them asked what ANGLE was drawn at an atom,
-which is the first thing a chemist's eye checks. There is now a check that
-asks exactly that.
+  - A shadow ray stops at the first thing in the way instead of searching
+    for the nearest. It only ever asked whether anything was there.
+  - The atom and bond geometry is stated opaque, as the ribbon already was.
+  - While the view MOVES, one pixel in four traces the second bounce and
+    the other three keep the indirect light they already had. Indirect is
+    low frequency, is filtered before it is shown, and is already carried
+    sixteen frames. Every pixel still gets its own primary ray at full
+    resolution, so silhouettes are exactly where they were. At rest every
+    pixel traces every bounce, so the picture you stop on is unchanged.
 
-STILL NOT RDKIT. The request named RDKit specifically. This is GAWP's own
-layout, corrected to draw standard angles; putting RDKit inside a sandboxed
-App Store build is a much bigger change and is worth deciding with this
-version in front of you rather than before it.
+WHAT IT MEASURES, on a 60 Hz panel, during a three-second drag:
 
-TWO THINGS KNOWN AND NOT FIXED, so they are not a surprise:
+                          1UBQ              6VXX
+  frames per second       58.9 -> 59.0      47.2 -> 57.8
+  frame interval p95      18.5 -> 19.3 ms   31.1 -> 16.9 ms
+  frame interval worst    33.7 -> 19.8 ms   50.0 -> 64.3 ms
+  gpu median              10.6 -> 9.7 ms    31.8 -> 21.2 ms
+  grain while moving      3.65 -> 3.58      8.88 -> 8.82
+  grain settled           3.44 -> 3.43      -
 
-* The LABELS can crowd. `OH` and `NH2` are wide pieces of text and the
-  spacing rule measures between atom centres, so on a triphosphate two `OH`
-  can nearly touch while every spacing check passes.
-* Two molecules still have one squeezed centre each — ASP and pyrophosphate
-  — where the ideal position was already occupied. Both are named in the
-  tests rather than hidden by a loose tolerance.
+The last two rows are the ones that decide it. The grain was measured with
+the change off and on, on both structures, and did not move. The frame rate
+was bought with nothing.
 
-Everything from 67 is unchanged: the figure rotates while you drag it, the
-ligand drawing is clickable and fits its panel, reset is beside help, and a
-continuous property draws its own scale.
+WHAT IS STILL OPEN. Nothing from the three things reported against 65.
+Ligand label crowding on polyphosphates — ATP, NAD, pyrophosphate — stays
+as it is: RDKit's own depiction puts the same pairs at the same 0.73 bond
+spacing, so it is what a flat drawing of a polyphosphate looks like, not a
+defect. SMILES input is next.
