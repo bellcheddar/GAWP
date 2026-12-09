@@ -32,10 +32,10 @@ struct StructuralNounTests {
         let crambin = try cif("1crn.cif")
         let bridges = try select("select the disulfides", crambin)
         #expect(bridges.count == 36,
-                "\\(bridges.count) atoms, expected 36: 6 cysteines in 3 bridges")
+                "\(bridges.count) atoms, expected 36: 6 cysteines in 3 bridges")
         for a in bridges.atomIndices {
             #expect(crambin.residue(ofAtom: a).compID == "CYS",
-                    "a \\(crambin.residue(ofAtom: a).compID) came back as part of a disulphide")
+                    "a \(crambin.residue(ofAtom: a).compID) came back as part of a disulphide")
         }
         // **UBIQUITIN HAS NO CYSTEINE AT ALL**, so the honest answer is
         // nothing — and since this session, a selection of nothing reports
@@ -55,7 +55,7 @@ struct StructuralNounTests {
         let spike = try cif("6vxx.cif")
         let bridged = try select("select the disulfides", spike)
         #expect(bridged.count == 432,
-                "\\(bridged.count) atoms, expected 432: 72 bridged cysteines at 6 atoms each")
+                "\(bridged.count) atoms, expected 432: 72 bridged cysteines at 6 atoms each")
         // Three cysteines are free, and must NOT come back.
         let allCys = try select("select all cysteines", spike)
         #expect(allCys.count > bridged.count,
@@ -80,7 +80,7 @@ struct StructuralNounTests {
             spike.residue(ofAtom: $0).chainIndex
         })
         #expect(chains.count == 3,
-                "the spike is a trimer and \\(chains.count) chain(s) reported an N terminus")
+                "the spike is a trimer and \(chains.count) chain(s) reported an N terminus")
     }
 
     /// `coordinating the metal` is `within 2.8 Å of` it — CheckMyMetal's and
@@ -113,7 +113,7 @@ struct StructuralNounTests {
                      "select residues within 5 Å of the metal",
                      "select residues within 5 Å of the heteroatoms"] {
             #expect(try select(line, kinase).count > 0,
-                    "`\\(line)` selected nothing")
+                    "`\(line)` selected nothing")
         }
     }
 }

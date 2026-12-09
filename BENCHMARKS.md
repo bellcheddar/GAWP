@@ -21011,3 +21011,82 @@ What is left is the GPU work itself: three suites, 183 s, 161 s and 130 s,
 that trace frames to measure reuse, flicker and grain. They are the tests
 that hold Marc's speckling complaint in place. Their resolution and frame
 counts are not being cut to make the gate look faster.
+
+## Butane was a straight line, and five tests agreed it was fine
+
+Marc, of build 66: *"the 2D projection in the ligands panel is still
+distorted with non-standard looking bond angles"*. The decision wizard asked
+him where the geometry should come from. **That was the wrong question, and
+asking it cost a day.** The CCD supplies ideal *3-D* coordinates, and a 3-D
+projection is what produces distorted angles, so no download fixes this; and
+option three, "compute the layout in Swift, 2–4 days", described work that
+was already built and shipping.
+
+`LigandDepiction.freeDirection` chose the direction **least crowded** — the
+candidate furthest from every atom already placed. From the end of a chain
+that is always straight ahead. Measured over the committed components:
+
+| drawn | chemistry |
+|---|---|
+| `BUT`, `HEX`, `DEE`, `DME`, `ETL` at **180°** | 120° zig-zag |
+| `AAC`, `AAM`, `ACT` at **90°** | 120° |
+| `BZA`, `CUM`, `EBZ` at **150°** | 120° |
+
+Its own comment said the 30° grid "contains the 120° a chain wants". It did
+contain it. Nothing ever scored it.
+
+**Five tests passed on every one of those drawings**: equal bond lengths, no
+two atoms overlapping, no two bonds crossing, every ring a regular polygon,
+everything inside the unit square. **A straight-line alkane satisfies all
+five.** Nothing asked what angle was drawn at an atom, which is the first
+thing a chemist's eye checks.
+
+Now scored by angle first, with crowding only breaking ties:
+
+| | before | after |
+|---|---|---|
+| every two-bonded atom outside a ring | 90°, 150° or 180° | **120°, exactly** |
+| four-bonded (phosphates) | mixed | 90/90/180, the drawn convention |
+| degree-3 centres | 60–180° | 120° everywhere but ASP |
+
+### Three things this got wrong on the way
+
+**An ideal angle was allowed to win over an overlap.** Scoring clearance as
+a linear bonus worth 10° a bond let ASP draw two oxygens 6e-16 bonds apart —
+and the relaxation can never recover from that, because its push needs a
+direction and two coincident atoms have none. Overlap is disqualifying now.
+
+**An angular spring in `relax` fixed ASP and broke ATP.** ASP's crushed
+centre went 60–180° → 113–133°; ATP's two-bonded atoms went from 120°
+exactly to 101–160°, with **42°** at the phosphates. A global force that
+trades a common ligand for a rare one is the wrong shape of fix. Reverted,
+with the numbers beside the code.
+
+**A test named its examples and the examples moved.** `DepictionFitTests`
+asserted ATP and 1N1 gain nothing from fitting, true only because straight
+chains made them wide; zig-zags make them nearer square and they now gain
+1.53× and 1.89×. It failed for the one reason a test should never fail — the
+code got better. It picks its wide and square examples by measured aspect
+now, and fails if either group is empty.
+
+### And its failure messages could not have told me any of that
+
+`DepictionFitTests` printed `\(code) is wider than the card` — the literal
+source. The file held `\\(code)`, a double-escaped interpolation, so Swift
+emitted it as text. Six of them, in the diagnostics of the only test that
+failed.
+
+A sweep found 17 across seven files. **Twelve are deliberate** — they search
+the app's SOURCE for a literal `\(…)`, and "fixing" them would have broken
+twelve real assertions. Five were genuine, all in `StructuralNounTests`.
+The count that mattered was 5, not 17, and only reading each one gave it.
+
+### What looking at it found that no test did
+
+A screenshot of the ligand panel with 1ATP: the chemistry is right — fused
+purine, correct ribose pentagon, a 120° zig-zag through CH₂–O–P, phosphates
+on the compass. **The LABELS crowd.** `OH` and `NH2` are wide pieces of
+text and `minimumSeparation` is a distance between POINTS, so the two `OH`
+of the terminal phosphate nearly touch while satisfying every spacing rule
+in the suite. Not fixed; recorded. The separation a drawing needs is the one
+its labels take up, not the one its atoms do.

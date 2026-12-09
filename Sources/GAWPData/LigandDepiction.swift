@@ -765,22 +765,88 @@ public enum LigandDepiction {
         }
     }
 
-    /// A point one bond from `from`, in the direction least crowded.
+    /// **THE ANGLE AT THE ATOM DECIDES, AND CROWDING ONLY BREAKS TIES.**
+    ///
+    /// Marc, of build 66: *"the 2D projection in the ligands panel is still
+    /// distorted with non-standard looking bond angles"*. This function was
+    /// the distortion. It chose the direction LEAST CROWDED — the candidate
+    /// furthest from every atom already placed — and from the end of a chain
+    /// that is always **straight ahead**. Measured over the committed
+    /// components:
+    ///
+    /// | drawn | chemistry |
+    /// |---|---|
+    /// | `BUT`, `HEX`, `DEE`, `DME`, `ETL` at **180°** | a 120° zig-zag |
+    /// | `AAC`, `AAM`, `ACT` at **90°** | 120° |
+    /// | `BZA`, `CUM`, `EBZ` at **150°** | 120° |
+    ///
+    /// Butane drawn as a straight line is the whole complaint, and the old
+    /// comment here said the 30° grid "contains the 120° a chain wants" —
+    /// it did contain it, and nothing ever scored it, which is a guard that
+    /// could not fire.
+    ///
+    /// Every test this had passed asked about bond LENGTHS, ring regularity,
+    /// crossings and overlaps. A straight-line alkane satisfies all four.
+    /// `ChainAngleTests` asks the question none of them asked.
+    ///
+    /// The target is 120°, the sp²/sp³ angle a chemist draws, except at an
+    /// atom carrying four heavy neighbours, where 2-D leaves no room for it
+    /// and the convention is 90°.
     static func freeDirection(from: SIMD2<Double>, around atom: Int,
                               neighbours: [Int: [Int]],
                               points: [Int: SIMD2<Double>]) -> SIMD2<Double> {
+        // The neighbours of `atom` that are already drawn: the bonds whose
+        // angle to the new one is what the eye reads.
+        let fixed = neighbours[atom, default: []].sorted()
+            .compactMap { points[$0] }
+            .map { $0 - from }
+            .filter { simd_length($0) > 1e-9 }
+        let target: Double =
+            neighbours[atom, default: []].count >= 4 ? 90 : 120
+
         var best = from + SIMD2(1, 0)
         var bestScore = -Double.infinity
-        // Twelve directions: a 30° grid, which contains the 120° a chain
-        // wants and the 60° a ring substituent wants.
+        // Twelve directions: a 30° grid, which contains 120° exactly.
         for k in 0..<12 {
             let a = Double(k) * .pi / 6
-            let candidate = from + SIMD2(cos(a), sin(a))
-            var score = Double.infinity
+            let direction = SIMD2(cos(a), sin(a))
+            let candidate = from + direction
+
+            // **HOW FAR THIS DIRECTION IS FROM THE ANGLE CHEMISTRY WANTS.**
+            var angleCost = 0.0
+            for f in fixed {
+                let unit = simd_normalize(f)
+                let cosine = max(-1, min(1, simd_dot(unit, direction)))
+                let deg = acos(cosine) * 180 / .pi
+                angleCost += abs(deg - target)
+            }
+
+            // Crowding, as before, but now only to choose between the two
+            // directions that both make the right angle — which is what
+            // turns a chain into a zig-zag instead of a spiral.
+            var clearance = Double.infinity
             // Sorted, not `points.values`: see `place`.
             for key in points.keys.sorted() {
-                score = min(score, simd_length(points[key]! - candidate))
+                clearance = min(clearance,
+                                simd_length(points[key]! - candidate))
             }
+            if clearance == .infinity { clearance = 0 }
+
+            // **AN OVERLAP IS DISQUALIFYING, NOT MERELY UNATTRACTIVE.**
+            //
+            // The first version of this scored clearance as a linear bonus
+            // worth 10° a bond, which let an angularly perfect direction
+            // win while putting an atom ON another: ASP drew O2 and O11
+            // 6e-16 bonds apart. The relaxation cannot recover from that —
+            // its push needs a direction, and two coincident atoms have
+            // none, so `guard r > 1e-6` skips them forever.
+            //
+            // So anything inside the relaxation's own floor is penalised
+            // far beyond what any angle can be worth, and clearance past
+            // the floor is only a tie-break.
+            let shortfall = max(0, minimumSeparation - clearance)
+            let score = -angleCost - shortfall * 1_000
+                + min(clearance, 2.0) * 2
             if score > bestScore { bestScore = score; best = candidate }
         }
         return best
@@ -817,6 +883,31 @@ public enum LigandDepiction {
                         simd_normalize(d) * (r - 1) * 0.35
                 }
             }
+            // **AN ANGULAR SPRING WAS TRIED HERE AND MADE IT WORSE.**
+            //
+            // Placement alone cannot always reach 120°: `freeDirection`
+            // chooses from a 30° grid and must refuse a direction that
+            // would land an atom on another, so where the ideal seat is
+            // taken it settles, and ASP keeps one degree-3 atom at 60° and
+            // 180°. The obvious cure is a tangential force per bond pair
+            // pulling each angle towards 120° (90° at four bonds).
+            //
+            // Measured, 2026-12-09:
+            //
+            // | | before | with the spring |
+            // |---|---|---|
+            // | ASP degree 3 | 60–180° | 113–133° |
+            // | ATP degree 2 | **120° exactly** | 101–160° |
+            // | ATP degree 4 | 90/90/180 | **42°** at worst |
+            //
+            // One uncommon molecule gained and ATP — a ligand in a great
+            // many structures — lost the exact angles the placement fix had
+            // just won, with a 42° centre at the phosphates. A global force
+            // that trades the common case for the rare one is the wrong
+            // shape of fix, so it is not here. ASP's crowded centre is
+            // recorded in `ChainAngleTests` as the one place the layout
+            // settles, rather than hidden by a tolerance wide enough to
+            // cover it.
             for atom in force.keys.sorted() where !pinned.contains(atom) {
                 points[atom, default: .zero] += force[atom]!
             }
