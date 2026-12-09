@@ -202,6 +202,41 @@ public enum LigandDepiction {
     /// the relaxation pushes them apart; a drawing with two atoms on top of
     /// each other is unreadable whatever else is right about it.
     public static let minimumSeparation = 0.72
+
+    /// **AND WHY IT IS NOT WIDER FOR A LABELLED ATOM, which was tried
+    /// twice.**
+    ///
+    /// This is a distance between POINTS, and a label is not a point:
+    /// `OH` and `NH2` are drawn at a fixed caption size while the molecule
+    /// scales to fit its card, so at the panel size a label is about two
+    /// thirds of a bond wide. A screenshot of 1ATP shows two of them
+    /// nearly touching. Measured over every committed component, the
+    /// closest labelled pair is ATP's `O` and `OH` at **0.73 bonds** —
+    /// this floor exactly — while every other component stands at 1.00 or
+    /// more.
+    ///
+    /// So 1.00 is the obvious figure, and it costs more than it buys
+    /// wherever it is applied:
+    ///
+    /// | where | labels | ATP's phosphates |
+    /// |---|---|---|
+    /// | now | 0.73 bonds, touching | **90/90/180**, as drawn everywhere |
+    /// | widened in `relax` | 1.00 | 171°, 83°, 99°, and a chain at 134° |
+    /// | enforced in `freeDirection` | 1.00 | 60°, 120°, 150° |
+    ///
+    /// The relaxation moves atoms continuously, so it pays for spacing in
+    /// angle. Placement only chooses among twelve fixed directions, so the
+    /// angles stay ON the 30° grid — but off the compass, and a phosphate
+    /// with 60° between two oxygens reads worse than one whose labels are
+    /// close.
+    ///
+    /// **Both of those are the same trade, and that is the finding.** Each
+    /// remaining defect in this layout can now only be bought with
+    /// another, which is what a greedy placement plus a spring relaxation
+    /// runs out at. Fixing crowding AND angle together needs them
+    /// optimised together — which is what a purpose-built depiction
+    /// library does, and is the strongest argument yet for Marc's original
+    /// request to use one.
     /// Passes of relaxation. Enough to open up a fused system without
     /// turning the rings into eggs.
     public static let relaxationPasses = 220

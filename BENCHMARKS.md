@@ -21090,3 +21090,36 @@ text and `minimumSeparation` is a distance between POINTS, so the two `OH`
 of the terminal phosphate nearly touch while satisfying every spacing rule
 in the suite. Not fixed; recorded. The separation a drawing needs is the one
 its labels take up, not the one its atoms do.
+
+## Every remaining depiction defect costs another one
+
+The label crowding found by looking at 1ATP was measured and attacked twice.
+Across every committed component the closest labelled pair is ATP's `O` and
+`OH` at **0.73 bonds**, which is `minimumSeparation` exactly; every other
+component already stands at 1.00 or more, so 1.00 is the figure the drawings
+chose rather than one picked by eye.
+
+| where 1.00 was applied | labels | ATP's phosphates |
+|---|---|---|
+| nowhere (shipping) | 0.73 bonds, touching | **90/90/180** |
+| widened in `relax` | 1.00 | 171°, 83°, 99°, a chain at 134° |
+| enforced in `freeDirection` | 1.00 | 60°, 120°, 150° |
+
+The relaxation moves atoms continuously, so it pays for spacing in angle.
+Placement chooses among twelve fixed directions, so its angles stay on the
+30° grid — but off the compass, and a phosphate with 60° between two oxygens
+reads worse than one whose labels sit close. Neither is worth taking, and
+the angular spring earlier in the day was the same shape of trade.
+
+**Three attempts, three trades, and that is the finding.** A greedy
+placement followed by a spring relaxation has reached the point where every
+remaining defect can only be bought with another, because the two passes
+optimise different things in sequence and neither can see what the other
+will do. Fixing crowding AND angle together means optimising them together.
+
+That is what a purpose-built depiction library does, and it is the strongest
+argument yet for Marc's original request — *"use a direct RDkit render"* —
+which this work has been answering the long way round. The decision now has
+a measurement behind it rather than an estimate: GAWP's own layout draws
+every chain at 120° and every phosphate on the compass, and cannot also
+space the labels.
