@@ -2739,17 +2739,58 @@ extension InteractionTest {
             // need not give the app a single frame in between, and a count
             // of zero would then mean nothing at all.
             let shownBeforeDrag = FrameCounter.shared.refinementsShown
+            // **WHAT THE PICTURE LOOKS LIKE WHILE THE HAND MOVES, and
+            // how evenly it arrives.**
+            //
+            // Marc, of build 68: *"molecule now flickers and stutters on
+            // rotation"*. Those are two different measurements and this
+            // takes both. Showing every frame of a drag — which is what
+            // fixed "not rotating at all" — also puts a ONE-SAMPLE traced
+            // image on screen sixty times a second, and the grain of one
+            // sample is what reads as flicker. The interval between
+            // presentations is what reads as stutter.
+            var movingGrain: [Double] = []
+            var shownAt: [CFTimeInterval] = []
+            var lastShownCount = shownBeforeDrag
             post(.leftMouseDown, at)
             for step in 1...8 {
                 post(.leftMouseDragged,
                      CGPoint(x: at.x + Double(step) * 5, y: at.y))
-                await settle(0.03)
+                // Sample finely enough to catch each presentation.
+                for _ in 0..<6 {
+                    await settle(0.005)
+                    let n = FrameCounter.shared.refinementsShown
+                    if n != lastShownCount {
+                        lastShownCount = n
+                        shownAt.append(CACurrentMediaTime())
+                        if let g = centreProbe?.grain() { movingGrain.append(g) }
+                    }
+                }
             }
             let drawnWhileMoving =
                 FrameCounter.shared.refinementsShown - shownBeforeDrag
             post(.leftMouseUp, CGPoint(x: at.x + 40, y: at.y))
             print("drag      \(drawnWhileMoving) frame(s) put on screen "
                   + "across 8 drag events, 30 ms apart")
+            if !movingGrain.isEmpty {
+                let g = movingGrain.sorted()
+                print(String(format:
+                    "drag      moving grain %.2f min, %.2f median, "
+                    + "%.2f worst over %d presented frame(s)",
+                    g[0], g[g.count / 2], g[g.count - 1], g.count))
+            }
+            if shownAt.count >= 3 {
+                var gaps: [Double] = []
+                for i in 1..<shownAt.count {
+                    gaps.append((shownAt[i] - shownAt[i - 1]) * 1000)
+                }
+                let sorted = gaps.sorted()
+                print(String(format:
+                    "drag      presented every %.0f ms median, %.0f worst "
+                    + "(%d gap(s)) — a stutter is the worst one, not the "
+                    + "median", sorted[sorted.count / 2],
+                    sorted[sorted.count - 1], gaps.count))
+            }
             if drawnWhileMoving < 4 {
                 print("FAIL drag — the figure did not redraw while the hand "
                       + "moved: \(drawnWhileMoving) frame(s) reached the "
