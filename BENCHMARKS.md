@@ -21446,3 +21446,45 @@ measurements, and deliberately not changed in the same commit as the
 instrument that found it. `--passtiming` is a separate flag from
 `--dragtest` for the same reason: the numbers this file quotes must come
 from a frame nobody was measuring pass by pass.
+
+#### Correction, same day — the batch is not the release hitch either
+
+The entry above says run C "names the mechanism": two traced samples in one
+command buffer, 31 ms of tracing in a 16.7 ms interval. **Changing it
+changes nothing.** Both budgets halved — `affordable(16.7)` while somebody
+might still grab the figure and `affordable(33)` after — measured on 6VXX:
+
+| 6VXX, `--dragtest 3` | 33/66 ms budgets | 16.7/33 ms budgets |
+|---|---:|---:|
+| worst frame at the release | 82.5 ms | **82.3 ms** |
+| worst frame at the press | 33.2 ms | 33.2 ms |
+| time to converge | 4.03 s | 4.06 s, 4.09 s |
+| presented every | 51 ms | 51 ms |
+
+So the batch was already one sample on these runs — `costPerSample` sits
+near 21 ms during the drag, which is over the 16.7 ms budget — and run C's
+two traces were a frame measured WITH the instrument, whose own cost
+changes which batch is affordable. I read a diagnostic run's batch as the
+release frame's batch. That is the fourth hypothesis for this hitch and the
+fourth to fail.
+
+**What every failed hypothesis now has in common, which is the actual
+finding.** The release frame has survived removing the pick-id raster
+(80.9 ms), removing the denoiser (82.5 ms), the full-quality handover
+(ruled out in the code), and now the batch (82.3 ms). Each of those is GPU
+work. The 82 ms is an INTERVAL BETWEEN PRESENTS, measured on the CPU, and
+an interval survives every GPU-side removal if the time is not being spent
+on the GPU at all.
+
+`--dragtest`'s own output has named a candidate every run and I have been
+reading past it:
+
+    0 sentence(s) written while the pointer moved and 1 by the time it
+    was released
+
+One sentence is written at the release — the journal and the cards both
+rebuild from it — on the main actor, at exactly the instant being measured.
+`--passtiming` cannot see it, because it times passes on a GPU.
+
+**Next, and this time with the right instrument: CPU time on the main
+actor across the release frame.** Not another pass removed.
