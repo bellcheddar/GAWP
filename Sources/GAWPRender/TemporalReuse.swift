@@ -188,7 +188,7 @@ final class TemporalReuse {
             params: SIMD4(Float(split ? Self.maxHistory : Self.legacyHistory),
                           before == nil ? 0 : 1,
                           Float(directLimit), 0))
-        guard let enc = buffer.makeComputeCommandEncoder() else { return nil }
+        guard let enc = (PassTimer.current.map { buffer.makeComputeCommandEncoder(descriptor: $0.computePass("temporal reuse")) } ?? buffer.makeComputeCommandEncoder()) else { return nil }
         enc.setComputePipelineState(pipeline)
         enc.setTexture(sample, index: 0)
         enc.setTexture(guide, index: 1)

@@ -86,7 +86,15 @@ public final class Denoiser {
                         in buffer: MTLCommandBuffer) -> MTLTexture {
         var source = colour, destination = scratch
         for i in 0..<max(passes, 0) {
-            guard let enc = buffer.makeComputeCommandEncoder() else { break }
+            // **EACH WAVELET PASS ON ITS OWN LINE.** They are four
+            // dispatches of the same kernel at doubling stride, and the
+            // first is far the most expensive, so one total would hide
+            // where the filter's time actually goes.
+            guard let enc = PassTimer.current.map({
+                      buffer.makeComputeCommandEncoder(
+                          descriptor: $0.computePass("denoise \(i + 1)"))
+                  }) ?? buffer.makeComputeCommandEncoder()
+            else { break }
             enc.setComputePipelineState(pipeline)
             enc.setTexture(source, index: 0)
             enc.setTexture(destination, index: 1)

@@ -237,7 +237,7 @@ final class MarkingGPUPass {
     func apply(to target: MTLTexture, ids: MTLTexture,
                selection: MTLBuffer, scale: Int,
                in buffer: MTLCommandBuffer) {
-        guard let enc = buffer.makeComputeCommandEncoder() else { return }
+        guard let enc = (PassTimer.current.map { buffer.makeComputeCommandEncoder(descriptor: $0.computePass("selection outline")) } ?? buffer.makeComputeCommandEncoder()) else { return }
         enc.setComputePipelineState(pipeline)
         enc.setTexture(target, index: 0)
         enc.setTexture(ids, index: 1)

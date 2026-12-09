@@ -7397,7 +7397,7 @@ struct ShellView: View {
     private static let instrumentFlags = [
         "--script", "--frametest", "--screenshot", "--storeshot",
         "--printscript", "--picktest", "--sitetest", "--translate",
-        "--dragtest", "--zoomtest",
+        "--dragtest", "--zoomtest", "--passtiming",
     ]
 
     /// **AND THE HARNESS REDIRECTS IT RATHER THAN LOSING IT.**

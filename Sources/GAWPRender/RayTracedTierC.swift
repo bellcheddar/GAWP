@@ -604,7 +604,14 @@ public final class RayTracedTierC {
             ground: SIMD4(background.x, background.y, background.z, 1),
             sky: SIMD4(skyLevel, skyLevel, skyLevel, 1))
 
-        guard let enc = buffer.makeComputeCommandEncoder() else { return }
+        // The traced sample itself. `PassTimer` is nil unless a
+        // harness asked for per-pass timing, and the descriptor form is
+        // only taken when it is.
+        guard let enc = PassTimer.current.map({
+                  buffer.makeComputeCommandEncoder(
+                      descriptor: $0.computePass("trace"))
+              }) ?? buffer.makeComputeCommandEncoder()
+        else { return }
         enc.setComputePipelineState(pipeline)
         enc.setTexture(target, index: 0)
         enc.setBuffer(spheres, offset: 0, index: 0)

@@ -39,7 +39,7 @@ final class ColourVisionPass {
     /// Rewrites `target` in place as the chosen dichromat sees it.
     func apply(_ kind: ColourVision, to target: MTLTexture,
                       in buffer: MTLCommandBuffer) {
-        guard let enc = buffer.makeComputeCommandEncoder() else { return }
+        guard let enc = (PassTimer.current.map { buffer.makeComputeCommandEncoder(descriptor: $0.computePass("colour vision")) } ?? buffer.makeComputeCommandEncoder()) else { return }
         enc.setComputePipelineState(pipeline)
         enc.setTexture(target, index: 0)
         // The projection that collapses the missing cone, as three rows. The

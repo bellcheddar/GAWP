@@ -78,7 +78,7 @@ final class MovingFrame {
             output = device.makeTexture(descriptor: d)
         }
         guard let output,
-              let enc = buffer.makeComputeCommandEncoder() else { return nil }
+              let enc = (PassTimer.current.map { buffer.makeComputeCommandEncoder(descriptor: $0.computePass("moving-frame reuse")) } ?? buffer.makeComputeCommandEncoder()) else { return nil }
         enc.setComputePipelineState(pipeline)
         enc.setTexture(direct, index: 0)
         enc.setTexture(indirect, index: 1)

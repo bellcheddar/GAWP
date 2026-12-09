@@ -2351,6 +2351,84 @@ extension InteractionTest {
         return Double(args[i + 1])
     }
 
+    /// **`--passtiming`: WHAT EACH PASS OF THE WORST FRAME COST.**
+    ///
+    /// A separate flag rather than part of `--dragtest`, because the
+    /// instrument is not free and the frame intervals `--dragtest` reports
+    /// are the numbers this project quotes. Timing every pass of every
+    /// frame to explain one frame would change the thing being explained,
+    /// and then the figure in `BENCHMARKS.md` would be the figure of a
+    /// frame that only exists while being measured.
+    ///
+    /// So: `--dragtest 6` is the measurement and `--dragtest 6
+    /// --passtiming` is the explanation, and the second says so in its
+    /// output.
+    static var passTiming: Bool {
+        CommandLine.arguments.contains("--passtiming")
+    }
+
+    /// The worst frame seen while `--passtiming` was armed, by GPU time.
+    nonisolated(unsafe) private static var worstPassFrame:
+        (spans: [PassTimer.Span], total: Double)?
+
+    /// **THE WORST FRAME, PASS BY PASS.**
+    ///
+    /// Printed in encode order rather than sorted by cost, because the
+    /// question is which pass owns the hitch AND whether the frame is
+    /// doing something twice. A sorted list hides a pass that ran four
+    /// times.
+    ///
+    /// The last line is the part no pass claimed. It is not slack: blits
+    /// cannot be timed on this hardware (`atBlitBoundary` is
+    /// unsupported), so a frame that copies a texture carries its cost
+    /// there — and so does any encoder that forgot to attach, which is the
+    /// failure a static `PassTimer.current` invites. A remainder larger
+    /// than the passes is the instrument telling you it is not measuring
+    /// the frame.
+    private static func reportPassTimings() {
+        guard let frame = Self.worstPassFrame else {
+            print("drag      --passtiming: no frame reported its passes. "
+                  + "Either no frame was traced, or this GPU has no "
+                  + "timestamp counter set.")
+            return
+        }
+        let measured = frame.spans.reduce(0) { $0 + $1.ms }
+        print(String(format:
+            "drag      --passtiming: the worst frame was %.1f ms on the GPU, "
+            + "of which %.1f ms is attributed to %d pass(es). The frame "
+            + "intervals above are inflated by this instrument.",
+            frame.total, measured, frame.spans.count))
+        // **IN TIME ORDER, WITH THE GAPS BETWEEN THEM.** A pass that
+        // takes 1 ms in a frame that took 97 is not interesting; 60 ms of
+        // nothing between two passes is. The gap lines are what tell a
+        // frame that is slow from a frame that is late.
+        var cursor = 0.0
+        for span in frame.spans.sorted(by: { $0.atMs < $1.atMs }) {
+            let gap = span.atMs - cursor
+            if gap > 1.0 {
+                print(String(format:
+                    "drag        %6.2f ms         \u{2014} nothing this frame "
+                    + "encoded was running",
+                    gap))
+            }
+            let share = frame.total > 0 ? span.ms / frame.total * 100 : 0
+            print(String(format: "drag        %6.2f ms  %4.1f%%  %@ (at %.1f ms)",
+                         span.ms, share, span.label, span.atMs))
+            cursor = max(cursor, span.atMs + span.ms)
+        }
+        if frame.total - cursor > 1.0 {
+            print(String(format:
+                "drag        %6.2f ms         \u{2014} after the last pass, "
+                + "before the buffer completed",
+                frame.total - cursor))
+        }
+        print(String(format:
+            "drag        %6.2f ms  %4.1f%%  unattributed (blits, which this "
+            + "GPU cannot time, and any pass that did not attach)",
+            frame.total - measured,
+            frame.total > 0 ? (frame.total - measured) / frame.total * 100 : 0))
+    }
+
     /// One phase of the gesture, summarised.
     private struct Phase {
         var intervals: [Double] = []
@@ -2397,6 +2475,17 @@ extension InteractionTest {
         }
         ImpostorRenderer.gpuTimeSink = { t, n in
             Task { @MainActor in FrameCounter.shared.recordGPU(t, samples: n) }
+        }
+        // **ARMED ONLY WHEN ASKED, and keeping the single worst frame.**
+        // Every traced frame of a six-second drag reports its passes, and
+        // all but one of them is a frame that met its budget. The one that
+        // did not is the whole question, so that is the one kept.
+        if Self.passTiming {
+            Self.worstPassFrame = nil
+            ImpostorRenderer.passTimingSink = { spans, total in
+                guard total > (Self.worstPassFrame?.total ?? 0) else { return }
+                Self.worstPassFrame = (spans, total)
+            }
         }
         let counter = FrameCounter.shared
         // The metal view's middle, in the window's bottom-left coordinates,
@@ -2515,6 +2604,9 @@ extension InteractionTest {
         print(String(format: "drag      press %.1f ms worst frame, release "
                      + "%.1f ms worst frame",
                      press.worst, after.worst))
+        if Self.passTiming {
+            reportPassTimings()
+        }
         print("drag      \(dragTraced) of \(frames) frames path traced "
               + "(\(dragNew) a new sample, \(dragTraced - dragNew) the held "
               + "image), \(dragRaster) rastered")

@@ -121,6 +121,7 @@ public final class AccumulationPass {
         pass.colorAttachments[0].texture = target
         pass.colorAttachments[0].loadAction = .dontCare
         pass.colorAttachments[0].storeAction = .store
+        PassTimer.current?.attach("resolve", to: pass)
         guard let enc = buffer.makeRenderCommandEncoder(descriptor: pass)
         else { throw RenderError.noCommandQueue }
         enc.setRenderPipelineState(pipe)
@@ -160,6 +161,7 @@ public final class AccumulationPass {
         pass.colorAttachments[0].texture = target
         pass.colorAttachments[0].loadAction = .dontCare
         pass.colorAttachments[0].storeAction = .store
+        PassTimer.current?.attach("resolve+fade", to: pass)
         guard let enc = buffer.makeRenderCommandEncoder(descriptor: pass)
         else { throw RenderError.noCommandQueue }
         enc.setRenderPipelineState(pipe)
@@ -183,6 +185,7 @@ public final class AccumulationPass {
         pass.colorAttachments[0].storeAction = .store
         pass.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 0, 0)
 
+        PassTimer.current?.attach("accumulate", to: pass)
         guard let enc = buffer.makeRenderCommandEncoder(descriptor: pass) else {
             throw GPUError.allocationFailed(bytes: 0)
         }

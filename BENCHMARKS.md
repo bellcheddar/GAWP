@@ -21386,3 +21386,63 @@ one it was calibrated on. Raising a budget to silence a check is forbidden
 in this project and this is not that: the ratio is unchanged, the new rule
 is strictly a second condition, and the case for its value is four
 measurements rather than the one in front of me.
+
+### 2026-12-09 — the release frame was waiting, not computing
+
+The 6VXX release hitch had survived three experiments by removal, so the
+next step was the instrument rather than a fourth guess. `PassTimer` puts
+two GPU timestamps on every pass of a frame and `--dragtest 3 --passtiming`
+reports the worst one, pass by pass, in time order with the gaps between
+them.
+
+**The instrument's own first run found its own defect, which is the reason
+the remainder line exists.** Nine passes are encoded; it reported two, and
+90% of a 66.7 ms frame unattributed. `spans()` read the timer's current
+labels from inside the completed handler, by which time the next frame had
+claimed them. The two figures it printed — a 5.94 ms trace, a 0.49 ms
+accumulate — were each correct, which is what makes that kind of instrument
+worth distrusting: without the unattributed line it would have read as an
+answer. Frames now claim their own ring of slots, and five tests pin it.
+
+**What the worst frame is actually doing**, three runs, 6VXX, `--dragtest 3`:
+
+| | frame span | nothing running | trace | denoise | attributed |
+|---|---:|---:|---:|---:|---:|
+| run A | 70.4 ms | **28.9 ms** | 12.88 | 22.1 (4 × 5–7) | 36.9 |
+| run B | 90.9 ms | **72.0 ms** | 8.96 | 5.2 | 18.3 |
+| run C | 67.2 ms | **35.9 ms** | 15.21 + 15.78 | — | 31.4 |
+
+The invariant is the second column. The worst frame spends most of its span
+with none of its own passes running, and the work it then does never
+approaches that span. **A duration cannot tell a frame that is slow from a
+frame that is late, and this one is late.**
+
+**And run C names the mechanism: two traces in one command buffer.** Once
+the view has been still for `stillBeforeBatching` (0.25 s), `traceBatch`
+stops returning one sample and starts dividing a 33 ms budget by the
+measured cost of a sample. On 6VXX a sample costs about 15 ms, so the
+budget buys two, and both land in **one** frame — 31 ms of tracing in a
+16.7 ms display interval, with the next such frame queued behind it. That
+is the 50 ms and 80 ms intervals, and it is why the settle presents every
+51 ms: each batched frame is two or three display intervals of work by
+design.
+
+**So the hitch is the batch budget, and it is not new.** Before today the
+batch was a fixed 2 then 8 samples, which on this structure is 31 ms and
+then 120 ms — the same mechanism, worse. Build 69's 80.8 ms release frame
+was this. The earlier guess that the first still frame is also the first
+full-quality frame was wrong for the reason recorded above, and this
+replaces it.
+
+**What it does NOT say.** The instrument inflates the load it measures, so
+the frame spans above are longer than `--dragtest`'s own (82.6 ms) and the
+waiting column includes queueing the instrument itself added. The ordering
+and the two-traces-in-one-buffer finding do not depend on that; the exact
+28.9 ms does.
+
+The fix is a budget near the display interval while anything is being
+presented, or a batch split across frames — renderer work with its own
+measurements, and deliberately not changed in the same commit as the
+instrument that found it. `--passtiming` is a separate flag from
+`--dragtest` for the same reason: the numbers this file quotes must come
+from a frame nobody was measuring pass by pass.

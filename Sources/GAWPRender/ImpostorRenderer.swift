@@ -71,7 +71,31 @@ public final class ImpostorRenderer {
     nonisolated(unsafe) public static var gpuTimeSink:
         (@Sendable (Double, Int) -> Void)?
 
+    /// **EVERY PASS OF THE FRAME, AND WHAT IS LEFT OVER.**
+    ///
+    /// Non-nil turns `PassTimer` on for the traced path: each pass carries
+    /// two GPU timestamps and this is handed the spans once the frame has
+    /// completed, with the frame's whole GPU time beside them. The
+    /// difference between the two is the part no pass claimed — blits,
+    /// which this hardware cannot time, plus any encoder that forgot to
+    /// attach — and reporting it is what keeps a static `PassTimer.current`
+    /// honest.
+    ///
+    /// Why it exists at all: a frame's cost was knowable only as a total,
+    /// so attribution meant deleting a pass and running again. On 6VXX that
+    /// named the pick-id raster as the press hitch and then named the
+    /// denoiser as the same 17 ms, because the frame carries three costs
+    /// and removing any one drops it to the next-worst frame. The release
+    /// hitch survived three such experiments. An instrument was the only
+    /// honest next step.
+    nonisolated(unsafe) public static var passTimingSink:
+        (@Sendable ([PassTimer.Span], Double) -> Void)?
+
     public let device: MTLDevice
+    /// Made on the first frame that asks for per-pass timing and reused;
+    /// see `passTimingSink`. Nil when nothing asked, and nil on hardware
+    /// without timestamp counters.
+    private var passTimer: PassTimer?
     /// Reused across frames; see `tracedTarget`.
     private var liveTracedTarget: MTLTexture?
     /// The denoiser's guides and scratch, reused like `liveTracedTarget`.
@@ -659,6 +683,7 @@ public final class ImpostorRenderer {
             pass.depthAttachment.loadAction = .clear
             pass.depthAttachment.storeAction = .dontCare
             pass.depthAttachment.clearDepth = 1
+            PassTimer.current?.attach("surface raster", to: pass)
             guard let cmd = queue.makeCommandBuffer(),
                   let enc = cmd.makeRenderCommandEncoder(descriptor: pass)
             else { throw RenderError.noCommandQueue }
@@ -832,6 +857,7 @@ public final class ImpostorRenderer {
                                       material: appearance,
                                       lighting: lighting)
 
+        PassTimer.current?.attach("id+colour raster", to: pass)
         guard let cmd = queue.makeCommandBuffer(),
               let enc = cmd.makeRenderCommandEncoder(descriptor: pass) else {
             throw RenderError.noCommandQueue
@@ -933,6 +959,7 @@ public final class ImpostorRenderer {
                                       height: height,
                                       atomCount: geometry.atomCount,
                                       instanceCount: instanceCount)
+        PassTimer.current?.attach("raster (timed)", to: pass)
         guard let cmd = queue.makeCommandBuffer(),
               let enc = cmd.makeRenderCommandEncoder(descriptor: pass) else {
             throw RenderError.noCommandQueue
@@ -1792,6 +1819,7 @@ public final class ImpostorRenderer {
                                           approximating: material),
                                       lighting: lighting)
 
+        PassTimer.current?.attach("raster present", to: pass)
         guard let cmd = queue.makeCommandBuffer(),
               let enc = cmd.makeRenderCommandEncoder(descriptor: pass) else {
             throw RenderError.noCommandQueue
@@ -2378,6 +2406,17 @@ public extension ImpostorRenderer {
         guard let cmd = queue.makeCommandBuffer() else {
             throw RenderError.noCommandQueue
         }
+        // **PER-PASS TIMING, FOR THIS FRAME ONLY.** Armed before the first
+        // encoder and disarmed after the commit, so a frame rendered by
+        // another path cannot attach to a timer it did not arm. The
+        // instance is kept and reused: a counter sample buffer is a GPU
+        // allocation and making one per frame would be its own cost.
+        if Self.passTimingSink != nil {
+            if passTimer == nil { passTimer = PassTimer(device: device) }
+            passTimer?.beginFrame()
+            PassTimer.current = passTimer
+        }
+        defer { PassTimer.current = nil }
         // **ONLY THE LAST SAMPLE OF THE BATCH IS THE ONE SHOWN.** The
         // earlier ones are intermediate states nobody sees, so they are
         // not worth filtering — see the loop below, which already resolves
@@ -2490,6 +2529,18 @@ public extension ImpostorRenderer {
         if let sink = Self.gpuTimeSink {
             cmd.addCompletedHandler { buffer in
                 sink(buffer.gpuEndTime - buffer.gpuStartTime, samplesThisFrame)
+            }
+        }
+        // **THE FRAME IS CLOSED BEFORE THE COMMIT, and the handler reads
+        // that frame and not whichever one is being encoded when it
+        // fires.** The first version read the timer's current state from
+        // inside the handler, by which time the next frame had already
+        // claimed it.
+        if let sink = Self.passTimingSink, let timer = passTimer,
+           let timed = timer.closeFrame() {
+            cmd.addCompletedHandler { buffer in
+                sink(timer.spans(of: timed, since: buffer.gpuStartTime),
+                     (buffer.gpuEndTime - buffer.gpuStartTime) * 1000)
             }
         }
         cmd.present(drawable)
