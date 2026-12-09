@@ -3,6 +3,26 @@
   "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- **THE LOCAL BUILD ONLY, AND HERE IS THE WHOLE REASON.**
+
+	     GAWP bundles RDKit's dylibs in Contents/Frameworks. Under the
+	     hardened runtime the loader applies library validation, which asks
+	     that every library carry the same Team ID as the process. A local
+	     build is signed ad-hoc and has no Team ID at all, so dyld finds the
+	     library, reads its signature and refuses it:
+
+	         mapping process and mapped file (non-platform) have different
+	         Team IDs
+
+	     The store build in resources/GAWP-appstore.entitlements does NOT
+	     have this key and does not need it: appstore.sh signs the app and
+	     every dylib with Marc's certificate, so the Team IDs match and
+	     validation passes on its own terms. Shipping the exception when the
+	     shipped build does not need it would be weakening a control for
+	     nobody's benefit. -->
+	<key>com.apple.security.cs.disable-library-validation</key>
+	<true/>
+
   <key>com.apple.security.app-sandbox</key>              <true/>
   <key>com.apple.security.files.user-selected.read-write</key> <true/>
   <!-- OUTBOUND ONLY, AND ONLY WHEN ASKED.

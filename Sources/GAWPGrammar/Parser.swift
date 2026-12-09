@@ -158,10 +158,41 @@ struct Parser {
         return definite
     }
 
+    /// **THE ONE PLACE A BRACKET IS NOT BOOLEAN LOGIC.**
+    ///
+    /// `statement` refuses any line with a bracket in it, because GRAMMAR.md
+    /// has no nested logic and `show residues (238 and 240)` should be told
+    /// so rather than parsed into something else. A SMILES is full of them —
+    /// `CC(=O)Oc1ccccc1C(=O)O` is aspirin — and the refusal fired before the
+    /// lexer ran, so every branched molecule was rejected at the door with a
+    /// message about boolean logic.
+    ///
+    /// **NOT A RELAXATION OF THE RULE.** The brackets are allowed in exactly
+    /// one chunk: the one immediately after the word `smiles`. Anywhere else
+    /// in the same line, including a second bracketed chunk, and the refusal
+    /// stands — so `load smiles CC(=O)O and show (x)` is still refused, and
+    /// refused for the right reason.
+    static func parenthesesBelongToSMILES(_ input: String) -> Bool {
+        let chunks = input.split(whereSeparator: { $0 == " " || $0 == "\t" })
+        guard let word = chunks.firstIndex(where: {
+            $0.lowercased() == "smiles"
+        }) else { return false }
+        let argument = chunks.index(after: word)
+        guard argument < chunks.endIndex else { return false }
+        for (i, chunk) in chunks.enumerated()
+        where chunk.contains("(") || chunk.contains(")") {
+            if i != chunks.distance(from: chunks.startIndex, to: argument) {
+                return false
+            }
+        }
+        return true
+    }
+
     // MARK: statement
 
     static func statement(_ input: String) throws -> Statement {
-        if input.contains("(") || input.contains(")") {
+        if input.contains("(") || input.contains(")"),
+           !Self.parenthesesBelongToSMILES(input) {
             throw GrammarError.nestedBoolean(input)
         }
         var p = Parser(try Lexer.tokenise(input))
@@ -575,6 +606,30 @@ struct Parser {
             } else if !done, modifierHead(afterObject: false) == nil {
                 st.object = .literal(try consumeName())
             }
+        } else if !done, verb == .load, isWord("smiles") {
+            // **`load smiles <string>`**, and the string is taken as the
+            // next chunk WHOLE.
+            //
+            // `consumeName` joins words and folds case, and a SMILES is
+            // case-significant — `c1ccccc1` is benzene and `C1CCCCC1` is
+            // cyclohexane, a different compound — so the raw token is read
+            // and nothing is done to it. It is one chunk by construction:
+            // the lexer splits on whitespace (`Lexer.swift`) and a SMILES
+            // has none in it.
+            //
+            // **AND IT IS READ HERE**, in the general object position,
+            // rather than beside the accession. An earlier attempt put it
+            // inside the `measure` branch, where it compiled, did nothing,
+            // and let `load smiles` through as a statement with no object
+            // at all — reported as success.
+            _ = advanceWord()
+            guard let token = cur else {
+                throw GrammarError.expected(
+                    "a SMILES string after \"smiles\"",
+                    got: "end of statement")
+            }
+            _ = advanceWord()
+            st.object = .smiles(token.raw)
         } else if !done, modifierHead(afterObject: false) == nil {
             // **THE OBJECT HAS NOT BEEN READ YET**, so a bare hue here is
             // the object, not a colour clause. See `modifierHead`.

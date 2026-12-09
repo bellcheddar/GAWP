@@ -200,6 +200,29 @@ func executeScript(_ script: Script, to outPath: String,
         // resolves against the committed fixtures only — anything remote
         // belongs to the audited Fetcher path with its ledger.
         if statement.verb == .load {
+            // **THE CLI TAKES A TYPED MOLECULE TOO.**
+            //
+            // The app's `loadSMILES` is one path; this is the other, and
+            // this project's commonest defect is a feature reachable down
+            // one and not the rest. A script with `load smiles …` in it has
+            // to run here, or every acceptance check, every exported figure
+            // and every headless render refuses a molecule the app accepts.
+            if case .smiles(let text)? = statement.object {
+                do {
+                    let built = try SMILES.structure(text)
+                    let asName = statement.modifiers
+                        .first { $0.kind == .asName }?.operands.first
+                    let key = asName ?? text
+                    members[key] = built
+                    memberOrder.append(key)
+                    loadedIdentifier = key
+                } catch let refusal as SMILES.Refusal {
+                    print("load      \(refusal.smiles): \(refusal.reason)",
+                          to: &stdErr)
+                    refusedAloud = true
+                }
+                continue
+            }
             let name = statement.object?.text ?? ""
             guard let url = locateStructure(name) else {
                 print("load      \(name) NOT FOUND", to: &stdErr)

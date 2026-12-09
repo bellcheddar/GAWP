@@ -44,6 +44,42 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/GAWP"
 
+# **RDKIT TRAVELS WITH THE APP.**
+#
+# `CRDKitShim` links the vendored dylibs, and the binary looks for them at
+# `@executable_path/../Frameworks` first (see `Package.swift`). Without this
+# copy the app builds, the tests pass, and the app will not launch outside
+# this repository — the exact shape of defect BENCHMARKS records as "built
+# but not wired", found by a reader rather than a gate.
+#
+# No `install_name_tool`: these dylibs already name themselves and each
+# other `@rpath/...`. `Vendor/rdkit/README.md` says where they came from.
+RDKIT_LIB="Vendor/rdkit/lib"
+if [ -d "$RDKIT_LIB" ]; then
+  mkdir -p "$APP/Contents/Frameworks"
+  # -a to carry the symlinks as symlinks: the unversioned names are what
+  # the linker resolved, the versioned ones are what the loader asks for,
+  # and copying both as files would double eight megabytes for nothing.
+  cp -a "$RDKIT_LIB"/*.dylib "$APP/Contents/Frameworks/"
+  # **AND THE EXTENDED ATTRIBUTES COME OFF.** `cp -a` carries them, these
+  # files arrived through another tool's package cache, and `codesign
+  # --verify --strict` then refuses the whole bundle with "resource fork,
+  # Finder information, or similar detritus not allowed" — naming the
+  # bundle and not the file. BENCHMARKS records the same sentence from
+  # iCloud on .build.
+  xattr -cr "$APP/Contents/Frameworks" 2>/dev/null || true
+  rdkit_count=$(find "$APP/Contents/Frameworks" -name '*.dylib' -type f \
+                | wc -l | tr -d ' ')
+  echo "bundle    $rdkit_count RDKit dylib(s) in Contents/Frameworks"
+  mkdir -p "$APP/Contents/Resources/licences"
+  cp Vendor/rdkit/LICENSE-RDKit.txt Vendor/rdkit/LICENSE-Boost.txt \
+     "$APP/Contents/Resources/licences/" 2>/dev/null || true
+else
+  echo "bundle    REFUSED: $RDKIT_LIB is missing, so the app would build" >&2
+  echo "bundle    and then fail to launch. See Vendor/rdkit/README.md." >&2
+  exit 1
+fi
+
 # **THE DELIMITER IS QUOTED AND THE TWO VALUES ARE SUBSTITUTED BY `sed`.**
 # It was `<<PLIST`, unquoted, which is command substitution as well as
 # variable substitution — and the plist below is full of prose comments that
@@ -328,6 +364,45 @@ ENT="${GAWP_ENTITLEMENTS-resources/GAWP.entitlements}"
 # So a real identity signs in a staging copy outside the synced tree and the
 # signed bundle is copied back. The signature survives the copy — verified
 # strict afterwards, in place.
+# **NESTED CODE IS SIGNED FIRST, AND FROM THE INSIDE OUT.**
+#
+# The RDKit dylibs arrive unsigned — they were built by somebody else's
+# toolchain — and `codesign --verify --strict` on the app then says "code
+# object is not signed at all" and names one of them. The outer signature
+# cannot cover them retrospectively: a bundle is signed after its contents,
+# or not validly at all.
+#
+# The same identity as the app, whatever that is: ad-hoc for a local build,
+# Marc's distribution certificate for a store one. Entitlements belong to
+# the executable and not to a library, so they are not passed here.
+if [ -d "$APP/Contents/Frameworks" ]; then
+  signed_libs=0
+  for lib in "$APP/Contents/Frameworks"/*.dylib; do
+    # `-f` follows a symlink, so the unversioned names matched too and
+    # every library was signed twice. `-L` is the question being asked.
+    { [ -f "$lib" ] && [ ! -L "$lib" ]; } || continue
+    # **NO `--options runtime` HERE.** The hardened runtime is a property
+    # of the PROCESS, set on the executable. Setting it on a library makes
+    # the loader apply library validation to it, and an ad-hoc signature
+    # has no Team ID to match the process's, so dyld refuses it:
+    #
+    #     mapping process and mapped file (non-platform) have different
+    #     Team IDs
+    #
+    # — with the library sitting right there in Frameworks, found and
+    # rejected. A store build signs both with Marc's certificate and would
+    # never have shown this; the local build is the one that catches it.
+    if codesign --force --timestamp=none \
+                --sign "$IDENTITY" "$lib" >/dev/null 2>&1; then
+      signed_libs=$((signed_libs + 1))
+    else
+      echo "error: could not sign $(basename "$lib")" >&2
+      exit 1
+    fi
+  done
+  echo "bundle    $signed_libs dylib(s) signed with ${IDENTITY}"
+fi
+
 if [ "$IDENTITY" != "-" ]; then
   STAGE="${TMPDIR:-/tmp}/gawp-codesign.$$"
   rm -rf "$STAGE"; mkdir -p "$STAGE"

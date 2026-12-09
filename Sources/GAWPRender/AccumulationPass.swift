@@ -129,6 +129,48 @@ public final class AccumulationPass {
         enc.endEncoding()
     }
 
+    /// **THE SAME RESOLVE, FADING FROM WHAT IS ALREADY ON SCREEN.**
+    ///
+    /// `t` of 0 draws `outgoing` and 1 draws `incoming`. Used while a
+    /// newly refined picture is replacing the one before it, so the change
+    /// arrives over a few frames instead of in a single swap — see
+    /// `ImpostorRenderer.fadeSeconds`.
+    public func resolveBlend(_ incoming: MTLTexture,
+                             from outgoing: MTLTexture,
+                             t: Float,
+                             onto target: MTLTexture,
+                             in buffer: MTLCommandBuffer) throws {
+        let key = UInt(target.pixelFormat.rawValue) | 1 << 32
+        let pipe: MTLRenderPipelineState
+        if let p = resolvePipelines[key] {
+            pipe = p
+        } else {
+            guard let vfn = library.makeFunction(name: "accumulate_vertex"),
+                  let ffn = library.makeFunction(
+                      name: "resolve_blend_fragment")
+            else { throw RenderError.missingShaderFunction }
+            let d = MTLRenderPipelineDescriptor()
+            d.vertexFunction = vfn
+            d.fragmentFunction = ffn
+            d.colorAttachments[0].pixelFormat = target.pixelFormat
+            pipe = try device.makeRenderPipelineState(descriptor: d)
+            resolvePipelines[key] = pipe
+        }
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = target
+        pass.colorAttachments[0].loadAction = .dontCare
+        pass.colorAttachments[0].storeAction = .store
+        guard let enc = buffer.makeRenderCommandEncoder(descriptor: pass)
+        else { throw RenderError.noCommandQueue }
+        enc.setRenderPipelineState(pipe)
+        enc.setFragmentTexture(incoming, index: 0)
+        enc.setFragmentTexture(outgoing, index: 1)
+        var mix = max(0, min(1, t))
+        enc.setFragmentBytes(&mix, length: MemoryLayout<Float>.size, index: 0)
+        enc.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        enc.endEncoding()
+    }
+
     public func accumulate(_ frame: MTLTexture,
                            in buffer: MTLCommandBuffer) throws -> MTLTexture {
         let t = try ensureTarget(width: frame.width, height: frame.height)
@@ -206,6 +248,22 @@ public final class AccumulationPass {
                                      texture2d<float> frame [[texture(0)]]) {
         constexpr sampler s(filter::nearest);
         return frame.sample(s, in.uv);
+    }
+
+    // **TWO PICTURES OF THE SAME THING, ONE TURNING INTO THE OTHER.**
+    //
+    // `outgoing` is what the screen already holds and `incoming` is the
+    // better estimate that has just become available. Both are estimates
+    // of one image, so every weighted average of them is also an estimate
+    // of it: there is no frame during the fade that shows something the
+    // scene is not.
+    fragment float4 resolve_blend_fragment(
+            VOut in [[stage_in]],
+            texture2d<float> incoming [[texture(0)]],
+            texture2d<float> outgoing [[texture(1)]],
+            constant float &t [[buffer(0)]]) {
+        constexpr sampler s(filter::nearest);
+        return mix(outgoing.sample(s, in.uv), incoming.sample(s, in.uv), t);
     }
 
     fragment float4 accumulate_fragment(VOut in [[stage_in]],

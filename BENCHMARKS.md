@@ -21163,3 +21163,55 @@ The two bundles came down by 91% and the stage moved by 8 s, because they
 were never the pole. The parser fix that did it is still the day's biggest
 win — it is 10× on every parse the app and the CLI make — but it shows up in
 `phase 1-3 and phase 4`, not in `test`.
+
+### 2026-12-09 — the settle stopped getting worse at the end of itself
+
+Marc, of build 69: *"still flickers and jumps after rotation stops"*. Two
+mechanisms were found by measurement; one is fixed here and one is recorded
+with its numbers because it is a different thing and wants its own change.
+
+**Fixed — the denoiser was switched off rather than faded out.** A shown
+frame was filtered at `denoiseBelow`'s strength for its whole life, then at
+`denoiseShownBelow` the filter stopped running at all. The last thing a
+reader saw was the picture getting worse, in one step, at the moment it had
+converged. `filtered` now narrows the stop towards the frame's true sample
+count across 64 → 256 samples, squared so it gives up late and the early
+steps are untouched.
+
+| 1UBQ, grain by step through a settle | build 69 | here |
+|---|---|---|
+| held frame at release | 3.64 | 3.70 |
+| settling steps | 3.19, 3.16, 3.14, 3.07 | 3.17, 3.13 |
+| **settled** | **3.43** | **3.06** |
+| direction of the last step | **worse** | better |
+
+**And a test that fires if it comes back.** `--dragtest` now fails when any
+settling step is more than 0.1 grainier than the one before it. It passes on
+1UBQ and on 6VXX. The check starts at the SECOND plateau: the first is the
+frame the gesture left, made a different way, and it is already reported on
+its own line as a handover ratio.
+
+**Recorded, not fixed — a big structure refines for four seconds in four
+visible steps.** 6VXX converges 4.01 s after the hand comes off (256
+samples, shown 4 times), and `--dragtest` already calls that shimmer and
+fails on it. Each shown refinement replaces the screen in one instant swap:
+there is no crossfade anywhere in the present path. That is the other half
+of "jumps", it is not new in 69, and the fix is a blend between successive
+shown images rather than anything to do with filtering.
+
+| 6VXX, after the hand comes off | value |
+|---|---|
+| time to converge | 4.01 s |
+| refinements put on screen | 4 |
+| grain by step | 8.86, 9.33, 9.03, 8.90, 8.69 |
+| handover (held frame ÷ settled) | 1.01× |
+| worst frame at release | 82.6 ms |
+
+**The batch is a time now, not a count.** `traceBatch` returned a fixed 2
+then 8 samples whatever a sample cost, which is "about 20 ms" on 1UBQ and a
+quarter of a second on a spike trimer. It now divides a 33 ms and a 66 ms
+budget by the median measured cost of one sample over the last thirty
+frames. Frames that trace nothing — a resolve and a present of the already
+accumulated mean — are excluded from that median, or a sample's measured
+cost would halve and the batch would be sized from a number no trace ever
+produced.

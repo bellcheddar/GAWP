@@ -62,7 +62,14 @@ public final class ImpostorRenderer {
     /// property of the PROCESS — the app builds its renderer deep inside a
     /// SwiftUI view and a harness has no handle on it. Nil in normal use, so
     /// no completion handler is attached and no cost is paid.
-    nonisolated(unsafe) public static var gpuTimeSink: (@Sendable (Double) -> Void)?
+    /// **THE TIME, AND WHAT IT BOUGHT.**
+    ///
+    /// The second number is how many samples the frame carried, so a
+    /// reader of this can work out what ONE sample costs. `traceBatch`
+    /// chooses the batch from exactly that, and a sink that reported only
+    /// the frame's total would be feeding the decision its own output.
+    nonisolated(unsafe) public static var gpuTimeSink:
+        (@Sendable (Double, Int) -> Void)?
 
     public let device: MTLDevice
     /// Reused across frames; see `tracedTarget`.
@@ -1031,6 +1038,22 @@ public final class ImpostorRenderer {
     /// it visibly grainy" are different questions. A frame on its way to
     /// the screen is judged by the second.
     static func shouldFilter(sampleIndex: Int, shown: Bool) -> Bool {
+        // **THE CEILING STAYS, AND THE STEP ACROSS IT IS NOT A DEFECT.**
+        //
+        // I removed this ceiling once, because the filter takes 1UBQ from
+        // 3.42 grain to 3.00 at natural strength and I read that as the
+        // filtered image being better. The comment on `denoiseBelow`,
+        // eight lines up, had already answered that: the filter was
+        // measured AGAINST A CONVERGED REFERENCE, and past eight samples
+        // it is no nearer the truth — it costs detail. 3.00 is smoother
+        // than 3.42 and further from the structure.
+        //
+        // So the converged picture is shown unfiltered, and the rise in
+        // grain when it appears is smoothing being taken away rather than
+        // noise being added. What Marc sees is real all the same: it
+        // arrives in one instant swap. That is fixed where every other
+        // visible step is fixed — by fading between shown images — not by
+        // leaving a blur on the final figure.
         if shown { return sampleIndex + 1 < denoiseShownBelow }
         return sampleIndex < denoiseBelow
     }
@@ -1076,7 +1099,135 @@ public final class ImpostorRenderer {
     /// doublings can show it again rather than a slightly different mean.
     /// See the note in `drawTraced`: this is what makes a settling image
     /// hold still without disturbing the drawable pool.
+    /// **HOW LONG A NEWLY REFINED PICTURE TAKES TO ARRIVE.**
+    ///
+    /// Marc, of build 69: *"still flickers and jumps after rotation
+    /// stops"*. `RefinementSteps` puts a frame on screen when its sample
+    /// count doubles, and each one replaced the screen in a single swap:
+    /// on 6VXX that is four instant changes over the four seconds after
+    /// the hand comes off, and the last of them is the converged picture
+    /// arriving with its smoothing taken away (see `shouldFilter`).
+    ///
+    /// Every one of those changes is an improvement, and none of them
+    /// needs to be seen happening. A fifth of a second is long enough that
+    /// the eye reads it as the picture resolving rather than as a jump,
+    /// and short enough that it is over before the next doubling is ready
+    /// — so no fade is ever interrupted by the one after it, which is what
+    /// lets `fadeFrom` hold a mean rather than a part-finished blend.
+    public static let fadeSeconds: Double = 0.2
+
+    /// What the screen held when the current fade started. Nil when
+    /// nothing has been shown yet, which is the first frame after a load.
+    private var fadeFrom: MTLTexture?
+    /// **AND WHAT IT IS FADING TO, SNAPSHOT AT THE START.**
+    ///
+    /// The first version blended towards the live mean, which is a
+    /// different picture every frame because samples keep landing in it.
+    /// That is not a fade between two images, it is ninety presents of a
+    /// changing one — a crawl, which `--dragtest` caught and named. A fade
+    /// has to interpolate two FIXED pictures: fixed start, fixed end, no
+    /// new noise anywhere in between.
+    private var fadeTo: MTLTexture?
+    private var fadeStartedAt: CFTimeInterval = 0
+    private var lastPresentedSamples = -1
+    /// **WHETHER THOSE TWO TEXTURES HOLD A PICTURE YET.**
+    ///
+    /// A freshly made `MTLTexture` holds whatever was in that memory, and
+    /// blending from one puts it on screen. Measured: a single reading of
+    /// **12.97 grain** on 1UBQ in a series otherwise sitting at 2.8 —
+    /// one frame of somebody else's memory, at the drawable size change
+    /// that forced both textures to be remade. The same class of defect
+    /// `accumulate`'s first-sample `.clear` exists to prevent, and it is
+    /// in its comment: *"how accumulation picks up whatever was in GPU
+    /// memory, which shows as a faint ghost of the previous structure"*.
+    private var fadeFromHoldsPicture = false
+    private var fadeToHoldsPicture = false
+
+    /// Whether a fade is still running, so the caller keeps presenting
+    /// frames it would otherwise withhold. Without this the fade would
+    /// advance only when the next refinement happened to be ready, which
+    /// is exactly the swap it exists to avoid.
+    public var isFading: Bool {
+        fadeFrom != nil
+            && CACurrentMediaTime() - fadeStartedAt < Self.fadeSeconds
+    }
+
     private var shownTraced: MTLTexture?
+
+    /// The command buffer still copying into `shownTraced`, if any.
+    ///
+    /// **A `.shared` TEXTURE IS NOT A SYNCHRONISED ONE.** `shownGrain`
+    /// read it with `getBytes` and no wait at all, which was safe only
+    /// because the probe fired about nine times in a settle — once per
+    /// refinement, seconds after the blit that filled it. Fading between
+    /// refinements made it fire about ninety times, many of them in the
+    /// same millisecond as a present, and torn reads appeared at once:
+    /// single readings of **30.29 and 23.19 grain on 6VXX** in a series
+    /// otherwise sitting between 8 and 9, which is half of one picture
+    /// against half of another. Nothing was wrong with the frame on
+    /// screen; the instrument had started measuring the copy.
+    private var shownTracedWriter: MTLCommandBuffer?
+
+    /// A copy of `mean` kept so the next refinement has something to fade
+    /// from. Same format and size as the texture it copies.
+    private func fadeTexture(like mean: MTLTexture,
+                             _ existing: MTLTexture?) -> MTLTexture? {
+        if existing?.width == mean.width,
+           existing?.height == mean.height,
+           existing?.pixelFormat == mean.pixelFormat {
+            return existing
+        }
+        let d = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: mean.pixelFormat,
+            width: mean.width, height: mean.height, mipmapped: false)
+        d.usage = [.shaderRead, .renderTarget]
+        d.storageMode = .private
+        return device.makeTexture(descriptor: d)
+    }
+
+    /// Draw the fade's current state, or the settled picture once it has
+    /// finished. `fallback` is used when there is no fade to draw, which
+    /// is every frame outside the fifth of a second after a refinement.
+    private func presentFade(onto drawable: CAMetalDrawable,
+                             fallback mean: MTLTexture,
+                             in cmd: MTLCommandBuffer,
+                             through accumulation: AccumulationPass) throws {
+        let elapsed = CACurrentMediaTime() - fadeStartedAt
+        let t = Float(min(1.0, max(0.0, elapsed / Self.fadeSeconds)))
+        if t < 1, let from = fadeFrom, let to = fadeTo,
+           fadeFromHoldsPicture, fadeToHoldsPicture {
+            try accumulation.resolveBlend(to, from: from, t: t,
+                                          onto: drawable.texture, in: cmd)
+        } else if let to = fadeTo, fadeToHoldsPicture {
+            try accumulation.resolve(to, onto: drawable.texture, in: cmd)
+        } else {
+            try accumulation.resolve(mean, onto: drawable.texture, in: cmd)
+        }
+    }
+
+    /// Begin a fade from whatever is on screen to this picture, which is
+    /// copied so that later samples landing in the mean do not change it.
+    private func beginFade(to mean: MTLTexture, in cmd: MTLCommandBuffer) {
+        let newFrom = fadeTexture(like: mean, fadeFrom)
+        let newTo = fadeTexture(like: mean, fadeTo)
+        if newFrom !== fadeFrom { fadeFromHoldsPicture = false }
+        if newTo !== fadeTo { fadeToHoldsPicture = false }
+        fadeFrom = newFrom
+        fadeTo = newTo
+        // The picture the fade is leaving is the one it last arrived at —
+        // and only if that one is a picture. Otherwise there is nothing to
+        // fade from and the new one is simply drawn, which is the old
+        // behaviour for exactly one frame.
+        if let from = fadeFrom, let to = fadeTo, fadeToHoldsPicture {
+            fadeFromHoldsPicture = copyTexture(to, to: from, in: cmd)
+        } else {
+            fadeFromHoldsPicture = false
+        }
+        if let to = fadeTo {
+            fadeToHoldsPicture = copyTexture(mean, to: to, in: cmd)
+        }
+        fadeStartedAt = CACurrentMediaTime()
+    }
 
     private func keepShownTraced(_ drawable: CAMetalDrawable,
                                  in cmd: MTLCommandBuffer) {
@@ -1096,7 +1247,9 @@ public final class ImpostorRenderer {
             shownTraced = device.makeTexture(descriptor: d)
         }
         guard let kept = shownTraced else { return }
-        copyTexture(drawable.texture, to: kept, in: cmd)
+        _ = copyTexture(drawable.texture, to: kept, in: cmd)
+        // **AND WHO IS STILL WRITING IT**, so a reader can wait.
+        shownTracedWriter = cmd
     }
 
     /// False when there is nothing kept at this size, so the caller
@@ -1134,6 +1287,11 @@ public final class ImpostorRenderer {
     /// One readback of a square of the window: an instrument, never called
     /// by the app.
     public func shownGrain(window: Int = 400) -> Double? {
+        // The copy has to have landed before the bytes mean anything.
+        // This is instrumentation, so a wait here costs a measurement and
+        // never a frame.
+        shownTracedWriter?.waitUntilCompleted()
+        shownTracedWriter = nil
         guard let tex = shownTraced, tex.width > 2, tex.height > 2
         else { return nil }
         let side = min(window, min(tex.width, tex.height))
@@ -1736,7 +1894,7 @@ public final class ImpostorRenderer {
         }
         if let sink = Self.gpuTimeSink, present {
             cmd.addCompletedHandler { buffer in
-                sink(buffer.gpuEndTime - buffer.gpuStartTime)
+                sink(buffer.gpuEndTime - buffer.gpuStartTime, 0)  // shows the mean; traces nothing
             }
         }
         if present { cmd.present(drawable) }
@@ -1823,7 +1981,18 @@ public extension ImpostorRenderer {
         guard let cmd = queue.makeCommandBuffer() else {
             throw RenderError.noCommandQueue
         }
-        try accumulation.resolve(mean, onto: drawable.texture, in: cmd)
+        // **AND IT FINISHES A FADE THAT IS STILL RUNNING.**
+        //
+        // Tracing stops at `denoiseShownBelow` samples, so the LAST
+        // change a reader sees — the converged picture, with its
+        // smoothing taken away — starts its fade on the final traced
+        // frame and then has no traced frame left to finish on. Every
+        // frame after it arrives here. Without this the screen would hold
+        // whatever part-finished blend the fade had reached and stay
+        // there, which is a worse artefact than the swap: a permanently
+        // half-faded figure that no sample count explains.
+        try presentFade(onto: drawable, fallback: mean,
+                        in: cmd, through: accumulation)
         finishTraced(drawable, outline: outline, colourVision: colourVision,
                      in: cmd)
         // **A HELD FRAME REPORTS ITS COST TOO, which is almost none.**
@@ -1841,7 +2010,7 @@ public extension ImpostorRenderer {
         // bar drop when the figure is done.
         if let sink = Self.gpuTimeSink {
             cmd.addCompletedHandler { buffer in
-                sink(buffer.gpuEndTime - buffer.gpuStartTime)
+                sink(buffer.gpuEndTime - buffer.gpuStartTime, 0)  // shows the mean; traces nothing
             }
         }
         cmd.present(drawable)
@@ -2032,9 +2201,64 @@ public extension ImpostorRenderer {
             // A frame held on screen is judged by eye, so it is filtered
             // as hard as the frame at `denoiseBelow` is — the widest stop
             // this filter was ever measured to be an improvement at.
-            let forStop = shown
-                ? min(sampleIndex + 1, Self.denoiseBelow)
-                : sampleIndex + 1
+            // **AND THEN IT LETS GO GRADUALLY, because switching a
+            // filter off is something the eye sees.**
+            //
+            // Marc, of build 69: *"still flickers and jumps after rotation
+            // stops"*. This line was the jump. A shown frame was filtered
+            // at `denoiseBelow`'s strength for its whole life — the stop
+            // never narrowed, however many samples were behind it — and
+            // then at `denoiseShownBelow` the filter stopped running at
+            // all. Measured on 1UBQ as grain: 3.64 at one sample, 3.19,
+            // 3.16, 3.14, 3.07 as it settled, and **3.43 when it
+            // finished**. The last thing a reader saw was the picture
+            // getting worse, in one step, at the moment it was done.
+            //
+            // So the stop narrows towards the frame's true sample count
+            // over the second half of the settle, and by the time the
+            // filter is switched off it is already doing nothing. Squared,
+            // so it stays wide for most of the way and gives up late: the
+            // early steps are what `denoiseShownBelow` was raised for, and
+            // they are unchanged.
+            let forStop: Int
+            if shown {
+                let n = sampleIndex + 1
+                // **AND THE TAPER HAS TO FINISH AT THE LAST STEP ANYONE
+                // SEES, which is not where the filter stops running.**
+                //
+                // The first attempt at this faded from 64 to
+                // `denoiseShownBelow`, squared so it gave up late. It
+                // failed its own check — *"the image got WORSE as it
+                // settled: 7.69 at 129 samples became 7.87 at 257"* — for
+                // a reason the schedule makes obvious the moment it is
+                // written down: `RefinementSteps` puts a frame on screen
+                // when its sample count DOUBLES, so the steps are 65, 129,
+                // 257, and the last one before the cutoff is 129. A taper
+                // still doing real work at 129 has its whole remaining
+                // strength removed in one visible step.
+                //
+                // So it finishes at 128. Past there the stop is the one
+                // the sample count warrants, the extra strength is gone,
+                // and switching the filter off at 256 removes something
+                // that was already doing almost nothing.
+                //
+                // Below 64 nothing changes: that is the range the anti-
+                // speckle work raised `denoiseBelow` for.
+                let holdTo = Self.denoiseBelow * 8        // 64
+                let fadedBy = Self.denoiseBelow * 16      // 128
+                if n <= holdTo {
+                    forStop = min(n, Self.denoiseBelow)
+                } else if n >= fadedBy {
+                    forStop = n
+                } else {
+                    let t = Double(n - holdTo) / Double(fadedBy - holdTo)
+                    let widened = Double(Self.denoiseBelow)
+                        + t * (Double(n) - Double(Self.denoiseBelow))
+                    forStop = max(Self.denoiseBelow, Int(widened.rounded()))
+                }
+            } else {
+                forStop = sampleIndex + 1
+            }
             return d.denoise(copy, scratch: g.scratch,
                              normal: g.normal, albedo: g.albedo,
                              samples: forStop,
@@ -2136,7 +2360,18 @@ public extension ImpostorRenderer {
                     /// `RefinementSteps.shows(from:to:)`, which the caller
                     /// asks. False leaves the previously presented frame
                     /// up, which is the whole point of it.
-                    present: Bool = true) throws {
+                    present: Bool = true,
+                    /// **TRUE ONLY WHERE A FADE SHOULD START.**
+                    ///
+                    /// `RefinementSteps` says a visibly better picture
+                    /// exists; `present` is also true on the frames that
+                    /// merely carry a fade along. Keyed on the sample
+                    /// count instead of this, the fade restarted every
+                    /// frame — every traced frame changes the count — and
+                    /// kept re-aiming at the newest unfiltered mean, which
+                    /// put 6.73 grain on screen between two pictures that
+                    /// measured 2.93 and 3.14.
+                    newPicture: Bool = true) throws {
         let width = drawable.texture.width
         let height = drawable.texture.height
         guard width > 0, height > 0 else { return }
@@ -2207,7 +2442,25 @@ public extension ImpostorRenderer {
         // Same number of presents, same pacing, and the screen holds the
         // picture it was given until there is a visibly better one.
         if present {
-            try accumulation.resolve(mean, onto: drawable.texture, in: cmd)
+            // **A NEW PICTURE ARRIVES OVER A FIFTH OF A SECOND, not in
+            // one frame.** See `fadeSeconds`.
+            //
+            // A fade starts when the sample count behind the image
+            // changes, which is what makes it a different picture. Frames
+            // presented during a fade carry the same count and only move
+            // `t` along, so re-presenting does not restart it.
+            if newPicture {
+                let first = lastPresentedSamples < 0
+                lastPresentedSamples = sampleIndex + samplesThisFrame
+                beginFade(to: mean, in: cmd)
+                // Nothing to fade from on the first frame after a load:
+                // the alternative is fading up from an undefined texture,
+                // which is how a ghost of the previous structure gets on
+                // screen.
+                if first { fadeStartedAt -= Self.fadeSeconds }
+            }
+            try presentFade(onto: drawable, fallback: mean,
+                            in: cmd, through: accumulation)
             // **THE TRACED FRAME'S GPU TIME, which nothing was measuring.**
             // The sink was attached to the raster pass alone, so
             // `--frametest` on a traced figure reported the median of the
@@ -2236,7 +2489,7 @@ public extension ImpostorRenderer {
         }
         if let sink = Self.gpuTimeSink {
             cmd.addCompletedHandler { buffer in
-                sink(buffer.gpuEndTime - buffer.gpuStartTime)
+                sink(buffer.gpuEndTime - buffer.gpuStartTime, samplesThisFrame)
             }
         }
         cmd.present(drawable)

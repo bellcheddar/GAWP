@@ -2395,8 +2395,8 @@ extension InteractionTest {
                   + "events would be discarded.")
             exit(2)
         }
-        ImpostorRenderer.gpuTimeSink = { t in
-            Task { @MainActor in FrameCounter.shared.recordGPU(t) }
+        ImpostorRenderer.gpuTimeSink = { t, n in
+            Task { @MainActor in FrameCounter.shared.recordGPU(t, samples: n) }
         }
         let counter = FrameCounter.shared
         // The metal view's middle, in the window's bottom-left coordinates,
@@ -2670,6 +2670,9 @@ extension InteractionTest {
         // the count of showings is the number that describes that. One per
         // frame is a crawl; `RefinementSteps` makes it nine.
         let shownAtRelease = FrameCounter.shared.refinementsShown
+        // Frames put on screen, as against pictures put on screen: the
+        // fade is the difference between the two.
+        let framesAtRelease = FrameCounter.shared.frames
         do {
             let start = CACurrentMediaTime()
             while CACurrentMediaTime() - start < 8 {
@@ -2685,6 +2688,8 @@ extension InteractionTest {
         // image again — counted in, the total said 14 showings for a
         // settle that had 3.
         let shownAtConvergence = FrameCounter.shared.refinementsShown
+        let presentedDuringSettle =
+            FrameCounter.shared.frames - framesAtRelease
         // The converged picture's own grain: edges and texture, which are
         // in the finished figure and are not speckle. Every step is judged
         // against this rather than against zero.
@@ -2887,6 +2892,47 @@ extension InteractionTest {
                     previous = r.grain
                 }
                 print("drag      grain by step: " + steps.joined(separator: " "))
+                // **AND EACH NEW PICTURE ARRIVES OVER SEVERAL
+                // FRAMES, not in one.**
+                //
+                // Marc, of build 69: *"still flickers and jumps after
+                // rotation stops"*. Each refinement replaced the screen in
+                // a single swap, and the last one — the converged picture,
+                // with its smoothing taken away — was the largest jump of
+                // all. `ImpostorRenderer.fadeSeconds` spreads each change
+                // over a fifth of a second.
+                //
+                // **THIS COUNTS FRAMES AND NOT GRAIN, deliberately.** My
+                // first attempt asserted that grain never rises while
+                // settling, and that is the wrong invariant twice over:
+                // the converged image is GRAINIER than the smoothed steps
+                // before it — `shouldFilter` says why, and it is the
+                // truthful picture — and the probe's own frame-to-frame
+                // variation is around 0.2, which is the size of the thing
+                // being measured. A test cannot be built on a number whose
+                // noise is its signal. How many frames carried a change is
+                // exact, and it is what the fix actually does.
+                let carried = presentedDuringSettle
+                // **THE NUMBER OF PICTURES, which is the refinement
+                // count and not the plateau count.** Plateaus are cut from
+                // the grain series, and the fade makes grain move a little
+                // on every reading — so the first version of this divided
+                // 91 presented frames by 31 "changes" and concluded each
+                // picture arrived in 2.9 frames, when about twenty-two
+                // frames carried each of the four.
+                let changes = max(1, shown)
+                let perChange = Double(carried) / Double(changes)
+                if perChange < 3 {
+                    failures.append("""
+                        each new picture arrived over \
+                        \(String(format: "%.1f", perChange)) frame(s): \
+                        \(carried) presented across \(changes) change(s). \
+                        A refinement that lands in one frame is the swap \
+                        build 69 was reported for — see \
+                        `ImpostorRenderer.fadeSeconds`, which should be \
+                        spreading each one over about a dozen frames.
+                        """)
+                }
                 print(String(format:
                     "drag      grain %.2f at %d samples at worst, %.2f "
                     + "settled (%d readings, %d px of a %d pt square)",
@@ -3349,8 +3395,8 @@ extension InteractionTest {
                   + "events would be discarded.")
             exit(2)
         }
-        ImpostorRenderer.gpuTimeSink = { t in
-            Task { @MainActor in FrameCounter.shared.recordGPU(t) }
+        ImpostorRenderer.gpuTimeSink = { t, n in
+            Task { @MainActor in FrameCounter.shared.recordGPU(t, samples: n) }
         }
         let counter = FrameCounter.shared
         // The pointer has to be OVER the viewport: a scroll event is

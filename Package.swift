@@ -1,9 +1,20 @@
 // swift-tools-version: 6.2
 import PackageDescription
+import Foundation
 
 // GAWP — Graphical Atomic Workbench for Proteins
 // Phase 1 declares only the headless targets. GAWPRender and GAWPUI are added in
 // Phase 2 (see BUILD.md); their directories carry a README until then.
+/// Where `Vendor/rdkit/lib` is on this machine, as an absolute path.
+///
+/// `#filePath` is this manifest, so the answer does not depend on which
+/// directory the build, the test runner or the CLI happened to start in.
+/// See `Vendor/rdkit/README.md`.
+let vendoredRDKit = URL(fileURLWithPath: #filePath)
+    .deletingLastPathComponent()
+    .appendingPathComponent("Vendor/rdkit/lib")
+    .path
+
 let package = Package(
     name: "GAWP",
     // **macOS 26, chosen 2026-11-24.** Marc: "Osx 26 is allowed... Lets use
@@ -69,8 +80,53 @@ let package = Package(
         // Migrate: .pml / .cxc readers. Doubles as a Phase 3 data generator.
         .target(name: "GAWPMigrate", dependencies: ["GAWPGrammar"]),
 
+        // RDKit, behind a C door. See `Vendor/rdkit/README.md` for what is
+        // vendored and why, and `Sources/CRDKitShim/include/gawp_rdkit.h`
+        // for the whole surface: four functions, no C++ above this target.
+        //
+        // The flags are unsafe in SwiftPM's sense — they name paths — which
+        // is allowed because GAWP is the root package and nothing depends on
+        // it. The paths are inside the repository, so the build does not
+        // reach outside it.
+        .target(
+            name: "CRDKitShim",
+            path: "Sources/CRDKitShim",
+            cxxSettings: [
+                .headerSearchPath("../../Vendor/rdkit/include"),
+                .unsafeFlags(["-std=c++20"]),
+            ],
+            linkerSettings: [
+                .unsafeFlags([
+                    "-L\(vendoredRDKit)",
+                    // **TWO RPATHS, FOR TWO PLACES THE SAME CODE RUNS.**
+                    //
+                    // In the bundled app the dylibs sit in Contents/
+                    // Frameworks, which is what `bundle.sh` puts there and
+                    // what the store signs. In a test or a CLI run they are
+                    // still in the repository, and the binary is somewhere
+                    // under .build at a depth that is not fixed — so that
+                    // one is absolute, resolved from this manifest's own
+                    // location rather than from a working directory the
+                    // test runner chooses.
+                    "-Xlinker", "-rpath",
+                    "-Xlinker", "@executable_path/../Frameworks",
+                    "-Xlinker", "-rpath", "-Xlinker", vendoredRDKit,
+                ]),
+                .linkedLibrary("RDKitSmilesParse"),
+                .linkedLibrary("RDKitGraphMol"),
+                .linkedLibrary("RDKitDepictor"),
+                .linkedLibrary("RDKitDistGeomHelpers"),
+                .linkedLibrary("RDKitForceFieldHelpers"),
+                .linkedLibrary("RDKitForceField"),
+                .linkedLibrary("RDKitDescriptors"),
+                .linkedLibrary("RDKitSubstructMatch"),
+                .linkedLibrary("RDKitMolTransforms"),
+                .linkedLibrary("RDKitRDGeneral"),
+                .linkedLibrary("RDKitRDGeometryLib"),
+            ]),
+
         // Data: entity resolver, content-addressed cache, egress ledger, air-gap.
-        .target(name: "GAWPData", dependencies: ["GAWPCore"]),
+        .target(name: "GAWPData", dependencies: ["GAWPCore", "CRDKitShim"]),
 
         // Style: OKLCH palette, ramps, legends. No dependencies — it is colour
         // maths and tables, needed by both the renderer and the UI.

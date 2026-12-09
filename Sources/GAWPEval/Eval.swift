@@ -138,9 +138,11 @@ public struct Eval {
             // resolved through the engine so this cannot disagree with what
             // the figure drew.
             return try? engine.resolve(object)
-        case .literal, .reference:
+        case .literal, .reference, .smiles:
             // A bare name or a pronoun has no footprint without the register,
-            // which lives in the session rather than here.
+            // which lives in the session rather than here. Nor has a SMILES:
+            // it names a molecule to build, and until it is built there are
+            // no atoms for it to have touched.
             return nil
         }
     }

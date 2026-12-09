@@ -450,6 +450,20 @@ public indirect enum ObjectPhrase: Equatable, Sendable {
     case noun(NounPhrase)
     case reference(String)
     case literal(String)
+    /// **A MOLECULE TYPED OUT RATHER THAN NAMED.**
+    ///
+    ///     load smiles CC(=O)Oc1ccccc1C(=O)O
+    ///
+    /// Its own case and not a `literal`, because the two are resolved
+    /// differently and a resolver that read one as the other would go
+    /// looking for a four-character accession called
+    /// `CC(=O)Oc1ccccc1C(=O)O` and report that the PDB does not have it.
+    /// GRAMMAR.md §9.1's rule, applied: when two things are fetched from
+    /// different places, the sentence says which.
+    ///
+    /// The lexer splits on whitespace alone, so `()[]=#@+-/\%` and the
+    /// digits all survive into one chunk and nothing here needs quoting.
+    case smiles(String)
     /// **TWO OR MORE NOUN PHRASES, JOINED BY `and`.**
     ///
     /// GRAMMAR.md §588 carried this as an open item for the author from
@@ -492,6 +506,9 @@ public indirect enum ObjectPhrase: Equatable, Sendable {
         switch self {
         case .noun(let n): return Renderer.noun(n)
         case .reference(let r), .literal(let r): return r
+        // Renders back as it was typed, so the journal's line reloads the
+        // same molecule. See `Session.apply`.
+        case .smiles(let s): return "smiles \(s)"
         case .conjunction(let list):
             return list.map(\.text).joined(separator: " and ")
         }

@@ -168,7 +168,6 @@ struct LigandCard: View {
             // atom and `finish` leaves half a bond at the edges, which is
             // enough for one letter and not for `NH2` at the end of a
             // chain that reaches the border.
-            let inset = CGFloat(Self.inset)
             let place = drawn.placement(inWidth: Double(size.width),
                                         height: Double(size.height),
                                         inset: Self.inset)

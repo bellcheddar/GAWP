@@ -1348,12 +1348,49 @@ final class FrameCounter {
 
     /// GPU milliseconds per frame, as reported by the command buffer.
     private(set) var gpuSamples: [Double] = []
-    func recordGPU(_ seconds: Double) {
+    func recordGPU(_ seconds: Double, samples: Int = 1) {
         guard seconds > 0 else { return }
         gpuSamples.append(seconds * 1000)
         recent.append(seconds * 1000)
         if recent.count > 30 { recent.removeFirst(recent.count - 30) }
+        // **PER SAMPLE, because that is what the batch decision needs.**
+        // A frame's cost is the batch's cost, and `traceBatch` is choosing
+        // the batch — it has to divide by what the last frames carried or
+        // it reads its own output as its input.
+        //
+        // **AND A FRAME THAT TRACED NOTHING IS NOT A DATA POINT.** Showing
+        // the accumulated mean again costs a resolve and a present and no
+        // samples at all; counting it as one would halve the measured cost
+        // of a sample and the batch would be sized from a number no trace
+        // ever produced.
+        guard samples > 0 else { return }
+        perSample.append(seconds * 1000 / Double(samples))
+        if perSample.count > 30 {
+            perSample.removeFirst(perSample.count - 30)
+        }
+        Self.costPerSample = recentCostPerSample
     }
+
+    private var perSample: [Double] = []
+
+    /// The median cost of ONE traced sample over the last thirty frames,
+    /// in milliseconds. 0 when nothing has been traced yet, which callers
+    /// read as "no measurement, use the fixed limit".
+    var recentCostPerSample: Double {
+        guard !perSample.isEmpty else { return 0 }
+        let s = perSample.sorted()
+        return s[s.count / 2]
+    }
+
+    /// **THE SAME NUMBER, READABLE WHERE THE DECISION IS MADE.**
+    ///
+    /// `traceBatch` is nonisolated and `FrameCounter` is on the main actor,
+    /// so the batch cannot ask for the measurement directly. Published here
+    /// the way `gpuTimeSink` already is: written on the main actor as each
+    /// frame is recorded, read wherever. A torn or one-frame-stale `Double`
+    /// changes a batch size by one and nothing else — it is not a fact
+    /// anything is checked against.
+    nonisolated(unsafe) static var costPerSample: Double = 0
 
     /// **THE LAST THIRTY FRAMES, for a decision that must be made DURING a
     /// drag rather than after it.**
@@ -2079,8 +2116,8 @@ struct ShellView: View {
     }
 
     private func runFrameTest(for seconds: Double) {
-        ImpostorRenderer.gpuTimeSink = { t in
-            Task { @MainActor in FrameCounter.shared.recordGPU(t) }
+        ImpostorRenderer.gpuTimeSink = { t, n in
+            Task { @MainActor in FrameCounter.shared.recordGPU(t, samples: n) }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
             let n = FrameCounter.shared.frames
@@ -3957,8 +3994,8 @@ struct ShellView: View {
         // own sink. A reader in the margin needs the clock running whenever
         // the app is drawing.
         if ImpostorRenderer.gpuTimeSink == nil {
-            ImpostorRenderer.gpuTimeSink = { t in
-                Task { @MainActor in FrameCounter.shared.recordGPU(t) }
+            ImpostorRenderer.gpuTimeSink = { t, n in
+                Task { @MainActor in FrameCounter.shared.recordGPU(t, samples: n) }
             }
         }
         if let seconds = frametestSeconds { runFrameTest(for: seconds) }
@@ -4642,6 +4679,32 @@ struct ShellView: View {
     /// loop, and the line stands until it does. Reporting that as failure
     /// would delete every network load the instant it started.
     enum LoadOutcome { case loaded, fetching, failed }
+
+    /// **A MOLECULE TYPED OUT, BUILT HERE RATHER THAN FETCHED.**
+    ///
+    /// RDKit reads the string, lays it out and embeds it; `SMILES.structure`
+    /// writes that as mmCIF and reads it back through the same reader every
+    /// other structure comes through, so what lands on the canvas is a
+    /// `Structure` with nothing special about it. See `Vendor/rdkit`.
+    ///
+    /// **THE REFUSAL IS THE REASON RDKIT GAVE**, carried through rather than
+    /// replaced. It names the character it stopped at, which is the part a
+    /// reader who mistyped a ring closure can act on; "that is not a valid
+    /// SMILES" is true of the whole string and tells them nothing.
+    @discardableResult
+    private func loadSMILES(_ text: String, as given: String?) -> LoadOutcome {
+        do {
+            let structure = try SMILES.structure(text)
+            adopt(structure, named: given ?? text)
+            return .loaded
+        } catch let refusal as SMILES.Refusal {
+            problem("\(refusal.smiles): \(refusal.reason)")
+            return .failed
+        } catch {
+            problem("\(text): it could not be built — \(error)")
+            return .failed
+        }
+    }
 
     @discardableResult
     private func loadStructure(named accession: String,
@@ -8573,7 +8636,18 @@ struct ShellView: View {
             // See `pendingOpeningLook`: the defaults this load causes are
             // held until the `load` itself has reached the journal.
             deferringOpeningLook = true
-            let outcome = loadStructure(named: target, as: given)
+            // **A TYPED MOLECULE TAKES THE OTHER ROUTE.**
+            //
+            // `loadStructure(named:)` asks the PDB for an accession, and
+            // `CC(=O)Oc1ccccc1C(=O)O` is not one: it would be classified,
+            // refused for its shape, and the reader told that it is not a
+            // valid id — true, and no use to somebody who typed a molecule.
+            let outcome: LoadOutcome
+            if case .smiles(let text)? = st.object {
+                outcome = loadSMILES(text, as: given)
+            } else {
+                outcome = loadStructure(named: target, as: given)
+            }
             deferringOpeningLook = false
             // **AND IF IT DID NOT LOAD, THE LINE GOES AND THE RUN STOPS** —
             // here, before `CommandLayer.run` puts the same statement into
@@ -9986,10 +10060,32 @@ struct CanvasWorkspace: View {
             // somebody might plausibly grab the figure again. After two
             // seconds of stillness they have stopped, and the rest of the
             // convergence can go at full width.
+            //
+            // **AND THE SIZE IS A TIME, NOT A COUNT.**
+            //
+            // Marc, of build 69: *"still flickers and jumps after rotation
+            // stops"*. Two samples is "about 20 ms" on 1UBQ and nothing of
+            // the kind on a spike trimer, where one sample is 31 ms: two
+            // measured 65 ms at the release, and eight after two seconds
+            // would be a quarter of a second in which the picture does not
+            // move at all. The comment above says the batch is the hitch
+            // and then sizes it by a number that cannot know.
+            //
+            // `recentCostPerSample` is what the last thirty frames actually
+            // cost, divided by what each carried. A frame is allowed two
+            // display intervals while somebody might still grab the figure,
+            // and four once they have plainly stopped — so a small molecule
+            // still batches eight and converges as fast as it ever did, and
+            // a large one batches one and keeps moving.
+            let perSample = FrameCounter.costPerSample
+            func affordable(_ budget: Double) -> Int {
+                guard perSample > 0.1 else { return limit }
+                return max(1, Int(budget / perSample))
+            }
             switch still {
             case ..<Self.stillBeforeBatching: return 1
-            case ..<2.0: return min(2, limit)
-            default: return limit
+            case ..<2.0: return min(2, limit, affordable(33))
+            default: return min(limit, affordable(66))
             }
         }
 
@@ -13020,10 +13116,22 @@ struct CanvasWorkspace: View {
                             // picture of somewhere the camera has left.
                             let viewChanged =
                                 engine.lastShownCamera != engine.camera
-                            let shows = RefinementSteps.shows(
+                            // **AND WHILE A FADE IS RUNNING, every
+                            // frame is presented.**
+                            //
+                            // `RefinementSteps` answers "is there a
+                            // visibly better picture", which is the right
+                            // question for starting a change and the
+                            // wrong one for finishing it: a fade that
+                            // advanced only at the next doubling would
+                            // take its steps seconds apart and be the
+                            // swap it exists to replace. See
+                            // `ImpostorRenderer.fadeSeconds`.
+            let refines = RefinementSteps.shows(
                                 from: acc.samples,
                                 to: acc.samples + batch,
                                 viewChanged: viewChanged)
+                            let shows = refines || engine.renderer.isFading
                             try? engine.renderer.drawTraced(
                                 into: drawable, tracer: tracer,
                                 camera: engine.camera, accumulation: acc,
@@ -13035,10 +13143,23 @@ struct CanvasWorkspace: View {
                                 outline: !engine.pickIDsStale,
                                 colourVision: colourVision,
                                 samplesThisFrame: batch,
-                                present: shows)
+                                present: shows,
+                                newPicture: refines)
                             FrameCounter.shared.tracedFrames += 1
                             FrameCounter.shared.tracedNewFrames += 1
-                            if shows {
+                            // **A FADE FRAME IS NOT A REFINEMENT.**
+                            //
+                            // `refinementsShown` is what `--dragtest`
+                            // counts to tell steps from a frame-by-frame
+                            // crawl, and the first version of the fade
+                            // made it count presents: 91 of them on 1UBQ,
+                            // reported as a crawl. It was right to — by
+                            // that number the two are identical. They are
+                            // not the same thing, and the number has to
+                            // say which it is looking at: how many
+                            // different pictures were put up, not how many
+                            // frames carried them.
+                            if refines {
                                 FrameCounter.shared.refinementsShown += 1
                                 // What is on screen now, so the next frame
                                 // can ask the same question.

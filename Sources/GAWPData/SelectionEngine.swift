@@ -429,6 +429,19 @@ public struct SelectionEngine {
         case .reference(let r), .literal(let r):
             if let s = named[r.lowercased()] { return s }
             return try reference(r, hint: nil)
+        // **A SMILES IS SOMETHING TO LOAD, NEVER SOMETHING TO SELECT.**
+        //
+        // `select smiles CCO` does not mean anything: the string names a
+        // molecule to build, not atoms already on the canvas. Once it is
+        // loaded it has a name like any other structure and is selected by
+        // that. Saying so here rather than falling through to `reference`,
+        // which would go looking for a selection called "CCO" and report
+        // that there isn't one — true, and no help at all.
+        case .smiles(let text):
+            throw SelectionError.couldNotResolveHere(
+                "\(text) is a SMILES string, which names a molecule to "
+                + "load rather than something already in the figure. "
+                + "`load smiles \(text)` first, then select it by name.")
         case .conjunction(let parts):
             // **THE UNION, AND EVERY PART MUST RESOLVE.**
             //

@@ -38,6 +38,12 @@ public struct Session: Sendable {
             structures.append(m.operands[0])
         } else if st.verb == .load, case .literal(let lit)? = st.object {
             structures.append(lit)
+        } else if st.verb == .load, case .smiles(let text)? = st.object {
+            // **A TYPED MOLECULE IS A STRUCTURE TOO**, so `colour CCO by
+            // element` finds it. Registered under the string itself when
+            // no `as` name was given: that is what the reader has to refer
+            // to it by, because it is what they typed.
+            structures.append(text)
         }
 
         // Expand the working structure into an explicit `of` filter.
