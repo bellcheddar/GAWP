@@ -18,8 +18,28 @@ import GAWPStyle
 /// Asserted on the ATOM SET the surface is built over, which is where the
 /// defect was. The mesh was a faithful surface of the wrong atoms, so a
 /// test of the mesh would have passed.
-@Suite("a surface covers the macromolecule, not its solvent")
+@Suite("a surface covers the macromolecule, not its solvent", .serialized,
+        .disabled(if: Pregate.isFast, Pregate.reason))
 struct SurfaceCoverageTests {
+
+    // **RAYMARCHED, NOT MESHED, AND THE ASSERTIONS ARE UNCHANGED.**
+    //
+    // Every test here asserts on the ATOM SET a surface is built over, or on
+    // the radii those atoms are drawn at. `SceneRenderer` decides both
+    // BEFORE it chooses a route — `surfacedAtoms` and the "left out" notice
+    // are set at the shared step, and the `.mesh` branch comes after — so
+    // marching cubes over 1ATP was computed and then not looked at.
+    //
+    // It was the most expensive thing in the suite. Of the 1,008 s that
+    // `GAWPRenderTests` takes, and which sets the whole suite's wall clock
+    // because the eight bundles run together, these five tests were 99 s,
+    // and `theProteinIsUnchanged` alone was 80 s because it surfaces twice.
+    //
+    // The suite's own docstring already said what it measures: *"Asserted on
+    // the ATOM SET the surface is built over, which is where the defect was.
+    // The mesh was a faithful surface of the wrong atoms, so a test of the
+    // mesh would have passed."* A mesh that no assertion reads is time spent
+    // to no purpose. `SurfaceMeshTests` covers the mesh itself.
 
     static func structure(_ name: String) throws -> Structure {
         let url = URL(fileURLWithPath: #filePath)
@@ -37,7 +57,7 @@ struct SurfaceCoverageTests {
         for l in lines { _ = scene.apply(try Canon.parse(l)) }
         var notices: [String] = []
         let state = try SceneRenderer.build(
-            scene: scene, structure: s, device: device, surfaces: .mesh,
+            scene: scene, structure: s, device: device, surfaces: .raymarch,
             notify: { notices.append($0) })
         return (state.surfacedAtoms, notices)
     }
@@ -125,7 +145,7 @@ struct SurfaceCoverageTests {
         var scene = SceneState()
         _ = scene.apply(try Canon.parse("show atoms as surface"))
         let state = try SceneRenderer.build(
-            scene: scene, structure: s, device: device, surfaces: .mesh,
+            scene: scene, structure: s, device: device, surfaces: .raymarch,
             notify: { _ in })
         let pr = state.geometry.positionRadius.contents()
             .bindMemory(to: Float.self, capacity: s.atomCount * 4)

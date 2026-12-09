@@ -24,7 +24,8 @@ import GAWPStyle
 /// So this asserts what the filter is for. At every count the viewport
 /// filters at, the filtered frame's error against the reference must be
 /// LOWER than the unfiltered frame's.
-@Suite("the live denoiser moves a frame towards the converged image")
+@Suite("the live denoiser moves a frame towards the converged image", .serialized,
+        .disabled(if: Pregate.isFast, Pregate.reason))
 struct DenoiseErrorTests {
 
     static let width = 320, height = 240

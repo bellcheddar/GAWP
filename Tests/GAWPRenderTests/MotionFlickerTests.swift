@@ -23,10 +23,11 @@ import GAWPStyle
 /// the picture DID between consecutive frames with what a converged picture
 /// does between the same two cameras. The converged change is the motion;
 /// whatever is left over is flicker.
-@Suite("a traced figure does not sparkle while it turns")
+@Suite("a traced figure does not sparkle while it turns", .serialized,
+        .disabled(if: Pregate.isFast, Pregate.reason))
 struct MotionFlickerTests {
 
-    static let width = 640, height = 480
+    static let width = 320, height = 240
     static let ground = SIMD3<Float>(0.05, 0.05, 0.06)
 
     static func luma(_ f: ImpostorRenderer.Frame) -> [Float] {

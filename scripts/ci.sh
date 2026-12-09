@@ -94,6 +94,26 @@ stay_awake_begin 14400
 # since has left its temporary ledger in /tmp.
 trap 'rm -rf "$lockdir"; rm -f "$GAWP_EGRESS_LEDGER"; stay_awake_end' EXIT
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
+# **THE GATE REFUSES TO RUN AS THE PRE-GATE, BY NAME.**
+#
+# `scripts/pregate.sh` sets GAWP_FAST=1, which disables the four GPU-bound
+# suites in GAWPRenderTests — 1,008 s of the suite's wall clock. That is the
+# right trade for a two-minute check before the twenty-minute one, and it
+# would be a silent hole here: the gate would print a green it had not
+# earned, over 500 tests it never ran.
+#
+# The count check below would catch it too, since RELEASE_REVIEW states an
+# exact figure. This refuses first, and says which variable and why, because
+# a failure that names its cause costs one run and a count mismatch costs
+# three.
+if [ -n "${GAWP_FAST-}" ]; then
+  echo "ci        REFUSED: GAWP_FAST is set, and that is the pre-gate's flag." >&2
+  echo "          It disables the four GPU-bound suites in GAWPRenderTests," >&2
+  echo "          so this run would report a green over tests it never ran." >&2
+  echo "          Run ./scripts/pregate.sh for the fast check, or unset it." >&2
+  exit 1
+fi
+
 echo "── build ──"
 # **A VALUE COMPUTED AND NEVER READ IS A FEATURE THAT IS NOT WIRED**, and the
 # compiler already says so.

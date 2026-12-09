@@ -20684,3 +20684,93 @@ the table ends, so the next block cannot break it.
 clear — `ribbonScale`, the ramp the sequence row reads. Written this morning
 for Marc's reset link, failing this afternoon on a field added four hours
 later, which is the whole reason it reads the declarations rather than a list.
+
+## Twenty minutes for an answer a filtered run had in one
+
+Marc, 2026-12-08, after four `ci.sh` runs on one change: *"why is everything
+taking so long?"* The honest answer was that three of those runs bought
+information a two-minute subset already had, so the first thing to do was
+find out where the twenty minutes actually goes. **Nothing in the gate was
+timed.** It ran 30-odd stages and reported none of their costs.
+
+### The suite is one bundle, and that bundle is four suites
+
+| bundle | wall | tests |
+|---|---|---|
+| **GAWPRenderTests** | **1,008 s** | 525 |
+| GAWPCorpusTests | 385 s | 68 |
+| GAWPGrammarTests | 359 s | 278 |
+| GAWPDataTests | 203 s | 840 |
+| GAWPStyleTests | 144 s | 985 |
+| GAWPEvalTests | 1.7 s | 33 |
+| GAWPMigrateTests | 0.7 s | 32 |
+
+`test-fast.sh` overlaps the bundles, so the longest one IS the test stage.
+Inside it, four suites are the whole 1,008 s: the motion-flicker suite at
+437 s, temporal reuse at 181 s, surface coverage at 175 s and the denoiser
+at 127 s.
+
+### Twenty-four cores are SLOWER than one
+
+The same bundle, serially: **613 s, at 98% of one core.** Parallel: 1,008 s.
+The four heavy suites are GPU-bound and thrash against each other — the same
+pressure that KILLED this bundle mid-run on 2026-12-06 and left no `.rc`
+file. Measured per suite, in isolation against in-bundle:
+
+| suite | alone | in the bundle |
+|---|---|---|
+| motion flicker | 161 s | 437 s |
+| temporal reuse | 55 s | 181 s |
+| surface coverage | 99 s | 175 s |
+
+Roughly three times the cost for running them together. A first attempt at
+the sum of per-test durations said 3,024 s and was WRONG: the grep matched
+`✔ Suite` lines, which aggregate their own tests. Tests alone sum to 322 s
+of the 1,008 s, and nine tests are 275 s of that 322 s.
+
+### A mesh computed and then not looked at
+
+The slowest test in the suite was `show the protein as surface` is the same
+atoms at **80 s**, and the next two at 40 s each. Every test in that suite
+asserts on the ATOM SET a surface is built over, or the radii those atoms
+are drawn at — both decided at a shared step BEFORE `SceneRenderer` chooses
+between raymarching and meshing. So marching cubes ran over 1ATP and no
+assertion ever read it. The suite's own docstring said as much: *"Asserted
+on the ATOM SET the surface is built over … a test of the mesh would have
+passed."*
+
+    surface coverage, 5 tests     99.4 s  ->  31.2 s   (.raymarch)
+
+**Reach proved by mutation, not by the tests still passing.** `isWater`
+forced to `false`: three of the five fail. The radius test does not — it
+filters by the predicate that was broken, so it goes vacuous — and a second
+mutation, the nonbonded radius set to 1.9 Å, fails it as it should.
+
+    motion flicker, 2 tests      161.0 s  ->  71.6 s   (320x240, was 640x480)
+
+That suite was rendering 640x480 while `DenoiseErrorTests` beside it had
+already settled on 320x240. Its reach is self-evident from its own output,
+because it measures the OLD behaviour next to the new one, and the margins
+at the lower resolution are not close:
+
+| figure | sparkling per thousand, was | now |
+|---|---|---|
+| sticks | 38.2 | 1.2 |
+| spheres | 16.2 | 0.2 |
+| structure | 11.8 | 0.2 |
+
+### The two minutes before the twenty
+
+`scripts/pregate.sh` builds, then runs the bundles for what the working tree
+touched with the four GPU suites skipped. Every one of the day's four
+failures — a band edge quantised onto the wrong side of 50, a palette width
+sum copied into three files, a `@State` the reset path did not clear, four
+tests reading source text rather than behaviour — would have been caught by
+it in about two minutes rather than eighty.
+
+It is not the gate and says so on every run, naming what it skipped. The
+hole it could open is the one this repository keeps finding in its own
+guards — a skipped test is a test that does not run — so `ci.sh` REFUSES to
+start with `GAWP_FAST` set, by name, and that refusal was run and seen to
+fire rather than assumed. The exact-count check against `RELEASE_REVIEW.md`
+would catch it a second time.

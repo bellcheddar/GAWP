@@ -19,7 +19,8 @@ import GAWPStyle
 /// `drawTraced` but the drawable) through a turn, resetting the accumulator
 /// each frame exactly as a moving camera does, and compare the LAST frame
 /// with a 512-sample trace from the same camera.
-@Suite("a traced frame reuses the frame before it while the camera moves")
+@Suite("a traced frame reuses the frame before it while the camera moves", .serialized,
+        .disabled(if: Pregate.isFast, Pregate.reason))
 struct TemporalReuseTests {
 
     static let width = 640, height = 480
