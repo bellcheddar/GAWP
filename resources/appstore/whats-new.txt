@@ -1,19 +1,19 @@
-Build 66 broke rotation. This fixes it; please replace 66.
+The ligand drawing's bond angles are right.
 
-Dragging the figure turned the camera correctly but the screen kept the
-picture from before the gesture, so the structure appeared not to rotate at
-all. The cause was 66's own speckling fix: it stops a frame reaching the
-screen when that frame is grainier than the one already there, and a moving
-camera resets the sample accumulator every frame, so every frame of a drag
-arrived with a single sample and was held back.
+Open the ligands panel on a structure with a ligand and the molecule should
+now look the way it does in a textbook: chains zig-zag at 120°, nothing is
+drawn as a straight line, and phosphates keep the 90° and 180° they are
+always drawn with.
 
-The rule now asks whether the screen is showing the view the camera is
-actually on. If it is not, the frame is shown however few samples it has,
-because a rough picture of where you are beats a clean picture of where you
-were. Once the camera stops, the original rule applies unchanged, so the
-speckling fix is intact.
+The layout used to place each new atom in whichever direction was least
+crowded, and from the end of a chain that is always straight ahead — so
+butane and hexane came out as straight lines, acetate at 90°, and the side
+chains of cumene and ethylbenzene at 150°, where all of them should be 120°.
 
-Everything else in 66 is unchanged: the clickable 2-D ligand drawing, the
-panel that grows to fit its molecule, the reset link beside help, and
-colouring by a continuous property drawing that property's own scale
-instead of the six nearest palette colours to it.
+Five checks already ran over every drawing: equal bond lengths, no
+overlapping atoms, no crossing bonds, regular rings, everything inside its
+box. A straight line passes all five, and none of them asked what angle was
+drawn at an atom. One does now.
+
+Known and not yet fixed: wide labels like OH and NH2 can crowd each other on
+a triphosphate, because the spacing rule measures between atom centres.

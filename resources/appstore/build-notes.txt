@@ -1,45 +1,49 @@
-GAWP 1.67 (67) — recent changes
+GAWP 1.68 (68) — recent changes
 
-Build 67 (1.67): what to test
+Build 68 (1.68): what to test
 
-ONE THING. Build 66 broke rotation and 67 fixes it. Please replace 66.
+THE LIGAND DRAWING'S BOND ANGLES. This is the third of the three things
+reported against 65, and the only one still open after 67.
 
-THE FIGURE TURNS WHEN YOU DRAG IT AGAIN.
+    "the 2D projection in the ligands panel is still distorted with
+     non-standard looking bond angles"
 
-    "GAWP 66 is a real regression, structure is not rotating at all"
+Open the ligands panel on any structure with a ligand — 1ATP is a good one —
+and look at the shape of the molecule. Chains should zig-zag the way they do
+in a textbook. Nothing should be drawn as a straight line.
 
-Drag the figure. It should turn under the pointer exactly as it did in 65.
-Then let it settle and check the speckling is still gone, because the fix
-for that is what broke this and both have to hold at once.
+WHAT WAS WRONG. The layout placed each new atom in the direction LEAST
+CROWDED, which from the end of a chain is always straight ahead. Butane and
+hexane were drawn as straight lines; acetate came out at 90°; the side chain
+on cumene and ethylbenzene at 150°. Every one of those should be 120°.
 
-66 added a rule for the speckling: do not put a frame on screen if it is
-grainier than the frame already there. A MOVING camera resets the sample
-accumulator every frame, so every frame of a drag arrived with one sample,
-fell under that rule, and was never shown. The camera turned correctly the
-whole time and the screen kept the picture from before the gesture.
+    every two-bonded atom outside a ring    was 90°, 150° or 180°
+                                            now 120°, exactly
 
-The rule now asks whether the screen is showing THIS view. If it is not, the
-frame goes up however few samples it has, because a rough picture of where
-the camera is beats a clean picture of where it was. While the camera is
-still, the old rule applies unchanged, which is where the speckling fix
-lives.
+Phosphates keep the 90° and 180° they are drawn with everywhere, so ATP's
+triphosphate still looks like a triphosphate.
 
-    frames reaching the screen across 8 drag events
-    build 66      0
-    build 67      7
+WHY NOTHING CAUGHT IT. Five checks already ran over every drawing: equal
+bond lengths, no two atoms overlapping, no two bonds crossing, every ring a
+regular polygon, everything inside its box. All five passed. A straight line
+satisfies all five. None of them asked what ANGLE was drawn at an atom,
+which is the first thing a chemist's eye checks. There is now a check that
+asks exactly that.
 
-WHY THE SUITE DID NOT CATCH IT, since that is the real failure. Every drag
-check compared the state BEFORE a gesture with the state AFTER it: degrees
-turned, the camera's eye, the pixels at rest. All of them passed, because
-all of them were right. The defect existed only DURING the gesture, which
-nothing looked at, and one counter that might have shown it counts frames
-TRACED rather than frames SHOWN.
+STILL NOT RDKIT. The request named RDKit specifically. This is GAWP's own
+layout, corrected to draw standard angles; putting RDKit inside a sandboxed
+App Store build is a much bigger change and is worth deciding with this
+version in front of you rather than before it.
 
-There is now a check that drags for real, 30 ms a step, and fails if the
-picture does not reach the screen while the hand is moving. It was run
-against 66's behaviour first and reported zero frames.
+TWO THINGS KNOWN AND NOT FIXED, so they are not a surprise:
 
-Everything else in 66 stands: the clickable ligand drawing, the panel that
-fits, the reset link, and colouring by a property drawing that property's
-own scale. The 2-D bond angles are still GAWP's own layout and still
-waiting on a decision about where the geometry comes from.
+* The LABELS can crowd. `OH` and `NH2` are wide pieces of text and the
+  spacing rule measures between atom centres, so on a triphosphate two `OH`
+  can nearly touch while every spacing check passes.
+* Two molecules still have one squeezed centre each — ASP and pyrophosphate
+  — where the ideal position was already occupied. Both are named in the
+  tests rather than hidden by a loose tolerance.
+
+Everything from 67 is unchanged: the figure rotates while you drag it, the
+ligand drawing is clickable and fits its panel, reset is beside help, and a
+continuous property draws its own scale.
