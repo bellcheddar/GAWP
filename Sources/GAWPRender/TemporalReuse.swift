@@ -261,9 +261,38 @@ final class TemporalReuse {
         // What reached this pixel by way of a bounce: the whole sample
         // less the first hit's direct light. This is what is kept between
         // frames; `nextTex` holds it and `outTex` is the picture.
-        float3 direct = directTex.read(tid).xyz;
+        float4 direct4 = directTex.read(tid);
+        float3 direct = direct4.xyz;
+        // **DID THIS PIXEL TRACE ITS BOUNCE THIS FRAME?**
+        //
+        // While the view moves, one pixel of each 2x2 block does — see the
+        // phase in `RayTracedTierC`'s kernel. For the other three `current`
+        // holds the direct light alone, so `current - direct` would be
+        // zero, and mixing that in would walk the indirect down towards
+        // black at 1/n a frame. The alpha says which, and the three
+        // without it keep what they had.
+        bool hasIndirect = direct4.w > 0.5;
         float3 indirect = max(current - direct, 0.0);
-        direct = current - indirect;
+        if (!hasIndirect) {
+            // **THE NEIGHBOUR THAT DID TRACE IT**, for the frames where
+            // there is no history to keep: a disocclusion, the first frame
+            // of a figure, a pixel the reprojection rejects. Indirect is
+            // low frequency, so the one traced pixel of this 2x2 block is
+            // a better stand-in than black, and it is one block away at
+            // most. Without this the holes appear exactly at silhouettes,
+            // which is where history fails and where the eye is.
+            uint2 base = tid & ~uint2(1u, 1u);
+            for (uint dy = 0; dy < 2; ++dy) {
+                for (uint dx = 0; dx < 2; ++dx) {
+                    uint2 q = base + uint2(dx, dy);
+                    if (q.x >= w || q.y >= h) { continue; }
+                    float4 qd = directTex.read(q);
+                    if (qd.w <= 0.5) { continue; }
+                    indirect = max(sampleTex.read(q).xyz - qd.xyz, 0.0);
+                }
+            }
+        }
+        direct = current - max(current - direct, 0.0);
         float4 guide = guideTex.read(tid);
         // Nothing here, or nothing to reuse: this frame's sample, alone.
         if (guide.w < 0.0 || u.params.y < 0.5) {
@@ -339,8 +368,14 @@ final class TemporalReuse {
             outTex.write(float4(current, 1.0), tid);
             return;
         }
-        float n = min(count / weight + 1.0, u.params.x);
-        float3 kept = mix(sum / weight, indirect, 1.0 / n);
+        // **A PIXEL THAT DID NOT TRACE ITS BOUNCE ADDS NOTHING TO THE
+        // AVERAGE; it keeps it.** `n` does not advance either: the count is
+        // how many samples are behind this estimate, and this frame
+        // contributed none.
+        float n = hasIndirect ? min(count / weight + 1.0, u.params.x)
+                              : max(count / weight, 1.0);
+        float3 kept = hasIndirect ? mix(sum / weight, indirect, 1.0 / n)
+                                  : sum / weight;
         nextTex.write(float4(kept, n), tid);
         float nd = min(directCount / weight + 1.0, u.params.z);
         float3 keptDirect = mix(directSum / weight, direct, 1.0 / nd);

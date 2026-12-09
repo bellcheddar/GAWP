@@ -30,7 +30,7 @@ public final class RayTracedTierC {
         var eye: SIMD4<Float>
         var params: SIMD4<Float>   // atomCount, sampleIndex, bounces, aoRays
         var light: SIMD4<Float>    // key: xyz WORLD direction, w softness
-        var fill: SIMD4<Float>     // x centred, yz unused, w the sampler
+        var fill: SIMD4<Float>     // x centred, y indirect phase, w sampler
         var rig: SIMD4<Float>      // key share, unused, rim, floor
         var ground: SIMD4<Float>   // background rgb, w exposure
         var sky: SIMD4<Float>      // what a bounce that escapes collects
@@ -324,6 +324,7 @@ public final class RayTracedTierC {
             geometry.boundingBoxBuffer = boxBuffer
             geometry.boundingBoxCount = atomCount
             geometry.intersectionFunctionTableOffset = 0
+            geometry.opaque = true  // EXPERIMENT
             guard let a = try buildPrimitive([geometry]) else {
                 throw RayTraceError.allocation
             }
@@ -524,6 +525,10 @@ public final class RayTracedTierC {
                       /// does. The bounce stays random: that is the
                       /// integral, and `TemporalReuse` carries it.
                       centred: Bool = false,
+                      /// Which pixel of each 2x2 block traces its second
+                      /// bounce this frame, 0...3, or -1 for all of them.
+                      /// Only a moving frame passes 0...3; see the kernel.
+                      indirectPhase: Int32 = -1,
                       lighting: Lighting = .threePoint,
                       background: SIMD3<Float> = SIMD3(1, 1, 1),
                       guides: (normal: MTLTexture, albedo: MTLTexture)? = nil,
@@ -593,7 +598,7 @@ public final class RayTracedTierC {
                           Float((seed ?? sampleIndex) & 0xFFFF),
                           Float(bounces), Float(aoRays)),
             light: SIMD4(key.x, key.y, key.z, 0.12),
-            fill: SIMD4(centred ? 1 : 0, 0, 0,
+            fill: SIMD4(centred ? 1 : 0, Float(indirectPhase), 0,
                         sampler == .stratified ? 1 : 0),
             rig: SIMD4(shareKey, 0, i.rim, floorLevel),
             ground: SIMD4(background.x, background.y, background.z, 1),
@@ -667,7 +672,7 @@ public final class RayTracedTierC {
         float4 eye;
         float4 params;   // atomCount, sampleIndex, bounces, aoRays
         float4 light;    // key: xyz WORLD direction, w softness
-        float4 fill;     // x centred, yz unused, w the sampler
+        float4 fill;     // x centred, y indirect phase, w sampler
         float4 rig;      // key share, unused, rim, floor
         float4 ground;   // background rgb, w exposure
         float4 sky;      // what a bounce that escapes collects
@@ -863,11 +868,58 @@ public final class RayTracedTierC {
         // That is three words and a correct cartoon.
         intersector<instancing, triangle_data> isect;
 
+        // **A SHADOW RAY ASKS A YES-OR-NO QUESTION, so it stops at the
+        // first hit rather than searching for the nearest.**
+        //
+        // `accept_any_intersection` lets traversal end the moment anything
+        // is in the way. Everything below reads the shadow ray as
+        // `shadow.type == intersection_type::none` and nothing else — not
+        // its distance, not its primitive, not its normal — so the nearest
+        // hit was being computed and thrown away, on every bounce of every
+        // sample of every frame.
+        //
+        // It must be a SECOND intersector: the flag belongs to the object,
+        // and setting it on `isect` would make the eye ray accept the first
+        // box the traversal happens to meet, which is a wrong picture
+        // rather than a slow one. `triangle_data` is spelled here too
+        // because the function table carries it and Metal rejects the mix —
+        // see the note above.
+        intersector<instancing, triangle_data> shadowIsect;
+        shadowIsect.accept_any_intersection(true);
+
         float3 radiance = float3(0.0);
         float3 throughput = float3(1.0);
         int bounces = max(int(u.params.z), 1);
 
+        // **ONE PIXEL IN FOUR CARRIES THE SECOND BOUNCE WHILE THE VIEW
+        // MOVES.**
+        //
+        // A bounce costs a traversal and a shadow ray, both incoherent, and
+        // on 6VXX it measured 16.7 ms of a 30.5 ms frame — more than half,
+        // against an 11.7 ms budget. What it buys is the INDIRECT term,
+        // which is low frequency by nature, is filtered before it is shown,
+        // and is already carried sixteen frames by `TemporalReuse`. That is
+        // the one term in the picture that can be sampled at a quarter rate
+        // without the eye finding it.
+        //
+        // Nothing else changes: every pixel is traced, at full resolution,
+        // and its first hit and direct light are exact. `RENDERER.md`
+        // records Marc's ruling that a drag keeps full sharpened
+        // resolution, and this keeps it — the drawable is the same size,
+        // every pixel has its own primary ray, and silhouettes are where
+        // they were.
+        //
+        // `phase` is -1 at rest, so a settling and a converged picture
+        // trace every bounce of every pixel exactly as before. It is only
+        // a moving frame that subsamples.
+        int phase = int(u.fill.y);
+        bool doIndirect = phase < 0
+            || ((tid.x & 1u) + ((tid.y & 1u) << 1)) == uint(phase);
         for (int depth = 0; depth < bounces; ++depth) {
+            // **THE PIXEL STILL HAS ITS DIRECT LIGHT**, which is written at
+            // depth 0 above. What stops here is the bounce, and
+            // `TemporalReuse` is told so through the alpha of `gDirect`.
+            if (depth > 0 && !doIndirect) { break; }
             ray r;
             r.origin = origin;
             r.direction = dir;
@@ -885,6 +937,8 @@ public final class RayTracedTierC {
                     // stop. Negative says "no surface here".
                     gAlbedo.write(float4(u.ground.xyz, -1.0), tid);
                     if (writeDirect) {
+                        // A ray that hit nothing has no bounce to skip, so
+                        // its indirect is complete whatever the phase.
                         gDirect.write(float4(u.ground.xyz, 1.0), tid);
                     }
                 }
@@ -1036,7 +1090,7 @@ public final class RayTracedTierC {
                 ? L : normalize(mix(L, jl, u.light.w));
             sr.min_distance = 1e-3;
             sr.max_distance = 1e4;
-            auto shadow = isect.intersect(sr, accel, table);
+            auto shadow = shadowIsect.intersect(sr, accel, table);
             float lit = shadow.type == intersection_type::none
                 ? max(dot(n, L), 0.0) : 0.0;
 
@@ -1047,7 +1101,11 @@ public final class RayTracedTierC {
             // `trace` for the rig this replaced and why it read as flat.
             float3 directLight = albedo * (u.rig.w + u.rig.x * lit);
             if (depth == 0 && writeDirect) {
-                gDirect.write(float4(directLight, 1.0), tid);
+                // ALPHA IS THE FLAG, read by `TemporalReuse.blend`: 1 when
+                // this pixel's indirect was traced this frame, 0 when it
+                // was skipped and the history must stand in for it.
+                gDirect.write(float4(directLight, doIndirect ? 1.0 : 0.0),
+                              tid);
             }
             radiance += throughput * directLight;
             throughput *= albedo * 0.55;

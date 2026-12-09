@@ -82,6 +82,10 @@ public final class ImpostorRenderer {
     private var liveTemporal: TemporalReuse?
     private var liveMoving: MovingFrame?
     private var liveSeed = 0
+    /// Which pixel of each 2x2 block traces its second bounce, while the
+    /// view moves. Turns once a frame; -1 is passed at rest, which traces
+    /// every one. See the kernel in `RayTracedTierC`.
+    private var indirectPhase: Int32 = 0
     private var liveDirect: MTLTexture?
     private var liveNormal: MTLTexture?
     private var liveAlbedo: MTLTexture?
@@ -1912,6 +1916,11 @@ public extension ImpostorRenderer {
                          bounces: Int = 2,
                          lighting: Lighting = .threePoint,
                          temporal: Bool = true,
+                         /// The view is being turned, dragged or zoomed, so
+                         /// this frame is one of a stream rather than a step
+                         /// towards a converged picture. Only such a frame
+                         /// subsamples its indirect light.
+                         moving: Bool = false,
                          /// **THE DIRECT LIGHT EXACT AND UNFILTERED, the
                          /// bounced light carried and filtered.** `false` is
                          /// the frame 1.55 showed, kept for the same reason
@@ -1973,6 +1982,11 @@ public extension ImpostorRenderer {
         // image slides under the fixed pattern and decorrelates most of it
         // without help.
         liveSeed &+= 1
+        // **THE PHASE TURNS ONCE A FRAME, so a pixel that skipped its
+        // bounce this frame traces it the next.** Four frames at 60 Hz is
+        // 67 ms, well inside the sixteen frames of history the indirect is
+        // carried for. At rest it is -1 and every pixel bounces.
+        if moving { indirectPhase = (indirectPhase + 1) & 3 }
         let direct = guides != nil && temporal
             ? try? liveDirectTarget(width: width, height: height) : nil
         tracer.trace(into: target, camera: camera, sampleIndex: sampleIndex,
@@ -1980,6 +1994,11 @@ public extension ImpostorRenderer {
                      // The first sample of a view, which is every frame of
                      // a moving one. See `trace(centred:)`.
                      centred: split && sampleIndex == 0,
+                     // Quarter-rate indirect, and only while moving: a
+                     // settling or converged frame must trace what it
+                     // always traced, or the picture Marc stops on is not
+                     // the picture the references were taken from.
+                     indirectPhase: moving ? indirectPhase : -1,
                      lighting: lighting,
                      background: background,
                      guides: guides.map { ($0.normal, $0.albedo) },
@@ -2132,6 +2151,24 @@ public extension ImpostorRenderer {
             tracer: tracer, camera: camera, accumulation: accumulation,
             sampleIndex: sampleIndex, background: background,
             bounces: bounces, lighting: lighting,
+            // **A MOVING FRAME, INFERRED RATHER THAN DECLARED.** The app
+            // knows perfectly well whether the hand is on the figure, and
+            // the honest signature takes it — but `GAWPApp`'s traced branch
+            // sits inside a view body the type-checker already budgets to
+            // the edge, and one more argument there made it give up on an
+            // unrelated expression forty lines away. Twice, in two
+            // different places.
+            //
+            // These two numbers say it anyway. A frame at sample 0 asking
+            // for ONE sample is a frame of a stream: the accumulator was
+            // reset because the camera moved, and `traceBatch` returns 1
+            // only while the view is being turned or within a quarter
+            // second of it stopping. The first frame after the hand lets go
+            // matches too, and subsamples its indirect once out of the 256
+            // samples that make the converged picture — which it then takes
+            // from a history of the same geometry, so the picture Marc
+            // stops on is the picture the references were taken from.
+            moving: sampleIndex == 0 && samplesThisFrame == 1,
             shown: present && samplesThisFrame == 1,
             width: width, height: height, in: cmd)
         // The rest of this frame's batch, each one a further sample into
