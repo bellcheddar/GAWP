@@ -106,8 +106,54 @@ else
   echo "appstore  no profile (dry run); a real upload requires one"
 fi
 
+# **THE NESTED LIBRARIES ARE SIGNED FIRST, AND WITH THIS BUILD'S IDENTITY.**
+#
+# `bundle.sh` signs the RDKit dylibs with ITS identity, which for a local
+# build is ad-hoc. This script then copied that bundle and re-signed only
+# the outer app, so the libraries would have reached Apple still ad-hoc —
+# and that fails twice:
+#
+#   * validation refuses nested code that is not signed with the
+#     submission certificate, and
+#   * `GAWP-appstore.entitlements` deliberately does NOT carry
+#     `disable-library-validation`, so at runtime dyld would refuse a
+#     library whose Team ID is not the process's. The local entitlements
+#     carry that key precisely because an ad-hoc build cannot satisfy it;
+#     a store build can, and so it must instead.
+#
+# Inside-out, before the bundle: signing the app first and a library after
+# breaks the app's seal, and the upload then reports a signature problem
+# that is really an ordering one.
+if [ -d "$STAGED/Contents/Frameworks" ]; then
+  if [ "$DRY" -eq 1 ]; then LIB_IDENTITY="-"; else LIB_IDENTITY="$APP_IDENTITY"; fi
+  signed_libs=0
+  for lib in "$STAGED/Contents/Frameworks"/*.dylib; do
+    # `-f` follows a symlink, so the unversioned names would match too and
+    # every library would be signed twice. `-L` is the question being asked.
+    { [ -f "$lib" ] && [ ! -L "$lib" ]; } || continue
+    # No `--options runtime`: the hardened runtime is a property of the
+    # PROCESS, set on the executable below. See `bundle.sh`, which learned
+    # this from dyld refusing a library for having a different Team ID.
+    if [ "$DRY" -eq 1 ]; then TS="--timestamp=none"; else TS="--timestamp"; fi
+    if ! codesign --force $TS --sign "$LIB_IDENTITY" "$lib" >/dev/null 2>&1; then
+      echo "error: could not sign $(basename "$lib")" >&2
+      exit 1
+    fi
+    signed_libs=$((signed_libs + 1))
+  done
+  echo "appstore  $signed_libs nested dylib(s) signed with ${LIB_IDENTITY}"
+fi
+
 if [ "$DRY" -eq 1 ]; then
   codesign --force --options runtime --entitlements "$ENT" --sign - "$STAGED"
+  # **THE DRY RUN VERIFIES TOO, or it cannot catch the thing it is for.**
+  #
+  # Only the real branch checked the seal, so a dry run would have passed
+  # a bundle whose nested libraries were signed in the wrong order, or not
+  # signed at all — the defect this script grew a library-signing loop to
+  # prevent. A rehearsal that skips the check being rehearsed tells you
+  # nothing except that the files exist.
+  codesign --verify --strict "$STAGED"
   OUT="${GAWP_DIST_DIR:-${TMPDIR:-/tmp}}/GAWP-$VERSION-$BUILD_NUMBER-DRYRUN.pkg"
   productbuild --component "$STAGED" /Applications "$OUT" >/dev/null
 else
