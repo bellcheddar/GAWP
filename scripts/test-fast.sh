@@ -59,14 +59,28 @@ for b in .build/debug/*.xctest; do
 done
 set -- $expected
 echo "── $# bundles, together ──"
+# **GIVING THE GPU BUNDLE THE MACHINE TO ITSELF WAS TRIED AND IS WORSE.**
+#
+# The reasoning was that GAWPRenderTests cost 620 s beside the other seven
+# against 293 s alone, so the other seven were stealing the GPU. Run alone
+# it cost **611 s**, and the split schedule made the whole stage 811 s
+# instead of 620 s. There was no contention to recover: the 293 s was a bad
+# number of mine, and the right reading of 620 s is simply that this bundle
+# IS the stage while the other seven finish inside its shadow.
+#
+# Which is also why cutting GAWPCorpusTests and GAWPGrammarTests from 744 s
+# to 66 s between them moved the stage by 8 s. The per-bundle line below is
+# what makes that visible, and it is the reason this comment can be written.
 pids=""
 for b in .build/debug/*.xctest; do
   n=$(basename "$b" .xctest)
   # PERF GATES STAY OFF HERE. They are release-only by design (PerfGate
   # disables itself in debug), so running them from a debug bundle would
   # measure the wrong binary and report a number nobody should trust.
-  ( GAWP_SKIP_PERF=1 xcrun xctest "$b" > "$T/$n.log" 2>&1
-    echo "$?" > "$T/$n.rc" ) &
+  ( s0=$(date +%s)
+    GAWP_SKIP_PERF=1 xcrun xctest "$b" > "$T/$n.log" 2>&1
+    echo "$?" > "$T/$n.rc"
+    echo "$(( $(date +%s) - s0 ))" > "$T/$n.secs" ) &
   pids="$pids $!"
 done
 for p in $pids; do wait "$p"; done
@@ -110,6 +124,17 @@ if [ "$bad" -eq 0 ]; then
   # A number a reader will act on should not be recovered by parsing a
   # terminal transcript. It is written here, once, as plain text.
   printf '%s\n' "$total" > "${GAWP_TEST_TOTAL:-/tmp/gawp-test-total}"
+  # **WHICH BUNDLE IS THE LONG POLE, every run.**
+  #
+  # These run in parallel, so the stage costs what the SLOWEST one costs
+  # and nothing else matters to the wall clock. Without this line that was
+  # invisible: GAWPCorpusTests and GAWPGrammarTests were cut from 744 s to
+  # 66 s between them and the stage moved by 8 s, because neither was ever
+  # the pole. Work aimed at a number nobody printed.
+  for f in "$T"/*.secs; do
+    [ -f "$f" ] || continue
+    printf '%6ss  %s\n' "$(cat "$f")" "$(basename "$f" .secs)"
+  done | sort -rn | head -8
 else
   echo "  $bad bundle(s) failed — logs in $T"
   exit 1

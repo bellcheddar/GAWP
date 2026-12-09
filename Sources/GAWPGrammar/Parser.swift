@@ -95,11 +95,50 @@ struct Parser {
         return t[i].lower
     }
 
+    /// **PREPARED ONCE PER TABLE, NOT ONCE PER PARSE.**
+    ///
+    /// This line was the whole cost of the grammar:
+    ///
+    ///     let sorted = phrases.sorted {
+    ///         $0.split(separator: " ").count > $1.split(separator: " ").count }
+    ///
+    /// A `sample` of 2,651 stacks through `Canon.parse` put 2,094 in
+    /// `matchPhrase` and 2,092 of those inside `Sequence.sorted(by:)`, with
+    /// `split(separator:)` called from the COMPARATOR — so every comparison
+    /// of a sort performed on every call re-split two strings. Lexing the
+    /// same sentence cost 19 µs and rendering it 1.2 µs against a parse of
+    /// 2,139 µs: 99% of a parse was sorting static tables.
+    ///
+    /// The tables are `static let`s. The order never changes, so it is
+    /// computed once per distinct table and kept, along with the split
+    /// words, which the loop below needed anyway.
+    ///
+    /// LOCKED for the same reason `Continuations.viabilityCache` is:
+    /// swift-testing runs tests in parallel and a static dictionary without
+    /// one is a data race in the parser.
+    private final class PhraseOrder: @unchecked Sendable {
+        private var store: [[String]: [(phrase: String, words: [String])]] = [:]
+        private let lock = NSLock()
+        func ordered(_ phrases: [String]) -> [(phrase: String, words: [String])] {
+            lock.lock()
+            if let hit = store[phrases] { lock.unlock(); return hit }
+            lock.unlock()
+            // The same comparator on the same sequence, so the same order:
+            // this is the old line's result, computed once.
+            let prepared = phrases
+                .map { (phrase: $0, words: $0.split(separator: " ").map(String.init)) }
+                .sorted { $0.words.count > $1.words.count }
+            lock.lock()
+            store[phrases] = prepared
+            lock.unlock()
+            return prepared
+        }
+    }
+    private static let phraseOrder = PhraseOrder()
+
     /// Longest-match a multi-word phrase from `phrases` at the cursor.
     mutating func matchPhrase(_ phrases: [String]) -> String? {
-        let sorted = phrases.sorted { $0.split(separator: " ").count > $1.split(separator: " ").count }
-        for phrase in sorted {
-            let words = phrase.split(separator: " ").map(String.init)
+        for (phrase, words) in Parser.phraseOrder.ordered(phrases) {
             guard i + words.count <= t.count else { continue }
             var ok = true
             for (n, w) in words.enumerated() where t[i + n].lower != w { ok = false; break }

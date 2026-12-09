@@ -20887,3 +20887,127 @@ The test stage swings by 150 s between runs of the same tree, which is the
 GPU contention that `.serialized` reduced rather than removed. The floor is
 `GAWPCorpusTests` at 385 s and `GAWPGrammarTests` at 359 s now that
 `GAWPRenderTests` is 293 s; those two are next.
+
+## 99% of every parse was sorting constants
+
+Marc: *"the test and build times are getting too long so we need to fix
+them"*. The two slowest tests in the suite were 480 s of it:
+
+| | s |
+|---|---|
+| `every constrained sample parses`, of GAWPGrammarTests' 359 | 288 |
+| `generation terminates when the pool is exhausted`, of GAWPCorpusTests' 385 | 195 |
+
+Neither was doing anything wasteful at the test level. The first makes 120
+random walks over the grammar, and `Continuations.allowed(after:)` asks
+`viability` once per VOCABULARY WORD per position — the memo on `viability`
+already removes the repeats, so what is left is about 288,000 distinct
+parses. The second generates 167,728 pairs and parses and re-renders every
+one to prove it is canonical.
+
+So both were really measuring **one parse**, 288,000 and 167,728 times. A
+probe split it up:
+
+    lex 18.9 us | parse 2139.5 us | render 1.2 us
+
+A parse costing 113× its own lexing is not a parser doing work. `sample`,
+2,651 stacks through `Canon.parse`:
+
+| | stacks |
+|---|---|
+| `Parser.matchPhrase` | 2,094 |
+| …of which inside `Sequence.sorted(by:)` | 2,092 |
+| …with `split(separator:)` called from the COMPARATOR | 890 |
+
+```swift
+let sorted = phrases.sorted {
+    $0.split(separator: " ").count > $1.split(separator: " ").count }
+```
+
+The phrase tables are `static let`s. Their order never changes. That line
+sorted one on **every call of every parse**, and because the comparator
+split both operands, each of the sort's O(n log n) comparisons re-split two
+strings into fresh arrays. Longest-match needs the longest phrase first; it
+does not need to rediscover which phrase is longest several hundred times a
+sentence.
+
+Prepared once per distinct table, with the split words kept because the
+match loop wanted them anyway:
+
+| | before | after |
+|---|---|---|
+| one `Canon.parse` | 2,139 µs | **217 µs** |
+| GAWPGrammarTests, 278 tests | 359 s | **24 s** |
+| GAWPCorpusTests, 68 tests | 385 s | **42 s** |
+| the gate's `phase 1-3 and phase 4, together` | 242 s | **49 s** |
+
+The phase audits were never suspected of being slow; they run scripts
+through the parser, so they were paying the same cost.
+
+**This is not a test-only win.** The app parses every line typed into the
+script box, and `GroundedGenerator` parses and renders every sentence it
+emits, so a 400,000-pair corpus run was spending roughly sixteen minutes
+inside that sort.
+
+The order is identical by construction — the same comparator over the same
+sequence, computed once instead of per call — and 346 grammar and corpus tests
+agree.
+
+### What is left
+
+The parse is 217 µs now, still 11× its lexing, and a second `sample` puts
+the remainder inside `parseObjectPhrase` itself rather than on one line, so
+the next step there is real work rather than a one-line fix.
+
+The grammar test's 120 walks also run concurrently now, one seed per walk
+instead of one stream threaded through all of them: 288 s → 69 s on its own
+before the parser fix. The set of statements sampled changes, because a walk
+drawing from `base + i` is not the walk that drew from the shared stream,
+but it is still exactly reproducible from the base.
+
+## The stage is one bundle, and 744 s of work came off the wrong one
+
+The test stage never printed which bundle it was waiting for. Eight run in
+parallel, so the stage costs what the SLOWEST ONE costs — and with that
+unprinted, two days of speed work went at bundles that were never the pole.
+
+| bundle | s, all eight together |
+|---|---|
+| **GAWPRenderTests** | **620** |
+| GAWPDataTests | 200 |
+| GAWPStyleTests | 142 |
+| GAWPCorpusTests | 116 |
+| GAWPGrammarTests | 26 |
+| GAWPEvalTests / GAWPMigrateTests / GAWPCoreTests | 1 / 0 / 0 |
+
+GAWPCorpusTests and GAWPGrammarTests were cut from **744 s to 66 s** between
+them by the parser fix above. The stage moved by **8 s**. Both finish inside
+GAWPRenderTests' shadow and always did.
+
+The parser fix is still worth having — it is 10× on every parse the app and
+the CLI make, and the gate's `phase 1-3 and phase 4, together` fell from
+242 s to 49 s — but its effect on the test stage was nil, and the 744 → 66
+figure must not be read as a stage saving.
+
+### And the fix for that was wrong too
+
+620 s beside seven bundles against a remembered 293 s alone looked like
+contention, so GAWPRenderTests was given the machine to itself with the
+other seven run first.
+
+| | s |
+|---|---|
+| all eight in parallel | **620** (stage) |
+| the seven in parallel, then GAWPRenderTests alone | **811** |
+| GAWPRenderTests alone, measured | **611** |
+
+**There was no contention.** The bundle costs 611 s with the machine quiet
+and 620 s with seven others running, so the 293 s was a bad number of mine,
+and splitting the schedule only added the others' 195 s to the front.
+Reverted; the measurement and the reasoning are kept here so the next reader
+does not try it again.
+
+What is left is the GPU work itself: three suites, 183 s, 161 s and 130 s,
+that trace frames to measure reuse, flicker and grain. They are the tests
+that hold Marc's speckling complaint in place. Their resolution and frame
+counts are not being cut to make the gate look faster.

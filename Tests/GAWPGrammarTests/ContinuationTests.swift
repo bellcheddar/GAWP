@@ -25,26 +25,54 @@ struct ContinuationTests {
     /// seed the thresholds are facts about the mask rather than about the
     /// afternoon, and a change that genuinely moves them still fails.
     @Test("every constrained sample parses")
-    func allSamplesParse() {
-        var rng = SeededRNG(seed: 20_261_127)
-        var produced = 0, invalid = 0, abandoned = 0
-        for _ in 0..<120 {
-            guard let words = Continuations.randomStatement(
-                using: &rng,
-                placeholder: { last in
-                    switch last {
-                    case "load", "fetch": "1ubq"
-                    case "chain", "chains": "A"
-                    case "above", "below", "than": "50"
-                    case "to": "120"
-                    default: nil
-                    }
-                }) else { abandoned += 1; continue }
-            produced += 1
-            if (try? Canon.parse(words.joined(separator: " "))) == nil {
-                invalid += 1
+    func allSamplesParse() async {
+        // **ONE SEED PER WALK, SO THE WALKS CAN RUN AT ONCE.**
+        //
+        // This was 288 s of GAWPGrammarTests' 359 s — 80% of the bundle in
+        // one test — and none of it was waste: `allowed(after:)` asks
+        // `viability` once per VOCABULARY WORD per position, the memo on
+        // `viability` already removes the repeats, and what is left is
+        // roughly 288,000 distinct parses at about a millisecond each.
+        //
+        // The 120 walks are independent of each other. The only thing
+        // chaining them was a single `rng` threaded through all of them, so
+        // each walk now derives its own seed from the base. The SET of
+        // statements this samples changes — a walk drawing from seed
+        // `base + i` is not the walk that drew from the shared stream — but
+        // it is still exactly reproducible from the base, which is what the
+        // seed is for. 24 cores instead of one.
+        let base: UInt64 = 20_261_127
+        let place: @Sendable (String) -> String? = { last in
+            switch last {
+            case "load", "fetch": "1ubq"
+            case "chain", "chains": "A"
+            case "above", "below", "than": "50"
+            case "to": "120"
+            default: nil
             }
         }
+        var produced = 0, invalid = 0, abandoned = 0
+        let tally = await withTaskGroup(
+            of: (produced: Int, invalid: Int).self
+        ) { group in
+            for i in 0..<120 {
+                group.addTask {
+                    var rng = SeededRNG(seed: base &+ UInt64(i))
+                    guard let words = Continuations.randomStatement(
+                        using: &rng, placeholder: place) else {
+                        return (0, 0)
+                    }
+                    let text = words.joined(separator: " ")
+                    return (1, (try? Canon.parse(text)) == nil ? 1 : 0)
+                }
+            }
+            var p = 0, bad = 0
+            for await r in group { p += r.produced; bad += r.invalid }
+            return (produced: p, invalid: bad)
+        }
+        produced = tally.produced
+        invalid = tally.invalid
+        abandoned = 120 - produced
         #expect(produced > 60, "only \(produced) produced")
         #expect(invalid == 0, "\(invalid) of \(produced) samples did not parse")
         // Abandonment is the EXPLORATION cost of a permissive mask, not a
