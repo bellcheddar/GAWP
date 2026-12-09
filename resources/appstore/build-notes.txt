@@ -1,86 +1,86 @@
-GAWP 1.65 (65) — recent changes
+GAWP 1.66 (66) — recent changes
 
-Build 65 (1.65): what to test
+Build 66 (1.66): what to test
 
-Three things, all of them yours, all measured on the real window before and
-after. Two had never been tested at all, which is why they survived 64.
+Your three from 65, and a colour defect found while looking. One of the
+three is only half done and says so at the bottom.
 
-THE FIGURE NO LONGER MOVES WHEN YOU MOVE THE WINDOW.
+THE SPECKLING AFTER A ROTATION STOPS, THIS TIME COMPLETELY.
 
-    "the structure jiggles when i move the app window"
+    "I am still seeing some after stopping the rotation; I want no
+    speckling or shimmer to be visible at all"
 
-Drag the window around by its title bar — fast, in circles — and watch the
-molecule. It should sit perfectly still. Then let a figure settle, drag the
-window, and check that the smooth image is still smooth afterwards.
+Rotate, let go, and watch. 65 showed the refining image nine times instead
+of a hundred so it stepped down and stopped; what you were still seeing was
+the FIRST of those steps. That frame is the one held during the gesture,
+which is the grainiest picture the renderer makes — so the sequence began
+with its worst frame and visibly cleaned up from there.
 
-The canvas runs edge to edge under the title bar, so the 32 points you grab
-the window by were also the top of the viewport: one hand both moved the
-window and orbited the camera. Nothing in the suite had ever moved the
-window, so nothing had ever seen it.
+    grain of the worst frame while settling, against the finished picture
+    build 65      1.43x coarser
+    build 66      1.03x coarser
 
-    moving the window 90.2 pt    turned the camera 4.39 A  ->  0.00 A
-                                 shifted the figure 3.02 pt -> 0.00 pt
-                                 discarded 130 traced samples -> none
+    time to converge   1.53 s -> 1.53 s   (unchanged)
 
-A drag that BEGINS in the title strip now belongs to the window; one that
-begins on the canvas still turns the molecule, so grabbing the figure just
-below the title bar works as it did.
+The steps that follow are indistinguishable from the finished image. One
+number is still open: the single handover frame on a SURFACE is 1.30x, one
+frame at the instant you release.
 
-THE SPECKLING AFTER A ROTATION STOPS.
+A RESET LINK, LEFT OF HELP.
 
-    "I'm still seeing speckling/shimmering artifacts after a rotation
-    stops"
+    "Add a reset link to the left of the help link which resets to the
+    initial splash screen to start a fresh session"
 
-The third time you have reported this. Twice I fixed something next to it,
-so this time I photographed the screen instead: a 400 x 400 patch, seven
-captures a second through a real release.
+Click it from a loaded session with panels open and chat history. It clears
+77 pieces of session state and the canvas itself. Tested by a real click
+this time, not by calling the function: 3 statements and 5 cards and a
+structure, then 0 atoms, no structure, 0 statements, 0 cards, splash back.
 
-    after the release    pixels changing more than 6/255 per frame
-    0.1 s                     27 %
-    1.0 s                      6 %
-    1.5 s                      1.2 %
-    settled                   0.00 %
+THE LIGAND DRAWING IS CLICKABLE, AND FITS.
 
-The settled picture is perfectly still, so nothing is wrong with it. What
-your eye was being given is a few percent of pixels changing EVERY FRAME
-for a second and a half — and a noise pattern that moves reads as crawling
-however small it is. That is also why filtering harder was never the
-answer: past eight samples the denoiser was measured moving the image
-further from the truth, not closer.
+    "resize so it fits the panel, also make it clickable"
 
-So the samples are unchanged and the SHOWING is thinned. The refining image
-goes on screen when its sample count doubles, which is about nine times
-instead of a hundred. Of twenty captures after a release, seventeen used to
-differ from the one before; eight do now, and twelve are pixel-identical.
+Open the ligands panel and click an atom in the 2-D drawing. It selects that
+atom in the 3-D figure and highlights its interactions. A real click on
+ATP's O2G opened 4 phrases, took the session from 5 statements to 15, and
+lit 3 partners.
 
-Rotate something with shadows on, let go, and watch the first two seconds.
-It should step down in a few clear stages and then stop, rather than
-simmer. Convergence still takes the same time: 1.54 s on 1UBQ, 2.10 s on
-its surface.
+It needed a phrase the language did not have: "atoms named PG of residue
+355 of chain E" was refused, because a residue could be named and an atom
+within one could not. Both resolve to 1 atom now.
 
-THE LIGAND PANEL DREW ITS MOLECULE TWICE AS WIDE AS IT WORKED OUT.
+The panel also grows to fit its molecule instead of being held to one
+height.
 
-    "fix the ligand rendering so the bonds and angles look chemically
-    correct, the structure is squished and not a correct projection"
+    1ATP   248x150 -> 248x170 pt        ATP's bonds   234 -> 239 pt
+    1HHO   248x150 -> 248x250 pt        haem's bonds  146 -> 235 pt (1.61x)
 
-Open 1ATP and look at the ligand panel. ATP's rings should be round, its
-bonds all about the same length, and its angles near 120 degrees.
+COLOURING BY A PROPERTY NOW DRAWS THAT PROPERTY'S SCALE.
 
-The depiction code had the geometry right and the card threw it away in its
-last line before the screen: it multiplied x by the card's width and y by
-its height, so on a 260 x 130 panel every horizontal bond came out exactly
-twice the length of every vertical one.
+Found while looking at the panel. 1UBQ by B-factor as a surface had SIX
+distinct colours across the whole protein, and magenta patches in the low-B
+core under a key containing no magenta. The scale was being approximated by
+the nine nearest matches from a 60-colour palette, and one match was a hue
+the scale does not contain.
 
-    ATP on a 304 x 150 card    longest bond / shortest    2.000 -> 1.000
-                               mean angle error           14.9 deg -> 0.0
-                               worst angle error          35.4 deg -> 0.0
-                               widest the drawing gets    118 pt -> 272 pt
+    1UBQ by B-factor    6 -> 56 distinct colours over 660 atoms
+    by occupancy        -> 24        by charge   -> 4
 
-It also fills the card now rather than being held to the smaller side, so
-the drawing is more than twice as wide as it was. Try the panel at several
-window widths; it should stay correct and stay inside its box.
+Worth a look: B-factor, occupancy, charge and pLDDT, as cartoon and as
+surface. Three figures were also disagreeing with their own key. RMSF was
+drawn on the B-factor scale while its key showed a different scale in
+different units; occupancy carried no key at all; and AlphaFold's four
+confidence colours were drawn as the nearest palette colours to them rather
+than AlphaFold's own.
 
-ONE I KNOW ABOUT AND HAVE NOT FIXED.
+STILL NOT FIXED: THE BOND ANGLES.
 
-A ligand atom in the 2-D panel is not clickable yet. The hit-testing was
-written and never connected to anything.
+    "the 2D projection is still distorted with non-standard looking bond
+    angles, use a direct RDkit render"
+
+Half of this one is in the build above and half is not. The angles are still
+GAWP's own layout, because fetching a ready-made depiction turned out to be
+impossible: the dictionary publishes 3-D coordinates and the drawing
+services return finished pictures, not atom positions a clickable panel can
+use. The choice between shipping the coordinates and computing them properly
+is with you, on the decision page.
