@@ -21123,3 +21123,43 @@ which this work has been answering the long way round. The decision now has
 a measurement behind it rather than an estimate: GAWP's own layout draws
 every chain at 120° and every phosphate on the compass, and cannot also
 space the labels.
+
+## The render bundle's cost is the measurement, not the thing measured
+
+`GAWPRenderTests` IS the test stage: 618 s against the next bundle's 200 s,
+with all eight in parallel. Inside it, `MotionFlickerTests` turns a camera
+and asks how much a traced frame flickers against the frame before it and
+against a converged picture of the same view. Measured on one such turn:
+
+| per turn | s | share |
+|---|---|---|
+| building the scene | 0.11 | 1% |
+| 30 traced live frames — **the thing under test** | 0.54 | 5% |
+| 5 converged references at 64 samples — the ground truth | **10.65** | **94%** |
+
+A live frame costs 18 ms and a converged one 2.13 s, which is 64 × 18 ms
+plus overhead: the reference render is doing exactly what it says and no
+more. There is no waste to find here, and no sharing to exploit — the
+converged renders across the three heavy suites use different scenes,
+cameras and sample counts, so none of them is computing the same picture
+twice.
+
+**So the bundle's time is the price of having a ground truth.** Everything
+left on the table costs measurement: fewer samples in a reference makes the
+reference itself noisy, and fewer measured frames per turn shrinks the
+statistic. Both weaken the checks that hold Marc's speckling complaint in
+place, which is why neither is being done on my own judgement.
+
+### Where the gate's time actually went, over the day
+
+| stage | start of day | now |
+|---|---|---|
+| test | 630 s | 622 s |
+| phase 1-3 and phase 4, together | 242 s | **49 s** |
+| GAWPCorpusTests + GAWPGrammarTests | 744 s | **66 s** |
+| whole gate | 1,281–1,590 s | **1,067–1,343 s** |
+
+The two bundles came down by 91% and the stage moved by 8 s, because they
+were never the pole. The parser fix that did it is still the day's biggest
+win — it is 10× on every parse the app and the CLI make — but it shows up in
+`phase 1-3 and phase 4`, not in `test`.
