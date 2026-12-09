@@ -78,3 +78,51 @@ struct SMILESStructureTests {
             """)
     }
 }
+
+/// **THE CHAT BOX AND THE COMMAND BAR ARE THE SAME DOOR.**
+///
+/// Marc asked for SMILES in *"the chat and command window"*. They are not
+/// two implementations — `submit` funnels both through `compile(); run()`
+/// — but they ARE two front doors, and only one of them was looked at. The
+/// risk is not the loading, it is `ChatRouting`: a line it reads as a
+/// question never reaches the parser at all, and the reader gets an answer
+/// about their molecule instead of their molecule.
+@Suite("a SMILES typed into the chat box")
+struct SMILESChatRoutingTests {
+
+    private var verbs: Set<String> {
+        ["load", "show", "colour", "hide", "select", "look", "turn"]
+    }
+
+    @Test("a SMILES line is a command, not a question")
+    func routesAsCommand() {
+        for line in ["load smiles CCO",
+                     "load smiles CC(=O)Oc1ccccc1C(=O)O",
+                     "load smiles c1ccccc1 as benzene"] {
+            guard case .command(let text) = ChatRouting.route(line,
+                                                              verbs: verbs)
+            else {
+                Issue.record("""
+                    "\(line)" was routed to the model as a question, so it \
+                    never reaches the parser and nothing is loaded
+                    """)
+                continue
+            }
+            #expect(text == line, """
+                the line has to arrive at the parser exactly as typed, \
+                brackets and case included: "\(text)"
+                """)
+        }
+    }
+
+    /// The brackets are the part most likely to break something, because
+    /// `Parser.statement` refuses them everywhere else in the grammar.
+    @Test("a question about a molecule is still a question")
+    func questionsUnaffected() {
+        guard case .question = ChatRouting.route("what is aspirin?",
+                                                 verbs: verbs) else {
+            Issue.record("a question stopped being routed to the model")
+            return
+        }
+    }
+}

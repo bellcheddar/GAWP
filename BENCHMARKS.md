@@ -21215,3 +21215,53 @@ frames. Frames that trace nothing — a resolve and a present of the already
 accumulated mean — are excluded from that median, or a sample's measured
 cost would halve and the batch would be sized from a number no trace ever
 produced.
+
+### 2026-12-09 — where the stutter on a big structure actually is
+
+Marc, of build 69: *"molecule now flickers and stutters on rotation"*. The
+settle half of that is fixed above. This is the rotation half, measured on
+6VXX (spike trimer) — **which the gate never drags**: `ci.sh` runs its
+interaction and drag tests on 1UBQ and 1ATP only, so every number here is
+invisible to a green gate. That is the first finding and the reason for the
+rest.
+
+**Steady rotation is fine. The ends are not.**
+
+| 6VXX, `--dragtest 3` | value |
+|---|---|
+| frames | 175 in 3.0 s (58.2 fps) |
+| frame interval | 16.7 ms median, 17.8 ms p95 |
+| **worst frame interval** | **50.1 ms** |
+| worst frame at the press | 50.1 ms |
+| worst frame at the release | 80.8 ms |
+| gpu | 22.70 ms median, 45.51 ms p95 |
+| resolution changes during the drag | 0 |
+| scene or tracer rebuilds | 0 |
+
+Rotating in short strokes, a 50 ms hitch at each press and 80 ms at each
+release is what "stutters" means: the middle of the stroke is at the
+display's own rate.
+
+**The press hitch is the pick-id raster, measured by removing it.** A full
+raster pass — geometry, bonds, ribbon and surface on 23,000 atoms — runs to
+refresh the ids the outline and hit-testing need, and it shares a frame with
+a traced sample.
+
+| 6VXX | pick-id raster on | removed |
+|---|---|---|
+| worst frame interval | 50.1 ms | **33.4 ms** |
+| worst frame at the press | 50.1 ms | **33.4 ms** |
+| worst frame at the release | 80.8 ms | 80.9 ms |
+
+So it costs about 17 ms, and it accounts for the press and none of the
+release. **Not fixed here, and deliberately.** Moving it to another frame
+only moves the hitch; its colour output is thrown away by the traced pass
+that overwrites it, so the fix is an id-only pass that shades nothing —
+renderer work with its own measurements, not a line to change in passing.
+
+**The release hitch is something else and is still unexplained.** 80.8 ms
+with the raster removed, against a 31 ms sample and a 16.7 ms moving frame.
+The first still frame is also the first FULL-quality one — the moving path
+runs indirect light at quarter rate and reuses history, and both end when
+the hand comes off — so a candidate is that the quality handover lands
+entirely in one frame. Untested; written down rather than guessed at.
