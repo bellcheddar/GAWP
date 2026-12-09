@@ -20845,3 +20845,45 @@ The test stage is still the biggest single cost even after 1,008 s → 293 s
 on `GAWPRenderTests`, because the floor is now `GAWPCorpusTests` at 385 s
 and `GAWPGrammarTests` at 359 s. Those two are where the next of this work
 goes, and `phase 1-3 and phase 4, together` at 242 s is the one after.
+
+## A check that could go red on a frame nobody saw
+
+Flagged to Marc the same evening it appeared. The settling-grain rule failed
+once at 4.15 against 3.09 settled — 1.34× — and passed the next run at 3.22
+against 3.13, 1.03×. The sample counts it read differed too: 63 and 127 one
+run, 19, 33, 65 and 129 the next.
+
+The loop polls the accumulator's count and probes the SCREEN as two separate
+reads, so a probe can catch a frame part-written and report grain no eye was
+ever shown. Across three later runs the transient appeared twice more, at
+4.84 and 4.65 — frequent enough to cost a red gate every second or third
+run, on a figure with nothing wrong with it.
+
+**Speckle Marc can see lasts.** The whole complaint is about frames held
+still long enough to look at, so the rule now needs two consecutive readings
+over the limit. A lone spike is printed and not gated.
+
+| | before | now |
+|---|---|---|
+| every frame shown (the pre-66 behaviour) | fails | **fails, 1.67×** |
+| one part-written frame | **failed, 1.34×** | reported, not gated |
+| the handover frame at the release | not gated | not gated |
+
+Each of those three was run, not reasoned about. The first attempt at the fix
+walked `grainSeen` raw and gated the HELD frame at 1.21× — the one the
+plateau split exists to separate out and which this rule deliberately leaves
+alone. The persistence test now runs over the steps, after the handover.
+
+### And the gate's cost moved again
+
+| stage | 2026-12-08, two runs |
+|---|---|
+| test | 630 s, 784 s |
+| phase 1-3 and phase 4, together | 242 s, 271 s |
+| bundle | — , 140 s (only when sources changed) |
+| ALL STAGES | 1,281 s, 1,590 s |
+
+The test stage swings by 150 s between runs of the same tree, which is the
+GPU contention that `.serialized` reduced rather than removed. The floor is
+`GAWPCorpusTests` at 385 s and `GAWPGrammarTests` at 359 s now that
+`GAWPRenderTests` is 293 s; those two are next.
