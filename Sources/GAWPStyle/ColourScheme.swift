@@ -54,6 +54,15 @@ public enum ColourScheme {
         return hi > lo ? lo...hi : nil
     }
 
+    // **`scale(for:)` WAS A SECOND OWNER AND IS GONE.**
+    //
+    // Written here on 2026-12-08 to tell the renderer which ramp the scale
+    // block should hold — and `Ramps.default(for:)` had answered that
+    // question since Phase 2, for the legend. Two tables naming the ramp
+    // for a property is precisely the drift that produced the defect this
+    // change is about, added while fixing it. `SceneRenderer` uses the
+    // ramp it draws the KEY from, so there is one.
+
     public static func indices(for property: String,
                                in structure: Structure,
                                range: ClosedRange<Float>? = nil) -> [UInt8]? {
@@ -537,12 +546,54 @@ public enum ColourScheme {
     static func banded(_ values: [Float], count n: Int,
                        ramp: Ramp) -> [UInt8]? {
         guard values.count >= n, n > 0, !ramp.bands.isEmpty else { return nil }
+        // **THE BAND'S OWN COLOUR, through the scale block.**
+        //
+        // This read `nearestPaletteIndex(band.colour)`, so AlphaFold's
+        // four pLDDT colours were drawn as the nearest palette hues to
+        // them — while the key, built from `ramp.legend()`, showed the
+        // real ones. STYLE.md §4 says those cut points and colours are
+        // *"read instantly by everyone; deviating is harmful"*, and a
+        // figure whose blue is not AlphaFold's blue is a deviation
+        // nobody declared.
+        //
+        // The block is sampled across the ramp's domain, and a banded
+        // ramp's `colour(for:)` returns the band's exact colour, so a
+        // slot at any t inside a band holds that band — which makes
+        // the figure and the key the same four colours.
+        // **THE BAND FIRST, THEN ITS CENTRE SLOT — not the value's.**
+        //
+        // Mapping the VALUE to a slot quantises pLDDT to 64 steps
+        // across 0…100, which is 1.56 units a slot, and AlphaFold's
+        // cut points are 50, 70 and 90. A slot spanning 49.2…50.8
+        // straddles the first of them, so 49.9 and 50.1 — different
+        // bands — could be drawn the same colour, and 55 and 65 —
+        // the SAME band — different ones.
+        //
+        // `LoadDefaultsTests` caught both halves of that within one
+        // gate run: *"55 and 65 are both 'low' and must match"*. §4
+        // calls these cut points *"read instantly by everyone;
+        // deviating is harmful"*, and blurring an edge by 0.8 of a
+        // unit is a deviation no reader could see.
+        //
+        // So the value chooses a BAND, and the band's own centre
+        // chooses the slot. Every value in a band gets one index,
+        // the edges stay exactly where the ramp puts them, and the
+        // slot holds the band's exact colour because a banded ramp
+        // is flat across it.
+        let d = ramp.domain ?? (min: 0, max: 1)
+        let span = d.max - d.min
+        func slot(of band: RampBand) -> UInt8 {
+            guard span > 0 else { return PaletteSlots.scaleSlot(0) ?? 0 }
+            let lo = max(band.lower, d.min), hi = min(band.upper, d.max)
+            let mid = (lo + hi) / 2
+            return PaletteSlots.scaleSlot((mid - d.min) / span) ?? 0
+        }
         var out = [UInt8](repeating: 0, count: n)
         for i in 0..<n {
             let v = values[i]
             let band = ramp.bands.first { v >= $0.lower && v < $0.upper }
                 ?? ramp.bands.last!
-            out[i] = nearestPaletteIndex(band.colour)
+            out[i] = slot(of: band)
         }
         return out
     }
@@ -803,7 +854,18 @@ public enum ColourScheme {
         if let range { lo = range.lowerBound; hi = range.upperBound }
         guard hi > lo else { return nil }
 
-        let stops = diverging ? Self.divergingStops : Self.sequentialStops
+        // **STRAIGHT ONTO THE SCALE BLOCK, NOT ONTO NINE GUESSES.**
+        //
+        // This read `diverging ? divergingStops : sequentialStops` —
+        // nine (or eight) samples of the ramp, each pushed through
+        // `nearestPaletteIndex`. Measured on 1UBQ by B-factor as a
+        // surface: 6 distinct colours over 602 atoms, with magenta in
+        // the low-B core under a key that has no magenta in it.
+        //
+        // `PaletteSlots.scaleSlot` indexes the 64-slot block that
+        // holds THIS figure's ramp, so the figure and the legend are
+        // the same numbers rather than two readings of them. The
+        // caller is told which ramp to put there — see `rampUsed`.
         var out = [UInt8](repeating: 0, count: n)
         // CLAMPED AT BOTH ENDS.
         //
@@ -816,10 +878,14 @@ public enum ColourScheme {
         // Auto-scaling hid it completely: t is in 0…1 by construction when
         // the range comes from the data, so the bug could only appear once
         // §4 rule ③ was honoured.
-        func stop(_ t: Float, _ list: [UInt8]) -> UInt8 {
-            let clamped = max(0, min(t, 1))
-            let i = Int(clamped * Float(list.count - 1) + 0.5)
-            return list[max(0, min(i, list.count - 1))]
+        // Clamped at BOTH ends still: the note above is about a
+        // B-factor below an explicit lower bound, which gave a
+        // negative index and crashed the exporter with a Swift trap
+        // from a perfectly legal figure script. `scaleSlot` clamps
+        // too, and this keeps the explicit clamp so the reason stays
+        // written where the arithmetic is.
+        func stop(_ t: Float) -> UInt8 {
+            PaletteSlots.scaleSlot(max(0, min(t, 1))) ?? 0
         }
 
         if diverging {
@@ -830,11 +896,11 @@ public enum ColourScheme {
             let extent = max(abs(lo), abs(hi))
             guard extent > 0 else { return nil }
             for i in 0..<n {
-                out[i] = stop((values[i] / extent + 1) / 2, stops)
+                out[i] = stop((values[i] / extent + 1) / 2)
             }
         } else {
             for i in 0..<n {
-                out[i] = stop((values[i] - lo) / (hi - lo), stops)
+                out[i] = stop((values[i] - lo) / (hi - lo))
             }
         }
         return out
@@ -854,15 +920,17 @@ public enum ColourScheme {
     /// loses a little precision against the true viridis and keeps the whole
     /// renderer unchanged; the alternative is a per-figure palette texture,
     /// which is worth doing and is not worth doing today.
-    static func stops(of ramp: Ramp, count: Int = 9) -> [UInt8] {
-        (0..<count).map { i in
-            let t = Float(i) / Float(max(count - 1, 1))
-            // A ramp without a stated domain is sampled in 0…1, which is
-            // what its stops are keyed on anyway.
-            let (lo, hi) = ramp.domain ?? (0, 1)
-            return nearestPaletteIndex(ramp.colour(for: lo + t * (hi - lo)))
-        }
-    }
+    // **`stops(of:count:)` IS GONE**, with `sequentialStops` and
+    // `divergingStops`. It sampled a ramp nine times and pushed each sample
+    // through `nearestPaletteIndex`; its own comment said the alternative
+    // "is worth doing and is not worth doing today", and 2026-12-08 was the
+    // day. Deleted rather than left unused: a path nobody calls is a path
+    // the next change can reach for, and this one produced the banding and
+    // the magenta.
+    //
+    // `nearestPaletteIndex` below STAYS. It answers a different question —
+    // which named palette colour a WRITTEN colour means, as in `in pale
+    // blue` — and that is a nearest-match by nature.
 
     /// The palette entry closest to a colour, in OKLab, because nearest in
     /// sRGB is not nearest to the eye.
@@ -916,7 +984,7 @@ public enum ColourScheme {
         return UInt8(min(best, 255))
     }
 
-    static var sequentialStops: [UInt8] { stops(of: Ramps.bFactor) }
+
 
     /// A palette index on GAWP's sequential scale, for a normalised value.
     ///
@@ -925,12 +993,17 @@ public enum ColourScheme {
     /// would be a second scale in one image with nothing to say which is
     /// which — §4 rule ③'s subject exactly.
     public static func sequentialIndex(_ t: Float) -> UInt8 {
-        let list = sequentialStops
-        guard !list.isEmpty else { return 0 }
-        let i = Int(max(0, min(t, 1)) * Float(list.count - 1) + 0.5)
-        return list[max(0, min(i, list.count - 1))]
+        // **THE SCALE BLOCK, like every other continuous quantity.**
+        //
+        // This walked `sequentialStops` — nine approximations — so a
+        // density slice was banded in the same way a B-factor figure
+        // was, and for the same reason. §4 rule ③ allows one
+        // continuous scale in a figure, so the slice and the
+        // colouring share this block by the rule that says they must
+        // share a scale at all.
+        PaletteSlots.scaleSlot(max(0, min(t, 1))) ?? 0
     }
-    static var divergingStops: [UInt8] { stops(of: Ramps.charge(), count: 8) }
+
 }
 
 /// WHAT A REFUSED COLOUR SCHEME IS ACTUALLY MISSING.

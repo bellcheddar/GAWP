@@ -329,6 +329,25 @@ public enum Ramps {
         bands: [], domain: (0, 100), centre: nil, units: "Å²",
         convention: nil)
 
+    /// **OCCUPANCY, which was coloured and had no key.**
+    ///
+    /// `colour the protein by occupancy` has drawn a figure since
+    /// Phase 2 and `Ramps.default(for: "occupancy")` returned nil, so
+    /// the legend block skipped it: a continuous scale with nothing to
+    /// read it against, which is §4 rule ②'s own complaint. Found on
+    /// 2026-12-08 by a test asking that every ramped property name its
+    /// ramp, written while giving the figure and the key one source.
+    ///
+    /// The same stops as `bFactor` — it IS the scale occupancy was
+    /// being drawn on — with the domain and units occupancy actually
+    /// has: a fraction from 0 to 1, not 0 to 100 Å².
+    public static let occupancy = Ramp(
+        name: "occupancy",
+        kind: .sequential,
+        stops: bFactor.stops,
+        bands: [], domain: (0, 1), centre: nil, units: nil,
+        convention: nil)
+
     /// ConSurf's nine bins, maroon (conserved) to cyan (variable).
     public static let conservation = Ramp(
         name: "conservation",
@@ -415,6 +434,7 @@ public enum Ramps {
         case "conservation": conservation
         case "charge", "electrostatics": charge()
         case "rmsf", "flexibility": rmsf
+        case "occupancy": occupancy
         case "chain", "secondary structure": categorical
         case "rainbow", "spectrum": rainbow
         default: nil
@@ -422,5 +442,6 @@ public enum Ramps {
     }
 
     public static let all: [Ramp] = [pLDDT, PAE, bFactor, conservation,
-                                     charge(), rmsf, categorical, rainbow]
+                                     charge(), rmsf, occupancy, categorical,
+                                     rainbow]
 }

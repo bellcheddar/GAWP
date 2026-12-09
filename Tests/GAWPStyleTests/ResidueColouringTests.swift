@@ -227,7 +227,24 @@ struct SequenceColouringTests {
         let app = try Self.app()
         #expect(app.contains("Engine.current?.scene?.ribbonResidueColours"),
                 "the panel no longer reads the renderer's own colours")
-        #expect(app.contains("PaletteTexture.indices()"),
+        // **NO PALETTE LOOKUP IN THE APP MAY FORGET THE RAMP.**
+        //
+        // This asserted the source contained `PaletteTexture.indices()`
+        // exactly, and on 2026-12-08 it became
+        // `indices(scale: figureScale)` — the sixth source-reading
+        // proxy in two days to fail on a correct change. The claim it
+        // stands for is that the panel maps indices the way the
+        // renderer does, and since the table now has a block holding
+        // the FIGURE's ramp, mapping them the same way means carrying
+        // that ramp. A no-argument lookup is the defect: it would
+        // read viridis out of a charge figure.
+        #expect(!app.contains("PaletteTexture.indices()"), """
+            the app builds a palette table with no scale, so a
+            continuous figure's colours would be read against
+            whichever ramp the default names rather than the one the
+            figure draws
+            """)
+        #expect(app.contains("PaletteTexture.indices(scale:"),
                 "the panel no longer maps palette indices to colours the way the renderer does")
     }
 

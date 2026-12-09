@@ -324,7 +324,7 @@ public enum PaletteTexture {
 
     /// Index 0 is reserved for "the style's default colour", so a zeroed
     /// colour buffer draws something sensible rather than the first hue.
-    public static func indices() -> [Colour] {
+    public static func indices(scale: Ramp? = nil) -> [Colour] {
         // THE GREYS HAVE THEIR OWN SLOTS, at the end.
         //
         // The table was index 0 (grey 80%) plus the twelve hues × five steps,
@@ -347,7 +347,25 @@ public enum PaletteTexture {
             let t = Float(i) / Float(PaletteSlots.rampSteps - 1)
             out.append(r.colour(for: d.min + (d.max - d.min) * t))
         }
+        // **AND THE FIGURE'S OWN SCALE**, the one block of this table
+        // that is not the same in every figure.
+        //
+        // With no scale it holds viridis, which is what every
+        // continuous property was drawn in before this block existed
+        // — so a path that has not been told the ramp draws what it
+        // always drew rather than something arbitrary. It is still
+        // wrong for pLDDT or charge, which is why `useScale` exists
+        // and why a test reads the texture rather than this default.
+        out.append(contentsOf: scaleSamples(scale ?? Ramps.bFactor))
         return out
+    }
+
+    /// FORWARDS to `PaletteSlots`, which owns the palette layout — the
+    /// same arrangement as `greys` and `rainbowSlot` below, and for the
+    /// same reason: two copies of a layout is the drift this build has
+    /// spent its time removing.
+    public static func scaleSamples(_ ramp: Ramp) -> [Colour] {
+        PaletteSlots.scaleSamples(ramp)
     }
 
     /// The grey steps, and the rainbow block, both FORWARD to
@@ -362,6 +380,9 @@ public enum PaletteTexture {
     public static var rampSteps: Int { PaletteSlots.rampSteps }
     public static func rainbowSlot(_ t: Float) -> UInt8? {
         PaletteSlots.rainbowSlot(t)
+    }
+    public static func scaleSlot(_ t: Float) -> UInt8? {
+        PaletteSlots.scaleSlot(t)
     }
 
     /// The slot for a grey percentage, or nil if it is not one of ours.
@@ -392,6 +413,31 @@ public enum PaletteTexture {
         t.replace(region: MTLRegionMake1D(0, colours.count),
                   mipmapLevel: 0, withBytes: bytes, bytesPerRow: colours.count * 4)
         return t
+    }
+
+    /// **REWRITE JUST THE FIGURE'S SCALE BLOCK.**
+    ///
+    /// 64 texels of a 196-texel 1-D texture, so a ramp change costs
+    /// one `replace` and no allocation — which is why the table can
+    /// be per-figure at all. Everything below `scaleBase` is the
+    /// same in every figure GAWP draws and is never touched here.
+    public static func write(scale ramp: Ramp, into t: MTLTexture) {
+        let colours = scaleSamples(ramp)
+        guard PaletteSlots.scaleBase + colours.count <= t.width
+        else { return }
+        var bytes = [UInt8]()
+        bytes.reserveCapacity(colours.count * 4)
+        for c in colours {
+            bytes.append(UInt8((max(0, min(1, c.r)) * 255).rounded()))
+            bytes.append(UInt8((max(0, min(1, c.g)) * 255).rounded()))
+            bytes.append(UInt8((max(0, min(1, c.b)) * 255).rounded()))
+            bytes.append(255)
+        }
+        t.replace(
+            region: MTLRegionMake1D(PaletteSlots.scaleBase,
+                                    colours.count),
+            mipmapLevel: 0, withBytes: bytes,
+            bytesPerRow: colours.count * 4)
     }
 }
 

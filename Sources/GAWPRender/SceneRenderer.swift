@@ -120,6 +120,18 @@ public struct SceneGPUState {
     /// — the exact PyMOL behaviour §4 cites as the thing to fix.
     public var legend: Legend?
 
+    /// **THE RAMP THE FIGURE'S 64 SCALE SLOTS MUST HOLD**, or nil
+    /// when nothing in the figure is coloured continuously.
+    ///
+    /// The colour indices and the palette they index are computed in
+    /// different places — the scheme in `GAWPStyle`, the texture in
+    /// `PaletteTexture` — and before this they agreed only because
+    /// the table was the same every time. It is not any more, so the
+    /// ramp travels WITH the colours rather than being looked up
+    /// again by whoever draws them. Two lookups is how a figure and
+    /// its key come to disagree.
+    public var scale: Ramp?
+
     /// Biological assembly transforms, when the structure declares more than
     /// the identity.
     ///
@@ -529,6 +541,9 @@ public enum SceneRenderer {
         var colours = [UInt8](repeating: 0, count: total)
         // Collected here and attached once `state` exists.
         var pendingLegend: Legend?
+        // Which ramp the scale block holds. Set beside the colours it
+        // belongs to, in the one place that knows the property.
+        var pendingScale: Ramp?
         /// Atoms the pending legend actually describes.
         ///
         /// A LEGEND DESCRIBES VISIBLE COLOUR, OR IT IS FALSE.
@@ -575,6 +590,9 @@ public enum SceneRenderer {
                        + MissingInput.reason(for: property))
                 continue
             }
+            // **AND THE RAMP THOSE INDICES POINT INTO.** `scaleSlot`
+            // emits slots in the figure's own block; without this they
+            // would index whatever the last figure left there.
             var painted = 0
             for i in 0..<total where sel.contains(i) && i < indices.count {
                 colours[i] = indices[i]
@@ -650,6 +668,23 @@ public enum SceneRenderer {
                     shown = ramp.withDomain(min: r.lowerBound,
                                             max: r.upperBound)
                 }
+            }
+            // **THE KEY AND THE FIGURE ARE NOW ONE RAMP, not two.**
+            //
+            // `ColourScheme` emits indices into 64 slots that hold
+            // whichever ramp the figure uses, and `shown` is the ramp
+            // the key is drawn from — so assigning it here is what
+            // makes them the same object rather than two lookups that
+            // agreed by habit.
+            //
+            // They did NOT agree. `Ramps.default(for: "rmsf")` is
+            // indigo→teal→yellow over 0–5 Å; the figure drew viridis
+            // over 0–100 Å², because every continuous property went
+            // through the B-factor ramp. An RMSF figure carried a key
+            // naming a different ramp AND different units from the
+            // picture beside it.
+            if let r = shown, r.kind != .categorical {
+                pendingScale = r
             }
             do {
                 // What is on screen now, so a statement that has no
@@ -1081,6 +1116,7 @@ public enum SceneRenderer {
         pendingLegend = ColourScheme.withNamedMotifs(pendingLegend,
                                                      namedMotifColours)
         state.legend = pendingLegend
+        state.scale = pendingScale
 
         // The assembly, read from the file rather than assumed. A structure
         // that declares a dimer must open as a dimer: showing one chain of a
@@ -1215,9 +1251,9 @@ public enum SceneRenderer {
                     centre /= Float(count)
                     if let (m, note) = MapIsosurface.slice(
                         of: map, through: centre,
-                        // The B-factor ramp's stops are GAWP's sequential
-                        // scale (viridis), and `sequentialStops` is the list
-                        // the numeric ramps already use — so a slice reads
+                        // GAWP's sequential scale, which since 2026-12-08
+                        // is the figure's own 64-slot block rather than
+                        // nine approximations of viridis — so a slice reads
                         // on the same scale as every other continuous
                         // quantity in the figure rather than inventing one.
                         //
@@ -1229,6 +1265,17 @@ public enum SceneRenderer {
                                 min(1, max(0, sigma / 4)))
                         }) {
                         state.sliceMesh = m
+                        // **AND THE BLOCK IT READS MUST HOLD VIRIDIS.**
+                        //
+                        // `sequentialIndex` emits scale slots now, so a
+                        // slice drawn into a figure with no other
+                        // continuous property would read whatever ramp was
+                        // left there. Only set when nothing else has
+                        // claimed the scale: §4 rule ③ allows one, and if a
+                        // colouring already named its ramp then the slice
+                        // is on that reader's scale, which is the rule
+                        // working rather than a conflict.
+                        if pendingScale == nil { pendingScale = Ramps.bFactor }
                         notify("slice     through \(through) at "
                                + "(\(Int(centre.x)), \(Int(centre.y)), "
                                + "\(Int(centre.z))) — \(note)")

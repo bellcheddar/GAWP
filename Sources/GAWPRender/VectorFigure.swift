@@ -76,7 +76,12 @@ public enum VectorFigure {
             // 1D texture, index 0 reserved for "the style's default colour" —
             // so the PDF's colours are the raster's colours by construction
             // rather than by coincidence.
-            let palette = PaletteTexture.indices()
+            // Including the figure's own scale: an exported PDF of a
+            // charge figure would otherwise carry viridis while the screen
+            // carried the diverging ramp. BOTH call sites in this file need
+            // it — the second reads ONE entry, by `surfacePaletteIndex`,
+            // which for a surface coloured by a ramp IS a scale slot.
+            let palette = PaletteTexture.indices(scale: state.scale)
             let indices = state.ribbonResidueColours
             facets = VectorExport.facets(
                 geo, viewProjection: camera.viewProjection(aspect: aspect),
@@ -104,7 +109,7 @@ public enum VectorFigure {
         // disagree.
         var surfaceFacets: [VectorExport.Facet] = []
         if let mesh = state.surfaceMesh, !mesh.indices.isEmpty {
-            let palette = PaletteTexture.indices()
+            let palette = PaletteTexture.indices(scale: state.scale)
             let c = palette[min(Int(state.surfacePaletteIndex),
                                 palette.count - 1)]
             surfaceFacets = VectorExport.facets(

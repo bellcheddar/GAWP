@@ -294,7 +294,16 @@ public enum ColourParser {
 /// 1 … Palette.all      the named hues
 /// then greys.count     the grey steps ColourParser can produce
 /// then rampSteps       a smooth rainbow
+/// then rampSteps       THE FIGURE'S OWN CONTINUOUS SCALE
 /// ```
+///
+/// **THE LAST BLOCK IS THE ONLY ONE THAT CHANGES.** Everything above it is
+/// the same table in every figure GAWP has ever drawn; those 64 slots hold
+/// whichever ramp the current figure is using, written into the texture
+/// when the ramp changes. §4 rule ③ allows a figure one continuous scale
+/// at a time, so one block is enough by construction — and that is what
+/// makes it safe for the legend and the figure to be the same numbers
+/// rather than two readings of them.
 public enum PaletteSlots {
 
     /// The slot of one hue at one step, derived from the layout rather than
@@ -355,5 +364,54 @@ public enum PaletteSlots {
         let slot = rainbowBase + step
         guard slot < 256 else { return nil }
         return UInt8(slot)
+    }
+
+    /// Where the figure's own continuous scale begins.
+    public static var scaleBase: Int { rainbowBase + rampSteps }
+
+    /// **THE SLOT FOR A NORMALISED VALUE ON THE FIGURE'S SCALE.**
+    ///
+    /// The alternative, until 2026-12-08, was to sample the ramp nine
+    /// times and send each sample through `nearestPaletteIndex` — a
+    /// search over twelve hues × five steps plus the greys. Measured
+    /// on 1UBQ coloured by B-factor as a surface: **6 distinct colours
+    /// over 602 atoms, with magenta patches in the low-B core under a
+    /// key containing no magenta.** Nine approximations, several
+    /// colliding, one landing on a hue viridis does not contain.
+    ///
+    /// `ColourScheme.stops` said so itself: *"the alternative is a
+    /// per-figure palette texture, which is worth doing and is not
+    /// worth doing today."*
+    public static func scaleSlot(_ t: Float) -> UInt8? {
+        guard t.isFinite else { return nil }
+        let step = Int((max(0, min(1, t)) * Float(rampSteps - 1)).rounded())
+        let slot = scaleBase + step
+        guard slot < 256 else { return nil }
+        return UInt8(slot)
+    }
+
+    /// Every slot the scale block owns, so a test can read them
+    /// without repeating the arithmetic.
+    public static var scaleSlots: Range<Int> {
+        scaleBase ..< (scaleBase + rampSteps)
+    }
+
+    /// **THE COLOURS THE SCALE BLOCK HOLDS FOR ONE RAMP.**
+    ///
+    /// Sampled across the ramp's OWN domain, so the ends land on its
+    /// first and last stop rather than on an assumed 0…1 — the same
+    /// correction the rainbow block carries.
+    ///
+    /// Here and not in `PaletteTexture` because it is colour
+    /// arithmetic with no Metal in it, and because the tests that
+    /// read it are the palette's own: `GAWPStyleTests` does not
+    /// import the renderer, and a copy of this in both is exactly
+    /// the drift the layout note above forbids.
+    public static func scaleSamples(_ ramp: Ramp) -> [Colour] {
+        let d = ramp.domain ?? (min: 0, max: 1)
+        return (0..<rampSteps).map { i in
+            let t = Float(i) / Float(rampSteps - 1)
+            return ramp.colour(for: d.min + (d.max - d.min) * t)
+        }
     }
 }

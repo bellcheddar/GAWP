@@ -1123,7 +1123,13 @@ public extension RayTracedTierC {
         // THE SAME PALETTE THE RASTER DRAWS WITH. `PaletteTexture.indices()`
         // is the layout's one owner; a shorter copy here once traced every
         // ramp colour as the default grey.
-        let rgb: [SIMD4<Float>] = PaletteTexture.indices().map {
+        // **AND THE SAME SCALE BLOCK.** `indices()` without a ramp fills
+        // those 64 slots with viridis, which is right for a B-factor figure
+        // and wrong for a charge one — so the traced picture would have
+        // disagreed with the raster beside it on exactly the figures the
+        // block was added for.
+        let rgb: [SIMD4<Float>] = PaletteTexture.indices(
+            scale: state.scale).map {
             SIMD4($0.r, $0.g, $0.b, 1)
         }
         try build(positionRadius: spheres, colourIndices: indices,

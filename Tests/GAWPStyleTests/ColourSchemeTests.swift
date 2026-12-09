@@ -146,30 +146,36 @@ struct PerceptualRampTests {
     /// the one thing the spec forbids by name.
     @Test("the sequential ramp rises in lightness, monotonically")
     func sequentialIsMonotonic() throws {
+        // **READ FROM THE COLOURS THE FIGURE DRAWS**, which since
+        // 2026-12-08 are the ramp's own, sampled into the 64-slot
+        // scale block. This walked `sequentialStops` and indexed
+        // `Palette.all[Int(index) - 1]`, which is only valid for a
+        // hue slot — so it could not survive the change, and could
+        // never have measured viridis in the first place: it was
+        // measuring the nine palette entries nearest to viridis.
         var previous = -Float.greatestFiniteMagnitude
         var saw = 0
-        for index in ColourScheme.sequentialStops {
-            let entry = Palette.all[Int(index) - 1]
-            let l = OKLab.lightness(sRGB: (entry.colour.r, entry.colour.g,
-                                           entry.colour.b))
+        for c in PaletteSlots.scaleSamples(Ramps.bFactor) {
+            let l = OKLab.lightness(sRGB: (c.r, c.g, c.b))
             #expect(l >= previous - 0.02,
-                    "lightness fell at stop \(index): \(l) after \(previous)")
+                    "lightness fell at sample \(saw): \(l) after \(previous)")
             previous = l
             saw += 1
         }
-        #expect(saw >= 7, "\(saw) stops is too few to read as a ramp")
+        #expect(saw == PaletteSlots.rampSteps,
+                "\(saw) samples, not \(PaletteSlots.rampSteps)")
     }
 
     /// It must also SPAN enough lightness to be readable. A ramp that rises
     /// monotonically across a tenth of the range is monotonic and useless.
     @Test("the sequential ramp spans a usable range")
     func sequentialSpans() {
-        func lightness(_ index: UInt8) -> Float {
-            let e = Palette.all[Int(index) - 1]
-            return OKLab.lightness(sRGB: (e.colour.r, e.colour.g, e.colour.b))
+        let block = PaletteSlots.scaleSamples(Ramps.bFactor)
+        func lightness(_ c: Colour) -> Float {
+            OKLab.lightness(sRGB: (c.r, c.g, c.b))
         }
-        let first = lightness(ColourScheme.sequentialStops.first!)
-        let last = lightness(ColourScheme.sequentialStops.last!)
+        let first = lightness(block.first!)
+        let last = lightness(block.last!)
         #expect(last - first > 0.4,
                 "the ramp spans \(last - first) in lightness")
     }
@@ -191,8 +197,10 @@ struct PerceptualRampTests {
         let minusTwo = values.firstIndex(of: -2)!
         // Zero sits at the midpoint of the stop list, so equal and opposite
         // charges are equally far from it.
-        let stops = ColourScheme.divergingStops
-        let mid = stops[stops.count / 2]
+        // The midpoint of the figure's scale block, which is where
+        // `scaleSlot(0.5)` lands — the stop list this used to read is
+        // gone, and with it the eight approximations it held.
+        let mid = PaletteSlots.scaleSlot(0.5) ?? 0
         // `<= 12` ON A PALETTE INDEX IS NOT AN ASSERTION.
         //
         // `mid` is an index into the stop list, and MEASURED both sides are
@@ -296,7 +304,16 @@ struct FrozenRangeTests {
         let out = try #require(ColourScheme.ramp(values, count: values.count,
                                                  range: 0...100))
         #expect(out.count == values.count)
-        for v in out { #expect(v >= 1 && v <= 60, "palette index \(v)") }
+        // **IN THE SCALE BLOCK, not in 1…60.** This read `v >= 1 && v <=
+        // 60` — the hue range — which was incidental to the claim and
+        // became false when a ramp stopped being approximated by palette
+        // hues. What it is about is that nothing lands outside the table:
+        // the crash was a NEGATIVE index, and the block is where a ramp's
+        // indices legitimately are.
+        for v in out {
+            #expect(PaletteSlots.scaleSlots.contains(Int(v)),
+                    "index \(v) is outside the scale block \(PaletteSlots.scaleSlots)")
+        }
         #expect(out[0] == out[1], "the two values far below the range differ")
         #expect(out[4] == out[5], "the two values far above the range differ")
     }
@@ -330,14 +347,39 @@ struct RampConsolidationTests {
     /// The fifth thing rebuilt in one session that was already there, after
     /// `SceneRenderer`, `SurfaceNets`, `TierScheduler` and
     /// `GPUGeometry.isVisible`.
-    @Test("the scheme samples the real ramps")
+    /// **ASKED OF THE BEHAVIOUR, NOT OF THE SOURCE.** This grepped
+    /// `ColourScheme.swift` for "stops(of: Ramps.bFactor)", which
+    /// stopped existing when the nine-sample path did — the fourth
+    /// source-reading proxy in two days to fail on a correct change.
+    /// What it meant to ask is that every property drawn with a ramp
+    /// names which ramp, so the figure's 64 scale slots can hold it.
+    @Test("every ramped property names its ramp")
     func schemeUsesRamps() throws {
-        let src = try RampConsolidationTests.code(
-            "Sources/GAWPStyle/ColourScheme.swift")
-        #expect(src.contains("stops(of: Ramps.bFactor)"),
-                "the sequential ramp is still hand-written")
-        #expect(src.contains("stops(of: Ramps.charge()"),
-                "the diverging ramp is still hand-written")
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let s = try MMCIFReader().read(contentsOf: root
+            .appendingPathComponent("fixtures/cif/1ubq.cif"))
+        for property in ["b-factor", "occupancy", "charge"] {
+            let idx = try #require(
+                ColourScheme.indices(for: property, in: s),
+                "\(property) drew nothing")
+            let ramp = Ramps.default(for: property)
+            #expect(ramp != nil, """
+                \(property) is drawn with a ramp and names none, so \
+                its colours index whichever ramp the last figure \
+                left in the scale block
+                """)
+            // And every index it emitted is IN that block.
+            let stray = Set(idx).filter {
+                !PaletteSlots.scaleSlots.contains(Int($0))
+            }
+            #expect(stray.isEmpty, """
+                \(property) emitted \(stray.sorted()) outside the \
+                scale block, which are palette hues and not points \
+                on the ramp
+                """)
+        }
     }
 
     /// `Ramps.bFactor` is viridis, and viridis begins at a DARK PURPLE —
@@ -357,19 +399,44 @@ struct RampConsolidationTests {
                 "the high end is not yellow")
     }
 
-    /// The palette match is an APPROXIMATION and is documented as one. Nine
-    /// ramp samples collapse to six distinct palette entries in a 60-colour
-    /// palette, and the alternative — a per-figure palette texture — is worth
-    /// doing and was not worth doing today.
-    @Test("the approximation is lossy and says so")
-    func approximationIsDocumented() throws {
-        let src = try RampConsolidationTests.code(
-            "Sources/GAWPStyle/ColourScheme.swift")
-        #expect(src.contains("nearest palette entry"),
-                "the lossy step is undocumented")
-        // Distinct enough to read as a ramp even after collapsing.
-        #expect(Set(ColourScheme.sequentialStops).count >= 5,
-                "\(Set(ColourScheme.sequentialStops).count) distinct stops")
+    /// **THE APPROXIMATION IS GONE, and this is what it cost.**
+    ///
+    /// This test used to assert the lossy step was DOCUMENTED, and
+    /// its own comment measured the loss: *"Nine ramp samples
+    /// collapse to six distinct palette entries in a 60-colour
+    /// palette, and the alternative — a per-figure palette texture —
+    /// is worth doing and was not worth doing today."* Marc saw the
+    /// six: 1UBQ by B-factor as a surface, banded, with magenta in
+    /// the low-B core under a key containing no magenta.
+    ///
+    /// 2026-12-08 was the day it was worth doing. 56 distinct
+    /// colours over 660 atoms, every one of them a point on viridis.
+    @Test("the ramp is no longer approximated")
+    func rampIsNotApproximated() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let s = try MMCIFReader().read(contentsOf: root
+            .appendingPathComponent("fixtures/cif/1ubq.cif"))
+        let idx = try #require(
+            ColourScheme.indices(for: "b-factor", in: s))
+        let distinct = Set(idx).count
+        #expect(distinct > 40, """
+            1UBQ by B-factor drew \(distinct) distinct colours over \
+            \(idx.count) atoms. Six was the banding Marc reported.
+            """)
+        // **AND EVERY COLOUR IS ON THE RAMP.** The magenta was a
+        // palette hue the nearest-colour search picked; indices in
+        // the scale block cannot be one, because the block is the
+        // ramp. Asserted rather than assumed: it is the whole claim.
+        let block = PaletteSlots.scaleSamples(Ramps.bFactor)
+        for i in Set(idx).sorted() {
+            let slot = Int(i) - PaletteSlots.scaleBase
+            #expect(slot >= 0 && slot < block.count, """
+                slot \(i) is outside the scale block, so it is a \
+                palette hue and not a point on viridis
+                """)
+        }
     }
 
     static func code(_ path: String) throws -> String {

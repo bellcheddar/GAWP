@@ -107,8 +107,15 @@ struct AttributeTests {
         // rainbow block made all four wrong at once — which is the same defect
         // as a count floor set below the real number, and the fix is the same:
         // state the layout and let it add up.
-        let expected = 1 + Palette.all.count
-                     + PaletteSlots.greys.count + PaletteSlots.rampSteps
+        // **AND IT BROKE A SECOND TIME, for the same reason.** The sum
+        // above was written when the rainbow block made four `== 68`s
+        // wrong at once; adding the figure's own scale block made the sum
+        // wrong in both places it had been copied to. Re-adding the pieces
+        // is still a copy of the layout, however it is spelled.
+        //
+        // `scaleSlots.upperBound` is the layout's own answer to "where
+        // does the table end", so the next block cannot break this.
+        let expected = PaletteSlots.scaleSlots.upperBound
         #expect(t.width == expected, "\(t.width) vs \(expected)")
         // A zeroed colour buffer must draw something sensible rather than the
         // first hue, so index 0 is reserved for the style's default.

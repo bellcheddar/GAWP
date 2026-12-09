@@ -20031,22 +20031,37 @@ Fitting the content's own box rather than the unit square keeps the drawing
 large: ATP crosses the card at 272 points instead of being held to its
 118-point height.
 
-### Two things found while looking, not fixed
+### Two things found while looking — one withdrawn, one fixed
 
-**`--expand` and `--open` together produce no window at all.** The flag
-exists so panels can be photographed — *"It exists because the tabs cannot
-otherwise be LOOKED AT, and the defects in this panel so far have all been
-ones only looking found"* — and with a script to open, the app launches,
-sits idle in its run loop at 25 MB, and never makes a window. With
-`--window` as well, the 10-second watchdog then calls `exit(1)`, which reads
-as a sizing failure. `--tab ligand --open` alone is fine, which is how the
-picture above was taken.
+**~~`--expand` and `--open` together produce no window at all.~~ WITHDRAWN
+2026-12-08 — IT DID NOT REPRODUCE.** The claim was that with a script to
+open, the app launches, sits idle in its run loop at 25 MB and never makes a
+window. Re-run deliberately while chasing a different "the gesture never
+fired" symptom, all three combinations reported `windows=1`:
+`--expand --open`, `--open --expand`, and `--expand --open --window`. The
+original reading was a flake, and the real cause of that day's missing
+windows was the screen being LOCKED — which also produced a false
+`FAIL move` and a `screencapture` refusing with "could not create image from
+window", and is now declined explicitly by `declineIfLocked`.
 
-**`LigandDepiction.hit` has no callers.** Its own comment says it is there
-*"so the panel can make an atom interactive the same way it makes a φ/ψ
-point interactive"*, and `hitTesting` proves it works — on a function
-nothing calls. The clickable ligand atom Marc asked for on 2026-12-02 was
-built and never wired.
+**A withdrawn defect is recorded, not deleted.** A benchmark file that only
+ever accumulates findings is a file whose findings cannot be trusted: the
+next person reading "produces no window" would have built around a
+constraint that does not exist. What this cost was real — two `--ligandtest`
+runs spent working around a flag combination that was never broken.
+
+**`LigandDepiction.hit` has no callers. FIXED in `07b9f46`.** Its own
+comment said it was there *"so the panel can make an atom interactive the
+same way it makes a φ/ψ point interactive"*, and `hitTesting` proved it
+worked — on a function nothing called. The clickable ligand atom Marc asked
+for on 2026-12-02 was built and never wired, which is this build's
+commonest defect shape.
+
+Wiring it needed a noun the grammar did not have: `atoms named PG of residue
+355 of chain E` was refused, because `residue 355` resolved nothing. The
+engine could name a residue and not an atom within one, so a click had
+nothing to say. Both now resolve to 1 atom, and `atoms named CA of chain E`
+is unchanged at 336.
 
 ### A check that accused the accumulator of the figure's whereabouts
 
@@ -20577,3 +20592,95 @@ The gate asserts the open panel exceeds the closed column's height, and
 that check runs **even on a locked screen**: a layout needs no focus, so
 the decline moved to just before the click rather than the top of the test,
 where it had been hiding the measurement.
+
+## A ramp drawn in six bands, one of them a colour the legend lacks
+
+Measured 2026-12-07 on 1UBQ + `colour the protein by B-factor` as a
+surface: **6 distinct colours over 602 atoms**, with magenta patches in the
+low-B core under a key that contains no magenta.
+
+`ColourScheme.stops(of:count:9)` sampled the ramp nine times and sent each
+sample through `nearestPaletteIndex`, a search over twelve hues × five steps
+plus the greys. Nine approximations, several colliding, one landing on a hue
+viridis does not contain. The function's own comment named the fix: *"the
+alternative is a per-figure palette texture, which is worth doing and is not
+worth doing today."*
+
+The palette's 256 slots held 132. The last 64 are now **the figure's own
+scale**, written into the 1-D texture when the ramp changes — one `replace`
+of 64 texels, no reallocation, which is what makes a per-figure table
+affordable. §4 rule ③ allows one continuous scale per figure, so one block
+is enough by construction.
+
+| 1UBQ | distinct colours | in the scale block |
+|---|---|---|
+| by B-factor | 6 → **56** of 660 atoms | all |
+| by occupancy | → 24 | all |
+| by charge | → 4 | all |
+
+**A colour outside the ramp is now impossible rather than unlikely.** The
+magenta was a palette hue the nearest-colour search chose; nothing in these
+slots can be one, because they are the ramp's own samples.
+
+### Three disagreements the fix exposed
+
+Wiring it meant asking which ramp each property draws, and the answers did
+not match the key:
+
+* **RMSF.** `Ramps.default(for: "rmsf")` is indigo→teal→yellow over 0–5 Å
+  and the figure drew viridis over 0–100 Å², because every continuous
+  property went through the B-factor ramp. The key named a different ramp
+  AND different units from the picture beside it.
+* **Occupancy.** `Ramps.default` named nothing, so the legend block skipped
+  it: colouring figures since Phase 2 with no key at all. `Ramps.occupancy`
+  now carries viridis over 0…1, unitless — the scale it was already being
+  drawn on, with the domain it actually has.
+* **pLDDT.** `banded` emitted `nearestPaletteIndex(band.colour)`, so
+  AlphaFold's four colours were drawn as the nearest palette hues while the
+  key showed the real ones. STYLE.md §4 says those colours are *"read
+  instantly by everyone; deviating is harmful"*. All four bands now land on
+  their exact colours.
+
+### And a second owner, added while removing the first
+
+`ColourScheme.scale(for:)` was written to tell the renderer which ramp the
+block should hold — and `Ramps.default(for:)` had answered that since Phase
+2, for the legend. **Two tables naming the ramp for a property, which is
+exactly the drift that produced the defect, added while fixing it.** Deleted:
+`SceneRenderer` assigns the ramp it draws the key from, so the figure and the
+key are one object rather than two lookups that agreed by habit.
+
+`stops(of:count:)`, `sequentialStops` and `divergingStops` are deleted rather
+than left unused — a path nobody calls is a path the next change reaches for.
+`nearestPaletteIndex` stays: it answers a different question, which named
+palette colour a WRITTEN colour means, as in `in pale blue`, and that is a
+nearest-match by nature.
+
+Four tests that read the source rather than the behaviour had to be rewritten
+with it, including one asserting the source contained `stops(of: Ramps.bFactor)`
+and one asserting the lossy step was documented. That is the fourth and fifth
+source proxy in two days.
+
+### The gate caught a regression the change itself introduced
+
+Mapping a banded ramp through the block quantises pLDDT to 64 steps across
+0…100 — 1.56 units a slot — and AlphaFold's cut points are 50, 70 and 90. A
+slot spanning 49.2…50.8 straddles the first, so **49.9 and 50.1 could be
+drawn the same colour and 55 and 65 different ones.** `LoadDefaultsTests`
+caught both halves in one run: *"55 and 65 are both 'low' and must match"*.
+
+The value chooses a BAND now, and the band's own centre chooses the slot.
+Every value in a band gets one index, the edges stay where the ramp puts
+them, and the slot still holds the band's exact colour because a banded ramp
+is flat across it.
+
+And the palette width assertion broke **in all three places it had been
+copied to** — `AttributeTests`, `GPUGeometryTests` and `PaletteIndexTests` — the sum `1 + Palette.all.count + greys.count + rampSteps` is itself a
+copy of the layout, however it is spelled. It asks
+`PaletteSlots.scaleSlots.upperBound` now: the layout's own answer to where
+the table ends, so the next block cannot break it.
+
+`SessionResetTests` then caught the `@State` this change added and did not
+clear — `ribbonScale`, the ramp the sequence row reads. Written this morning
+for Marc's reset link, failing this afternoon on a field added four hours
+later, which is the whole reason it reads the declarations rather than a list.

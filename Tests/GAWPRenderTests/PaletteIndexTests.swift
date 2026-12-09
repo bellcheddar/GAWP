@@ -21,8 +21,14 @@ struct PaletteIndexTests {
         // §12.2's own line and the default for a single-chain structure — had
         // no slot, and the nearest-colour fallback sent a desaturated colour
         // to the nearest HUE, rendering it GREEN.
-        #expect(colours.count == 1 + Palette.all.count
-                + PaletteSlots.greys.count + PaletteSlots.rampSteps,
+        // **THE THIRD COPY OF THIS SUM.** It lived here, in
+        // `AttributeTests` and in `GPUGeometryTests`, and adding the
+        // figure's own scale block broke all three — which is what the sum
+        // was written to prevent the last time, when the rainbow block
+        // broke four `== 68`s. Re-adding the pieces IS a copy of the
+        // layout, however it is spelled; `scaleSlots.upperBound` is the
+        // layout's own answer to where the table ends.
+        #expect(colours.count == PaletteSlots.scaleSlots.upperBound,
                 "\(colours.count)")
 
         // 12 hues × 5 steps.

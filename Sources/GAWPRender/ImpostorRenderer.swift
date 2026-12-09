@@ -126,6 +126,29 @@ public final class ImpostorRenderer {
     private let depthState: MTLDepthStencilState
     private let palette: MTLTexture
 
+    /// The ramp currently written into the palette's scale block, so
+    /// an unchanged figure does not rewrite 64 texels every frame.
+    private var scaleWritten: Ramp?
+
+    /// **PUT THIS FIGURE'S RAMP IN THE PALETTE.**
+    ///
+    /// `ColourScheme` emits indices into a 64-slot block that holds
+    /// whichever ramp the figure uses, which is what replaced nine
+    /// `nearestPaletteIndex` approximations — 1UBQ by B-factor drew
+    /// 6 distinct colours over 602 atoms, one of them a magenta
+    /// viridis does not contain. Those indices mean nothing until
+    /// the block holds the right ramp, so this is the other half of
+    /// that change and not an optimisation.
+    ///
+    /// Nil leaves the block alone: a figure with no continuous scale
+    /// has no indices pointing into it, and clearing it would only
+    /// cost an upload.
+    public func useScale(_ ramp: Ramp?) {
+        guard let ramp, ramp != scaleWritten else { return }
+        PaletteTexture.write(scale: ramp, into: palette)
+        scaleWritten = ramp
+    }
+
     public static let colourFormat = MTLPixelFormat.bgra8Unorm
     public static let idFormat = MTLPixelFormat.r32Uint
     public static let depthFormat = MTLPixelFormat.depth32Float

@@ -3171,6 +3171,7 @@ struct ShellView: View {
                         RibbonView(ribbon: ribbon, theme: theme,
                                    colouring: requests.sequenceColouring,
                                    figureColours: figureResidueColours,
+                                   figureScale: ribbonScale,
                                    onGesture: handleRibbon,
                                    selected: selectedSpan,
                                    outlined: Set(searchResult?.columns ?? []),
@@ -4014,6 +4015,10 @@ struct ShellView: View {
 
     /// The figure's per-residue colours, as the canvas last applied them.
     @State private var ribbonColours: [UInt8] = []
+    /// And the ramp they index, pushed from the same places for the same
+    /// reason: two lookups of "which ramp" is how the row and the figure
+    /// come to disagree.
+    @State private var ribbonScale: Ramp?
     /// Measured, not assumed. See `BottomStripHeightKey`.
     @State private var bottomStrip: CGFloat = 0
 
@@ -5418,6 +5423,7 @@ struct ShellView: View {
                                 FileHandle.standardError.write(Data(n.utf8))
                             }
                         },
+                        onRibbonScale: { ribbonScale = $0 },
                         onCameraReset: { scene.dropTrailingTurn() },
                         onResetSession: { resetSession() },
                         onSelection: { name, detail in
@@ -8915,6 +8921,7 @@ struct ShellView: View {
         actBegan = 0
         pointed = nil
         ribbonColours = []
+        ribbonScale = nil
         bottomStrip = 0
         showScript = true
         showSequence = true
@@ -9449,6 +9456,10 @@ struct CanvasWorkspace: View {
     /// than a second copy of it.
     var onOpenResidues: ([String]) -> Void = { _ in }
     var onRibbonColours: ([UInt8]) -> Void = { _ in }
+    /// Pushed beside `onRibbonColours` from EVERY site that pushes those —
+    /// there are three, and a fourth that clears them. Wiring one of them
+    /// is how this codebase produces its commonest defect.
+    var onRibbonScale: (Ramp?) -> Void = { _ in }
     /// Reports when a drag has returned to where the script put the camera,
     /// so the shell can take the sentence back out again. Separate from
     /// `onCameraSentence` because "no rotation" has no sentence to send.
@@ -10605,6 +10616,15 @@ struct CanvasWorkspace: View {
                 notify: { [weak self] line in self?.notices.append(line) })
             else { return }
             scene = built
+            // **AND THE PALETTE'S SCALE BLOCK IS THIS FIGURE'S RAMP.**
+            //
+            // `ColourScheme` emits indices into 64 slots that hold whichever
+            // ramp the figure uses; they point at the previous figure's ramp
+            // until this runs. Set here, beside the scene the colours came
+            // with, because every route that changes a figure comes through
+            // this line — which is the property the one defect this codebase
+            // keeps producing needs.
+            renderer.useScale(built.scale)
             // **THE TRACER'S GEOMETRY IS THE SCENE'S.** Invalidated here, so
             // a figure that changed is not traced from the acceleration
             // structure of the one before it — which would be a correct,
@@ -13667,6 +13687,7 @@ struct CanvasWorkspace: View {
                     // SwiftUI does not observe, so a figure recoloured by
                     // a statement left the row showing the colours it had.
                     onRibbonColours(engine.scene?.ribbonResidueColours ?? [])
+                    onRibbonScale(engine.scene?.scale)
                     // **AND THE SELECTION, which the rebuild has just
                     // dropped.** `engine.apply` replaces the geometry, and
                     // the selection's bits live in the geometry. Only the
@@ -13710,6 +13731,7 @@ struct CanvasWorkspace: View {
                     engine.forget()
                     ramaPoints = []
                     onRibbonColours([])
+                    onRibbonScale(nil)
                     onRendererNotice(engine.drainNotices())
                 }
             }
@@ -13739,6 +13761,7 @@ struct CanvasWorkspace: View {
                     // SwiftUI does not observe, so a figure recoloured by
                     // a statement left the row showing the colours it had.
                     onRibbonColours(engine.scene?.ribbonResidueColours ?? [])
+                    onRibbonScale(engine.scene?.scale)
                     // **AND THE SELECTION, which the rebuild has just
                     // dropped.** `engine.apply` replaces the geometry, and
                     // the selection's bits live in the geometry. Only the
@@ -13948,6 +13971,7 @@ struct CanvasWorkspace: View {
                     // SwiftUI does not observe, so a figure recoloured by
                     // a statement left the row showing the colours it had.
                     onRibbonColours(engine.scene?.ribbonResidueColours ?? [])
+                    onRibbonScale(engine.scene?.scale)
                     // **AND THE SELECTION, which the rebuild has just
                     // dropped.** `engine.apply` replaces the geometry, and
                     // the selection's bits live in the geometry. Only the
@@ -14261,6 +14285,8 @@ struct RibbonView: View {
     var colouring: SequenceColouring = .chemistry
     /// Palette index per RESIDUE, when mirroring the figure.
     var figureColours: [UInt8]?
+    /// The ramp those indices point into. See the lookup in this view.
+    var figureScale: Ramp?
     /// §9: "hover highlights; click selects; drag selects."
     ///
     /// `RibbonGesture` and `RibbonSpan` have carried the three since Phase 2,
@@ -14611,6 +14637,7 @@ struct RibbonView: View {
                     TrackRow(ribbon: ribbon, track: track, theme: theme,
                              colouring: colouring,
                              figureColours: figureColours,
+                             figureScale: figureScale,
                              hovered: hovered, selected: selected,
                              outlined: outlined, window: window)
                         .contentShape(Rectangle())
@@ -14910,6 +14937,8 @@ struct TrackRow: View {
     let theme: Theme
     var colouring: SequenceColouring = .chemistry
     var figureColours: [UInt8]?
+    /// The ramp those indices point into. See the lookup in this view.
+    var figureScale: Ramp?
     /// The span under the pointer, drawn over the track.
     var hovered: RibbonSpan?
     /// What the script says is selected, which may have come from the 3D
@@ -15123,7 +15152,12 @@ struct TrackRow: View {
             if colouring == .figure,
                let r = column.residueIndex,
                let indices = figureColours, r >= 0, r < indices.count {
-                let table = PaletteTexture.indices()
+                // **THE FIGURE'S OWN SCALE HERE TOO.** These indices
+                // come from the figure, and a continuous one now emits
+                // slots in a 64-entry block holding its ramp. The row
+                // would otherwise read viridis out of a charge figure and
+                // look like a fourth opinion about the same colours.
+                let table = PaletteTexture.indices(scale: figureScale)
                 let i = Int(indices[r])
                 if i >= 0, i < table.count { return swiftUIColour(table[i]) }
             }
