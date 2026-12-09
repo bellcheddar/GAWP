@@ -21265,3 +21265,32 @@ The first still frame is also the first FULL-quality one — the moving path
 runs indirect light at quarter rate and reuses history, and both end when
 the hand comes off — so a candidate is that the quality handover lands
 entirely in one frame. Untested; written down rather than guessed at.
+
+#### Correction, same day — the press frame is two things, not one
+
+The table above says the press hitch *is* the pick-id raster. That was one
+experiment read as if it were the whole answer. Removing the DENOISER
+instead, with the raster left in, gives the same result:
+
+| 6VXX, worst frame at the press | value |
+|---|---|
+| everything on | 50.1 ms |
+| pick-id raster removed | 33.4 ms |
+| denoiser removed, raster left in | **33.6 ms** |
+
+Two different removals landing on the same number is not two causes of the
+same 17 ms: it is one frame carrying about 17 ms of raster, about 17 ms of
+filtering and a ~16 ms trace, where taking away either one drops it to the
+next-worst frame. So the press costs what three passes cost, and fixing
+either alone halves the overshoot rather than removing it.
+
+**The release is still neither of them** — 80.8 ms with the raster gone,
+82.5 ms with the denoiser gone, against 80.8 ms with everything on. The
+earlier guess that it is the first full-quality frame is also wrong:
+`moving` is inferred as `sampleIndex == 0 && samplesThisFrame == 1`, which
+is true on exactly that frame, so it already runs at the moving path's
+quarter-rate indirect. Three hypotheses, none of them it.
+
+That is where bisecting by removal stops paying. What this wants next is
+per-pass GPU timing on the release frame — the instrument, before any more
+guesses.
