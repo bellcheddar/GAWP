@@ -126,6 +126,32 @@ done
     echo "          the app said:" >&2; sed 's/^/          /' "$log" >&2
     exit 1; }
 
+# **AND THE MARGIN IS ON A DIFFERENT CLOCK.**
+#
+# `$SETTLE` is about the RENDER converging over about twenty samples. The
+# margin's annotation panels are network fetches, and at two seconds the
+# screenshots taken while building 71 caught the annotations panel fading
+# in UNDER the contacts panel: "interactions" over "annotations", "no
+# ligand" over "no structure". That read as "the shipped margin overlaps
+# itself" until the same scene, photographed after fourteen seconds, came
+# out laid out correctly. The picture was wrong, not the app -- and these
+# are the pictures the App Store listing is made from.
+#
+# **A SLEEP, AND NOT A SIGNAL, after trying the signal.** The app was made
+# to print a line when its annotation sources settled and this waited for
+# it. The line never arrived within thirty seconds on 1ATP with the
+# network up: UniProt neither answered nor hit its own twenty-second
+# deadline in that window. Waiting on a signal that does not come is worse
+# than sleeping -- it looks like a guarantee and is a hang with a warning
+# in it -- so the signal was taken out again rather than left half-wired.
+# What is left is honest: a longer wait, only when something was loaded,
+# and no claim that the margin is finished when it ends.
+if grep -qE '^[[:space:]]*load ' "$DATA/shots-current.gawp" 2>/dev/null; then
+  margin_settle="${GAWP_SHOTS_MARGIN_SETTLE-12}"
+  echo "shot      waiting ${margin_settle}s for the margin's sources" >&2
+  sleep "$margin_settle"
+fi
+
 # The render settles over about twenty samples; captured too early it is
 # photographed mid-convergence and looks noisy at full size.
 sleep "$SETTLE"

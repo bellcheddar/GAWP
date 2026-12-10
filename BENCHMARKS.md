@@ -21831,3 +21831,36 @@ pushing it. The App Store listing was NOT rewritten — version 1.62 is
 which is the behaviour it was given for exactly this case.
 
 Gate: 2,807 tests across 8 bundles, all stages, 1,404 s.
+
+#### The overlapping margin was the photograph, not the app
+
+Settled in two screenshots. The same scene, same build, `shots.sh` with its
+default two-second settle and then with fourteen seconds:
+
+| settle | what the margin looks like |
+|---|---|
+| 2 s | "interactions" over "annotations", "no ligand" over "no structure", contact rows interleaved with annotation chips, one layer at about 40% |
+| 14 s | annotations, contacts and model, in order, laid out correctly |
+
+So the panels were caught cross-fading while the annotation sources were
+still arriving. `$SETTLE` was written for the RENDER — twenty samples of
+convergence — and the margin is on a different clock entirely: its sources
+are network fetches and UniProt alone is allowed twenty seconds before it
+gives up. Nothing is wrong with the shipped margin, and the earlier entry
+that called it a defect in build 70 was wrong about what it was looking at.
+
+**It still mattered**, because `screenshots.sh` makes the App Store pictures
+with this script, and a margin caught mid-animation is a defect in the shop
+window even when the app is fine.
+
+**The fix is a sleep, after trying a signal.** The app was given an
+`InteractionTest.marginSettled` line to print when its sources settled, and
+`shots.sh` waited for it. The line never came within thirty seconds on 1ATP
+with the network up — UniProt neither answered nor reached its own
+twenty-second deadline in that window — so the signal was taken out again
+rather than left half-wired. A wait on a signal that does not arrive is
+worse than a sleep: it reads as a guarantee and behaves as a hang with a
+warning in it. What is there now is twelve seconds, only when the script
+loads something, and it claims nothing about the margin being finished.
+
+The gate does not take screenshots, so none of this costs it anything.
