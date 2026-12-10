@@ -655,17 +655,33 @@ remembered.
 
 ## 📦 Getting it
 
-GAWP is not on the App Store yet. **To be a tester, email
-[marc@marcdeller.com](mailto:marc@marcdeller.com) with the Apple ID you use on
-your Mac** — that address is what a TestFlight invitation goes to — and say
-roughly what you work on, which helps decide what to fix first. You need a Mac
-running macOS 26 or later; Apple Silicon is required for the on-device model.
+### Download it
 
-A TestFlight build installs and updates like an App Store app and needs no
-developer account of your own. When the App Store listing goes live this
-section becomes the link.
+**[Download GAWP 1.72 for macOS](https://gawp.mdeller.com/download/GAWP-latest.zip)** — 26 MB,
+signed and **notarized by Apple**, no account of any kind needed. The same link
+and a per-version one live on
+**[gawp.mdeller.com](https://gawp.mdeller.com)**.
 
-Everything below builds it from source instead, which needs no invitation.
+You need a Mac running macOS 26 or later, on Apple silicon — the on-device
+model will not run on Intel. Unzip it and drag GAWP to Applications; because it is
+notarized, macOS opens it without the "unidentified developer" refusal and
+without any right-click trick.
+
+| | |
+|---|---|
+| version | 1.72 (build 72) |
+| file | `GAWP-1.72.zip` |
+| SHA-256 | `13350ea797b08eae227079e5213c7863988cfe22361b2cf25424715cdfc0258d` |
+
+Verify it before you open it if you like: `shasum -a 256 GAWP-1.72.zip`.
+
+### Or from the App Store
+
+The listing is submitted and waiting on Apple's review. When it is approved the
+App Store copy updates itself, which the direct download does not — so that is
+the one to prefer once it exists.
+
+Everything below builds it from source instead, which needs neither.
 
 ---
 

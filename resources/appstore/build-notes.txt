@@ -1,64 +1,61 @@
 GAWP 1.72 (72) — recent changes
 
-Build 71 (1.71): what to test
+Build 72 (1.72): what to test
 
-THE END OF A ROTATION, MEASURED THIS TIME. Your words against 69 and 70:
-"still flickers and jumps after rotation stops". Build 70 fixed the settle;
-this build fixes the let-go. Spin 6VXX and watch the instant your hand
-leaves the trackpad.
+NO ORIENTATION CLIPS ANY MORE, which is your ruling and it costs something.
+GAWP used to frame a figure against the silhouette it happened to be
+showing, so turning it swung a corner off the edge — 6VXX lost 79 pt of its
+head at a 40-degree turn. It now fits the bounding SPHERE about the pivot,
+so whatever you turn it to, the whole thing stays on screen.
 
-What was happening: the right margin's three bottom panels — annotations,
-contacts, and the depositors' header — were rebuilt every time the script
-changed, and a rotation rewrites its camera sentence on every frame. None
-of those three panels can show anything different because the camera moved.
-Five runs each, worst gap between two drawn frames at the release:
+The cost is real and you chose it knowingly: a sphere around a long
+molecule is mostly empty, so anything elongated is drawn smaller. 1UBQ
+went from 716x464 pt to 495x320, about a third off its linear size.
 
-    build 70     81.9 ms     five display frames missed
-    build 71     48.6 ms     three
+Where it does NOT apply: anything that writes a file. A picture cannot be
+turned, so the room for a turn would just be white space in it. Exported
+PNGs and PDFs keep the tight fit, and the cartoon still fills 16% of a
+single-column figure rather than 7%. Zoom in by hand before an export and
+that zoom is carried through.
 
-They are now one view that compares its inputs and skips the work when they
-have not changed. Three frames is still three frames — something else is
-missing two to three frames at every release, it is not the margin and not
-the renderer, and I have not found it yet.
+THE SEQUENCE STRIP NO LONGER GROWS OVER THE FIGURE. Opening a file with
+many chains made the strip taller after the camera had already framed to
+the space it could see, so the bottom 8 pt of 6VXX sat underneath it.
+Found while implementing the above, not reported: the camera now re-fits
+when the chrome around it changes.
 
-A SMILES DOOR ON THE SPLASH SCREEN. Fourth bay, right of YOURS. Type a
-string or click a name:
+A PREDICTED MODEL'S CONFIDENCE BAND IS NOW ALPHAFOLD'S COLOURS. Load
+P69905, colour the protein by pLDDT, and look at the band under the
+sequence. It used to be yellow from end to end while the figure was deep
+blue from end to end — the same pLDDT of about 95, drawn once as "very
+high" by the molecule and once as the MOBILE end of the B-factor scale by
+the band beneath it. Both are 0-100 and both ramps are legible, so nothing
+looked broken; it was simply saying two opposite things at once. The row's
+label and its tooltip had always known which quantity they were showing.
+Only the colour did not.
 
-    aspirin · caffeine · benzene · glucose
+A SETTLE IS NOW MEASURED AGAINST THE SCENE, not against a number tuned on
+a small one. 23,000 atoms take about 3.7 s to sharpen and 600 atoms take
+about one; the old budget was 2.5 s flat, which called the big structure
+broken for doing proportionate work. 2.5 s is the floor now, and above it
+the allowance is the scene's own measured cost per sample.
 
-Each writes one sentence and nothing else. No show line is written for you,
-because that would be a styling decision made on your behalf and put in
-your script before you had seen the molecule.
+WHAT IS STILL WRONG, since these notes are the record. The hitch at the
+end of a rotation is still there on the largest structures. Build 70 was
+five dropped frames, 71 was three, and 72 is three to four on 6VXX and two
+to three on everything smaller. Six explanations have now been measured
+and killed: the pick-id raster, the denoiser, the full-quality handover,
+the settle batch, the sentence written at the release (0.3 ms) and, this
+build, the camera refit — which turned out not to run during a drag at
+all. That last one was worth the trip anyway: the harness had been
+printing "applyCamera: 1.1 ms worst" while timing one of its FIVE call
+sites, so the reassurance was about whichever site happened to carry a
+label. All five are on the clock now.
 
-AN ABOUT BOX WITH SOMEWHERE TO GO. GAWP menu > About GAWP. It carries
-gawp.mdeller.com, mdeller.com, marcdeller.com, structural-biology.com, the
-GitHub repository and your address, read from the one list the splash foot
-already uses rather than a second copy. The standard macOS panel takes
-extra content only as a Credits resource, which is a second document in a
-second format, so this is a view like every other view here.
-
-TWO CAPTIONS GONE, as you asked. "TPSA by Ertl 2000..." is off the ligand
-cards and "...not MolProbity contours" is off the Ramachandran plot. Both
-claims moved into the help page, under Ligands and Ramachandran, rather
-than being deleted: the numbers still have to say which method they are
-somewhere a reader can reach. The two tests that pinned those sentences
-moved with them instead of being removed. The second TPSA figure stays on
-the card when it differs from the first — that is a value, not a citation,
-and it is what a reader comparing with PubChem needs.
-
-SMILES IS NOW IN THE DOCUMENTATION. Help page, README, GRAMMAR.md and
-gawp.mdeller.com all describe typed molecules and the vendored RDKit;
-before this build the word SMILES appeared in none of them. The README also
-said "GAWP vendors no scientific library", which stopped being true in
-build 70 — it now says which one, which version, what it is for, and that
-nothing is uploaded when you type a molecule.
-
-WHAT I GOT WRONG ON THE WAY, since the notes are the record: I rewrote the
-site-marker overlay to fix the rotation hitch after a sampler put the
-largest share of the work there. With that overlay removed entirely the
-hitch was unchanged — the profile was a three-second total and I read it as
-one 80 ms event. The rewrite is kept, because it does remove twenty view
-rebuilds per frame during a drag, and its comment now says plainly that it
-was not the fix. Four other suspects were measured and cleared the same
-way, each with five runs rather than the one I had been using: the number
-is quantised to 16.7 ms, so a single reading proves almost nothing.
+What is left is work on the main thread that scales with the structure --
+46 to 49 ms on 6VXX, 33 on 1ATP, a few on 1UBQ -- in code nothing has yet
+put a clock on. 6VXX is out of the automated drag set until there is a
+seventh idea, because at four frames against a four-and-a-half frame
+budget it fails on how busy the machine is rather than on the build, and a
+check that cries wolf is worse than one that is quiet about something
+already written down.

@@ -97,6 +97,7 @@ code,.mono{font-family:var(--mono)}
 .btn-primary:hover{background:var(--brand-ink);border-color:var(--brand-ink)}
 .btn-ghost{background:transparent;color:var(--ink);border-color:var(--line)}
 .btn-ghost:hover{border-color:var(--brand);color:var(--brand)}
+.btn-dl small{display:block;font-weight:400;opacity:.72;font-size:12px;margin-top:2px}
 .btn small{display:block;font-size:11px;font-weight:500;opacity:.85}
 .btn-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;
   margin-top:22px}

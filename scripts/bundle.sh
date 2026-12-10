@@ -392,7 +392,25 @@ if [ -d "$APP/Contents/Frameworks" ]; then
     # — with the library sitting right there in Frameworks, found and
     # rejected. A store build signs both with Marc's certificate and would
     # never have shown this; the local build is the one that catches it.
-    if codesign --force --timestamp=none \
+    # **A TIMESTAMP FOR A REAL IDENTITY, AND NOT FOR AD-HOC.**
+    #
+    # This was `--timestamp=none` unconditionally, which is right for
+    # ad-hoc — there is no certificate to timestamp against, and the flag
+    # saves 22 round trips to Apple on every local build — and fatal for
+    # Developer ID. The notary service refuses a nested binary without a
+    # secure timestamp: *"The signature does not include a secure
+    # timestamp"*, once per dylib, 22 errors and status Invalid.
+    #
+    # **IT WAS INVISIBLE FOR TWO BUILDS.** RDKit was vendored in build 70
+    # and nothing had been notarized since 2026-11-21, so the only path
+    # that cares about this had not run since before the dylibs existed.
+    # The store path does not care — it signs the same libraries with
+    # Apple Distribution and uploads fine — so a green gate, a validated
+    # package and a successful store delivery all said nothing about it.
+    # `BENCHMARKS.md` already had the shape of this written down: a
+    # release-only dependency is untested between releases.
+    if [ "$IDENTITY" = "-" ]; then ts=(--timestamp=none); else ts=(--timestamp); fi
+    if codesign --force "${ts[@]}" \
                 --sign "$IDENTITY" "$lib" >/dev/null 2>&1; then
       signed_libs=$((signed_libs + 1))
     else

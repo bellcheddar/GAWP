@@ -54,3 +54,9 @@ embedded.provisionprofile
 # generator and regenerate from README.md on every run.
 README.polished.md
 README.preview.html
+
+# The notarized download is 25 MB and is rebuilt by notarize.sh for
+# every release, so it is served from the site tree and not committed.
+# `deploy-site.sh` refuses to publish a page that links to a download it
+# cannot find, so a missing file stops a deploy rather than a visitor.
+resources/site/web/download/

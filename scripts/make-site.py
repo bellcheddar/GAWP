@@ -52,6 +52,32 @@ WEB = ROOT / "resources/site/web"
 IMG = WEB / "img"
 
 APP_STORE = "https://apps.apple.com/app/id6837992059"
+
+# **THE DIRECT DOWNLOAD, AND WHY IT IS A FILE AND NOT A CONSTANT.**
+#
+# Marc, 2026-12-10: a download button beside the App Store one. The button
+# therefore has to name a version, a size and a file that EXISTS, and a
+# constant in this script would go stale the moment a release did not
+# update it — which is the failure `site-images.py` was written to stop in
+# the pictures. `notarize.sh` produces the artefact and this manifest is
+# written beside it, so the page can only claim what a release actually
+# built. No manifest, NO BUTTON: a store-only page is the truth when there
+# is nothing to download, and a button that 404s is worse than none.
+DOWNLOAD_MANIFEST = ROOT / "resources/site/download.json"
+
+def download() -> dict | None:
+    if not DOWNLOAD_MANIFEST.exists():
+        return None
+    import json
+    d = json.loads(DOWNLOAD_MANIFEST.read_text())
+    for k in ("version", "file", "bytes"):
+        if not d.get(k):
+            raise SystemExit(f"site      download.json has no {k}")
+    return d
+
+
+def megabytes(n: int) -> str:
+    return f"{n / 1_000_000:.0f} MB"
 REPO = "https://github.com/bellcheddar/GAWP"
 EMAIL = "marc@marcdeller.com"
 
@@ -287,7 +313,7 @@ code,.mono{font-family:var(--mono)}
   border-color:var(--brand)}
 .btn-primary:hover{background:var(--brand-ink);border-color:var(--brand-ink)}
 .btn-ghost{background:transparent;color:var(--ink);border-color:var(--line)}
-.btn-ghost:hover{border-color:var(--brand);color:var(--brand)}
+.btn-ghost:hover{border-color:var(--brand);color:var(--brand)}\n.btn-dl small{display:block;font-weight:400;opacity:.72;font-size:12px;margin-top:2px}
 .btn small{display:block;font-size:11px;font-weight:500;opacity:.85}
 .btn-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;
   margin-top:22px}
@@ -589,6 +615,26 @@ APPLE_MARK = (
     '2.7-1.3z"/></svg>')
 
 
+def download_button() -> str:
+    """The direct download, or nothing at all.
+
+    Beside the App Store button rather than instead of it: the store copy
+    updates itself and is what most people should take, so it keeps the
+    primary style and this one is quieter. It states the version, the size
+    and that it is notarized, because a 25 MB zip from a personal domain
+    is a thing a careful person is right to hesitate over, and "notarized
+    by Apple" is the fact that answers the hesitation.
+    """
+    d = download()
+    if not d:
+        return ""
+    return (f'<a class="btn btn-ghost btn-dl" '
+            f'href="download/{d["file"]}" download>'
+            f'<span>Download {d["version"]} directly'
+            f'<small>{megabytes(d["bytes"])} &middot; notarized by Apple '
+            f'&middot; no account needed</small></span></a>')
+
+
 def tab_start(bundled: int) -> str:
     return f"""<div class="panel" id="start">
   <div class="wrap hero">
@@ -603,6 +649,7 @@ def tab_start(bundled: int) -> str:
           <a class="btn btn-primary" href="{APP_STORE}">{APPLE_MARK}
             <span>Download on the Mac App Store<small>macOS 26 or later &middot;
               Apple silicon</small></span></a>
+          {download_button()}
           <a class="btn btn-ghost" href="{REPO}">View the source</a>
         </div>
       </div>

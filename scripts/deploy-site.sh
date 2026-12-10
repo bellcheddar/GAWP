@@ -31,6 +31,34 @@ for f in index.html gawp.css gawp.js privacy.html support.html img/icon.png; do
   [ -f "$WEB/$f" ] || { echo "site      no $WEB/$f" >&2; exit 2; }
 done
 
+# **A PAGE MAY NOT LINK TO A DOWNLOAD THE SERVER WILL NOT HAVE.**
+#
+# The notarized zip is 25 MB, rebuilt by `notarize.sh` for every release,
+# and untracked — so it exists on the machine that cut the release and
+# nowhere else. That is the right arrangement and it has one failure mode:
+# deploying from a tree where the file was never built publishes a button
+# that 404s, and nothing downstream would notice, because rsync exits 0
+# having faithfully copied the page that lies.
+#
+# So the links are read out of the page that is about to be published and
+# each one is checked on disk. This is the same lesson as `site-images.py
+# --check` and the 403s above: a deploy must verify what it is about to
+# serve, not what it meant to.
+missing=0
+for rel in $(grep -o 'href="download/[^"]*"' "$WEB/index.html" \
+             | sed 's/href="//; s/"//' | sort -u); do
+  if [ -f "$WEB/$rel" ]; then
+    echo "site      $rel, $(du -h "$WEB/$rel" | cut -f1), ready to serve"
+  else
+    echo "site      the page links to $rel and there is no such file." >&2
+    echo "          Run: GAWP_BUILD_NUMBER=<n> ./scripts/notarize.sh" >&2
+    echo "          then copy build/dist/GAWP-<version>-notarized.zip into" >&2
+    echo "          $WEB/download/ under the name download.json gives it." >&2
+    missing=$((missing + 1))
+  fi
+done
+[ "$missing" -eq 0 ] || exit 2
+
 echo "==> Syncing to $DROPLET:$ROOT"
 ssh -o ConnectTimeout=15 "$DROPLET" "mkdir -p $ROOT"
 # --chmod is NOT decoration: every file in the iCloud-synced tree is mode
@@ -100,6 +128,32 @@ check "/healthz"     "text/plain"
 # that maps one to the other survived an edit.
 check "/privacy"     "text/html"
 check "/support"     "text/html"
+
+# **AND THE DOWNLOAD, BY SIZE AS WELL AS BY CODE.**
+#
+# The guard before the sync proves the file was on THIS machine. That is a
+# different claim from the server serving it, which is the distinction
+# `BENCHMARKS.md` records as "green gate, stale server": rsync exits 0 for
+# a file nginx then refuses, and the 403s that taught that lesson came
+# back 200 to nobody.
+#
+# The byte count is checked against `download.json` and not just the
+# status, because a truncated or half-synced 25 MB zip answers 200 and
+# fails on the opening, which is the one failure a visitor cannot
+# diagnose and cannot report usefully.
+for rel in $(grep -o 'href="download/[^"]*"' "$WEB/index.html" \
+             | sed 's/href="//; s/"//' | sort -u); do
+  check "/$rel" "application/zip"
+  want=$(stat -f%z "$WEB/$rel")
+  got=$(curl -s -D- -o /dev/null --max-time 30 "https://${HOST}/$rel" \
+        | tr -d '\r' | awk 'tolower($1)=="content-length:"{print $2}')
+  if [ "$got" != "$want" ]; then
+    echo "site      $rel is $got bytes on the server and $want here" >&2
+    fail=1
+  else
+    printf '    %-18s %s bytes, same as here\n' "$rel" "$got"
+  fi
+done
 
 # **THE BEACON MUST NOT BE CACHED IMMUTABLE.** See deploy/nginx-gawp.conf.
 cc=$(curl -s -D- -o /dev/null --max-time 20 "https://${HOST}/gawp.css" \
