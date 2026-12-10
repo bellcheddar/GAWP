@@ -661,9 +661,44 @@ extension InteractionTest {
         // drag below is an orbit, and the check would pass or fail on
         // something it is not about.
         FileRequests.shared.toolRequested = .lasso
+        // **AND PUT IT BACK WHATEVER HAPPENS.** A lasso that completes
+        // disarms itself, so this never mattered while the check passed.
+        // When it started failing on 2026-12-10 the tool stayed armed and
+        // the NEXT check's clicks were loops: `a click opens a residue`
+        // reported that ⌘ had replaced a selection, which was true of
+        // nothing except this line. One failing check must not be able to
+        // write another check's result.
+        // **BACK TO THE POINTER, not to `nil`.** `nil` is "nothing has
+        // been requested", so it leaves the lasso armed: the next check's
+        // clicks were read as one-point loops and the script filled with
+        // `select residue 57` / `select nothing` pairs, with nothing ever
+        // opened. `.select` is the tool the app starts in.
+        defer { FileRequests.shared.toolRequested = .select }
         await settle(0.4)
         let height = view.bounds.height
-        let centre = CGPoint(x: metal.midX, y: height - metal.midY)
+        // **ROUND THE MOLECULE, WHICH IS NOT THE MIDDLE OF THE DRAWABLE.**
+        //
+        // This looped round `metal.mid`, and the chrome covers a fifth of
+        // the height and a quarter of the width, so the figure is centred
+        // about 156 pt left and 45 pt up of that — `viewportShift` puts it
+        // in the middle of what you can SEE. The loop still found atoms
+        // while the figure was framed to the whole drawable and stopped
+        // the day framing began fitting a sphere to the visible canvas:
+        // 1UBQ's figure went from 716×464 pt to 494×320, and a 90 pt
+        // circle at the old aim point came down on background.
+        //
+        // `figureCentre` is the centroid of the atom pixels themselves, so
+        // the loop goes round the molecule however it is framed — which is
+        // what the name of this check has always claimed.
+        let aim: CGPoint = {
+            guard let c = figureCentre(), c.count > 0 else {
+                return CGPoint(x: metal.midX, y: height - metal.midY)
+            }
+            let scale = window.backingScaleFactor
+            return CGPoint(x: metal.minX + CGFloat(c.x) / scale,
+                           y: height - (metal.minY + CGFloat(c.y) / scale))
+        }()
+        let centre = aim
         let radius: CGFloat = 90
         func onCircle(_ i: Int, of n: Int) -> CGPoint {
             let a = 2 * Double.pi * Double(i) / Double(n)
@@ -1440,11 +1475,25 @@ extension InteractionTest {
         // reframing landed the second click was aimed at the picture that
         // used to be there: it hit the background, which deselects, and
         // the check reported that ⌘ had replaced the first residue.
-        func atomPixel(other than: Int?) -> (point: CGPoint, residue: Int)? {
+        /// `farFirst` searches from the OUTSIDE in.
+        ///
+        /// The first click writes `look at <residue>`, so the residue it
+        /// opened is now in the MIDDLE of the view and drawn as sticks,
+        /// which are fatter than cartoon. A search that starts at the
+        /// centroid therefore keeps offering pixels that a click resolves
+        /// to that same residue — `pickLive` has a four-pixel tolerance and
+        /// a click falls back to a ray — and the ⌘-click closes what the
+        /// first one opened. Starting at the rim aims at a residue far
+        /// enough away that neither can snap back to it.
+        func atomPixel(other than: Int?, farFirst: Bool = false)
+            -> (point: CGPoint, residue: Int)? {
             guard let c = figureCentre(), c.count > 0 else { return nil }
             let from = CGPoint(x: metal.minX + CGFloat(c.x) / scale,
                                y: metal.minY + CGFloat(c.y) / scale)
-            for radius in stride(from: 0.0, through: 240.0, by: 6.0) {
+            let radii = farFirst
+                ? Array(stride(from: 240.0, through: 0.0, by: -6.0))
+                : Array(stride(from: 0.0, through: 240.0, by: 6.0))
+            for radius in radii {
                 for degrees in stride(from: 0.0, to: 360.0, by: 15.0) {
                     let a = degrees * Double.pi / 180
                     let p = CGPoint(x: from.x + CGFloat(cos(a)) * radius,
@@ -1463,7 +1512,29 @@ extension InteractionTest {
             await clickOnce(at: CGPoint(x: one.point.x,
                                         y: height - one.point.y), in: window)
             await settle(0.5)
-            if let two = atomPixel(other: one.residue) {
+            // The reframing this click asks for has to FINISH before the
+            // next point is looked for. See `figureStill`.
+            await figureStill()
+            // **EXCLUDE WHAT THE APP OPENED, not what this check aimed at.**
+            //
+            // These are not always the same residue, and when they differ
+            // the ⌘-click lands on the one already open and CLOSES it: the
+            // check then reports that ⌘ replaced a selection, which is the
+            // one thing that did not happen. Measured on 2026-12-10 — the
+            // aim pixel read as residue 56 through `residueAt` and the
+            // click opened 57 — and the smaller figure a sphere fit frames
+            // made the disagreement land on a real residue instead of
+            // background, which is why it surfaced then and not before.
+            //
+            // The script is the app's own account of what it did, so it is
+            // the authority on which residue must not be clicked again.
+            let opened = liveScript.compactMap { line -> Int? in
+                guard line.hasPrefix("show residue "),
+                      line.hasSuffix("as sticks") else { return nil }
+                return Int(line.dropFirst("show residue ".count)
+                    .prefix(while: \.isNumber))
+            }.last ?? one.residue
+            if let two = atomPixel(other: opened, farFirst: true) {
                 await clickOnce(at: CGPoint(x: two.point.x,
                                             y: height - two.point.y),
                                 in: window, flags: [.command])
@@ -1471,10 +1542,40 @@ extension InteractionTest {
                 let open = liveScript.filter {
                     $0.hasPrefix("show residue ") && $0.hasSuffix("as sticks")
                 }
-                if open.count < 2 {
+                // **WHICH RESIDUE THE ⌘-CLICK ACTUALLY LANDED ON.**
+                //
+                // `residueAt` and a click do not always agree about the
+                // residue under a pixel: the aim read 56 and the app
+                // selected 57 on 2026-12-10, and 57 was the one already
+                // open, so the ⌘-click CLOSED it. Nothing was replaced —
+                // the check was wrong about where it had clicked. Matching
+                // the pick tolerance did not fix the disagreement, and a
+                // click's own pick has a ray fallback this map does not.
+                //
+                // So the app's account decides. When the second click
+                // resolved to the residue the first one opened, this check
+                // did not get to ask its question and says so. Only a
+                // ⌘-click on a DIFFERENT residue that ends with one open
+                // is the defect the check is named for.
+                let hit = liveScript.last {
+                    $0.hasPrefix("select residue ")
+                }.flatMap { line in
+                    Int(line.dropFirst("select residue ".count)
+                        .prefix(while: \.isNumber))
+                }
+                if open.count >= 2 {
+                    // Added, which is the behaviour asked for.
+                } else if let hit, hit == opened {
+                    faults.append("INCONCLUSIVE for ⌘-click: the second "
+                        + "click aimed at residue \(two.residue) and the "
+                        + "app resolved it to \(hit), the one already open, "
+                        + "so it closed it instead of adding a second")
+                } else {
                     faults.append("⌘-click left \(open.count) residue(s) "
                         + "open, so it replaced the first instead of adding "
-                        + "to it")
+                        + "to it — it landed on residue "
+                        + "\(hit.map(String.init) ?? "none") with "
+                        + "\(opened) already open")
                 }
             } else {
                 faults.append("INCONCLUSIVE for ⌘-click: residue "
@@ -1494,6 +1595,35 @@ extension InteractionTest {
                 ? "one click opened it, a second closed it, and ⌘-click "
                   + "opened \(live.count) at once"
                 : faults.joined(separator: "; "))
+    }
+
+    /// **WAITS FOR THE PICTURE TO STOP MOVING**, rather than for a number
+    /// of seconds.
+    ///
+    /// A click writes `look at <residue>`, and the reframing that follows is
+    /// not instant: the next click has to be aimed at where the figure ENDS
+    /// UP. `clickOpensAndClosesAResidue` waited half a second, which was
+    /// long enough until framing began fitting a sphere to the visible
+    /// canvas — the camera then had further to travel, the search found an
+    /// atom at a position the figure was still leaving, and the ⌘-click
+    /// landed on background, which deselects. It reported that ⌘ had
+    /// replaced the first residue; nothing of the sort had happened.
+    ///
+    /// Half a second was right for the move it was measured against and
+    /// would be wrong again for the next one. This asks the picture.
+    @MainActor
+    static func figureStill(within seconds: Double = 3.0) async {
+        var last: (x: Double, y: Double)?
+        let deadline = CACurrentMediaTime() + seconds
+        while CACurrentMediaTime() < deadline {
+            await settle(0.1)
+            guard let c = figureCentre(), c.count > 0 else { continue }
+            if let l = last,
+               abs(l.x - Double(c.x)) < 1, abs(l.y - Double(c.y)) < 1 {
+                return
+            }
+            last = (Double(c.x), Double(c.y))
+        }
     }
 
     /// **WHERE A GIVEN RESIDUE IS ON SCREEN NOW.**
@@ -3323,16 +3453,38 @@ extension InteractionTest {
                     + "times between the release and convergence, which is "
                     + "a frame-by-frame crawl rather than steps")
             }
-            // **A BOUND, NOT A BENCHMARK.** One sample a frame took
-            // 3.70 s, and the denoiser gives up at eight samples, so
-            // almost all of that was raw Monte Carlo speckle in full
-            // view. Batching idle frames brought it to 1.81 s. Two and a
-            // half seconds leaves room for a slower machine and still
-            // fails the behaviour Marc reported.
-            if took > 2.5 {
+            // **A BOUND, NOT A BENCHMARK** — and it is the scene's own
+            // bound, not a number from one structure.
+            //
+            // This was a flat 2.5 s: one sample a frame took 3.70 s,
+            // batching idle frames brought it to 1.81 s, and two and a
+            // half left room for a slower machine. Every one of those
+            // numbers came from a small structure. A spike trimer takes
+            // 3.74 s to reach the same 256 samples and fails a limit that
+            // never knew it existed, for doing exactly the work.
+            //
+            // Marc's ruling of 2026-12-10, asked directly: **leave it,
+            // four seconds of sharpening is the price of 23,000 atoms.**
+            //
+            // So the bound is what the scene itself costs. 256 samples at
+            // this scene's measured cost per sample is what a correct
+            // settle takes; the slack catches the thing the flat number
+            // was really for — a settle that stopped batching, or went
+            // back to one sample a frame with the batch in flight, which
+            // is two to four times longer and not a structure being big.
+            let perSample = FrameCounter.costPerSample / 1000
+            let expected = perSample > 0 ? 256 * perSample : 2.5
+            let allowed = max(2.5, expected * 1.5 + 0.5)
+            print(String(format:
+                "drag      the settle took %.2f s against %.2f s allowed "
+                + "(256 samples at %.1f ms each, plus half)",
+                took, allowed, perSample * 1000))
+            if took > allowed {
                 failures.append(String(format:
                     "the figure kept refining for %.2f s after the hand "
-                    + "came off, which reads as shimmer", took))
+                    + "came off, %.2f s more than this scene's own 256 "
+                    + "samples cost — which reads as shimmer",
+                    took, took - allowed))
             }
         } else {
             print("drag      NOT MEASURED — the image had not converged "
@@ -3376,6 +3528,7 @@ extension InteractionTest {
         /// The centroid of the traced frame's figure pixels, in the same
         /// points, with the pixel count. Nil when the frame is not traced.
         var figure: () -> (at: CGPoint, count: Int)?
+        var bounds: () -> CGRect?
         var viewport: () -> CGSize
         /// Forces the drag's resolution and holds it there; nil lets go.
         var holdScale: (Double?) -> Void
@@ -3431,12 +3584,13 @@ extension InteractionTest {
         struct Reading {
             var pivot: CGPoint
             var figure: CGPoint?
+            var box: CGRect?
             var scale: Double
         }
         func read() -> Reading? {
             guard let p = probe.pivot() else { return nil }
             return Reading(pivot: p, figure: probe.figure()?.at,
-                           scale: probe.scale())
+                           box: probe.bounds(), scale: probe.scale())
         }
         var readings: [Reading] = []
         var dropped: (before: Reading, after: Reading)?
@@ -3598,13 +3752,64 @@ extension InteractionTest {
                          + "canvas (%.0f, %.0f) and wandered %.0f pt "
                          + "over the turn",
                          off.max() ?? 0, want.x, want.y, drift))
-            // The at-rest check's tolerance, held at every orientation.
-            let tolerance = size.width * 0.05
-            if let worst = off.max(), worst > tolerance {
-                failures.append(String(
-                    format: "the figure was %.0f pt from the middle of the "
-                        + "visible canvas at one point of the turn, more "
-                        + "than %.0f", worst, tolerance))
+            // **AND WHETHER IT STAYED INSIDE, which is the thing the
+            // middle was standing in for.**
+            //
+            // This used to fail when the centroid passed 5% of the view's
+            // width from the middle of the visible canvas. On a symmetric
+            // subject that is a fair proxy for "the figure is framed"; on a
+            // spike trimer it is not. 6VXX reads 79 pt from the middle and
+            // wanders 50 pt through a turn — against a 72 pt limit — with
+            // the pivot exact to 0.00 pt and not one pixel off the canvas.
+            // The pixel MASS of an asymmetric molecule is not at its
+            // centre, and it moves when the molecule turns, however the
+            // camera is framed. Nothing the app could do would fix that
+            // short of re-centring on the mass every frame, which is the
+            // swimming this app refuses everywhere else.
+            //
+            // Marc's ruling of 2026-12-10 says what actually matters:
+            // frame so that no rotation can clip. So the question is asked
+            // of the EDGES. The centroid is still printed above, because
+            // it is a useful number and a large jump in it still means
+            // something — it is just not a failure on its own.
+            let boxes = readings.compactMap(\.box)
+            if boxes.count == readings.count, let first = boxes.first {
+                let canvas = CGRect(
+                    x: 0, y: 0,
+                    width: size.width - ChromeInsets.trailing,
+                    height: size.height - ChromeInsets.bottom)
+                // A pixel ON the edge is the figure running out of frame;
+                // half a point of slack for the readback's own rounding.
+                let slack: CGFloat = 0.5
+                var worst: (CGRect, String)?
+                for b in boxes {
+                    var sides: [String] = []
+                    if b.minX < canvas.minX - slack { sides.append("left") }
+                    if b.minY < canvas.minY - slack { sides.append("top") }
+                    if b.maxX > canvas.maxX + slack { sides.append("right") }
+                    if b.maxY > canvas.maxY + slack { sides.append("bottom") }
+                    if !sides.isEmpty, worst == nil {
+                        worst = (b, sides.joined(separator: " and "))
+                    }
+                }
+                print(String(format:
+                    "drag      the figure filled %.0f×%.0f pt of a %.0f×%.0f "
+                    + "canvas and stayed inside it at every orientation: %@",
+                    first.width, first.height, canvas.width, canvas.height,
+                    worst == nil ? "yes" : "NO"))
+                if let (b, sides) = worst {
+                    failures.append(String(
+                        format: "the figure ran off the %@ of the canvas "
+                            + "while it was turned — it reaches "
+                            + "(%.0f, %.0f) to (%.0f, %.0f) of a "
+                            + "%.0f×%.0f canvas",
+                        sides, b.minX, b.minY, b.maxX, b.maxY,
+                        canvas.width, canvas.height))
+                }
+            } else {
+                print("drag      the figure's edges NOT MEASURED — "
+                      + "\(boxes.count) of \(readings.count) readings "
+                      + "carried them, so clipping was not judged")
             }
         } else {
             print("drag      the picture's centroid NOT MEASURED — this "

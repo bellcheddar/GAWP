@@ -342,19 +342,27 @@ public struct Camera: Sendable, Equatable {
 
     /// Frames the molecule on what it actually covers ON SCREEN.
     ///
-    /// **`frame(centre:radius:)` fits a SPHERE, and a molecule is not one.**
-    /// It sets the half-height of the view to the bounding-sphere radius, so
-    /// an elongated molecule turned broadside — which is exactly what
-    /// `orient` just arranged — is framed as though it were as tall as it is
-    /// long. Measured against PyMOL on 1UBQ at the same preset: PyMOL's
-    /// `orient` fills the canvas, GAWP's subject sat at a little over half
-    /// the frame width with wide empty margins on every side. Side by side
-    /// that reads as a worse figure for no reason other than arithmetic.
+    /// **A SPHERE ABOUT THE PIVOT, so that no rotation can clip the figure.**
+    /// Marc's ruling of 2026-12-10.
     ///
-    /// So the extents are taken in the camera's OWN basis, after orienting,
-    /// and both axes are fitted — the vertical directly, the horizontal
-    /// through the aspect ratio. A 4:3 figure of a long molecule gains most
-    /// of the width it was leaving empty.
+    /// This fitted the extents in the camera's own basis for most of the
+    /// app's life, and the argument for that is worth keeping because it was
+    /// measured: a sphere frames an elongated molecule as though it were as
+    /// tall as it is long, and against PyMOL on 1UBQ at the same preset,
+    /// PyMOL's `orient` filled the canvas while GAWP's subject sat at a
+    /// little over half the frame width with wide margins on every side.
+    /// Side by side that reads as a worse figure.
+    ///
+    /// What it did not survive was turning. The extents describe ONE
+    /// orientation; the camera turns about the target; so a wide-headed
+    /// trimer framed broadside runs off the top of the canvas as soon as a
+    /// hand moves it — 6VXX reached 79 pt from the middle of the canvas
+    /// against a 72 pt limit, with the pivot itself exact to 0.00 pt. The
+    /// ruling takes a figure that is whole at every orientation over a
+    /// figure that fills the frame at one of them.
+    ///
+    /// The centre is still the middle of the extents, which is what the
+    /// camera turns about; only the size fitted to the view has changed.
     ///
     /// Call it AFTER `orient`: it reads `right`, `up` and `forward`, so
     /// framing first and rotating afterwards would fit the extents of a
@@ -401,21 +409,45 @@ public struct Camera: Sendable, Equatable {
         // Back out of the camera basis: the target is the point whose camera
         // coordinates are the centre of the extents.
         target = r * mid.x + u * mid.y + f * mid.z
-        let half = (hi - lo) * 0.5
+        // **THE RADIUS ABOUT THE PIVOT, NOT THE EXTENTS IN THIS VIEW.**
+        //
+        // Marc's ruling of 2026-12-10, from the decision page of that date:
+        // frame so that no rotation can clip. The extents above describe the
+        // molecule as it is turned RIGHT NOW, and the camera turns about
+        // `target`, so any other orientation presents a different silhouette
+        // — on 6VXX a 40° turn put the top of the spike off the edge of the
+        // canvas. A sphere about the pivot is the same size from every angle,
+        // which is what makes that impossible rather than unlikely.
+        //
+        // **WHAT IT COSTS, because it was measured and chosen before.** The
+        // comment this replaces was right about the arithmetic: fitting a
+        // sphere frames an elongated molecule as though it were as tall as it
+        // is long, and against PyMOL at the same preset it left 1UBQ at a
+        // little over half the frame width with wide margins where PyMOL
+        // filled the canvas. That was a real comparison and it is still true.
+        // The ruling weighs a figure that is whole at every orientation above
+        // a figure that fills the frame at one of them.
+        var radius: Float = 0
+        for p in points {
+            let v = SIMD3(p.x, p.y, p.z)
+            radius = max(radius, simd_distance(v, target) + max(p.w, 0))
+        }
         let a = max(aspect, 0.0001)
-        // Fit the taller of the two requirements, the horizontal one divided
-        // by the aspect because the view is that many times wider than high.
-        var needed = max(half.y, half.x / a) * (1 + padding)
+        // The vertical binds on a landscape view and the horizontal on a
+        // portrait one; `1 / a` is the half-width the view can show for a
+        // half-height of one.
+        var needed = radius * max(1, 1 / a) * (1 + padding)
         needed = max(needed, max(0.1, minimumHalfExtent))
         let t = tan(fieldOfView * .pi / 360)
         // HALF THE DEPTH IS ADDED to the distance, not to the extent. Under
         // perspective the near face of the molecule projects larger than its
         // middle; standing back by its own half-depth is what keeps the front
-        // of a deep structure inside the frame.
-        distance = needed / t + (isOrthographic ? 0 : half.z)
-        let span = max(half.x, max(half.y, half.z))
-        nearPlane = max(0.01, distance - span * 2)
-        farPlane = distance + span * 4
+        // of a deep structure inside the frame. The depth is the radius now,
+        // for the reason the width is: the deepest the subject can be from
+        // any angle is the sphere it sits in.
+        distance = needed / t + (isOrthographic ? 0 : radius)
+        nearPlane = max(0.01, distance - radius * 2)
+        farPlane = distance + radius * 4
     }
 
     /// The spheres of a selection, for `frame(points:aspect:)`.

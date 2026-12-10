@@ -11201,8 +11201,40 @@ struct CanvasWorkspace: View {
     /// Here rather than in the shell because this is where the camera is -
     /// reaching into the engine from the shell would be the second route
     /// into the viewport that `SceneRenderer` exists to prevent.
-    private func applyCamera() {
+    /// **`refit` RE-FRAMES A SCRIPT THAT NEVER ASKED TO BE FRAMED.**
+    ///
+    /// The chrome's two insets are written by `GeometryReader`s a frame
+    /// after the structure is drawn, and the bottom strip's height depends
+    /// on what was loaded — 6VXX's eighteen chains make a taller sequence
+    /// panel than 1UBQ's one. So the load frames to the chrome it can see,
+    /// the chrome then grows, and the figure ends up under it: measured on
+    /// 2026-12-10, 6VXX reached 8 pt past the bottom of the visible canvas
+    /// while 1UBQ and 1ATP, whose panels do not grow as much, stayed inside.
+    ///
+    /// `applyCamera` already re-ran on an inset change, and for a script
+    /// with `look at` in it that was enough: the walk re-frames against the
+    /// new box. A script with no framing statement — which is every default
+    /// load — had nothing to re-run, so the camera kept the distance the
+    /// load gave it.
+    ///
+    /// Only from the inset change, because this builds an array of every
+    /// atom and `applyCamera` is also on the drag path, where it is measured
+    /// at 1.1 ms and has no business growing.
+    private func applyCamera(refit: Bool = false) {
         guard let engine, let s = structure else { return }
+        if refit {
+            let attrs = s.renderAttributes()
+            if attrs.atomCount > 0 {
+                var spheres: [SIMD4<Float>] = []
+                spheres.reserveCapacity(attrs.atomCount)
+                for v in attrs.positionRadius {
+                    spheres.append(SIMD4(v.x, v.y, v.z, v.radius))
+                }
+                // A `look at` later in the walk overwrites this, which is
+                // why it needs no test for one.
+                engine.fitVisible(spheres)
+            }
+        }
         // **FROM THE ORIENTED DEFAULT, NOT FROM WHERE THE CAMERA IS.**
         //
         // `turn` composes, so re-applying the script onto an already-turned
@@ -13483,7 +13515,7 @@ struct CanvasWorkspace: View {
             // Here and not in the shell because this is where the camera
             // is, which is the same reason `applyCamera` itself is here.
             .onChange(of: requests.chromeInsetsChanged) { _, _ in
-                applyCamera()
+                applyCamera(refit: true)
             }
             .onChange(of: requests.reorientRequested) { _, w in
                 performReorient(w)
@@ -14068,8 +14100,21 @@ struct CanvasWorkspace: View {
                                 // closure made here captures `structure` as
                                 // it is at launch, which is before the file
                                 // has loaded.
+                                // **THE TOLERANCE A CLICK USES.**
+                                //
+                                // This asked for 0 — the atom under that
+                                // exact pixel — while a click calls
+                                // `pickLive(x:y:)` and takes its default of
+                                // 4, so the two answers differ wherever a
+                                // residue's edge is within four pixels. A
+                                // check that aims by this map and then
+                                // clicks is then aiming at one residue and
+                                // hitting another: on 2026-12-10 the
+                                // ⌘-click check aimed at residue 56, the
+                                // app opened 57, and the next click closed
+                                // what the first had opened.
                                 guard let a = engine.renderer.pickLive(
-                                        x: x, y: y, tolerance: 0),
+                                        x: x, y: y),
                                       a < InteractionTest.residueOfAtom.count
                                 else { return nil }
                                 return Int(InteractionTest.residueOfAtom[a])
@@ -14135,6 +14180,16 @@ struct CanvasWorkspace: View {
                                 return (CGPoint(
                                     x: c.x * size.width,
                                     y: c.y * size.height), c.count)
+                            },
+                            bounds: {
+                                let size = engine.host.pointSize
+                                guard let b = engine.renderer
+                                        .liveTracedBounds() else { return nil }
+                                return CGRect(
+                                    x: b.minX * size.width,
+                                    y: b.minY * size.height,
+                                    width: (b.maxX - b.minX) * size.width,
+                                    height: (b.maxY - b.minY) * size.height)
                             },
                             viewport: { engine.host.pointSize },
                             // **THE ONLY THING THAT CHANGES A DRAG'S

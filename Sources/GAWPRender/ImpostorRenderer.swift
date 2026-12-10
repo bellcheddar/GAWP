@@ -1446,6 +1446,44 @@ public final class ImpostorRenderer {
         return (sx / Double(n) / Double(w), sy / Double(n) / Double(h), n)
     }
 
+    /// **WHERE THE FIGURE REACHES, in the same 0…1 space as the centroid.**
+    ///
+    /// The centroid answers "is the subject roughly middled", which is a
+    /// proxy, and on an asymmetric subject it is a poor one: the pixel mass
+    /// of a spike trimer sits 79 pt from the middle of the canvas and moves
+    /// 50 pt through a turn without one pixel leaving the frame. Marc's
+    /// ruling of 2026-12-10 is about CLIPPING — frame so that no rotation
+    /// can cut the figure — and that is a question about the edges, not the
+    /// middle. This answers it directly.
+    ///
+    /// `nil` where nothing is traced, which is the same "not measured" the
+    /// centroid reports and must not read as "nothing is clipped".
+    public func liveTracedBounds()
+        -> (minX: Double, minY: Double, maxX: Double, maxY: Double)? {
+        guard let tex = liveAlbedo, tex.width > 0, tex.height > 0
+        else { return nil }
+        let w = tex.width, h = tex.height
+        var raw = [UInt16](repeating: 0, count: w * h * 4)
+        raw.withUnsafeMutableBytes {
+            tex.getBytes($0.baseAddress!, bytesPerRow: w * 8,
+                         from: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0)
+        }
+        var lox = w, loy = h, hix = -1, hiy = -1
+        for y in 0..<h {
+            for x in 0..<w {
+                guard Float16(bitPattern: raw[(y * w + x) * 4 + 3]) >= 0
+                else { continue }
+                if x < lox { lox = x }
+                if x > hix { hix = x }
+                if y < loy { loy = y }
+                if y > hiy { hiy = y }
+            }
+        }
+        guard hix >= 0 else { return nil }
+        return (Double(lox) / Double(w), Double(loy) / Double(h),
+                Double(hix + 1) / Double(w), Double(hiy + 1) / Double(h))
+    }
+
     /// **WHAT COLOUR THE GROUND IS IN THE FRAME JUST TRACED.**
     ///
     /// The trace kernel writes `gAlbedo = (ground, -1)` for a first ray

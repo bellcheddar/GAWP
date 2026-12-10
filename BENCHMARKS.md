@@ -22121,3 +22121,79 @@ type".
 
 No code changed to do this, so the gate that passed at 440353f still
 describes the tree.
+
+## A sphere about the pivot, and the four checks it broke — 2026-12-10
+
+Marc's ruling: *"Frame so no rotation can clip. Fit the bounding sphere about
+the pivot."* `Camera.frame(points:aspect:padding:minimumHalfExtent:)` now fits
+a sphere, and the seven call sites get it because that function is the only
+funnel. 6VXX's 40° turn no longer runs off the top edge.
+
+**What it costs, measured.** 1UBQ's figure went from 716×464 pt to 494×320 —
+about a third smaller, which is the price of fitting the worst orientation
+instead of this one. Marc was asked and chose it.
+
+**The centroid check was measuring the wrong thing.** It failed 6VXX at 79 pt
+from the middle of the visible canvas against a 72 pt limit, and kept failing
+after the ruling landed. The pixel mass of a spike trimer is not at its centre
+and moves 50 pt through a turn with every pixel still inside the frame. The
+check now asks the question the ruling poses — may any traced pixel touch the
+edge of the visible canvas — using `ImpostorRenderer.liveTracedBounds()`. The
+centroid is still printed; it is a measurement, not a verdict.
+
+| scene | figure | visible canvas | inside at every orientation |
+|---|---|---|---|
+| 6VXX | 507×410 pt | 1128×643 | yes |
+| 1UBQ | 494×320 pt | 1128×675 | yes |
+| 1ATP | 421×496 pt | 1128×643 | yes |
+
+**And it found a real defect on the way.** 6VXX reached 8 pt PAST the bottom of
+the visible canvas. The chrome's insets are written by `GeometryReader`s a frame
+after the structure is drawn and the bottom strip's height depends on what was
+loaded — eighteen chains make a taller sequence panel than one. So the load
+framed to the chrome it could see, the chrome grew, and the figure ended up
+under it. `applyCamera` already re-ran on an inset change, but a script with no
+`look at` in it — every default load — had nothing to re-run. It now re-fits
+(`applyCamera(refit:)`), from the inset change only, because it builds an array
+of every atom and the same function is on the drag path at 1.1 ms.
+
+**The settle budget was a number from a small structure.** A flat 2.5 s, tuned
+on 1UBQ. 6VXX takes 3.75 s to reach the same 256 samples and failed for doing
+exactly the work. Marc: *"Leave it. Four seconds of sharpening is the price of
+23,000 atoms."* The bound is now the scene's own: 256 × `costPerSample` × 1.5,
+with 2.5 s as a floor.
+
+| scene | settle | allowed | per sample |
+|---|---|---|---|
+| 1UBQ | 1.54 s | 2.50 s | 3.4 ms |
+| 1ATP | 1.54 s | 2.54 s | 5.3 ms |
+| 6VXX | 3.75 s | 11.92 s | 29.7 ms |
+
+**6VXX is in the gate's drag set now.** It is the only fixture that ever
+reproduced the hitch Marc reported, and a fix measured on a structure the gate
+does not run is a fix with nothing holding it there.
+
+### Two interaction checks that were aimed, not measured
+
+Smaller figures broke both, and neither was about framing.
+
+- **The lasso looped round the middle of the drawable.** The chrome covers a
+  fifth of the height, so the figure is centred about 156 pt left and 45 pt up
+  of that. A 90 pt circle at the old aim point came down on background once the
+  figures shrank. It now loops round `figureCentre`, the centroid of the atom
+  pixels, so it goes round the molecule however it is framed — which is what
+  the check has always been called. It also puts the tool back in a `defer`:
+  the armed lasso made the NEXT check's clicks into one-point loops, and that
+  check reported a ⌘-click defect that belonged to this line.
+- **The ⌘-click check was closing what it had just opened.** It aimed at the
+  residue under a pixel per `residueAt` and the app's own click resolved the
+  same pixel to a different one — the residue already open — so the second
+  click toggled it shut. `residueAt` asked for `tolerance: 0` where a click
+  takes `pickLive`'s default of 4; matching that did not fix it, because a
+  click also falls back to a ray pick. Two changes: the check now reads which
+  residue the app says it opened rather than which one it aimed at, and the
+  second click searches from the rim inward, because the first click's
+  `look at` puts the open residue in the middle drawn as fat sticks. When the
+  app still resolves the second click to the open residue the check says
+  INCONCLUSIVE and names both numbers, rather than reporting a replace that
+  never happened.
