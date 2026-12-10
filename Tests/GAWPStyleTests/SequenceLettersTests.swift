@@ -96,16 +96,49 @@ struct ConfidenceBandTests {
                 "an unmodelled residue carries a confidence value, which would read as ordered")
     }
 
-    /// And the view must draw the value rather than the boolean.
-    @Test("the row renders the value, not whether it exists")
+    /// And the row must draw the VALUE rather than the boolean — and draw it
+    /// on the scale belonging to the quantity it is holding.
+    ///
+    /// **THIS TEST USED TO DEMAND THE DEFECT.** Its first assertion was
+    /// `app.contains("Ramps.bFactor.colour(for:")`, a search of
+    /// `GAWPApp.swift` for one literal expression. It passed for as long as
+    /// the row named the B-factor ramp outright — which is exactly the bug:
+    /// a predicted model drew pLDDT ≈ 95 as the warm end of a B-factor
+    /// scale under a figure drawing the same 95 as AlphaFold's deep blue.
+    /// Fixing the row broke the test, and the test's own message said *"the
+    /// confidence row no longer ramps the B-factor"* as though that were
+    /// the failure. A test that names an expression holds the expression
+    /// still; it does not hold the behaviour.
+    ///
+    /// What is left is two behavioural checks that need no view, and ONE
+    /// narrow search that asserts an ABSENCE. The search is here because
+    /// `GAWPApp` is an executable target and no test bundle can import it,
+    /// so there is no other reach into the view at all — a stated
+    /// compromise rather than an oversight. An absence is the right shape
+    /// for it: any correct way of asking the quantity for its ramp passes,
+    /// and only going back to a hard-wired one fails.
+    @Test("the row renders the value, on the scale the value belongs to")
     func rowRendersTheValue() throws {
+        // ── behaviour, no view needed ──────────────────────────────────
+        // Two residues the same number apart read as different colours,
+        // which is what a band carrying a NUMBER means and what a boolean
+        // row could not do.
+        let ramp = ConfidenceKind.bFactor.ramp
+        #expect(ramp.colour(for: 20) != ramp.colour(for: 90),
+                "two residues 70 Å² apart draw the same colour, so the row is carrying a boolean after all")
+        // And the quantity chooses the scale rather than the view choosing
+        // it. `ConfidenceRampTests` holds the mapping itself.
+        #expect(ConfidenceKind.pLDDT.ramp != ConfidenceKind.bFactor.ramp,
+                "both quantities draw on one scale, which inverts whichever of them runs the other way")
+
+        // ── the one reach into the view ────────────────────────────────
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
             .appendingPathComponent("Sources/GAWPApp/GAWPApp.swift")
         let app = try String(contentsOf: url, encoding: .utf8)
-        #expect(app.contains("Ramps.bFactor.colour(for:"),
-                "the confidence row no longer ramps the B-factor")
+        #expect(!app.contains("Ramps.bFactor.colour(for:"),
+                "the confidence row names a ramp instead of asking `confidenceKind.ramp` for one, so a predicted model's band reads a confident residue as a mobile one")
         #expect(app.contains("column.confidence"),
                 "the confidence row ignores the value it was given")
         #expect(app.contains("CanvasWorkspace.meanB(of: i, in: s)"),

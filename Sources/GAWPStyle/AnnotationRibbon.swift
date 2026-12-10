@@ -56,6 +56,27 @@ public enum ConfidenceKind: String, Sendable, CaseIterable {
         case .pLDDT:   "high = confident"
         }
     }
+
+    /// **THE RAMP THE ROW IS DRAWN WITH — the one the FIGURE uses for the
+    /// same quantity.**
+    ///
+    /// Here, three lines under the paragraph that already said what goes
+    /// wrong without it, rather than in the view. For as long as both
+    /// kinds existed the row's `label` and its tooltip switched on this
+    /// enum and its COLOUR did not: `TrackRow` named `Ramps.bFactor`
+    /// outright, so a predicted model drew its figure at the confident
+    /// end of the pLDDT ramp and the band beneath it at the mobile end of
+    /// the B-factor ramp. Both are 0–100 and nothing crashed; the window
+    /// simply contradicted itself.
+    ///
+    /// A view that chooses its own ramp can drift from the molecule
+    /// again. One that asks the quantity cannot.
+    public var ramp: Ramp {
+        switch self {
+        case .bFactor: Ramps.bFactor
+        case .pLDDT:   Ramps.pLDDT
+        }
+    }
 }
 
 public enum RibbonTrack: String, Sendable, Equatable, CaseIterable {

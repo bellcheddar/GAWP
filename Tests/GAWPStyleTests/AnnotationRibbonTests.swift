@@ -472,3 +472,53 @@ struct SiteMarkerWiringTests {
                 "the marker no longer uses the sites row's own alphabet, so the two surfaces name a site differently")
     }
 }
+
+/// **THE BAND UNDER THE FIGURE AND THE FIGURE ITSELF.**
+///
+/// Both draw the same per-residue number. For a predicted model that number
+/// is pLDDT, where 95 is as confident as a model gets; for a crystal
+/// structure it is a B-factor, where 95 Å² is as mobile as an atom gets.
+/// `ConfidenceKind` has carried that warning in its documentation since it
+/// was written — and the row went on naming `Ramps.bFactor` outright, so the
+/// App Store capture `06-predicted` shipped a deep-blue figure above a yellow
+/// band, both of them drawn from pLDDT ≈ 95.
+///
+/// These are about the mapping, not about the view: the view now asks
+/// `confidenceKind.ramp` and has no ramp of its own to get wrong.
+@Suite("the confidence band is the figure's scale, not always the B-factor one")
+struct ConfidenceRampTests {
+
+    @Test("each quantity asks for the ramp the figure draws it with")
+    func rampMatchesTheFigure() {
+        #expect(ConfidenceKind.pLDDT.ramp == Ramps.pLDDT,
+                "the row would draw pLDDT on some other scale than `colour the protein by pLDDT`, so the band and the molecule would disagree about the same residue")
+        #expect(ConfidenceKind.bFactor.ramp == Ramps.bFactor,
+                "the row would draw B-factor on some other scale than `colour the protein by B-factor`")
+    }
+
+    /// The defect as a number rather than as a name, so it stays caught even
+    /// if the ramps are renamed or re-stopped: a confident prediction must
+    /// not land on the colour a mobile atom lands on.
+    @Test("a confident residue and a mobile one are not painted alike")
+    func ninetyFiveReadsBothWays() {
+        let predicted = ConfidenceKind.pLDDT.ramp.colour(for: 95)
+        let mobile = ConfidenceKind.bFactor.ramp.colour(for: 95)
+        let distance = abs(predicted.r - mobile.r) + abs(predicted.g - mobile.g)
+            + abs(predicted.b - mobile.b)
+        #expect(distance > 0.5,
+                "pLDDT 95 draws \(predicted) and B-factor 95 draws \(mobile), which are within \(distance) of each other in sRGB — the band is reading a confident prediction as a disordered atom, which is the inversion ConfidenceKind's own documentation warns about")
+    }
+
+    /// AlphaFold's bands are the point of using them: the row has to look
+    /// like every other pLDDT figure the reader has seen, which means the
+    /// confident end is BLUE and the unconfident end is ORANGE.
+    @Test("the confident end of pLDDT is the blue end")
+    func confidentIsBlue() {
+        let high = ConfidenceKind.pLDDT.ramp.colour(for: 95)
+        let low = ConfidenceKind.pLDDT.ramp.colour(for: 30)
+        #expect(high.b > high.r,
+                "pLDDT 95 came back with more red than blue (\(high)); AlphaFold's own band for >90 is #0053D6")
+        #expect(low.r > low.b,
+                "pLDDT 30 came back with more blue than red (\(low)); AlphaFold's own band for <50 is #FF7D45")
+    }
+}

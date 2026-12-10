@@ -22226,3 +22226,38 @@ It also removes `viewportShift`, which was already done — in two places. The
 PNG path and the vector path each had their own copy of those two lines, so the
 first correction would have reached both and the second only one, and a PDF
 would have come out a fifth smaller than the PNG beside it. One function now.
+
+### The band said mobile and the figure said confident — 2026-12-10
+
+Found by looking at `06-predicted`, one of the eight App Store captures, after
+re-shooting them: the figure was AlphaFold's deep blue from end to end and the
+`pLDDT` row under it was yellow from end to end. Same residues, same numbers,
+one window.
+
+| pLDDT ≈ 95 drawn as | colour | what a reader takes from it |
+|---|---|---|
+| the figure, `Ramps.pLDDT` | `#0053D6` | > 90, very high — believe this model |
+| the row, `Ramps.bFactor` | `#FDE725` | 95 Å², the mobile end of viridis |
+
+`ConfidenceKind` has carried the warning in its own documentation since it was
+written — *"calling both confidence and colouring them identically inverts one
+of them, which is worse than saying nothing"* — and the row's LABEL and its
+TOOLTIP both switched on the kind. Only the colour did not: `TrackRow` named
+`Ramps.bFactor` outright. Nothing crashed and nothing looked broken, because
+both quantities are 0–100 and both ramps are pretty.
+
+The ramp now hangs off `ConfidenceKind` beside `label` and `goodEnd`, so the
+view has no ramp of its own to get wrong.
+
+**And the test that should have caught it demanded the defect instead.**
+`SequenceLettersTests` asserted `app.contains("Ramps.bFactor.colour(for:")` —
+a search of `GAWPApp.swift` for one literal expression, which passed for
+exactly as long as the bug existed. Fixing the row turned it red with the
+message *"the confidence row no longer ramps the B-factor"*, which read like
+the fix was the failure. It is the fourth of these this repository has found
+(`tests that measure the source`): a count, a character window, a prose match,
+and now an expression. What replaced it is two behavioural checks plus one
+narrow search that asserts an ABSENCE — any correct way of asking the quantity
+for its ramp passes, and only a hard-wired one fails. The search is still a
+search because `GAWPApp` is an executable target and no test bundle can import
+it; the test now says so rather than leaving it to be rediscovered.

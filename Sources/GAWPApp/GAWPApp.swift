@@ -14923,12 +14923,6 @@ struct RibbonView: View {
     @ViewBuilder private func trackRow(_ track: RibbonTrack) -> some View {
         HStack(spacing: CGFloat(IconMetrics.gridUnit)) {
 
-                    // **THE ROW NAMES THE QUANTITY, NOT THE CONCEPT.**
-                    // "confidence" on a band of colour told a reader
-                    // nothing; "B-factor low = ordered" tells them what
-                    // they are looking at and which way is good. B-factor
-                    // and pLDDT run opposite ways, so one label for both
-                    // would invert one of them.
                     // **THE ROW NAMES THE QUANTITY AND ITS GOOD END.**
                     // "confidence" over a band of colour told a reader
                     // nothing: not what the colour was, and not which way
@@ -15547,7 +15541,7 @@ struct TrackRow: View {
                 ? swiftUIColour(theme.chip)
                 : swiftUIColour(theme.accent)
         case .confidence:
-            // **A HEAT BAND, NOT A BOOLEAN.**
+            // **A HEAT BAND, NOT A BOOLEAN — AND NOT ALWAYS THE SAME BAND.**
             //
             // Low B-factor is ordered and reads cool; high is mobile and
             // reads warm — the convention every crystallographer already
@@ -15555,14 +15549,28 @@ struct TrackRow: View {
             // no coordinates draws the chip colour, which is the gap the
             // sequence row's dimmed letter also marks.
             //
-            // The scale is fixed at 0–100 Å² rather than normalised to the
+            // **pLDDT RUNS THE OTHER WAY, SO IT GETS THE OTHER RAMP.**
+            // This row read `Ramps.bFactor` whatever the quantity was,
+            // while the row's own label and its tooltip already switched
+            // on `confidenceKind`. So a predicted model drew a figure in
+            // deep blue — pLDDT above 90, the confident end — above a band
+            // in yellow, which on the B-factor ramp is the mobile end: the
+            // same number, read two opposite ways, in one window.
+            // `AnnotationRibbon` states the hazard in its own first
+            // paragraph — *"one label for both would invert one of them"* —
+            // and inverting is exactly what the COLOUR went on doing after
+            // the label was fixed. Found by looking at the App Store
+            // capture `06-predicted` on 2026-12-10, not by a test.
+            //
+            // The scale is fixed at 0–100 rather than normalised to the
             // structure's own range, because a band that rescales itself
             // makes a well-ordered structure look as mobile as a bad one.
+            // Both quantities are 0–100 by definition, so one clamp serves.
             guard let b = column.confidence else {
                 return swiftUIColour(theme.chip)
             }
             return swiftUIColour(
-                Ramps.bFactor.colour(for: max(0, min(100, b))))
+                ribbon.confidenceKind.ramp.colour(for: max(0, min(100, b))))
         default:
             return swiftUIColour(theme.accent)
         }
