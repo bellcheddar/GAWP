@@ -170,6 +170,14 @@ struct SplashDoors: View {
                  + "rainbow cartoon, N to C terminus.") {
             AccessionField(
                 theme: theme, placeholder: samples.first ?? "1ubq",
+                // **THE THIRTY THAT SHIP INSIDE THE APP.** Completing
+                // against these and nothing else is the honest list: they
+                // are the structures this door can open with the network
+                // off, so a completion is a promise the app can keep. The
+                // PDB's other ~200,000 entries are still typed in full and
+                // still work; they simply cannot be guessed at from two
+                // characters without a copy of the index.
+                completions: samples,
                 // **THE SENTENCES THAT MAKE THE BLURB TRUE.**
                 //
                 // A bare `load` draws what the file suggests, which is not
@@ -346,6 +354,10 @@ struct SplashDoors: View {
                  + "embedded in three dimensions. Nothing is uploaded.") {
             AccessionField(
                 theme: theme, placeholder: SMILES.examples[0].smiles,
+                // The same molecules the chips below name. Typing `CN1`
+                // finishes caffeine, which is the only way anyone was ever
+                // going to get one of these strings right by hand.
+                completions: SMILES.examples.map(\.smiles),
                 statements: { ["load smiles \($0)"] },
                 onStatement: onStatement)
             // **NAMED, NOT SPELLED OUT.** A row of chips reading
@@ -541,20 +553,79 @@ private struct Bay<Content: View>: View {
 private struct AccessionField: View {
     let theme: Theme
     let placeholder: String
+    /// **WHAT TAB WILL FINISH FOR YOU.** Marc, 2026-12-10: *"make the
+    /// prefilled examples on the splash screen command boxes tab and
+    /// autocomplete on typing"*.
+    ///
+    /// The placeholder is always the first candidate, which is what makes
+    /// the empty field useful: Tab on an untouched box fills in the
+    /// example it is already showing, so the first thing a new user can do
+    /// on this screen is press one key and get a structure. After that the
+    /// door's own examples complete what is being typed.
+    ///
+    /// Empty by default, so a door that has no list of its own still gets
+    /// the placeholder behaviour and nothing else.
+    var completions: [String] = []
     let statements: (String) -> [String]
     let onStatement: (String) -> Void
 
     @State private var text = ""
     private var unit: CGFloat { CGFloat(IconMetrics.gridUnit) }
 
+    /// The font BOTH the field and the ghost are set in.
+    ///
+    /// **MONOSPACED IS WHY THE GHOST CAN BE A SEPARATE VIEW AT ALL.** The
+    /// completion is drawn behind the field as a clear copy of what has
+    /// been typed followed by the remainder in grey; that only lines up if
+    /// every character advances by the same width in both views, which is
+    /// true here and would not be in a proportional face. If this font ever
+    /// stops being monospaced the ghost drifts a few pixels per character
+    /// and must be rebuilt around the text view's own cursor position.
+    private var face: Font {
+        .system(size: CGFloat(TypeScale.size(.title)), design: .monospaced)
+    }
+
+    /// The whole candidate, when one extends what has been typed.
+    ///
+    /// Case-insensitive on the way in and canonical on the way out: typing
+    /// `1u` offers `1ubq` as the door spells it, not as the user typed it,
+    /// because that string is about to become a `load` line in the script.
+    private var suggestion: String? {
+        Completion.suggest(typed: text, among: [placeholder] + completions)
+    }
+
     var body: some View {
         HStack(spacing: unit) {
-            TextField(placeholder, text: $text)
+            ZStack(alignment: .leading) {
+                // **NOT DRAWN ON AN EMPTY FIELD**, where SwiftUI is already
+                // drawing the placeholder and a ghost would be the same
+                // word twice, one over the other.
+                if !text.isEmpty, let s = suggestion {
+                    HStack(spacing: 0) {
+                        Text(text).foregroundStyle(.clear)
+                        Text(s.dropFirst(text.count))
+                            .foregroundStyle(
+                                swiftUIColour(theme.secondaryText))
+                    }
+                    .font(face)
+                    .allowsHitTesting(false)
+                }
+                TextField(placeholder, text: $text)
                 .textFieldStyle(.plain)
-                .font(.system(size: CGFloat(TypeScale.size(.title)),
-                              design: .monospaced))
+                .font(face)
                 .foregroundStyle(swiftUIColour(theme.text))
+                // **TAB FINISHES THE WORD, OR MOVES THE FOCUS.** Returning
+                // `.ignored` when there is nothing to finish is the whole
+                // of the keyboard-navigation contract: a field that always
+                // swallowed Tab would trap focus in the first door with no
+                // way out but the mouse.
+                .onKeyPress(.tab) {
+                    guard let s = suggestion, s != text else { return .ignored }
+                    text = s
+                    return .handled
+                }
                 .onSubmit(go)
+            }
             Button(action: go) {
                 Text("↵")
                     .font(.system(size: CGFloat(TypeScale.size(.body))))
