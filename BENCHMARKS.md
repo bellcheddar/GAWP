@@ -21659,3 +21659,47 @@ margin and the help panel at all.
 Also visible in that baseline and not yet explained: with no sentence
 written, the gap between draws is still 33–50 ms. The release is not clean
 even then.
+
+#### What in that pass, measured one candidate at a time
+
+Everything of ours in the revalidated pass, timed on the actor during a
+6VXX drag:
+
+| what | worst, at the release |
+|---|---:|
+| the whole draw closure | 0.3–0.5 ms |
+| `CanvasWorkspace.body` | 0.2 ms |
+| `MarginState.rows(of:in:)`, derived every update | 0.4 ms |
+| `MarginState.subjects(in:)` | 0.0 ms |
+| `ViewportLabels.placeAnnotations` | 0.1–0.2 ms |
+| `writeDragSentence` | 0.3 ms |
+| texture allocation at the resolution change | 0.1 ms |
+| **the gap between two draws** | **80 ms** |
+
+**None of our code is in it.** The sampler's largest nameable leaf is
+`ForEachChild.updateValue` at 161 samples, and the GAWP frames under it are
+`ViewportSiteOverlay.body` and `ViewportSiteOverlay.marker(_:_:in:)`
+building `StrokeShapeView`, `Text` and `onTapGesture` — one composed view
+per marker over the figure. The work is SwiftUI CONSTRUCTING AND DIFFING
+those subtrees, not computing what goes in them, which is why timing our
+functions found nothing: `placeAnnotations` decides where every marker goes
+in 0.2 ms and the graph then spends tens of milliseconds on the views.
+
+**So the candidate fix is to stop making a view per marker.** One `Canvas`
+draws all of them in a single node and adds nothing to the view graph.
+Its cost is that `onTapGesture` per marker goes away and hit-testing has to
+be done by point — which this code already does for the harness, in
+`InteractionTest.siteMarkerPoints`, so the geometry exists.
+
+That is a change with a visible surface (the markers are clickable), so it
+is the next task rather than a line changed at the end of a measurement.
+Two things to prove it: the gap between draws at the release, and that a
+click on a marker still selects what it names.
+
+**And a note on how long this took.** Nine candidates, each rebuilt and
+measured, six of them GPU work that could not have been it because the time
+was never in a frame. The measurement that would have cut the whole hunt
+short is `tick`/`tock` — 0.3 ms in the draw, 80 ms between draws — and it
+cost twenty lines. The lesson is not "profile earlier"; it is that
+`--dragtest` reported an INTERVAL for weeks while every instrument around
+it measured COSTS, and nobody asked which of the two the number was.
