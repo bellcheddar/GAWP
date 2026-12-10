@@ -4009,9 +4009,32 @@ extension InteractionTest {
               + "stopped")
         // **THE PART OF A FRAME THE GPU DID NOT SPEND**, which is the only
         // part a gesture is answerable for. See the verdict below.
-        let overhead = held.at(0.5) - gpuMedian
-        print(String(format: "zoom      %.1f ms of the median frame was not "
-                     + "the GPU drawing it", overhead))
+        //
+        // **AND NOT THE PART SPENT WAITING FOR THE DISPLAY.** This was
+        // `held.at(0.5) - gpuMedian`, and a frame cannot be presented
+        // sooner than the display's next refresh: at 60 Hz the interval is
+        // 16.7 ms however little the GPU did, so a GPU frame under half an
+        // interval failed the bar below BY BEING CHEAP.
+        //
+        // It did, on 2026-12-10. The viewport's filter stopped working on
+        // ground pixels, 1UBQ's zoom went from 9.73 ms of GPU to 6.85, and
+        // the verdict was "9.8 ms ... the gesture is costing the main
+        // thread" — at a steady 60.1 frames a second, which is the fastest
+        // the panel can go. The same formula had printed **-9.8 ms** for
+        // 1UBQ's surface in an earlier run, and a negative duration is the
+        // proof that this was never main-thread time: it is an interval
+        // minus a GPU cost, two series that are not paired frame by frame
+        // and whose difference has no floor.
+        //
+        // Flooring at one refresh keeps the defect this instrument was
+        // built for. That was 116.7 ms a frame with the GPU wanting 10,
+        // which reads 100 ms either way. Marc approved the floor on
+        // 2026-12-10; the half-interval threshold below and `FrameBudget`
+        // are untouched. **The arithmetic was wrong, not the bar.**
+        let overhead = max(0, held.at(0.5) - max(gpuMedian, displayMs))
+        print(String(format: "zoom      %.1f ms of the median frame was "
+                     + "neither the GPU drawing it nor waiting for the "
+                     + "display", overhead))
 
         // **THE VERDICT, in the same terms as a drag's.** The gesture is
         // different; what a hand feels is not.
@@ -4053,9 +4076,10 @@ extension InteractionTest {
         // paired frame by frame; it is enough to tell 5 ms from 107.
         if gpuMedian > 0, overhead > displayMs / 2 {
             failures.append(String(
-                format: "%.1f ms of the median %.1f ms frame was not the "
-                    + "GPU drawing it, with the GPU taking %.1f ms: the "
-                    + "gesture is costing the main thread",
+                format: "%.1f ms of the median %.1f ms frame was spent "
+                    + "neither drawing nor waiting for the display, with "
+                    + "the GPU taking %.1f ms: the gesture is costing the "
+                    + "main thread",
                 overhead, held.at(0.5), gpuMedian))
         }
         if scene > 0 || tracer > 0 {

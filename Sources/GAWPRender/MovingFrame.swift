@@ -68,6 +68,13 @@ final class MovingFrame {
     func compose(direct: MTLTexture, indirect: MTLTexture,
                  settled: MTLTexture? = nil, blend: Float = 0,
                  edges: Bool = true,
+                 /// **HOW MUCH OF THE STAIR-BLENDING TO APPLY**, 1 for a
+                 /// frame that is one centred sample and 0 for one whose
+                 /// edges are already the mean of many jittered ones. A
+                 /// settling view goes from the first to the second over
+                 /// its first sixteen samples, and blending an edge that
+                 /// has been antialiased properly only softens it.
+                 edgeWeight: Float = 1,
                  in buffer: MTLCommandBuffer) -> MTLTexture? {
         if output?.width != direct.width || output?.height != direct.height {
             let d = MTLTextureDescriptor()
@@ -87,7 +94,7 @@ final class MovingFrame {
         // reads texture 3 unconditionally, and binding `indirect` twice
         // with a weight of zero is cheaper than a second pipeline.
         enc.setTexture(settled ?? indirect, index: 3)
-        var flag = SIMD2<Float>(edges ? 1 : 0,
+        var flag = SIMD2<Float>(edges ? max(0, min(1, edgeWeight)) : 0,
                                 settled == nil ? 0 : max(0, min(1, blend)))
         enc.setBytes(&flag, length: MemoryLayout<SIMD2<Float>>.stride,
                      index: 0)
@@ -131,7 +138,7 @@ final class MovingFrame {
         // picture rather than on the mixture.
         float3 settledColour = settled.sample(ms, uv, level(0)).xyz;
         float3 m = both(direct, indirect, uv);
-        if (edges < 0.5) {
+        if (edges <= 0.0) {
             outTex.write(float4(mix(m, settledColour, blend), 1.0), tid);
             return;
         }
@@ -165,6 +172,9 @@ final class MovingFrame {
         float lf = luma(far);
         // The long tap ran off the edge it was following: keep the short.
         float3 moving = (lf < lo || lf > hi) ? near : far;
+        // `edges` is 1 for every moving frame, where this line is what
+        // it always was.
+        moving = mix(m, moving, edges);
         outTex.write(float4(mix(moving, settledColour, blend), 1.0), tid);
     }
     """

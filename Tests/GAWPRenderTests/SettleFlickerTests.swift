@@ -117,10 +117,17 @@ struct SettleFlickerTests {
         var shown: [[Float]] = []
         for _ in 0..<frames {
             let cmd = try #require(queue.makeCommandBuffer())
+            // **`shown`, BECAUSE EVERY ONE OF THESE IS LOOKED AT.** The
+            // app passes it for the frames it presents and for no others
+            // (`drawTraced`), and a frame that is not presented is allowed
+            // to be the bare accumulator: left at its default, this read
+            // the pictures nobody is shown from the sixteenth sample on,
+            // and reported the step between a shown one and an unshown
+            // one as a jump on screen.
             let t = try renderer.tracedLiveFrame(
                 tracer: tracer, camera: camera, accumulation: accumulation,
                 sampleIndex: accumulation.samples, background: ground,
-                width: width, height: height, in: cmd)
+                shown: true, width: width, height: height, in: cmd)
             cmd.commit()
             cmd.waitUntilCompleted()
             shown.append(try read(t, device: device, queue: queue))

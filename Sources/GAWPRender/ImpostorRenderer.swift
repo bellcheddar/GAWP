@@ -138,6 +138,49 @@ public final class ImpostorRenderer {
     private var liveTemporal: TemporalReuse?
     private var liveMoving: MovingFrame?
     private var liveSeed = 0
+    /// **ONE ESTIMATE FROM THE FIRST FRAME OF A DRAG TO THE CONVERGED
+    /// PICTURE, rather than two with a hand-over between them.** See
+    /// `tracedLiveFrame`. `false` is the settle as it was: the moving
+    /// composite for sixteen samples, a crossfade to the accumulator's
+    /// mean, and that mean filtered whole at each doubling. Kept, as
+    /// `split` and `temporal` are, because the test of one is the
+    /// difference from the other.
+    var unifiedSettle = true
+    /// The two halves the last live frame was put together from, and the
+    /// bounced half after the filter: what `SmoothTracingTests` takes a
+    /// frame apart with. References to textures the frame already made.
+    private(set) var liveParts: (direct: MTLTexture, history: MTLTexture,
+                                 smooth: MTLTexture, guide: MTLTexture)?
+    /// Whether `liveNormal` and `liveAlbedo` hold the guides of a sample
+    /// traced through the centre of every pixel, which is what a still
+    /// view keeps. See `RayTracedTierC.trace(keepGuides:)`.
+    private var liveGuidesCentred = false
+    /// `Denoiser.live`'s own textures: two for the shadow's share to take
+    /// turns in, and the direct light with the smoothed share multiplied
+    /// back into it.
+    private var liveShadowScratch: MTLTexture?
+    private var liveShadowSecond: MTLTexture?
+    private var liveShownDirect: MTLTexture?
+
+    private func liveShadowTextures(width: Int, height: Int) throws
+        -> (scratch: MTLTexture, second: MTLTexture, shown: MTLTexture) {
+        if let a = liveShadowScratch, let b = liveShadowSecond,
+           let c = liveShownDirect, a.width == width, a.height == height {
+            return (a, b, c)
+        }
+        let a = try texture(.r16Float, width, height,
+                            usage: [.shaderWrite, .shaderRead])
+        let b = try texture(.r16Float, width, height,
+                            usage: [.shaderWrite, .shaderRead])
+        let c = try texture(RayTracedTierC.outputFormat, width, height,
+                            usage: [.shaderWrite, .shaderRead])
+        liveShadowScratch = a; liveShadowSecond = b; liveShownDirect = c
+        return (a, b, c)
+    }
+    /// What the history was lit with. A change of lighting or of ground
+    /// with the camera still is a different picture of the same view, and
+    /// a history that outlives it is the old one showing through.
+    private var liveLook: (Lighting, SIMD3<Float>, Int)?
     /// Which pixel of each 2x2 block traces its second bounce, while the
     /// view moves. Turns once a frame; -1 is passed at rest, which traces
     /// every one. See the kernel in `RayTracedTierC`.
@@ -1565,6 +1608,7 @@ public final class ImpostorRenderer {
         let a = try texture(f, width, height, usage: [.shaderWrite, .shaderRead])
         let s = try texture(f, width, height, usage: [.shaderWrite, .shaderRead])
         liveNormal = n; liveAlbedo = a; liveScratch = s
+        liveGuidesCentred = false
         liveFiltered = try texture(f, width, height,
                                    usage: [.shaderWrite, .shaderRead])
         return (n, a, s)
@@ -2222,8 +2266,13 @@ public extension ImpostorRenderer {
         // The history is shown until the accumulator's own mean has as many
         // samples behind it as the history can hold; the guides are written
         // for as long as either the history or the filter wants them.
+        // **AND, UNIFIED, FOR THE WHOLE OF THE SETTLE.** The two halves
+        // go on being kept apart at rest, each as a running mean, so the
+        // picture a drag was showing becomes the settled one sample by
+        // sample and is never exchanged for another. See `unifiedSettle`.
+        let unified = unifiedSettle && split && temporal
         let carried = split && temporal
-            && sampleIndex + 1 < TemporalReuse.maxHistory
+            && (unified || sampleIndex + 1 < TemporalReuse.maxHistory)
         // **AND FOR A FRAME THAT IS BEING SHOWN**, which is the thing
         // the filter could not see.
         //
@@ -2265,11 +2314,25 @@ public extension ImpostorRenderer {
         if moving { indirectPhase = (indirectPhase + 1) & 3 }
         let direct = guides != nil && temporal
             ? try? liveDirectTarget(width: width, height: height) : nil
+        let centred = split && sampleIndex == 0
+        // A still view filters and accumulates by its FIRST sample's
+        // guides, which went through the centre of every pixel.
+        let keepGuides = unified && sampleIndex > 0 && liveGuidesCentred
+            && guides != nil
+        if guides != nil, !keepGuides { liveGuidesCentred = centred }
+        if let look = liveLook,
+           look.0 != lighting || look.1 != background || look.2 != bounces {
+            liveTemporal?.reset()
+        }
+        liveLook = (lighting, background, bounces)
         tracer.trace(into: target, camera: camera, sampleIndex: sampleIndex,
                      bounces: bounces, seed: liveSeed,
                      // The first sample of a view, which is every frame of
                      // a moving one. See `trace(centred:)`.
-                     centred: split && sampleIndex == 0,
+                     centred: centred,
+                     // A moving frame's shadows are the settled one's:
+                     // spread over the lamp, and smoothed below.
+                     softLamp: unified,
                      // Quarter-rate indirect, and only while moving: a
                      // settling or converged frame must trace what it
                      // always traced, or the picture Marc stops on is not
@@ -2278,6 +2341,7 @@ public extension ImpostorRenderer {
                      lighting: lighting,
                      background: background,
                      guides: guides.map { ($0.normal, $0.albedo) },
+                     keepGuides: keepGuides,
                      direct: direct, in: cmd)
         var mean = try accumulation.accumulate(target, in: cmd)
         guard let g = guides, let copy = liveFiltered else { return mean }
@@ -2381,24 +2445,67 @@ public extension ImpostorRenderer {
         // quality rather than a drop back to one sample at the moment the
         // mouse is released.
         var blended: (picture: MTLTexture, indirect: MTLTexture,
-                      direct: MTLTexture)?
+                      direct: MTLTexture, shadow: MTLTexture)?
         if temporal, let direct {
             if liveTemporal == nil {
-                liveTemporal = try? TemporalReuse(device: device)
+                liveTemporal = try? TemporalReuse(device: device,
+                                                  precise: unified)
             }
             blended = liveTemporal?.blend(
                 sample: target, direct: direct, guide: g.albedo,
-                camera: camera, tracer: tracer, split: split, in: cmd)
+                camera: camera, tracer: tracer, split: split,
+                unified: unified, first: sampleIndex == 0, in: cmd)
         }
         if split {
             // **ONLY THE BOUNCED LIGHT IS FILTERED.** See `MovingFrame`:
             // the direct light is exact, and filtering it with the noise
             // is what made a moving figure flat.
+            // **A SAMPLE NOBODY WILL SEE IS NOT FILTERED OR COMPOSED.**
+            // It has gone into both histories above, which is all it was
+            // for; `RefinementSteps` puts a settling picture up when its
+            // count doubles and the caller says which those are. The first
+            // sixteen are composed regardless, as they always were.
+            if unified, blended != nil, !shown,
+               sampleIndex + 1 >= TemporalReuse.maxHistory {
+                return mean
+            }
             if carried, let blended {
                 if liveMoving == nil {
                     liveMoving = try? MovingFrame(device: device)
                 }
+                if unified, let d = liveDenoiser, let direct,
+                   let s = try? liveShadowTextures(width: width,
+                                                   height: height) {
+                    // **THE SAME PICTURE, WITH MORE BEHIND IT.** The
+                    // direct light is a running mean of exact samples and
+                    // only its SHADOW is smoothed; the bounced light is a
+                    // running mean too, filtered by a stop that narrows as
+                    // each pixel's own count grows. Nothing is handed
+                    // over, so there is no frame on which the picture is
+                    // exchanged for a noisier one. The stair-blending lets
+                    // go over the first sixteen samples, by which time the
+                    // edges are the mean of sixteen jittered rays.
+                    let out = d.live(
+                        indirect: blended.indirect, scratch: g.scratch,
+                        second: copy, normal: g.normal, albedo: g.albedo,
+                        shadow: blended.shadow, shadowScratch: s.scratch,
+                        shadowSecond: s.second, direct: blended.direct,
+                        unshadowed: direct, shownDirect: s.shown,
+                        view: Denoiser.View(camera: camera, height: height),
+                        in: cmd)
+                    let shownDirect = out.direct ?? blended.direct
+                    liveParts = (shownDirect, blended.indirect, out.indirect,
+                                 g.albedo)
+                    let span = Float(TemporalReuse.maxHistory - 1)
+                    if let whole = liveMoving?.compose(
+                        direct: shownDirect, indirect: out.indirect,
+                        edgeWeight: 1 - Float(sampleIndex) / span,
+                        in: cmd) {
+                        return whole
+                    }
+                }
                 let smooth = filtered(blended.indirect, perPixel: true)
+                liveParts = (blended.direct, blended.indirect, smooth, g.albedo)
                 // **HAND OVER TO THE MEAN ACROSS THE WHOLE WINDOW, not on
                 // one frame at the end of it.** 0 at the first sample of a
                 // view — which is every frame of a drag — and 1 at the

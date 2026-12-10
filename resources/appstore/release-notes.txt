@@ -1,43 +1,73 @@
 Build 75 (1.75).
 
+SMOOTH RAY TRACING WHILE YOU TURN THE FIGURE
+
+The traced viewport speckled while you dragged and then went through several
+visibly different pictures before it settled. Both had the same root: a
+moving frame and a settled one were not the same estimate of the same
+image, so the renderer kept swapping one for the other.
+
+Four things were wrong. A moving frame sent its shadow ray at the centre of
+the lamp while a settled frame spread it over a lamp 2.4 degrees across, so
+every shadow was hard and stair-stepped while you turned and changed
+character the moment you let go. The settle then handed over between three
+different pictures - the carried frame, the filtered average, and at the end
+the raw average with the filter taken away. That average was kept in half
+floats, which stop converging near 128 samples, so the "finished" picture
+was further from the truth than the step before it. And a pixel the turn
+uncovered borrowed its neighbour's bounced light whatever surface that
+neighbour was on; at a silhouette it borrowed the ground's, which is none,
+leaving black flecks along every edge.
+
+Now it is one picture that only ever gets better. The lamp is soft on every
+frame with its pattern pinned to the screen so it does not boil. Direct
+light, bounced light and the shadow's share of the direct light are carried
+separately, in full floats, and only the two that are actually noise are
+filtered - never the shading, never the colour. Measured on ubiquitin as a
+cartoon, in units of 255: speckle in the direct light away from edges fell
+from 1.47 to 0.48, and the visible steps through the settle from 6.7, 2.4,
+1.8, 2.0 and 1.9 to 4.4, 1.1, 0.9, 0.7 and 0.4, with the error never once
+rising. It is also cheaper, because the filter no longer works on empty
+background: the GPU frame went from 8.6 to 5.5 ms.
+
+The settle takes the same 1.5 seconds it always did. What changed is that it
+no longer looks like three renderers taking turns.
+
+HONESTLY, WHAT IS STILL THERE
+
+About a third of a cartoon's pixels sit within two pixels of an edge, and
+seventy per cent of a sticks figure's do. While you drag, those are still
+one ray through the middle of the pixel: silhouettes stair-step and thin
+ribbon rims dash. That is aliasing of the outline rather than noise in the
+lighting, no filter of this kind reaches it, and it is the next piece of
+work rather than something this build hides.
+
 THE PAE HEAT MAP, A STEP DARKER
 
 Build 74 introduced the green-to-red predicted-aligned-error scale. It was
 correct and it looked wrong: the good end sat at a light green, and since
 nearly every pair in a confident model IS good, the plot came out as a pale
-slab — the brightest thing in the margin and harder to read than the plain
+slab - the brightest thing in the margin and harder to read than the plain
 fade it replaced.
 
 Every stop is now a step darker: medium green through deep orange to dark
 red. Same order, same hues, same Angstrom scale bar underneath. The diagonal
-and the less certain termini are visible again, and the panel sits in the
-window instead of shouting over it.
-
-Nothing else changed. If you are on build 74 this is the only difference you
-will see, and it is the difference between a plot you can read and one you
-squint at.
+and the less certain termini are visible again.
 
 WHAT ARRIVED IN 74, IF YOU SKIPPED IT
 
 The matrix panel and "colour the protein by PAE" now run off one shared
 ramp. They did not before: the panel faded a single colour by opacity while
 the viewport used the ramp library, so the same quantity was drawn two ways.
-An Angstrom scale bar sits under the plot, sampling the ramp rather than
-carrying its own copy of the colours.
 
 Green for confident and red for uncertain is a deliberate departure from the
 AlphaFold server's green-to-white. On dark glass their pale end IS the
-background, so high error and no data look identical, and that is exactly
-the reading worth seeing.
+background, so high error and no data look identical.
 
 On the ligand card, atoms touching the protein carry a soft cyan halo
 labelled with the residue they touch. Hover one for the interaction type,
-the partner atom, the distance, and whatever else the geometry settled —
+the partner atom, the distance, and whatever else the geometry settled -
 whether a stack is parallel or T-shaped, which water a bridge runs through.
-The numbers come from the profile the interactions panel already measured.
-
-ATP in 1ATP makes 27 contacts over 18 atoms; drawing every caption hides the
-molecule. Labels avoid each other and the drawing's own atom labels, any
-that will not fit are left out rather than drawn over the chemistry, and the
-closest contact keeps its caption when two compete. A water never takes the
-visible label — it stays in the tooltip, where the bridge is the point.
+ATP in 1ATP makes 27 contacts over 18 atoms, so labels avoid each other and
+the drawing's own atom labels, any that will not fit are left out rather
+than drawn over the chemistry, and a water never takes the visible label.

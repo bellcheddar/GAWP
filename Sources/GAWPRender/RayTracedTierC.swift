@@ -30,7 +30,7 @@ public final class RayTracedTierC {
         var eye: SIMD4<Float>
         var params: SIMD4<Float>   // atomCount, sampleIndex, bounces, aoRays
         var light: SIMD4<Float>    // key: xyz WORLD direction, w softness
-        var fill: SIMD4<Float>     // x centred, y indirect phase, w sampler
+        var fill: SIMD4<Float>     // centred, indirect phase, soft lamp, sampler
         var rig: SIMD4<Float>      // key share, unused, rim, floor
         var ground: SIMD4<Float>   // background rgb, w exposure
         var sky: SIMD4<Float>      // what a bounce that escapes collects
@@ -525,6 +525,26 @@ public final class RayTracedTierC {
                       /// does. The bounce stays random: that is the
                       /// integral, and `TemporalReuse` carries it.
                       centred: Bool = false,
+                      /// **AND THE LAMP KEEPS ITS WIDTH IN A CENTRED
+                      /// SAMPLE.** `centred` sent the shadow ray at the
+                      /// middle of the lamp, so a moving frame's shadows
+                      /// were hard and a settled one's were soft: every
+                      /// shadow in the picture changed character when the
+                      /// hand came off, and while it turned each of their
+                      /// edges was a staircase. Measured on 1UBQ as a
+                      /// cartoon, that was the LARGER part of a dragged
+                      /// frame's speckle: 3.4 of 255 in the direct light
+                      /// against 2.8 in the bounced.
+                      ///
+                      /// With this the shadow ray is spread over the lamp
+                      /// as it is at rest, and the tracer says how much of
+                      /// the direct light the shadow took (`gDirect`'s
+                      /// alpha) so that `Denoiser.live` can smooth THAT, a
+                      /// number between nought and one, and leave the
+                      /// shading it multiplies alone. The pattern is the
+                      /// same on every centred frame, so what the filter
+                      /// leaves does not boil.
+                      softLamp: Bool = false,
                       /// Which pixel of each 2x2 block traces its second
                       /// bounce this frame, 0...3, or -1 for all of them.
                       /// Only a moving frame passes 0...3; see the kernel.
@@ -532,6 +552,17 @@ public final class RayTracedTierC {
                       lighting: Lighting = .threePoint,
                       background: SIMD3<Float> = SIMD3(1, 1, 1),
                       guides: (normal: MTLTexture, albedo: MTLTexture)? = nil,
+                      /// **LEAVE THE GUIDES AS THEY ARE**, and write only
+                      /// the direct light beside them. For the samples of a
+                      /// still view after its first: that first one went
+                      /// through the centre of every pixel, so its guides
+                      /// say exactly which surface each pixel is, and a
+                      /// jittered sample's would say something different
+                      /// at every silhouette on every frame. The filter and
+                      /// the history are both steered by them, and a guide
+                      /// that changes under a still camera is a picture
+                      /// that does.
+                      keepGuides: Bool = false,
                       /// The first hit's DIRECT light on its own, for
                       /// `TemporalReuse`: the part of a pixel that depends
                       /// on where the camera's lamp is, and so the part
@@ -598,7 +629,8 @@ public final class RayTracedTierC {
                           Float((seed ?? sampleIndex) & 0xFFFF),
                           Float(bounces), Float(aoRays)),
             light: SIMD4(key.x, key.y, key.z, 0.12),
-            fill: SIMD4(centred ? 1 : 0, Float(indirectPhase), 0,
+            fill: SIMD4(centred ? 1 : 0, Float(indirectPhase),
+                        softLamp ? 1 : 0,
                         sampler == .stratified ? 1 : 0),
             rig: SIMD4(shareKey, 0, i.rim, floorLevel),
             ground: SIMD4(background.x, background.y, background.z, 1),
@@ -626,7 +658,7 @@ public final class RayTracedTierC {
             enc.setTexture(target, index: 2)
         }
         enc.setTexture(direct ?? target, index: 3)
-        var writeGuides = guides != nil
+        var writeGuides = guides != nil && !keepGuides
         enc.setBytes(&writeGuides, length: MemoryLayout<Bool>.stride, index: 5)
         // The ribbon, and which geometry index it is. Bound even when absent,
         // because a Metal kernel argument may not be left unbound; the index
@@ -679,7 +711,7 @@ public final class RayTracedTierC {
         float4 eye;
         float4 params;   // atomCount, sampleIndex, bounces, aoRays
         float4 light;    // key: xyz WORLD direction, w softness
-        float4 fill;     // x centred, y indirect phase, w sampler
+        float4 fill;     // centred, indirect phase, soft lamp, sampler
         float4 rig;      // key share, unused, rim, floor
         float4 ground;   // background rgb, w exposure
         float4 sky;      // what a bounce that escapes collects
@@ -943,11 +975,15 @@ public final class RayTracedTierC {
                     // w is the hit DISTANCE, for the denoiser's depth
                     // stop. Negative says "no surface here".
                     gAlbedo.write(float4(u.ground.xyz, -1.0), tid);
-                    if (writeDirect) {
-                        // A ray that hit nothing has no bounce to skip, so
-                        // its indirect is complete whatever the phase.
-                        gDirect.write(float4(u.ground.xyz, 1.0), tid);
-                    }
+                }
+                // NOT inside the guides' test: a still view keeps its
+                // first sample's guides and still needs every sample's
+                // direct light. See `trace(keepGuides:)`.
+                if (depth == 0 && writeDirect) {
+                    // A ray that hit nothing has no bounce to skip, so
+                    // its indirect is complete whatever the phase, and no
+                    // shadow: 1 + 1. See the hit's `gDirect` below.
+                    gDirect.write(float4(u.ground.xyz, 2.0), tid);
                 }
                 break;
             }
@@ -1088,12 +1124,17 @@ public final class RayTracedTierC {
             // a reader perceives as depth.
             float3 L = normalize(u.light.xyz);
             bool first = stratified && depth == 0;
-            float l1 = first ? sequence(pixelKey, index, 2) : rand(state);
-            float l2 = first ? sequence(pixelKey, index, 3) : rand(state);
+            // A centred frame with a soft lamp draws the SAME point of
+            // the lamp at each pixel every time: the pattern stays on the
+            // glass, and what the filter leaves of it does not boil.
+            bool softLamp = u.fill.z > 0.5;
+            uint lampIndex = centred ? 0u : index;
+            float l1 = first ? sequence(pixelKey, lampIndex, 2) : rand(state);
+            float l2 = first ? sequence(pixelKey, lampIndex, 3) : rand(state);
             float3 jl = hemisphere(L, l1 * u.light.w, l2);
             ray sr;
             sr.origin = p + n * 1e-3;
-            sr.direction = centred && depth == 0
+            sr.direction = centred && depth == 0 && !softLamp
                 ? L : normalize(mix(L, jl, u.light.w));
             sr.min_distance = 1e-3;
             sr.max_distance = 1e4;
@@ -1108,11 +1149,29 @@ public final class RayTracedTierC {
             // `trace` for the rig this replaced and why it read as flat.
             float3 directLight = albedo * (u.rig.w + u.rig.x * lit);
             if (depth == 0 && writeDirect) {
-                // ALPHA IS THE FLAG, read by `TemporalReuse.blend`: 1 when
-                // this pixel's indirect was traced this frame, 0 when it
-                // was skipped and the history must stand in for it.
-                gDirect.write(float4(directLight, doIndirect ? 1.0 : 0.0),
-                              tid);
+                // **THE DIRECT LIGHT AS IT WOULD BE WITH NO SHADOW, and
+                // how much of it the shadow left.** The two multiply to
+                // `directLight` exactly: the floor and the key share one
+                // albedo, so the shadow scales every channel alike.
+                //
+                // Apart, because they are different kinds of thing. The
+                // unshadowed light is shading — exact, smooth, and full of
+                // the detail a filter must not touch. The share is a
+                // number between nought and one that is noise wherever
+                // the lamp is partly hidden, and that is what
+                // `Denoiser.live` smooths.
+                //
+                // THE ALPHA CARRIES TWO THINGS, read by
+                // `TemporalReuse.blend`. Its size less one is that share.
+                // Its SIGN is whether this pixel's indirect was traced
+                // this frame: negative when it was skipped and the
+                // history must stand in for it.
+                float open = u.rig.w + u.rig.x * max(dot(n, L), 0.0);
+                float share = open > 1e-6
+                    ? (u.rig.w + u.rig.x * lit) / open : 1.0;
+                gDirect.write(float4(albedo * open,
+                                     (doIndirect ? 1.0 : -1.0)
+                                         * (1.0 + share)), tid);
             }
             radiance += throughput * directLight;
             throughput *= albedo * 0.55;

@@ -22629,3 +22629,126 @@ No assertion distinguishes a legal ramp from a handsome one, and none should
 try — a test that pinned "looks right" would pin today's taste. What is
 missing is not a test but a step: the panel gets looked at as a panel, not
 scanned for the feature that was just added.
+
+## smooth tracing: what a dragged frame and a settle are made of
+
+Marc, on 1.74: *"im still seeing too much speckling and noise, and its
+taking too long to settle down after rotation"*. `RENDERER.md` §13
+(2026-12-10) has the decision; these are the measurements.
+
+**Offline**, `SmoothTracingTests`, 1UBQ at 1280 x 960, of 255, against
+references summed in float (256 samples in motion, 1024 at rest).
+`GAWP_SMOOTH_ALL=1 GAWP_SMOOTH_MODES=both` reproduces all of it. "Was" is
+`unifiedSettle = false`. "Inside" is pixels more than two from any edge.
+
+A dragged frame, cartoon and rainbow with the waters (the app's default):
+
+| | 0.5°/frame was | now | 2°/frame was | now |
+|---|---|---|---|---|
+| error from converged | 5.87 | 4.32 | 6.78 | 5.07 |
+| speckle, whole figure | 3.00 | 2.59 | 2.94 | 2.52 |
+| speckle, inside | 1.33 | 0.88 | 1.36 | 0.93 |
+| direct light's speckle, inside | 1.47 | 0.48 | 1.34 | 0.49 |
+| bounced light's speckle, inside | 0.96 | 0.75 | 0.94 | 0.81 |
+| flicker between frames | 3.84 | 3.32 | 6.33 | 5.21 |
+
+32% of that figure's pixels are edge. Spheres (12% edge): inside 1.33 →
+1.01, direct 1.40 → 0.71. Sticks (70% edge): inside 2.77 → 2.05, direct
+3.02 → 1.66, error 12.01 → 8.60. (Those two were read before the
+shadow's 0.5 Å bound went in; the cartoon's numbers are after it.)
+
+History behind the bounced light in motion (unchanged by this work): 9.5
+samples a pixel at 0.5° a frame with 4.0% of pixels on their first, 7.2 and
+8.1% at 2°; sticks 8.1 and 10.1%, 5.9 and 17.7%. Tracing the bounce at
+every pixel instead of one in four: 15.1 samples and 2.8% fresh, and the
+whole-figure speckle moves from 2.59 to 2.57. The quarter rate is not what
+is left.
+
+The settle, same figure, at the app's batch schedule:
+
+| samples (time) | error was | now | step was | now |
+|---|---|---|---|---|
+| 1 (release) | 5.68 | 4.79 | | |
+| 17 (0.25 s) | 3.44 | 2.57 | 6.68 | 4.40 |
+| 33 (0.38 s) | 2.58 | 2.01 | 2.40 | 1.10 |
+| 65 (0.65 s) | 2.24 | 1.56 | 1.81 | 0.91 |
+| 129 (1.18 s) | 1.72 | 1.21 | 2.01 | 0.69 |
+| 257 (2.05 s) | 3.07 | 1.03 | 1.88 | 0.43 |
+
+The 3.07 is the half-float accumulator: a running mean in `rgba16Float`
+stops gaining near 128 samples and then drifts. Spheres finished at 4.17
+before and 1.32 now; sticks 4.31 and 1.62.
+
+**In the app**, `--open … --dragtest 6`, 2880 px wide, M-series, five runs
+each after and three before (before = the same tree with the change
+reverse-applied; the surface's before is the gate's own run of the day,
+because the baseline build would not open a window for it). GPU ms per
+frame, median / p95, budget 11.7:
+
+| | before | after |
+|---|---|---|
+| 1UBQ cartoon | 8.6 / 11.9 | 5.5 / 9.2 |
+| 1ATP | 10.7 / 16.6 | 8.2 / 13.6 |
+| 1UBQ surface | 10.8 / 27.0 | 7.9 / 15.1 |
+
+All fifteen after-runs: 60 fps, interval 16.7 ms median, 17.5 to 18.3 p95,
+"traced and smooth". The time came from not filtering ground pixels
+(`--passtiming` on 1UBQ: four filter passes were 8.3 ms of the worst frame
+before the skip and 1.9 after). **The p95 on 1ATP and
+the surface is still over the budget** — 16% and 29% — as it was before
+this work (42% and 131%); the samples include the sixty frames after the
+release, which trace two samples each, and I did not separate them. The
+budget is not edited.
+
+Settle to 256 samples: 1.50 s before, 1.49 to 1.65 s after. The time did
+not change; what is shown during it did.
+
+Memory: the three histories are `rgba32Float` and `r32Float` at rest so the
+mean keeps converging, about 370 MB at 2880 x 1800 against 166 MB.
+
+**Looked at**, not only measured: a mid-drag frame before had hard dark
+slabs for shadows with mottling inside them and on the waters; after, the
+shadows are soft and in the same place the settled picture puts them. What
+is still visibly wrong mid-drag is dark mottling inside a helix's coil and
+dashes along ribbon rims — thin and newly uncovered surfaces, where there
+is neither history nor neighbours — and stair-stepped silhouettes.
+
+## the check that failed because the renderer got faster
+
+The smooth-tracing work made 1UBQ's zoom cheaper on the GPU — 9.73 ms a
+frame to 6.85 — and the gate went red. Not on a budget: on
+`InteractionTest`'s zoom verdict, which read
+
+    let overhead = held.at(0.5) - gpuMedian
+
+and failed above half a display interval. At 60 Hz the frame interval is
+16.7 ms however little the GPU does, so the remainder is the wait for the
+next refresh and nothing else. The faster the GPU, the larger the
+"main-thread cost":
+
+| 1UBQ zoom | GPU median | interval − GPU | verdict |
+|---|---|---|---|
+| before the change | 9.73 ms | 6.9 ms | pass |
+| after the change | 6.85 ms | **9.8 ms** | **FAIL, at 60.1 fps** |
+| the surface, earlier run | 26.53 ms | **−9.8 ms** | pass |
+
+**The last row is the proof.** A duration cannot be negative. It is an
+interval minus a GPU cost — two series the harness does not pair frame by
+frame — and their difference has no floor and no meaning near it. The
+metric had never measured main-thread time; it measured how far the GPU
+was from the refresh, in either direction, and happened to sit in range
+while the GPU was slow.
+
+Flooring at one refresh, `max(0, interval - max(gpu, display))`, reads 0.0
+for every healthy row above and 100.0 ms for the defect the instrument was
+built for (116.7 ms a frame with the GPU wanting 10). The bar — half an
+interval — did not move, and neither did `FrameBudget` or the 11.7 ms GPU
+budget.
+
+**Worth naming: the instrument was only ever exercised on the slow side.**
+Every reading taken since it was written had a GPU cost above a third of a
+refresh, so the formula's sign error could not show. The first genuine
+optimisation of the traced path tripped it. A derived metric wants a test
+at both ends of its range, and this one had tests at neither — the
+negative reading had been printing in the log for an unknown number of
+runs with nothing reading it.

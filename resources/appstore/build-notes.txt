@@ -1,53 +1,75 @@
-GAWP 1.74 (74) — recent changes
+GAWP 1.75 (75) — recent changes
 
-Build 74 (1.74).
+Build 75 (1.75).
 
-THE MATRIX PANEL NOW HAS A SCALE, AND IT MEANS SOMETHING
+SMOOTH RAY TRACING WHILE YOU TURN THE FIGURE
 
-The predicted-aligned-error plot was drawn as one colour faded by opacity.
-That is a readable heatmap, and it was not the heatmap the rest of GAWP
-uses: a PAE ramp has existed in the style library since the ramp work
-landed, and this plot never called it, so the panel and "colour the protein
-by PAE" drew the same quantity two different ways.
+The traced viewport speckled while you dragged and then went through several
+visibly different pictures before it settled. Both had the same root: a
+moving frame and a settled one were not the same estimate of the same
+image, so the renderer kept swapping one for the other.
 
-Both now run off the one ramp, and it runs green through amber to red —
-confident to uncertain. That is a deliberate departure from the AlphaFold
-server's green-to-white, which it is worth being plain about: on dark glass
-their pale end IS the background, so a region of high error and a region
-with no data look the same, and "these two domains are not placed relative
-to each other" is exactly the reading that disappears.
+Four things were wrong. A moving frame sent its shadow ray at the centre of
+the lamp while a settled frame spread it over a lamp 2.4 degrees across, so
+every shadow was hard and stair-stepped while you turned and changed
+character the moment you let go. The settle then handed over between three
+different pictures - the carried frame, the filtered average, and at the end
+the raw average with the filter taken away. That average was kept in half
+floats, which stop converging near 128 samples, so the "finished" picture
+was further from the truth than the step before it. And a pixel the turn
+uncovered borrowed its neighbour's bounced light whatever surface that
+neighbour was on; at a silhouette it borrowed the ground's, which is none,
+leaving black flecks along every edge.
 
-Under the plot there is now an Ångström scale bar with ticks, in the manner
-of the AlphaFold server. It samples the ramp rather than carrying a second
-copy of its colours, so the key cannot drift away from the plot above it.
+Now it is one picture that only ever gets better. The lamp is soft on every
+frame with its pattern pinned to the screen so it does not boil. Direct
+light, bounced light and the shadow's share of the direct light are carried
+separately, in full floats, and only the two that are actually noise are
+filtered - never the shading, never the colour. Measured on ubiquitin as a
+cartoon, in units of 255: speckle in the direct light away from edges fell
+from 1.47 to 0.48, and the visible steps through the settle from 6.7, 2.4,
+1.8, 2.0 and 1.9 to 4.4, 1.1, 0.9, 0.7 and 0.4, with the error never once
+rising. It is also cheaper, because the filter no longer works on empty
+background: the GPU frame went from 8.6 to 5.5 ms.
 
-A well-predicted single-domain model still reads as one flat green field.
-That is the honest picture, not a fault in the plot: almost every pair in
-such a model is under 6 Å. Stretching the low end to make it look more
-interesting would draw domain structure into a model that does not have
-any.
+The settle takes the same 1.5 seconds it always did. What changed is that it
+no longer looks like three renderers taking turns.
 
-THE LIGAND CARD SHOWS WHAT THE LIGAND IS TOUCHING
+HONESTLY, WHAT IS STILL THERE
 
-Atoms that contact the protein now carry a soft cyan halo, labelled with
-the residue they touch. Hover a halo and the tooltip lists every
-interaction that atom makes: the type, the partner atom, the distance in
-Ångströms, and whatever else the geometry settled — whether a stack is
-parallel or T-shaped, which water a bridge runs through.
+About a third of a cartoon's pixels sit within two pixels of an edge, and
+seventy per cent of a sticks figure's do. While you drag, those are still
+one ray through the middle of the pixel: silhouettes stair-step and thin
+ribbon rims dash. That is aliasing of the outline rather than noise in the
+lighting, no filter of this kind reaches it, and it is the next piece of
+work rather than something this build hides.
 
-The numbers are the ones the interactions panel already measured, not a
-second pass over the geometry, so the halo and the row above it cannot
-disagree.
+THE PAE HEAT MAP, A STEP DARKER
 
-ATP in 1ATP makes 27 contacts over 18 atoms, and drawing eighteen captions
-across a skeletal formula hides the molecule completely. Labels are placed
-to avoid each other AND the drawing's own atom labels, a label with nowhere
-clear to sit is left out rather than drawn over the chemistry, and nothing
-is ever drawn half outside the card. The closest contact keeps its caption
-when two compete. In the collapsed margin the halos are drawn without
-labels, because an inset wide enough for them would leave no molecule.
+Build 74 introduced the green-to-red predicted-aligned-error scale. It was
+correct and it looked wrong: the good end sat at a light green, and since
+nearly every pair in a confident model IS good, the plot came out as a pale
+slab - the brightest thing in the margin and harder to read than the plain
+fade it replaced.
 
-A water never takes the visible label. Waters are in the environment on
-purpose so that a bridge has something to bridge through, which means the
-nearest thing to a phosphate oxygen is often an HOH; the water is still in
-the tooltip, where the bridge is the point.
+Every stop is now a step darker: medium green through deep orange to dark
+red. Same order, same hues, same Angstrom scale bar underneath. The diagonal
+and the less certain termini are visible again.
+
+WHAT ARRIVED IN 74, IF YOU SKIPPED IT
+
+The matrix panel and "colour the protein by PAE" now run off one shared
+ramp. They did not before: the panel faded a single colour by opacity while
+the viewport used the ramp library, so the same quantity was drawn two ways.
+
+Green for confident and red for uncertain is a deliberate departure from the
+AlphaFold server's green-to-white. On dark glass their pale end IS the
+background, so high error and no data look identical.
+
+On the ligand card, atoms touching the protein carry a soft cyan halo
+labelled with the residue they touch. Hover one for the interaction type,
+the partner atom, the distance, and whatever else the geometry settled -
+whether a stack is parallel or T-shaped, which water a bridge runs through.
+ATP in 1ATP makes 27 contacts over 18 atoms, so labels avoid each other and
+the drawing's own atom labels, any that will not fit are left out rather
+than drawn over the chemistry, and a water never takes the visible label.
