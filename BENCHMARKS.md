@@ -21558,3 +21558,32 @@ Also found, unlooked-for: the main actor stops answering for **77–80 ms at
 the load** while 6VXX is read and its geometry built. Same length as the
 hitch being hunted, nothing to do with it, and no spinner can animate
 through it.
+
+#### Which of the two script holders, measured — both, and they do not coalesce
+
+`recordCameraSentence` writes the camera statement twice, because the
+journal and the cards hold the script separately (`scene.replaceTrailingCamera`
+and `script.replaceTrailingCamera`). Selected by environment variable so one
+build measures all four cases, 6VXX, `--dragtest 3`:
+
+| what writes at the release | release worst frame | gap between draws |
+|---|---:|---:|
+| both | 82.3 ms | 82.1 ms |
+| the cards only | 80.8 ms | 80.5 ms |
+| the journal only | 80.9 ms | 80.6 ms |
+| neither | **33.5 ms** | 50.1 ms |
+
+**Either one alone costs about 47 ms, and the two together cost 82 — so
+they are not coalescing into one SwiftUI update pass.** Two model mutations
+in the same synchronous function normally would. That they do not is the
+second finding, and it means there are two fixes with different sizes: one
+update pass is ~47 ms too dear, and there are two of them where there
+should be one.
+
+A caution on this table, learned twice today: the first run of it measured
+nothing. The edit that was supposed to introduce the switch failed its own
+assertion, the build was unmodified, and all four rows came back at 82 ms —
+which reads as "neither holder matters" rather than as "the experiment did
+not happen". Four identical rows are a result worth distrusting; they are
+in the record as the stability of the hitch, 80.8–82.3 ms over four runs,
+which is what they actually measured.
