@@ -1542,11 +1542,20 @@ public final class ImpostorRenderer {
         // Shared so the CPU can read the pixels back without a blit, same
         // unified-memory argument as the geometry buffers.
         d.storageMode = .shared
-        // **TIMED, BECAUSE A RESOLUTION CHANGE ALLOCATES HERE.** A drag
-        // renders at 0.7x and a still frame at full, so the frame the hand
-        // lets go on asks for new textures at the new size — on the actor
-        // that draws it. A `.shared` 2880x1800 target is 83 MB and this
+        // **TIMED, BECAUSE A RESOLUTION CHANGE ALLOCATES HERE** — on the
+        // actor that draws. A `.shared` 2880x1800 target is 83 MB and this
         // path makes several.
+        //
+        // **IT IS NO LONGER A DRAG THAT CAUSES ONE.** This said "a drag
+        // renders at 0.7x and a still frame at full, so the frame the hand
+        // lets go on asks for new textures at the new size", and that
+        // stopped being true when the tiers gave up trading pixels:
+        // `RenderTier.resolutionScale` is 1.0 for interactive, settled and
+        // publication alike, and `MetalLayerHost.resolutionScale` only
+        // changes when `--dragtest`'s `holdScale` changes it on purpose.
+        // So the release does NOT pay for a reallocation, and the 48 ms the
+        // main actor spends not waking after one is still unexplained — but
+        // it is not this, and this comment said it was.
         return try ImpostorRenderer.cpuTimed("texture \(w)x\(h)") {
             guard let t = device.makeTexture(descriptor: d) else {
                 throw GPUError.allocationFailed(bytes: w * h * 4)

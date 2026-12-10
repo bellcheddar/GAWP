@@ -21985,3 +21985,35 @@ would have passed in silence.
 
 One of 6VXX's two failures is gone, correctly. The other two are the real
 ones: 79 pt of framing drift, and 3.74 s to converge.
+
+#### The release does not pay for a resolution change
+
+A comment in `ImpostorRenderer.texture` said *"a drag renders at 0.7x and a
+still frame at full, so the frame the hand lets go on asks for new textures
+at the new size"*, which made the release hitch look solved: a reallocation
+of several 83 MB targets on the drawing actor would explain 48 ms easily.
+
+It is not true any more. `RenderTier.resolutionScale` returns 1.0 for
+interactive, settled and publication alike — *"what it no longer does is
+trade pixels"* — and `MetalLayerHost.resolutionScale` changes only when
+`--dragtest` changes it itself, through `holdScale`, to check that the
+picture does not jump when the drawable is resized under it. **The 0.7×
+the drag report prints is the test's own doing**, not the app's.
+
+So the release allocates nothing, and the 48.5 ms the main actor spends
+without waking after a release is still unexplained. What is now ruled out,
+with the reason each was dropped:
+
+| | why it is not the cause |
+|---|---|
+| the site-marker overlay | 81.9 ms with it not mounted at all |
+| `applyCamera` | 1.1 ms worst |
+| `writeDragSentence` | 0.3 ms worst |
+| `MarginState.rows`, `placeAnnotations` | 0.4 and 0.2 ms |
+| the pick-id raster | removing it made the release WORSE, 65.6 against 50.0 |
+| a resolution change at the release | there is none; the tiers are all 1.0 |
+
+The margin's three panels were the one thing that did move it: five frames
+to three. The remaining three are something the actor waits for rather than
+something it does, and the most likely candidate left is a drawable the GPU
+has not finished with.
