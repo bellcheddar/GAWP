@@ -21820,3 +21820,14 @@ the screenshot came to be taken: one `Equatable` child whose body was a
 flattened into the parent stack — all three were handed one slot. The gate
 was green on it. Three sibling views, one `Equatable` each, is the shape
 that keeps the margin's four quarters.
+
+#### Build 71 shipped
+
+`GAWP-1.71-71.pkg`, 22 nested dylibs signed with Apple Distribution, delivery
+`b635bc49-80b7-42c3-916b-f991cffaea47`, VALID at Apple, TestFlight notes
+attached (3,442 characters of 4,000). Local tag `build-1.71-71`; G4 forbids
+pushing it. The App Store listing was NOT rewritten — version 1.62 is
+`WAITING_FOR_REVIEW` and `listing.sh` refuses anything that is not a draft,
+which is the behaviour it was given for exactly this case.
+
+Gate: 2,807 tests across 8 bundles, all stages, 1,404 s.
