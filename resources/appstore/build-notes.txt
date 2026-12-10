@@ -1,4 +1,4 @@
-GAWP 1.71 (71) — recent changes
+GAWP 1.72 (72) — recent changes
 
 Build 71 (1.71): what to test
 

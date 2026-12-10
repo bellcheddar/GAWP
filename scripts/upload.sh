@@ -66,6 +66,8 @@ if [ -z "$PKG" ]; then
     fi
 fi
 
+[ -f "$PKG" ] || { echo "upload    no package at $PKG" >&2; exit 1; }
+
 # **AND THE PACKAGE HAS TO BE THE BUILD THIS RUN IS FOR.**
 #
 # The filename carries the build number, so when the caller has said which
@@ -87,8 +89,6 @@ if [ -n "${GAWP_BUILD_NUMBER:-}" ]; then
            exit 1 ;;
     esac
 fi
-
-[ -f "$PKG" ] || { echo "upload    no package at $PKG" >&2; exit 1; }
 case "$PKG" in
   *DRYRUN*)
     echo "upload    REFUSED: $PKG is the dry-run package." >&2
