@@ -266,3 +266,18 @@ fi
 if [ -n "${GAWP_BUILD_NUMBER:-}" ]; then
   ./scripts/listing.sh || echo "listing   not updated; the build uploaded fine"
 fi
+
+# **AND WHETHER THE WEBSITE IS THE ONE THIS BUILD BELONGS TO.**
+#
+# `ci.sh` fails if `resources/site/web` is stale, so the built page is always
+# right; R7 forbids network in tests, so nothing ever asked whether the built
+# page had been PUBLISHED. On 2026-12-10 the repository's site had carried
+# build 71's SMILES section through every green gate while gawp.mdeller.com
+# served a page without it — and the version that Apple was about to show
+# buyers linked to that page.
+#
+# Loud and not fatal, for the same reason as the listing above: the build is
+# at Apple by now, and a stale website is not a reason to report a successful
+# upload as a failure.
+./scripts/site-current.sh \
+  || echo "site      the website is not this build's; ./scripts/deploy-site.sh"
