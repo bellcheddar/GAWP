@@ -22061,3 +22061,39 @@ moving is the obvious one and was given up deliberately — `RenderTier
 pixels"*. Fewer samples at rest is one of the two rulings put to Marc on
 10 December. There is no third lever hiding here, and no defect to fix:
 the scene costs what it costs.
+
+#### The App Store set, re-shot — and what shooting it found
+
+The 2026-12-07 deferral said *re-shoot at the next release*. Build 71 is
+that release. All eight pictures are now from one binary, two seconds of
+settle replaced by five, and the margin given its twelve seconds. Three
+defects turned up in the shooting, none of which a gate was looking for:
+
+**`08-help.gawp` was zero bytes.** The help page opens from a menu item and
+two links and from nothing a sentence can say, so no script could ever have
+produced the store's eighth picture — it was taken by hand while the file
+that claims to make it reproducible sat there empty. An empty script is
+worse than a missing one: it passes a directory listing, passes
+`screenshots.sh`, and shoots the splash screen instead, which looks enough
+like a screenshot to reach the store. `--helppage` now opens the page the
+way `--about` opens the about card, a script carries what it needs in a
+`# shots:` line that the grammar already allows, and
+`StoreScriptTests` fails on a script that tells the app to do nothing or on
+a picture and a script that have drifted apart.
+
+**The duplex told a buyer `UniProt (HTTP 404 from www.ebi.ac.uk)`, twice.**
+A true sentence that reads as a broken app. 1BNA is a DNA duplex with no
+polypeptide in it, so SIFTS has nothing to map and answers 404 — which is
+an ANSWER. It now says `(no protein chains)`, or `(no UniProt mapping)`
+where there are protein chains and no mapping. The GPCRdb path three
+thousand lines away had this right already: its 404 says `(not a GPCR)`.
+
+**`02-ligand` had a dark band across its sequence panel**, a transition
+caught half-finished at the two-second settle. Five seconds is clean, and
+five is what the settle instrument says convergence actually costs: 256
+samples take 3.74 s on 6VXX and a little over a second on 1UBQ. The old
+two came from a guess about twenty samples, written before anything
+measured it.
+
+The set is not pushed. `listing.sh` and `screenshots.sh` both refuse a
+version that is not an editable draft, and 1.62 is `WAITING_FOR_REVIEW`.

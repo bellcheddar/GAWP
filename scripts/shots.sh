@@ -22,7 +22,7 @@ APP="${GAWP_SHOTS_APP-$ROOT/build/GAWP.app}"
 OUT="${GAWP_SHOTS_DIR-$ROOT/screenshots}"
 SIZE="${GAWP_SHOTS_SIZE-1440x900}"
 PIXELS="${GAWP_SHOTS_PIXELS-2880x1800}"
-SETTLE="${GAWP_SHOTS_SETTLE-2}"
+SETTLE="${GAWP_SHOTS_SETTLE-5}"
 
 # The window must be reachable for the whole capture, and a screen saver
 # starting between the launch and the `screencapture` is how a run that was
@@ -92,10 +92,27 @@ log="${TMPDIR:-/tmp}/gawp-shots-$NAME.log"
 # `@State` the tab button writes, through the same binding, so what it
 # photographs is what a click reaches -- unlike `--storeshot --script`,
 # which took a path that never called submit and measured nothing.
+# **A SCRIPT THAT NEEDS A FLAG SAYS SO IN ITSELF.**
+#
+# The store's eighth picture is the help page, which no sentence opens: it
+# is a menu item and two links. Its script was EMPTY, so the picture on the
+# store had been taken by hand while the file that claims to reproduce it
+# said nothing at all -- the one failure this directory exists to prevent.
+# `#` is a comment in the grammar (GRAMMAR.md 94), so the file can carry
+# what it needs and still parse:
+#
+#     # shots: --helppage
+#
+# Read from the script rather than passed in the environment, because an
+# environment variable lives in whoever's shell history and the file is
+# what gets committed.
+FROM_SCRIPT="$(sed -n 's/^#[[:space:]]*shots:[[:space:]]*//p' \
+                   "$DATA/shots-current.gawp" | tr '\n' ' ')"
+[ -n "$FROM_SCRIPT" ] && echo "shot      the script asks for $FROM_SCRIPT" >&2
 # shellcheck disable=SC2086
 "$APP/Contents/MacOS/GAWP" -ApplePersistenceIgnoreState YES \
     --window "$SIZE" --open "$DATA/shots-current.gawp" \
-    ${GAWP_SHOTS_ARGS-} > "$log" 2>&1 &
+    $FROM_SCRIPT ${GAWP_SHOTS_ARGS-} > "$log" 2>&1 &
 app=$!
 # Keeps whatever the recovery trap above installed, and adds the app to it.
 trap 'kill -9 $app 2>/dev/null || true
@@ -154,6 +171,15 @@ fi
 
 # The render settles over about twenty samples; captured too early it is
 # photographed mid-convergence and looks noisy at full size.
+#
+# **FIVE SECONDS, BECAUSE TWO WAS MEASURED AND IS NOT ENOUGH.** It was two
+# for months, from a guess about twenty samples. The settle instrument now
+# says what convergence actually costs: 256 samples take 3.74 s on 6VXX and
+# a little over a second on 1UBQ. At two seconds the App Store picture
+# `02-ligand` came out with a dark band across its sequence panel, a
+# transition caught half-finished; the same script at five is clean. The
+# figure is also still accumulating at two, which is the noise this comment
+# was already about.
 sleep "$SETTLE"
 
 png="$OUT/$NAME.png"

@@ -128,7 +128,19 @@ final class FileRequests: ObservableObject {
     /// replaces the splash with a page of documentation. Here rather than
     /// in the canvas's own state because the splash's link, the canvas's
     /// link and the Help menu all set it.
-    @Published var showingHelp: Bool = false
+    ///
+    /// **`--helppage` OPENS IT AT LAUNCH, for the same reason `--about`
+    /// does, and because of what that reason cost here.** The App Store's
+    /// eighth screenshot is the help page, and
+    /// `resources/appstore/screenshots/scripts/08-help.gawp` — the file
+    /// that is supposed to make it reproducible — was EMPTY. Nothing in
+    /// the grammar opens help: it is a menu item and two links, so no
+    /// script can reach it, and the picture on the store was taken by hand
+    /// while its script sat there claiming otherwise. An empty file is a
+    /// worse lie than a missing one, because the directory's whole claim
+    /// is that every picture comes from a file you can read.
+    @Published var showingHelp: Bool =
+        CommandLine.arguments.contains("--helppage")
     /// **THE ABOUT BOX.** Shown over the canvas like the help page rather
     /// than in a window of its own, for the same reason: it is a page the
     /// app draws, and a second window is a second thing to manage.
@@ -6096,6 +6108,22 @@ struct ShellView: View {
             // **THE REASON TRAVELS.** "UniProt said no" and "we never asked"
             // are different, and a reader deciding whether to trust an empty
             // panel needs to know which.
+            //
+            // **AND A 404 IS AN ANSWER, NOT AN ERROR.** SIFTS replies 404
+            // for an entry it has no protein mapping for, which is exactly
+            // what 1BNA is: a DNA duplex, 24 residues, no polypeptide in
+            // it. The panel said `UniProt (HTTP 404 from www.ebi.ac.uk)`,
+            // twice, and that is a true sentence that reads as a broken
+            // app — it was in the App Store screenshot of the duplex. The
+            // GPCRdb path three thousand lines up already does this
+            // properly: 404 there says `(not a GPCR)`.
+            if let fetch = error as? FetchError,
+               case .httpStatus(404, _) = fetch {
+                settle(.absent(s.entities.values.contains {
+                    $0.polymerKind == .polypeptide
+                } ? "(no UniProt mapping)" : "(no protein chains)"))
+                return
+            }
             settle(.absent("(\(error))"))
         }
     }
@@ -7446,6 +7474,7 @@ struct ShellView: View {
         "--script", "--frametest", "--screenshot", "--storeshot",
         "--printscript", "--picktest", "--sitetest", "--translate",
         "--dragtest", "--zoomtest", "--passtiming", "--about",
+        "--helppage",
     ]
 
     /// **AND THE HARNESS REDIRECTS IT RATHER THAN LOSING IT.**
