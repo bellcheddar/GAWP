@@ -752,3 +752,32 @@ which the store is wrong about the product, and correcting it before leaves a
 window in which the store undersells. The second is the honest direction to
 be wrong in.
 
+
+## The version record is not the build (read this before a release)
+
+`upload.sh` puts a build at Apple. It does **not** create the version record
+that a build ships inside, and nothing in these scripts does: `listing.sh`
+and `screenshots.sh` both refuse to write a version that is not an editable
+draft, which is the right behaviour and also means a missing draft is
+silent.
+
+Read on 2026-12-10, after build 71 was delivered:
+
+    1.62   WAITING_FOR_REVIEW   build 62   created 2026-11-22
+
+That was the only version record the app had. Builds 63 to 71 had all been
+uploaded, were all VALID, and were attached to nothing. A record accepts
+only a build whose `CFBundleShortVersionString` matches it, so build 71
+cannot be moved into 1.62 — 1.71 needs a record of its own.
+
+**So "the build is at Apple, VALID" does not mean it is going anywhere.**
+Nine builds sat finished behind a queued version three weeks older than
+them. Check the version list, not the build list, before saying a release
+is on its way:
+
+    . ./scripts/credentials.sh
+    python3 -c 'import sys; sys.path.insert(0,"scripts"); import asc;
+                a=asc.token(); ...'   # /apps/<id>/appStoreVersions
+
+What to do about it on 2026-12-10 is Marc's decision, recorded in
+`BUILD.md` §8.
