@@ -13553,7 +13553,15 @@ struct CanvasWorkspace: View {
             // Here and not in the shell because this is where the camera
             // is, which is the same reason `applyCamera` itself is here.
             .onChange(of: requests.chromeInsetsChanged) { _, _ in
-                applyCamera(refit: true)
+                // **LABELLED BECAUSE IT WAS THE UNMEASURED ONE.** Five call
+                // sites reach `applyCamera` and for a long time exactly one
+                // of them was timed, so the harness printed `applyCamera:
+                // 1.1 ms worst` while this site — which rebuilds a sphere
+                // per atom and re-applies the whole script — was never on
+                // the clock at all. On 6VXX that is 23,000 spheres.
+                InteractionTest.timing("applyCamera refit on chrome insets") {
+                    applyCamera(refit: true)
+                }
             }
             .onChange(of: requests.reorientRequested) { _, w in
                 performReorient(w)
@@ -13665,7 +13673,9 @@ struct CanvasWorkspace: View {
                 // script; where the eye is stays with the hand, and the
                 // gesture's own sentence is written from there on release.
                 let held = engine.tier == .interactive ? engine.camera : nil
-                applyCamera()
+                InteractionTest.timing("applyCamera on script change") {
+                    applyCamera()
+                }
                 if let held {
                     engine.camera.orientation = held.orientation
                     engine.camera.target = held.target
@@ -14035,7 +14045,9 @@ struct CanvasWorkspace: View {
                     //
                     // Called here, after `show`, it is the framed
                     // orientation that becomes the zero.
-                    applyCamera()
+                    InteractionTest.timing("applyCamera after show") {
+                        applyCamera()
+                    }
                     // The scene changed, so what was accumulated is of a
                     // different molecule.
                     engine.accumulation?.reset()
@@ -14325,7 +14337,9 @@ struct CanvasWorkspace: View {
                     // and not one pink pixel.
                     applySelection()
                     // See the note at the other `show` call site.
-                    applyCamera()
+                    InteractionTest.timing("applyCamera after selection") {
+                        applyCamera()
+                    }
                 }
             }
             // **THE HELP PAGE GOES LAST, so it is on top of everything.**
