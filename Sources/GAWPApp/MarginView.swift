@@ -98,6 +98,12 @@ struct MarginView: View {
     ///
     /// Nil shows everything. A filter is chrome: it changes which lines
     /// are legible, not which ran, and writes no sentence.
+    /// **WHAT THE RAMACHANDRAN CAPTION ACTUALLY MEASURED**, so the square
+    /// above it can take the rest of the panel. Seeded with one line's
+    /// worth: the first frame draws before the measurement arrives, and a
+    /// seed of zero would flash a square that is briefly too tall.
+    @State private var ramaCaptionHeight: CGFloat = 20
+
     var filter: String?
     /// The subjects the script talks about, for the chips.
     var subjects: [String] = []
@@ -656,6 +662,29 @@ struct MarginView: View {
         // the same reason — so four panels in a column do not read as one
         // tall panel with lines drawn across it.
         VStack(alignment: .leading, spacing: Chrome.tight) {
+            // **THE APPEARANCE SWITCH, IN THE COLUMN RATHER THAN OVER IT.**
+            //
+            // Marc, 2026-12-10: *"Place the light/dark switcher at the top
+            // (with padding)"*. It used to float at the shell's
+            // top-trailing corner, over this column, and that cost twice:
+            // the panel below reserved SEVEN grid units of blank space so
+            // the model row's "ready" did not land under it, and
+            // `ramachandranOverlay` reserved NINE from the top of the
+            // canvas for the same strip. Both reserves are gone with it —
+            // most of "use the space better" was paid for by one control
+            // that was in the way.
+            //
+            // Trailing, which is where it has always been on screen, so
+            // moving it into the column did not move it under the pointer.
+            //
+            // Not in a snapshot: `--storeshot` draws no chrome, and a
+            // control nobody can click is furniture in a stored figure.
+            if !snapshot {
+                HStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    AppearanceSwitch(theme: theme)
+                }
+            }
             // **PINNED.** Outside the scroll view, so it stays put. The
             // vertical padding matches `lines`, so pinning it did not move
             // it: it sits exactly where it sat when it scrolled.
@@ -665,28 +694,7 @@ struct MarginView: View {
                 gpuMeter
                 stateSection
             }
-            // **CLEAR OF THE APPEARANCE SWITCH**, which floats at the
-            // shell's top-trailing corner — over this column, 16 pt down
-            // and 16 pt in. The first panel used to be "in force", whose
-            // heading is two short words, so the switch sat beside it and
-            // the collision was invisible. The model meter's heading row
-            // runs the full width, and "ready" landed underneath the
-            // switch. A panel the chrome overlaps is a panel a reader
-            // cannot read, which is the whole of Marc's complaint about
-            // the glass.
-            //
-            // Not in a snapshot, where the switch is not drawn and the
-            // reserved band would be an empty strip in a stored figure.
-            //
-            // **SEVEN UNITS SINCE 2026-12-02, because the panel moved.**
-            // Five was measured when the column began at the bottom of the
-            // title bar's safe area; the panel now reaches the top of the
-            // canvas, so the same reserve put the model row's "ready"
-            // straight under the switch again. Measured in a screenshot of
-            // the real window: the switch's lower edge is about 70 pt from
-            // the top, the panel's first line was at 67.
-            .padding(.top, snapshot ? CGFloat(IconMetrics.gridUnit)
-                                    : CGFloat(IconMetrics.gridUnit) * 7)
+            .padding(.top, CGFloat(IconMetrics.gridUnit))
             // **FOUR PANELS, A QUARTER EACH.** Marc, 2026-11-29, after
             // seeing the five concepts: *"make them all 25% height"*, and
             // *"panels will scroll"*.
@@ -711,6 +719,14 @@ struct MarginView: View {
             // beside it. §1 is unchanged — every one of them writes a
             // script line through `submit` and nothing changes the figure
             // without one.
+            // **THREE EQUAL SHARES, NOT FOUR.** The quarters of
+            // 2026-11-29 were four greedy siblings; the model panel has
+            // come out of that group and gone to the floor of the column,
+            // so these three divide what is left. Equal by construction
+            // rather than by a number — greedy siblings in a VStack take
+            // the same share — which is what "keep all the multifunction
+            // panels the same size" asks for and what a measured height
+            // would stop being at the first window that is not this one.
             featurePanel
                 .frame(maxHeight: .infinity)
             if !snapshot {
@@ -734,11 +750,30 @@ struct MarginView: View {
                     .frame(maxHeight: featureOpen ? 0 : .infinity)
                     .opacity(featureOpen ? 0 : 1)
                     .clipped()
+                // **THE MODEL PANEL IS PINNED TO THE BOTTOM.** Marc,
+                // 2026-12-10: *"the model panel at the bottom (with
+                // padding), and fill the remaining space with the other
+                // panels"*.
+                //
+                // It is the only one of the four that is NOT greedy now,
+                // which is what pins it: the three above divide everything
+                // that is left between them, so this one keeps its own
+                // height and sits on the floor of the column under them.
+                // It loads folded, so that height is one summary line, and
+                // the space a fourth equal share would have taken goes to
+                // the three panels a reader is actually looking at — which
+                // is the rest of the same instruction, "increase the size
+                // of the multi-function panels".
+                //
+                // Opened, it takes what it needs and the three give way.
+                // `nil` rather than a number is the whole of that: a
+                // maximum of nil is no maximum at all.
+                Spacer(minLength: 0)
                 ModelPanel(theme: theme, modelRows: modelRows,
                            modelSummary: modelSummary, onOpen: onOpen,
                            onStatement: onStatement)
                     .equatable()
-                    .frame(maxHeight: featureOpen ? 0 : .infinity)
+                    .frame(maxHeight: featureOpen ? 0 : nil)
                     .opacity(featureOpen ? 0 : 1)
                     .clipped()
             }
@@ -912,16 +947,24 @@ struct MarginView: View {
                 // column. It takes the smaller of the two dimensions and
                 // grows when the panel is given the column.
                 GeometryReader { space in
-                    // **THE CAPTION IS LONGER THAN IT LOOKS.** It names
-                    // the counts AND says these are published broad
-                    // regions rather than MolProbity contours — about a
-                    // hundred characters, which is four or five lines in
-                    // a quarter-width column and was reserved three. The
-                    // plot takes a little under two thirds and the
-                    // caption keeps the rest; §9 model honesty is the
-                    // line that would otherwise be the one cut.
+                    // **THE ONLY BOUNDED HEIGHT IN THIS STACK.** The panel
+                    // proposes a real size here; inside the plot's own
+                    // view it is proposed unbounded, which is why the
+                    // square cannot be worked out down there. The caption
+                    // reports its measured height back up (see
+                    // `RamachandranOverlay.onCaptionHeight`) and this is
+                    // the subtraction that was being guessed before.
+                    //
+                    // φ and ψ both run −180 to 180, so the plot is square
+                    // by construction and takes the smaller dimension. The
+                    // floor of 80 stops a panel squeezed to nothing from
+                    // drawing a plot too small to read: below that it
+                    // clips rather than vanishing, which is the honest
+                    // failure of the two.
+                    let gap = CGFloat(IconMetrics.gridUnit) / 2
                     let side = max(80, min(space.size.width,
-                                           space.size.height * 0.62))
+                                           space.size.height
+                                               - ramaCaptionHeight - gap))
                     RamachandranOverlay(
                         structure: s, placed: ramaPoints,
                         selected: ramaSelected, theme: theme,
@@ -945,7 +988,14 @@ struct MarginView: View {
                         // The panel supplies the heading and the glass.
                         chrome: false,
                         models: ramaModels,
-                        sideOverride: side)
+                        // **THE VIEW SIZES ITSELF NOW.** The caption's
+                        // height was being guessed from out here — first
+                        // as a fraction of the panel, then as a fixed
+                        // reserve — and both guesses were wrong at panel
+                        // sizes other than the one they were measured at.
+                        // See `RamachandranOverlay.fills`.
+                        sideOverride: side,
+                        onCaptionHeight: { ramaCaptionHeight = $0 })
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             } else {

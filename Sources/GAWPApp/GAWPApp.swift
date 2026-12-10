@@ -2573,25 +2573,18 @@ struct ShellView: View {
                     }
                 }
         }
-        // **THE SWITCH AT THE TOP, FOR EVERY MOMENT AFTER THE SPLASH.**
+        // **THE SWITCH USED TO FLOAT HERE**, at the window's top-trailing
+        // corner, and on 2026-12-10 it moved into the margin column —
+        // Marc: *"Place the light/dark switcher at the top (with
+        // padding)"*. See `MarginView.body`.
         //
-        // Marc asked for a dark/light switch "at the top". The splash's top
-        // strip carries one, and that alone would have been reachable only
-        // while there is nothing to look at — the one moment the palette
-        // does not matter. The same view sits over the top of the window,
-        // so the figure's own appearance can be changed while looking at it.
-        //
-        // TOP TRAILING, because `.windowStyle(.hiddenTitleBar)` floats the
-        // traffic lights over the top LEADING corner. The band it sits in is
-        // already reserved: `ramachandranOverlay` insets itself by nine grid
-        // units from the top for exactly this strip.
-        .overlay(alignment: .topTrailing) {
-            if GAWPApp.snapshotFigure == nil {
-                AppearanceSwitch(theme: theme)
-                    .padding(.trailing, CGFloat(IconMetrics.gridUnit) * 2)
-                    .padding(.top, CGFloat(IconMetrics.gridUnit) * 2)
-            }
-        }
+        // It is worth saying what it cost where it was, because the cost
+        // was invisible: a floating control reserves space in every view it
+        // floats over, and nothing connects those reserves to it. This one
+        // held seven grid units of blank at the top of the margin and nine
+        // at the top of the canvas, in two files, each with a comment
+        // explaining the number and neither naming the other. Both are
+        // gone, and the space they held is the space Marc asked for.
         .background(swiftUIColour(theme.chromeGround))
         // **A MENU ITEM'S SENTENCE, THROUGH THE COMMAND BAR'S OWN PATH.**
         // Here rather than in `CanvasWorkspace` because `submit` lives on
@@ -11905,8 +11898,12 @@ struct CanvasWorkspace: View {
                     selected: selectedResidueIndices,
                     theme: theme,
                     onStatement: onStatement)
+                    // **TWO UNITS ALL ROUND SINCE 2026-12-10.** The top
+                    // was nine, reserving a strip for the appearance
+                    // switch that used to float over this corner. The
+                    // switch is in the margin column now, so the plot
+                    // starts where the canvas does.
                     .padding(CGFloat(IconMetrics.gridUnit) * 2)
-                    .padding(.top, CGFloat(IconMetrics.gridUnit) * 9)
             }
     }
 
@@ -15742,6 +15739,24 @@ struct RamachandranOverlay: View {
     /// the plot has to fit what is left after its padding.
     var sideOverride: CGFloat? = nil
 
+    /// **HOW TALL THE CAPTION TURNED OUT TO BE**, reported to whoever is
+    /// sizing the square. Marc, 2026-12-10: *"Resize the ramachandran plot
+    /// to fill and fit its panel"*.
+    ///
+    /// The caller has to compute the square — it is the only one holding a
+    /// bounded height — but it cannot know how many lines the caption will
+    /// wrap to, and every attempt to guess was wrong somewhere. A fraction
+    /// of the panel height left a band of empty glass in a tall panel; a
+    /// fixed reserve starved the plot to its 80 pt floor in a short one,
+    /// which is what it was doing when this was looked at in the real
+    /// window. Letting the plot fill the space instead was worse again:
+    /// the geometry there is proposed unbounded, so the square came out
+    /// 355 pt in a 125 pt slot and was clipped at two edges.
+    ///
+    /// So the view that draws the caption measures it, and the view that
+    /// has the height does the arithmetic. Neither guesses.
+    var onCaptionHeight: (CGFloat) -> Void = { _ in }
+
     /// The plot is square and sized so it reads at a glance without taking
     /// the figure's space. §2's grid unit keeps it on the same rhythm as
     /// every other panel.
@@ -15796,6 +15811,14 @@ struct RamachandranOverlay: View {
                 // one a reader most needs and the one a clip takes first.
                 .frame(maxWidth: chrome ? side : .infinity,
                        alignment: .leading)
+                // **MEASURED, NOT ESTIMATED.** See `onCaptionHeight`.
+                .background(GeometryReader { cap in
+                    Color.clear
+                        .onAppear { onCaptionHeight(cap.size.height) }
+                        .onChange(of: cap.size.height) { _, h in
+                            onCaptionHeight(h)
+                        }
+                })
         }
     }
 

@@ -22389,3 +22389,51 @@ change was made by patching the installed file in place, leaving the TLS
 block alone — and the counter, its rotation policy and its cron are now
 installed by `--provision`, so there is no longer a reason to reach for
 `scp` at all.
+
+## One floating control, two blank reserves, two files
+
+The appearance switch floated at the window's top-trailing corner. Nothing
+else referred to it, and two separate views reserved space for it:
+`MarginView` held SEVEN grid units of blank at the top of the column so the
+model row's "ready" did not land under it, and `ramachandranOverlay` held
+NINE at the top of the canvas for the same strip. Each reserve carried a
+comment explaining its own number. Neither named the other, and neither
+named the switch as the thing it was avoiding — the margin's comment came
+closest, and still read as a fact about the margin.
+
+Marc asked for the switch to be in the column, at the top. Moving it
+deleted both reserves. Most of "use the space better" was paid for by one
+control that was in the way, and the cost was invisible because it was
+spread across two files as two unrelated-looking constants.
+
+**A floating control reserves space in every view it floats over, and the
+language does not connect those reserves to it.** That is the general form,
+and it is worth looking for the next time a layout has a number in it that
+somebody measured once.
+
+## The Ramachandran square: three goes, and the first two read fine
+
+Marc: *"Resize the ramachandran plot to fill and fit its panel"*. It was
+`height * 0.62` — the same 38% spent on the caption however tall the panel.
+
+**First attempt: a fixed 84 pt caption reserve.** The old comment said the
+caption was "four or five lines in a quarter-width column", so 84 was
+generous. In the real window it is ONE line, and the reserve starved the
+plot down to its 80 pt floor — a REGRESSION, shipped as a fix, and it reads
+as an improvement in the diff.
+
+**Second attempt: let the plot fill the space itself**, square, greedy, no
+number anywhere. Inside that view the height is proposed UNBOUNDED, so
+`min(width, height)` returned about 355 pt into a 125 pt slot and the plot
+was clipped at the top and the left.
+
+**What works** splits the question between the two views that can each
+answer half of it: the caption measures itself and reports its height up,
+and `MarginView` — the only view in the stack holding a bounded height —
+does the subtraction. Neither end guesses, and the result is right at panel
+sizes nobody has measured.
+
+The plot went from 80 pt to about 120 and is a whole square rather than a
+clipped one. **Both failures were found by one screenshot and neither would
+have been found by reading the code**, which is the entry this file already
+has under "look at the app" and now has twice.
