@@ -74,7 +74,13 @@ fi
 # came from — the point is not where the file was but that it was not the
 # build being released.
 if [ -n "${GAWP_BUILD_NUMBER:-}" ]; then
+    # The version ends in the build number, so the new name pins the build
+    # in its last component and the old one pinned it after a dash. Both are
+    # accepted: Marc's 2026-12-10 ruling was that the deduplicated names
+    # apply going forward and nothing already on disk gets renamed, and a
+    # package built last week is exactly what this guard is for.
     case "$(basename "$PKG")" in
+        "GAWP-"*".$GAWP_BUILD_NUMBER.pkg") ;;
         "GAWP-"*"-$GAWP_BUILD_NUMBER.pkg") ;;
         *) echo "upload    REFUSED: $(basename "$PKG") is not build $GAWP_BUILD_NUMBER." >&2
            echo "          Pass the package explicitly, or re-run appstore.sh." >&2
@@ -220,29 +226,28 @@ echo "upload    internal testers with no review."
 # the delivery succeeded, and nothing tagged it. A writer that only fires
 # when the caller happens to have exported something is not wired.
 #
-# `appstore.sh` names the package `GAWP-<version>-<build>.pkg`, and that
-# name is derived from the same `version.sh` the tag wants. The package is
+# `appstore.sh` names the package `GAWP-<version>.pkg`, and that name is
+# derived from the same `version.sh` the tag wants. The package is
 # the thing that was actually uploaded, so it is the honest source: a tag
 # taken from it cannot disagree with the build Apple received, which an
 # environment variable set for a different command can.
-up_tag=""
-pkg_name=$(basename "$PKG")
-case "$pkg_name" in
-  GAWP-*-*.pkg)
-    stripped=${pkg_name%.pkg}
-    up_build=${stripped##*-}
-    up_version=${stripped#GAWP-}
-    up_version=${up_version%-*}
-    case "$up_build" in
-      ''|*[!0-9]*) ;;
-      *) up_tag="build-${up_version}-${up_build}" ;;
-    esac
-    ;;
-esac
+#
+# **AND THE TAG LOSES THE DUPLICATE TOO**, from 1.72 on. `build-1.64-64`
+# and everything before it stay exactly as they are — Marc, 2026-12-10:
+# *"I want the deduplicated names on GitHub going forward, old ones can
+# stay as is"* — so the tags in this repository are not uniform and must
+# not be made so by rewriting published history.
+#
+# THE PARSE ITSELF IS `pkg-tag.sh`, for the reason `shot-check.sh` is not
+# inside `ci.sh`: inline here, the only way to exercise it was to upload
+# something to Apple. `BENCHMARKS.md` recorded four cases "verified before
+# it was trusted" — by hand, once, and never again. The gate runs the table
+# now.
+up_tag=$(./scripts/pkg-tag.sh "$(basename "$PKG")" 2>/dev/null || true)
 if [ -z "$up_tag" ] && [ -n "${GAWP_BUILD_NUMBER:-}" ]; then
   # shellcheck disable=SC1091
   . ./scripts/version.sh
-  up_tag="build-${VERSION}-${BUILD_NUMBER}"
+  up_tag="build-${VERSION}"
 fi
 if [ -n "$up_tag" ]; then
   if git rev-parse -q --verify "refs/tags/$up_tag" >/dev/null 2>&1; then

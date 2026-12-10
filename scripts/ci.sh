@@ -710,6 +710,38 @@ echo "asc       dry run asks for the three Apple allows, never /apps, $refused r
 # first byte leaves. The pass case needs a real Apple Distribution identity
 # and cannot run in CI; these are the refusals, which are what protect a
 # round trip.
+stage "package names"
+# **THE TABLE THAT WAS VERIFIED BY HAND, ONCE.** `upload.sh` derives the git
+# tag from the package's own filename, and `BENCHMARKS.md` recorded four
+# cases "verified before it was trusted" — which is to say checked on one
+# afternoon and never since. The names changed on 2026-12-10 (the version
+# IS `$MAJOR.$BUILD`, so `GAWP-1.72-72.pkg` said 72 twice) and nothing would
+# have caught the parse going wrong, because exercising it meant uploading
+# something to Apple.
+#
+# Both shapes are here on purpose: Marc's ruling was that the new names
+# apply going forward and nothing already written gets renamed, so a
+# package built last week still has to tag.
+while read -r pkg want; do
+  [ -n "$pkg" ] || continue
+  got=$(./scripts/pkg-tag.sh "$pkg" 2>/dev/null || true)
+  [ "$want" = "-" ] && want=""
+  if [ "$got" != "$want" ]; then
+    echo "names     $pkg gave '$got', expected '${want:-nothing}'" >&2
+    exit 1
+  fi
+done <<'NAMES'
+GAWP-1.72.pkg build-1.72
+GAWP-2.5.pkg build-2.5
+GAWP-1.64-64.pkg build-1.64
+GAWP-2.5-5.pkg build-2.5
+GAWP-1.64-beta.pkg -
+GAWP-1.72-DRYRUN.pkg -
+GAWP-172.pkg -
+something.pkg -
+NAMES
+echo "      8 package names map to the tag they should"
+
 stage "upload"
 ud="${TMPDIR:-/tmp}/gawp-ci-upload.$$"
 rm -rf "$ud"; mkdir -p "$ud"
@@ -1300,7 +1332,23 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # on framing and on a settle budget tuned to a small structure; both were
   # ruled on by Marc that day and fixed, so it goes in. A fix measured on a
   # structure the gate does not run is a fix with nothing holding it there.
-  for dr_case in "1ubq:--open 1ubq" "1atp:--open 1atp" "6vxx:--open 6vxx" \
+  #
+  # **AND 6VXX CAME BACK OUT, 2026-12-10, by Marc's ruling.** It went in
+  # that morning and failed its first gate at 104.7 ms. The number is NOT a
+  # regression: standalone it reads 50, 50, 66, 66, 66 ms, and 66.0 is
+  # exactly the figure it gave when this budget was written. Four frames
+  # against a four-and-a-half frame budget is half a frame of headroom, so
+  # whether the gate goes red depends on how busy the machine is — and a
+  # gate that cries wolf is worse than one that is silent about a known
+  # thing. The hitch is real, it is Marc's reported stutter, and SIX
+  # explanations have failed: the pick-id raster, the denoiser, the
+  # full-quality handover, the settle batch, the release sentence (0.3 ms)
+  # and the camera refit (never runs during a drag). What is left is
+  # unlabelled main-actor work of 46-49 ms that scales with the structure,
+  # while every labelled span on that actor is at or under 0.9 ms.
+  # `BENCHMARKS.md` carries the measurements. Putting it back is the first
+  # thing to do when there is a seventh hypothesis to test.
+  for dr_case in "1ubq:--open 1ubq" "1atp:--open 1atp" \
                  "1ubq-surface:--open 1ubq --dragtest 6 --surface"; do
   dr_structure="${dr_case%%:*}"
   dr_args="${dr_case#*:}"

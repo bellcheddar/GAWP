@@ -154,13 +154,19 @@ if [ "$DRY" -eq 1 ]; then
   # prevent. A rehearsal that skips the check being rehearsed tells you
   # nothing except that the files exist.
   codesign --verify --strict "$STAGED"
-  OUT="${GAWP_DIST_DIR:-${TMPDIR:-/tmp}}/GAWP-$VERSION-$BUILD_NUMBER-DRYRUN.pkg"
+  # **THE BUILD NUMBER IS ALREADY IN THE VERSION.** `version.sh` REFUSES
+  # any version that is not `$MAJOR.$BUILD_NUMBER` — its own comment names
+  # `GAWP-1.4-34.pkg` as the thing that refusal exists to prevent — so a
+  # name carrying both said 72 twice and could never say anything else.
+  # Marc, 2026-12-10: deduplicated going forward, nothing already written
+  # gets renamed. `upload.sh` still parses the old shape for that reason.
+  OUT="${GAWP_DIST_DIR:-${TMPDIR:-/tmp}}/GAWP-$VERSION-DRYRUN.pkg"
   productbuild --component "$STAGED" /Applications "$OUT" >/dev/null
 else
   codesign --force --options runtime --entitlements "$ENT" \
            --sign "$APP_IDENTITY" "$STAGED"
   codesign --verify --strict "$STAGED"
-  OUT="${GAWP_DIST_DIR:-${TMPDIR:-/tmp}}/GAWP-$VERSION-$BUILD_NUMBER.pkg"
+  OUT="${GAWP_DIST_DIR:-${TMPDIR:-/tmp}}/GAWP-$VERSION.pkg"
   productbuild --component "$STAGED" /Applications \
                --sign "$INSTALLER_IDENTITY" "$OUT" >/dev/null
 fi

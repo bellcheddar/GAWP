@@ -90,7 +90,25 @@ codesign --verify --strict --deep "$APP" || {
 VER=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$APP/Contents/Info.plist")
 BLD=$(/usr/libexec/PlistBuddy -c "Print CFBundleVersion" "$APP/Contents/Info.plist")
 mkdir -p "$DIST"
-OUT="$DIST/GAWP-$VER-$BLD-notarized.zip"
+# **THE NAME DROPS THE BUILD, SO SOMETHING ELSE HAS TO CHECK IT.**
+#
+# The version IS `$MAJOR.$BLD` (see `version.sh`, which refuses anything
+# else), so `GAWP-1.72-72-notarized.zip` said 72 twice. It is `GAWP-$VER-
+# notarized.zip` now — but unlike `appstore.sh` this script reads BOTH
+# numbers out of `Info.plist` rather than from `version.sh`, so nothing
+# here had guaranteed they agree. The old name carried that information by
+# accident: a mismatch would have shown up in it. This asserts it instead,
+# which is the same check done on purpose.
+case "$VER" in
+  *".$BLD") ;;
+  *) echo "notarize  REFUSED: the bundle says version $VER and build $BLD." >&2
+     echo "          The version must end in the build number — version.sh" >&2
+     echo "          makes it '\$MAJOR.\$BLD' — and the artefact is named" >&2
+     echo "          from the version alone, so these disagreeing would" >&2
+     echo "          produce a zip that names a build it does not contain." >&2
+     exit 1 ;;
+esac
+OUT="$DIST/GAWP-$VER-notarized.zip"
 rm -f "$OUT"
 /usr/bin/ditto -c -k --keepParent "$APP" "$OUT"
 

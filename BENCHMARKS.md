@@ -22261,3 +22261,75 @@ narrow search that asserts an ABSENCE — any correct way of asking the quantity
 for its ramp passes, and only a hard-wired one fails. The search is still a
 search because `GAWPApp` is an executable target and no test bundle can import
 it; the test now says so rather than leaving it to be rediscovered.
+
+### 6VXX's release hitch, and why the fixture came back out — 2026-12-10
+
+6VXX entered the gate's drag set in the morning and failed its first gate at
+**104.7 ms**, against a budget of 75 ms — four and a half display frames, set
+deliberately between frame counts so a run could not land on the boundary.
+
+| where | release frame | frames |
+|---|---|---|
+| standalone | 50.2 ms | 3 |
+| standalone | 50.0 ms | 3 |
+| standalone | 66.0 ms | 4 |
+| standalone | 66.0 ms | 4 |
+| standalone | 66.0 ms | 4 |
+| in the gate | **104.7 ms** | 6 |
+
+**It is not a regression.** 66.0 ms is exactly the figure 6VXX gave when the
+budget was written, and the gate's own workload is identical to the standalone
+one — 357 frames in 6.0 s either way. Four frames against four and a half is
+half a frame of headroom, so whether the gate goes red depends on how loaded
+the machine is. That is a flaky gate rather than a red one, and a gate that
+cries wolf is worse than one that is silent about something already written
+down. Marc ruled: ship 1.72, hold the fixture out, record the measurement.
+
+**Six explanations have now failed.** The pick-id raster, the denoiser, the
+full-quality handover and the settle batch were each removed and each left the
+hitch. The sentence written at the release measures 0.3 ms. The sixth died
+today: `applyCamera` has FIVE call sites and the harness was timing ONE of
+them, so `applyCamera: 1.1 ms worst` was a statement about whichever site
+happened to carry a label. The unmeasured four include the chrome-inset refit
+added that morning, which builds a sphere per atom — 23,000 of them on 6VXX.
+All five are labelled now, and none of the four fires during a drag at all.
+
+What is left is unlabelled main-actor work that **scales with the structure**:
+1UBQ a few ms, 1ATP 33 ms, 6VXX 46–49 ms, measured as the longest the actor
+goes without waking in the half second after the release, while every labelled
+span on it is at or under 0.9 ms. So it is real, it is on the main thread, it
+is proportional to size, and it is in code nothing has yet put a clock on.
+
+The seventh hypothesis starts by putting 6VXX back in the drag set.
+
+### The build number stopped being written twice — 2026-12-10
+
+`version.sh` refuses any version that is not `$MAJOR.$BUILD_NUMBER`; its own
+comment names `GAWP-1.4-34.pkg` as the thing that refusal exists to prevent.
+So the build number in an artefact's name could never say anything the version
+did not already say. Marc: *"I want the deduplicated names on GitHub going
+forward, old ones can stay as is."*
+
+| was | is |
+|---|---|
+| `GAWP-1.72-72.pkg` | `GAWP-1.72.pkg` |
+| `GAWP-1.72-72-DRYRUN.pkg` | `GAWP-1.72-DRYRUN.pkg` |
+| `GAWP-1.72-72-notarized.zip` | `GAWP-1.72-notarized.zip` |
+| tag `build-1.72-72` | tag `build-1.72` |
+
+Nothing already written is renamed, so **both shapes have to parse** and the
+tags in this repository are deliberately not uniform.
+
+Two things moved with the name. `upload.sh`'s stale-package guard matched
+`GAWP-*-<build>.pkg`; it takes either shape now, pinning the same digits where
+the version carries them. And the tag parse left `upload.sh` entirely for
+`scripts/pkg-tag.sh`, for the reason `shot-check.sh` is not inside `ci.sh`:
+inline, the only way to exercise it was to upload something to Apple, which is
+why the four cases in the table above this one were "verified" by hand once and
+never again. The gate runs eight cases now.
+
+`notarize.sh` needed a guard rather than a rename. It reads the version AND the
+build out of `Info.plist` rather than from `version.sh`, so the doubled name
+was the only thing that would have exposed those two disagreeing — carried by
+accident. It now asserts the version ends in the build, which is the same check
+done on purpose.
