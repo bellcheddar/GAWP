@@ -179,8 +179,24 @@ struct FeaturePanelTests {
         let text = try Self.source("MatrixCard.swift")
         #expect(text.contains("m.maximum"),
                 "the heatmap scales to something other than the stated maximum")
-        #expect(text.contains("dark is confident"),
-                "the plot does not say which way its scale runs")
+        // **THIS USED TO MATCH THE SENTENCE "dark is confident".**
+        //
+        // That was a prose match on a caption, and it did exactly what a
+        // prose match does: the caption was true of a monochrome fade, the
+        // ramp changed to green→amber→red on 2026-12-10, the sentence
+        // became false, and the test went on passing until the sentence was
+        // deleted. It never checked that the plot said which way the scale
+        // ran; it checked that one particular wording was present.
+        //
+        // What makes the scale readable is a KEY, so that is what is
+        // asserted: the plot is drawn from the shared ramp rather than from
+        // colours of its own, and a bar labelled in Ångströms sits under it.
+        #expect(text.contains("Ramps.PAE"),
+                "the matrix does not use the shared PAE ramp, so the figure and colour-by-PAE can disagree")
+        #expect(text.contains("scaleBar"),
+                "the plot has no scale, so no reader can put a number to a colour")
+        #expect(text.contains("Å"),
+                "the scale is not labelled in Ångströms")
     }
 
     /// **THE FACT INDEX HAS TO BE REACHABLE FROM THE APP.**

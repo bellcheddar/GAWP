@@ -51,7 +51,8 @@ struct MatrixCard: View {
     /// protein can be compared — a plot normalised to its own contents
     /// makes every structure look equally certain.
     private func paeView(_ m: PredictedAlignedError) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
+        let scale = scale(m)
+        return VStack(alignment: .leading, spacing: 3) {
             Canvas { context, size in
                 let side = min(size.width, size.height)
                 guard m.count > 0, side > 2 else { return }
@@ -82,11 +83,12 @@ struct MatrixCard: View {
                     while column < m.count {
                         let x0 = edge(column), x1 = edge(column + step)
                         let value = m.value(aligned: row, scored: column) ?? 0
-                        let t = Double(value / max(m.maximum, 0.001))
                         let rect = CGRect(x: x0, y: y0,
                                           width: max(1, x1 - x0),
                                           height: max(1, y1 - y0))
-                        context.fill(Path(rect), with: .color(shade(t)))
+                        context.fill(Path(rect),
+                                     with: .color(swiftUIColour(
+                                        scale.colour(for: value))))
                         column += step
                     }
                     row += step
@@ -95,21 +97,91 @@ struct MatrixCard: View {
             .aspectRatio(1, contentMode: .fit)
             .frame(maxWidth: .infinity, alignment: .leading)
 
+            scaleBar(m)
+
             Text("\(m.count) residues · aligned on the vertical, scored on "
-                 + "the horizontal · dark is confident · 0 to "
-                 + String(format: "%.0f A", m.maximum))
+                 + "the horizontal")
                 .font(.system(size: CGFloat(TypeScale.size(.caption)) - 1))
                 .foregroundStyle(swiftUIColour(theme.secondaryText))
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    /// Confident is dark, uncertain is pale: the convention AlphaFold's
-    /// own viewer uses, so a reader arriving from there is not misled by
-    /// an inverted scale.
-    private func shade(_ t: Double) -> Color {
-        let clamped = max(0, min(1, t))
-        return swiftUIColour(theme.text).opacity(0.08 + clamped * 0.72)
+    /// **THE SCALE THE PLOT IS ACTUALLY DRAWN ON**, rebound to the file's
+    /// own stated maximum.
+    ///
+    /// `Ramps.PAE` has existed since the ramp library was written and this
+    /// view never used it: it had a private `shade()` that faded one colour
+    /// by opacity, so the matrix and `colour the protein by PAE` drew the
+    /// same quantity two different ways and nothing connected them. That is
+    /// this project's commonest defect — a thing built and not wired — and
+    /// it survived here because the plot looked perfectly reasonable.
+    ///
+    /// The domain follows the file rather than the worst value present, so
+    /// two models of the same protein stay comparable; a plot normalised to
+    /// its own contents makes every structure look equally certain.
+    private func scale(_ m: PredictedAlignedError) -> Ramp {
+        Ramps.PAE.withDomain(min: 0, max: max(m.maximum, 0.001))
+    }
+
+    /// **THE ÅNGSTRÖM SCALE, the way the AlphaFold server draws it.**
+    ///
+    /// Marc, 2026-12-10: *"include an Ångström scale legend like they do at
+    /// AlphaFold server"*. A continuous ramp with no key is §4 rule ②'s own
+    /// complaint — "a property-coloured figure without a scale is
+    /// uninterpretable" — and this plot had only a sentence saying "dark is
+    /// confident", which stopped being true the moment the ramp did.
+    ///
+    /// The bar is drawn FROM the ramp, not painted to match it: the
+    /// gradient samples `colour(for:)` across the domain, so a key that
+    /// disagreed with the plot would have to be a bug in the ramp itself
+    /// rather than in a second copy of its colours.
+    @ViewBuilder private func scaleBar(_ m: PredictedAlignedError) -> some View {
+        let ramp = scale(m)
+        let top = max(m.maximum, 0.001)
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Expected position error")
+                .font(.system(size: CGFloat(TypeScale.size(.caption)) - 1))
+                .foregroundStyle(swiftUIColour(theme.secondaryText))
+            Canvas { context, size in
+                // One stripe per point: the bar is a few hundred points at
+                // most, and sampling the ramp per stripe keeps it honest
+                // for a non-linear ramp as well as this linear one.
+                var x: CGFloat = 0
+                while x < size.width {
+                    let t = Float(x / max(size.width, 1))
+                    let rect = CGRect(x: x, y: 0, width: 2,
+                                      height: size.height)
+                    context.fill(Path(rect), with: .color(swiftUIColour(
+                        ramp.colour(for: t * top))))
+                    x += 1
+                }
+            }
+            .frame(height: 8)
+            .clipShape(RoundedRectangle(cornerRadius: 2))
+            HStack(spacing: 0) {
+                ForEach(tickValues(top), id: \.self) { v in
+                    Text(v == tickValues(top).last
+                         ? String(format: "%.0f Å", v)
+                         : String(format: "%.0f", v))
+                        .font(.system(size: CGFloat(TypeScale.size(.caption))
+                                            - 2))
+                        .foregroundStyle(swiftUIColour(theme.secondaryText))
+                        .frame(maxWidth: .infinity,
+                               alignment: v == tickValues(top).first
+                                   ? .leading
+                                   : (v == tickValues(top).last ? .trailing
+                                                                : .center))
+                }
+            }
+        }
+    }
+
+    /// Five ticks across the file's range, ending exactly on the maximum so
+    /// the last label is the number the domain actually stops at rather
+    /// than a round number near it.
+    private func tickValues(_ top: Float) -> [Double] {
+        (0...4).map { Double(top) * Double($0) / 4 }
     }
 
     // MARK: - RSRZ

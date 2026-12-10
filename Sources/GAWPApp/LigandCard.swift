@@ -20,6 +20,14 @@ struct LigandCard: View {
     let component: ChemComponent
     let theme: Theme
 
+    /// **THE ATOMS THAT TOUCH THE PROTEIN, AND WHAT THEY TOUCH.**
+    ///
+    /// Marc: *"highlight the atoms in contact with the protein using a
+    /// subtle neon halo, label each halo with the protein residue it
+    /// contacts"*. Worked out in `LigandContacts`, which a test can read
+    /// without a window; this view only draws what it is given.
+    var halos: [LigandContacts.Halo] = []
+
     /// **WHICH ATOM WAS CLICKED, AND NOTHING ABOUT WHAT THAT MEANS.**
     ///
     /// Marc asked for the depiction to be clickable and chose what a click
@@ -30,6 +38,7 @@ struct LigandCard: View {
     /// own name and `LigandClick` in `GAWPData` does the rest, where a
     /// test can read it without a window.
     var onPick: (String) -> Void = { _ in }
+
 
     /// **HOW TALL THE DRAWING MAY BE**, which the context decides.
     ///
@@ -107,6 +116,7 @@ struct LigandCard: View {
                 .gesture(DragGesture(minimumDistance: 0).onEnded { value in
                     pick(at: value.location, in: space.size, of: drawn)
                 })
+                .overlay { hoverTargets(drawn, in: space.size) }
                 .onAppear { publishPoints(drawn, in: space) }
                 .onChange(of: space.frame(in: .global)) { _, _ in
                     publishPoints(drawn, in: space)
@@ -141,18 +151,49 @@ struct LigandCard: View {
         guard size.width > 0, size.height > 0 else { return }
         let place = drawn.placement(inWidth: Double(size.width),
                                     height: Double(size.height),
-                                    inset: Self.inset)
+                                    inset: drawInset)
         let u = place.unit(Double(location.x), Double(location.y))
         guard let p = LigandDepiction.hit(x: u.x, y: u.y, in: drawn),
               p.atom >= 0, p.atom < component.atoms.count else { return }
+        pick(atomNamed: component.atoms[p.atom].id)
+    }
+
+    /// **ONE WAY OUT OF THIS VIEW, so the harness counts every route.**
+    ///
+    /// The halo overlay sits above the canvas and swallows the click that
+    /// would otherwise reach the gesture below it. Routing both through
+    /// here keeps `--ligandtest` honest: a click on a haloed atom is still
+    /// a hit, and a counter that only the canvas path increments would
+    /// make the overlay look like dead weight the first time anyone
+    /// measured it.
+    private func pick(atomNamed name: String) {
         InteractionTest.ligandHits += 1
-        onPick(component.atoms[p.atom].id)
+        onPick(name)
     }
 
     /// The label room the drawing leaves at the edges. A label is centred
     /// on its atom and `finish` leaves half a bond at the border, which is
     /// enough for one letter and not for `NH2` at the end of a chain.
     static let inset: Double = 16
+
+    /// **ROOM FOR THE LABELS, WHEN THERE ARE LABELS.**
+    ///
+    /// The border inset is label room for the molecule's OWN captions —
+    /// `NH2` at the end of a chain. A residue label is three times as wide
+    /// and sits further out, so with halos on, 16 pt left `PHE 327 E` and
+    /// `GLY 55 E` sliced off at the card's edge. Measured on 1ATP: nine of
+    /// eighteen labels touched a border.
+    ///
+    /// **AND THE LABELS ARE NOT DRAWN AT ALL IN THE CLOSED CARD.** At 150
+    /// pt an inset wide enough for them leaves about 70 pt of molecule,
+    /// which trades a readable drawing for captions too crowded to read.
+    /// The halo still marks the atom there and the hover still names it.
+    private var labelsFit: Bool { maxHeight >= 200 }
+
+    private var drawInset: Double {
+        guard !halos.isEmpty else { return Self.inset }
+        return labelsFit ? 42 : 20
+    }
 
     private func depictionCanvas(_ drawn: LigandDepiction.Layout) -> some View {
         Canvas { context, size in
@@ -170,13 +211,20 @@ struct LigandCard: View {
             // chain that reaches the border.
             let place = drawn.placement(inWidth: Double(size.width),
                                         height: Double(size.height),
-                                        inset: Self.inset)
+                                        inset: drawInset)
             func point(_ x: Double, _ y: Double) -> CGPoint {
                 let p = place.point(x, y)
                 return CGPoint(x: CGFloat(p.x), y: CGFloat(p.y))
             }
             var placed: [Int: LigandDepiction.Placed] = [:]
             for p in drawn.atoms { placed[p.atom] = p }
+
+            // **THE HALOS GO UNDER THE BONDS**, which is what makes them
+            // read as a glow behind the atom rather than a ring drawn on
+            // top of the chemistry. Over the bonds they looked like
+            // circled errors on a marked exam paper.
+            drawHalos(context: context, drawn: drawn, size: size,
+                      point: point)
 
             // **BONDS FIRST, SHORTENED WHERE A LABEL SITS.** A stroke run
             // to the centre of a labelled atom crosses the letter, and a
@@ -210,6 +258,181 @@ struct LigandCard: View {
         }
     }
 
+    /// **A NEON RING, AND THE RESIDUE IT IS FOR.**
+    ///
+    /// *Subtle* was the instruction, and the first attempt was not: a
+    /// solid 2 pt ring at full chroma turned a ligand with fourteen
+    /// contacts into a chain of bullseyes and the molecule stopped being
+    /// the subject of its own drawing. What reads as neon is a bright,
+    /// saturated hue at LOW opacity laid down in three widening rings —
+    /// the outer two are the glow, the inner one the edge. Total ink is
+    /// well under one opaque ring.
+    ///
+    /// Cyan, because every element colour in a depiction is on the
+    /// red–white–blue–yellow axis and a halo the colour of an oxygen
+    /// would read as part of the molecule.
+    private func drawHalos(context: GraphicsContext,
+                           drawn: LigandDepiction.Layout,
+                           size: CGSize,
+                           point: (Double, Double) -> CGPoint) {
+        guard !halos.isEmpty else { return }
+        var byName: [String: LigandDepiction.Placed] = [:]
+        for p in drawn.atoms where p.atom >= 0
+                                  && p.atom < component.atoms.count {
+            byName[component.atoms[p.atom].id] = p
+        }
+        // The drawing's own centre, so a label can be pushed AWAY from the
+        // molecule instead of across it.
+        var cx = 0.0, cy = 0.0
+        for p in drawn.atoms { cx += p.x; cy += p.y }
+        let n = Double(max(drawn.atoms.count, 1))
+        let middle = point(cx / n, cy / n)
+
+        let neon = swiftUIColour(Palette.colour(hue: "cyan", step: .base)
+                                 ?? Palette.white)
+        // **THE MOLECULE'S OWN CAPTIONS COUNT AS TAKEN.**
+        //
+        // The first pass only avoided other residue labels, so `ASP 184 E`
+        // landed squarely on a phosphate's `OH` and `GLY 50 E` on another.
+        // Avoiding a caption that is part of the chemistry matters more
+        // than avoiding one that is part of the annotation: the `OH` is
+        // what the reader came for.
+        var taken: [CGRect] = drawn.atoms.compactMap { atom in
+            guard let label = atom.label else { return nil }
+            let at = point(atom.x, atom.y)
+            let box = labelSize(label)
+            return CGRect(x: at.x - box.width / 2, y: at.y - box.height / 2,
+                          width: box.width, height: box.height)
+        }
+        var named: [(String, CGPoint)] = []
+        for halo in halos {
+            guard let p = byName[halo.atomName] else { continue }
+            let at = point(p.x, p.y)
+            for (radius, alpha) in [(11.0, 0.10), (8.0, 0.16), (5.5, 0.34)] {
+                let r = CGFloat(radius)
+                let box = CGRect(x: at.x - r, y: at.y - r,
+                                 width: r * 2, height: r * 2)
+                context.stroke(Path(ellipseIn: box),
+                               with: .color(neon.opacity(alpha)),
+                               lineWidth: radius > 9 ? 3 : 1.5)
+            }
+
+            // **A LABEL THAT COLLIDES IS DROPPED, NOT DRAWN ANYWAY.**
+            //
+            // ATP in 1ATP has 27 contacts over 18 atoms, and labelling
+            // every one of them put eighteen captions across the molecule:
+            // `ALA 70` over `LEU 173` over `THR 183`, `LYS 72` twice, and
+            // the chemistry invisible underneath. A drawing where the
+            // annotation hides the subject is worse than no annotation.
+            //
+            // So each label is tried outward from the drawing's centre and
+            // at a few angles either side, and the first clear position
+            // wins. One that has nowhere to go is left out: the halo still
+            // marks the atom and the tooltip still names the residue, so
+            // nothing is lost that a reader cannot get back by hovering.
+            // `halos` arrives sorted nearest-contact-first, so when labels
+            // compete the closest contact keeps its caption.
+            guard labelsFit, !halo.label.isEmpty else { continue }
+            let box = labelSize(halo.label)
+            // The direction away from the drawing's centre. Only the ANGLE
+            // is wanted — the distance out is `reach`, which depends on how
+            // wide the label is — so there is no length to take here.
+            let dx = at.x - middle.x, dy = at.y - middle.y
+            let base = atan2(dy, dx)
+            var placedAt: CGPoint?
+            for turn in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6] {
+                let angle = base + turn
+                let reach = 15 + box.width / 2
+                let spot = CGPoint(x: at.x + CGFloat(cos(angle)) * reach,
+                                   y: at.y + CGFloat(sin(angle)) * reach)
+                let rect = CGRect(x: spot.x - box.width / 2,
+                                  y: spot.y - box.height / 2,
+                                  width: box.width, height: box.height)
+                // **CLIPPED IS WORSE THAN ABSENT.** A caption half
+                // outside the card reads as a rendering fault; a missing
+                // one reads as nothing at all, and the tooltip still has it.
+                guard CGRect(origin: .zero, size: size).contains(rect) else {
+                    continue
+                }
+                let clash = taken.contains { $0.intersects(rect) }
+                // A second caption for a residue already named nearby is
+                // noise: LYS 72 reaches two phosphate oxygens and wants
+                // the label twice.
+                let repeated = named.contains { name, where_ in
+                    name == halo.label
+                        && abs(where_.x - spot.x) < 90
+                        && abs(where_.y - spot.y) < 90
+                }
+                if !clash && !repeated {
+                    taken.append(rect.insetBy(dx: -1, dy: -1))
+                    named.append((halo.label, spot))
+                    placedAt = spot
+                    break
+                }
+                if repeated { break }
+            }
+            guard let out = placedAt else { continue }
+            context.draw(
+                Text(halo.label)
+                    .font(.system(size: CGFloat(TypeScale.size(.caption)) - 3,
+                                  weight: .medium))
+                    .foregroundStyle(neon.opacity(0.85)),
+                at: out)
+        }
+    }
+
+    /// **THE LABEL'S FOOTPRINT, ESTIMATED.** A `GraphicsContext` can
+    /// resolve text and measure it exactly, and the estimate is within a
+    /// point or two for the only alphabet these labels use: three capitals,
+    /// a space, a number, maybe a chain letter. Being slightly generous is
+    /// the safe direction — it drops a borderline label rather than
+    /// drawing one that overlaps.
+    private func labelSize(_ label: String) -> CGSize {
+        let size = CGFloat(TypeScale.size(.caption)) - 3
+        return CGSize(width: CGFloat(label.count) * size * 0.62 + 2,
+                      height: size + 2)
+    }
+
+    /// **THE HOVER, WHICH A `Canvas` CANNOT DO.**
+    ///
+    /// A canvas draws; it has no subviews to attach `.help` to, and the
+    /// tooltip Marc asked for — *"a hover over/tooltip with more details on
+    /// the interaction including type and distance"* — is a per-atom thing.
+    /// So the glow is drawn and the hover target is a clear circle laid
+    /// over it, positioned through the SAME placement, which is the rule
+    /// the click already follows.
+    @ViewBuilder private func hoverTargets(_ drawn: LigandDepiction.Layout,
+                                           in size: CGSize) -> some View {
+        if !halos.isEmpty, size.width > 0, size.height > 0 {
+            let place = drawn.placement(inWidth: Double(size.width),
+                                        height: Double(size.height),
+                                        inset: drawInset)
+            var spots: [String: CGPoint] = [:]
+            let _ = drawn.atoms.forEach { p in
+                guard p.atom >= 0, p.atom < component.atoms.count else {
+                    return
+                }
+                let q = place.point(p.x, p.y)
+                spots[component.atoms[p.atom].id] =
+                    CGPoint(x: CGFloat(q.x), y: CGFloat(q.y))
+            }
+            ZStack(alignment: .topLeading) {
+                ForEach(halos) { halo in
+                    if let at = spots[halo.atomName] {
+                        Circle()
+                            .fill(Color.white.opacity(0.001))
+                            .frame(width: 22, height: 22)
+                            .position(at)
+                            // A click here still selects the atom: the
+                            // overlay covers the gesture underneath it.
+                            .onTapGesture { pick(atomNamed: halo.atomName) }
+                            .help(halo.tooltip)
+                    }
+                }
+            }
+        }
+    }
+
     /// **THE ATOMS' POSITIONS, FOR `--ligandtest` TO CLICK ONE.**
     ///
     /// Published from the same `GeometryReader` the gesture reads, so the
@@ -220,7 +443,7 @@ struct LigandCard: View {
         guard space.size.width > 0, space.size.height > 0 else { return }
         let place = drawn.placement(inWidth: Double(space.size.width),
                                     height: Double(space.size.height),
-                                    inset: Self.inset)
+                                    inset: drawInset)
         let origin = space.frame(in: .global).origin
         var out: [(name: String, at: CGPoint)] = []
         for p in drawn.atoms where p.atom >= 0
@@ -328,10 +551,12 @@ struct LigandCard: View {
 
     private func caption(tpsa: PolarSurfaceArea.Result,
                          logP: CrippenLogP.Result) -> String {
-        // **THE METHOD LINE IS GONE FROM THIS PANEL.** Marc, 2026-12-09:
-        // remove *"TPSA by Ertl..."* from the ligands panel. Where each
-        // number comes from now lives in the help page, under Ligands —
-        // `HelpContent.panels` — rather than under every card.
+        // **THE METHOD LINES ARE GONE FROM THIS PANEL.** Marc, 2026-12-09:
+        // remove *"TPSA by Ertl..."*; 2026-12-10: remove *"cLogP by..."*
+        // too. Where each number comes from now lives in the help page,
+        // under Ligands — `HelpContent.panels` — rather than under every
+        // card. The citation is not lost, it has one home instead of two,
+        // and `FeaturePanelTests` checks the help still carries it.
         //
         // **THE SECOND NUMBER IS NOT A CITATION AND STAYS.** TPSA has two
         // published variants that differ by 28.24 on dasatinib alone:
@@ -344,9 +569,10 @@ struct LigandCard: View {
             parts.append(String(format: "TPSA %.1f with S and P",
                                 tpsa.includingSulfurAndPhosphorus))
         }
-        if logP.value != nil {
-            parts.append("cLogP by Wildman-Crippen 1999")
-        } else if !logP.untyped.isEmpty {
+        // **A REFUSAL IS NOT A CITATION.** Only the attribution goes; the
+        // line below stays, because "no cLogP" with no reason beside it is
+        // the blank-where-a-number-should-be that R2 exists to prevent.
+        if logP.value == nil, !logP.untyped.isEmpty {
             parts.append("no cLogP: \(logP.untyped.count) atoms this "
                          + "implementation cannot type")
         }

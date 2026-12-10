@@ -303,17 +303,56 @@ public enum Ramps {
         domain: (0, 100), centre: nil, units: nil,
         convention: "AlphaFold DB pLDDT bands")
 
-    /// PAE, AlphaFold's green–white scale. Low error is dark green.
+    /// **PAE: GREEN IS GOOD, RED IS BAD — AND THAT IS A DEPARTURE.**
+    ///
+    /// Marc, 2026-12-10: *"green=good, red=bad"*. It was AlphaFold's own
+    /// green-to-white, and `STYLE.md` §4 opens with "domain convention
+    /// beats aesthetics", so this is worth saying plainly rather than
+    /// leaving for someone to discover as a bug.
+    ///
+    /// **WHAT THE DEPARTURE BUYS.** On a white page, and on the glass this
+    /// panel is drawn on, AlphaFold's pale end is the BACKGROUND colour: a
+    /// region of high error and a region with no data look identical, and
+    /// the matrix's most important reading — "these two domains are not
+    /// placed relative to each other" — is the one that disappears. Ending
+    /// at red makes the uncertain regions the loudest thing in the plot,
+    /// which is what they are.
+    ///
+    /// **WHAT IT COSTS.** A reader arriving from the AlphaFold server sees
+    /// a different picture of the same numbers, so the scale bar beside
+    /// the plot states the units and the range rather than relying on
+    /// recognition. `convention` says what this is NOT, because the field
+    /// exists to record exactly this kind of decision.
+    ///
+    /// Three stops, not two: green straight to red passes through a muddy
+    /// olive in OKLCH, and the amber midpoint is also the reading a user
+    /// wants — "uncertain, but not hopeless".
+    ///
+    /// **LIGHTNESS FALLS FROM GOOD TO BAD, 0.82 → 0.68 → 0.55**, because §4
+    /// rule ① requires a sequential ramp to be monotonic in perceived
+    /// lightness and `sequentialRampsAreMonotonic` enforces it. The first
+    /// attempt at this was dark green → yellow → deep red, which is
+    /// 0.40 → 0.68 → 0.55: a hump in the middle, and precisely the charge
+    /// against jet — non-monotonic lightness invents visual structure that
+    /// is not in the data.
+    ///
+    /// **A CONFIDENT MONOMER WILL STILL LOOK FLAT, AND SHOULD.** Most of
+    /// haemoglobin alpha's matrix is under 6 Å, so almost all of it sits in
+    /// the first fifth of this scale and reads as one green field. That is
+    /// the honest picture: stretching the low end to manufacture contrast
+    /// would draw domain structure into a model that does not have any,
+    /// which is the same rule being broken from the other direction.
     public static let PAE = Ramp(
         name: "PAE",
         kind: .sequential,
         stops: [
-            RampStop(t: 0, colour: c("green", .dark)),
-            RampStop(t: 0.5, colour: c("green", .light)),
-            RampStop(t: 1, colour: Palette.white),
+            RampStop(t: 0, colour: c("green", .light)),
+            RampStop(t: 0.5, colour: c("yellow", .base)),
+            RampStop(t: 1, colour: c("red", .deep)),
         ],
         bands: [], domain: (0, 30), centre: nil, units: "Å",
-        convention: "AlphaFold DB PAE")
+        convention: "NOT AlphaFold DB's green–white: green good, red bad, "
+                  + "by Marc's instruction of 2026-12-10")
 
     /// B-factor, viridis family: perceptually monotonic and colourblind-safe.
     public static let bFactor = Ramp(

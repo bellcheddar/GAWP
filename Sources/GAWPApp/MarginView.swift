@@ -172,6 +172,12 @@ struct MarginView: View {
     /// point of drawing; `ContactTable` turns them into lines.
     var contacts: [ContactTable.Row] = []
 
+    /// **THE SHOWN LIGAND'S CONTACT ATOMS**, worked out in `GAWPData` and
+    /// handed down ready to draw. Empty for a structure with no protein
+    /// around the ligand, which is a fact and not a failure: a SMILES
+    /// loaded on its own touches nothing.
+    var ligandHalos: [LigandContacts.Halo] = []
+
     /// **THE RAMACHANDRAN TAB'S POINTS AND THE STRUCTURE THEY NAME.**
     /// Marc: *"data points will be clickable to highlight and zoom in on
     /// the structure"*. `RamachandranOverlay` already draws and already
@@ -1170,6 +1176,7 @@ struct MarginView: View {
                 // reaches the other way round: from the atom to its
                 // contacts rather than from a contact to its two residues.
                 LigandCard(component: component, theme: theme,
+                           halos: ligandHalos,
                            onPick: { name in
                                pickLigandAtom(name, of: shown)
                            },

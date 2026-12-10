@@ -22478,3 +22478,127 @@ is the result of asking Gatekeeper rather than a literal nobody re-checks.
 `readme-download.py` then writes the README from that manifest, and refuses
 unless each pattern matches exactly once — a silent no-op would leave the
 README on the old version while every other surface moved.
+
+## the PAE matrix was never on the PAE ramp
+
+`Ramps.PAE` has been in `GAWPStyle` since the ramp library was written. The
+matrix panel did not use it. `MatrixCard.paeView` had a private `shade()`
+that took one colour and faded it by opacity, so `colour the protein by PAE`
+and the matrix drew the same quantity two different ways, and nothing in the
+build connected them. Grep for `Ramps.PAE` found the vocabulary and five
+tests — no view.
+
+This is the project's commonest defect and the reason it survives: the plot
+looked fine. A monochrome fade is a plausible PAE plot. Nothing was wrong on
+screen, so nothing asked the question.
+
+Marc asked for green = good, red = bad. Two things followed that are worth
+writing down rather than leaving to be rediscovered:
+
+**It is a departure from AlphaFold and the type now says so.** The ramp's
+`convention` field read `AlphaFold DB PAE` and now reads that it is NOT
+AlphaFold's green–white. `STYLE.md` §4 opens with "domain convention beats
+aesthetics", so a deliberate break belongs in the type where the legend
+generator and the export can both see it.
+
+**The first green→red I wrote was non-monotonic in lightness and would have
+failed the gate.** Green dark (L 0.40) → yellow base (0.68) → red deep (0.55)
+is a hump, which is the exact charge against jet: non-monotonic lightness
+invents visual structure that is not in the data.
+`sequentialRampsAreMonotonic` enforces this for every sequential ramp, with
+one exemption recorded by name. Lightness now falls 0.82 → 0.68 → 0.55.
+
+**A confident monomer still looks flat, and that is the honest picture.**
+Haemoglobin alpha's matrix is almost all under 6 Å, so nearly all of it sits
+in the first fifth of a 0–32 Å scale and reads as one green field. Stretching
+the low end to manufacture contrast would draw domain structure into a model
+that has none — the same rule broken from the other side.
+
+The scale bar samples `colour(for:)` across the domain rather than carrying a
+second copy of the stops, so a key that disagreed with the plot would have to
+be a bug in the ramp itself. The caption lost "dark is confident", which
+stopped being true the moment the ramp changed.
+
+## the SMILES canvas was already 3D
+
+Item 2 of the four asked for SMILES to load on the canvas as an RDKit
+3D-minimised structure. It already did. `SMILES.structure` calls
+`component(smiles, embed: true)`, the shim runs ETKDGv3 then MMFF, the
+embedded coordinates go into the CIF, and the method is set `.predicted` so
+the status bar does not claim an experiment.
+
+Checked by loading glucose — `OCC1OC(O)C(O)C(O)C1O` — and looking at the
+window: a proper chair, not a flat hexagon. Caffeine would have proved
+nothing, because caffeine is planar whether or not the embedding ran. The
+ligand panel keeps the flat drawing, which is what it is for.
+
+Nothing was changed for this item. The work was establishing that, and the
+only way to establish it was to pick a molecule whose answer differs between
+the two cases.
+
+## eighteen labels is not an annotation
+
+Marc asked for haloed contact atoms, each labelled with the residue it
+touches. ATP in 1ATP makes 27 contacts over 18 atoms. Labelling each one put
+eighteen captions across the drawing: `ALA 70` over `LEU 173` over `THR 183`,
+`LYS 72` twice, `ASP 184` twice, and the chemistry invisible underneath. The
+feature as literally specified destroys the thing it annotates.
+
+Four passes, each found by looking at the shot and not by a test:
+
+1. **All eighteen drawn.** Unreadable.
+2. **Collision avoidance between labels.** Better, but nine labels ran off
+   the card's edge — `PHE 327 E` and `GLY 55 E` sliced in half — because the
+   16 pt border inset is sized for the molecule's own one-letter captions,
+   not for a residue name three times as wide.
+3. **A wider inset when halos are on, and a clip guard.** A caption half
+   outside the card reads as a rendering fault; a missing one reads as
+   nothing, and the tooltip still has it. Nothing is drawn clipped now.
+4. **The molecule's own captions seeded into the collision set.** `ASP 184 E`
+   had landed squarely on a phosphate's `OH`. Avoiding a caption that is part
+   of the chemistry matters more than avoiding one that is part of the
+   annotation — the `OH` is what the reader came for.
+
+Fifteen of eighteen labels now place. The three that cannot go anywhere are
+dropped; their halo still marks the atom and their tooltip still names the
+residue. `halos` arrives sorted nearest-first, so when labels compete the
+closest contact keeps its caption, and the order is decided in `GAWPData`
+rather than by whatever order a dictionary happened to iterate — the same
+card drawn twice says the same thing.
+
+**The closed card draws no labels at all.** At 150 pt an inset wide enough
+for them leaves about 70 pt of molecule. That trade is not worth making, and
+the halo and the hover both still work there.
+
+**A water never takes the label.** The waters are in the environment on
+purpose, so a water bridge has something to bridge through, which means the
+nearest thing to a phosphate oxygen is often an `HOH`. The first shot had
+`HOH 635 E` captioning the drawing. Marc asked for the protein residue; the
+water is still in the tooltip, where the bridge is the whole point.
+
+**One pick path.** The hover overlay sits above the canvas and swallows the
+click the gesture below would have got. Both now route through one
+`pick(atomNamed:)` that increments `InteractionTest.ligandHits`, because a
+counter only the canvas path increments would make the overlay look like dead
+weight the first time anyone measured it.
+
+## the gate never saw the release notes it was gating
+
+`ListingClaimsTests` checks that the privacy policy names the version that is
+shipping, and it reads the version out of the first line of
+`release-notes.txt`. Build 73's gate was green. Build 73's notes open
+`Build 73.` — no `1.73` anywhere in the first line — so the regex finds
+nothing, `shipping` is nil, and the check cannot run at all.
+
+It went green because the notes are written AFTER the gate. The gate ran
+against build 72's notes, which said `Build 72 (1.72):` and passed; the
+rewrite for 73 landed afterwards and nothing read it again. The policy was
+left claiming 1.72 while 1.73 shipped — which is precisely the defect this
+test exists to catch, committed while the test that catches it was green.
+
+Two things, not one: the notes for a build are now written BEFORE its gate
+runs, and the failure surfaced as `shipping != nil` rather than as a version
+mismatch, which is the shape of an assertion that has quietly stopped
+measuring anything. A check whose input can go missing should fail loudly
+when it does, and this one does — it just had nobody running it at the moment
+the input went missing.

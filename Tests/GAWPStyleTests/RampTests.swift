@@ -171,13 +171,31 @@ struct RampTests {
     /// chromatic end's hue and dropping only chroma is the fix.
     @Test("interpolating towards a neutral keeps the hue and drops only chroma")
     func achromaticEndpoint() {
-        let mid = Ramps.PAE.colour(for: 22.5)
+        // **BUILT HERE RATHER THAN TAKEN FROM `Ramps`.** This was written
+        // against `Ramps.PAE` when that ramp ended at white, and on
+        // 2026-12-10 PAE became green→amber→red at Marc's instruction and
+        // stopped having a neutral endpoint at all. The behaviour under
+        // test is `interpolate`'s, not any one product ramp's styling, and
+        // a test that borrows a ramp for its shape breaks the next time
+        // somebody restyles it — which is what happened.
+        let toWhite = Ramp(
+            name: "green to white", kind: .sequential,
+            stops: [
+                RampStop(t: 0, colour: Palette.colour(hue: "green",
+                                                      step: .dark)!),
+                RampStop(t: 0.5, colour: Palette.colour(hue: "green",
+                                                        step: .light)!),
+                RampStop(t: 1, colour: Palette.white),
+            ],
+            bands: [], domain: (0, 30), centre: nil, units: "Å",
+            convention: nil)
+        let mid = toWhite.colour(for: 22.5)
         // Must still be green, not warm. Green sits near 148°; a cream is ~80°.
         #expect(mid.H > 110 && mid.H < 190, "midpoint hue \(mid.H) is not green")
         // And paler than the 15 Å stop but not yet white.
-        #expect(mid.measuredLightness > Ramps.PAE.colour(for: 15).measuredLightness)
+        #expect(mid.measuredLightness > toWhite.colour(for: 15).measuredLightness)
         #expect(mid.C > 0.005, "midpoint lost all chroma")
-        #expect(mid.C < Ramps.PAE.colour(for: 0).C)
+        #expect(mid.C < toWhite.colour(for: 0).C)
 
         // The same for the diverging charge ramp either side of white.
         let r = Ramps.charge(limit: 1)

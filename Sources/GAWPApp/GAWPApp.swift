@@ -5609,6 +5609,7 @@ struct ShellView: View {
             // counts of, so neither costs a second computation.
             header: structure?.header,
             contacts: marginContacts,
+            ligandHalos: marginLigandHalos,
             // The same points the ⌘R overlay draws, already computed and
             // already kept in step with the structure.
             structure: structure,
@@ -6182,6 +6183,27 @@ struct ShellView: View {
         let ranked = marginLigands
         guard !ranked.isEmpty else { return nil }
         return ranked[min(ligandIndex, ranked.count - 1)].code
+    }
+
+    /// **THE ATOMS OF THE SHOWN LIGAND THAT TOUCH THE PROTEIN.**
+    ///
+    /// Built from `marginInteractions` — the same profile the contacts
+    /// table and the interactions panel read — rather than from a second
+    /// geometry pass. Two passes would be two answers to one question, and
+    /// the halo would eventually disagree with the row directly above it.
+    ///
+    /// `computeInteractions` puts EVERY non-polymer, non-water atom in the
+    /// subject, so for a structure with several ligands this profile covers
+    /// all of them at once; `LigandContacts.halos` keeps only the residue
+    /// being drawn, which is why it takes the number and the chain.
+    private var marginLigandHalos: [LigandContacts.Halo] {
+        guard let s = structure else { return [] }
+        let ranked = marginLigands
+        guard !ranked.isEmpty else { return [] }
+        let shown = ranked[min(ligandIndex, ranked.count - 1)]
+        return LigandContacts.halos(
+            residue: shown.number, chain: shown.chain,
+            contacts: marginInteractions.flatMap(\.contacts), in: s)
     }
 
     private var marginContacts: [ContactTable.Row] {
