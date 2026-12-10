@@ -225,19 +225,6 @@ struct MarginView: View {
     /// question; see `ChatRouting`.
     var onAsk: (String) -> Void = { _ in }
 
-    /// Which annotation sources are expanded. The structure's own on load;
-    /// see `annotationsPanel`. A `@State` for the same reason `modelOpen`
-    /// is one: folding changes what the reader can see and nothing about
-    /// the figure, so §1 has no claim on it.
-    @State private var openSources: Set<String> =
-        MarginPanels.expandedByDefault
-
-    /// **FOLDED ON LOAD**, which Marc asked for by name. A `@State` rather
-    /// than a script line on purpose: folding a panel changes what the
-    /// reader can see and nothing about the figure, so §1 has no claim on
-    /// it — the same reason the filter chips write no sentence.
-    @State private var modelOpen = false
-
     // **THE SIX-FEATURE PANEL'S STATE.** Marc, 2026-12-02: a panel with
     // *"navigation at the top to switch between them"*, replacing the
     // script list. `featureTab` is which one is showing; `featureOpen`
@@ -502,247 +489,6 @@ struct MarginView: View {
         .entryWell(theme)
     }
 
-    // MARK: - the panels
-
-    /// A panel's heading: a word, and what it has to say about itself.
-    ///
-    /// **THE HEADER IS DRAWN BEFORE THE DATA**, which is Marc's answer to
-    /// question 4. A panel that appeared when its content did would make the
-    /// column jump on every load and would leave a reader unable to tell a
-    /// source that found nothing from one that was never asked.
-    @ViewBuilder
-    private func panelHead(_ title: String, _ trailing: String?) -> some View {
-        HStack(spacing: 6) {
-            Text(title)
-                .font(.system(size: CGFloat(TypeScale.size(.caption)),
-                              weight: .semibold))
-                .foregroundStyle(swiftUIColour(theme.accent))
-            Spacer(minLength: 0)
-            if let trailing {
-                Text(trailing)
-                    .font(.system(size: CGFloat(TypeScale.size(.caption))))
-                    .monospacedDigit()
-                    .foregroundStyle(swiftUIColour(theme.secondaryText))
-            }
-        }
-    }
-
-    /// One chip. Live when it has a sentence, inert when it does not.
-    ///
-    /// **AN INERT CHIP LOOKS INERT.** A pending or absent source has nothing
-    /// to select, and a chip that looked live and did nothing on click is
-    /// the silence R2 forbids — the commonest way a panel lies.
-    @ViewBuilder
-    private func chipView(_ chip: MarginPanels.Chip) -> some View {
-        // `display` and `isLive` live on the chip, not here: the panel drew
-        // "2 metal sites 2" because this view appended a count the label
-        // already carried, and it drew dead chips live because it asked
-        // only whether a string existed.
-        let live = chip.isLive
-        Button {
-            if !chip.residues.isEmpty { onOpen(chip.residues) }
-            else if let s = chip.statement { onStatement(s) }
-        } label: {
-            Text(chip.display)
-                .font(.system(size: CGFloat(TypeScale.size(.caption))))
-                .monospacedDigit()
-                .lineLimit(1)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 2)
-                .background(
-                    Capsule().fill(swiftUIColour(theme.chip)
-                        .opacity(live ? 1 : 0.45)))
-                .overlay(Capsule().strokeBorder(
-                    swiftUIColour(live ? theme.accent : theme.border)
-                        .opacity(live ? 0.55 : 0.4)))
-                .foregroundStyle(swiftUIColour(
-                    live ? theme.text : theme.secondaryText))
-        }
-        .buttonStyle(.plain)
-        .disabled(!live)
-        // **THE TOOLTIP SAYS WHAT THE CLICK WILL DO**, so there is no
-        // hidden rule about which chips draw sticks and which only select.
-        .help(chip.residues.isEmpty
-              ? (chip.statement ?? chip.state.note ?? chip.label)
-              : "show and select " + chip.residues.joined(separator: ", "))
-    }
-
-    /// **ANNOTATIONS.** Five sources; the structure's own needs no network
-    /// and is complete offline, and the four databases fill in beside it.
-    @ViewBuilder private var annotationsPanel: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            panelHead("annotations",
-                      annotations.isEmpty ? "no structure"
-                        // LIVE, not merely actionable: the header counted
-                        // chips that had nothing to click.
-                        : "\(annotations.filter(\.isLive).count)"
-                          + " of \(annotations.count)")
-            if offline {
-                Text(MarginPanels.offlineLine)
-                    .font(.system(size: CGFloat(TypeScale.size(.caption))))
-                    .foregroundStyle(swiftUIColour(theme.warning))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            // **GROUPED BY SOURCE, AND THE DATABASES FOLD.**
-            //
-            // Five sources at once is 114 chips on 2RH1, and a quarter of
-            // the column shows twelve of them. A list nobody can reach is
-            // not an improvement on a list that was never fetched — which
-            // is what this panel had just become.
-            //
-            // The structure's own annotations open, because they need no
-            // network and are complete offline; the four databases are one
-            // line each until asked for. Same fold the model panel uses, so
-            // there is one gesture for "show me the rest" in the margin.
-            ScrollView {
-                VStack(alignment: .leading, spacing: 5) {
-                    ForEach(MarginPanels.grouped(annotations), id: \.source) {
-                        group in
-                        let open = openSources.contains(group.source)
-                        Button {
-                            withAnimation(.easeOut(duration: 0.15)) {
-                                if open { openSources.remove(group.source) }
-                                else { openSources.insert(group.source) }
-                            }
-                        } label: {
-                            HStack(spacing: 6) {
-                                // **AN ICON, NOT A TYPED TRIANGLE.** Marc
-                                // asked for "a small icon to indicate it
-                                // is collapsible": a chevron is the
-                                // system's own word for that, and it
-                                // turns with the fold rather than being
-                                // two different characters.
-                                Image(systemName: "chevron.right")
-                                    .font(.system(
-                                        size: CGFloat(TypeScale.size(.caption)) - 2,
-                                        weight: .semibold))
-                                    .rotationEffect(.degrees(open ? 90 : 0))
-                                Text(group.source)
-                                    .font(.system(
-                                        size: CGFloat(TypeScale.size(.caption)),
-                                        weight: .semibold))
-                                Spacer(minLength: 0)
-                                Text(MarginPanels.summary(of: group.chips))
-                                    .font(.system(
-                                        size: CGFloat(TypeScale.size(.caption))))
-                                    .monospacedDigit()
-                            }
-                            .foregroundStyle(swiftUIColour(theme.secondaryText))
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("\(group.source) annotations")
-                        .accessibilityValue(open ? "expanded" : "collapsed")
-                        if open {
-                            FlowChips(chips: group.chips) { chipView($0) }
-                        }
-                    }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .entryWell(theme)
-    }
-
-    /// **INTERACTIONS**, computed from the atoms rather than posted to a
-    /// web service — see `Interactions` for why that matters here.
-    @ViewBuilder private var interactionsPanel: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            panelHead("interactions",
-                      interactions.isEmpty ? "no ligand" : nil)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 3) {
-                    ForEach(interactions) { kind in
-                        Button {
-                            onOpen(kind.residues)
-                        } label: {
-                            HStack(spacing: 6) {
-                                Text(kind.name)
-                                    .foregroundStyle(swiftUIColour(
-                                        kind.count == nil ? theme.secondaryText
-                                                          : theme.text))
-                                Spacer(minLength: 0)
-                                Text(kind.count.map(String.init) ?? "not computed")
-                                    .monospacedDigit()
-                                    .foregroundStyle(swiftUIColour(
-                                        theme.secondaryText))
-                            }
-                            .font(.system(size: CGFloat(TypeScale.size(.caption))))
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(kind.residues.isEmpty)
-                        // The criteria travel with the count: a contact
-                        // number without its cutoff is not a measurement.
-                        .help(kind.note ?? kind.criteria)
-                    }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .entryWell(theme)
-    }
-
-    /// **THE MODEL, folded on load**, which is what Marc asked for and the
-    /// reason the summary line has to be worth reading on its own.
-    @ViewBuilder private var modelPanel: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Button {
-                withAnimation(.easeOut(duration: 0.15)) {
-                    modelOpen.toggle()
-                }
-            } label: {
-                HStack(spacing: 6) {
-                    Text(modelOpen ? "▾" : "▸")
-                        .font(.system(size: 8))
-                        .foregroundStyle(swiftUIColour(theme.secondaryText))
-                    panelHead("model", modelSummary.isEmpty ? nil
-                                                            : modelSummary)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Model details")
-            .accessibilityValue(modelOpen ? "expanded" : "collapsed")
-            if modelOpen {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 3) {
-                        ForEach(modelRows) { row in
-                            Button {
-                                if !row.residues.isEmpty {
-                                    onOpen(row.residues)
-                                } else if let s = row.statement {
-                                    onStatement(s)
-                                }
-                            } label: {
-                                HStack(alignment: .firstTextBaseline,
-                                       spacing: 6) {
-                                    Text(row.label)
-                                        .foregroundStyle(swiftUIColour(
-                                            theme.secondaryText))
-                                    Spacer(minLength: 0)
-                                    Text(row.value)
-                                        .multilineTextAlignment(.trailing)
-                                        .foregroundStyle(swiftUIColour(
-                                            theme.text))
-                                }
-                                .font(.system(
-                                    size: CGFloat(TypeScale.size(.caption))))
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(!row.isLive)
-                            .help(row.residues.isEmpty
-                                  ? (row.statement ?? row.value)
-                                  : "show and select " + row.value)
-                        }
-                    }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .entryWell(theme)
-    }
 
     /// **WHAT THE METER SHOULD DRAW, AND THE RECORD THAT IT DID.**
     ///
@@ -968,17 +714,31 @@ struct MarginView: View {
             featurePanel
                 .frame(maxHeight: .infinity)
             if !snapshot {
-                annotationsPanel
+                // **THREE SIBLINGS, EACH COMPARING ITS OWN INPUTS.**
+                // See `AnnotationsPanel`: these cost two display frames on
+                // every script change, and a camera sentence changes
+                // nothing any of them draws. Siblings rather than one
+                // child because the margin divides the column between
+                // greedy siblings, and a child holding all three takes one
+                // share and stacks them inside it.
+                AnnotationsPanel(theme: theme, annotations: annotations,
+                                 offline: offline, onOpen: onOpen,
+                                 onStatement: onStatement)
+                    .equatable()
                     .frame(maxHeight: featureOpen ? 0 : .infinity)
                     .opacity(featureOpen ? 0 : 1)
                     .clipped()
-                interactionsPanel
+                InteractionsPanel(theme: theme, interactions: interactions,
+                                  onOpen: onOpen)
+                    .equatable()
                     .frame(maxHeight: featureOpen ? 0 : .infinity)
                     .opacity(featureOpen ? 0 : 1)
                     .clipped()
-                modelPanel
-                    .frame(maxHeight: featureOpen ? 0
-                                    : (modelOpen ? .infinity : nil))
+                ModelPanel(theme: theme, modelRows: modelRows,
+                           modelSummary: modelSummary, onOpen: onOpen,
+                           onStatement: onStatement)
+                    .equatable()
+                    .frame(maxHeight: featureOpen ? 0 : .infinity)
                     .opacity(featureOpen ? 0 : 1)
                     .clipped()
             }
@@ -1887,5 +1647,380 @@ private struct MarginSurface: ViewModifier {
             content.background(swiftUIColour(theme.glass),
                                in: .rect(cornerRadius: Chrome.panelRadius))
         }
+    }
+}
+
+/// **THE FOOT OF THE MARGIN, WHICH A CAMERA SENTENCE CANNOT CHANGE.**
+///
+/// Annotations, contacts, and what the depositors wrote: three panels that
+/// read the structure and the databases and nothing whatever about the
+/// camera. They were members of `MarginView`, so SwiftUI rebuilt all three
+/// every time the script changed — and during a drag the script changes on
+/// every frame, the last of them landing in the frame where the hand lets go.
+///
+/// **THE MEASUREMENT.** 6VXX, five runs per condition, worst gap between two
+/// draws at the end of a drag: **81.9 ms with these three panels, 49.9 ms
+/// without them** — and 49.9 ms is also what suppressing the ENTIRE margin
+/// gives, so these three were the whole of it. Two display frames, spent on
+/// views whose content could not have changed. The meters, the state rows and
+/// the six-feature panel together cost nothing measurable. `BENCHMARKS.md`
+/// has the hunt, including the four wrong answers that came before this one.
+///
+/// **SO IT IS ONE `Equatable` CHILD.** SwiftUI skips a view whose inputs
+/// compare equal, and every input here is data: chips, contact rows, header
+/// rows, the theme, and whether the panel above is expanded. `==` ignores the
+/// two callbacks deliberately — a closure cannot be compared, and both of
+/// these only hand a sentence to the command bar's funnel, which is a
+/// reference and does not go stale.
+///
+/// **THE FOLDS MOVED WITH THE PANELS.** `openSources` and `modelOpen` are
+/// `@State` here rather than in `MarginView`: fold state kept outside an
+/// `Equatable` view cannot reach inside it, and a fold that will not open
+/// would be a worse bug than the one this fixes. Both still write no script
+/// line, for the reason they never did — folding changes what the reader can
+/// see and nothing about the figure, so §1 has no claim on it.
+///
+/// **AND IT IS A `Group`, NOT A `VStack`.** The margin gives four greedy
+/// siblings a quarter of the column each; wrapping three of them in a stack
+/// of their own would make it two halves, then three thirds of one half. A
+/// `Group` is flattened into the parent, so the quarters stay quarters.
+
+/// A panel's heading: a word, and what it has to say about itself.
+///
+/// **THE HEADER IS DRAWN BEFORE THE DATA**, which is Marc's answer to
+/// question 4. A panel that appeared when its content did would make the
+/// column jump on every load and would leave a reader unable to tell a
+/// source that found nothing from one that was never asked.
+///
+/// **FILE-SCOPE, because three panels share it and each is its own view
+/// now.** See `AnnotationsPanel`: the three were members of `MarginView`
+/// until build 71, where they were rebuilt on every script change at a
+/// cost of two display frames.
+@ViewBuilder
+private func marginPanelHead(_ title: String, _ trailing: String?,
+                             theme: Theme) -> some View {
+        HStack(spacing: 6) {
+            Text(title)
+                .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                              weight: .semibold))
+                .foregroundStyle(swiftUIColour(theme.accent))
+            Spacer(minLength: 0)
+            if let trailing {
+                Text(trailing)
+                    .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                    .monospacedDigit()
+                    .foregroundStyle(swiftUIColour(theme.secondaryText))
+            }
+        }
+    }
+
+// MARK: - The foot of the margin: three panels a camera sentence cannot change
+
+/// **WHY THESE THREE ARE VIEWS OF THEIR OWN.**
+///
+/// Annotations, contacts, and what the depositors wrote: three panels that
+/// read the structure and the databases and nothing whatever about the
+/// camera. They were members of `MarginView`, so SwiftUI rebuilt all three
+/// every time the script changed — and a rotation rewrites its camera
+/// sentence on every frame, the last of them landing in the frame where the
+/// hand lets go.
+///
+/// **THE MEASUREMENT.** 6VXX, five runs per condition, worst gap between two
+/// draws at the end of a drag: **81.9 ms with these three panels, 49.9 ms
+/// without them** — and 49.9 ms is also what suppressing the ENTIRE margin
+/// gives, so these three were the whole of it. Two display frames, spent on
+/// views whose content could not have changed. The meters, the state rows
+/// and the six-feature panel together cost nothing measurable.
+/// `BENCHMARKS.md` has the hunt, including the four wrong answers before it.
+///
+/// **SO EACH IS AN `Equatable` CHILD.** SwiftUI skips a view whose inputs
+/// compare equal, and every input is data: chips, contact rows, header rows,
+/// the theme. `==` ignores the callbacks deliberately — a closure cannot be
+/// compared, and these only hand a sentence to the command bar's funnel,
+/// which is a reference and does not go stale. `==` is `nonisolated`
+/// because a `View` is main-actor and `Equatable` is not; everything it
+/// reads is an immutable `let` of a `Sendable` type.
+///
+/// **THREE VIEWS AND NOT ONE.** The first attempt made them a single child
+/// whose body was a `Group` of the three. A `Group` inside a custom view's
+/// body is NOT flattened into the parent stack: all three were handed the
+/// same slot and drew on top of each other — "interactions" over
+/// "annotations", "no ligand" over "no structure". The gate was green and a
+/// screenshot showed it in a second. The margin gives four greedy siblings
+/// a quarter of the column each, and that only holds while each of them
+/// really is a sibling.
+///
+/// **THE FOLDS MOVED WITH THEM.** `openSources` and `modelOpen` are `@State`
+/// here rather than in `MarginView`: fold state kept outside an `Equatable`
+/// view cannot reach inside it, and a fold that will not open would be a
+/// worse bug than the one this fixes. Neither writes a script line, for the
+/// reason they never did — folding changes what the reader can see and
+/// nothing about the figure, so §1 has no claim on it.
+private struct AnnotationsPanel: View, Equatable {
+    let theme: Theme
+    let annotations: [MarginPanels.Chip]
+    let offline: Bool
+    let onOpen: ([String]) -> Void
+    let onStatement: (String) -> Void
+
+    /// Which annotation sources are expanded. The structure's own on load.
+    @State private var openSources: Set<String> =
+        MarginPanels.expandedByDefault
+
+    nonisolated static func == (a: AnnotationsPanel,
+                                b: AnnotationsPanel) -> Bool {
+        a.theme == b.theme && a.annotations == b.annotations
+            && a.offline == b.offline
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            marginPanelHead("annotations",
+                      annotations.isEmpty ? "no structure"
+                        // LIVE, not merely actionable: the header counted
+                        // chips that had nothing to click.
+                        : "\(annotations.filter(\.isLive).count)"
+                          + " of \(annotations.count)",
+                            theme: theme)
+            if offline {
+                Text(MarginPanels.offlineLine)
+                    .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                    .foregroundStyle(swiftUIColour(theme.warning))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            // **GROUPED BY SOURCE, AND THE DATABASES FOLD.**
+            //
+            // Five sources at once is 114 chips on 2RH1, and a quarter of
+            // the column shows twelve of them. A list nobody can reach is
+            // not an improvement on a list that was never fetched — which
+            // is what this panel had just become.
+            //
+            // The structure's own annotations open, because they need no
+            // network and are complete offline; the four databases are one
+            // line each until asked for. Same fold the model panel uses, so
+            // there is one gesture for "show me the rest" in the margin.
+            ScrollView {
+                VStack(alignment: .leading, spacing: 5) {
+                    ForEach(MarginPanels.grouped(annotations), id: \.source) {
+                        group in
+                        let open = openSources.contains(group.source)
+                        Button {
+                            withAnimation(.easeOut(duration: 0.15)) {
+                                if open { openSources.remove(group.source) }
+                                else { openSources.insert(group.source) }
+                            }
+                        } label: {
+                            HStack(spacing: 6) {
+                                // **AN ICON, NOT A TYPED TRIANGLE.** Marc
+                                // asked for "a small icon to indicate it
+                                // is collapsible": a chevron is the
+                                // system's own word for that, and it
+                                // turns with the fold rather than being
+                                // two different characters.
+                                Image(systemName: "chevron.right")
+                                    .font(.system(
+                                        size: CGFloat(TypeScale.size(.caption)) - 2,
+                                        weight: .semibold))
+                                    .rotationEffect(.degrees(open ? 90 : 0))
+                                Text(group.source)
+                                    .font(.system(
+                                        size: CGFloat(TypeScale.size(.caption)),
+                                        weight: .semibold))
+                                Spacer(minLength: 0)
+                                Text(MarginPanels.summary(of: group.chips))
+                                    .font(.system(
+                                        size: CGFloat(TypeScale.size(.caption))))
+                                    .monospacedDigit()
+                            }
+                            .foregroundStyle(swiftUIColour(theme.secondaryText))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(group.source) annotations")
+                        .accessibilityValue(open ? "expanded" : "collapsed")
+                        if open {
+                            FlowChips(chips: group.chips) { chipView($0) }
+                        }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .entryWell(theme)
+    }
+
+    /// One chip. Live when it has a sentence, inert when it does not.
+    ///
+    /// **AN INERT CHIP LOOKS INERT.** A pending or absent source has nothing
+    /// to select, and a chip that looked live and did nothing on click is
+    /// the silence R2 forbids — the commonest way a panel lies.
+    @ViewBuilder
+    private func chipView(_ chip: MarginPanels.Chip) -> some View {
+        // `display` and `isLive` live on the chip, not here: the panel drew
+        // "2 metal sites 2" because this view appended a count the label
+        // already carried, and it drew dead chips live because it asked
+        // only whether a string existed.
+        let live = chip.isLive
+        Button {
+            if !chip.residues.isEmpty { onOpen(chip.residues) }
+            else if let s = chip.statement { onStatement(s) }
+        } label: {
+            Text(chip.display)
+                .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                .monospacedDigit()
+                .lineLimit(1)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2)
+                .background(
+                    Capsule().fill(swiftUIColour(theme.chip)
+                        .opacity(live ? 1 : 0.45)))
+                .overlay(Capsule().strokeBorder(
+                    swiftUIColour(live ? theme.accent : theme.border)
+                        .opacity(live ? 0.55 : 0.4)))
+                .foregroundStyle(swiftUIColour(
+                    live ? theme.text : theme.secondaryText))
+        }
+        .buttonStyle(.plain)
+        .disabled(!live)
+        // **THE TOOLTIP SAYS WHAT THE CLICK WILL DO**, so there is no
+        // hidden rule about which chips draw sticks and which only select.
+        .help(chip.residues.isEmpty
+              ? (chip.statement ?? chip.state.note ?? chip.label)
+              : "show and select " + chip.residues.joined(separator: ", "))
+    }
+
+    /// **ANNOTATIONS.** Five sources; the structure's own needs no network
+    /// and is complete offline, and the four databases fill in beside it.
+}
+
+/// The contacts a chosen ligand makes. See `AnnotationsPanel` for why this
+/// is a view of its own and what it cost not to be.
+private struct InteractionsPanel: View, Equatable {
+    let theme: Theme
+    let interactions: [Interactions.Kind]
+    let onOpen: ([String]) -> Void
+
+    nonisolated static func == (a: InteractionsPanel,
+                                b: InteractionsPanel) -> Bool {
+        a.theme == b.theme && a.interactions == b.interactions
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            marginPanelHead("interactions",
+                      interactions.isEmpty ? "no ligand" : nil,
+                            theme: theme)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 3) {
+                    ForEach(interactions) { kind in
+                        Button {
+                            onOpen(kind.residues)
+                        } label: {
+                            HStack(spacing: 6) {
+                                Text(kind.name)
+                                    .foregroundStyle(swiftUIColour(
+                                        kind.count == nil ? theme.secondaryText
+                                                          : theme.text))
+                                Spacer(minLength: 0)
+                                Text(kind.count.map(String.init) ?? "not computed")
+                                    .monospacedDigit()
+                                    .foregroundStyle(swiftUIColour(
+                                        theme.secondaryText))
+                            }
+                            .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(kind.residues.isEmpty)
+                        // The criteria travel with the count: a contact
+                        // number without its cutoff is not a measurement.
+                        .help(kind.note ?? kind.criteria)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .entryWell(theme)
+    }
+
+    /// **THE MODEL, folded on load**, which is what Marc asked for and the
+    /// reason the summary line has to be worth reading on its own.
+}
+
+/// What the depositors wrote. See `AnnotationsPanel` for why this is a view
+/// of its own and what it cost not to be.
+private struct ModelPanel: View, Equatable {
+    let theme: Theme
+    let modelRows: [ModelDetails.Row]
+    let modelSummary: String
+    let onOpen: ([String]) -> Void
+    let onStatement: (String) -> Void
+
+    /// **FOLDED ON LOAD**, which Marc asked for by name.
+    @State private var modelOpen = false
+
+    nonisolated static func == (a: ModelPanel, b: ModelPanel) -> Bool {
+        a.theme == b.theme && a.modelRows == b.modelRows
+            && a.modelSummary == b.modelSummary
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Button {
+                withAnimation(.easeOut(duration: 0.15)) {
+                    modelOpen.toggle()
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Text(modelOpen ? "▾" : "▸")
+                        .font(.system(size: 8))
+                        .foregroundStyle(swiftUIColour(theme.secondaryText))
+                    marginPanelHead("model", modelSummary.isEmpty ? nil
+                                                            : modelSummary,
+                                    theme: theme)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Model details")
+            .accessibilityValue(modelOpen ? "expanded" : "collapsed")
+            if modelOpen {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 3) {
+                        ForEach(modelRows) { row in
+                            Button {
+                                if !row.residues.isEmpty {
+                                    onOpen(row.residues)
+                                } else if let s = row.statement {
+                                    onStatement(s)
+                                }
+                            } label: {
+                                HStack(alignment: .firstTextBaseline,
+                                       spacing: 6) {
+                                    Text(row.label)
+                                        .foregroundStyle(swiftUIColour(
+                                            theme.secondaryText))
+                                    Spacer(minLength: 0)
+                                    Text(row.value)
+                                        .multilineTextAlignment(.trailing)
+                                        .foregroundStyle(swiftUIColour(
+                                            theme.text))
+                                }
+                                .font(.system(
+                                    size: CGFloat(TypeScale.size(.caption))))
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(!row.isLive)
+                            .help(row.residues.isEmpty
+                                  ? (row.statement ?? row.value)
+                                  : "show and select " + row.value)
+                        }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .entryWell(theme)
     }
 }

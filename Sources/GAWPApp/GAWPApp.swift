@@ -129,6 +129,18 @@ final class FileRequests: ObservableObject {
     /// in the canvas's own state because the splash's link, the canvas's
     /// link and the Help menu all set it.
     @Published var showingHelp: Bool = false
+    /// **THE ABOUT BOX.** Shown over the canvas like the help page rather
+    /// than in a window of its own, for the same reason: it is a page the
+    /// app draws, and a second window is a second thing to manage.
+    ///
+    /// **`--about` OPENS IT AT LAUNCH, so it can be LOOKED AT.** Same
+    /// reason `--expand` exists for the six-feature panel: a surface that
+    /// only a menu click can reach is a surface no screenshot has ever
+    /// shown, and every defect found in this app's chrome so far has been
+    /// one that only looking found. It sets the same `@Published` the menu
+    /// item sets, so what a screenshot photographs is what a click gets.
+    @Published var showingAbout: Bool =
+        CommandLine.arguments.contains("--about")
 
     @Published var statementRequested: String?
 
@@ -860,6 +872,14 @@ struct GAWPApp: App {
             // `.newItem` rather than adding a group, because GAWP has no
             // concept of a new empty document and leaving "New" in a menu
             // that cannot do it is its own small lie.
+            // **OUR OWN ABOUT BOX**, because the standard panel takes
+            // extra content only as a `Credits` resource and the links
+            // Marc asked for are the point of it. See `AboutCard`.
+            CommandGroup(replacing: .appInfo) {
+                Button("About GAWP") {
+                    FileRequests.shared.showingAbout = true
+                }
+            }
             CommandGroup(replacing: .newItem) {
                 Button("Open Structure…") { GAWPApp.presentOpenPanel() }
                     .keyboardShortcut("o")
@@ -7425,7 +7445,7 @@ struct ShellView: View {
     private static let instrumentFlags = [
         "--script", "--frametest", "--screenshot", "--storeshot",
         "--printscript", "--picktest", "--sitetest", "--translate",
-        "--dragtest", "--zoomtest", "--passtiming",
+        "--dragtest", "--zoomtest", "--passtiming", "--about",
     ]
 
     /// **AND THE HARNESS REDIRECTS IT RATHER THAN LOSING IT.**
@@ -13526,7 +13546,11 @@ struct CanvasWorkspace: View {
                     // second. The sentence is applied once, when the
                     // gesture ends and the tier settles, so the figure at
                     // rest is still exactly the one its script states.
-                    if engine.tier != .interactive { applyCamera() }
+                    if engine.tier != .interactive {
+                        InteractionTest.timing("applyCamera") {
+                            applyCamera()
+                        }
+                    }
                     return
                 }
                 labelled = Self.labelledResidues(sceneState, structure)
@@ -14197,7 +14221,14 @@ struct CanvasWorkspace: View {
             // rule in one place, and a seventh overlay added tomorrow
             // cannot forget to hide itself.
             .overlay {
-                if requests.showingHelp, GAWPApp.snapshotFigure == nil {
+                if requests.showingAbout,
+                   GAWPApp.snapshotFigure == nil {
+                    AboutCard(theme: theme,
+                              onClose: { requests.showingAbout = false })
+                        .frame(maxWidth: .infinity, maxHeight: .infinity,
+                               alignment: .center)
+                } else if requests.showingHelp,
+                          GAWPApp.snapshotFigure == nil {
                     HelpPage(theme: theme, onStatement: {
                         requests.showingHelp = false
                         onStatement($0)
@@ -15948,91 +15979,215 @@ struct ViewportSiteOverlay: View {
     /// Which marker the pointer is on, by its index in `sites`.
     @State private var hovered: Int?
 
+    /// The disc a marker draws, which is also the circle a click has to
+    /// land in: one number, so the drawing and the hit test cannot drift.
+    private var discRadius: CGFloat {
+        CGFloat(IconMetrics.gridUnit) * 1.75 / 2
+    }
+
+    /// A marker sits this far ABOVE the point it names, so the glyph does
+    /// not cover the atoms it is pointing at.
+    private var lift: CGFloat { CGFloat(IconMetrics.gridUnit) * 1.5 }
+
+    /// One marker ready to draw: which site it is, and where its disc goes.
+    private struct Mark {
+        let site: Int
+        let centre: CGPoint
+    }
+
+    /// **ONE CANVAS, NOT A VIEW PER MARKER.**
+    ///
+    /// What was here built a `VStack` of `Text` and shapes for every
+    /// marker, each with `.position`, `.onHover`, `.help` and
+    /// `.onTapGesture`, inside `TimelineView(.animation)` — so every
+    /// marker's subtree was rebuilt and diffed at display rate.
+    ///
+    /// **AND IT IS NOT WHY THE RELEASE HITCH WENT.** Being plain about
+    /// that, because this rewrite was made on a wrong reading and the
+    /// comment that justified it said the opposite.
+    ///
+    /// A sampler run during a 6VXX drag put 161 samples under
+    /// `ForEachChild.updateValue`, with `ViewportSiteOverlay.marker`
+    /// beneath them building `StrokeShapeView` — its largest nameable
+    /// leaf. I read that as the 82 ms hitch at the end of the drag. It was
+    /// not: it was the whole run's layout cost accumulated over three
+    /// seconds, and with this overlay NOT MOUNTED AT ALL the hitch
+    /// measured 81.9 ms, unchanged. The hitch was `MarginFoot`; see there.
+    ///
+    /// **WHY IT IS KEPT ANYWAY.** The 161 samples were real work, just not
+    /// that work. `placeAnnotations` decides where twenty markers go in
+    /// 0.2 ms and the view graph then rebuilt twenty subtrees per frame
+    /// for the whole gesture. One `Canvas` is one node, and the drawing is
+    /// a fill and a glyph per marker. It buys CPU during every drag rather
+    /// than a number at the end of one, which is a smaller claim than the
+    /// one this comment used to make.
+    ///
+    /// A `Canvas` is ONE node whatever it draws. The markers are drawn
+    /// into it and hit-tested by point against the same centres.
+    ///
+    /// **AND `contentShape` IS THE DISCS ALONE.** A `Canvas` fills the
+    /// viewport, so without that a click anywhere would be the overlay's
+    /// and the figure would stop taking clicks — which is exactly what
+    /// `InteractionTest.viewportTakesClick` exists to catch. The shape is
+    /// the union of the marker circles, so a click that misses a marker
+    /// reaches the figure underneath as it always did.
     var body: some View {
         GeometryReader { geo in
             TimelineView(.animation) { _ in
-                let aspect = Float(geo.size.width / max(geo.size.height, 1))
-                // **KEYED BY INDEX, THROUGH THE TEXT.** `placeAnnotations`
-                // returns what it could place, in depth order, and drops
-                // anything off screen or behind the camera — so the result
-                // is NOT parallel to the input and position cannot be used
-                // to find the site again. The index is carried in the text
-                // and read back, which is ugly and is the only thing the
-                // existing placer's `Placed` can carry.
-                let groups = sites.enumerated().map {
-                    (text: String($0.offset),
-                     residues: $0.element.residues)
+                let marks = marks(in: geo.size)
+                Canvas { context, _ in
+                    for mark in marks { draw(mark, in: &context) }
                 }
-                let placed = ViewportLabels.placeAnnotations(
-                    groups, in: structure, camera: camera(), aspect: aspect)
-                // Where they are, for the interaction harness: a marker
-                // is a button over the figure, and a check that means to
-                // click the FIGURE has to be able to miss them. See
-                // `InteractionTest.viewportTakesClick`.
-                let _ = (InteractionTest.siteMarkerPoints = placed.map {
-                    CGPoint(x: geo.size.width * $0.x,
-                            y: geo.size.height * $0.y
-                               - CGFloat(IconMetrics.gridUnit) * 1.5)
-                })
-                ForEach(Array(placed.enumerated()), id: \.offset) { _, p in
-                    if let i = Int(p.text), i >= 0, i < sites.count {
-                        marker(i, p, in: geo.size)
+                .contentShape(discs(marks))
+                .onContinuousHover { phase in
+                    switch phase {
+                    case .active(let point):
+                        hovered = site(at: point, marks)
+                    case .ended:
+                        hovered = nil
                     }
                 }
+                .gesture(SpatialTapGesture().onEnded { tap in
+                    guard let i = site(at: tap.location, marks) else { return }
+                    let site = sites[i]
+                    // **THROUGH THE SCRIPT, like every other click in this
+                    // app.** Nil when the residues cross chains or have no
+                    // author numbering, and then the marker is inert
+                    // rather than writing a phrase that does not mean what
+                    // it says.
+                    if let phrase = site.phrase(in: structure) {
+                        onStatement("select \(phrase)")
+                    }
+                })
+                // The criterion, for a reader who wants to check the claim
+                // rather than take it; `measure` froze its criteria for the
+                // same reason. ONE tooltip for the overlay, naming whatever
+                // the pointer is on, because a `Canvas` has no per-marker
+                // view to hang one on.
+                .help(tooltip)
             }
         }
     }
 
-    @ViewBuilder
-    private func marker(_ i: Int, _ p: ViewportLabels.Placed,
-                        in size: CGSize) -> some View {
-        let site = sites[i]
-        let ink = Palette.colour(hue: "cyan", step: .light) ?? theme.text
-        let on = hovered == i
-        VStack(spacing: CGFloat(IconMetrics.gridUnit) / 4) {
-            // The name only while the pointer is on it. Twenty labels at
-            // once is the thing §9 warns about; one, under the pointer, is
-            // what a reader asked for by pointing.
-            if on {
-                Text(site.label)
-                    .font(.system(size: CGFloat(TypeScale.size(.caption)),
-                                  weight: .semibold))
-                    .foregroundStyle(swiftUIColour(theme.chromeGround))
-                    .padding(.horizontal, CGFloat(IconMetrics.gridUnit) / 2)
-                    .padding(.vertical, CGFloat(IconMetrics.gridUnit) / 4)
-                    .background(Capsule().fill(swiftUIColour(ink)))
-                    .fixedSize()
+    /// Where every marker goes, and the harness's copy of the same points.
+    private func marks(in size: CGSize) -> [Mark] {
+        let aspect = Float(size.width / max(size.height, 1))
+        // **KEYED BY INDEX, THROUGH THE TEXT.** `placeAnnotations` returns
+        // what it could place, in depth order, and drops anything off
+        // screen or behind the camera — so the result is NOT parallel to
+        // the input and position cannot be used to find the site again.
+        // The index is carried in the text and read back, which is ugly
+        // and is the only thing the existing placer's `Placed` can carry.
+        let groups = sites.enumerated().map {
+            (text: String($0.offset),
+             residues: $0.element.residues)
+        }
+        let placed = ViewportLabels.placeAnnotations(
+            groups, in: structure, camera: camera(), aspect: aspect)
+        let marks = placed.compactMap { p -> Mark? in
+            guard let i = Int(p.text), i >= 0, i < sites.count else {
+                return nil
             }
+            return Mark(site: i,
+                        centre: CGPoint(x: size.width * p.x,
+                                        y: size.height * p.y - lift))
+        }
+        // Where they are, for the interaction harness: a marker is a
+        // button over the figure, and a check that means to click the
+        // FIGURE has to be able to miss them. See
+        // `InteractionTest.viewportTakesClick`. These are now the markers
+        // actually DRAWN rather than everything placed: one whose index
+        // does not resolve is not on screen to be missed.
+        InteractionTest.siteMarkerPoints = marks.map(\.centre)
+        return marks
+    }
+
+    /// The union of the marker circles: the overlay's whole clickable area.
+    private func discs(_ marks: [Mark]) -> Path {
+        var path = Path()
+        for mark in marks {
+            path.addEllipse(in: CGRect(
+                x: mark.centre.x - discRadius,
+                y: mark.centre.y - discRadius,
+                width: discRadius * 2, height: discRadius * 2))
+        }
+        return path
+    }
+
+    /// Which marker a point is on: the NEAREST whose disc contains it, so
+    /// two that overlap resolve to the one a reader would say they clicked.
+    private func site(at point: CGPoint, _ marks: [Mark]) -> Int? {
+        var best: (site: Int, distance: CGFloat)?
+        for mark in marks {
+            let dx = point.x - mark.centre.x
+            let dy = point.y - mark.centre.y
+            let distance = (dx * dx + dy * dy).squareRoot()
+            guard distance <= discRadius else { continue }
+            if best == nil || distance < best!.distance {
+                best = (mark.site, distance)
+            }
+        }
+        return best?.site
+    }
+
+    /// What the tooltip says, for whichever marker the pointer is on.
+    private var tooltip: String {
+        guard let i = hovered, i >= 0, i < sites.count else { return "" }
+        return "\(sites[i].label) — \(sites[i].evidence). "
+             + "Click to select it."
+    }
+
+    /// One marker: the disc, its glyph, and the name when pointed at.
+    ///
+    /// **THE DISC DOES NOT MOVE WHEN THE NAME APPEARS.** The views this
+    /// replaces were a `VStack` positioned at the point, so showing the
+    /// label pushed the disc down by half a line at the moment the
+    /// pointer arrived — the marker slid out from under the pointer. Here
+    /// the disc stays on the point it names and the name is drawn above it.
+    private func draw(_ mark: Mark, in context: inout GraphicsContext) {
+        let site = sites[mark.site]
+        let ink = Palette.colour(hue: "cyan", step: .light) ?? theme.text
+        let on = hovered == mark.site
+        let disc = Path(ellipseIn: CGRect(
+            x: mark.centre.x - discRadius, y: mark.centre.y - discRadius,
+            width: discRadius * 2, height: discRadius * 2))
+        context.fill(disc, with: .color(
+            on ? swiftUIColour(ink)
+               : swiftUIColour(theme.chromeGround).opacity(0.72)))
+        if !on {
+            context.stroke(disc, with: .color(swiftUIColour(ink)),
+                           lineWidth: 1)
+        }
+        context.draw(
             Text(site.kind.glyph)
                 .font(.system(size: CGFloat(TypeScale.size(.caption)),
                               weight: .bold, design: .monospaced))
                 .foregroundStyle(swiftUIColour(
-                    on ? theme.chromeGround : ink))
-                .frame(width: CGFloat(IconMetrics.gridUnit) * 1.75,
-                       height: CGFloat(IconMetrics.gridUnit) * 1.75)
-                .background(
-                    Circle().fill(on ? swiftUIColour(ink)
-                                  : swiftUIColour(theme.chromeGround)
-                                      .opacity(0.72)))
-                .overlay(Circle().stroke(swiftUIColour(ink),
-                                         lineWidth: on ? 0 : 1))
-        }
-        .position(x: size.width * p.x,
-                  y: size.height * p.y
-                     - CGFloat(IconMetrics.gridUnit) * 1.5)
-        .onHover { hovered = $0 ? i : (hovered == i ? nil : hovered) }
-        // The criterion, for a reader who wants to check the claim rather
-        // than take it. `measure` froze its criteria for the same reason.
-        .help("\(site.label) — \(site.evidence). Click to select it.")
-        .onTapGesture {
-            // **THROUGH THE SCRIPT, like every other click in this app.**
-            // Nil when the residues cross chains or have no author
-            // numbering, and then the marker is inert rather than writing a
-            // phrase that does not mean what it says.
-            if let phrase = site.phrase(in: structure) {
-                onStatement("select \(phrase)")
-            }
-        }
+                    on ? theme.chromeGround : ink)),
+            at: mark.centre, anchor: .center)
+        // The name only while the pointer is on it. Twenty labels at once
+        // is the thing §9 warns about; one, under the pointer, is what a
+        // reader asked for by pointing.
+        guard on else { return }
+        let resolved = context.resolve(
+            Text(site.label)
+                .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                              weight: .semibold))
+                .foregroundStyle(swiftUIColour(theme.chromeGround)))
+        let text = resolved.measure(in: CGSize(width: 400, height: 100))
+        let padX = CGFloat(IconMetrics.gridUnit) / 2
+        let padY = CGFloat(IconMetrics.gridUnit) / 4
+        let box = CGRect(
+            x: mark.centre.x - (text.width + padX * 2) / 2,
+            y: mark.centre.y - discRadius
+               - CGFloat(IconMetrics.gridUnit) / 4
+               - (text.height + padY * 2),
+            width: text.width + padX * 2,
+            height: text.height + padY * 2)
+        context.fill(Path(roundedRect: box, cornerRadius: box.height / 2),
+                     with: .color(swiftUIColour(ink)))
+        context.draw(resolved, at: CGPoint(x: box.midX, y: box.midY),
+                     anchor: .center)
     }
 }
 

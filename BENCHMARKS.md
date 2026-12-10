@@ -21703,3 +21703,120 @@ short is `tick`/`tock` — 0.3 ms in the draw, 80 ms between draws — and it
 cost twenty lines. The lesson is not "profile earlier"; it is that
 `--dragtest` reported an INTERVAL for weeks while every instrument around
 it measured COSTS, and nobody asked which of the two the number was.
+
+#### The gap is quantised, which means half of my "measurements" were one reading
+
+Five repeats of the same binary, same scene, same gesture:
+
+    65.2  98.9  65.8  82.4  81.9
+
+Those are not scattered. 33.4, 50.1, 66.8, 82.4 — **multiples of 16.7 ms**,
+which is one display frame on this machine. The number `--dragtest` prints is
+not "how long the work took", it is **how many frames the window missed**, and
+work that lands a tenth of a millisecond either side of a frame boundary
+reports as a whole frame more or less.
+
+So a single reading resolves nothing finer than 16.7 ms, and every conclusion
+in the sections above that rested on one run of each condition rested on a
+number with a 16.7 ms quantum and no repeat. The two-holder table — 80.5
+against 80.6 against 82.1 — is three readings inside one frame of each other:
+it cannot tell those conditions apart, and the "+1.5 ms second write" I
+reasoned about was noise in the fifth frame. The coalescing conclusion may
+still be right; that table is not what shows it.
+
+Everything below is five runs per condition with the median reported.
+
+#### Where the 47 ms actually is: the margin, and not the part I was sure of
+
+| suppressed | median | min | frames missed |
+|---|---:|---:|---:|
+| nothing | 81.9 | 65.2 | 5 |
+| the whole margin | 49.9 | 33.6 | 3 |
+| the meters and the state rows | 82.4 | 65.6 | 5 |
+| **the annotations, contacts and model panels** | **49.9** | **33.2** | **3** |
+
+The three panels at the foot of the margin are the WHOLE of the margin's cost:
+suppressing them is worth exactly as much as suppressing the margin entirely.
+The meters and the state rows cost nothing measurable. The feature panel — six
+tabs, the Ramachandran plot, the ligand depictions, and the script transcript
+itself — also cost nothing measurable: 82.3, 82.0, 81.9 with it gone.
+
+**And none of those three panels has anything to do with the camera.** The
+annotations are what UniProt and Pfam said about the sequence, the contacts are
+what the ligand touches, the model panel is the depositors' header. A camera
+sentence cannot change one pixel of any of them, and all three are rebuilt
+because the script they do not read has changed.
+
+Two things I was sure of and which the repeats killed:
+
+- **The site-marker overlay was not it.** One composed view per marker, rebuilt
+  at display rate, 161 sampler samples with `ViewportSiteOverlay.marker` under
+  them — and with the overlay NOT MOUNTED AT ALL the gap is 81.9 ms. The 161
+  samples were real; they were the drag's whole-run layout cost, which the
+  sampler accumulated over three seconds, and I read a three-second total as a
+  single 80 ms event.
+- **`applyCamera` was not it** either: 0.9 ms, timed on the actor at the
+  release, on the path a camera sentence actually takes.
+
+#### The fix, and what it bought
+
+`MarginFoot`: the annotations, contacts and model panels extracted out of
+`MarginView` into one `Equatable` child, with their two fold `@State`s moved
+with them. SwiftUI skips a view whose inputs compare equal, and every input
+there is data — chips, contact rows, header rows, the theme — none of which a
+camera sentence touches.
+
+6VXX, three-second drag, worst gap between two draws, five runs each:
+
+| | median | min | max | frames |
+|---|---:|---:|---:|---:|
+| build 70 | 81.9 | 65.2 | 98.9 | 5 |
+| the three panels suppressed (the ceiling) | 49.9 | 33.2 | 50.2 | 3 |
+| **build 71** | **48.6** | **48.5** | **82.5** | **3** |
+
+It reaches the ceiling the suppression test set, which is the most this
+approach could have given. One run in five still shows 82.5, so `==` is not
+always true at the release — something in those inputs does change
+occasionally and that is worth finding, but four runs in five now miss three
+frames where all five missed five.
+
+**What is still unexplained, and is now the whole of it:** with the margin gone
+entirely, and with no sentence written at all, the gap is still 33–50 ms. Two
+to three frames are missed by something that is not the margin, not the
+renderer (the draw itself is 0.3 ms), not `applyCamera`, and not the site
+overlay. That is the next hunt, and the instrument for it already exists.
+
+**And the method lesson, which cost more than any of the wrong answers.**
+Every conclusion in the sections above this one came from a single run of each
+condition, against a number quantised to 16.7 ms. Five runs per condition cost
+eight minutes and overturned two of my confident attributions in one pass. The
+sampler was worse than useless: it gave a precise, plausible, three-second
+TOTAL and I read it as a single event, which is how a profile of the whole
+drag became "the release frame is the site markers".
+
+#### Found by looking, in both builds: the margin's panels overlap
+
+The screenshot taken to check the new splash bay showed the right margin
+drawing its panels on top of each other — "interactions" over "annotations",
+"no ligand" over "no structure", contact rows interleaved with annotation
+chips, one layer dim and one bright.
+
+**It is not the `Equatable` change.** The same screenshot, same scene, built
+with `MarginView.swift` stashed back to the shipped build 70 state, is pixel
+for pixel the same overlap. It is in the version in the store.
+
+The interleaving — two different layouts, one at about 40% — looks like a
+cross-fade caught in flight rather than a steady state: the margin before a
+structure loads and the margin after it, both on screen at once. If that is
+right, `shots.sh` is photographing during the transition and a reader never
+sees it. If it is wrong, the margin is unreadable for as long as it lasts.
+Neither is established, and `screenshots/foot70.png` and `foot71.png` are
+the evidence either way. Not fixed in 71, because what it is has not been
+established and the scope for this build was set elsewhere.
+
+**And the first attempt at the fix DID break the same area**, which is how
+the screenshot came to be taken: one `Equatable` child whose body was a
+`Group` of the three panels. A `Group` inside a custom view's body is not
+flattened into the parent stack — all three were handed one slot. The gate
+was green on it. Three sibling views, one `Equatable` each, is the shape
+that keeps the margin's four quarters.

@@ -455,7 +455,15 @@ struct SiteMarkerWiringTests {
             Issue.record("the overlay is gone")
             return
         }
-        let body = String(src[r.lowerBound...].prefix(4800))
+        // **THE TYPE'S OWN EXTENT, NOT A CHARACTER WINDOW.** This was
+        // `.prefix(4800)`, which is a guess about how long the overlay is:
+        // the Canvas rewrite in build 71 put a longer comment at the top
+        // and pushed `site.kind.glyph` past the 4,800th character, so a
+        // test about what a click DOES failed on where a line sits. The
+        // next type declaration is where this one ends.
+        let after = src[r.upperBound...]
+        let end = after.range(of: "\nstruct ")?.lowerBound ?? after.endIndex
+        let body = String(src[r.lowerBound..<end])
         #expect(body.contains("onStatement(\"select \\(phrase)\")"),
                 "a click on a site marker does not write a statement, so it is decoration")
         #expect(body.contains("site.phrase(in: structure)"),

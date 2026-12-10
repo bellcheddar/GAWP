@@ -86,27 +86,37 @@ struct HitTestingTests {
     /// any tap below the marker function satisfies -- including one moved
     /// onto the reader. Breaking the source on purpose passed it. Asserted
     /// by SLICE now, so the two views are checked separately.
+    /// **THE QUESTION CHANGED SHAPE IN BUILD 71, so the test did.**
+    ///
+    /// There is no `marker` view to hang a gesture on any more: twenty
+    /// composed views became one `Canvas`, which is one node and draws all
+    /// of them. A `Canvas` fills the viewport, so "the tap is on the
+    /// marker" is no longer about WHICH VIEW carries the gesture — it is
+    /// about WHAT SHAPE the overlay is hit-tested against. If that shape is
+    /// the whole canvas, every click on the figure is swallowed by an
+    /// overlay the reader cannot see, which is the same defect this test
+    /// has always been about.
+    ///
+    /// The running check is still the one that matters and the gate runs
+    /// it: `InteractionTest.viewportTakesClick` posts a real click at a
+    /// point no marker occupies and asks whether the figure got it.
     @Test("the site overlay's taps are on its markers, not on the canvas")
     func tapsArePositioned() throws {
         let view = try Self.viewBody(try Self.app(), "ViewportSiteOverlay")
-        guard let split = view.range(of: "private func marker(") else {
-            Issue.record("ViewportSiteOverlay no longer has a separate marker view; this test needs rewriting rather than deleting")
-            return
+        #expect(view.contains(".contentShape(discs(marks))"), """
+            the overlay is not hit-tested against its marker discs, so a \
+            click anywhere on the figure may be the overlay's
+            """)
+        for banned in [".contentShape(Rectangle())", ".contentShape(.rect)"] {
+            #expect(!view.contains(banned), """
+                the overlay takes the whole canvas as its hit area with \
+                \(banned), so the figure beneath it stops taking clicks
+                """)
         }
-        let reader = view[view.startIndex..<split.lowerBound]
-        let marker = view[split.upperBound...]
-
-        for gesture in [".onTapGesture", ".gesture(", ".contentShape("] {
-            #expect(!reader.contains(gesture),
-                    "ViewportSiteOverlay's BODY attaches \(gesture): the body is a GeometryReader the size of the viewport, so that hit area is the whole canvas and rotation, selection, the lasso and every measurement pick die with it -- the defect that shipped in builds 7 to 16.")
-        }
-        // And the marker, which may take hits, is positioned before it does.
-        guard let tap = marker.range(of: ".onTapGesture") else {
-            Issue.record("the site markers are no longer clickable; this test needs rewriting rather than deleting")
-            return
-        }
-        #expect(marker[marker.startIndex..<tap.lowerBound].contains(".position("),
-                "the site marker takes a tap before it is positioned, so its hit area is whatever space the overlay gave it rather than the marker")
+        #expect(view.contains("site(at: tap.location, marks)"), """
+            the tap does not resolve which marker it landed on by point, \
+            so it cannot be acting on the one that was clicked
+            """)
     }
 
     /// **DECORATION SAYS SO.**
