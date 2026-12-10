@@ -12,10 +12,19 @@ import Metal
 ///     pick-id raster removed             33.4 ms
 ///     denoiser removed, raster left in   33.6 ms
 ///
-/// Two removals landing on the same number is not two causes. It is one
-/// frame carrying three costs, where taking away any one of them drops it
-/// to the next-worst frame — and bisecting cannot tell those apart, because
-/// every experiment changes what the frame does. The release hitch then
+/// **AND ALL THREE OF THOSE WERE ONE RUN EACH, which is worth less than it
+/// looks.** The number is quantised to 16.7 ms — one display frame — so a
+/// single reading cannot separate 50.1 from 33.4 by anything but which side
+/// of a frame boundary the work fell on. Repeated seven times in build 71,
+/// the press is 1 to 3 frames with a median of 2 and the pick-id raster is
+/// not what decides it: removing the raster made the RELEASE worse, 65.6 ms
+/// against 50.0 with it, five runs apart and seven runs each. A pass that
+/// costs negative time is a pass that was never the cost.
+///
+/// Two removals landing on the same number is not two causes either. It is
+/// one frame carrying three costs, where taking away any one of them drops
+/// it to the next-worst frame — and bisecting cannot tell those apart,
+/// because every experiment changes what the frame does. The release hitch then
 /// survived three such experiments (80.9 ms without the raster, 82.5 ms
 /// without the denoiser, and the full-quality handover ruled out by
 /// reading the code) and that is where removal stopped paying.

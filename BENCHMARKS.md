@@ -21864,3 +21864,29 @@ warning in it. What is there now is twelve seconds, only when the script
 loads something, and it claims nothing about the margin being finished.
 
 The gate does not take screenshots, so none of this costs it anything.
+
+#### The pick-id raster is not the hitch, and removing it costs a frame
+
+Seven runs each on build 71, 6VXX, worst gap at the release:
+
+| | median | frames |
+|---|---:|---|
+| as shipped | 50.0 ms | 3, 3, 3, 3, 4, 4, 4 |
+| pick-id raster never drawn | 65.6 ms | 3, 4, 4, 4, 4, 4, 4 |
+
+**Taking the work away made it worse by a frame.** So the raster is not a
+cost at the release; it is doing something the frame after it would
+otherwise pay for. The likely reason is in the same branch: the outline is
+drawn only when the ids are fresh (`outline: !engine.pickIDsStale`), so
+suppressing the raster leaves the ids permanently stale and sends every
+later frame down a different path. Either way the conclusion holds for the
+question asked — there is no frame to win by making an id-only pass that
+shades nothing, which was the next task on the list. It is closed by
+measurement rather than done.
+
+And the press, measured properly for the first time, seven runs on 71:
+median 33.2 ms, range 16.8 to 50.0, which is 1 to 3 frames. The 50.1 ms
+that has been quoted for the press since the pass-timer went in was one
+reading of a number with a 16.7 ms quantum.
+
+Where build 71 stands on 6VXX: press 2 frames median, release 3.
