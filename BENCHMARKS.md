@@ -22602,3 +22602,30 @@ mismatch, which is the shape of an assertion that has quietly stopped
 measuring anything. A check whose input can go missing should fail loudly
 when it does, and this one does — it just had nobody running it at the moment
 the input went missing.
+
+## the ramp passed every test and looked wrong
+
+The green→red PAE ramp went through three versions in one afternoon, and
+only the first was caught by a test.
+
+1. `green dark → yellow base → red deep` — lightness 0.40, 0.68, 0.55. A hump
+   in the middle; `sequentialRampsAreMonotonic` would have failed it, and
+   rightly: that is the charge against jet.
+2. `green light → yellow base → red deep` — 0.82, 0.68, 0.55. Monotonic,
+   legal, green at the good end, red at the bad end, scale bar correct.
+   Every test green. On screen it was a pale sage slab filling the margin,
+   brighter than anything else on the glass and harder to read than the
+   monochrome fade it replaced — because nearly every pair in a confident
+   model is good, so nearly the whole plot sits on the lightest stop.
+3. `green base → orange deep → red dark` — 0.68, 0.55, 0.40. Same order,
+   same hues, every stop a step darker.
+
+Version 2 shipped in build 74 before I looked at the panel. The shot was
+taken, and I read the scale bar and the tick labels off it and moved on
+without asking whether the plot itself had got better, which is the whole
+thing Marc asked for.
+
+No assertion distinguishes a legal ramp from a handsome one, and none should
+try — a test that pinned "looks right" would pin today's taste. What is
+missing is not a test but a step: the panel gets looked at as a panel, not
+scanned for the feature that was just added.

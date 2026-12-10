@@ -1,51 +1,43 @@
-Build 74 (1.74).
+Build 75 (1.75).
 
-THE MATRIX PANEL NOW HAS A SCALE, AND IT MEANS SOMETHING
+THE PAE HEAT MAP, A STEP DARKER
 
-The predicted-aligned-error plot was drawn as one colour faded by opacity.
-That is a readable heatmap, and it was not the heatmap the rest of GAWP
-uses: a PAE ramp has existed in the style library since the ramp work
-landed, and this plot never called it, so the panel and "colour the protein
-by PAE" drew the same quantity two different ways.
+Build 74 introduced the green-to-red predicted-aligned-error scale. It was
+correct and it looked wrong: the good end sat at a light green, and since
+nearly every pair in a confident model IS good, the plot came out as a pale
+slab — the brightest thing in the margin and harder to read than the plain
+fade it replaced.
 
-Both now run off the one ramp, and it runs green through amber to red —
-confident to uncertain. That is a deliberate departure from the AlphaFold
-server's green-to-white, which it is worth being plain about: on dark glass
-their pale end IS the background, so a region of high error and a region
-with no data look the same, and "these two domains are not placed relative
-to each other" is exactly the reading that disappears.
+Every stop is now a step darker: medium green through deep orange to dark
+red. Same order, same hues, same Angstrom scale bar underneath. The diagonal
+and the less certain termini are visible again, and the panel sits in the
+window instead of shouting over it.
 
-Under the plot there is now an Ångström scale bar with ticks, in the manner
-of the AlphaFold server. It samples the ramp rather than carrying a second
-copy of its colours, so the key cannot drift away from the plot above it.
+Nothing else changed. If you are on build 74 this is the only difference you
+will see, and it is the difference between a plot you can read and one you
+squint at.
 
-A well-predicted single-domain model still reads as one flat green field.
-That is the honest picture, not a fault in the plot: almost every pair in
-such a model is under 6 Å. Stretching the low end to make it look more
-interesting would draw domain structure into a model that does not have
-any.
+WHAT ARRIVED IN 74, IF YOU SKIPPED IT
 
-THE LIGAND CARD SHOWS WHAT THE LIGAND IS TOUCHING
+The matrix panel and "colour the protein by PAE" now run off one shared
+ramp. They did not before: the panel faded a single colour by opacity while
+the viewport used the ramp library, so the same quantity was drawn two ways.
+An Angstrom scale bar sits under the plot, sampling the ramp rather than
+carrying its own copy of the colours.
 
-Atoms that contact the protein now carry a soft cyan halo, labelled with
-the residue they touch. Hover a halo and the tooltip lists every
-interaction that atom makes: the type, the partner atom, the distance in
-Ångströms, and whatever else the geometry settled — whether a stack is
-parallel or T-shaped, which water a bridge runs through.
+Green for confident and red for uncertain is a deliberate departure from the
+AlphaFold server's green-to-white. On dark glass their pale end IS the
+background, so high error and no data look identical, and that is exactly
+the reading worth seeing.
 
-The numbers are the ones the interactions panel already measured, not a
-second pass over the geometry, so the halo and the row above it cannot
-disagree.
+On the ligand card, atoms touching the protein carry a soft cyan halo
+labelled with the residue they touch. Hover one for the interaction type,
+the partner atom, the distance, and whatever else the geometry settled —
+whether a stack is parallel or T-shaped, which water a bridge runs through.
+The numbers come from the profile the interactions panel already measured.
 
-ATP in 1ATP makes 27 contacts over 18 atoms, and drawing eighteen captions
-across a skeletal formula hides the molecule completely. Labels are placed
-to avoid each other AND the drawing's own atom labels, a label with nowhere
-clear to sit is left out rather than drawn over the chemistry, and nothing
-is ever drawn half outside the card. The closest contact keeps its caption
-when two compete. In the collapsed margin the halos are drawn without
-labels, because an inset wide enough for them would leave no molecule.
-
-A water never takes the visible label. Waters are in the environment on
-purpose so that a bridge has something to bridge through, which means the
-nearest thing to a phosphate oxygen is often an HOH; the water is still in
-the tooltip, where the bridge is the point.
+ATP in 1ATP makes 27 contacts over 18 atoms; drawing every caption hides the
+molecule. Labels avoid each other and the drawing's own atom labels, any
+that will not fit are left out rather than drawn over the chemistry, and the
+closest contact keeps its caption when two compete. A water never takes the
+visible label — it stays in the tooltip, where the bridge is the point.

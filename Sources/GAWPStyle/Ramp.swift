@@ -328,13 +328,23 @@ public enum Ramps {
     /// olive in OKLCH, and the amber midpoint is also the reading a user
     /// wants — "uncertain, but not hopeless".
     ///
-    /// **LIGHTNESS FALLS FROM GOOD TO BAD, 0.82 → 0.68 → 0.55**, because §4
+    /// **LIGHTNESS FALLS FROM GOOD TO BAD, 0.68 → 0.55 → 0.40**, because §4
     /// rule ① requires a sequential ramp to be monotonic in perceived
     /// lightness and `sequentialRampsAreMonotonic` enforces it. The first
     /// attempt at this was dark green → yellow → deep red, which is
     /// 0.40 → 0.68 → 0.55: a hump in the middle, and precisely the charge
     /// against jet — non-monotonic lightness invents visual structure that
     /// is not in the data.
+    ///
+    /// **AND THE SECOND ATTEMPT STARTED TOO LIGHT.** That one ran
+    /// 0.82 → 0.68 → 0.55, putting the GOOD end at `green light`. Almost
+    /// every pair in a confident model is good, so haemoglobin's matrix
+    /// came out a pale sage slab — the brightest thing on the glass and
+    /// harder to read than the monochrome fade it replaced. Found by
+    /// looking at the panel; no assertion distinguishes a legal ramp from
+    /// a handsome one, and this one passed every test. Dropping all three
+    /// stops a step keeps the order and the hues and gives the panel back
+    /// its weight.
     ///
     /// **A CONFIDENT MONOMER WILL STILL LOOK FLAT, AND SHOULD.** Most of
     /// haemoglobin alpha's matrix is under 6 Å, so almost all of it sits in
@@ -346,9 +356,9 @@ public enum Ramps {
         name: "PAE",
         kind: .sequential,
         stops: [
-            RampStop(t: 0, colour: c("green", .light)),
-            RampStop(t: 0.5, colour: c("yellow", .base)),
-            RampStop(t: 1, colour: c("red", .deep)),
+            RampStop(t: 0, colour: c("green", .base)),
+            RampStop(t: 0.5, colour: c("orange", .deep)),
+            RampStop(t: 1, colour: c("red", .dark)),
         ],
         bands: [], domain: (0, 30), centre: nil, units: "Å",
         convention: "NOT AlphaFold DB's green–white: green good, red bad, "
