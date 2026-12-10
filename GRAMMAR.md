@@ -109,7 +109,7 @@ call that the rim
 
 | Verb | Shape |
 |------|-------|
-| `load` | `load 1abc` · `load mutant.cif as the mutant` · `load x.pdb with x.xtc as the simulation` |
+| `load` | `load 1abc` · `load mutant.cif as the mutant` · `load x.pdb with x.xtc as the simulation` · `load smiles CC(=O)Oc1ccccc1C(=O)O` |
 | `show` | `show NOUN [as STYLE] [in COLOUR] [with DECORATION]` |
 | `hide` | `hide NOUN` |
 | `colour` | `colour NOUN in COLOUR` · `colour NOUN by PROPERTY` |
@@ -127,6 +127,27 @@ call that the rim
 | `re-resolve` | `re-resolve NAME` |
 
 Input-only, never written to script: **`work on STRUCTURE`** (see §7).
+
+### 4.1 `load smiles` — the one place a non-word is taken whole
+
+`load smiles <string>` reads a typed molecule. The string is taken as **one
+chunk, verbatim**, because a SMILES is full of characters the grammar
+otherwise owns:
+
+    load smiles CC(=O)Oc1ccccc1C(=O)O     aspirin
+    load smiles CN1C=NC2=C1C(=O)N(C)C(=O)N2C    caffeine
+    load smiles c1ccccc1                  benzene
+
+**Brackets belong to the SMILES and nowhere else.** The parser refuses
+parentheses everywhere in the grammar — that rule is what keeps filters flat
+(§5.1) — and it makes exactly one exception: the chunk immediately after the
+word `smiles`. So `load smiles CC(=O)O and show (x)` is still refused, and the
+refusal names the second bracket rather than the molecule.
+
+What arrives is a `ChemComponent`, the same thing a ligand code resolves to,
+so every sentence that can name a ligand can name a typed molecule. A string
+RDKit cannot read is refused in RDKit's own words, which say which character
+it stopped at.
 
 ---
 

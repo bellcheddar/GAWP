@@ -23,6 +23,24 @@ import CRDKitShim
 /// That is what a flat drawing of a polyphosphate looks like.
 public enum SMILES {
 
+    /// **THE MOLECULES THE SPLASH OFFERS, HERE SO THEY CAN BE TESTED.**
+    ///
+    /// The same reason the splash reads its accession chips from the
+    /// bundle rather than hard-coding four: a chip that does not work is a
+    /// false promise made at first contact. These are strings rather than
+    /// files, so nothing can be missing — but a typo in one is the same
+    /// broken door, and `SMILESTests` builds every one of them.
+    ///
+    /// Glucose is there to exercise a stereocentre, which is the part of
+    /// SMILES a hand-written parser gets wrong and the reason RDKit is
+    /// vendored at all.
+    public static let examples: [(name: String, smiles: String)] = [
+        ("aspirin", "CC(=O)Oc1ccccc1C(=O)O"),
+        ("caffeine", "CN1C=NC2=C1C(=O)N(C)C(=O)N2C"),
+        ("benzene", "c1ccccc1"),
+        ("glucose", "OC[C@H]1OC(O)[C@H](O)[C@@H](O)[C@@H]1O"),
+    ]
+
     /// What went wrong, in words a reader who typed the string can act on.
     /// RDKit's own message is carried through rather than replaced: it says
     /// which character it stopped at, which is the useful part.

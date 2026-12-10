@@ -40,6 +40,8 @@ struct HelpPage: View {
                     section("start here", "The script is the figure",
                             HelpContent.introduction)
                     grammarSection
+                    section("a molecule you type", "SMILES, read on "
+                            + "this Mac", HelpContent.molecules)
                     section("the chat tab", "Asking, as opposed to telling",
                             HelpContent.chat)
                     panelsSection

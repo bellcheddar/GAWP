@@ -69,6 +69,8 @@ struct SplashDoors: View {
                 alphafoldBay
                 Divider().overlay(swiftUIColour(theme.border))
                 localBay
+                Divider().overlay(swiftUIColour(theme.border))
+                smilesBay
             }
             // **AND THE ROW TAKES ITS NATURAL HEIGHT.** A `Divider()` in
             // an `HStack` is a vertical rule that expands to fill whatever
@@ -289,6 +291,73 @@ struct SplashDoors: View {
         }
     }
 
+    // MARK: - Door four: a molecule you type
+
+    /// **THE FOURTH DOOR.** Marc, 2026-12-09: *"on the splash screen add a
+    /// third panel to the right of 'YOURS' named 'SMILES' for loading
+    /// SMILES strings"*.
+    ///
+    /// The other three doors are places a structure comes FROM. This one
+    /// is a structure that does not exist until it is typed — RDKit reads
+    /// the string on this machine, lays it out and embeds it, and what
+    /// lands on the canvas is a `Structure` like any other.
+    ///
+    /// **ONE SENTENCE, AND NO PROMISE ABOUT THE STYLE.** The PDB and
+    /// AlphaFold doors emit three lines each, because their blurbs promise
+    /// a rainbow cartoon and a pLDDT ramp and §1 says the script has to
+    /// make that true. This blurb promises only the molecule, so the door
+    /// writes only `load smiles ...` — a `show` line here would be a
+    /// styling decision made on the user's behalf and written into their
+    /// script before they had seen the molecule.
+    /// The sentence a named example writes. One place, because two rows
+    /// of chips now call it and a second copy is how they would come to
+    /// disagree about which molecule a name means.
+    private func load(_ name: String) {
+        guard let found = SMILES.examples
+                .first(where: { $0.name == name }) else { return }
+        onStatement("load smiles \(found.smiles)")
+    }
+
+    private var smilesBay: some View {
+        Bay(theme: theme,
+            kicker: "SMILES",
+            title: "A molecule you type",
+            blurb: "A SMILES string, read on this Mac: laid out flat and "
+                 + "embedded in three dimensions. Nothing is uploaded.") {
+            AccessionField(
+                theme: theme, placeholder: SMILES.examples[0].smiles,
+                statements: { ["load smiles \($0)"] },
+                onStatement: onStatement)
+            // **NAMED, NOT SPELLED OUT.** A row of chips reading
+            // `CN1C=NC2=C1C(=O)N(C)C(=O)N2C` teaches nobody anything and
+            // is unreadable at caption size; the name is what a reader
+            // recognises, and the string it writes is in the script a
+            // moment later where they can see it.
+            //
+            // **TWO ROWS OF TWO, because four does not fit.** A fourth bay
+            // makes every bay a quarter of the window instead of a third,
+            // and four names in a quarter wrapped INSIDE each chip: the
+            // first screenshot of this door read "asp ir…", "ben ze…",
+            // "gluc ose". Two rows is the only arrangement of four short
+            // names that fits the narrower column without shrinking the
+            // type below the caption size everything else here uses.
+            ChipRow(theme: theme, label: "Try one",
+                    chips: Array(SMILES.examples.prefix(2).map(\.name))) {
+                load($0)
+            }
+            ChipRow(theme: theme, label: "or",
+                    chips: Array(SMILES.examples.dropFirst(2).map(\.name))) {
+                load($0)
+            }
+            Text("Read by RDKit, which is inside the app. A string it "
+                 + "cannot read is refused in its own words, naming the "
+                 + "character it stopped at.")
+                .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                .foregroundStyle(swiftUIColour(theme.secondaryText))
+                .padding(.top, 2)
+        }
+    }
+
     // MARK: - The foot: sentences, then who made it
 
     /// **THE STARTER SENTENCES, which are an invitation and not a
@@ -384,6 +453,7 @@ struct SplashDoors: View {
     /// on his own ruling that it is public: *"Email is not private and is
     /// allowed"*.
     static let links: [(title: String, url: String)] = [
+        ("gawp.mdeller.com", "https://gawp.mdeller.com"),
         ("mdeller.com", "https://mdeller.com"),
         ("marcdeller.com", "https://marcdeller.com"),
         ("structural-biology.com", "https://structural-biology.com"),

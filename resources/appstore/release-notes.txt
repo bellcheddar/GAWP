@@ -1,57 +1,62 @@
-Build 70 (1.70): what to test
+Build 71 (1.71): what to test
 
-TYPE A MOLECULE. This build carries RDKit inside it, offline, so a SMILES
-string is now a thing you can load:
+THE END OF A ROTATION, MEASURED THIS TIME. Your words against 69 and 70:
+"still flickers and jumps after rotation stops". Build 70 fixed the settle;
+this build fixes the let-go. Spin 6VXX and watch the instant your hand
+leaves the trackpad.
 
-    load smiles CC(=O)Oc1ccccc1C(=O)O          aspirin
-    load smiles CN1C=NC2=C1C(=O)N(C)C(=O)N2C   caffeine
-    load smiles OCC1OC(O)C(O)C(O)C1O           glucose
+What was happening: the right margin's three bottom panels — annotations,
+contacts, and the depositors' header — were rebuilt every time the script
+changed, and a rotation rewrites its camera sentence on every frame. None
+of those three panels can show anything different because the camera moved.
+Five runs each, worst gap between two drawn frames at the release:
 
-It works in the command window, in the chat and in gawp-cli, and it comes
-through the same mmCIF reader every other structure does — nothing here
-builds a structure by hand. The status bar says PREDICTED, because the
-coordinates are a distance-geometry embedding, not an experiment that
-forgot to say so.
+    build 70     81.9 ms     five display frames missed
+    build 71     48.6 ms     three
 
-THE END OF A ROTATION. Your words against 69: "still flickers and jumps
-after rotation stops". Turn something and let go, and watch the last second
-rather than the picture. Each refinement now arrives over a fifth of a
-second instead of replacing the screen in one swap — the converged one
-included, which was the step you could see.
+They are now one view that compares its inputs and skips the work when they
+have not changed. Three frames is still three frames — something else is
+missing two to three frames at every release, it is not the margin and not
+the renderer, and I have not found it yet.
 
-THREE WRONG TURNS, because the first two looked right. Tapering the
-denoiser across its cutoff failed its own check: frames are shown when the
-sample count DOUBLES, so the last one before the cutoff is 129, and a taper
-still working there loses its remaining strength in one visible step.
-Removing the cutoff altogether read better — grain 3.00 against 3.42 — and
-was wrong: that filter was measured against a converged reference and past
-eight samples it is no nearer the truth, so 3.00 is smoother AND further
-from the structure. The actual fault was the instant swap.
+A SMILES DOOR ON THE SPLASH SCREEN. Fourth bay, right of YOURS. Type a
+string or click a name:
 
-WHAT IS STILL THERE, AND NOW MEASURED. "Molecule flickers and stutters on
-rotation" has a second half that is NOT fixed in this build. On 6VXX, the
-spike trimer, a drag measures:
+    aspirin · caffeine · benzene · glucose
 
-  frames                     175 in 3.0 s (58.2 fps)
-  frame interval             16.7 ms median, 17.8 ms p95
-  worst frame at the press   50.1 ms
-  worst frame at the release 80.8 ms
+Each writes one sentence and nothing else. No show line is written for you,
+because that would be a styling decision made on your behalf and put in
+your script before you had seen the molecule.
 
-So the middle of a stroke runs at the display's own rate and both ends
-bump. Short strokes will still feel uneven on a big structure; a long slow
-turn should feel clean. That difference is the thing to confirm.
+AN ABOUT BOX WITH SOMEWHERE TO GO. GAWP menu > About GAWP. It carries
+gawp.mdeller.com, mdeller.com, marcdeller.com, structural-biology.com, the
+GitHub repository and your address, read from the one list the splash foot
+already uses rather than a second copy. The standard macOS panel takes
+extra content only as a Credits resource, which is a second document in a
+second format, so this is a view like every other view here.
 
-WHY IT SURVIVED SIXTY-NINE BUILDS. The gate drags 1UBQ and 1ATP only. Every
-number above is invisible to it, which is why a green gate and your report
-disagreed. The press frame is three passes at once — about 17 ms of pick-id
-raster, about 17 ms of filtering, a 16 ms trace — so removing any one of
-them halves the overshoot and none of them is "the cause". The release
-hitch has now survived three hypotheses and wants per-pass GPU timing, not
-a fourth guess.
+TWO CAPTIONS GONE, as you asked. "TPSA by Ertl 2000..." is off the ligand
+cards and "...not MolProbity contours" is off the Ramachandran plot. Both
+claims moved into the help page, under Ligands and Ramachandran, rather
+than being deleted: the numbers still have to say which method they are
+somewhere a reader can reach. The two tests that pinned those sentences
+moved with them instead of being removed. The second TPSA figure stays on
+the card when it differs from the first — that is a value, not a citation,
+and it is what a reader comparing with PubChem needs.
 
-ONE THING YOU CANNOT SEE but that mattered. The store package signs the
-twenty-two RDKit libraries this build adds. Unsigned nested libraries fail
-Apple's validation and macOS's own library validation, and the rehearsal
-now checks it rather than assuming.
+SMILES IS NOW IN THE DOCUMENTATION. Help page, README, GRAMMAR.md and
+gawp.mdeller.com all describe typed molecules and the vendored RDKit;
+before this build the word SMILES appeared in none of them. The README also
+said "GAWP vendors no scientific library", which stopped being true in
+build 70 — it now says which one, which version, what it is for, and that
+nothing is uploaded when you type a molecule.
 
-2,789 tests across 8 bundles.
+WHAT I GOT WRONG ON THE WAY, since the notes are the record: I rewrote the
+site-marker overlay to fix the rotation hitch after a sampler put the
+largest share of the work there. With that overlay removed entirely the
+hitch was unchanged — the profile was a three-second total and I read it as
+one 80 ms event. The rewrite is kept, because it does remove twenty view
+rebuilds per frame during a drag, and its comment now says plainly that it
+was not the fix. Four other suspects were measured and cleared the same
+way, each with five runs rather than the one I had been using: the number
+is quantised to 16.7 ms, so a single reading proves almost nothing.

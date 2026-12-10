@@ -92,17 +92,33 @@ public enum HelpContent {
                + "from the file and the databases it names, each with its "
                + "source; a question GAWP cannot answer is refused out "
                + "loud rather than guessed at."),
+        // **AND THIS IS WHERE THE BASIS IS SAID.** The plot's own caption
+        // carried it until 2026-12-09; §9 model honesty is not satisfied
+        // by a sentence nobody can find, so it is here, where the panel
+        // is explained, rather than nowhere.
         ("Ramachandran", "φ/ψ for every residue, against the favoured and "
                        + "allowed contours. Outliers are listed, and "
-                       + "clicking one selects it in the figure."),
+                       + "clicking one selects it in the figure. The "
+                       + "regions are published broad φ/ψ regions, NOT "
+                       + "MolProbity's smoothed contours: an outlier here "
+                       + "is not a validation-grade outlier, and a count "
+                       + "from this plot will not match one from "
+                       + "MolProbity."),
         ("Matrix", "The predicted aligned error of a model, or the "
                  + "per-residue RSRZ of a crystal structure. A method "
                  + "that has neither says so."),
         ("Header", "What the depositors wrote: method, resolution, "
                  + "R-factors, space group, the citation."),
+        // Likewise the two methods, which the card printed under every
+        // molecule until 2026-12-09.
         ("Ligands", "Every bound component, ranked by how much of it is "
                   + "buried. Each is drawn as a 2-D diagram with its "
-                  + "formula, weight, TPSA and cLogP."),
+                  + "formula, weight, TPSA and cLogP. TPSA is Ertl's 2000 "
+                  + "definition, which counts nitrogen and oxygen only; "
+                  + "PubChem publishes the variant that includes sulfur "
+                  + "and phosphorus, and a card shows that second number "
+                  + "whenever the two differ. cLogP is Wildman-Crippen "
+                  + "1999."),
         ("Contacts", "The interactions a chosen ligand makes: hydrogen "
                    + "bonds, hydrophobic contacts, salt bridges, "
                    + "π-stacking and the rest, each naming its residue."),
@@ -116,6 +132,22 @@ public enum HelpContent {
         + "move you see is a line you can read, edit, save and re-run. "
         + "Type a sentence below the figure, or pick one from the menus "
         + "and watch it appear in the script."
+
+    /// **A MOLECULE YOU TYPE.** The one door that is not a place a
+    /// structure comes from, and the one scientific library GAWP vendors.
+    public static let molecules =
+        "A SMILES string is a structure like any other: `load smiles "
+        + "CC(=O)Oc1ccccc1C(=O)O` reads aspirin, lays it out flat and "
+        + "embeds it in three dimensions, and what arrives is the same "
+        + "kind of thing a ligand code resolves to — so the ligand card "
+        + "draws it, the viewport builds spheres and sticks from it, and "
+        + "every sentence that can name a ligand can name it. The string "
+        + "is taken whole, which is the one place brackets are allowed: "
+        + "they belong to the molecule, not to the grammar. RDKit does "
+        + "that reading and is inside the app, so a molecule you type is "
+        + "read on this Mac and nothing is uploaded; a string it cannot "
+        + "read is refused in its own words, which name the character it "
+        + "stopped at."
 
     /// The chat panel, which is a different thing from the grammar and is
     /// the part most likely to be mistaken for it.

@@ -241,6 +241,35 @@ if you know where the camera was.</span></div>
         </div>
       </div>
     </section>
+
+    <section>
+      <h2>A molecule you type</h2>
+      <p class="lede" style="margin-top:10px">A SMILES string is a structure
+        like any other: one sentence, and it is in the figure.</p>
+      <div class="spec" style="margin-top:18px"><span class="v">load smiles</span> CC(=O)Oc1ccccc1C(=O)O
+<span class="c">aspirin &mdash; read, laid out flat, and embedded in three dimensions</span>
+<span class="v">load smiles</span> CN1C=NC2=C1C(=O)N(C)C(=O)N2C
+<span class="c">caffeine</span>
+<span class="v">show</span> the ligand as sticks
+<span class="v">measure</span> the distance between atom 1 and atom 9</div>
+      <p style="margin-top:16px;color:var(--ink-2);font-size:15px">What arrives
+        is the same kind of thing a ligand code resolves to, so every sentence
+        that can name a ligand can name what you typed: the ligand card draws
+        it flat with its formula, weight, TPSA and cLogP, the viewport builds
+        spheres and sticks from its coordinates, and the selection grammar
+        names its atoms. It is not a second way of drawing a molecule.</p>
+      <div class="callout">
+        <p><b>RDKit does that reading, and it is inside the app.</b> Version
+          2025.03.6, 22 libraries, signed and shipped &mdash; so a string you
+          type is read on your own Mac. Nothing is uploaded, and GAWP asks no
+          service what your molecule is. A string RDKit cannot read is refused
+          in RDKit's own words, which name the character it stopped at.</p>
+        <p style="margin-top:10px">It is the one scientific library GAWP
+          vendors, for three things it will not write itself: reading SMILES,
+          laying a molecular graph out flat, and embedding one in three
+          dimensions. BSD 3-clause; the licences ship with it.</p>
+      </div>
+    </section>
   </div>
 </div>
 <div class="panel" id="annotation">
@@ -305,10 +334,10 @@ if you know where the camera was.</span></div>
         answers one question about whatever is loaded.</p>
       <div class="grid3" style="margin-top:20px">
 <div class="card"><h3>Chat</h3><p>Ask about the structure in plain English. Answers come from the file and the databases it names, each with its source; a question GAWP cannot answer is refused out loud rather than guessed at.</p></div>
-<div class="card"><h3>Ramachandran</h3><p>φ/ψ for every residue, against the favoured and allowed contours. Outliers are listed, and clicking one selects it in the figure.</p></div>
+<div class="card"><h3>Ramachandran</h3><p>φ/ψ for every residue, against the favoured and allowed contours. Outliers are listed, and clicking one selects it in the figure. The regions are published broad φ/ψ regions, NOT MolProbity&#x27;s smoothed contours: an outlier here is not a validation-grade outlier, and a count from this plot will not match one from MolProbity.</p></div>
 <div class="card"><h3>Matrix</h3><p>The predicted aligned error of a model, or the per-residue RSRZ of a crystal structure. A method that has neither says so.</p></div>
 <div class="card"><h3>Header</h3><p>What the depositors wrote: method, resolution, R-factors, space group, the citation.</p></div>
-<div class="card"><h3>Ligands</h3><p>Every bound component, ranked by how much of it is buried. Each is drawn as a 2-D diagram with its formula, weight, TPSA and cLogP.</p></div>
+<div class="card"><h3>Ligands</h3><p>Every bound component, ranked by how much of it is buried. Each is drawn as a 2-D diagram with its formula, weight, TPSA and cLogP. TPSA is Ertl&#x27;s 2000 definition, which counts nitrogen and oxygen only; PubChem publishes the variant that includes sulfur and phosphorus, and a card shows that second number whenever the two differ. cLogP is Wildman-Crippen 1999.</p></div>
 <div class="card"><h3>Contacts</h3><p>The interactions a chosen ligand makes: hydrogen bonds, hydrophobic contacts, salt bridges, π-stacking and the rest, each naming its residue.</p></div>
       </div>
     </section>
@@ -475,7 +504,7 @@ source: KLIFS structure 5902</span></div>
     <section class="doc">
       <span class="eyebrow">Privacy policy</span>
       <h2 style="margin-top:8px">GAWP collects nothing about you</h2>
-<p class="stamp">Last updated: 9 December 2026. Applies to GAWP for macOS, version 1.70.</p>
+<p class="stamp">Last updated: 9 December 2026. Applies to GAWP for macOS, version 1.71.</p>
 <h2>The short version</h2>
 <p>GAWP collects nothing about you. There is no account, no analytics, no crash reporting, no advertising identifier and no telemetry of any kind. Your structures, scripts and figures stay on your Mac unless you ask for a file to be fetched, and you can turn networking off entirely.</p>
 <h2>What GAWP sends, and when</h2>

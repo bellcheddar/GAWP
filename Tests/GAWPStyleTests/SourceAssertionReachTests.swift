@@ -166,6 +166,14 @@ struct SourceAssertionReachTests {
         // `--movetest`, which the gate runs: 4.39 Å of camera movement
         // before it, 0.0000 Å after.
         "TitleStrip.swift",
+        // **THE ABOUT BOX.** Build 71. It draws a version, a list of links
+        // and one credit line, writes no script statement and changes
+        // nothing about the figure — so none of the §1 assertions that read
+        // `GAWPApp.swift` by name has anything to say about it. The one
+        // check that does reach it already does: `AppSurfaceTests` reads
+        // every file in this directory, and caught a `shadow(` here before
+        // this list did.
+        "AboutCard.swift",
     ]
 
     @Test("the app target has not gained a file the assertions cannot see")

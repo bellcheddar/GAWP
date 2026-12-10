@@ -62,7 +62,7 @@ and is what lets the script sit over the structure without hiding it. The
 pre-26 approximations for both were tried and removed: a blurred rectangle is
 not Liquid Glass, and a cloud model is not an on-device one.
 
-**How it is tested.** 26 verbs, **2,805 tests green**, and acceptance checks
+**How it is tested.** 26 verbs, **2,807 tests green**, and acceptance checks
 that are not unit tests at all: they run the built binary, read what it prints,
 and compare it against what the figure actually contains:
 **76 on the language** and the data, **93 on the figures**. Sixteen of
@@ -186,6 +186,7 @@ meter shows.
 | | |
 |---|---|
 | **Open a structure** | From the PDB, from AlphaFold DB, or a local file. Drop it on the window, press ⌘O, or type `load 1ubq` |
+| **Type a molecule** | A SMILES string becomes a molecule you can draw, measure and export, read on this machine by the vendored RDKit: `load smiles CC(=O)Oc1ccccc1C(=O)O` |
 | **Opens it the right way up** | A kinase loads with its N-lobe at the top and its KLIFS motifs coloured; a GPCR with its transmembrane helices vertical and the extracellular side up, coloured by GPCRdb segment. Both from the database's own assignment, so a structure neither knows about keeps the deposited frame rather than being turned on a guess |
 | **Say what you want to see** | `show the ligand as sticks`, `colour the protein by B-factor`, `hide water`, `show only the binding site` |
 | **Select by meaning** | `the hydrophobic residues`, `residues in contact with the ATP`, `the cofactor`, `the disulfides`, `waters within 4 Å of chain B` |
@@ -428,11 +429,32 @@ still reads `with shadows`, so the same file traces on a Mac that can.
 
 ## 🔬 What GAWP stands on
 
-GAWP vendors no scientific library: the parsers, the selection engine, the
-geometry and the renderer are its own. What is listed here is what it **draws
-on** — data it fetches by accession, criteria it adopts rather than invents,
-and one table it generates at build time. Every DOI below was resolved and
-checked against the paper it names.
+GAWP vendors **one** scientific library, RDKit, for the three things below and
+nothing else. Everything else — the parsers, the selection engine, the
+geometry and the renderer — is its own. The rest of what is listed here is
+what GAWP **draws on**: data it fetches by accession, criteria it adopts
+rather than invents, and one table it generates at build time. Every DOI below
+was resolved and checked against the paper it names.
+
+**RDKit, vendored, for three things.** Reading a SMILES string, laying a
+molecular graph out flat, and embedding one in three dimensions. Version
+2025.03.6, arm64; 22 dylibs and 8.6 MB, the transitive closure of what the
+`CRDKitShim` C++ shim calls, signed and shipped inside the app. BSD 3-clause,
+with Boost 1.0 for the Boost libraries it pulls in; both licence files are in
+`Vendor/rdkit/`. Nothing is downloaded at build time and nothing is fetched at
+run time — a SMILES string you type is read on this machine.
+
+It is there because the parse is the easy half of that job: what a figure
+needs is coordinates, and getting a ring system, a stereocentre and a
+conformer right is years of other people's work. `Vendor/rdkit/README.md`
+records the decision, the measurements behind it, and one thing RDKit did
+**not** fix — the crowding on a polyphosphate's 2-D depiction, where its own
+placer gives the same 0.73 bond lengths GAWP's does.
+
+A molecule typed as SMILES becomes a `ChemComponent`, which is what GAWP
+already draws: the ligand card lays it out, the viewport builds spheres and
+sticks from its coordinates, and the selection grammar names its atoms. It is
+not a second way of drawing a molecule.
 
 **Databases GAWP fetches from.** All by accession; see *Network, privacy and
 the ledger* below.
@@ -539,6 +561,7 @@ new qualifiers, never a twenty-seventh verb.
 | Verb | What it does | Example |
 |---|---|---|
 | **`load`** | Opens a structure, by accession or path | `load 1ubq` |
+| **`load smiles`** | Reads a molecule you type, through RDKit | `load smiles CC(=O)Oc1ccccc1C(=O)O` |
 | **`show`** | Draws something, in a style | `show the ligand as sticks` |
 | **`hide`** | Stops drawing it | `hide water` |
 | **`colour`** | Colours a selection, flat or by a property | `colour the protein by B-factor` |

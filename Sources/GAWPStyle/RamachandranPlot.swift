@@ -137,8 +137,14 @@ public enum RamachandranPlot {
         let what = models > 1
             ? "\(placed.count) points from \(models) models"
             : "\(placed.count) residues"
+        // **THE BASIS IS NOT IN THIS CAPTION ANY MORE.** Marc,
+        // 2026-12-09: remove *"not molprobity..."* from the Ramachandran
+        // panel. `Ramachandran.basis` still says what the regions are and
+        // `isMolProbityEquivalent` is still false — what moved is WHERE a
+        // reader is told: the help page's Ramachandran entry, in
+        // `HelpContent.panels`, which is one click from the canvas and
+        // does not repeat itself under every plot.
         return "\(what) · \(favoured) favoured · "
-            + "\(outliers) outlier\(outliers == 1 ? "" : "s") · "
-            + "\(Ramachandran.basis)"
+            + "\(outliers) outlier\(outliers == 1 ? "" : "s")"
     }
 }

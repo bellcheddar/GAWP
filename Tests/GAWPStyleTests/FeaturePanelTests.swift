@@ -1,5 +1,6 @@
 import Testing
 import Foundation
+@testable import GAWPStyle
 
 /// **THE SIX-FEATURE PANEL, asserted from its source.**
 ///
@@ -124,15 +125,23 @@ struct FeaturePanelTests {
     /// counts nitrogen and oxygen, and PubChem publishes the one that
     /// includes sulfur and phosphorus. A figure a reader cannot check
     /// against the right source is one they have to trust.
-    @Test("the card names the method behind every number")
+    /// **THE METHODS ARE NAMED IN THE HELP PAGE NOW.** Marc, 2026-12-09,
+    /// had the method line removed from the ligands panel. The numbers
+    /// still have to say which method they are somewhere a reader can
+    /// reach, so the claim is in `HelpContent.panels` and this test is
+    /// pointed at it rather than deleted.
+    @Test("the help page names the method behind every number")
     func methodsAreNamed() throws {
         let text = try Self.source("LigandCard.swift")
-        #expect(text.contains("Ertl 2000"),
-                "the TPSA figure does not name its method")
-        #expect(text.contains("Wildman-Crippen 1999"),
-                "the cLogP figure does not name its method")
+        #expect(!text.contains("\"TPSA by Ertl 2000"),
+                "the method line is back under every card")
         #expect(text.contains("includingSulfurAndPhosphorus"),
                 "the card never offers the S and P variant, so a reader comparing it with PubChem sees a different number and no explanation")
+        let help = HelpContent.panels.first { $0.title == "Ligands" }?.says ?? ""
+        #expect(help.contains("Ertl"),
+                "the help page does not name the TPSA method: \(help)")
+        #expect(help.contains("Wildman-Crippen"),
+                "the help page does not name the cLogP method: \(help)")
     }
 
     /// **A PREDICTION AND A CRYSTAL ARE NOT JUDGED THE SAME WAY.**

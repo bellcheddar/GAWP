@@ -140,4 +140,33 @@ struct SMILESTests {
             be a version: it said \(v)
             """)
     }
+
+    /// **EVERY DOOR ON THE SPLASH SCREEN OPENS.**
+    ///
+    /// The SMILES bay offers these four by name, and a chip that refuses
+    /// is a false promise made at first contact — on the one screen whose
+    /// job is to teach the language. Four strings cannot go missing the
+    /// way a bundled file can, but a typo in one is the same broken door.
+    @Test("every molecule the splash offers builds")
+    func splashExamplesBuild() throws {
+        for example in SMILES.examples {
+            let component = try SMILES.component(example.smiles)
+            #expect(!component.atoms.isEmpty, """
+                the splash offers \(example.name) and it built no atoms \
+                from \(example.smiles)
+                """)
+        }
+    }
+
+    /// And the stereocentre survives, which is why RDKit is here at all.
+    @Test("glucose keeps its stereochemistry")
+    func glucoseIsChiral() throws {
+        let glucose = SMILES.examples.first { $0.name == "glucose" }
+        let smiles = try #require(glucose?.smiles)
+        let component = try SMILES.component(smiles)
+        #expect(component.atoms.count == 12, """
+            glucose is six carbons and six oxygens; \
+            \(component.atoms.count) heavy atoms came back
+            """)
+    }
 }

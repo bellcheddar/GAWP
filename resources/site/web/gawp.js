@@ -37,7 +37,9 @@
     { verb: 'show', rest: ' the protein as cartoon',
       state: '3 statements \u00b7 the catalytic subunit drawn' },
     { verb: 'colour', rest: ' the protein by motif',
-      state: '4 statements \u00b7 19 motifs keyed from KLIFS' }
+      state: '4 statements \u00b7 19 motifs keyed from KLIFS' },
+    { verb: 'load smiles', rest: ' CC(=O)Oc1ccccc1C(=O)O',
+      state: '5 statements \u00b7 aspirin \u00b7 13 heavy atoms, read by RDKit' }
   ];
   var resting = demo.innerHTML, restingState = state.textContent;
   var caret = document.createElement('span');

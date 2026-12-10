@@ -122,16 +122,24 @@ struct RamachandranPlotTests {
         #expect(got.count == 3, "matched \(got.count) of 3")
     }
 
-    /// §9 MODEL HONESTY. `isMolProbityEquivalent` is false, so the caption
-    /// must not let a reader take these contours for validation-grade ones.
-    @Test("the caption names the basis")
+    /// §9 MODEL HONESTY, SAID WHERE A READER CAN FIND IT.
+    ///
+    /// The caption carried the basis until Marc had it taken off the panel
+    /// on 2026-12-09. The CLAIM did not go — it moved to the help page's
+    /// Ramachandran entry — and this test moved with it, because a claim
+    /// whose test was deleted is a claim that leaves quietly next time.
+    @Test("the basis is said in the help page, and not under the plot")
     func captionIsHonest() throws {
         let caption = RamachandranPlot.caption(RamachandranPlot.place(try Self.ubiquitin()))
         #expect(caption.contains("74 residues"), "\(caption)")
-        #expect(caption.contains(Ramachandran.basis),
-                "the caption does not say what the regions are from: \(caption)")
+        #expect(!caption.contains(Ramachandran.basis),
+                "the basis is back under the plot: \(caption)")
+        let help = HelpContent.panels
+            .first { $0.title == "Ramachandran" }?.says ?? ""
+        #expect(help.contains("MolProbity"),
+                "nothing now tells a reader these are not MolProbity contours: \(help)")
         #expect(!Ramachandran.isMolProbityEquivalent,
-                "if this is now MolProbity-equivalent the caption should say so")
+                "if this is now MolProbity-equivalent the help page should say so")
     }
 }
 

@@ -7,7 +7,7 @@ dimensions. What is here is enough for those and nothing else.
 | | |
 |---|---|
 | version | 2025.03.6, arm64 |
-| `lib/` | 21 dylibs, 8.5 MB, the transitive closure of what `CRDKitShim` calls |
+| `lib/` | 22 dylibs, 8.6 MB, the transitive closure of what `CRDKitShim` calls (each with a version symlink beside it, so `lib/` lists 44 entries) |
 | `include/` | 1,278 headers, 9.6 MB — the exact closure `clang -MM` reports for `shim.cpp`, RDKit's and Boost 1.82's together |
 | licences | `LICENSE-RDKit.txt` (BSD 3-clause), `LICENSE-Boost.txt` (Boost 1.0) |
 

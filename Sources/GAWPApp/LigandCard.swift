@@ -328,10 +328,21 @@ struct LigandCard: View {
 
     private func caption(tpsa: PolarSurfaceArea.Result,
                          logP: CrippenLogP.Result) -> String {
-        var parts = ["TPSA by Ertl 2000, N and O only"]
+        // **THE METHOD LINE IS GONE FROM THIS PANEL.** Marc, 2026-12-09:
+        // remove *"TPSA by Ertl..."* from the ligands panel. Where each
+        // number comes from now lives in the help page, under Ligands —
+        // `HelpContent.panels` — rather than under every card.
+        //
+        // **THE SECOND NUMBER IS NOT A CITATION AND STAYS.** TPSA has two
+        // published variants that differ by 28.24 on dasatinib alone:
+        // Ertl's counts nitrogen and oxygen, PubChem publishes the one
+        // that includes sulfur and phosphorus. A reader comparing GAWP's
+        // figure with PubChem's sees the other number here instead of
+        // concluding one of the two is wrong.
+        var parts: [String] = []
         if tpsa.includingSulfurAndPhosphorus != tpsa.value {
-            parts[0] += String(format: " (%.1f with S and P)",
-                               tpsa.includingSulfurAndPhosphorus)
+            parts.append(String(format: "TPSA %.1f with S and P",
+                                tpsa.includingSulfurAndPhosphorus))
         }
         if logP.value != nil {
             parts.append("cLogP by Wildman-Crippen 1999")
