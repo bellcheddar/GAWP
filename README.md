@@ -72,7 +72,7 @@ percentage of pixels that change when a surface is hidden, the contrast between
 the two palettes — because a viewer that cannot be checked is a viewer whose
 figures cannot be either.
 
-<img src="docs/images/gawp-splash.png" alt="GAWP's opening window: three doors — a PDB accession, an AlphaFold DB accession, or a file on this Mac — and four example sentences that open the built-in 1ATP and run on it." width="100%">
+<img src="docs/images/gawp-splash.png" alt="GAWP's opening window: four doors — a PDB accession, an AlphaFold DB accession, a file on this Mac, or a SMILES string typed in — and four example sentences that open the built-in 1ATP and run on it." width="100%">
 
 <sup>What GAWP opens to. Three ways in — a deposited structure by accession, a
 predicted model by UniProt accession, or a file on this Mac — and four
