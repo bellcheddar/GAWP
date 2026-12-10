@@ -21938,3 +21938,50 @@ was measured on 1UBQ, where the mean passes the finished picture at about
 18 samples. A structure forty times the size does not reach the same
 relative grain at the same count, and the constant does not know that. That
 is where the next attempt starts; 6VXX goes into the set when it passes.
+
+#### Twenty-two plateaus for four pictures
+
+The settle's speckle check cut its series into plateaus wherever grain moved
+by more than 0.005. The frames-per-change check forty lines above it had
+already written down why that is wrong — *"the fade makes grain move a
+little on every reading"* — and counted refinements instead. The grain
+check went on cutting the series.
+
+Readings are taken every 20 ms and each new picture cross-fades in over
+200 ms, so about ten readings of every change are blends of two images.
+`SettleSpeckle.persistent` requires two consecutive readings before it
+fails, and ten in a row clears that easily. On 6VXX it produced **22
+plateaus out of 4 showings** and failed on a step of 8.48 "at 7 samples" —
+below `RefinementSteps.fewestWorthShowing`, a count at which the renderer
+puts nothing on screen at all. That was the tell.
+
+Readings now carry `FrameCounter.refinementsShown` and a timestamp, are
+grouped by the showing they belong to, and only those at least one fade old
+are kept. The same structure, measured properly:
+
+| | before | after |
+|---|---|---|
+| 6VXX | 22 plateaus, worst 1.10×, FAILED | 5 pictures, worst 1.06×, passes |
+
+    grain by step: 0:8.21  15:8.15  31:8.01  63:7.88  125:7.68
+
+The held frame and four showings, falling monotonically to the settled
+7.68. That is what a settle is supposed to look like, and it was there all
+along underneath the blends.
+
+The gate's own three scenes, unchanged in behaviour and now legible:
+
+| scene | pictures | worst step |
+|---|---|---|
+| 1UBQ | 0:3.92 32:4.80 62:4.79 126:4.50 | 1.07× |
+| 1ATP | 0:7.49 30:8.01 62:7.91 128:7.63 | 1.04× |
+| 1UBQ surface | 0:1.02 30:0.95 62:0.94 127:0.94 | 1.01× |
+
+**And the grouping can legitimately leave nothing to judge** — a picture
+shown for less than one fade is never read — so that case now prints
+`NOT MEASURED` with the counts. Everything below that branch, the
+frames-per-change check included, used to hang off a non-empty list and
+would have passed in silence.
+
+One of 6VXX's two failures is gone, correctly. The other two are the real
+ones: 79 pt of framing drift, and 3.74 s to converge.

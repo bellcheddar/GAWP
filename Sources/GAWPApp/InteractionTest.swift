@@ -2917,7 +2917,8 @@ extension InteractionTest {
         // frame-to-frame difference is exactly zero, so nothing measured
         // so far could see it. Sampled through the settle and compared
         // with the converged picture's own grain at the end.
-        var grainSeen: [(samples: Int, grain: Double)] = []
+        var grainSeen: [(samples: Int, shown: Int, at: Double,
+                         grain: Double)] = []
         // **AND HOW MANY TIMES IT WAS PUT ON SCREEN GETTING THERE.**
         //
         // The convergence TIME was never the complaint: a still figure is
@@ -3075,7 +3076,8 @@ extension InteractionTest {
             while CACurrentMediaTime() < until {
                 let n = FrameCounter.shared.settledSamples
                 if let g = centreProbe?.grain() {
-                    grainSeen.append((n, g))
+                    grainSeen.append((n, FrameCounter.shared.refinementsShown,
+                                      CACurrentMediaTime(), g))
                 }
                 if n >= 256 { break }
                 try? await Task.sleep(for: .milliseconds(20))
@@ -3130,22 +3132,70 @@ extension InteractionTest {
             // picture at the start of a settle is always the one the
             // gesture left. What this rule governs is every plateau after
             // it.
-            var plateaus: [(samples: Int, grain: Double)] = []
-            for r in grainSeen where abs(r.grain - (plateaus.last?.grain ?? -1)) > 0.005 {
-                plateaus.append(r)
+            // **ONE PICTURE PER SHOWING, READ AFTER IT HAS FINISHED
+            // ARRIVING — not one per change in the number.**
+            //
+            // Plateaus used to be cut out of the grain series: a reading
+            // that differed from the last by more than 0.005 started a new
+            // one. Forty lines up, the frames-per-change check already
+            // says why that is wrong — *"the fade makes grain move a
+            // little on every reading"* — and it counts refinements
+            // instead for exactly that reason. The grain check went on
+            // cutting the series.
+            //
+            // On 6VXX that made **twenty-two plateaus out of four
+            // showings**. Every reading taken while a picture cross-fades
+            // into the one before it is a blend of two images and a
+            // plateau of its own, and `SettleSpeckle.persistent` does not
+            // exclude them: at one reading per 20 ms a 200 ms fade gives
+            // ten, so two consecutive mid-fade blends are easy to come by.
+            // The step it failed on, 8.48 "at 7 samples", is below
+            // `RefinementSteps.fewestWorthShowing` — a count at which the
+            // renderer shows nothing — which is the tell that what was
+            // measured was never a picture anybody chose to put up.
+            //
+            // So readings are grouped by `FrameCounter.refinementsShown`,
+            // which changes exactly when the screen does, and within a
+            // group only those at least a fade old are kept. What is left
+            // is each picture as the eye finally has it.
+            var groups: [(shown: Int, samples: Int, at: Double,
+                          grains: [Double])] = []
+            for r in grainSeen {
+                if groups.last?.shown != r.shown {
+                    groups.append((r.shown, r.samples, r.at, []))
+                }
+                if r.at - groups[groups.count - 1].at
+                    >= ImpostorRenderer.fadeSeconds {
+                    groups[groups.count - 1].grains.append(r.grain)
+                }
+            }
+            let plateaus: [(samples: Int, grain: Double)] = groups.compactMap {
+                g in g.grains.first.map { (samples: g.samples, grain: $0) }
             }
             let handover = plateaus.first?.grain
             let steps = plateaus.dropFirst().filter { $0.samples < 256 }
+            // **AND IF THERE ARE NONE, THAT IS SAID OUT LOUD.**
+            //
+            // Everything below hangs off `!steps.isEmpty`, including the
+            // frames-per-change check, so a settle that produced no
+            // readable picture used to pass this stage in silence. The
+            // grouping above can empty it legitimately — a picture shown
+            // for less than one fade is never read — and a check that
+            // stops running is the one failure mode that looks exactly
+            // like success.
+            if reference == nil || steps.isEmpty {
+                print("drag      NOT MEASURED — \(plateaus.count) picture(s) "
+                      + "stayed up long enough to read, of "
+                      + "\(groups.count) shown; nothing to judge")
+            }
             if let settled = reference, !steps.isEmpty {
                 let worst = steps.max(by: { $0.grain < $1.grain })!
                 // Only where the picture changed: a reading every 20 ms
                 // across a settle is ninety numbers, and eighty-five of
                 // them are the same held image read again.
                 var steps: [String] = []
-                var previous = -1.0
-                for r in grainSeen where abs(r.grain - previous) > 0.005 {
+                for r in plateaus {
                     steps.append(String(format: "%d:%.2f", r.samples, r.grain))
-                    previous = r.grain
                 }
                 print("drag      grain by step: " + steps.joined(separator: " "))
                 // **AND EACH NEW PICTURE ARRIVES OVER SEVERAL
@@ -3207,8 +3257,13 @@ extension InteractionTest {
                 // was added on 2026-12-09 when the ratio alone failed the
                 // cleanest scene in the set and passed two with three times
                 // its speckle. `SettleSpeckle.floor` carries the numbers.
-                let readings = grainSeen.map {
-                    SettleSpeckle.Reading(samples: $0.samples, grain: $0.grain)
+                // Every stable reading of every picture, in order, so
+                // that "two consecutive readings" still means two looks at
+                // something that was actually on screen.
+                let readings = groups.flatMap { g in
+                    g.grains.map {
+                        SettleSpeckle.Reading(samples: g.samples, grain: $0)
+                    }
                 }
                 let persisted = SettleSpeckle.persistent(
                     in: readings, settled: settled, handover: handover)
