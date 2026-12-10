@@ -281,3 +281,13 @@ fi
 # upload as a failure.
 ./scripts/site-current.sh \
   || echo "site      the website is not this build's; ./scripts/deploy-site.sh"
+
+# **AND WHETHER THE PAGE'S PICTURES ARE THIS BUILD'S.** `site-current.sh`
+# compares the page's version string, which says nothing about the figures on
+# it: `resources/site/web/img` is derived from the store captures by
+# `site-images.py`, and on 2026-12-10 the captures were re-shot and that
+# script was not run, so the live page showed a different app from the
+# submission beside it. Same reason as above for being loud and not fatal.
+python3 scripts/site-images.py --check \
+  || echo "site      the page's pictures are older than the captures; \
+python3 scripts/site-images.py && ./scripts/deploy-site.sh"

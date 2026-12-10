@@ -62,7 +62,42 @@ def sips(*args: str) -> None:
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def stale() -> list[str]:
+    """Web copies older than the capture they are derived from.
+
+    **THE STEP THAT GETS MISSED.** On 2026-12-10 the eight store captures
+    were re-shot from one build-71 binary and nobody ran this script, so
+    `resources/site/web/img` kept its 2026-12-04 copies and the live site
+    showed a different app from the one in the App Store submission. Both
+    sets were produced from the app and both looked right in isolation,
+    which is exactly the shape of defect this repository keeps finding.
+
+    Reported rather than fixed silently: the caller decides, and `--check`
+    makes it an exit code so a release script can refuse.
+    """
+    out = []
+    for name, src in sorted(FIGURES.items()):
+        web = OUT / f"{name}.png"
+        if not src.exists() or not web.exists():
+            continue
+        if web.stat().st_mtime < src.stat().st_mtime:
+            out.append(f"{name}.png is older than {src.name}")
+    return out
+
+
 def main() -> int:
+    if "--check" in sys.argv:
+        behind = stale()
+        for line in behind:
+            print(f"site      {line}", file=sys.stderr)
+        if behind:
+            print("site      run python3 scripts/site-images.py — a "
+                  "re-shoot is not finished until the web copies follow",
+                  file=sys.stderr)
+            return 1
+        print("site      the web copies are no older than their captures")
+        return 0
+
     OUT.mkdir(parents=True, exist_ok=True)
 
     for name, src in FIGURES.items():
