@@ -657,7 +657,7 @@ remembered.
 
 ### Download it
 
-**[Download GAWP 1.74 for macOS](https://gawp.mdeller.com/download/GAWP-latest.zip)** — 26 MB,
+**[Download GAWP 1.75 for macOS](https://gawp.mdeller.com/download/GAWP-latest.zip)** — 26 MB,
 signed and **notarized by Apple**, no account of any kind needed. The same link
 and a per-version one live on
 **[gawp.mdeller.com](https://gawp.mdeller.com)**.
@@ -669,11 +669,11 @@ without any right-click trick.
 
 | | |
 |---|---|
-| version | 1.74 (build 74) |
-| file | `GAWP-1.74.zip` |
-| SHA-256 | `679daf1d91782a985ea87936ad9462d866f7caf7c6ee98ea9e05091851920cc8` |
+| version | 1.75 (build 75) |
+| file | `GAWP-1.75.zip` |
+| SHA-256 | `186be6356bde421e68e7445346008f4b46501a8853a133d4f26f2ae3be74651f` |
 
-Verify it before you open it if you like: `shasum -a 256 GAWP-1.74.zip`.
+Verify it before you open it if you like: `shasum -a 256 GAWP-1.75.zip`.
 
 ### Or from the App Store
 
