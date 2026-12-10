@@ -21890,3 +21890,51 @@ that has been quoted for the press since the pass-timer went in was one
 reading of a number with a 16.7 ms quantum.
 
 Where build 71 stands on 6VXX: press 2 frames median, release 3.
+
+#### A release budget, and what 6VXX fails on when the gate runs it
+
+Every drag budget in the gate watched the hand while it was still moving.
+Marc's report was about what happens **after** it stops, and nothing
+measured that. So the drag check now fails on a release worse than 4.5
+display intervals — 75 ms.
+
+**The budget sits between two frame counts deliberately.** The reading is
+quantised to 16.7 ms, so the values it can take are 33, 50, 66, 82 and
+nothing between; a budget ON a boundary is a coin toss about which side a
+run lands. Eighteen runs across the three scenes in the set:
+
+| scene | release worst, range |
+|---|---|
+| 1UBQ | 47.3 – 62.9 ms |
+| 1ATP | 32.0 – 47.8 ms |
+| 6VXX | 48.6 – 66.0 ms |
+
+75 ms clears the worst of those by half a frame and fires on the 82 ms
+five-frame release that build 70 shipped.
+
+**And 6VXX was put in the drag set, failed twice on its first run, and was
+taken out again.** Both failures are real and neither is caused by running
+it there:
+
+- *the figure was 79 pt from the middle of the visible canvas at one point
+  of the turn, more than 72*
+- *the figure kept refining for 3.77 s after the hand came off, which reads
+  as shimmer* — 256 traced samples, shown 4 times on the way
+
+The second is the other half of what Marc reported, and the settle report
+says why the eye catches it:
+
+    the frame held at the release    7.13 grain
+    a settling step at 7 samples     8.48   ← 1.10× the finished picture
+    the finished picture             7.69
+
+**The picture gets worse when the hand comes off.** The frame the drag path
+leaves on screen is CLEANER than the mean that replaces it, and the steps
+oscillate — 7.77, 7.50, 8.48, 8.27, 7.73, 8.06, 8.27, 7.75 — around a
+settled 7.69 rather than falling towards it.
+
+`RefinementSteps.fewestWorthShowing` is 16 for exactly this reason, and it
+was measured on 1UBQ, where the mean passes the finished picture at about
+18 samples. A structure forty times the size does not reach the same
+relative grain at the same count, and the constant does not know that. That
+is where the next attempt starts; 6VXX goes into the set when it passes.

@@ -2848,6 +2848,32 @@ extension InteractionTest {
                 format: "the worst frame took %.1f ms, a visible hitch",
                 held.worst))
         }
+        // **AND THE RELEASE, which is the half the held drag never saw.**
+        //
+        // Marc reported "flickers and jumps AFTER rotation stops", and
+        // every budget above this one watches the hand while it is still
+        // moving. 6VXX released in 82 ms in build 70 — five frames, the
+        // thing he was looking at — and in build 71 it releases in three,
+        // with nothing in the gate to notice if that comes back.
+        //
+        // **THE BUDGET SITS BETWEEN TWO FRAME COUNTS, on purpose.** This
+        // number is quantised to one display interval: it reports how many
+        // frames were missed, so the readings are 33, 50, 66, 82 and
+        // nothing in between. A budget ON a frame boundary is a coin toss
+        // about which side a run lands. 4.5 intervals is 75 ms, which is
+        // half a frame clear of the worst of eighteen runs across 1UBQ
+        // (62.9), 1ATP (47.8) and 6VXX (66.0), and fires on the five-frame
+        // release that build 70 shipped.
+        //
+        // If this goes off, the thing to find is what the frame started
+        // doing again — NOT a bigger number here. §0 is explicit that a
+        // budget is never raised to silence a check.
+        if after.worst > 4.5 * displayMs {
+            failures.append(String(
+                format: "the release took %.1f ms, %.0f frames after the "
+                        + "hand stopped",
+                after.worst, (after.worst / displayMs).rounded()))
+        }
         // **AND WHERE THE FIGURE WAS WHILE IT TURNED**, after the timing so
         // that its readbacks are not counted as frames.
         failures += await centreWhileTurning(window: window, mid: mid,

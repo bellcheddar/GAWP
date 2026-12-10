@@ -1291,6 +1291,18 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   #
   # `--surface` goes LAST in each case for the adjacency rule above, which
   # is why the cases carry their whole flag tail rather than a structure.
+  #
+  # **6VXX IS NOT IN THIS LIST YET, AND WHY IS WORTH WRITING DOWN.** It is
+  # the biggest fixture — 23,000 atoms against 1UBQ's 600 — and it is
+  # where the release hitch Marc reported was measured. Put in the set on
+  # 2026-12-10 it failed on its first run, twice, and both failures are
+  # real: the figure reaches 79 pt from the middle of the canvas against a
+  # 72 pt limit, and it keeps refining for 3.77 s after the hand comes off
+  # against a 2.5 s limit. Neither is caused by adding it here.
+  #
+  # So it goes in when those are fixed, not before — a gate nobody can
+  # keep green teaches people to skip stages. `BENCHMARKS.md` carries both
+  # failures with the numbers, which is where the next attempt starts.
   for dr_case in "1ubq:--open 1ubq" "1atp:--open 1atp" \
                  "1ubq-surface:--open 1ubq --dragtest 6 --surface"; do
   dr_structure="${dr_case%%:*}"
