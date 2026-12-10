@@ -2371,6 +2371,105 @@ extension InteractionTest {
     nonisolated(unsafe) private static var worstPassFrame:
         (spans: [PassTimer.Span], total: Double)?
 
+    /// **MAIN-ACTOR TIME, which is where an INTERVAL can go.**
+    ///
+    /// `--dragtest` reports frame INTERVALS: the gap between one present
+    /// and the next, measured on the main actor. The 6VXX release frame
+    /// has survived four GPU-side explanations — the pick-id raster, the
+    /// denoiser, the full-quality handover and the batch — each tested by
+    /// removing it and each leaving 82 ms. An interval survives every one
+    /// of those if the time is not being spent on the GPU.
+    ///
+    /// Which the harness had already said, every run: *0 sentence(s)
+    /// written while the pointer moved and 1 by the time it was released*.
+    /// A sentence written at the release is work on this actor, between
+    /// two presents, at the instant being measured.
+    ///
+    /// Worst case per label rather than a mean: one 60 ms stall is the
+    /// complaint, and an average over a six-second drag hides it.
+    nonisolated(unsafe) private static var mainActorWorst: [String: Double] = [:]
+
+    /// **IS THE MAIN ACTOR BLOCKED, OR IS NOBODY ASKING FOR A FRAME?**
+    ///
+    /// Five explanations of 6VXX's 82 ms release interval have failed, four
+    /// of them GPU work and one the release sentence (0.3 ms). An interval
+    /// between presents can only be two things: this actor was busy, or no
+    /// frame was requested. Those are indistinguishable from the interval
+    /// itself and trivially distinguishable with a clock that runs beside
+    /// it.
+    ///
+    /// So a task wakes on this actor every two milliseconds and records
+    /// when it did. If the actor is blocked for 80 ms the gaps go with it;
+    /// if the gaps stay at two milliseconds while no frame is presented,
+    /// the frame was never asked for and the hunt moves to who asks.
+    ///
+    /// `Task.sleep` has its own jitter of a millisecond or two, which is
+    /// two orders below the thing being measured.
+    nonisolated(unsafe) private static var actorStamps: [Double] = []
+    nonisolated(unsafe) private static var watchingActor = false
+
+    private static func watchMainActor() {
+        actorStamps.removeAll(keepingCapacity: true)
+        watchingActor = true
+        Task { @MainActor in
+            while watchingActor {
+                actorStamps.append(CACurrentMediaTime())
+                try? await Task.sleep(nanoseconds: 2_000_000)
+            }
+        }
+    }
+
+    /// The worst gap anywhere, and the worst inside the half second after
+    /// the release.
+    ///
+    /// **BOTH, BECAUSE THE GLOBAL WORST ANSWERED THE WRONG QUESTION.** The
+    /// first version reported one number and I read it as a statement about
+    /// the release. On 6VXX the worst gap is at the LOAD — 80 ms while the
+    /// structure is read and its geometry built, 4.3 s earlier — which says
+    /// nothing whatever about the release and masked it completely. The
+    /// gate's own output is what caught it: on 1UBQ the worst gap is 59.5 ms
+    /// and lands 0.01 s AFTER the release, so the same instrument reported
+    /// two different kinds of event under one name.
+    ///
+    /// A worst-of-everything is a trap in a harness that measures one
+    /// moment: whichever unrelated stall is largest wins, and the reading
+    /// looks like an answer.
+    private static func stopWatchingMainActor(released: Double)
+        -> (worst: Double, worstAt: Double, atRelease: Double)? {
+        watchingActor = false
+        guard actorStamps.count > 2 else { return nil }
+        var worst = 0.0, at = 0.0, release = 0.0
+        for (a, b) in zip(actorStamps, actorStamps.dropFirst()) {
+            let ms = (b - a) * 1000
+            if ms > worst { worst = ms; at = a }
+            // **ANY GAP THAT OVERLAPS THE RELEASE, not one that starts
+            // after it.** The block begins a hair BEFORE the release
+            // timestamp — the gesture's `onEnded` runs first and the
+            // harness stamps the release inside it — so a window keyed on
+            // `a >= released` missed the very gap it was built to catch and
+            // reported 25.7 ms where the next run reported 79.1 ms. Two
+            // readings of the same event, three times apart, from the
+            // comparison and not from the machine.
+            if b >= released, a - released <= 0.5, ms > release { release = ms }
+        }
+        return (worst, at, release)
+    }
+
+    /// Time a block of main-actor work, when a drag test is running.
+    ///
+    /// Nil-cost otherwise: no flag, no dictionary, no clock read. The
+    /// measurement must not be something the app pays for in order to be
+    /// measurable.
+    @discardableResult
+    static func timing<T>(_ label: String, _ body: () -> T) -> T {
+        guard dragTestSeconds != nil else { return body() }
+        let t0 = CACurrentMediaTime()
+        let out = body()
+        let ms = (CACurrentMediaTime() - t0) * 1000
+        if ms > (mainActorWorst[label] ?? 0) { mainActorWorst[label] = ms }
+        return out
+    }
+
     /// **THE WORST FRAME, PASS BY PASS.**
     ///
     /// Printed in encode order rather than sorted by cost, because the
@@ -2480,6 +2579,17 @@ extension InteractionTest {
         // Every traced frame of a six-second drag reports its passes, and
         // all but one of them is a frame that met its budget. The one that
         // did not is the whole question, so that is the one kept.
+        // CPU time inside the renderer, on this actor: the one thing the
+        // pass timer cannot see. Always armed during a drag test — two
+        // clock reads per allocation.
+        Self.mainActorWorst.removeAll()
+        ImpostorRenderer.cpuTimeSink = { label, ms in
+            Task { @MainActor in
+                if ms > (Self.mainActorWorst[label] ?? 0) {
+                    Self.mainActorWorst[label] = ms
+                }
+            }
+        }
         if Self.passTiming {
             Self.worstPassFrame = nil
             ImpostorRenderer.passTimingSink = { spans, total in
@@ -2487,6 +2597,7 @@ extension InteractionTest {
                 Self.worstPassFrame = (spans, total)
             }
         }
+        Self.watchMainActor()
         let counter = FrameCounter.shared
         // The metal view's middle, in the window's bottom-left coordinates,
         // so the path stays over the molecule and off the chrome.
@@ -2606,6 +2717,33 @@ extension InteractionTest {
                      press.worst, after.worst))
         if Self.passTiming {
             reportPassTimings()
+        }
+        // **AND WHAT THE MAIN ACTOR DID, because the numbers above are
+        // intervals.** Printed every run, not behind a flag: it costs two
+        // clock reads on a gesture that happens once.
+        for (label, ms) in Self.mainActorWorst.sorted(by: { $0.value > $1.value }) {
+            print(String(format:
+                "drag      main actor: %.1f ms worst in %@", ms, label))
+        }
+        print(String(format:
+            "drag      main actor: %.1f ms the worst single draw, %.1f ms the "
+            + "worst gap BETWEEN two draws — the first is the renderer and "
+            + "the view, the second is everything else on this actor",
+            counter.worstInDraw, counter.worstBetweenDraws))
+        if let blocked = Self.stopWatchingMainActor(released: released) {
+            print(String(format:
+                "drag      main actor: %.1f ms the longest it went without "
+                + "waking in the half second after the release — which is "
+                + "where a release hitch has to be if the actor is holding "
+                + "it",
+                blocked.atRelease))
+            print(String(format:
+                "drag      main actor: %.1f ms the longest anywhere, %.2f s "
+                + "%@ the release%@",
+                blocked.worst, abs(blocked.worstAt - released),
+                blocked.worstAt > released ? "after" : "before",
+                blocked.worstAt < released - 0.5
+                    ? " — the load, not the gesture" : ""))
         }
         print("drag      \(dragTraced) of \(frames) frames path traced "
               + "(\(dragNew) a new sample, \(dragTraced - dragNew) the held "

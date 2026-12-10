@@ -21488,3 +21488,73 @@ rebuild from it — on the main actor, at exactly the instant being measured.
 
 **Next, and this time with the right instrument: CPU time on the main
 actor across the release frame.** Not another pass removed.
+
+### 2026-12-09 — the release hitch is the sentence's view update
+
+Seven explanations of 6VXX's 82 ms release interval failed. The eighth is
+the answer, and the reason the first seven could not find it is that all of
+them were about the cost of a FRAME and the time is not spent in one.
+
+**The instrument that settled it splits the interval in two.** `tick` at
+the top of the draw closure, `tock` on every exit from it by `defer`, and a
+task that wakes on the main actor every two milliseconds throughout:
+
+| 6VXX, `--dragtest 3` | run 1 | run 2 |
+|---|---:|---:|
+| worst frame at the release | 80.8 ms | 82.5 ms |
+| **worst single draw** | **0.3 ms** | **0.4 ms** |
+| **worst gap BETWEEN two draws** | **80.5 ms** | **82.3 ms** |
+| longest the actor went without waking | 77.6 ms | 82.6 ms |
+
+The renderer and the view cost three tenths of a millisecond. The actor is
+busy for 80 ms *between* draws, and its two-millisecond wake-ups stall with
+it, so it is blocked rather than idle.
+
+**And the eighth experiment moved the number.** `writeDragSentence()` at
+the release, removed:
+
+| 6VXX | sentence written | sentence suppressed |
+|---|---:|---:|
+| worst frame at the release | 82.5 ms | **34.0 / 49.5 ms** |
+| worst gap between draws | 82.3 ms | 49.8 / 49.4 ms |
+| actor blocked, in the release window | 77.6 ms | 22.1 / 45.5 ms |
+
+**The write itself is 0.3 ms.** What costs 35–48 ms is what it provokes:
+the journal and the cards hold the script separately and both rebuild from
+it, on this actor, in SwiftUI's update pass — which is after `onEnded`
+returns and before the next draw, exactly the window nothing was measuring.
+
+**Why seven experiments missed it.** Six were GPU work — the pick-id raster,
+the denoiser, the quality handover, the batch budget, the grain probe's own
+`waitUntilCompleted`, and the per-pass timings that showed every pass inside
+its budget. The seventh was texture allocation at the resolution change
+(0.1 ms). An interval between presents survives all of them, because the
+time was never in a frame.
+
+**Three instrument defects, all caught by the instruments disagreeing with
+each other rather than by a gate.**
+
+1. `PassTimer.spans()` read the live labels from a completed handler, so a
+   frame reported the *next* frame's passes: 90% of 66.7 ms unattributed.
+   Caught by the unattributed remainder being printed at all.
+2. The actor watcher reported its worst gap anywhere, and on 6VXX that is
+   the LOAD — 80 ms while the structure is read, 4.3 s before the drag —
+   which masked the release completely and read as an answer. It now
+   reports the release window separately, and the window had to count gaps
+   that *overlap* the release rather than start after it, because the block
+   begins inside `onEnded` a hair before the harness stamps the release.
+3. `tock()` sat at the bottom of the draw closure, and the traced path
+   returns before it: "worst single draw" read 0.0 ms across a drag in which
+   all 179 frames were traced. A zero from an instrument nobody reached
+   looks exactly like a frame that cost nothing. It is a `defer` now.
+
+**Still open, deliberately.** Suppressing the sentence leaves 34–49 ms, so
+there is a second cost in that window. And the fix is not to stop writing
+the sentence — the sentence IS the product — but to stop rebuilding two
+whole views from it at the instant the hand lets go. That is its own change
+with its own measurements.
+
+Also found, unlooked-for: the main actor stops answering for **77–80 ms at
+the load** while 6VXX is read and its geometry built. Same length as the
+hitch being hunted, nothing to do with it, and no spinner can animate
+through it.

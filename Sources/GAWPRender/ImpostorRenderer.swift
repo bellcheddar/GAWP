@@ -91,6 +91,31 @@ public final class ImpostorRenderer {
     nonisolated(unsafe) public static var passTimingSink:
         (@Sendable ([PassTimer.Span], Double) -> Void)?
 
+    /// **CPU TIME ON THE CALLING ACTOR, which is the one thing a GPU
+    /// instrument cannot see.**
+    ///
+    /// Six explanations of 6VXX's 82 ms release interval have now failed,
+    /// and the main actor is measurably blocked for 78 ms across it while
+    /// the gesture's own work costs 0.3 ms. Whatever holds it is inside
+    /// this renderer, called from the draw, and is not a pass: the passes
+    /// are timed and inside their budgets.
+    ///
+    /// Nil in normal use. Labelled rather than numbered because the
+    /// candidates — allocating a full-resolution target when the drag's
+    /// 0.7× ends, building the denoiser's guides, waiting on a drawable —
+    /// are different defects with the same symptom.
+    nonisolated(unsafe) public static var cpuTimeSink:
+        (@Sendable (String, Double) -> Void)?
+
+    /// Time a piece of CPU work on whatever actor called it.
+    @inline(__always)
+    static func cpuTimed<T>(_ label: String, _ body: () throws -> T) rethrows -> T {
+        guard let sink = cpuTimeSink else { return try body() }
+        let t0 = CACurrentMediaTime()
+        defer { sink(label, (CACurrentMediaTime() - t0) * 1000) }
+        return try body()
+    }
+
     public let device: MTLDevice
     /// Made on the first frame that asks for per-pass timing and reused;
     /// see `passTimingSink`. Nil when nothing asked, and nil on hardware
@@ -1517,10 +1542,17 @@ public final class ImpostorRenderer {
         // Shared so the CPU can read the pixels back without a blit, same
         // unified-memory argument as the geometry buffers.
         d.storageMode = .shared
-        guard let t = device.makeTexture(descriptor: d) else {
-            throw GPUError.allocationFailed(bytes: w * h * 4)
+        // **TIMED, BECAUSE A RESOLUTION CHANGE ALLOCATES HERE.** A drag
+        // renders at 0.7x and a still frame at full, so the frame the hand
+        // lets go on asks for new textures at the new size — on the actor
+        // that draws it. A `.shared` 2880x1800 target is 83 MB and this
+        // path makes several.
+        return try ImpostorRenderer.cpuTimed("texture \(w)x\(h)") {
+            guard let t = device.makeTexture(descriptor: d) else {
+                throw GPUError.allocationFailed(bytes: w * h * 4)
+            }
+            return t
         }
-        return t
     }
     /// The draw sequence, extracted so the offscreen path and the on-screen
     /// path share ONE copy of it.

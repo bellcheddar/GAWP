@@ -1232,8 +1232,36 @@ final class FrameCounter {
     func tick() {
         if started == nil { started = Date() }
         frames += 1
-        if recordingFrames { frameStamps.append(CACurrentMediaTime()) }
+        if recordingFrames {
+            let now = CACurrentMediaTime()
+            // **WHERE THE INTERVAL WENT: in the draw, or between draws.**
+            // An 82 ms interval on 6VXX has survived six explanations, four
+            // of them GPU passes that are each inside budget. These two
+            // numbers are the split nobody had measured.
+            if let end = lastDrawEnd {
+                let idle = (now - end) * 1000
+                if idle > worstBetweenDraws { worstBetweenDraws = idle }
+            }
+            frameStamps.append(now)
+            lastDrawStart = now
+        }
     }
+
+    /// Called at the end of the draw closure; see its call site.
+    func tock() {
+        guard recordingFrames, let start = lastDrawStart else { return }
+        let now = CACurrentMediaTime()
+        let inDraw = (now - start) * 1000
+        if inDraw > worstInDraw { worstInDraw = inDraw }
+        lastDrawEnd = now
+    }
+
+    private var lastDrawStart: CFTimeInterval?
+    private var lastDrawEnd: CFTimeInterval?
+    /// The worst time spent inside one draw, and the worst gap between the
+    /// end of one and the start of the next. Read by `--dragtest`.
+    private(set) var worstInDraw = 0.0
+    private(set) var worstBetweenDraws = 0.0
 
     /// **WHEN EACH FRAME WAS DRAWN, for `--dragtest`.**
     ///
@@ -12862,6 +12890,14 @@ struct CanvasWorkspace: View {
                 // callback nobody called. A source-level test cannot tell
                 // those apart; a frame count can.
                 FrameCounter.shared.tick()
+                // **ON EVERY EXIT, which is the whole point of `defer`
+                // here.** The first version of this sat at the bottom of
+                // the closure, and the traced path returns before it: so
+                // "the worst single draw" read 0.0 ms through a drag in
+                // which every one of 179 frames was traced. A reading of
+                // zero from an instrument that was never reached looks
+                // exactly like a frame that cost nothing.
+                defer { FrameCounter.shared.tock() }
                 // TIER B, only while settled and only until it has.
                 //
                 // Carrying on past the sample target spends GPU time on an
@@ -13735,8 +13771,15 @@ struct CanvasWorkspace: View {
                         // the sentence is about to be applied to.
                         InteractionTest.releasedOrientation =
                             engine.camera.orientation
-                        writeDragSentence()
-                        engine.settle()
+                        // Both of these run on this actor between two
+                        // presents, which is where an 82 ms INTERVAL can
+                        // hide while every GPU pass is inside its budget.
+                        InteractionTest.timing("writeDragSentence at the release") {
+                            writeDragSentence()
+                        }
+                        InteractionTest.timing("settle at the release") {
+                            engine.settle()
+                        }
                     }
             )
             .simultaneousGesture(
