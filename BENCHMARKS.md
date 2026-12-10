@@ -21630,3 +21630,32 @@ already in place: the sentence must still appear — it is the product — but
 writing it must not make SwiftUI revalidate a graph that includes the
 margin and the help panel, twice, at the instant the hand lets go.
 `--dragtest` now prints the number that would prove it fixed.
+
+#### Correction — they DO coalesce, and I read my own table backwards
+
+Two sections above says "either one alone costs about 47 ms, and the two
+together cost 82 — so they are not coalescing into one SwiftUI update
+pass". The arithmetic says the opposite. Taking the no-sentence case as the
+baseline it has to be measured against:
+
+| what writes | gap between draws | above the baseline |
+|---|---:|---:|
+| neither | 33.5 ms | — |
+| the cards only | 80.5 ms | +47.0 |
+| the journal only | 80.6 ms | +47.1 |
+| both | 82.1 ms | **+48.6** |
+
+If the two did not coalesce, both would cost about +94. They cost +48.6, so
+**the second write adds 1.5 ms: one update pass serves both.** I compared
+"both" against "one" and called the 1.5 ms difference nothing, when the
+whole point of the baseline row was that it is where the comparison starts.
+
+This matters because it halves the number of things to fix and changes
+which one. There is no second pass to eliminate. There is ONE graph
+revalidation of about 47 ms, and the only way to make the release smooth is
+to make that pass cheap — or to make a camera sentence not invalidate the
+margin and the help panel at all.
+
+Also visible in that baseline and not yet explained: with no sentence
+written, the gap between draws is still 33–50 ms. The release is not clean
+even then.
