@@ -22017,3 +22017,47 @@ The margin's three panels were the one thing that did move it: five frames
 to three. The remaining three are something the actor waits for rather than
 something it does, and the most likely candidate left is a drawable the GPU
 has not finished with.
+
+#### 6VXX does not fit in a display frame, and that is the whole story
+
+GPU time per frame while dragging, no instrument attached, four seconds each:
+
+| | median | p95 | worst |
+|---|---:|---:|---:|
+| 1UBQ | 9.42 ms | 13.32 | 15.21 |
+| 1ATP | 10.87 ms | 26.51 | 28.96 |
+| 6VXX | **20.60 ms** | 43.30 | 74.04 |
+
+The display's interval is 16.7 ms and the renderer's own budget line is
+11.7 ms, 70% of it. **6VXX's median frame is already over the interval**
+and nearly twice the budget. 1UBQ fits with room; 1ATP fits at the median
+and misses at the p95.
+
+This explains everything measured in the last two days, including the parts
+that looked contradictory:
+
+- **Why only 6VXX shows a release hitch.** The other two fit.
+- **Why removing a pass never fixed it.** `PassTimer`'s header said it
+  first — *"one frame carrying three costs, where taking away any one of
+  them drops it to the next-worst frame"*. Taking the pick-id raster out
+  made the release WORSE because the frame was never short of work.
+- **Why the main actor looks stalled and is not.** `MetalLayerHost.tick`
+  SKIPS a frame whose drawable is not free rather than waiting for it, so
+  a GPU running a stage behind shows up as the actor not waking. The worst
+  single draw is 0.3 ms through all of it.
+- **Why the margin fix worked anyway.** It took main-actor work off a
+  frame that had no room to absorb it.
+
+With `--passtiming` attached the worst frame is 87.9 ms, of which 55.75 ms
+is *"nothing this frame encoded was running"* — the GPU is not idle, it is
+finishing the frame before. The same reading on 1UBQ is a 17.6 ms frame.
+`moving-frame reuse` reads 0.24 ms on 1UBQ and 13.29 ms on 6VXX for an
+identical screen-space pass at the same resolution, which is the giveaway
+that a compute encoder's timestamps include waiting for what it depends on.
+
+**The levers are the ones already on the table.** Fewer pixels while
+moving is the obvious one and was given up deliberately — `RenderTier
+.resolutionScale` is 1.0 everywhere now, *"what it no longer does is trade
+pixels"*. Fewer samples at rest is one of the two rulings put to Marc on
+10 December. There is no third lever hiding here, and no defect to fix:
+the scene costs what it costs.
