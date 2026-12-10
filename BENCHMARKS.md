@@ -21587,3 +21587,46 @@ which reads as "neither holder matters" rather than as "the experiment did
 not happen". Four identical rows are a result worth distrusting; they are
 in the record as the stability of the hitch, 80.8–82.3 ms over four runs,
 which is what they actually measured.
+
+#### And the sampler names the phase: SwiftUI layout, not anything of ours
+
+Hand instruments had taken this as far as they go — the draw is 0.3 ms, the
+top-level `CanvasWorkspace` body evaluates in **0.2 ms**, the model writes
+are 0.3 ms, every GPU pass is inside its budget — and 80 ms still passes on
+the actor. So `sample` at 1 ms through a drag and release, main thread:
+
+| frame | samples |
+|---|---:|
+| `CA::Transaction::flush` | 766 |
+| `NSDisplayCycleFlush` → `_NSViewLayout` | 753 |
+| **`NSHostingView.layout()`** | **670** |
+| `ViewGraphRootValueUpdater.render(interval:…)` | 666 |
+| `ViewGraph.updateOutputs(at:)` → `GraphHost.runTransaction()` | 613 |
+| `AG::Subgraph::update` → `AG::Graph::UpdateStack::update` | 563 |
+| **`ForEachChild.updateValue()`** | **161** |
+
+So the time is SwiftUI's own update of its view graph, run inside AppKit's
+display cycle — which is between two draws by construction, and is why
+`tick`/`tock` found it there and nothing else found it at all. **Building
+the view description is cheap; revalidating the graph is not.** GAWP's own
+views that appear in that subtree are `MarginView` (75 samples) and
+`HelpView` (87).
+
+**It does not scale with the structure**, which kills the obvious theory
+before it was written down. From the same gate run:
+
+| structure | atoms | worst gap between draws |
+|---|---:|---:|
+| 1ATP | 3,070 | 47.4 ms |
+| 1UBQ + surface | 660 | 48.6 ms |
+| 1UBQ | 660 | 63.0 ms |
+| 6VXX | ~23,000 | 82.0 ms |
+
+Not monotonic, so this is a fixed cost of revalidating the graph rather
+than anything sized by the molecule.
+
+**The fix is in the view layer and is the next task**, with the measurement
+already in place: the sentence must still appear — it is the product — but
+writing it must not make SwiftUI revalidate a graph that includes the
+margin and the help panel, twice, at the instant the hand lets go.
+`--dragtest` now prints the number that would prove it fixed.
