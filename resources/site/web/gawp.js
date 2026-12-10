@@ -85,4 +85,30 @@
   }
 
   setTimeout(begin, 1300);
+
+  /* **THE DOWNLOAD COUNT, WRITTEN BY THE SERVER THAT SERVED THEM.**
+
+     downloads.json is produced on the droplet by gawp-downloads.sh from
+     nginx's own log of finished responses, so this number is copies of
+     GAWP that arrived — not clicks on the link, which is what a handler
+     here could have counted and would have overstated.
+
+     Shown from one download up. A floor was in here briefly — hide it
+     until it reads impressively — and that is a marketing decision taken
+     on Marc's behalf about a number he asked to see. If the true number
+     is small, the true number is small. Zero is the one case held back,
+     because "0 downloaded" says nothing a missing line does not.
+
+     No placeholder either: if the fetch fails the button keeps the text
+     the server rendered, rather than flashing a wrong number first. */
+  fetch('downloads.json', { cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (d) {
+      if (!d || typeof d.completed !== 'number' || d.completed < 1) return;
+      var el = document.querySelector('.dl-count');
+      if (!el) return;
+      el.textContent = ' · ' + d.completed.toLocaleString() +
+                       ' downloaded';
+    })
+    .catch(function () { /* the button is already correct without it */ });
 }());

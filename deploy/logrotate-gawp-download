@@ -1,0 +1,18 @@
+# The download log is the download COUNT: rotating it away loses the number.
+#
+# nginx's stock /etc/logrotate.d/nginx keeps 14 days, which would mean the
+# figure on gawp.mdeller.com silently fell every fortnight. A download is
+# one short line, so ten years of them is a rounding error on disk.
+/var/log/nginx/gawp-download.log {
+    weekly
+    rotate 520
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0640 www-data adm
+    sharedscripts
+    postrotate
+        [ -f /var/run/nginx.pid ] && kill -USR1 `cat /var/run/nginx.pid`
+    endscript
+}

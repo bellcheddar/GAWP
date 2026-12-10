@@ -179,7 +179,21 @@ struct SplashDoors: View {
                 // where the user can see exactly which of them did what.
                 statements: { acc in
                     ["load \(acc)",
-                     "show the protein as cartoon",
+                     // **`with shadows`, BECAUSE THE LOADER'S OWN DEFAULT
+                     // SAYS IT AND THIS LINE REPLACES THAT DEFAULT.**
+                     //
+                     // Tier C traces a figure whose script ASKS for
+                     // shadows; `--open 1evs` gets `show the protein as
+                     // cartoon with shadows` written for it and traces.
+                     // These doors write their own three lines instead —
+                     // deliberately, so the next screen can show which
+                     // line did what — and the clause was dropped on the
+                     // way, so everything opened from the splash was
+                     // rastered and nothing said so. Measured on 1EVS:
+                     // 0 of 60 frames traced without it, 60 of 60 with.
+                     // Marc reported it as "rastered only and not
+                     // ray-traced".
+                     "show the protein as cartoon with shadows",
                      "colour the protein by rainbow"]
                 },
                 onStatement: onStatement)
@@ -189,7 +203,12 @@ struct SplashDoors: View {
                         ChipRow(theme: theme, label: "Built in",
                                 chips: Array(samples.prefix(n))) { acc in
                             onStatement("load \(acc)")
-                            onStatement("show the protein as cartoon")
+                            // The same three lines the field above writes,
+                            // shadows included: a built-in chip and a typed
+                            // accession must open the same way or the
+                            // bundled structures quietly look worse.
+                            onStatement("show the protein as cartoon "
+                                        + "with shadows")
                             onStatement("colour the protein by rainbow")
                         }
                     }
@@ -214,7 +233,8 @@ struct SplashDoors: View {
                 theme: theme, placeholder: "P69905",
                 statements: { acc in
                     ["load \(acc)",
-                     "show the protein as cartoon",
+                     // See the PDB door: tracing is gated on the clause.
+                     "show the protein as cartoon with shadows",
                      "colour the protein by pLDDT"]
                 },
                 onStatement: onStatement)

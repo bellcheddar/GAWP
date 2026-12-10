@@ -22333,3 +22333,59 @@ build out of `Info.plist` rather than from `version.sh`, so the doubled name
 was the only thing that would have exposed those two disagreeing — carried by
 accident. It now asserts the version ends in the build, which is the same check
 done on purpose.
+
+## A download count that is a download, not a click
+
+Marc, 2026-12-10: *"ideally not just a click count, but actual completed
+downloads if possible"*. It is possible, and the difference is not small.
+
+A click handler on the button fires before a single byte moves. It counts
+the reader who changes their mind, the transfer that dies at 60% on hotel
+wifi, and every bot that follows every link on the page. nginx writes its
+access line *after* the response is finished and sets `$request_completion`
+to `OK` only when the whole body went out, so status 200 + OK on a 26 MB
+zip is a copy of GAWP that arrived. That is what `/download/` now logs, to
+a file of its own, and what `deploy/gawp-downloads.sh` counts into
+`downloads.json` every five minutes.
+
+**The first line that log ever recorded was a false positive.** A 200, an
+OK completion, and zero bytes: a HEAD request from `deploy-site.sh`'s own
+content-type check. Monitors, link previews and `curl -I` all do it, and
+every one of them would have been counted as a download. `$request_method`
+is in the log format for that reason and only GET is counted. The guard
+was not designed in; it was caught because the first run printed
+`finished_but_tiny: 1` and the number was looked at instead of shipped.
+
+Proven rather than reasoned, against the live server: a full GET counted 1,
+a HEAD counted nothing at all, and a transfer killed at 22 MB of 26 was
+recorded as `did_not_finish` and kept out of the total.
+
+**A floor of 25 was in the page's JavaScript for about ten minutes** —
+hide the count until it reads impressively. That is a marketing decision
+taken on Marc's behalf about a number he asked to see, and it went. Zero
+is still held back, because "0 downloaded" says nothing that a missing
+line does not.
+
+`rsync --delete` would have removed `downloads.json` on every deploy, since
+the droplet owns that file and this tree has no copy of it. `--exclude` now
+pins it.
+
+## The site lost HTTPS for ninety seconds, and the script already knew better
+
+Installing the new vhost, I `scp`'d `deploy/nginx-gawp.conf` straight over
+`/etc/nginx/sites-available/gawp`. `nginx -t` passed, the reload succeeded,
+and gawp.mdeller.com stopped serving TLS: certbot keeps its `listen 443`
+block **inside that file**, and the repo's copy is the plain HTTP template.
+A valid config is not a working site, and the test that would have caught
+it is a request, not a parse.
+
+`deploy-site.sh --provision` has always done this correctly. Its comment
+says so in as many words — certbot is re-run *every* time, "not only the
+first, which is what makes provisioning safe to repeat". The script knew.
+I went around it because one file felt too small to need the deploy path.
+
+Restored with `certbot --nginx --keep-until-expiring`. The later log-format
+change was made by patching the installed file in place, leaving the TLS
+block alone — and the counter, its rotation policy and its cron are now
+installed by `--provision`, so there is no longer a reason to reach for
+`scp` at all.

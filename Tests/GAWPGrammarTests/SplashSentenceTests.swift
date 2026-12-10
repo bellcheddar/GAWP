@@ -38,10 +38,11 @@ struct SplashSentenceTests {
     /// field would get.
     static let doorStatements = [
         // The PDB bay.
-        "load 1atp", "show the protein as cartoon",
+        "load 1atp", "show the protein as cartoon with shadows",
         "colour the protein by rainbow",
         // The AlphaFold bay.
-        "load P69905", "colour the protein by pLDDT",
+        "load P69905", "show the protein as cartoon with shadows",
+        "colour the protein by pLDDT",
     ]
 
     @Test("every sentence offered at the foot parses")
@@ -58,6 +59,32 @@ struct SplashSentenceTests {
     func doorsParse() throws {
         for line in Self.doorStatements {
             _ = try Canon.parse(line)
+        }
+    }
+
+    /// **A DOOR MUST ASK FOR SHADOWS, OR THE FIGURE IS NEVER TRACED.**
+    ///
+    /// Tier C traces a figure whose script asks for shadows. `--open 1evs`
+    /// has `show the protein as cartoon with shadows` written for it by the
+    /// loader's default and traces every frame; the splash doors replace
+    /// that default with three lines of their own — deliberately, so the
+    /// next screen can show which line did what — and for as long as those
+    /// lines omitted the clause, EVERYTHING opened from the splash was
+    /// rastered. Measured on 1EVS: 0 of 60 frames traced without it, 60 of
+    /// 60 with. Marc reported it as "rastered only and not ray-traced".
+    ///
+    /// Parsing was never the problem — `show the protein as cartoon` is a
+    /// perfectly good sentence, which is why `doorsParse` passed throughout.
+    /// This asks the question that was not being asked: not whether the
+    /// line is valid, but whether it says the thing the renderer needs.
+    @Test("a door that draws a cartoon asks for shadows")
+    func doorsAskForShadows() {
+        let shows = Self.doorStatements.filter { $0.hasPrefix("show ") }
+        #expect(!shows.isEmpty,
+                "no door writes a `show` line any more, so this check is measuring nothing")
+        for line in shows {
+            #expect(line.contains("with shadows"),
+                    "`\(line)` opens a structure without asking for shadows, so tier C will not trace it and everything opened from the splash is rastered")
         }
     }
 

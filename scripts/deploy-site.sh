@@ -65,17 +65,45 @@ ssh -o ConnectTimeout=15 "$DROPLET" "mkdir -p $ROOT"
 # 600, and plain `rsync -a` carried that across once before — mdeller.com
 # served 403 until the modes were fixed by hand. --delete so a figure
 # removed from the page stops being served.
-rsync -az --checksum --delete --chmod=F644,D755 \
+#
+# **EXCEPT downloads.json, WHICH THE DROPLET OWNS.** It is written there by
+# gawp-downloads.sh from nginx's log and has no copy in this tree, so
+# --delete would remove the download count on every deploy and leave the
+# button without one until cron came round again five minutes later. The
+# leading slash pins the exclude to the root of the transfer.
+rsync -az --checksum --delete --exclude=/downloads.json --chmod=F644,D755 \
   "$WEB/" "$DROPLET:$ROOT/"
 
 if [ "${1:-}" = "--provision" ]; then
   echo "==> Provisioning the vhost, then TLS"
   rsync -az --chmod=F644 deploy/nginx-gawp.conf \
     "$DROPLET:/etc/nginx/sites-available/gawp"
+  # The download counter, its rotation policy and its cron. Installed with
+  # the vhost because the vhost is what writes the log they read: a
+  # provision that set up the logging and not the counting would leave a
+  # growing log nobody reads and a button with no number on it.
+  rsync -az --chmod=F755 deploy/gawp-downloads.sh \
+    "$DROPLET:/usr/local/bin/gawp-downloads.sh"
+  rsync -az --chmod=F644 deploy/logrotate-gawp-download \
+    "$DROPLET:/etc/logrotate.d/gawp-download"
   ssh "$DROPLET" bash -s <<'REMOTE'
 set -euo pipefail
 ln -sfn /etc/nginx/sites-available/gawp /etc/nginx/sites-enabled/gawp
 chown -R www-data:www-data /var/www/gawp
+
+# The log has to exist and be writable before nginx is told to log to it.
+touch /var/log/nginx/gawp-download.log
+chown www-data:adm /var/log/nginx/gawp-download.log
+chmod 640 /var/log/nginx/gawp-download.log
+
+cat > /etc/cron.d/gawp-downloads <<'CRON'
+# Count completed GAWP downloads into /var/www/gawp/downloads.json.
+# Installed from the GAWP repo: deploy/gawp-downloads.sh.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
+*/5 * * * * root /usr/local/bin/gawp-downloads.sh >/dev/null 2>&1
+CRON
+chmod 644 /etc/cron.d/gawp-downloads
 nginx -t && systemctl reload nginx
 
 # certbot's --nginx installer is idempotent: it reuses a valid certificate
