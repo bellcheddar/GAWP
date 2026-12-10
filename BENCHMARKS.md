@@ -22097,3 +22097,27 @@ measured it.
 
 The set is not pushed. `listing.sh` and `screenshots.sh` both refuse a
 version that is not an editable draft, and 1.62 is `WAITING_FOR_REVIEW`.
+
+#### gawp.mdeller.com was built with SMILES in it and never published
+
+`ci.sh` fails if `resources/site/web` is not current, so the built site in
+the repository had carried the SMILES section since build 71 was prepared —
+three mentions of it in `index.html`, gated green every run since. The
+LIVE site had none:
+
+    repo   3 mentions of "A molecule you type" / SMILES
+    live   0
+
+Marc's build-71 list asked for *"README, splash page, help, and
+gawp.mdeller.com"*. Three of those shipped inside the app. The fourth is a
+server, and generating a page is not publishing it — the gate can only ever
+check the first half of that sentence, and it was green the whole time.
+
+Deployed 2026-12-10. `deploy-site.sh` checks what the server actually
+serves rather than trusting rsync's exit code: 7 of 7 — page, stylesheet,
+script, a figure, `/healthz`, privacy and support — with the beacon still
+`no-cache, must-revalidate`. The live page now answers to "A molecule you
+type".
+
+No code changed to do this, so the gate that passed at 440353f still
+describes the tree.
