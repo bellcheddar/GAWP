@@ -10366,7 +10366,7 @@ struct CanvasWorkspace: View {
             // because the camera's own numbers all looked reasonable.
             //
             camera.frame(points: spheres, aspect: box.aspect,
-                         padding: box.padding)
+                         padding: box.padding, fit: .sphereAboutPivot)
         }
 
         func reorient(_ s: Structure) {
@@ -11279,7 +11279,7 @@ struct CanvasWorkspace: View {
         let box = engine.visibleFrame
         ViewStatements.apply(lines, to: &engine.camera,
                              aspect: box.aspect, padding: box.padding,
-                             spheres: resolve)
+                             fit: .sphereAboutPivot, spheres: resolve)
         // **THE BASELINE A DRAG IS MEASURED FROM.**
         //
         // A drag writes `turn the view <angle> degrees about <axis>`, and
@@ -11294,7 +11294,7 @@ struct CanvasWorkspace: View {
         if !trailing.isEmpty {
             ViewStatements.apply(trailing, to: &engine.camera,
                                  aspect: box.aspect, padding: box.padding,
-                                 spheres: resolve)
+                                 fit: .sphereAboutPivot, spheres: resolve)
             dragSentenceAngle = trailing
                 .compactMap { try? Canon.parse($0) }
                 .first(where: { $0.verb == .turn })?.modifiers
@@ -11679,11 +11679,47 @@ struct CanvasWorkspace: View {
     /// camera with the shift removed — otherwise every exported figure
     /// would be off-centre by half the margin, which is the defect this
     /// whole change is about, moved into the files.
+    /// **AND IT DOES NOT PAY FOR A TURN IT CANNOT MAKE.**
+    ///
+    /// Since 2026-12-10 the camera fits a sphere about the pivot so that no
+    /// rotation can clip the figure (Marc's ruling, and `Camera.Fit`). A
+    /// still has no rotation: the allowance is pure white space in the file.
+    /// Measured on 1UBQ as cartoon through `--export nature-single-column`,
+    /// the figure fell from filling 16% of the page to 7%, under the gate's
+    /// own 10% floor, and the fix for that is not to lower the floor.
+    ///
+    /// **A RATIO, NOT A REFIT.** Re-framing here would throw away a `zoom`
+    /// or a `look at` the person typed and export a composition they did not
+    /// ask for. So both fits are computed from the same points and the same
+    /// aspect, and the distance is scaled by what the tighter one would have
+    /// given: a view at the load's framing comes out tight, a view zoomed
+    /// into a detail stays zoomed in by the same factor.
     private var exportCamera: Camera {
         guard let engine else { return Camera() }
-        var c = engine.camera
-        c.viewportShift = .zero
-        return c
+        return Self.still(engine.camera, in: engine)
+    }
+
+    /// `Camera.asStill` with this app's points and this view's box, so the
+    /// PNG path and the vector path cannot drift apart.
+    /// The structure comes from the ENGINE (`lastStructure`), not from the
+    /// view: the vector path is a static function and has no view, and two
+    /// sources for "which molecule is on screen" is how a PDF comes to be
+    /// framed for a different structure from the PNG beside it.
+    static func still(_ camera: Camera,
+                      in engine: CanvasWorkspace.Engine) -> Camera {
+        let box = engine.visibleFrame
+        guard let s = engine.lastStructure else {
+            return camera.asStill(points: [], aspect: box.aspect,
+                                  padding: box.padding)
+        }
+        let attrs = s.renderAttributes()
+        var points: [SIMD4<Float>] = []
+        points.reserveCapacity(attrs.atomCount)
+        for v in attrs.positionRadius {
+            points.append(SIMD4(v.x, v.y, v.z, v.radius))
+        }
+        return camera.asStill(points: points, aspect: box.aspect,
+                              padding: box.padding)
     }
 
     private func finishLasso() {
@@ -12643,10 +12679,12 @@ struct CanvasWorkspace: View {
             stamp: ScriptStamp(locale: .enGB, authoredWith: nil),
             application: "GAWP", created: Date())
         // The shift that centres the figure under the chrome has no meaning
-        // in a file: see `exportCamera`, which is the same two lines in the
-        // view that owns an engine.
-        var camera = engine.camera
-        camera.viewportShift = .zero
+        // in a file, and neither does the room the framing leaves for a
+        // turn: see `Camera.asStill`. This was its own copy of the shift
+        // line and would have taken the first correction and not the
+        // second — a PDF would have come out a fifth smaller than the PNG
+        // beside it.
+        let camera = Self.still(engine.camera, in: engine)
         do {
             let layers = try VectorFigure.write(
                 state: state, camera: camera,

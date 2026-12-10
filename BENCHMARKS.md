@@ -22197,3 +22197,32 @@ Smaller figures broke both, and neither was about framing.
   app still resolves the second click to the open residue the check says
   INCONCLUSIVE and names both numbers, rather than reporting a replace that
   never happened.
+
+### The sphere allowance is for the view, not for the file — 2026-12-10
+
+Making the sphere fit the DEFAULT took it to all seven framing call sites, and
+six of them render a file: the CLI's two, the app's two snapshot paths, the
+traced figure, and `look at` in a script the CLI is running. A file cannot be
+turned, so the room left for a turn is white space in it.
+
+| 1UBQ as, exported | sphere fit | this orientation | floor |
+|---|---|---|---|
+| cartoon | 7% of the page | **16%** | 10% |
+| spheres | — | 54% | 45% |
+| surface | — | 49% | 45% |
+
+The gate caught it at the cartoon and the fix is not to lower the floor.
+`Camera.Fit` now defaults to `thisOrientation`, and the one site that can be
+dragged — `Engine.fitVisible` — asks for the sphere, as does `look at` when the
+APP applies it (`ViewStatements.apply(fit:)` carries the choice, so the same
+statement frames one way for a window and another for a file). A new call site
+that writes a picture gets the tight fit without asking, which is the safe way
+round for this to be wrong.
+
+The app's own exports take the live camera, which IS sphere-framed, so
+`Camera.asStill` scales the distance by the ratio of the two fits rather than
+re-framing: a view somebody zoomed into stays zoomed in, one allowance tighter.
+It also removes `viewportShift`, which was already done — in two places. The
+PNG path and the vector path each had their own copy of those two lines, so the
+first correction would have reached both and the second only one, and a PDF
+would have come out a fifth smaller than the PNG beside it. One function now.

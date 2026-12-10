@@ -392,9 +392,34 @@ public struct Camera: Sendable, Equatable {
     /// protein frames exactly as before.
     ///
     /// Default 0, so only the caller that wants context asks for it.
+    /// How much room `frame` leaves for a turn.
+    ///
+    /// `sphereAboutPivot` is Marc's ruling of 2026-12-10 and the only
+    /// answer for a view somebody can drag: the figure is whole at every
+    /// orientation. `thisOrientation` fits the silhouette presented RIGHT
+    /// NOW, which is tighter and clips the moment anything turns — so it is
+    /// correct only for a still, which cannot turn.
+    /// **THE DEFAULT IS `thisOrientation`, and the view asks for the other
+    /// one.**
+    ///
+    /// Seven call sites frame a camera and six of them render a FILE — the
+    /// CLI's two, the app's two snapshot paths, the traced figure, and
+    /// `look at` in a script the CLI is running. A file cannot be turned, so
+    /// the allowance is white space in it: making the sphere the default put
+    /// 1UBQ's exported cartoon at 7% of the page against the gate's 10%
+    /// floor. The one site that can be dragged is `Engine.fitVisible`, and
+    /// `ViewStatements.apply` carries the choice for `look at` so the app
+    /// and the CLI can differ on the same statement. A new call site that
+    /// writes a picture therefore gets the tight fit by default, which is
+    /// the safe way round for this to be wrong.
+    public enum Fit: Sendable, Equatable {
+        case sphereAboutPivot, thisOrientation
+    }
+
     public mutating func frame(points: [SIMD4<Float>], aspect: Float,
                                padding: Float = 0.06,
-                               minimumHalfExtent: Float = 0) {
+                               minimumHalfExtent: Float = 0,
+                               fit: Fit = .thisOrientation) {
         guard !points.isEmpty else { return }
         let r = right, u = up, f = forward
         var lo = SIMD3<Float>(repeating: .greatestFiniteMagnitude)
@@ -436,18 +461,71 @@ public struct Camera: Sendable, Equatable {
         // The vertical binds on a landscape view and the horizontal on a
         // portrait one; `1 / a` is the half-width the view can show for a
         // half-height of one.
-        var needed = radius * max(1, 1 / a) * (1 + padding)
-        needed = max(needed, max(0.1, minimumHalfExtent))
         let t = tan(fieldOfView * .pi / 360)
         // HALF THE DEPTH IS ADDED to the distance, not to the extent. Under
         // perspective the near face of the molecule projects larger than its
         // middle; standing back by its own half-depth is what keeps the front
-        // of a deep structure inside the frame. The depth is the radius now,
-        // for the reason the width is: the deepest the subject can be from
-        // any angle is the sphere it sits in.
-        distance = needed / t + (isOrthographic ? 0 : radius)
-        nearPlane = max(0.01, distance - radius * 2)
-        farPlane = distance + radius * 4
+        // of a deep structure inside the frame. The depth is the radius under
+        // a sphere fit, for the reason the width is: the deepest the subject
+        // can be from any angle is the sphere it sits in.
+        switch fit {
+        case .sphereAboutPivot:
+            var needed = radius * max(1, 1 / a) * (1 + padding)
+            needed = max(needed, max(0.1, minimumHalfExtent))
+            distance = needed / t + (isOrthographic ? 0 : radius)
+            nearPlane = max(0.01, distance - radius * 2)
+            farPlane = distance + radius * 4
+        case .thisOrientation:
+            // **WHAT IS PRESENTED NOW**, which is only ever right for a
+            // picture that cannot turn. This is the fit the app used
+            // everywhere until 2026-12-10 and it is kept for exactly one
+            // caller, `exportCamera`: a PNG or a PDF is a still.
+            let half = (hi - lo) * 0.5
+            var needed = max(half.y, half.x / a) * (1 + padding)
+            needed = max(needed, max(0.1, minimumHalfExtent))
+            distance = needed / t + (isOrthographic ? 0 : half.z)
+            let span = max(half.x, max(half.y, half.z))
+            nearPlane = max(0.01, distance - span * 2)
+            farPlane = distance + span * 4
+        }
+    }
+
+    /// **THIS CAMERA AS A STILL: no chrome over it, and no turn to come.**
+    ///
+    /// Two corrections, and both of them are about the difference between a
+    /// window and a file.
+    ///
+    /// `viewportShift` moves the picture's centre line so the figure sits in
+    /// the middle of what the chrome leaves visible. A PNG, a PDF and a
+    /// traced figure have no chrome, so it goes.
+    ///
+    /// And since 2026-12-10 the framing leaves room for any rotation (see
+    /// `Fit`, and Marc's ruling). A still cannot rotate, so that room is
+    /// white space in the file: 1UBQ as cartoon through
+    /// `--export nature-single-column` fell from filling 16% of the page to
+    /// 7%, measured both ways. The distance is scaled by the RATIO of the two fits rather than
+    /// re-framed, so a `zoom` or a `look at` somebody typed survives: the
+    /// export is their composition, one allowance tighter.
+    ///
+    /// **IT LIVES HERE so that both export paths get it.** The PNG path and
+    /// the vector path each had their own copy of the two `viewportShift`
+    /// lines, which is how a fix reaches one kind of file and not the other.
+    public func asStill(points: [SIMD4<Float>], aspect: Float,
+                        padding: Float = 0.06) -> Camera {
+        var c = self
+        c.viewportShift = .zero
+        guard !points.isEmpty else { return c }
+        var wide = self, tight = self
+        wide.frame(points: points, aspect: aspect, padding: padding,
+                   fit: .sphereAboutPivot)
+        tight.frame(points: points, aspect: aspect, padding: padding,
+                    fit: .thisOrientation)
+        guard wide.distance > 0, tight.distance > 0 else { return c }
+        let ratio = min(1, tight.distance / wide.distance)
+        c.distance = max(0.001, c.distance * ratio)
+        c.nearPlane = max(0.01, c.nearPlane * ratio)
+        c.farPlane = max(c.nearPlane + 0.02, c.farPlane * ratio)
+        return c
     }
 
     /// The spheres of a selection, for `frame(points:aspect:)`.

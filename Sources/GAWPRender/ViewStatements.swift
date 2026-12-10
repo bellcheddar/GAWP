@@ -114,9 +114,14 @@ public enum ViewStatements {
     /// The defaults are the no-chrome case, which is what `gawp-cli` has:
     /// an exported figure has no panels over it, so it frames to the whole
     /// page and these two arguments do not apply to it.
+    /// `fit` is for `look at`: see `Camera.Fit`. A view somebody can drag
+    /// wants the sphere so that no later turn clips the figure; a file wants
+    /// what is in front of the camera now. The caller knows which it is
+    /// making and this function cannot.
     public static func apply(_ script: [String], to camera: inout Camera,
                              aspect: Float = 4.0 / 3.0,
                              padding: Float = 0.06,
+                             fit: Camera.Fit = .thisOrientation,
                              spheres: (ObjectPhrase) -> [SIMD4<Float>]?)
         -> [String] {
         var said: [String] = []
@@ -166,7 +171,8 @@ public enum ViewStatements {
                 // ligand nothing changes at all.
                 camera.frame(points: points, aspect: aspect,
                              padding: padding,
-                             minimumHalfExtent: Camera.lookAtMinimumExtent)
+                             minimumHalfExtent: Camera.lookAtMinimumExtent,
+                             fit: fit)
             case .turn:
                 guard let angle = st.modifiers
                         .first(where: { $0.kind == .byAngle })?
