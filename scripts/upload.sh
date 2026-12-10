@@ -68,6 +68,34 @@ fi
 
 [ -f "$PKG" ] || { echo "upload    no package at $PKG" >&2; exit 1; }
 
+# **THE REFUSALS RUN MOST SPECIFIC FIRST**, which they did not.
+#
+# The build-number guard used to come before both the existence check and
+# this one, so with `GAWP_BUILD_NUMBER` set — which is how a release is
+# actually cut — a path to nothing was refused as "not build 72" and the
+# DRY-RUN package was too. Both true, neither the thing wrong with the
+# file, and the gate's own negative tests caught each in turn the first
+# time it ran with a build number in the environment. A refusal that names
+# the wrong reason sends the reader to fix the wrong thing.
+case "$PKG" in
+  *DRYRUN*)
+    echo "upload    REFUSED: $PKG is the dry-run package." >&2
+    echo "upload    It is ad-hoc signed and the store will reject it, after" >&2
+    echo "upload    the upload rather than before. Build the real one." >&2
+    exit 1 ;;
+esac
+
+
+# THE PACKAGE SIGNATURE, read rather than assumed.
+sig=$(pkgutil --check-signature "$PKG" 2>&1 || true)
+case "$sig" in
+  *"3rd Party Mac Developer Installer"*) : ;;
+  *) echo "upload    REFUSED: $PKG is not signed for the store." >&2
+     echo "upload    It needs '3rd Party Mac Developer Installer'. pkgutil says:" >&2
+     printf '%s\n' "$sig" | head -4 | sed 's/^/upload      /' >&2
+     exit 1 ;;
+esac
+
 # **AND THE PACKAGE HAS TO BE THE BUILD THIS RUN IS FOR.**
 #
 # The filename carries the build number, so when the caller has said which
@@ -89,23 +117,6 @@ if [ -n "${GAWP_BUILD_NUMBER:-}" ]; then
            exit 1 ;;
     esac
 fi
-case "$PKG" in
-  *DRYRUN*)
-    echo "upload    REFUSED: $PKG is the dry-run package." >&2
-    echo "upload    It is ad-hoc signed and the store will reject it, after" >&2
-    echo "upload    the upload rather than before. Build the real one." >&2
-    exit 1 ;;
-esac
-
-# THE PACKAGE SIGNATURE, read rather than assumed.
-sig=$(pkgutil --check-signature "$PKG" 2>&1 || true)
-case "$sig" in
-  *"3rd Party Mac Developer Installer"*) : ;;
-  *) echo "upload    REFUSED: $PKG is not signed for the store." >&2
-     echo "upload    It needs '3rd Party Mac Developer Installer'. pkgutil says:" >&2
-     printf '%s\n' "$sig" | head -4 | sed 's/^/upload      /' >&2
-     exit 1 ;;
-esac
 
 # AND THE APP INSIDE IT, which is a different certificate and a different
 # mistake: a store package can be correctly signed around an app signed with
@@ -134,6 +145,21 @@ build=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" \
         "$app/Contents/Info.plist" 2>/dev/null || echo "?")
 ident=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" \
         "$app/Contents/Info.plist" 2>/dev/null || echo "?")
+
+# **AND THE BUILD INSIDE THE APP, which a rename cannot fool.**
+#
+# The guard above reads the FILENAME, which is fast and catches a stale
+# package before this expand. This reads what the binary actually says it
+# is. They were the same fact for as long as the name carried the build
+# twice; now that the name carries it once, in the version, the only thing
+# making the filename true is `appstore.sh` having written it — and a file
+# anyone can rename is not evidence about a binary.
+if [ -n "${GAWP_BUILD_NUMBER:-}" ] && [ "$build" != "$GAWP_BUILD_NUMBER" ]; then
+    echo "upload    REFUSED: the app inside says build $build, not" >&2
+    echo "          $GAWP_BUILD_NUMBER. The package is named for one build" >&2
+    echo "          and contains another, so one of them is a stale file." >&2
+    exit 1
+fi
 echo "upload    $PKG"
 echo "upload    $ident  version $version  build $build"
 echo "upload    app: Apple Distribution, package: 3rd Party Mac Developer Installer"
