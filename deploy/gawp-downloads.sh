@@ -16,6 +16,12 @@
 #     these and there is no honest way to call them one completed copy, so
 #     they are counted separately and not added to the total.
 #   * a 200 that did not complete — the transfer died partway.
+#   * anything that is plainly tooling rather than a person. The deploy
+#     script fetched the whole zip on every release to compare its size —
+#     that is fixed, it asks for headers now — but curl, wget and the
+#     scripted checks are going to keep appearing in this log and none of
+#     them is somebody downloading GAWP. The user agent is recorded so the
+#     exclusion can be audited instead of trusted.
 #   * a HEAD request. It is a 200, it completes, and it sends no body:
 #     the very first line in this log was one, from the deploy script's own
 #     content-type check. Monitors and link previews do it too. Only GET
@@ -49,14 +55,15 @@ read_all() {
 # the NF guard rather than miscounted: there were two of them, both HEADs.
 counts=$(read_all | awk -v min="$MIN_BYTES" '
   NF < 5 || $2 != "GET" { next }
+  tolower($0) ~ /curl|wget|python-requests|httpie|libwww|go-http-client/ { tool++; next }
   $3 == 200 && $5 == "OK" && $4 >= min { done++;    next }
   $3 == 200 && $5 == "OK"              { small++;   next }
   $3 == 206                            { partial++; next }
   $3 == 200                            { aborted++; next }
-  END { printf "%d %d %d %d", done+0, partial+0, aborted+0, small+0 }')
+  END { printf "%d %d %d %d %d", done+0, partial+0, aborted+0, small+0, tool+0 }')
 
 set -- $counts
-completed=$1; partial=$2; aborted=$3; small=$4
+completed=$1; partial=$2; aborted=$3; small=$4; tool=$5
 
 tmp=$(mktemp)
 cat > "$tmp" <<JSON
@@ -65,6 +72,7 @@ cat > "$tmp" <<JSON
   "resumed_or_partial": $partial,
   "did_not_finish": $aborted,
   "finished_but_tiny": $small,
+  "tooling_not_counted": $tool,
   "updated": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
   "counts": "responses nginx finished sending in full, not link clicks"
 }

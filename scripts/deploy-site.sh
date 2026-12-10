@@ -134,13 +134,32 @@ fi
 
 echo "==> Checking what the server serves"
 fail=0
+# check <path> <expected content-type> [HEAD]
+#
+# **ONE REQUEST, AND HEAD FOR ANYTHING BIG.** This fetched every path
+# TWICE — once for the status, once for the headers — and both were GETs.
+# On the 26 MB release that is 52 MB pulled down the wire per deploy, and
+# nginx logged two completed responses, which is what the download figure
+# on the page is counted from. The script verifying the release was
+# inflating the number the release advertises.
+#
+# A page is still fetched with GET, because serving a body is the thing
+# being checked. For a file whose body is 26 MB, the headers say
+# everything this needs and HEAD moves no bytes.
 check() {
-  local path="$1" want_type="$2" code type
-  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 \
-         "https://${HOST}${path}" || echo 000)
-  type=$(curl -s -D- -o /dev/null --max-time 20 "https://${HOST}${path}" \
-         | tr -d '\r' | awk 'tolower($1)=="content-type:"{print $2}')
-  printf '    %-18s %s  %s\n' "${path:-/}" "$code" "${type:-none}"
+  local path="$1" want_type="$2" method="${3-GET}" code type out
+  if [ "$method" = "HEAD" ]; then
+    out=$(curl -sI --max-time 20 "https://${HOST}${path}" || true)
+    code=$(printf '%s' "$out" | tr -d '\r' | awk 'NR==1{print $2}')
+  else
+    out=$(curl -s -D- -o /dev/null -w 'CODE:%{http_code}' --max-time 20 \
+          "https://${HOST}${path}" || true)
+    code=$(printf '%s' "$out" | tr -d '\r' \
+           | awk -F: '/^CODE:/{print $2}')
+  fi
+  type=$(printf '%s' "$out" | tr -d '\r' \
+         | awk 'tolower($1)=="content-type:"{print $2}')
+  printf '    %-18s %s  %s\n' "${path:-/}" "${code:-000}" "${type:-none}"
   [ "$code" = "200" ] && [ "${type}" != "${type#*$want_type}" ] || fail=1
 }
 check "/"            "text/html"
@@ -171,9 +190,16 @@ check "/support"     "text/html"
 # diagnose and cannot report usefully.
 for rel in $(grep -o 'href="download/[^"]*"' "$WEB/index.html" \
              | sed 's/href="//; s/"//' | sort -u); do
-  check "/$rel" "application/zip"
+  check "/$rel" "application/zip" HEAD
   want=$(stat -f%z "$WEB/$rel")
-  got=$(curl -s -D- -o /dev/null --max-time 30 "https://${HOST}/$rel" \
+  # **HEAD, NOT GET.** `-D- -o /dev/null` discards the body on THIS side;
+  # the server still sends all 26 MB of it, and nginx logs a completed
+  # response — so every deploy transferred the whole release and counted
+  # itself as somebody downloading GAWP. The download figure on the page
+  # is built from exactly those lines (deploy/gawp-downloads.sh), so the
+  # script verifying the release was inflating the number the release
+  # advertises. `-I` asks for the headers and moves no bytes.
+  got=$(curl -sI --max-time 30 "https://${HOST}/$rel" \
         | tr -d '\r' | awk 'tolower($1)=="content-length:"{print $2}')
   if [ "$got" != "$want" ]; then
     echo "site      $rel is $got bytes on the server and $want here" >&2

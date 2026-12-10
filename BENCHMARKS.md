@@ -22437,3 +22437,44 @@ The plot went from 80 pt to about 120 and is a whole square rather than a
 clipped one. **Both failures were found by one screenshot and neither would
 have been found by reading the code**, which is the entry this file already
 has under "look at the app" and now has twice.
+
+## The script verifying the release was inflating the number the release advertises
+
+`deploy-site.sh` checked each published file twice — once for the status
+code, once for the content type — and both were GETs. On the 26 MB release
+that is 52 MB pulled down the wire per deploy, and the size comparison was
+a third. It had always been wasteful and it had never mattered.
+
+It started mattering the moment the download count went in, because the
+count is built from exactly those access-log lines: nginx finished sending
+the whole body, so each one was a completed download. Three deploys in an
+afternoon read as three people taking GAWP. The first number the page ever
+showed was 8 and almost all of it was me.
+
+Fixed on both sides. The checks are one request now, and HEAD for anything
+whose body is 26 MB — headers say everything that check needs and no bytes
+move. The log also records the user agent, and the counter excludes obvious
+tooling and REPORTS how much it excluded rather than quietly dropping it.
+The log, forty minutes old and entirely this session's own traffic, was
+truncated rather than carried forward as a flattering head start.
+
+**The general form: a measurement and the thing it measures should not
+share a path.** Nothing in the deploy script knew it was being counted, and
+nothing in the counter knew the deploy existed. It was found by reading the
+live log after a deploy — the same move as looking at the window.
+
+## Four surfaces stated the version, and three were typed by hand
+
+1.72's download manifest was written by hand: the size, the SHA-256, the
+filename, and the word `notarized`. So was the README's download table. A
+hand-copied digest that is one character wrong does not look wrong — it
+tells a careful reader the file they just fetched has been tampered with,
+which is the one thing publishing a digest is for.
+
+`publish-download.sh` now writes the manifest from the file it publishes:
+the size and digest are read off the bytes, the version is read out of the
+app INSIDE the zip rather than off the command line, and `notarized: true`
+is the result of asking Gatekeeper rather than a literal nobody re-checks.
+`readme-download.py` then writes the README from that manifest, and refuses
+unless each pattern matches exactly once — a silent no-op would leave the
+README on the old version while every other surface moved.
