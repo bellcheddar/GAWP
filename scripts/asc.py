@@ -75,6 +75,15 @@ PROFILE_TYPE = "MAC_APP_STORE"
 PROFILE_NAME = "GAWP macOS App Store"
 
 DRY = "--dry-run" in sys.argv
+# **READ LIVE, REFUSE TO WRITE.** `--dry-run` sends nothing at all, which is
+# the right guarantee for the portal commands and useless for `submit`: a
+# rehearsal that reads nothing cannot get past its first lookup, so the
+# requests it would aim at a real record are never shown. `--rehearse` does
+# every GET for real and prints each write instead of sending it, which is
+# the only way to read the plan for a change to a public listing before
+# making it. It is a SEPARATE flag because `--dry-run`'s promise -- no
+# credential is read -- is one the gate asserts and this one cannot keep.
+REHEARSE = "--rehearse" in sys.argv
 
 
 def token() -> str:
@@ -104,6 +113,11 @@ def token() -> str:
 
 
 def call(method: str, path: str, body: dict | None = None, auth: str | None = None):
+    if REHEARSE and method != "GET":
+        print(f"would    {method} {path}")
+        if body:
+            print("          " + json.dumps(body, indent=2).replace("\n", "\n          "))
+        return {"data": {"id": "<rehearsed>"}}
     if DRY:
         print(f"dry       {method} {path}")
         if body:
@@ -438,8 +452,181 @@ def versions(auth):
     return 0
 
 
-USAGE = ("asc       commands: all, status, versions, bundle-id, certificates,\nasc                 profile\n"
-         "asc       flags:    --dry-run")
+def submit(auth, want: str):
+    """**PUT A NAMED VERSION IN FRONT OF THE REVIEW QUEUE.**
+
+    Marc's decision of 2026-12-11 (`decisions/appstore-queue` = `newest`):
+    the first build the public sees should be the good one, and the queue
+    position 1.72 had already waited for is the price. This performs that
+    trade and nothing else.
+
+    **It renames the record rather than making a new one.** A version
+    record carries the screenshots, the description, the support URL and
+    the age rating; a new record carries none of them and every one would
+    have to be entered again by hand. The record already went 1.62 -> 1.72
+    this way. So the sequence is: withdraw whatever is holding the queue,
+    rename the record, attach the build, replace the release notes, submit.
+
+    **The version string is an argument, never derived.** Every write below
+    is aimed at the one record this app has, and a mistake in choosing it
+    changes a public listing. Naming it on the command line means the
+    caller and the log agree on what was meant, and `--dry-run` prints
+    every request before any of them is sent.
+
+    Refusals, each because the alternative is a half-finished listing:
+    a build that is not VALID; a build whose own short version string is
+    not `want` (the build number IS the minor version here, and this is
+    where that scheme is checked rather than assumed); more than one
+    record not yet on the store; a record already READY_FOR_SALE.
+    """
+    apps = call("GET", f"/apps?filter[bundleId]={BUNDLE_ID}", auth=auth)
+    data = apps.get("data", [])
+    if not data:
+        sys.exit(f"asc       NO APP RECORD for {BUNDLE_ID}; nothing to submit")
+    aid = data[0]["id"]
+    print(f"asc       {data[0]['attributes'].get('name')}  ({aid})")
+
+    # The build number is the minor version, by BUILD.md's scheme. Derived
+    # for the lookup, then CHECKED against the build's own short version:
+    # a scheme that is assumed is a scheme that silently stops holding.
+    number = want.split(".")[-1]
+    found = call("GET", f"/builds?filter[app]={aid}&filter[version]={number}",
+                 auth=auth).get("data", [])
+    if DRY and not found:
+        print(f"dry       (no build read back; would use build {number})")
+        build_id = "<dry-run>"
+    else:
+        if len(found) != 1:
+            sys.exit(f"asc       want exactly one build numbered {number}, "
+                     f"found {len(found)}")
+        build = found[0]
+        state = build["attributes"].get("processingState")
+        if state != "VALID":
+            sys.exit(f"asc       build {number} is {state}, not VALID; "
+                     "a record cannot take it")
+        short = call("GET", f"/builds/{build['id']}/preReleaseVersion",
+                     auth=auth).get("data", {}).get("attributes", {}).get("version")
+        if short != want:
+            sys.exit(f"asc       build {number} carries version {short}, "
+                     f"not {want}; refusing to mismatch the record")
+        build_id = build["id"]
+        print(f"asc       build {number} VALID, carries {short}")
+
+    records = call("GET", f"/apps/{aid}/appStoreVersions?limit=10",
+                   auth=auth).get("data", [])
+    live = [r for r in records
+            if r["attributes"].get("appStoreState") == "READY_FOR_SALE"]
+    open_ = [r for r in records
+             if r["attributes"].get("appStoreState") != "READY_FOR_SALE"]
+    if DRY and not open_:
+        print("dry       (no record read back; would rename it and attach "
+              f"build {number})")
+        return 0
+    if len(open_) != 1:
+        sys.exit(f"asc       want exactly one record not yet on the store, "
+                 f"found {len(open_)} (and {len(live)} live)")
+    rec = open_[0]
+    rid = rec["id"]
+    was = rec["attributes"].get("versionString")
+    print(f"asc       record {was}  {rec['attributes'].get('appStoreState')}")
+
+    # **WITHDRAW WHAT IS HOLDING THE QUEUE.** A record in review cannot be
+    # renamed or given another build, so this comes first and is the step
+    # that costs the queue position.
+    holding = ("WAITING_FOR_REVIEW", "IN_REVIEW", "READY_FOR_REVIEW",
+               "UNRESOLVED_ISSUES")
+    subs = call("GET", f"/apps/{aid}/reviewSubmissions?limit=10",
+                auth=auth).get("data", [])
+    for sub in subs:
+        if sub["attributes"].get("state") in holding:
+            print(f"asc       withdrawing submission {sub['id']} "
+                  f"({sub['attributes'].get('state')}) — this gives up its "
+                  "place in the queue")
+            call("PATCH", f"/reviewSubmissions/{sub['id']}",
+                 {"data": {"type": "reviewSubmissions", "id": sub["id"],
+                           "attributes": {"canceled": True}}}, auth=auth)
+
+    # **A CANCELLATION IS NOT INSTANT.** The record stays WAITING_FOR_REVIEW
+    # for a few seconds after the PATCH above is accepted, and a rename sent
+    # into that window is a 409 that leaves the queue position given up and
+    # the record still saying 1.72 -- the worst of both. So wait for the
+    # state to actually move before touching it.
+    editable = ("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED",
+                "REJECTED", "METADATA_REJECTED", "INVALID_BINARY")
+    if not REHEARSE:
+        for attempt in range(30):
+            now = call("GET", f"/appStoreVersions/{rid}",
+                       auth=auth)["data"]["attributes"].get("appStoreState")
+            if now in editable:
+                print(f"asc       record is {now}; editable")
+                break
+            print(f"asc       record still {now}, waiting ({attempt + 1}/30)")
+            time.sleep(4)
+        else:
+            sys.exit("asc       the record never became editable; the "
+                     "submission was withdrawn and NOTHING ELSE CHANGED. "
+                     "Re-run this command once it settles.")
+
+    if was != want:
+        print(f"asc       renaming the record {was} -> {want}")
+        call("PATCH", f"/appStoreVersions/{rid}",
+             {"data": {"type": "appStoreVersions", "id": rid,
+                       "attributes": {"versionString": want}}}, auth=auth)
+    print(f"asc       attaching build {number}")
+    call("PATCH", f"/appStoreVersions/{rid}/relationships/build",
+         {"data": {"type": "builds", "id": build_id}}, auth=auth)
+
+    # **"What's New" EXISTS ONLY FOR AN UPDATE.** On an app that has never
+    # been released there is nothing to be new since, and Apple answers the
+    # PATCH with 409 STATE_ERROR, "Attribute 'whatsNew' cannot be edited at
+    # this time" -- which stopped this command half way through on
+    # 2026-12-11, after the queue position had been given up. The release
+    # notes still reach people through TestFlight, which has its own field;
+    # it is the store listing's description that carries the first release.
+    notes = Path("resources/appstore/release-notes.txt")
+    if not live:
+        print("asc       no released version yet, so this record is the "
+              "FIRST release and has no 'What's New' — the notes stay in "
+              "TestFlight and the listing keeps its description")
+    elif notes.exists():
+        text = notes.read_text().strip()
+        locs = call("GET", f"/appStoreVersions/{rid}/appStoreVersionLocalizations",
+                    auth=auth).get("data", [])
+        for loc in locs:
+            print(f"asc       release notes -> "
+                  f"{loc['attributes'].get('locale')} ({len(text)} chars)")
+            call("PATCH", f"/appStoreVersionLocalizations/{loc['id']}",
+                 {"data": {"type": "appStoreVersionLocalizations",
+                           "id": loc["id"],
+                           "attributes": {"whatsNew": text}}}, auth=auth)
+    else:
+        print(f"asc       NO {notes}; the record keeps the notes it has")
+
+    made = call("POST", "/reviewSubmissions",
+                {"data": {"type": "reviewSubmissions",
+                          "attributes": {"platform": "MAC_OS"},
+                          "relationships": {
+                              "app": {"data": {"type": "apps", "id": aid}}}}},
+                auth=auth)
+    sid = made.get("data", {}).get("id")
+    call("POST", "/reviewSubmissionItems",
+         {"data": {"type": "reviewSubmissionItems",
+                   "relationships": {
+                       "reviewSubmission": {"data": {"type": "reviewSubmissions",
+                                                     "id": sid}},
+                       "appStoreVersion": {"data": {"type": "appStoreVersions",
+                                                    "id": rid}}}}},
+         auth=auth)
+    call("PATCH", f"/reviewSubmissions/{sid}",
+         {"data": {"type": "reviewSubmissions", "id": sid,
+                   "attributes": {"submitted": True}}}, auth=auth)
+    print(f"asc       {want} submitted for review (submission {sid})")
+    return 0
+
+
+USAGE = ("asc       commands: all, status, versions, submit <version>,\nasc                 bundle-id, certificates, profile\n"
+         "asc       flags:    --dry-run (sends nothing), "
+         "--rehearse (reads live, writes nothing)")
 
 
 def main() -> int:
@@ -453,15 +640,27 @@ def main() -> int:
         if flag in ("-h", "--help"):
             print(USAGE)
             return 0
-        if flag != "--dry-run":
+        if flag not in ("--dry-run", "--rehearse"):
             sys.exit(f"asc       unknown flag '{flag}'\n{USAGE}")
     args = [a for a in sys.argv[1:] if not a.startswith("-")]
-    if len(args) > 1:
+    if args[:1] != ["submit"] and len(args) > 1:
         sys.exit(f"asc       one command at a time, got: {' '.join(args)}\n{USAGE}")
     command = args[0] if args else "all"
+    if DRY and REHEARSE:
+        sys.exit("asc       --dry-run and --rehearse mean different things; "
+                 "pick one")
     if DRY:
         print("dry       NO CREDENTIALS USED, NOTHING SENT")
+    if REHEARSE:
+        print("rehearse  READS ARE REAL, NOTHING WILL BE WRITTEN")
     auth = None if DRY else token()
+    # `submit` is the one command that takes an argument, and it is required:
+    # it names the version every write below aims at. See `submit`.
+    if command == "submit":
+        if len(args) != 2:
+            sys.exit("asc       submit needs the version string, "
+                     "e.g. 'submit 1.77'\n" + USAGE)
+        return submit(auth, args[1])
     if command == "status":
         return status(auth)
     if command == "versions":
