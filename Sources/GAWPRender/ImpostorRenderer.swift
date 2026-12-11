@@ -373,7 +373,12 @@ public final class ImpostorRenderer {
 
     /// The ID buffer the live pass wrote, kept at the drawable's size.
     /// See the note where it is bound.
-    private var liveIDTexture: MTLTexture?
+    /// Internal rather than private so a test can put a known ID buffer in
+    /// front of `pickLive` and ask it about pixels OUTSIDE it. There was no
+    /// behavioural test of `pickLive` at all — only a source-text check
+    /// that the function still exists — and the out-of-range crash below
+    /// lived behind that for as long as the function has.
+    var liveIDTexture: MTLTexture?
 
     /// The same buffer, for the polygon query in `Picking.swift`. The
     /// storage stays private; this is its one reader outside this file, and
@@ -410,6 +415,22 @@ public final class ImpostorRenderer {
                          from: MTLRegionMake2D(x0, y0, w, h), mipmapLevel: 0)
         }
         func at(_ px: Int, _ py: Int) -> Int? {
+            // **INSIDE THE REGION THAT WAS READ BACK, or this traps.**
+            //
+            // The region is CLAMPED to the texture and the asked-for pixel
+            // is not. A pick at x == tex.width — which is exactly what a
+            // click on the viewport's right-hand edge produces, since the
+            // point is multiplied by the backing scale and the texture is
+            // that many pixels WIDE — leaves `x0 <= x1` satisfied with a
+            // region four pixels across, and `at(x, y)` then indexes four
+            // past its start. "Index out of range", and the app is gone.
+            //
+            // `Picking.swift` has always said a pick outside the texture
+            // "is clamped to nothing and returns nil". It did not; the ring
+            // search below carried the only bounds check, and the direct
+            // hit above it had none. Found 2026-12-11 by a harness that
+            // searched the whole viewport instead of 240 pt of it.
+            guard px >= x0, px <= x1, py >= y0, py <= y1 else { return nil }
             let v = ids[(py - y0) * w + (px - x0)]
             // 0 is "nothing here", and anything carrying `bondFlag` is
             // geometry rather than a pickable atom — a bond or a surface.

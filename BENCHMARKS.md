@@ -23264,3 +23264,70 @@ red stage and 1UBQ failed first, for the unrelated reason above.
 This is the shape of Marc's report of 2026-11-27 — *"When I click on a
 residue of a cartoon or surface ..."* — far better than the off-by-one
 was. The gate is red on 1ATP until it is answered.
+
+## a click on the viewport's edge killed the app, 2026-12-11
+
+`ImpostorRenderer.pickLive(x:y:tolerance:)` read back a neighbourhood of the
+click and then indexed it with the ASKED-FOR pixel. The region is clamped to
+the texture; the asked-for pixel is not. At `x == tex.width` the clamp leaves
+`x0 <= x1` satisfied with a region four pixels across, and the direct hit —
+tried before the ring search, which carried the only bounds check — indexed
+four past its start.
+
+**That pixel is what a click on the right-hand edge produces.** A click is
+turned into a pixel by multiplying the view point by the backing scale, and
+the ID texture is the drawable's size, so the rightmost column of points maps
+to `tex.width` exactly. `Picking.swift` has said since it was written that a
+pick outside the texture "is clamped to nothing and returns nil". It did not;
+it trapped.
+
+It survived because `pickLive` had NO behavioural test. The only test naming
+it asserted that the string `public func pickLive(` still appears in the
+source — the fourth instance this month of a test that measures the file
+rather than the behaviour. `PickLiveBoundsTests` now puts a known ID buffer in
+front of it and asks about every edge and corner. Negative control: with the
+guard deleted the test dies on `Fatal error: Index out of range`; with it,
+green.
+
+Not a regression. The trap has been reachable for as long as the function has.
+
+## the 1ATP click check was aiming where no click can land, 2026-12-11
+
+Three defects in the harness, none in the app. All measured.
+
+**1. `viewportTakesClick` was named for a question it never asked.** It
+checked site markers and nothing else, so it could not see the sequence
+panel, the command bar, the right-hand glass or — the one that mattered — the
+KLIFS motifs legend. AppKit's `hitTest` is the authority and is now what it
+asks. At 960x672, **129 of the 227 points the old test offered (57%) reach no
+viewport at all**; at 1440x900 it is 0%. The gate passes no `--window`, which
+is the whole of the intermittency.
+
+**2. The search asked the wrong question.** It filtered candidate points with
+`atomAt`, which answers at tolerance 0, while a real click resolves through
+`pickLive` at tolerance 4. It also searched a flat 240 pt around the figure's
+centroid; on 1ATP at 960x672 that centroid is UNDER the legend. Widened to the
+viewport's diagonal and asked the way a click asks.
+
+**3. The second click hunted for a residue it had never opened.** The check's
+own comment says it "finds the residue it just opened and clicks THAT", and
+then it passed `firstResidue` — what `residueAt` reported under the aim pixel.
+On 1ATP the aim read **141** and the app opened **269**, so the search looked
+for a residue no click had touched and concluded it "has no pixel clear of its
+neighbours". The script is the app's own account; it is now parsed from
+`openedLine`.
+
+Point 3 is the same confusion as the ⌘-click off-by-one fixed earlier the same
+day: the pixel the harness aimed at and the residue the app opened are not the
+same fact, and until today they shared a variable name.
+
+**A product observation, not a defect fixed here.** 1ATP opens
+`colour the protein by motif` by default, and the KLIFS legend that comes with
+it is 372 x 229 pt. In a 960 x 672 window, with the camera where the zoom
+checks leave it, that legend covers the entire molecule — 88 of the points
+searched had a residue under them and NOT ONE could be delivered to the
+viewport. The app is behaving correctly; a user at that window size sees a
+legend where the protein should be.
+
+Verified: 1ATP and 1UBQ both 18/18, three runs each at 960x672 and two each at
+the default size.

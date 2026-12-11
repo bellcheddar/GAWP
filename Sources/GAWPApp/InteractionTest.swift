@@ -289,6 +289,7 @@ enum InteractionTest {
         Task { @MainActor in
             InteractionTest.atomAt = atomAt
             InteractionTest.residueAt = residueAt
+            InteractionTest.testWindow = window
             await runChecks(window: window, camera: camera)
         }
     }
@@ -333,6 +334,30 @@ enum InteractionTest {
     /// `residueOfAtom` is one: a closure made at launch captures the
     /// structure as it was before the file loaded. Set wherever that is.
     @MainActor static var residueNumber: [Int32] = []
+
+    /// **WHY A CLICK WROTE NOTHING**, set at every point the click path can
+    /// return without a statement.
+    ///
+    /// On 1ATP three clicks in four write no line at all — not even
+    /// `select nothing` — while the map says a residue is under the pixel.
+    /// "It wrote nothing" has as many readings as there are early returns,
+    /// and guessing between them is how a day goes. The handler says which.
+    /// Cleared to a sentinel before each click, so "the handler never ran"
+    /// is distinguishable from "it ran and bailed".
+    @MainActor static var clickWhyNot: String?
+
+    /// The window the checks are driving, so `viewportTakesClick` can ask
+    /// AppKit who would receive a click. Nil makes that answer `false`
+    /// everywhere, which reports INCONCLUSIVE loudly rather than aiming at
+    /// points no click can reach.
+    @MainActor static var testWindow: NSWindow?
+
+    /// How `pixel(of:)` last got on: points that were the right residue, and
+    /// how many of those no click could reach. "No pixel clear of its
+    /// neighbours" has two readings — the residue is not on screen, or it is
+    /// and something is over it — and the message could not tell them apart.
+    @MainActor static var pixelOfMatched = 0
+    @MainActor static var pixelOfBlocked = 0
 
     /// Sleeps, which yields to the application's event loop. The whole
     /// harness depends on this being a suspension and not a spin.
@@ -976,7 +1001,9 @@ extension InteractionTest {
         var target = CGPoint(x: metal.midX, y: metal.midY)
         var targetPixel = (0, 0)
         var found = false
-        search: for radius in stride(from: 0.0, through: 240.0, by: 12.0) {
+        search: for radius in stride(from: 0.0,
+                                    through: Self.searchReach(metal),
+                                    by: 12.0) {
             for degrees in stride(from: 0.0, to: 360.0, by: 15.0) {
                 let a = degrees * Double.pi / 180
                 let p = CGPoint(x: metal.midX + CGFloat(cos(a)) * radius,
@@ -1223,7 +1250,9 @@ extension InteractionTest {
         let centre = CGPoint(x: metal.minX + CGFloat(pixels.x) / scale,
                              y: metal.minY + CGFloat(pixels.y) / scale)
         var target: CGPoint?
-        search: for radius in stride(from: 0.0, through: 240.0, by: 12.0) {
+        search: for radius in stride(from: 0.0,
+                                    through: Self.searchReach(metal),
+                                    by: 12.0) {
             for degrees in stride(from: 0.0, to: 360.0, by: 15.0) {
                 let a = degrees * Double.pi / 180
                 let p = CGPoint(x: centre.x + CGFloat(cos(a)) * radius,
@@ -1354,7 +1383,55 @@ extension InteractionTest {
     /// choose from and only has to find one pixel that is honestly the
     /// molecule's.
     @MainActor
+    /// **DOES A CLICK HERE ACTUALLY REACH THE VIEWPORT?**
+    ///
+    /// Asked of AppKit, which is the only authority on it: `hitTest` names
+    /// the view the event will be delivered to, and anything other than the
+    /// Metal view means the click is swallowed before the app's click path
+    /// is ever entered.
+    ///
+    /// **The first version checked SITE MARKERS and nothing else**, under
+    /// this name. The viewport is laid out behind the WHOLE window — the
+    /// sequence panel, the command bar, the right-hand glass, and on a
+    /// kinase the KLIFS motif legend, are all drawn over the figure — so
+    /// the figure has pixels in places no click can reach. On 1ATP that is
+    /// roughly a quarter of the viewport, and the legend sits squarely on
+    /// the left of the molecule. Three clicks in four wrote nothing, with
+    /// the handler never entered, while this function said the viewport had
+    /// taken them. 1UBQ has no motif legend, which is the whole of why only
+    /// 1ATP failed.
+    ///
+    /// Measured 2026-12-11 by mapping who receives a click across the
+    /// viewport — see `measurePickAgreement`, which prints that map.
+    ///
+    /// Site markers stay a separate question because they are drawn inside
+    /// the figure rather than as views AppKit can hit-test apart from it.
+    /// **HOW FAR A SEARCH FOR SOMETHING TO CLICK MUST REACH.**
+    ///
+    /// Every spiral below used a flat 240 pt from the figure's centre, which
+    /// assumes the middle of the figure is clickable. It is not: the
+    /// viewport is laid out behind the whole window and the chrome is drawn
+    /// over it, so at a 960 x 672 window 1ATP's centroid lands under the
+    /// KLIFS motif legend and most of the molecule's left side with it.
+    /// The search then ran out of radius inside the covered area and
+    /// reported "no atom to click on" about a figure with 14,740 atom
+    /// pixels on screen. Measured 2026-12-11, three runs out of three, and
+    /// it does not happen at 1440 x 900 — which is why the gate, which
+    /// passes no `--window`, saw it only sometimes.
+    ///
+    /// A user can click anywhere in the viewport, so the search looks
+    /// anywhere in the viewport.
+    static func searchReach(_ metal: CGRect) -> Double {
+        Double(hypot(metal.width, metal.height))
+    }
+
     static func viewportTakesClick(at p: CGPoint, in metal: CGRect) -> Bool {
+        guard let root = testWindow?.contentView else { return false }
+        guard let v = root.hitTest(CGPoint(x: p.x,
+                                           y: root.bounds.height - p.y)),
+              "\(type(of: v))".hasPrefix("LayerBackedView") else {
+            return false
+        }
         let local = CGPoint(x: p.x - metal.minX, y: p.y - metal.minY)
         return !siteMarkerPoints.contains {
             abs($0.x - local.x) < 48 && abs($0.y - local.y) < 48
@@ -1387,9 +1464,23 @@ extension InteractionTest {
         // did, so the second click had nothing to aim at. A cartoon is also
         // the figure people are actually looking at when they click a
         // residue to open it.
+        // **AND A COLOURING THAT DOES NOT PUT A LEGEND OVER THE FIGURE.**
+        //
+        // 1ATP opens `colour the protein by motif` BY DEFAULT — it is a
+        // kinase and `LoadDefaults` says so — and the KLIFS legend that
+        // comes with it is 372 x 229 pt. At a 960 x 672 window, with the
+        // camera where the zoom checks leave it, that legend covers the
+        // whole molecule: 88 of the points searched had a residue under
+        // them and NONE of them could be delivered to the viewport.
+        // Measured 2026-12-11. This check is about whether a click opens a
+        // residue, so it asks for a figure it can click.
+        FileRequests.shared.statementRequested =
+            "colour \(polymerSubject ?? "the protein") by chain"
+        await settle(0.6)
         FileRequests.shared.statementRequested =
             "show \(polymerSubject ?? "the protein") as cartoon"
         await settle(1.2)
+        await figureStill()
         func opened() -> [String] {
             statements.filter {
                 $0.hasPrefix("show residue ") && $0.hasSuffix("as sticks")
@@ -1414,14 +1505,31 @@ extension InteractionTest {
                            y: metal.minY + CGFloat(c.y) / scale)
         }()
         var target: CGPoint?
-        search: for radius in stride(from: 0.0, through: 240.0, by: 12.0) {
+        var withResidue = 0, reachable = 0
+        search: for radius in stride(from: 0.0,
+                                    through: Self.searchReach(metal),
+                                    by: 12.0) {
             for degrees in stride(from: 0.0, to: 360.0, by: 15.0) {
                 let a = degrees * Double.pi / 180
                 let p = CGPoint(x: centre.x + CGFloat(cos(a)) * radius,
                                 y: centre.y + CGFloat(sin(a)) * radius)
-                if atomAt(Int((p.x - metal.minX) * scale),
-                          Int((p.y - metal.minY) * scale)),
-                   viewportTakesClick(at: p, in: metal) {
+                // **THE QUESTION IS "WOULD A CLICK HERE OPEN A RESIDUE",
+                // so it is asked the way a click asks it.** This used
+                // `atomAt`, which answers at tolerance 0 — the figure
+                // covers this exact pixel — while a click resolves through
+                // `pickLive` at tolerance 4. On a cartoon the ribbon is
+                // thin, and once the search ALSO has to land where the
+                // chrome is not covering the figure, the two together left
+                // 1ATP with no point at all at a 960 x 672 window: "no atom
+                // to click on" about a figure showing 14,740 atom pixels.
+                // `residueAt` is the same pick a click performs.
+                let hasResidue = residueAt(
+                    Int((p.x - metal.minX) * scale),
+                    Int((p.y - metal.minY) * scale)) != nil
+                if hasResidue { withResidue += 1 }
+                let reaches = viewportTakesClick(at: p, in: metal)
+                if hasResidue && reaches { reachable += 1 }
+                if hasResidue, reaches {
                     target = p
                     break search
                 }
@@ -1437,7 +1545,10 @@ extension InteractionTest {
                 + "(\(Int($0.x)), \(Int($0.y))) in drawable pixels"
             } ?? "the figure reports no atom pixels at all"
             return Result(name: name, passed: false,
-                          note: "INCONCLUSIVE: searched 240 pt around "
+                          note: "INCONCLUSIVE: \(withResidue) of the points "
+                          + "searched had a residue under them and "
+                          + "\(reachable) of those were deliverable to the "
+                          + "viewport; searched around "
                               + "(\(Int(centre.x)), \(Int(centre.y))) in the "
                               + "viewport and found no atom to click on. "
                               + where_)
@@ -1489,15 +1600,36 @@ extension InteractionTest {
         // and this check read the new line as the old residue still open.
         // So the question asked is about the line the first click wrote.
         let openedLine = afterOne.last
-        if let r = firstResidue, let p = pixel(of: r, in: metal,
-                                              scale: scale) {
+        // **THE RESIDUE THE APP OPENED, not the one this aimed at.**
+        //
+        // The comment above already says the check "finds the residue it
+        // just opened and clicks THAT" — and then it passed `firstResidue`,
+        // which is what `residueAt` said was under the aim pixel. Those are
+        // not the same thing: on 1ATP the aim read 141 and the app opened
+        // 269, so the search hunted for a residue the click had never
+        // touched and reported that it "has no pixel clear of its
+        // neighbours". The script is the app's own account; parse it.
+        //
+        // The same confusion, in a different place, was the whole of the
+        // ⌘-click failure fixed earlier today. Twice in one file is a sign
+        // the aim and the account want different names, so they have them.
+        let openedResidue = openedLine.flatMap { line -> Int? in
+            guard line.hasPrefix("show residue ") else { return nil }
+            return Int(line.dropFirst("show residue ".count)
+                .prefix(while: \.isNumber))
+        } ?? firstResidue
+        if let r = openedResidue, let p = pixel(of: r, in: metal,
+                                                scale: scale) {
             await clickOnce(at: CGPoint(x: p.x, y: height - p.y), in: window)
             if let line = openedLine, liveScript.contains(line) {
                 faults.append("a second click on the same residue left it "
                     + "open: the script still says `\(line)`")
             }
         } else {
-            faults.append("INCONCLUSIVE for the second click: the residue "
+            faults.append("INCONCLUSIVE for the second click: "
+                + "\(pixelOfMatched) points were residue "
+                + "\(openedResidue.map(String.init) ?? "none") and "
+                + "\(pixelOfBlocked) of those were covered; the residue "
                 + "the first click opened (`\(openedLine ?? "none")`) has "
                 + "no pixel clear of its neighbours and the site markers "
                 + "to click on, so closing it was not tried")
@@ -1534,7 +1666,8 @@ extension InteractionTest {
                                y: metal.minY + CGFloat(c.y) / scale)
             let radii = farFirst
                 ? Array(stride(from: 240.0, through: 0.0, by: -6.0))
-                : Array(stride(from: 0.0, through: 240.0, by: 6.0))
+                : Array(stride(from: 0.0,
+                               through: Self.searchReach(metal), by: 6.0))
             for radius in radii {
                 for degrees in stride(from: 0.0, to: 360.0, by: 15.0) {
                     let a = degrees * Double.pi / 180
@@ -1726,16 +1859,21 @@ extension InteractionTest {
         guard let c = figureCentre(), c.count > 0 else { return nil }
         let centre = CGPoint(x: metal.minX + CGFloat(c.x) / scale,
                              y: metal.minY + CGFloat(c.y) / scale)
-        for radius in stride(from: 0.0, through: 240.0, by: 4.0) {
+        pixelOfMatched = 0
+        pixelOfBlocked = 0
+        for radius in stride(from: 0.0, through: searchReach(metal),
+                             by: 4.0) {
             for degrees in stride(from: 0.0, to: 360.0, by: 10.0) {
                 let a = degrees * Double.pi / 180
                 let p = CGPoint(x: centre.x + CGFloat(cos(a)) * radius,
                                 y: centre.y + CGFloat(sin(a)) * radius)
-                if residueAt(Int((p.x - metal.minX) * scale),
-                             Int((p.y - metal.minY) * scale)) == residue,
-                   viewportTakesClick(at: p, in: metal) {
+                let isIt = residueAt(Int((p.x - metal.minX) * scale),
+                                     Int((p.y - metal.minY) * scale)) == residue
+                if isIt { pixelOfMatched += 1 }
+                if isIt, viewportTakesClick(at: p, in: metal) {
                     return p
                 }
+                if isIt { pixelOfBlocked += 1 }
                 if radius == 0 { break }
             }
         }
@@ -5007,6 +5145,82 @@ extension InteractionTest {
         FileRequests.shared.statementRequested =
             "show \(polymerSubject ?? "the protein") as cartoon"
         await settle(1.2)
+        // **SETTLED FIRST, or the map and the count describe a figure that
+        // has already moved.** They ran straight after `settle(1.2)` while
+        // the fit was still animating, and the samples below run after
+        // `figureStill` — so the two disagreed inside a single run, which
+        // is how a measurement starts arguing with itself.
+        await figureStill()
+        print("pick      metal \(metal), overlays \(overlayFrame), "
+              + "\(siteMarkerPoints.count) site markers")
+        // **A MAP OF WHO GETS THE CLICK.** `#` is the viewport, `.` is
+        // SwiftUI above it, ` ` is outside the window. Printed because
+        // "some points are taken and some are not" says nothing about WHAT
+        // is taking them, and the shape of the obstruction names it.
+        if let root = window.contentView {
+            print("pick      who receives a click, across the viewport:")
+            let rows = 22, cols = 76
+            for r in 0..<rows {
+                var line = ""
+                for c in 0..<cols {
+                    let x = metal.minX + metal.width * (Double(c) + 0.5)
+                        / Double(cols)
+                    let y = metal.minY + metal.height * (Double(r) + 0.5)
+                        / Double(rows)
+                    let v = root.hitTest(CGPoint(x: x, y: height - y))
+                    guard let v else { line += " "; continue }
+                    line += "\(type(of: v))".hasPrefix("LayerBackedView")
+                        ? "#" : "."
+                }
+                print("pick      \(line)")
+            }
+        }
+        // **HOW BIG A HOLE THE OLD TEST LEFT**, counted rather than argued.
+        //
+        // The end-to-end failure is intermittent — it depends on where the
+        // search happens to stop — so "it passes now" proves nothing about
+        // the fix. This is deterministic: over a grid, count the points the
+        // figure covers where the OLD test (site markers only) said the
+        // viewport would take a click and AppKit says it would not. Every
+        // one of those is a point the harness could have aimed at and a
+        // click that would have written nothing.
+        if let root = window.contentView {
+            var covered = 0, oldSaysYes = 0, swallowed = 0
+            for r in 0..<60 {
+                for c in 0..<90 {
+                    let x = metal.minX + metal.width * (Double(c) + 0.5) / 90
+                    let y = metal.minY + metal.height * (Double(r) + 0.5) / 60
+                    // **THE PREDICATE THE AIMING ACTUALLY USES.** The
+                    // first version filtered with `atomAt`, which asks at
+                    // tolerance 0, while `atomPixel` aims with `residueAt`
+                    // at tolerance 4 — a different set of points, and it
+                    // reported a hole of 0% while clicks were being
+                    // swallowed in front of it.
+                    guard residueAt(Int((x - metal.minX) * scale),
+                                    Int((y - metal.minY) * scale)) != nil
+                    else { continue }
+                    covered += 1
+                    let local = CGPoint(x: x - metal.minX, y: y - metal.minY)
+                    let markersOK = !siteMarkerPoints.contains {
+                        abs($0.x - local.x) < 48 && abs($0.y - local.y) < 48
+                    }
+                    guard markersOK else { continue }
+                    oldSaysYes += 1
+                    let v = root.hitTest(CGPoint(x: x,
+                                                 y: root.bounds.height - y))
+                    let reaches = v.map {
+                        "\(type(of: $0))".hasPrefix("LayerBackedView")
+                    } ?? false
+                    if !reaches { swallowed += 1 }
+                }
+            }
+            let pc = oldSaysYes == 0 ? 0.0
+                : 100.0 * Double(swallowed) / Double(oldSaysYes)
+            print("pick      of \(covered) sampled points the figure covers, "
+                  + "the markers-only test offered \(oldSaysYes); "
+                  + String(format: "%d of those (%.0f%%) reach no viewport",
+                           swallowed, pc))
+        }
         print("pick      pixel(drawable)      map    click   delta")
         var agreed = 0, pairs = 0, missed = 0
         for turn in 0..<16 {
@@ -5031,6 +5245,24 @@ extension InteractionTest {
             guard viewportTakesClick(at: p, in: metal),
                   let mapped = residueAt(px, py) else { continue }
             let before = liveScript.last { $0.hasPrefix("select residue ") }
+            clickWhyNot = "the handler never ran"
+            // **WHAT APPKIT WOULD ACTUALLY DELIVER THIS TO.**
+            //
+            // `viewportTakesClick` is named for a question it does not ask:
+            // it avoids SITE MARKERS and nothing else, so any other overlay
+            // over the figure is invisible to it. `hitTest` is the window's
+            // own answer, and the only one that decides where the event
+            // goes.
+            let takes = window.contentView?.hitTest(
+                CGPoint(x: p.x, y: height - p.y))
+            let onTop = takes.map { v -> String in
+                let kind = "\(type(of: v))"
+                let short = kind.hasPrefix("AppKitWindowHostingView")
+                    ? "SwiftUI root" : kind
+                let f = v.convert(v.bounds, to: nil)
+                return "\(short) (\(Int(f.minX)),\(Int(f.minY)),"
+                    + "\(Int(f.width))x\(Int(f.height)))"
+            } ?? "nothing"
             await clickOnce(at: CGPoint(x: p.x, y: height - p.y), in: window)
             await settle(0.5)
             let after = liveScript.last { $0.hasPrefix("select residue ") }
@@ -5047,14 +5279,17 @@ extension InteractionTest {
                 let tail = liveScript.suffix(2).joined(separator: " | ")
                 print(String(format: "pick      (%4d,%4d)  %6d   none    ",
                              px, py, mapped)
-                      + "— no new `select residue` line; script ends: "
-                      + "[\(tail)]")
+                      + "— no new `select residue` line; "
+                      + "the click path says: \(clickWhyNot ?? "it wrote one")"
+                      + "; view (\(Int(p.x)), \(Int(p.y))) -> \(onTop)"
+                      + "; script ends: [\(tail)]")
                 await figureStill()
                 continue
             }
             if hit == mapped { agreed += 1 }
             print(String(format: "pick      (%4d,%4d)  %6d  %6d  %+6d",
-                         px, py, mapped, hit, hit - mapped))
+                         px, py, mapped, hit, hit - mapped)
+                  + "  view (\(Int(p.x)), \(Int(p.y))) -> \(onTop)")
             await figureStill()
         }
         print("pick      \(agreed) of \(pairs) agreed, \(missed) wrote "

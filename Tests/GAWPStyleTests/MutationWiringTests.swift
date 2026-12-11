@@ -96,7 +96,15 @@ struct MutationWiringTests {
             Issue.record("there is no shared refresh after an atom change")
             return
         }
-        let body = String(src[refresh.upperBound...].prefix(400))
+        // **THE WHOLE FUNCTION, NOT A FIXED NUMBER OF CHARACTERS.** This
+        // read the 400 characters after the signature, so the check moved
+        // out of its own window the moment three lines were added above the
+        // bump — green for months, then red for a change that had nothing
+        // to do with it. A window measured in characters is a test of the
+        // file's layout, not of its behaviour.
+        let after = src[refresh.upperBound...]
+        let end = after.range(of: "\n    }")
+        let body = String(end.map { after[..<$0.lowerBound] } ?? after.prefix(400))
         #expect(body.contains("structureRevision += 1"),
                 "refresh does not bump the revision")
     }

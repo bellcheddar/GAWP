@@ -11037,10 +11037,13 @@ struct CanvasWorkspace: View {
     /// time, and this file's comments have twice recorded where its
     /// type-checker budget runs out.
     private func handleViewportClick(_ px: Int, _ py: Int, adding: Bool) {
+        InteractionTest.clickWhyNot = "ran, reached no statement"
         // The closure this came out of ran where `engine` was already
         // unwrapped. No engine means no frame to pick from, which is the
         // answer it gave before.
-        guard let engine else { return }
+        guard let engine else {
+            InteractionTest.clickWhyNot = "no engine"; return
+        }
                 // PICK BY RENDERING ONE OFFSCREEN FRAME.
                 //
                 // The live path draws into a CAMetalDrawable, which carries
@@ -11058,7 +11061,10 @@ struct CanvasWorkspace: View {
                 // flight, and the canvas flashed magenta. `Picking.swift`
                 // always said the ID buffer "the frame already wrote" was
                 // the design; the live pass now writes one.
-                guard w > 0, h > 0 else { return }
+                guard w > 0, h > 0 else {
+                    InteractionTest.clickWhyNot =
+                        "drawable is \(w)x\(h)"; return
+                }
                 // AND THE CLICK BECOMES A `select` STATEMENT.
                 //
                 // §1 allows no route that does not write a script line, and
@@ -11115,9 +11121,13 @@ struct CanvasWorkspace: View {
                     return RayPick.atom(s, origin: r.origin,
                                         direction: r.direction, among: among)
                 }()
-                guard let atom = engine.renderer.pickLive(x: px, y: py)
-                        ?? rayAtom,
+                let picked = engine.renderer.pickLive(x: px, y: py)
+                guard let atom = picked ?? rayAtom,
                       let s = structure, atom < s.atomCount else {
+                    InteractionTest.clickWhyNot =
+                        "no atom at (\(px), \(py)): id buffer gave "
+                        + "\(picked.map(String.init) ?? "nothing"), the ray "
+                        + "gave \(rayAtom.map(String.init) ?? "nothing")"
                     // A click on the background clears a half-finished
                     // measurement too, or the next pick in any mode would be
                     // silently paired with a residue chosen minutes ago.
@@ -11132,6 +11142,9 @@ struct CanvasWorkspace: View {
                 // what the click meant.
                 let r = Int(s.atoms.residueIndex[atom])
                 guard r >= 0, r < s.residueCount else {
+                    InteractionTest.clickWhyNot =
+                        "atom \(atom) has residue index \(r), outside "
+                        + "0..<\(s.residueCount)"
                     clickSelect(nil)
                     return
                 }
@@ -11159,7 +11172,9 @@ struct CanvasWorkspace: View {
     }
 
     private func clickSelect(_ residue: Int?, adding: Bool = false) {
-        guard let s = structure else { return }
+        guard let s = structure else {
+            InteractionTest.clickWhyNot = "no structure"; return
+        }
         guard let r = residue else {
             // The background. The selection goes, the opened residues stay.
             onStatement("select nothing")
@@ -11168,7 +11183,11 @@ struct CanvasWorkspace: View {
         // AUTHOR NUMBERING, because that is what the grammar's `residue N`
         // means and what §9.1 makes load-bearing. One copy of that rule, in
         // `residuePhrase`, shared with the measure tool.
-        guard let phrase = Self.residuePhrase(r, in: s) else { return }
+        guard let phrase = Self.residuePhrase(r, in: s) else {
+            InteractionTest.clickWhyNot =
+                "residue index \(r) has no author numbering to name it with"
+            return
+        }
         // **THE RULE IS IN `ResidueOpening`, SHARED WITH THE RULER.** It
         // lived here and the ruler had no equivalent at all, so clicking a
         // residue in the sequence wrote a bare `select` and drew no atoms
@@ -11188,6 +11207,7 @@ struct CanvasWorkspace: View {
         if let look = ResidueOpening.lookStatement(open) {
             onStatement(look)
         }
+        InteractionTest.clickWhyNot = nil
     }
 
     /// The residues a click has opened, read out of the script: every
@@ -14191,7 +14211,8 @@ struct CanvasWorkspace: View {
                                 // **AND IT ANSWERS IN THE NUMBER A
                                 // SENTENCE NAMES, not the index behind it.**
                                 // `residueIndex` is 0-based; a click writes
-                                // `select residue <authSeqID>`, and every
+                                // a select statement naming the residue's
+                                // authSeqID, and every
                                 // comparison the harness makes is against
                                 // that line. Returning the index made the
                                 // two differ by one on 1UBQ — enough for
