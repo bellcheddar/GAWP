@@ -383,12 +383,28 @@ about my own work. **R8 says stop conditions are narrow; a self-reported
 blocker deserves the same scepticism as any other claim**, and the cost of
 not applying it was a day of carrying two items as questions for the author.
 
-**What v1.1 did not deliver**, recorded so no one has to rediscover it:
-`lasso` and `measure` have no gesture behind them on the rail and say so;
-tier C traces spheres only; there is no `.xtc` reader, so Timeline works over
-NMR models and not MD; nucleic-acid base **pairing** is not detected; and the
-fourteen painter presets beyond `Ink` are not written, though the machinery
-they need now exists.
+**What v1.1 did not deliver**, recorded on 2026-11-20 so no one would have
+to rediscover it — **and audited on 2026-12-11, when four of the five turned
+out to have been closed without this paragraph being touched.** A gap list
+nobody re-reads becomes a list of things that are no longer true, which
+sends the next reader to build what is already there. Checked against the
+code, not against memory:
+
+| recorded as missing, 2026-11-20 | state on 2026-12-11 |
+|---|---|
+| `lasso` and `measure` have no gesture on the rail | **closed.** `InteractionTest` drives rotation, selection, the lasso and both measurement picks; `lassoRoundTheMoleculeSelectsIt` and `measurePickAgreement` are stages of it |
+| tier C traces spheres only | **closed.** `RayTracedTierC` carries `ribbonVertices`/`ribbonIndices` and reports traced ribbon triangles beside the atoms |
+| no `.xtc` reader, so Timeline is NMR models and not MD | **half closed, and the half that matters is the wrong one.** There is still no `.xtc` reader. But `DCDReader` is written and wired — three call sites in `GAWPApp` plus `TrajectoryAttachment` — so Timeline **does** run over MD. The gap is one format, not the capability, and the sentence as written says the opposite |
+| nucleic-acid base pairing is not detected | **closed 2026-11-21.** Pairing comes from GAWP's own hydrogen-bond criteria; 1BNA gives 32 Watson–Crick bonds across exactly 12 pairs, and `with a base ladder` spans them |
+| the fourteen painter presets beyond `Ink` are not written | **partly closed.** Five sheets ship: `cut`, `elora`, `ink`, `press`, `wash`. Ten of the fifteen remain |
+
+**The one still open, stated honestly:** ten painter sheets, and an `.xtc`
+reader for a trajectory format GAWP cannot currently open. Everything else
+on this list was built and the list was not told.
+
+This is the same failure as §4b's store-description paragraph, found the
+same afternoon: a condition recorded in prose, with nothing that re-reads
+it. Prose does not notice when it stops being true.
 
 **Mac App Store: delivered and installed, 2026-11-22.** `com.mdeller.gawp`
 version 1.2 build 1, app id `6837992059`, signed with Apple Distribution and
