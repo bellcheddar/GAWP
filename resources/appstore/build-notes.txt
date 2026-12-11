@@ -1,75 +1,60 @@
-GAWP 1.75 (75) — recent changes
+GAWP 1.76 (76) — recent changes
 
-Build 75 (1.75).
+Build 76 (1.76).
 
-SMOOTH RAY TRACING WHILE YOU TURN THE FIGURE
+SMOOTH EDGES WHILE YOU TURN THE FIGURE
 
-The traced viewport speckled while you dragged and then went through several
-visibly different pictures before it settled. Both had the same root: a
-moving frame and a settled one were not the same estimate of the same
-image, so the renderer kept swapping one for the other.
+1.75 took the speckle out of the light. What it left behind was the shape:
+every silhouette was a staircase while you dragged, and a ribbon seen
+nearly edge-on broke into a row of dashes. On a cartoon a third of the
+pixels on screen are within two of an edge, and on a sticks figure seven
+in ten, so this was most of what a moving frame still got wrong.
 
-Four things were wrong. A moving frame sent its shadow ray at the centre of
-the lamp while a settled frame spread it over a lamp 2.4 degrees across, so
-every shadow was hard and stair-stepped while you turned and changed
-character the moment you let go. The settle then handed over between three
-different pictures - the carried frame, the filtered average, and at the end
-the raw average with the filter taken away. That average was kept in half
-floats, which stop converging near 128 samples, so the "finished" picture
-was further from the truth than the step before it. And a pixel the turn
-uncovered borrowed its neighbour's bounced light whatever surface that
-neighbour was on; at a silhouette it borrowed the ground's, which is none,
-leaving black flecks along every edge.
+The cause was that a moving frame sent one ray through the middle of each
+pixel, so a pixel a silhouette crossed was either the figure or the
+background, never part of each. GAWP now finds the pixels an edge runs
+through — a few in a hundred — sends four more rays through each of them,
+and four more again where those four disagree, and shows the pixel as what
+the edge actually covers of it.
 
-Now it is one picture that only ever gets better. The lamp is soft on every
-frame with its pattern pinned to the screen so it does not boil. Direct
-light, bounced light and the shadow's share of the direct light are carried
-separately, in full floats, and only the two that are actually noise are
-filtered - never the shading, never the colour. Measured on ubiquitin as a
-cartoon, in units of 255: speckle in the direct light away from edges fell
-from 1.47 to 0.48, and the visible steps through the settle from 6.7, 2.4,
-1.8, 2.0 and 1.9 to 4.4, 1.1, 0.9, 0.7 and 0.4, with the error never once
-rising. It is also cheaper, because the filter no longer works on empty
-background: the GPU frame went from 8.6 to 5.5 ms.
+Measured on 1UBQ turning half a degree a frame, against the settled
+picture it is heading for, in units of 255:
 
-The settle takes the same 1.5 seconds it always did. What changed is that it
-no longer looks like three renderers taking turns.
+  speckle on the edge pixels   cartoon 6.33 to 4.16, sticks 7.01 to 4.45
+  how far those pixels are off cartoon 8.48 to 6.20, sticks 9.86 to 7.32
+  over the whole figure        cartoon 2.59 to 1.91, sticks 5.54 to 3.74
+  change from frame to frame   cartoon 3.32 to 2.41, sticks 8.12 to 5.64
+
+Nothing is carried over from the frame before, so nothing smears or trails
+behind a moving edge. It costs nothing once the view is still, because by
+then the picture is being built the slow and exact way instead.
+
+Turning is also faster than it was in 1.75: on this machine the slowest
+one frame in twenty went from 17.4 to 13.9 ms on 1ATP, and from 26.6 to
+15.4 ms on a solvent surface.
 
 HONESTLY, WHAT IS STILL THERE
 
-About a third of a cartoon's pixels sit within two pixels of an edge, and
-seventy per cent of a sticks figure's do. While you drag, those are still
-one ray through the middle of the pixel: silhouettes stair-step and thin
-ribbon rims dash. That is aliasing of the outline rather than noise in the
-lighting, no filter of this kind reaches it, and it is the next piece of
-work rather than something this build hides.
+Scrolling in on a large structure costs more than it did, because the
+further in you go the more edge there is to work on. 1ATP's scroll was
+already the heaviest thing GAWP does and it is now heavier.
 
-THE PAE HEAT MAP, A STEP DARKER
+Broad faces lit mostly by bounced light can still show faint dark blotches
+while you drag. That is noise in the light rather than in the shape, it
+was there in 1.75, and this build does not address it.
 
-Build 74 introduced the green-to-red predicted-aligned-error scale. It was
-correct and it looked wrong: the good end sat at a light green, and since
-nearly every pair in a confident model IS good, the plot came out as a pale
-slab - the brightest thing in the margin and harder to read than the plain
-fade it replaced.
+The stairs along the edge of a shadow, or along a crease in one surface,
+are smoothed the old approximate way rather than measured — this build
+only measures where one surface ends and another begins.
 
-Every stop is now a step darker: medium green through deep orange to dark
-red. Same order, same hues, same Angstrom scale bar underneath. The diagonal
-and the less certain termini are visible again.
+A feature thinner than a single pixel can still be missed entirely.
 
-WHAT ARRIVED IN 74, IF YOU SKIPPED IT
+WHAT ARRIVED IN 75, IF YOU SKIPPED IT
 
-The matrix panel and "colour the protein by PAE" now run off one shared
-ramp. They did not before: the panel faded a single colour by opacity while
-the viewport used the ramp library, so the same quantity was drawn two ways.
-
-Green for confident and red for uncertain is a deliberate departure from the
-AlphaFold server's green-to-white. On dark glass their pale end IS the
-background, so high error and no data look identical.
-
-On the ligand card, atoms touching the protein carry a soft cyan halo
-labelled with the residue they touch. Hover one for the interaction type,
-the partner atom, the distance, and whatever else the geometry settled -
-whether a stack is parallel or T-shaped, which water a bridge runs through.
-ATP in 1ATP makes 27 contacts over 18 atoms, so labels avoid each other and
-the drawing's own atom labels, any that will not fit are left out rather
-than drawn over the chemistry, and a water never takes the visible label.
+A dragged frame and a settled one became the same estimator, so the
+picture stopped visibly changing character when you let go of the mouse.
+The lamp became a soft 2.4 degree source on every frame rather than a
+point, which is what took the grain out of the shadows. The filter stopped
+touching the background entirely, which made frames cheaper rather than
+dearer. And the predicted aligned error heat map went a step darker, so
+the confident corners of a prediction read as confident at a glance.
