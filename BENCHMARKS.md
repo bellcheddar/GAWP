@@ -23503,3 +23503,67 @@ those failures read as a statement about the app. The sizes are stated now.
 And a standing caution worth more than any of the fixes: a green run that
 stops early is green only up to where it stopped. Stages 2, 5 and 6 had never
 executed on any run.
+
+## I cannot reproduce the speckling, and here is how hard I looked, 2026-12-11
+
+Marc, standing request: *"on the ray tracing, im still seeing too much
+speckling and noise... i want it removed, so it looks like smooth ray tracing
+throughout."* Measured four ways on this build. **None of them finds speckle.**
+
+**1. The settled image is deterministic.** Two independent renders of the same
+scene, captured through `shots.sh` and differenced pixel by pixel:
+
+| | mean &#124;Δ&#124; between two runs |
+| --- | --- |
+| traced (`with shadows`) | 0.020 |
+| rastered (control) | 0.007 |
+
+Monte-Carlo noise is by definition what differs between runs. At 0.02 of 255
+there is none left, and the residue is the GPU-millisecond readout in the
+chrome, not the figure.
+
+**2. `shownGrain` cannot answer this and never could.** It is the mean
+&#124;centre − neighbourhood&#124;, which rises for speckle AND for real
+ambient occlusion. The settled traced picture measures 4.79 against the
+raster's 4.42 and is not noisier — it has more detail in it. Any reading of
+that number as a noise level is wrong, including the one in the drag check's
+own output.
+
+**3. The whole settle, frame by frame.** `GAWP_GRAIN_SHOTS` writes the shown
+frame at each sample count. Against the converged picture:
+
+| samples | cartoon mean &#124;Δ&#124; | surface mean &#124;Δ&#124; |
+| --- | --- | --- |
+| first traced frame | 18.96 | 7.64 |
+| next | 2.65 | 1.61 |
+| 16 | 1.85 | ~1.46 |
+| 64 | 0.71 | ~0.3 |
+| converged | 0.004 | 0.00 |
+
+**4. I looked at the pictures.** The first traced frame is smooth and FLAT —
+no crevice darkening at all. The converged one has the ambient occlusion. The
+step between them is light arriving, not noise leaving, and neither frame has
+a speckle in it. Same on cartoon and on surface.
+
+### What this leaves
+
+The complaint predates this session's work on dark blotches and on jagged
+colour transitions, and Marc's own last word on it was *"the ray tracing is
+looking better"*. On the evidence the speckle is gone. **If he is still seeing
+it, it is in a configuration none of these four tests covers** — and the way
+to settle that is a screenshot from him, not more measuring from me.
+
+Two things ARE visible, both quality rather than noise, both v1.1 item 4:
+
+* **The figure is unlit for one frame.** The first traced frame has no ambient
+  occlusion, so ~23% of surface pixels change by more than 8 as it arrives,
+  about 1.5 s after the drag stops. By design — §4.12 asks for an image that
+  "visibly settles" — but it is a large step and it is what "the picture
+  changes after I let go" would describe.
+* **Cartoon ribbons are faceted.** Flat polygon faces and hard shading creases
+  along strands, present identically in the raster and the traced image, so it
+  is the mesh and not the tracer.
+
+`saveShownTraced` is instrumentation: it stalls the GPU to read the texture
+back and runs only when `GAWP_GRAIN_SHOTS` names a directory. The app is
+sandboxed, so that directory has to be inside its container.

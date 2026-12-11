@@ -356,6 +356,12 @@ enum InteractionTest {
     /// how many of those no click could reach. "No pixel clear of its
     /// neighbours" has two readings — the residue is not on screen, or it is
     /// and something is over it — and the message could not tell them apart.
+    /// Sample counts already written by `GAWP_GRAIN_SHOTS`, so a settle
+    /// that reports the same count twice does not write it twice.
+    @MainActor static var shotSamples: Set<Int> = []
+    /// Set beside the other probes; see `InteractionTest.centreProbe`.
+    @MainActor static var saveShownFrame: (String) -> Bool = { _ in false }
+
     @MainActor static var pixelOfMatched = 0
     @MainActor static var pixelOfBlocked = 0
 
@@ -3435,6 +3441,15 @@ extension InteractionTest {
                 if let g = centreProbe?.grain() {
                     grainSeen.append((n, FrameCounter.shared.refinementsShown,
                                       CACurrentMediaTime(), g))
+                    // **AND THE PICTURE ITSELF**, when a harness asks for
+                    // it. One grain number cannot separate speckle from
+                    // ambient occlusion; the image can be looked at.
+                    if let dir = ProcessInfo.processInfo
+                        .environment["GAWP_GRAIN_SHOTS"], !shotSamples
+                            .contains(n) {
+                        shotSamples.insert(n)
+                        _ = saveShownFrame("\(dir)/settle-\(n).png")
+                    }
                 }
                 if n >= 256 { break }
                 try? await Task.sleep(for: .milliseconds(20))

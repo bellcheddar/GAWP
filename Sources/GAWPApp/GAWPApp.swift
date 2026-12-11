@@ -14401,6 +14401,9 @@ struct CanvasWorkspace: View {
                         InteractionTest.centreProbe?.grain = {
                             engine.renderer.shownGrain()
                         }
+                        InteractionTest.saveShownFrame = {
+                            engine.renderer.saveShownTraced(to: $0)
+                        }
                         if let seconds = InteractionTest.dragTestSeconds {
                             InteractionTest.runDragTest(
                                 seconds: seconds, camera: { engine.camera })

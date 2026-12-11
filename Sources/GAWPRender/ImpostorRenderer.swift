@@ -1428,6 +1428,34 @@ public final class ImpostorRenderer {
     ///
     /// One readback of a square of the window: an instrument, never called
     /// by the app.
+    /// **THE FRAME THE USER SAW, WRITTEN OUT.**
+    ///
+    /// `shownGrain` reduces the picture to one number, and one number
+    /// cannot tell Monte-Carlo speckle from real ambient-occlusion detail:
+    /// both raise the local variation it measures. Marc's complaint is
+    /// about what the picture LOOKS like, so this writes the picture.
+    ///
+    /// Instrumentation. Nothing calls it unless a harness asks, and it
+    /// stalls the GPU to read the texture back, which is why it must not
+    /// be on a frame path.
+    public func saveShownTraced(to path: String) -> Bool {
+        shownTracedWriter?.waitUntilCompleted()
+        shownTracedWriter = nil
+        guard let tex = shownTraced, tex.width > 0, tex.height > 0
+        else { return false }
+        let w = tex.width, h = tex.height
+        var bgra = [UInt8](repeating: 0, count: w * h * 4)
+        bgra.withUnsafeMutableBytes {
+            tex.getBytes($0.baseAddress!, bytesPerRow: w * 4,
+                         from: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0)
+        }
+        // `RasterExport` takes the byte order rather than a swizzled
+        // copy, so the texture's own bgra goes straight out.
+        return (try? RasterExport.writePNG(
+            rgba: bgra, width: w, height: h, dpi: 72, order: .bgra,
+            to: path)) != nil
+    }
+
     public func shownGrain(window: Int = 400) -> Double? {
         // The copy has to have landed before the bytes mean anything.
         // This is instrumentation, so a wait here costs a measurement and
