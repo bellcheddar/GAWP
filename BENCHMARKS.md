@@ -23208,3 +23208,59 @@ and now through a decision card. In each case a true observation about one
 thing was stated as a property of a larger class without the step that
 would have checked it. The cost here was the highest: it spent Marc's
 attention on a question that had no content.
+
+## which pick was wrong: measured, and the answer differs by structure
+
+2026-12-11, on Marc's ruling `decisions/displaced-click` = `measure`:
+find out which of the two picks moved before changing either, because
+fixing the harness while the APP is displaced would bury the defect he
+reported on 2026-11-26.
+
+`GAWP_PICK_MEASURE=1 GAWP --open <id> --interactiontest` takes a pixel,
+reads what the aiming map says is under it, clicks it, and reads what the
+app's own sentence says it hit — with nothing in between, so a
+disagreement is between the two picks and not between two moments.
+
+**1UBQ: the harness was wrong, by exactly one, every time.**
+
+    pixel(drawable)      map    click   delta
+    ( 573, 462)      48      49      +1
+    ( 605, 424)      25      26      +1
+    ( 926, 639)      26      27      +1
+    ( 646, 290)      25      26      +1
+    ( 781, 737)      26      27      +1
+
+Never +2, never -1, never large — so not a displacement, two units.
+`residueOfAtom` is `atoms.residueIndex`, 0-based; a click writes
+`select residue <authSeqID>`; 1UBQ is numbered 1 to 76. Fixed in the map,
+verified at +0 on five of five, and by putting the bug back. See the
+commit.
+
+**1ATP: the app is wrong, and this one is NOT fixed.**
+
+    ( 747, 583)       8   none    script ends: [colour the protein by motif
+                                   | show the protein as cartoon]
+    ( 624, 527)     155   none    script ends: [same — nothing written]
+    ( 803, 507)     240     240   +0
+    ( 455, 659)     238   none    script ends: [select residue 240 of chain E
+                                   | look at residue 240 of chain E]
+
+Where a click writes anything it agrees exactly. **But three clicks in
+four wrote NOTHING AT ALL** — no `select`, no `look at`, no sentence —
+while the map says a residue is under the pixel and the hit test says the
+viewport takes the click. Residues 238 and 240 are neighbours and one
+works.
+
+Ruled out: settling (`figureStill` before the pixel is chosen changes
+nothing, byte for byte); a missing `authSeqID` (the map returns nil for
+those, so it would not have offered 8 or 155); an already-selected
+residue, which explains the 1UBQ misses but not these two, where nothing
+was selected at all.
+
+**It is not new and not 1.77.** The installed 1.76 fails the same check on
+1ATP identically. It was never seen because the gate stops at the first
+red stage and 1UBQ failed first, for the unrelated reason above.
+
+This is the shape of Marc's report of 2026-11-27 — *"When I click on a
+residue of a cartoon or surface ..."* — far better than the off-by-one
+was. The gate is red on 1ATP until it is answered.

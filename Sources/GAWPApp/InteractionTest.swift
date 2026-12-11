@@ -5010,6 +5010,12 @@ extension InteractionTest {
         print("pick      pixel(drawable)      map    click   delta")
         var agreed = 0, pairs = 0, missed = 0
         for turn in 0..<16 {
+            // **SETTLED BEFORE THE PIXEL IS CHOSEN, not only after the
+            // click.** A big structure is still being framed a second after
+            // the cartoon statement, and a point picked while it moves is
+            // aimed at where the figure WAS: the click then lands on
+            // background and writes nothing, which reads as a defect.
+            await figureStill()
             guard let c = figureCentre(), c.count > 0 else { break }
             let from = CGPoint(x: metal.minX + CGFloat(c.x) / scale,
                                y: metal.minY + CGFloat(c.y) / scale)
@@ -5033,9 +5039,16 @@ extension InteractionTest {
                   let hit = Int(after.dropFirst("select residue ".count)
                                    .prefix(while: \.isNumber)) else {
                 missed += 1
-                print(String(format: "pick      (%4d,%4d)  %6d   none    "
-                             + "— the click wrote no new selection",
-                             px, py, mapped))
+                // **AND WHAT IT DID WRITE.** "No new selection" has two
+                // readings — the click landed on nothing, or it wrote
+                // something this did not recognise — and the first version
+                // could not tell them apart, which on 1ATP left three
+                // samples in four unexplained.
+                let tail = liveScript.suffix(2).joined(separator: " | ")
+                print(String(format: "pick      (%4d,%4d)  %6d   none    ",
+                             px, py, mapped)
+                      + "— no new `select residue` line; script ends: "
+                      + "[\(tail)]")
                 await figureStill()
                 continue
             }
