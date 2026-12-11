@@ -111,6 +111,12 @@ public final class RayTracedTierC {
     private let queue: MTLCommandQueue
     private let pipeline: MTLComputePipelineState
     private let functionTable: MTLIntersectionFunctionTable
+    /// `coverage`'s own pipeline and table: a function table belongs to
+    /// the pipeline that made it.
+    private let coveragePipeline: MTLComputePipelineState
+    private let coverageFindPipeline: MTLComputePipelineState
+    private let coverageCountPipeline: MTLComputePipelineState
+    private let coverageTable: MTLIntersectionFunctionTable
     private var structure: MTLAccelerationStructure?
     private var spheres: MTLBuffer?
     private var colours: MTLBuffer?
@@ -173,6 +179,30 @@ public final class RayTracedTierC {
         table.setFunction(pipeline.functionHandle(function: cylinderFn),
                           index: 1)
         functionTable = table
+
+        guard let coverFn = library.makeFunction(name: "coverage") else {
+            throw RayTraceError.unsupported
+        }
+        let coverDesc = MTLComputePipelineDescriptor()
+        coverDesc.computeFunction = coverFn
+        coverDesc.linkedFunctions = linked
+        coverDesc.threadGroupSizeIsMultipleOfThreadExecutionWidth = true
+        coveragePipeline = try device.makeComputePipelineState(
+            descriptor: coverDesc, options: [], reflection: nil)
+        guard let coverTable = coveragePipeline.makeIntersectionFunctionTable(
+            descriptor: tableDesc) else { throw RayTraceError.unsupported }
+        coverTable.setFunction(
+            coveragePipeline.functionHandle(function: sphereFn), index: 0)
+        coverTable.setFunction(
+            coveragePipeline.functionHandle(function: cylinderFn), index: 1)
+        coverageTable = coverTable
+        guard let findFn = library.makeFunction(name: "coverageFind"),
+              let countFn = library.makeFunction(name: "coverageCount")
+        else { throw RayTraceError.unsupported }
+        coverageFindPipeline = try device.makeComputePipelineState(
+            function: findFn)
+        coverageCountPipeline = try device.makeComputePipelineState(
+            function: countFn)
     }
 
     /// Builds the acceleration structure from the same spheres tier A draws.
@@ -263,6 +293,7 @@ public final class RayTracedTierC {
         // every ray missed — with the shader compiling and the acceleration
         // structure building perfectly.
         functionTable.setBuffer(sphereBuffer, offset: 0, index: 0)
+        coverageTable.setBuffer(sphereBuffer, offset: 0, index: 0)
 
         var cols = colourIndices
         if cols.count < atomCount {
@@ -372,6 +403,7 @@ public final class RayTracedTierC {
             // Read by the intersection function, so bound on the TABLE:
             // see the note on the sphere buffer above.
             functionTable.setBuffer(eb, offset: 0, index: 1)
+            coverageTable.setBuffer(eb, offset: 0, index: 1)
             let geometry = MTLAccelerationStructureBoundingBoxGeometryDescriptor()
             geometry.boundingBoxBuffer = bb
             geometry.boundingBoxCount = bondCount
@@ -698,6 +730,206 @@ public final class RayTracedTierC {
             MTLSize(width: target.width, height: target.height, depth: 1),
             threadsPerThreadgroup: MTLSize(width: w, height: h, depth: 1))
         enc.endEncoding()
+    }
+
+    /// The format `coverage` writes: one word a pixel.
+    public static let coverageFormat: MTLPixelFormat = .r32Uint
+
+    /// The most rays `coverage` sends through a pixel that has an edge in
+    /// it: four, and four more where those four do not agree. Four here
+    /// is four for every listed pixel and no more.
+    public static let coverageSamples = 8
+
+    private struct CoverageUniforms {
+        var inverseViewProjection: simd_float4x4
+        var eye: SIMD4<Float>
+        var limits: SIMD4<UInt32>
+    }
+
+    /// The pixels `coverageFind` listed, and beside them the count and the
+    /// size of the dispatch that traces them. Made for one picture size.
+    private var coverageList: MTLBuffer?
+    private var coverageState: MTLBuffer?
+    private var coverageCapacity = 0
+
+    /// **WHICH SURFACE EACH PART OF AN EDGE PIXEL SEES.**
+    ///
+    /// A centred frame is one ray through the middle of every pixel
+    /// (`trace(centred:)`), so a pixel a silhouette crosses is the figure
+    /// or the ground and nothing between: a staircase down every edge and
+    /// a row of dashes along every ribbon seen nearly edge-on. A third of
+    /// a cartoon's pixels are within two of an edge and seven in ten of a
+    /// sticks figure's, and after the lamp was made soft that — not noise
+    /// in the light — was most of what a dragged frame had left: 2.59 of
+    /// 255 over the whole figure against 0.9 away from edges.
+    ///
+    /// What is aliased there is VISIBILITY, not shading. The light on
+    /// either side of a silhouette is already in the frame, in the pixels
+    /// next door; the only thing one ray cannot say is how much of this
+    /// pixel each side covers. So this finds the pixels whose neighbours
+    /// are not all on their own surface, sends up to `coverageSamples` more
+    /// rays through each — a rotated grid, the same in every pixel and on every
+    /// frame — and for each ray records WHICH NEIGHBOUR'S SURFACE it
+    /// landed on, or that it met nothing. `MovingFrame.compose` then
+    /// shows the pixel as the mean of those neighbours' colours.
+    ///
+    /// The rays are primary rays alone: no shadow ray, no bounce, no
+    /// shading, and only where an edge is — a few pixels in a hundred.
+    /// Nothing is carried between frames, so there is nothing to ghost,
+    /// and the pattern is fixed, so an edge moves only when the molecule
+    /// does.
+    ///
+    /// **IN TWO STEPS, the pixels listed and then the list traced.** A GPU
+    /// runs a kernel in groups of threads that go through it together, so
+    /// what a group costs is its slowest thread. One kernel that traced
+    /// wherever it found an edge cost 3.2 ms on 1UBQ at 2880 x 1800,
+    /// against 2.0 for the frame's own trace: an edge is a line, so a
+    /// third of the picture's groups had one or two pixels on it and all
+    /// of them waited. Listed first, every thread of the second step has
+    /// rays to send.
+    ///
+    /// **AND THE RAYS ARE THE COST, so there are as few as will do.**
+    /// Eight through every listed pixel was 4.0 ms on 1ATP — 80,000
+    /// pixels, six nanoseconds a ray, and with the call that walks the
+    /// scene taken out the whole pass was 0.2. That put its median at
+    /// 12.0 ms against a budget of 11.7. What did NOT help, measured
+    /// there on 2026-12-10: the size of a group (32 to 1024, 11.98 to
+    /// 12.12 ms); tracing whole 8 x 8 tiles so a group's rays are
+    /// neighbours' (12.6, two thirds of each group idle); listing the
+    /// pixels a 16 x 16 tile at a time so they are both (11.7). What did:
+    ///
+    ///   * asking only the four pixels BESIDE one whether it has an edge,
+    ///     not the four at its corners — fewer listed;
+    ///   * following a ray only through the depths its nine neighbours
+    ///     found: a thing thinner than a pixel that all nine missed is
+    ///     missed by this too;
+    ///   * four rays, and four more only where those disagree. Many
+    ///     listed pixels are beside an edge, not under it.
+    ///
+    /// Together 10.4 ms there, for a twentieth of the eight-ray picture's
+    /// gain given back (cartoon, half a degree a frame: speckle 1.91
+    /// against 1.86, and 2.59 without any of it).
+    ///
+    /// **WHY NOT THE FRAMES BEFORE, which is the usual way.** Jittering
+    /// the whole frame and blending a reprojected, neighbourhood-clamped
+    /// history was built first and measured (2026-12-10). On 1UBQ as a
+    /// cartoon at half a degree a frame the edge pixels were 12.6 of 255
+    /// from the converged picture against 8.5 for one centred ray and the
+    /// stair-blending — with the reprojection verified, its scale swept
+    /// through 0.8 to 1.4 and best at 1.03. The reason is in one
+    /// dimension: an edge that moves a pixel and a half a frame has its
+    /// history resampled half way between pixels every frame, which
+    /// widens it as fast as the jitter narrows it, and the jittered frame
+    /// itself is further from the truth than a centred one (0.066 of the
+    /// contrast against 0.049). Only a view that is nearly still gains,
+    /// and that view is about to be accumulated properly anyway.
+    ///
+    /// `normal` and `albedo` are the guides `trace` has just written for
+    /// the same camera, the second with the first hit's distance from the
+    /// eye in its w. `into` is `coverageFormat`: nought where a pixel is
+    /// whole, otherwise four bits a ray — one more than the index of the
+    /// neighbour in the 3 x 3 round it, row by row, or ten for the ground.
+    @discardableResult
+    public func coverage(normal: MTLTexture, albedo: MTLTexture,
+                         into target: MTLTexture, camera: Camera,
+                         in buffer: MTLCommandBuffer) -> Coverage? {
+        guard let structure, let spheres else { return nil }
+        // A quarter of the picture: far more than any figure's edges, and
+        // a pixel past the end of it is only left to the stair-blending.
+        let capacity = max(target.width * target.height / 4, 1024)
+        if coverageCapacity != capacity || coverageList == nil
+            || coverageState == nil {
+            coverageList = device.makeBuffer(
+                length: capacity * MemoryLayout<UInt32>.stride,
+                options: .storageModePrivate)
+            // **PUT TO NOUGHT HERE, not left to the allocator.**
+            // `coverageCount` clears the running count at the end of
+            // every frame, so every frame but the FIRST starts at
+            // nought. Metal does not promise a new buffer's contents,
+            // and a first frame that started anywhere else would take
+            // `coverageFind`'s first slot from rubbish, have the count
+            // clamped to the whole capacity, and antialias `capacity`
+            // pixels named by a private buffer nobody has written —
+            // once, on one frame, with nothing to reproduce it from.
+            coverageState = device.makeBuffer(
+                length: 8 * MemoryLayout<UInt32>.stride,
+                options: .storageModeShared)
+            if let s = coverageState {
+                memset(s.contents(), 0, s.length)
+            }
+            coverageCapacity = capacity
+        }
+        guard let coverageList, let coverageState else { return nil }
+        let group = min(64, coveragePipeline.maxTotalThreadsPerThreadgroup)
+        let aspect = Float(target.width) / Float(max(target.height, 1))
+        let e = camera.eye
+        var u = CoverageUniforms(
+            inverseViewProjection: camera.viewProjection(aspect: aspect).inverse,
+            eye: SIMD4(e.x, e.y, e.z, Float(Self.coverageSamples)),
+            limits: SIMD4(UInt32(capacity), UInt32(group), 0, 0))
+        guard let enc = PassTimer.current.map({
+                  buffer.makeComputeCommandEncoder(
+                      descriptor: $0.computePass("edge coverage"))
+              }) ?? buffer.makeComputeCommandEncoder()
+        else { return nil }
+        enc.setTexture(normal, index: 0)
+        enc.setTexture(albedo, index: 1)
+        enc.setTexture(target, index: 2)
+        enc.setBuffer(coverageState, offset: 0, index: 0)
+        enc.setBuffer(coverageList, offset: 0, index: 1)
+        enc.setBytes(&u, length: MemoryLayout<CoverageUniforms>.stride,
+                     index: 2)
+
+        enc.setComputePipelineState(coverageFindPipeline)
+        let w = coverageFindPipeline.threadExecutionWidth
+        let h = max(coverageFindPipeline.maxTotalThreadsPerThreadgroup / w, 1)
+        enc.dispatchThreads(
+            MTLSize(width: target.width, height: target.height, depth: 1),
+            threadsPerThreadgroup: MTLSize(width: w, height: h, depth: 1))
+
+        enc.setComputePipelineState(coverageCountPipeline)
+        enc.dispatchThreads(MTLSize(width: 1, height: 1, depth: 1),
+                            threadsPerThreadgroup: MTLSize(width: 1, height: 1,
+                                                           depth: 1))
+
+        enc.setComputePipelineState(coveragePipeline)
+        enc.setAccelerationStructure(structure, bufferIndex: 3)
+        enc.setIntersectionFunctionTable(coverageTable, bufferIndex: 4)
+        enc.useResource(structure, usage: .read)
+        for p in primitiveStructures { enc.useResource(p, usage: .read) }
+        enc.useResource(spheres, usage: .read)
+        if let bondEndpoints { enc.useResource(bondEndpoints, usage: .read) }
+        enc.dispatchThreadgroups(
+            indirectBuffer: coverageState,
+            indirectBufferOffset: MemoryLayout<UInt32>.stride,
+            threadsPerThreadgroup: MTLSize(width: group, height: 1, depth: 1))
+        enc.endEncoding()
+        return Coverage(codes: target, list: coverageList,
+                        state: coverageState, group: group)
+    }
+
+    /// What `coverage` found, for whoever shows it: the word a pixel, and
+    /// the list of the pixels that have one, so that the pass which uses
+    /// them need visit no others.
+    public struct Coverage {
+        /// `coverageFormat`. See `coverage`.
+        public let codes: MTLTexture
+        /// The listed pixels, each `y * width + x`.
+        public let list: MTLBuffer
+        /// Eight words: the fifth is how many are listed, and the second
+        /// to the fourth are the threadgroups of a dispatch over them in
+        /// groups of `group`, for `dispatchThreadgroups(indirectBuffer:)`
+        /// at an offset of one word.
+        public let state: MTLBuffer
+        public let group: Int
+
+        /// How many pixels the last frame to finish listed. Read from the
+        /// CPU, so only meaningful once its command buffer has completed.
+        public var listed: Int {
+            Int(state.contents().load(
+                fromByteOffset: 4 * MemoryLayout<UInt32>.stride,
+                as: UInt32.self))
+        }
     }
 
     static let shader = """
@@ -1187,6 +1419,274 @@ public final class RayTracedTierC {
         }
 
         out.write(float4(radiance, 1.0), tid);
+    }
+
+    // ---- `coverage`: see `RayTracedTierC.coverage` on the Swift side. ----
+
+    struct CoverageUniforms {
+        float4x4 inverseViewProjection;
+        float4 eye;      // xyz, w: rays through an edge pixel
+        uint4 limits;    // list capacity, threads in a group of the rays
+    };
+
+    // How far before the nearest of a pixel's neighbours and past the
+    // furthest one of its rays is followed, in angstroms: more than an
+    // atom's radius, which is as far as a surface can fall away inside a
+    // pixel.
+    constant float coverageMargin = 2.0;
+
+    // Eight points, no two in a row or a column, so an edge at any angle
+    // is weighed in eighths: two rotated grids of four, the outer one
+    // first, because those four are the ones an edge that only clips the
+    // pixel will catch.
+    constant float2 coverageOffsets[8] = {
+        float2(-0.1875, -0.4375), float2(0.4375, -0.1875),
+        float2(0.1875, 0.4375), float2(-0.4375, 0.1875),
+        float2(-0.3125, -0.0625), float2(-0.0625, 0.3125),
+        float2(0.3125, 0.0625), float2(0.0625, -0.3125)
+    };
+
+    static float3 unproject(float4x4 inverse, float2 pixel, float2 size,
+                            float z) {
+        float2 ndc = pixel / size * 2.0 - 1.0;
+        ndc.y = -ndc.y;
+        float4 p = inverse * float4(ndc, z, 1.0);
+        return p.xyz / p.w;
+    }
+
+    // THE NINE PIXELS ROUND ONE: the first hit's distance from the eye in
+    // each, row by row, negative where the ray met nothing. Four gathers
+    // at the pixel's corners rather than nine reads, because this is asked
+    // of every pixel in the picture.
+    struct Nine {
+        float depth[9];
+        int hits;
+    };
+
+    static Nine nine(texture2d<float, access::sample> gAlbedo, uint2 tid,
+                     float2 size) {
+        constexpr sampler s(filter::nearest, address::clamp_to_edge);
+        float2 corner = float2(tid);
+        // Each is (left below, right below, right above, left above) of
+        // the four texels meeting at that corner, "below" being the next
+        // row down the picture.
+        float4 a = gAlbedo.gather(s, corner / size, int2(0), component::w);
+        float4 b = gAlbedo.gather(s, (corner + float2(1.0, 0.0)) / size,
+                                  int2(0), component::w);
+        float4 c = gAlbedo.gather(s, (corner + float2(0.0, 1.0)) / size,
+                                  int2(0), component::w);
+        float4 d = gAlbedo.gather(s, (corner + float2(1.0, 1.0)) / size,
+                                  int2(0), component::w);
+        Nine n;
+        n.depth[0] = a.w; n.depth[1] = a.z; n.depth[2] = b.z;
+        n.depth[3] = a.x; n.depth[4] = a.y; n.depth[5] = b.y;
+        n.depth[6] = c.x; n.depth[7] = c.y; n.depth[8] = d.y;
+        n.hits = 0;
+        for (int k = 0; k < 9; ++k) {
+            if (n.depth[k] >= 0.0) { n.hits += 1; }
+        }
+        return n;
+    }
+
+    // A ray's near and far points are straight-line functions of where in
+    // the picture it goes, so three of each give every ray a pixel and its
+    // neighbours need.
+    struct Lens {
+        float3 n0, nx, ny, f0, fx, fy;
+    };
+
+    static Lens lens(float4x4 inverse, uint2 tid, float2 size) {
+        float2 centre = float2(tid) + 0.5;
+        Lens l;
+        l.n0 = unproject(inverse, centre, size, 0.0);
+        l.nx = unproject(inverse, centre + float2(1.0, 0.0), size, 0.0) - l.n0;
+        l.ny = unproject(inverse, centre + float2(0.0, 1.0), size, 0.0) - l.n0;
+        l.f0 = unproject(inverse, centre, size, 1.0);
+        l.fx = unproject(inverse, centre + float2(1.0, 0.0), size, 1.0) - l.f0;
+        l.fy = unproject(inverse, centre + float2(0.0, 1.0), size, 1.0) - l.f0;
+        return l;
+    }
+
+    // WHERE A FIRST HIT IS, `d` pixels from this one's centre. The guide
+    // holds its distance from the EYE, which along a perspective ray is
+    // the distance along it and along an orthographic one is not, so it is
+    // solved for rather than assumed.
+    static float along(float3 origin, float3 dir, float3 eye, float depth) {
+        float3 o = origin - eye;
+        float b = dot(o, dir);
+        return -b + sqrt(max(b * b - dot(o, o) + depth * depth, 0.0));
+    }
+
+    static float3 hitPoint(Lens l, float2 d, float3 eye, float depth) {
+        float3 origin = l.n0 + l.nx * d.x + l.ny * d.y;
+        float3 dir = normalize(l.f0 + l.fx * d.x + l.fy * d.y - origin);
+        return origin + dir * along(origin, dir, eye, depth);
+    }
+
+    // The guides are half floats: good to a sixteenth of an angstrom at a
+    // hundred. Anything nearer a surface's own plane than this is on it.
+    static float coverageSlack(Nine n) {
+        float reach = 0.0;
+        for (int k = 0; k < 9; ++k) { reach = max(reach, n.depth[k]); }
+        return 0.06 + reach * 0.0015;
+    }
+
+    // FIND THE PIXELS WITH AN EDGE IN THEM, and list them. Every pixel of
+    // the picture runs this and nearly all of them stop at the first
+    // line, so it does no tracing.
+    kernel void coverageFind(uint2 tid [[thread_position_in_grid]],
+                             texture2d<float, access::read> gNormal [[texture(0)]],
+                             texture2d<float, access::sample> gAlbedo [[texture(1)]],
+                             texture2d<uint, access::write> out [[texture(2)]],
+                             device atomic_uint *state [[buffer(0)]],
+                             device uint *list [[buffer(1)]],
+                             constant CoverageUniforms &u [[buffer(2)]]) {
+        uint w = out.get_width(), h = out.get_height();
+        if (tid.x >= w || tid.y >= h) { return; }
+        out.write(uint4(0u), tid);
+        float2 size = float2(w, h);
+        Nine n = nine(gAlbedo, tid, size);
+        // OPEN GROUND, which is four pixels in five.
+        if (n.hits == 0) { return; }
+        // IS THERE AN EDGE HERE? Some of the nine saw nothing, or one of
+        // them is off the plane this pixel's own surface lies in. The
+        // plane, not the distance: a face turned well away from the view
+        // changes its distance by more from one pixel to the next than
+        // two ribbons are apart.
+        //
+        // THE FOUR BESIDE IT, not the four at its corners. An edge that
+        // parts a pixel from a diagonal neighbour alone clips a corner of
+        // one of them, an eighth of it at most, and asking the corners
+        // too lists more pixels for that.
+        bool here = n.depth[4] >= 0.0;
+        bool edge = (n.depth[1] >= 0.0) != here || (n.depth[3] >= 0.0) != here
+                 || (n.depth[5] >= 0.0) != here || (n.depth[7] >= 0.0) != here;
+        if (!edge && here) {
+            float slack = coverageSlack(n);
+            float spread = 0.0;
+            for (int k = 1; k < 9; k += 2) {
+                spread = max(spread, abs(n.depth[k] - n.depth[4]));
+            }
+            if (spread > slack) {
+                Lens l = lens(u.inverseViewProjection, tid, size);
+                float3 at = hitPoint(l, float2(0.0), u.eye.xyz, n.depth[4]);
+                float3 facing = gNormal.read(tid).xyz;
+                for (int k = 1; k < 9 && !edge; k += 2) {
+                    float3 p = hitPoint(l, float2(k % 3 - 1, k / 3 - 1),
+                                        u.eye.xyz, n.depth[k]);
+                    edge = abs(dot(p - at, facing)) > slack;
+                }
+            }
+        }
+        if (!edge) { return; }
+        // Past the end of the list a pixel is left as it was, and shown
+        // as it would have been without any of this.
+        uint slot = atomic_fetch_add_explicit(state, 1u, memory_order_relaxed);
+        if (slot < u.limits.x) { list[slot] = tid.y * w + tid.x; }
+    }
+
+    // How many were listed, as the size of the dispatch that traces them,
+    // and the count put back to nought for the next frame.
+    //   state: [0] the running count, [1...3] threadgroups, [4] the count
+    kernel void coverageCount(device uint *state [[buffer(0)]],
+                              constant CoverageUniforms &u [[buffer(2)]]) {
+        uint n = min(state[0], u.limits.x);
+        state[4] = n;
+        state[1] = (n + u.limits.y - 1u) / max(u.limits.y, 1u);
+        state[2] = 1u;
+        state[3] = 1u;
+        state[0] = 0u;
+    }
+
+    // THE RAYS, one thread for each listed pixel and nothing else.
+    kernel void coverage(uint gid [[thread_position_in_grid]],
+                         texture2d<float, access::read> gNormal [[texture(0)]],
+                         texture2d<float, access::sample> gAlbedo [[texture(1)]],
+                         texture2d<uint, access::write> out [[texture(2)]],
+                         device const uint *state [[buffer(0)]],
+                         device const uint *list [[buffer(1)]],
+                         constant CoverageUniforms &u [[buffer(2)]],
+                         instance_acceleration_structure accel [[buffer(3)]],
+                         intersection_function_table<instancing, triangle_data> table [[buffer(4)]]) {
+        if (gid >= state[4]) { return; }
+        uint w = out.get_width(), h = out.get_height();
+        uint2 tid = uint2(list[gid] % w, list[gid] / w);
+        if (tid.y >= h) { return; }
+        int2 top = int2(int(w) - 1, int(h) - 1);
+        float2 size = float2(w, h);
+        Nine n = nine(gAlbedo, tid, size);
+        float slack = coverageSlack(n);
+        Lens l = lens(u.inverseViewProjection, tid, size);
+        float3 point[9];
+        float3 facing[9];
+        for (int k = 0; k < 9; ++k) {
+            point[k] = float3(0.0);
+            facing[k] = float3(0.0);
+            if (n.depth[k] < 0.0) { continue; }
+            int2 d = int2(k % 3 - 1, k / 3 - 1);
+            point[k] = hitPoint(l, float2(d), u.eye.xyz, n.depth[k]);
+            facing[k] = gNormal.read(uint2(clamp(int2(tid) + d, int2(0),
+                                                 top))).xyz;
+        }
+        // **THE RAYS ARE SHORT.** Whatever one of them can meet, one of the
+        // nine centred rays round it has met already, so it need only be
+        // followed through the depths those nine found: from a little
+        // before the nearest to a little past the furthest. A ray that
+        // comes out of the far end has gone past all of them, and is the
+        // ground if any of the nine saw the ground and the furthest of
+        // them if not.
+        float nearest = 1e30, furthest = 0.0;
+        int last = 4;
+        for (int k = 0; k < 9; ++k) {
+            if (n.depth[k] < 0.0) { continue; }
+            nearest = min(nearest, n.depth[k]);
+            if (n.depth[k] > furthest) { furthest = n.depth[k]; last = k; }
+        }
+        intersector<instancing, triangle_data> isect;
+        uint code = 0u;
+        int count = int(u.eye.w);
+        for (int s = 0; s < count; ++s) {
+            // **FOUR, AND FOUR MORE ONLY IF THEY DISAGREE.** Many
+            // listed pixels are beside an edge and not under it — it runs
+            // between two pixels' centres and through one of them — and
+            // four rays that all land on the pixel's own surface say so.
+            if (s == 4 && code == 0x5555u) { break; }
+            float2 d = coverageOffsets[s];
+            ray r;
+            r.origin = l.n0 + l.nx * d.x + l.ny * d.y;
+            r.direction = normalize(l.f0 + l.fx * d.x + l.fy * d.y - r.origin);
+            r.min_distance = max(along(r.origin, r.direction, u.eye.xyz,
+                                       nearest) - coverageMargin, 1e-3);
+            r.max_distance = along(r.origin, r.direction, u.eye.xyz,
+                                   furthest) + coverageMargin;
+            uint which = n.hits < 9 ? 10u : uint(last) + 1u;
+            auto hit = isect.intersect(r, accel, table);
+            if (hit.type != intersection_type::none) {
+                // WHICH OF THE NINE IS THIS THE SURFACE OF? The one whose
+                // plane the point lies nearest, and this pixel's own
+                // before any other.
+                float3 p = r.origin + r.direction * hit.distance;
+                float best = 1e30;
+                int at = -1;
+                if (n.depth[4] >= 0.0
+                    && abs(dot(p - point[4], facing[4])) <= slack) {
+                    at = 4;
+                } else {
+                    for (int k = 0; k < 9; ++k) {
+                        if (n.depth[k] < 0.0) { continue; }
+                        // A little for being further off, so that of two
+                        // pixels on the surface the nearer one answers.
+                        float2 away = float2(k % 3 - 1, k / 3 - 1) - d;
+                        float score = abs(dot(p - point[k], facing[k]))
+                            + slack * 0.25 * length(away);
+                        if (score < best) { best = score; at = k; }
+                    }
+                }
+                which = uint(at) + 1u;
+            }
+            code |= which << uint(4 * s);
+        }
+        out.write(uint4(code), tid);
     }
     """
 }

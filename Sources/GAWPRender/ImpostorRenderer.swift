@@ -146,6 +146,16 @@ public final class ImpostorRenderer {
     /// `split` and `temporal` are, because the test of one is the
     /// difference from the other.
     var unifiedSettle = true
+    /// **AN EDGE PIXEL IS SHOWN AS WHAT THE EDGE COVERS OF IT.** See
+    /// `RayTracedTierC.coverage`. `false` is the dragged frame 1.75
+    /// showed: one ray through each pixel's centre and the stairs blended
+    /// by `MovingFrame` alone. Kept because the test of one is the
+    /// difference from the other.
+    var coverageAA = true
+    /// What `coverage` wrote for the guides now in `liveAlbedo`, or nil
+    /// when those guides are not the ones it was traced from.
+    private var liveCoverage: RayTracedTierC.Coverage?
+    private var liveCoverageCodes: MTLTexture?
     /// The two halves the last live frame was put together from, and the
     /// bounced half after the filter: what `SmoothTracingTests` takes a
     /// frame apart with. References to textures the frame already made.
@@ -2343,6 +2353,26 @@ public extension ImpostorRenderer {
                      guides: guides.map { ($0.normal, $0.albedo) },
                      keepGuides: keepGuides,
                      direct: direct, in: cmd)
+        // **AND WHAT EACH EDGE PIXEL REALLY HOLDS**, for the one sample
+        // that goes through every pixel's centre. A still view keeps it
+        // with the guides it was traced from, and lets go of it as its
+        // own jittered samples take over.
+        if let g = guides, !keepGuides {
+            liveCoverage = nil
+            if coverageAA, unified, centred {
+                if liveCoverageCodes?.width != width
+                    || liveCoverageCodes?.height != height {
+                    liveCoverageCodes = try? texture(
+                        RayTracedTierC.coverageFormat, width, height,
+                        usage: [.shaderWrite, .shaderRead])
+                }
+                if let codes = liveCoverageCodes {
+                    liveCoverage = tracer.coverage(
+                        normal: g.normal, albedo: g.albedo, into: codes,
+                        camera: camera, in: cmd)
+                }
+            }
+        }
         var mean = try accumulation.accumulate(target, in: cmd)
         guard let g = guides, let copy = liveFiltered else { return mean }
         if liveDenoiser == nil { liveDenoiser = try? Denoiser(device: device) }
@@ -2500,6 +2530,8 @@ public extension ImpostorRenderer {
                     if let whole = liveMoving?.compose(
                         direct: shownDirect, indirect: out.indirect,
                         edgeWeight: 1 - Float(sampleIndex) / span,
+                        coverage: coverageAA ? liveCoverage : nil,
+                        ground: background,
                         in: cmd) {
                         return whole
                     }

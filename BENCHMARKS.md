@@ -22752,3 +22752,100 @@ optimisation of the traced path tripped it. A derived metric wants a test
 at both ends of its range, and this one had tests at neither — the
 negative reading had been printing in the log for an unknown number of
 runs with nothing reading it.
+
+## smooth tracing: the edges of a dragged frame
+
+What 1.75 left in a dragged frame was at its edges. `RENDERER.md` §13
+(2026-12-10, the coverage row) has the decision; these are the numbers.
+
+**Offline**, `SmoothTracingTests`, 1UBQ at 1280 x 960, of 255, against a
+256-sample float reference. `GAWP_SMOOTH_ALL=1` runs all three figures and
+`GAWP_SMOOTH_AA=0` is the 1.75 frame (`coverageAA = false`). "On edges" is
+pixels within two of an edge; "inside" is the rest.
+
+| 0.5°/frame | spheres 1.75 | now | cartoon 1.75 | now | sticks 1.75 | now |
+|---|---|---|---|---|---|---|
+| error from converged | 3.61 | 3.40 | 4.32 | 3.60 | 8.36 | 6.58 |
+| speckle, whole figure | 1.52 | 1.30 | 2.59 | 1.91 | 5.54 | 3.74 |
+| speckle, on edges | 5.48 | 3.56 | 6.33 | 4.16 | 7.01 | 4.45 |
+| error, on edges | 8.86 | 7.06 | 8.48 | 6.20 | 9.86 | 7.32 |
+| speckle, inside | 1.00 | 1.01 | 0.88 | 0.88 | 2.07 | 2.07 |
+| flicker between frames | 2.54 | 2.21 | 3.32 | 2.41 | 8.12 | 5.64 |
+
+| 2°/frame | spheres 1.75 | now | cartoon 1.75 | now | sticks 1.75 | now |
+|---|---|---|---|---|---|---|
+| error from converged | 4.55 | 4.41 | 5.07 | 4.46 | 8.34 | 6.70 |
+| speckle, whole figure | 1.47 | 1.31 | 2.52 | 1.93 | 5.31 | 3.75 |
+| speckle, on edges | 5.37 | 3.86 | 6.00 | 4.12 | 6.76 | 4.53 |
+| error, on edges | 10.39 | 9.05 | 8.94 | 7.01 | 9.86 | 7.50 |
+| speckle, inside | 1.02 | 1.02 | 0.93 | 0.93 | 1.95 | 1.95 |
+| flicker between frames | 4.89 | 4.67 | 5.21 | 4.25 | 10.49 | 7.84 |
+
+The settle (cartoon): the first frame at rest 4.79 from the reference
+before and 3.98 now; the step to 17 samples changes the picture by 3.78
+where it was 4.40; every step from 17 samples on is identical to the
+digit (2.57, 2.01, 1.56, 1.21, 1.03).
+
+**Temporal antialiasing, built and removed.** Cartoon, 0.5°/frame: error
+on edges 12.6 against 8.5 without, whole frame 6.48 against 4.32. In one
+dimension, an edge moving 1.5 px a frame: 0.052 of the contrast with
+jitter and clamped history, 0.050 for one centred ray, 0.066 for jitter
+alone.
+
+**In the app**, M2 Ultra, 2880 x 1800, `--dragtest 6`, GPU ms. Budget
+11.7 (unchanged). Five runs with the pass; two without, same build.
+
+| | median without | median with (five runs) | p95 without | p95 with |
+|---|---|---|---|---|
+| 1UBQ cartoon | 5.44, 5.50 | 6.72, 6.76, 6.77, 6.79, 7.29 | 8.9–9.5 | 9.2–10.2 |
+| 1ATP | 8.05, 8.12 | 10.32, 10.44, 10.47, 10.56, 10.57 | 13.5–13.6 | 13.6–14.0 |
+| 1UBQ surface | 7.95, 8.04 | 9.06, 9.09, 9.12, 9.14, 9.26 | 15.0–15.1 | 15.0–15.1 |
+
+Frame interval 16.6–16.7 ms median in every run.
+
+What the rays cost, 1ATP, eight through every listed pixel (about 80,000
+of 5.18 M): the pass 4.0 ms, and 0.2 ms with the intersection call taken
+out — so six nanoseconds a ray, and all of it traversal. Median by
+variant: plain list 11.98; group size 32 / 512 / 1024: 11.99 / 12.12 /
+12.05; whole 8 x 8 tiles 12.60; list ordered by 16 x 16 tile 11.69; rays
+bounded to the neighbours' depths, on the tiled version, 12.72 against
+13.25 unbounded; four neighbours asked, bounded rays and four-then-four
+(shipped) 10.4. The shipped variant gives back 0.05 of speckle against
+eight rays everywhere (cartoon 0.5°: 1.91 against 1.86); four rays
+everywhere read 2.21 with the old detection.
+
+**Not fixed, and visible in a zoomed capture of a drag:** blotches in the
+bounced light on a broad ribbon face (noise inside, not an edge), and the
+stairs of a shadow's edge or a crease, which have the stair-blending
+alone. 1ATP now has 1.2 ms of headroom under the budget where it had 3.6.
+
+**AND WHAT IT COSTS A SCROLL, which is where it costs most.** `--dragtest`
+turns the camera at a fixed distance; `--zoomtest` scrolls in, and a figure
+that fills more of the glass has more edge in it, so this pass — whose
+whole cost is the number of listed pixels — grows with the zoom where
+nothing else in the frame does. Measured 2026-12-10 on the one figure that
+got worse rather than better, 1ATP, five runs each, the SAME tree built
+twice with `coverageAA` false and true:
+
+| 1ATP `--zoomtest 6` | median | p95 | worst |
+|---|---|---|---|
+| without | 10.18–11.11 | 25.43–27.15 | 44.0–58.0 |
+| with | 13.42–14.06 | 28.15–33.68 | 53.1–58.1 |
+
+About 3 ms of median and 3 to 6 of p95. **The overage is not new and the
+budget is not the bar here**: `ci.sh`'s scroll stage holds no frame rate,
+and says why — "scrolling in makes the figure cover more of the glass and
+a traced frame honestly costs more, so a rate here would fail on physics".
+1ATP's scroll was already 117% to 132% over the 11.7 ms line before this
+pass existed and is 140% to 188% over with it. What the stage does check —
+one sentence, no rebuild, and the main thread's share of a frame — passed.
+
+The gate's own readings, 1.75 against this change, GPU p95, one run each:
+drag 11.58 → 9.11 (1UBQ), 17.39 → 13.89 (1ATP), 26.62 → 15.43 (surface);
+scroll 12.14 → 10.65 (1UBQ), 30.21 → 24.38 (surface), and 24.68 → 28.11
+(1ATP), which is the row above. Five of the six improved.
+
+**Worth trying if the scroll is ever held to a rate:** the list is capped
+at a quarter of the picture and never comes near it; a cap that falls as
+the figure's share of the glass rises would spend the pass where an edge
+is a large part of what is seen and skip it where it is not. Not measured.

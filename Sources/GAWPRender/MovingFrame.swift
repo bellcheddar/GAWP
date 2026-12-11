@@ -29,6 +29,7 @@ import simd
 
 final class MovingFrame {
     private let pipeline: MTLComputePipelineState
+    private let coverPipeline: MTLComputePipelineState
     private let device: MTLDevice
     private var output: MTLTexture?
 
@@ -39,6 +40,10 @@ final class MovingFrame {
             throw RayTraceError.unsupported
         }
         pipeline = try device.makeComputePipelineState(function: fn)
+        guard let cover = library.makeFunction(name: "cover") else {
+            throw RayTraceError.unsupported
+        }
+        coverPipeline = try device.makeComputePipelineState(function: cover)
     }
 
     /// `direct + indirect`, with the staircases blended. `edges: false` is
@@ -75,6 +80,16 @@ final class MovingFrame {
                  /// its first sixteen samples, and blending an edge that
                  /// has been antialiased properly only softens it.
                  edgeWeight: Float = 1,
+                 /// **WHAT EACH PART OF AN EDGE PIXEL SEES**, from
+                 /// `RayTracedTierC.coverage`, and the ground's colour.
+                 /// A pixel it lists is shown as the mean of the
+                 /// neighbours its rays landed on, which is what the
+                 /// edge really covers of it, in place of the
+                 /// stair-blending's guess. Weighted by `edgeWeight` as
+                 /// that guess is, and let go the same way as a settling
+                 /// view's own samples take over.
+                 coverage: RayTracedTierC.Coverage? = nil,
+                 ground: SIMD3<Float> = .zero,
                  in buffer: MTLCommandBuffer) -> MTLTexture? {
         if output?.width != direct.width || output?.height != direct.height {
             let d = MTLTextureDescriptor()
@@ -103,6 +118,26 @@ final class MovingFrame {
         enc.dispatchThreads(
             MTLSize(width: direct.width, height: direct.height, depth: 1),
             threadsPerThreadgroup: MTLSize(width: w, height: h, depth: 1))
+        // **THE EDGE PIXELS, OVER THE TOP, and only those.** The same
+        // encoder and the same textures; one thread for each listed
+        // pixel. In the kernel above it would be a branch a whole group
+        // of threads waits on wherever one of them is on an edge.
+        if edges, edgeWeight > 0, let coverage,
+           coverage.codes.width == direct.width,
+           coverage.codes.height == direct.height {
+            enc.setComputePipelineState(coverPipeline)
+            enc.setTexture(coverage.codes, index: 4)
+            enc.setBuffer(coverage.state, offset: 0, index: 2)
+            enc.setBuffer(coverage.list, offset: 0, index: 3)
+            var groundColour = SIMD4<Float>(ground.x, ground.y, ground.z, 1)
+            enc.setBytes(&groundColour,
+                         length: MemoryLayout<SIMD4<Float>>.stride, index: 1)
+            enc.dispatchThreadgroups(
+                indirectBuffer: coverage.state,
+                indirectBufferOffset: MemoryLayout<UInt32>.stride,
+                threadsPerThreadgroup: MTLSize(width: coverage.group,
+                                               height: 1, depth: 1))
+        }
         enc.endEncoding()
         return output
     }
@@ -176,6 +211,52 @@ final class MovingFrame {
         // it always was.
         moving = mix(m, moving, edges);
         outTex.write(float4(mix(moving, settledColour, blend), 1.0), tid);
+    }
+
+    // **AN EDGE WHOSE COVERAGE IS KNOWN IS NOT GUESSED AT.** Rays went
+    // through this pixel and each says which neighbour's surface it landed
+    // on, or the ground: the pixel is their mean. See
+    // `RayTracedTierC.coverage`, whose list this runs over.
+    kernel void cover(uint gid [[thread_position_in_grid]],
+                      texture2d<float, access::sample> direct [[texture(0)]],
+                      texture2d<float, access::sample> indirect [[texture(1)]],
+                      texture2d<float, access::write> outTex [[texture(2)]],
+                      texture2d<float, access::sample> settled [[texture(3)]],
+                      texture2d<uint, access::read> coverage [[texture(4)]],
+                      constant float2 &params [[buffer(0)]],
+                      constant float4 &ground [[buffer(1)]],
+                      device const uint *state [[buffer(2)]],
+                      device const uint *list [[buffer(3)]]) {
+        constexpr sampler ms(filter::linear, address::clamp_to_edge);
+        if (gid >= state[4]) { return; }
+        float edges = params.x, blend = params.y;
+        uint w = outTex.get_width(), h = outTex.get_height();
+        uint2 tid = uint2(list[gid] % w, list[gid] / w);
+        if (tid.y >= h) { return; }
+        uint code = coverage.read(tid).x;
+        if (code == 0u) { return; }
+        float2 px = 1.0 / float2(w, h);
+        float2 uv = (float2(tid) + 0.5) * px;
+        float3 m = both(direct, indirect, uv);
+        float3 sum = float3(0.0);
+        float n = 0.0;
+        for (uint s = 0u; s < 8u; ++s) {
+            uint which = (code >> (4u * s)) & 15u;
+            if (which == 0u || which > 10u) { continue; }
+            if (which == 10u) {
+                sum += ground.xyz;
+            } else if (which == 5u) {
+                sum += m;
+            } else {
+                float2 at = float2(float((which - 1u) % 3u) - 1.0,
+                                   float((which - 1u) / 3u) - 1.0);
+                sum += both(direct, indirect, uv + at * px);
+            }
+            n += 1.0;
+        }
+        float3 covered = mix(m, sum / max(n, 1.0), edges);
+        float3 settledColour = settled.sample(ms, uv, level(0)).xyz;
+        outTex.write(float4(mix(covered, settledColour, blend), 1.0), tid);
     }
     """
 }

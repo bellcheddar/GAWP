@@ -194,6 +194,9 @@ struct SmoothTracingTests {
         /// silhouette, and that is a different defect from noise.
         var inside = 0.0, insideDirect = 0.0, insideIndirect = 0.0
         var edges = 0.0
+        /// And over the pixels that ARE on one: the staircase, which is
+        /// what `RayTracedTierC.coverage` is for.
+        var onEdges = 0.0, onEdgesError = 0.0
     }
 
     /// Which pixels sit on one surface with all eight neighbours, from the
@@ -222,13 +225,15 @@ struct SmoothTracingTests {
     /// `measured` of them against the converged picture from the same
     /// cameras.
     static func drag(_ lines: [String], degrees: Float, frames: Int = 40,
-                     measured: Int = 2, unified: Bool, device: MTLDevice,
+                     measured: Int = 2, unified: Bool,
+                     antialiased: Bool = true, device: MTLDevice,
                      dump: String? = nil) throws -> Moving {
         let (tracer, start) = try DenoiseErrorTests.build(
             lines, device: device, width: width, height: height)
         let queue = try #require(device.makeCommandQueue())
         let renderer = try ImpostorRenderer(device: device)
         renderer.unifiedSettle = unified
+        renderer.coverageAA = antialiased
         let accumulation = try AccumulationPass(device: device)
         var camera = start
         var m = Moving()
@@ -292,6 +297,10 @@ struct SmoothTracingTests {
             m.insideDirect += speckle(ld, r1, mask: within).mean / k
             m.insideIndirect +=
                 speckle(liveIndirect, refIndirect, mask: within).mean / k
+            var rim = mask
+            for p in 0..<rim.count where within[p] { rim[p] = false }
+            m.onEdges += speckle(l, r2, mask: rim).mean / k
+            m.onEdgesError += error(l, r2, mask: rim) / k
             m.edges += Double(within.filter { !$0 }.count
                               - mask.filter { !$0 }.count)
                 / Double(max(mask.filter { $0 }.count, 1)) * 100 / k
@@ -347,13 +356,15 @@ struct SmoothTracingTests {
     /// A short drag, then the app's own settle: one sample a frame for a
     /// quarter of a second, two until two seconds, eight after, and a
     /// picture put up when `RefinementSteps` says so.
-    static func settle(_ lines: [String], unified: Bool, device: MTLDevice,
+    static func settle(_ lines: [String], unified: Bool,
+                       antialiased: Bool = true, device: MTLDevice,
                        dump: String? = nil) throws -> [Step] {
         let (tracer, start) = try DenoiseErrorTests.build(
             lines, device: device, width: width, height: height)
         let queue = try #require(device.makeCommandQueue())
         let renderer = try ImpostorRenderer(device: device)
         renderer.unifiedSettle = unified
+        renderer.coverageAA = antialiased
         let accumulation = try AccumulationPass(device: device)
         var camera = start
         var last: MTLTexture?
@@ -447,6 +458,26 @@ struct SmoothTracingTests {
         }
     }
 
+    /// `GAWP_SMOOTH_AA=0` measures the dragged frame without the coverage pass,
+    /// which is the frame 1.75 showed: the other half of every comparison
+    /// the antialiasing's budgets below are made from.
+    static var antialiased: Bool {
+        ProcessInfo.processInfo.environment["GAWP_SMOOTH_AA"] != "0"
+    }
+
+    /// How far the view turns each frame, in degrees. `GAWP_SMOOTH_DEGREES`
+    /// is a list of others, for looking; only these two are held to a
+    /// budget.
+    static var speeds: [Float] {
+        ProcessInfo.processInfo.environment["GAWP_SMOOTH_DEGREES"]
+            .map { $0.split(separator: ",").compactMap { Float($0) } }
+            ?? [0.5, 2]
+    }
+
+    static func label(_ unified: Bool) -> String {
+        unified ? (antialiased ? "now" : "1.75") : "was"
+    }
+
     static var gated: [[String]] {
         ProcessInfo.processInfo.environment["GAWP_SMOOTH_ALL"] == nil
             ? [figures[1]] : figures
@@ -463,14 +494,16 @@ struct SmoothTracingTests {
         try #require(device.supportsRaytracing,
                      "no ray tracing: this asserted NOTHING")
         let name = lines.last?.split(separator: " ").last.map(String.init) ?? ""
-        for degrees in [Float(0.5), 2] {
+        for degrees in Self.speeds {
             var both: [Moving] = []
             for unified in Self.modes {
                 let dump = Self.dumpRoot.map {
-                    "\($0)/\(name)-\(degrees)-\(unified ? "now" : "was")"
+                    "\($0)/\(name)-\(degrees)-\(Self.label(unified))"
                 }
                 let m = try Self.drag(lines, degrees: degrees,
-                                      unified: unified, device: device,
+                                      unified: unified,
+                                      antialiased: Self.antialiased,
+                                      device: device,
                                       dump: dump)
                 both.append(m)
                 print(String(format:
@@ -481,13 +514,15 @@ struct SmoothTracingTests {
                     + "thousand over 16 · history %.1f samples a pixel, "
                     + "%.1f%% with one, %.1f%% with four or fewer · AWAY "
                     + "FROM EDGES (%.0f%% of it is edge): speckle %.2f, "
-                    + "direct %.2f, indirect %.2f",
-                    name, degrees, unified ? "now" : "was",
+                    + "direct %.2f, indirect %.2f · ON EDGES: speckle %.2f, "
+                    + "error %.2f",
+                    name, degrees, Self.label(unified),
                     m.error, m.speckle, m.speckled, m.directError,
                     m.directSpeckle, m.indirectError, m.indirectSpeckle,
                     m.rawIndirectSpeckle, m.flicker, m.sparkle,
                     m.meanHistory, m.fresh, m.young, m.edges, m.inside,
-                    m.insideDirect, m.insideIndirect))
+                    m.insideDirect, m.insideIndirect, m.onEdges,
+                    m.onEdgesError))
             }
             guard lines == Self.figures[1],
                   let now = zip(Self.modes, both).first(where: { $0.0 })?.1
@@ -505,6 +540,27 @@ struct SmoothTracingTests {
             // converged one: 4.5 and 5.5 now, 5.87 and 6.78 before.
             #expect(now.error < (degrees < 1 ? 5.4 : 6.2),
                     "\(name) at \(degrees)° a frame: the dragged frame is \(now.error) of 255 from the converged picture")
+            // **AND THE EDGES, which were most of what was left.** One
+            // centred ray and the stair-blending against
+            // `RayTracedTierC.coverage`, on 1UBQ as the app opens it at
+            // half a degree and two degrees a frame (2026-12-10): the
+            // speckle on the pixels within two of an edge 6.33 and 6.00
+            // of 255 without it, 4.16 and 4.12 with; those pixels' error
+            // from the converged picture 8.48 and 8.94, then 6.20 and
+            // 7.01; the whole figure's speckle 2.59 and 2.52, then 1.91
+            // and 1.93; and what changes from one frame to the next 3.32
+            // and 5.21, then 2.41 and 4.25. Each budget is between.
+            // `GAWP_SMOOTH_AA=0` is the other half, and asserts none of
+            // this.
+            guard Self.antialiased else { continue }
+            #expect(now.onEdges < 5.1,
+                    "\(name) at \(degrees)° a frame: the speckle on edge pixels is \(now.onEdges) of 255")
+            #expect(now.onEdgesError < (degrees < 1 ? 7.3 : 8.0),
+                    "\(name) at \(degrees)° a frame: the edge pixels are \(now.onEdgesError) of 255 from the converged picture")
+            #expect(now.speckle < 2.25,
+                    "\(name) at \(degrees)° a frame: a dragged frame's speckle over the whole figure is \(now.speckle) of 255")
+            #expect(now.flicker < (degrees < 1 ? 2.85 : 4.7),
+                    "\(name) at \(degrees)° a frame: a dragged frame changes by \(now.flicker) of 255 from the one before")
         }
     }
 
@@ -518,9 +574,10 @@ struct SmoothTracingTests {
         var both: [[Step]] = []
         for unified in Self.modes {
             let dump = Self.dumpRoot.map {
-                "\($0)/\(name)-settle-\(unified ? "now" : "was")"
+                "\($0)/\(name)-settle-\(Self.label(unified))"
             }
             let steps = try Self.settle(lines, unified: unified,
+                                        antialiased: Self.antialiased,
                                         device: device, dump: dump)
             both.append(steps)
             for s in steps {
@@ -528,7 +585,7 @@ struct SmoothTracingTests {
                     "settle    %@ · %@ · %.2f s · %3d samples · error %.2f "
                     + "· speckle %.2f (%.1f per thousand over 6) · changed "
                     + "%.2f from the picture before",
-                    name, unified ? "now" : "was", Double(s.frame) / 60,
+                    name, Self.label(unified), Double(s.frame) / 60,
                     s.samples, s.error, s.speckle, s.speckled, s.changed))
             }
         }
