@@ -617,15 +617,28 @@ mkdir -p "$shimdir"
 trap 'rm -rf "$shimdir" "$lockdir"; rm -f "$GAWP_EGRESS_LEDGER"; stay_awake_end' EXIT
 relenv=0
 
-# NO CERTIFICATE AT ALL.
+# NO CERTIFICATE AT ALL, on either channel.
 printf '#!/bin/sh\nexit 0\n' > "$shimdir/security"
 chmod +x "$shimdir/security"
-out=$(PATH="$shimdir:$PATH" bash -c '. ./scripts/release-env.sh' 2>&1) && {
-  echo "release   accepted an empty keychain: that IS the silent dry run" >&2
-  exit 1; }
+for ch in appstore notarize; do
+  out=$(PATH="$shimdir:$PATH" bash -c ". ./scripts/release-env.sh $ch" 2>&1) && {
+    echo "release   $ch accepted an empty keychain: that IS the silent dry run" >&2
+    exit 1; }
+  case "$out" in
+    *"certificate in the keychain"*) : ;;
+    *) echo "release   $ch refused an empty keychain without saying what is missing:" >&2
+       printf '%s\n' "$out" >&2; exit 1 ;;
+  esac
+  relenv=$((relenv + 1))
+done
+
+# AN UNKNOWN CHANNEL IS NOT THE DEFAULT. A typo must not quietly set up the
+# store channel for a download release, or the other way about.
+out=$(PATH="$shimdir:$PATH" bash -c '. ./scripts/release-env.sh frobnicate' 2>&1) && {
+  echo "release   accepted an unknown channel" >&2; exit 1; }
 case "$out" in
-  *"NO 'Apple Distribution"*) : ;;
-  *) echo "release   refused an empty keychain without naming what is missing:" >&2
+  *"unknown channel"*) : ;;
+  *) echo "release   refused an unknown channel without naming it:" >&2
      printf '%s\n' "$out" >&2; exit 1 ;;
 esac
 relenv=$((relenv + 1))
@@ -706,11 +719,42 @@ case "$out" in
   *"inst=[3rd Party Mac Developer Installer: Marc Deller (SYNV8TWB5Z)]"*) : ;;
   *) echo "release   did not export the installer identity: $out" >&2; exit 1 ;;
 esac
+relenv=$((relenv + 1))
+
+# **AND THE NOTARIZE CHANNEL MUST HAND OUT THE OTHER CERTIFICATE.** Both
+# channels set `GAWP_SIGN_IDENTITY` and each of `notarize.sh` and
+# `appstore.sh` refuses the other's certificate by name, so one value
+# cannot serve both. The first draft of this file exported the store's for
+# everything, which would have stopped `notarize.sh` dead on the next
+# release. This is the check that would have caught it.
+cat > "$shimdir/security" <<'SHIM'
+#!/bin/sh
+cat <<'EOF'
+  1) AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA "Apple Distribution: Marc Deller (SYNV8TWB5Z)"
+  2) BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB "3rd Party Mac Developer Installer: Marc Deller (SYNV8TWB5Z)"
+  3) CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC "Developer ID Application: Marc Deller (SYNV8TWB5Z)"
+EOF
+SHIM
+chmod +x "$shimdir/security"
+out=$(PATH="$shimdir:$PATH" bash -c '. ./scripts/release-env.sh notarize >/dev/null 2>&1
+                                     echo "sign=[$GAWP_SIGN_IDENTITY]"') || {
+  echo "release   notarize refused a keychain holding a Developer ID:" >&2
+  printf '%s\n' "$out" >&2; exit 1; }
+case "$out" in
+  *"sign=[Developer ID Application: Marc Deller (SYNV8TWB5Z)]"*) : ;;
+  *) echo "release   notarize did not choose the Developer ID: $out" >&2; exit 1 ;;
+esac
+case "$out" in
+  *"Apple Distribution"*)
+    echo "release   notarize handed out the store certificate: $out" >&2
+    exit 1 ;;
+esac
+relenv=$((relenv + 1))
 rm -rf "$shimdir"
 # Back to the run's own trap, NOT `trap - EXIT`, which would leave the rest
 # of the gate with no cleanup at all.
 trap 'rm -rf "$lockdir"; rm -f "$GAWP_EGRESS_LEDGER"; stay_awake_end' EXIT
-echo "release   $relenv silent-dry-run causes refused, a complete set exported"
+echo "release   $relenv wrong or missing setups refused, both channels exported"
 
 # THE PORTAL CLIENT IS EXERCISED WITHOUT CREDENTIALS OR NETWORK.
 #

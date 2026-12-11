@@ -821,20 +821,29 @@ default here, and changing it is Marc's call, not a release step.
 Written down because it had been carried in my head and in commit messages,
 and the one step that is easy to forget is the one that fails silently.
 
-    . ./scripts/release-env.sh        # the three signing variables
-    . ./scripts/credentials.sh        # the four App Store Connect ones
+    . ./scripts/credentials.sh                 # App Store Connect, four vars
 
-    GAWP_BUILD_NUMBER=<n> ./scripts/notarize.sh      # calls bundle.sh itself
+    . ./scripts/release-env.sh notarize        # Developer ID
+    GAWP_BUILD_NUMBER=<n> ./scripts/notarize.sh        # calls bundle.sh itself
     GAWP_BUILD_NUMBER=<n> ./scripts/publish-download.sh
-    python3 scripts/make-site.py                     # NOT ./scripts/make-site.py
+    python3 scripts/make-site.py               # NOT ./scripts/make-site.py
     ./scripts/deploy-site.sh
 
+    . ./scripts/release-env.sh appstore        # Apple Distribution + installer
     GAWP_BUILD_NUMBER=<n> ./scripts/appstore.sh
     GAWP_BUILD_NUMBER=<n> ./scripts/upload.sh
 
 **There is no `release.sh`.** Looking for one and not finding it has cost
 time more than once; `notarize.sh` is the entry point for the download
 channel and `appstore.sh` for the store.
+
+**THE CHANNEL ARGUMENT IS NOT DECORATION.** Both halves read
+`GAWP_SIGN_IDENTITY`, and they need different certificates: a Developer ID
+for notarization, which the store rejects, and Apple Distribution for the
+store, which the notary service rejects. Each script refuses the other's
+certificate by name, so sourcing the store's values before `notarize.sh`
+stops the download channel dead. Source the channel you are about to run,
+in the order above.
 
 **`release-env.sh` is the step that fails silently if it is skipped.**
 `appstore.sh` makes dry run its default and is loud about it — ad-hoc
