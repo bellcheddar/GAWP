@@ -3892,7 +3892,35 @@ struct ShellView: View {
                 }
                 let (w, h) = e.host.drawableSize
                 guard w > 0, h > 0 else { print("pick      no drawable"); exit(2) }
-                let x = Int(w) / 2, y = Int(h) / 2
+                // **THE MIDDLE OF THE FIGURE, which is what this says
+                // it clicks.** It clicked the middle of the DRAWABLE.
+                //
+                // Those are different points. The viewport is laid out
+                // behind the whole window and the figure is fitted into
+                // the part of it no panel covers, so the two are hundreds
+                // of pixels apart: on 1ATP at a 960 x 672 window the
+                // figure's centroid is (695, 435) in drawable pixels and
+                // the drawable's centre is (960, 672). With a 24 px
+                // tolerance the instrument answered "nothing" and meant
+                // "the figure is not where I looked" — the answer to a
+                // question nobody asked, from the instrument written
+                // because picking "would simply never select anything
+                // again" and no other check would notice.
+                //
+                // The gate had not reached this stage in weeks: the
+                // interaction check ahead of it failed first. Found and
+                // fixed 2026-12-11, the same day as the same mistake in
+                // `viewportTakesClick` and in the click check's search.
+                let centroid = e.renderer.liveAtomCentroid()
+                    .flatMap { $0.count > 0 ? $0 : nil }
+                let x = centroid.map { Int($0.x.rounded()) } ?? Int(w) / 2
+                let y = centroid.map { Int($0.y.rounded()) } ?? Int(h) / 2
+                let aim = centroid.map {
+                    "the figure's middle, \($0.count) atom pixels"
+                } ?? "the drawable's middle — NO atom pixels were drawn, "
+                    + "so this measures whether anything rendered at all"
+                print("pick      drawable \(Int(w))x\(Int(h)), "
+                      + "aiming at \(aim)")
                 if let atom = e.renderer.pickLive(x: x, y: y, tolerance: 24) {
                     print("pick      \(x),\(y) -> atom \(atom)")
                     exit(0)

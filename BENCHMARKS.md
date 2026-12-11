@@ -23331,3 +23331,24 @@ legend where the protein should be.
 
 Verified: 1ATP and 1UBQ both 18/18, three runs each at 960x672 and two each at
 the default size.
+
+### and the picking instrument had the same fault, 2026-12-11
+
+`--picktest`'s own comment says it "CLICKS THE MIDDLE OF THE FIGURE". It
+clicked the middle of the DRAWABLE, with a 24 px tolerance. The viewport is
+laid out behind the whole window and the figure is fitted into the part of it
+no panel covers, so the two points are hundreds of pixels apart: 1UBQ's
+centroid is (633, 409) against a drawable centre of (960, 672).
+
+So the instrument written because picking "would simply never select anything
+again" reported `960,672 -> nothing` — deterministically, 3 runs of 3 — and
+meant "the figure is not where I looked". Picking itself was fine: aimed at
+the figure, 1UBQ gives atom 331 and 1ATP atom 1286, twice each.
+
+**The gate had not reached this stage in weeks.** The interaction check ahead
+of it was failing first, so fixing that is what exposed this. A stage behind a
+red stage is not a passing stage.
+
+That is three instruments in one day that measured a point no click could
+reach — `viewportTakesClick`, the click check's search, and this — and in two
+of the three the comment above the code already said the right thing.
