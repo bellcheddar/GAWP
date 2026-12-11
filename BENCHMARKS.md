@@ -22832,8 +22832,14 @@ twice with `coverageAA` false and true:
 | without | 10.18–11.11 | 25.43–27.15 | 44.0–58.0 |
 | with | 13.42–14.06 | 28.15–33.68 | 53.1–58.1 |
 
-About 3 ms of median and 3 to 6 of p95. **The overage is not new and the
-budget is not the bar here**: `ci.sh`'s scroll stage holds no frame rate,
+About 3 ms of median. **The p95 reading above did not hold up**: the two
+sets of five were run back to back on a machine hours into continuous
+benchmarking, and the release gate the same evening read 25.51 ms p95 on
+1ATP's scroll with the pass ON — inside the without range and below every
+one of the five with it. The median separates cleanly every time and the
+p95 does not separate at all, so the honest figure is the median alone,
+and the first reading of this was too harsh on the change rather than too
+kind. **The overage is not new and the budget is not the bar here**: `ci.sh`'s scroll stage holds no frame rate,
 and says why — "scrolling in makes the figure cover more of the glass and
 a traced frame honestly costs more, so a rate here would fail on physics".
 1ATP's scroll was already 117% to 132% over the 11.7 ms line before this
