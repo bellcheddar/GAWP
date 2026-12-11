@@ -23597,3 +23597,31 @@ same view in PyMOL rather than more measurement of GAWP against itself — which
 is exactly what `RELEASE_REVIEW.md`'s figure comparison is for, and what G4
 was passed without resolving. Recorded here so the next attempt starts from
 the experiment already done instead of repeating it.
+
+### why the first traced frame is flat rather than speckled, 2026-12-11
+
+A genuine one-sample path trace is SPECKLED: each pixel's occlusion ray either
+hits or misses, so ambient occlusion arrives as salt and pepper. The frame
+GAWP shows is smooth and **unlit**. That is not the tracer; it is `Denoiser`,
+the edge-aware à-trous filter, guided by the first hit's normal and albedo.
+
+At one sample the occlusion signal is binary per pixel and the guides cannot
+tell it from noise — normal and albedo are identical either side of a contact
+shadow. So the filter averages it toward the scene mean, which in a mostly
+open figure is "not occluded". The picture comes out smooth, and flat.
+
+**This is the trade Marc asked for.** His words were *"i want it removed, so it
+looks like smooth ray tracing throughout"*, and smooth throughout is what the
+pipeline now delivers — at the cost of the occlusion arriving over the 1.5 s
+that follows, ~23% of surface pixels moving by more than 8 on the way.
+
+So the two artifacts are opposite ends of one dial:
+
+| denoise harder | denoise less |
+| --- | --- |
+| smooth immediately, flat until it settles | occlusion right away, speckled until it settles |
+
+The build sits at the first. Whether that is the right end is **Marc's call,
+not mine** — he is the one looking at the figures, he has been iterating on
+exactly this, and the measurements above do not decide it. Asked in the
+decision wizard rather than chosen here.
