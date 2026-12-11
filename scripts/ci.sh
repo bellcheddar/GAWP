@@ -587,6 +587,131 @@ try_refuse "an entitlements file that is not there" \
 rm -f "$pkg"
 echo "appstore  dry-run pkg built and verified, $refused wrong configurations refused"
 
+# ── the three variables a real submission needs ─────────────────────────────
+#
+# **`appstore.sh` EXITS 0 ON A DRY RUN, AND SO IT SHOULD.** Dry run is its
+# default and it is loud about it: ad-hoc signature, unsigned package, the
+# output named `-DRYRUN.pkg`. `upload.sh` then correctly skips a file with
+# that name.
+#
+# One level up, that is a release which succeeded at every step and
+# submitted nothing. It happened on 1.75 and came within one `ls` of
+# happening on 1.76, both times because three `export` lines were not
+# typed. `release-env.sh` finds all three instead of asking anyone to
+# remember them, and REFUSES rather than leaving one empty, because an
+# empty variable is the silent dry run it exists to prevent.
+#
+# It is a release-only file, so without this stage it would be exercised
+# only by releases — which is how it would come to be broken at one. The
+# keychain is not used here: a shimmed `security` on PATH drives both
+# refusals, so the stage needs no certificate and no credential and runs
+# on any machine.
+stage "release-env"
+shimdir="${TMPDIR:-/tmp}/gawp-ci-shim.$$"
+mkdir -p "$shimdir"
+# **A SUPERSET OF THE RUN'S TRAP, NOT A SECOND ONE.** A second `trap ...
+# EXIT` REPLACES the first, which is written at the top of this file in as
+# many words because it already cost every run its temporary ledger once.
+# This stage exits on four separate failure paths, so it needs the shim
+# directory in the trap, and therefore everything else that was in it.
+trap 'rm -rf "$shimdir" "$lockdir"; rm -f "$GAWP_EGRESS_LEDGER"; stay_awake_end' EXIT
+relenv=0
+
+# NO CERTIFICATE AT ALL.
+printf '#!/bin/sh\nexit 0\n' > "$shimdir/security"
+chmod +x "$shimdir/security"
+out=$(PATH="$shimdir:$PATH" bash -c '. ./scripts/release-env.sh' 2>&1) && {
+  echo "release   accepted an empty keychain: that IS the silent dry run" >&2
+  exit 1; }
+case "$out" in
+  *"NO 'Apple Distribution"*) : ;;
+  *) echo "release   refused an empty keychain without naming what is missing:" >&2
+     printf '%s\n' "$out" >&2; exit 1 ;;
+esac
+relenv=$((relenv + 1))
+
+# TWO THAT MATCH: which one is meant is not a script's decision.
+cat > "$shimdir/security" <<'SHIM'
+#!/bin/sh
+cat <<'EOF'
+  1) AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA "Apple Distribution: Marc Deller (SYNV8TWB5Z)"
+  2) BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB "Apple Distribution: Marc Deller (OTHERTEAM)"
+EOF
+SHIM
+chmod +x "$shimdir/security"
+out=$(PATH="$shimdir:$PATH" bash -c '. ./scripts/release-env.sh' 2>&1) && {
+  echo "release   picked one of two Apple Distribution certificates" >&2
+  exit 1; }
+case "$out" in
+  *"OTHERTEAM"*) : ;;
+  *) echo "release   refused two certificates without listing them:" >&2
+     printf '%s\n' "$out" >&2; exit 1 ;;
+esac
+relenv=$((relenv + 1))
+
+# A DEVELOPER ID CERTIFICATE IS THE WRONG ONE, and the likeliest to be in a
+# keychain, because notarization uses it.
+cat > "$shimdir/security" <<'SHIM'
+#!/bin/sh
+cat <<'EOF'
+  1) AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA "Apple Distribution: Developer ID bogus (SYNV8TWB5Z)"
+  2) BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB "3rd Party Mac Developer Installer: Marc Deller (SYNV8TWB5Z)"
+EOF
+SHIM
+chmod +x "$shimdir/security"
+out=$(PATH="$shimdir:$PATH" bash -c '. ./scripts/release-env.sh' 2>&1) && {
+  echo "release   accepted a Developer ID certificate for the App Store" >&2
+  exit 1; }
+case "$out" in
+  *"Developer ID"*) : ;;
+  *) echo "release   refused a Developer ID certificate without saying so:" >&2
+     printf '%s\n' "$out" >&2; exit 1 ;;
+esac
+relenv=$((relenv + 1))
+
+# A PROFILE THAT IS NOT THERE. Both certificates present, so this is the
+# only thing left to refuse.
+cat > "$shimdir/security" <<'SHIM'
+#!/bin/sh
+cat <<'EOF'
+  1) AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA "Apple Distribution: Marc Deller (SYNV8TWB5Z)"
+  2) BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB "3rd Party Mac Developer Installer: Marc Deller (SYNV8TWB5Z)"
+EOF
+SHIM
+chmod +x "$shimdir/security"
+out=$(PATH="$shimdir:$PATH" GAWP_PROFILE="$shimdir/absent.provisionprofile" \
+      bash -c '. ./scripts/release-env.sh' 2>&1) && {
+  echo "release   accepted a profile path with no file at it" >&2
+  exit 1; }
+case "$out" in
+  *"no provisioning profile at"*) : ;;
+  *) echo "release   refused a missing profile without naming the path:" >&2
+     printf '%s\n' "$out" >&2; exit 1 ;;
+esac
+relenv=$((relenv + 1))
+
+# THE POSITIVE CONTROL, or the four refusals above prove only that the
+# script always fails. Both certificates and a profile that exists.
+touch "$shimdir/present.provisionprofile"
+out=$(PATH="$shimdir:$PATH" GAWP_PROFILE="$shimdir/present.provisionprofile" \
+      bash -c '. ./scripts/release-env.sh >/dev/null 2>&1
+               echo "sign=[$GAWP_SIGN_IDENTITY]"
+               echo "inst=[$GAWP_INSTALLER_IDENTITY]"') || {
+  echo "release   refused a complete set:" >&2; printf '%s\n' "$out" >&2; exit 1; }
+case "$out" in
+  *"sign=[Apple Distribution: Marc Deller (SYNV8TWB5Z)]"*) : ;;
+  *) echo "release   did not export the app identity: $out" >&2; exit 1 ;;
+esac
+case "$out" in
+  *"inst=[3rd Party Mac Developer Installer: Marc Deller (SYNV8TWB5Z)]"*) : ;;
+  *) echo "release   did not export the installer identity: $out" >&2; exit 1 ;;
+esac
+rm -rf "$shimdir"
+# Back to the run's own trap, NOT `trap - EXIT`, which would leave the rest
+# of the gate with no cleanup at all.
+trap 'rm -rf "$lockdir"; rm -f "$GAWP_EGRESS_LEDGER"; stay_awake_end' EXIT
+echo "release   $relenv silent-dry-run causes refused, a complete set exported"
+
 # THE PORTAL CLIENT IS EXERCISED WITHOUT CREDENTIALS OR NETWORK.
 #
 # `asc.py` registers the bundle id, creates both certificates from the signing

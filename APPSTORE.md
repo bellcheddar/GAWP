@@ -815,3 +815,40 @@ from review and submitting a new record, which costs the queue position
 the app has already waited for. Leaving it means 1.72 is what reaches the
 store next and everything after it queues normally. Leaving it is the
 default here, and changing it is Marc's call, not a release step.
+
+## The release path, as actually run (2026-12-11)
+
+Written down because it had been carried in my head and in commit messages,
+and the one step that is easy to forget is the one that fails silently.
+
+    . ./scripts/release-env.sh        # the three signing variables
+    . ./scripts/credentials.sh        # the four App Store Connect ones
+
+    GAWP_BUILD_NUMBER=<n> ./scripts/notarize.sh      # calls bundle.sh itself
+    GAWP_BUILD_NUMBER=<n> ./scripts/publish-download.sh
+    python3 scripts/make-site.py                     # NOT ./scripts/make-site.py
+    ./scripts/deploy-site.sh
+
+    GAWP_BUILD_NUMBER=<n> ./scripts/appstore.sh
+    GAWP_BUILD_NUMBER=<n> ./scripts/upload.sh
+
+**There is no `release.sh`.** Looking for one and not finding it has cost
+time more than once; `notarize.sh` is the entry point for the download
+channel and `appstore.sh` for the store.
+
+**`release-env.sh` is the step that fails silently if it is skipped.**
+`appstore.sh` makes dry run its default and is loud about it — ad-hoc
+signature, unsigned package, output named `-DRYRUN.pkg` — and `upload.sh`
+correctly skips a file named that. So a release with those three variables
+unset succeeds at every step and submits nothing. It happened on 1.75 and
+came within one `ls` of happening on 1.76. `release-env.sh` reads both
+certificates out of the keychain and finds the profile, and refuses rather
+than leaving a variable empty, because an empty variable IS that silent dry
+run. The gate's `release-env` stage drives all four of its refusals through
+a shimmed `security`, so it needs no certificate and runs anywhere.
+
+`notarize.sh` calls `bundle.sh release` itself; calling both is building
+twice. `make-site.py` is not executable, so it is run as an argument to
+`python3`. And a green gate proves the site was *built*, never published:
+check the live server returns the new zip, and that `privacy.html` names
+the new version, before saying a release is out.
