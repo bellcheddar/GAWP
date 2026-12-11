@@ -756,6 +756,91 @@ rm -rf "$shimdir"
 trap 'rm -rf "$lockdir"; rm -f "$GAWP_EGRESS_LEDGER"; stay_awake_end' EXIT
 echo "release   $relenv wrong or missing setups refused, both channels exported"
 
+# ── how notarization authenticates ──────────────────────────────────────────
+#
+# **THE NOTARY KEYCHAIN PROFILE VANISHED ON 2026-12-11**, on a machine that
+# had notarized four builds the day before, with the signing certificates
+# still in the same keychain: `notarytool` answered "No Keychain password
+# item found for profile: tagplex". Nothing here created it or removed it.
+# It is invisible local state, made once by an interactive command, and a
+# release step that depends on it works until the day it does not.
+#
+# `notarize.sh` now falls back to the App Store Connect API key, which is a
+# file on disk that `credentials.sh` already finds. That fallback is
+# release-only code and would otherwise be first exercised by the release
+# that needs it — which is exactly how the profile came to be missed. A
+# shimmed `xcrun` drives the choice here, so the stage needs no credential,
+# no keychain and no network.
+stage "notary-auth"
+nshim="${TMPDIR:-/tmp}/gawp-ci-nshim.$$"
+mkdir -p "$nshim"
+trap 'rm -rf "$nshim" "$lockdir"; rm -f "$GAWP_EGRESS_LEDGER"; stay_awake_end' EXIT
+notary=0
+
+# `notarize.sh` runs a release build before it submits, which costs minutes
+# and is not what is being tested, so it is asked to stop after the choice
+# (`GAWP_NOTARY_CHECK_ONLY`). The shim answers `history` as asked.
+mk_xcrun() {   # $1: does --keychain-profile work, $2: does --key work
+  cat > "$nshim/xcrun" <<SHIM
+#!/bin/sh
+[ "\$1" = notarytool ] || exit 0
+shift
+case " \$* " in
+  *" --keychain-profile "*) [ "$1" = yes ] && exit 0 || exit 1 ;;
+  *" --key "*)              [ "$2" = yes ] && exit 0 || exit 1 ;;
+esac
+exit 1
+SHIM
+  chmod +x "$nshim/xcrun"
+}
+
+# Both available: the keychain profile is what has always been used and is
+# chosen, so a working machine does not change behaviour.
+mk_xcrun yes yes
+out=$(cd . && PATH="$nshim:$PATH" ASC_KEY_PATH="$nshim/k.p8" ASC_KEY_ID=x \
+      ASC_ISSUER_ID=y GAWP_NOTARY_CHECK_ONLY=1 \
+      sh -c 'touch "$ASC_KEY_PATH"; ./scripts/notarize.sh' 2>&1 || true)
+case "$out" in
+  *"authenticating with keychain profile"*) : ;;
+  *) echo "notary    did not prefer the keychain profile when it works:" >&2
+     printf '%s\n' "$out" | head -5 >&2; exit 1 ;;
+esac
+notary=$((notary + 1))
+
+# The profile gone, the key present: the case of 2026-12-11.
+mk_xcrun no yes
+out=$(PATH="$nshim:$PATH" ASC_KEY_PATH="$nshim/k.p8" ASC_KEY_ID=x \
+      ASC_ISSUER_ID=y GAWP_NOTARY_CHECK_ONLY=1 \
+      sh -c 'touch "$ASC_KEY_PATH"; ./scripts/notarize.sh' 2>&1 || true)
+case "$out" in
+  *"authenticating with the App Store Connect key"*) : ;;
+  *) echo "notary    did not fall back to the API key:" >&2
+     printf '%s\n' "$out" | head -5 >&2; exit 1 ;;
+esac
+notary=$((notary + 1))
+
+# NEITHER: it must refuse, and name both ways of fixing it. Falling through
+# to an unauthenticated submit is the failure this guards.
+mk_xcrun no no
+out=$(PATH="$nshim:$PATH" ASC_KEY_PATH="$nshim/k.p8" ASC_KEY_ID=x \
+      ASC_ISSUER_ID=y GAWP_NOTARY_CHECK_ONLY=1 \
+      sh -c 'touch "$ASC_KEY_PATH"; ./scripts/notarize.sh' 2>&1) && {
+  echo "notary    notarized with no working credential at all" >&2; exit 1; }
+case "$out" in
+  *"no working credential"*) : ;;
+  *) echo "notary    refused without saying why:" >&2
+     printf '%s\n' "$out" | head -5 >&2; exit 1 ;;
+esac
+case "$out" in
+  *"credentials.sh"*) : ;;
+  *) echo "notary    refused without naming the API key as a way out" >&2
+     exit 1 ;;
+esac
+notary=$((notary + 1))
+rm -rf "$nshim"
+trap 'rm -rf "$lockdir"; rm -f "$GAWP_EGRESS_LEDGER"; stay_awake_end' EXIT
+echo "notary    $notary ways of authenticating chosen or refused as they should be"
+
 # THE PORTAL CLIENT IS EXERCISED WITHOUT CREDENTIALS OR NETWORK.
 #
 # `asc.py` registers the bundle id, creates both certificates from the signing

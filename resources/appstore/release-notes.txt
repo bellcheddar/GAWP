@@ -32,7 +32,7 @@ WHERE TWO COLOURS MEET ON A RIBBON
 Colour a cartoon by anything that changes along the chain — hydrophobicity,
 B-factor, a chain — and the line between two colours ran as a regular
 zigzag rather than across the ribbon. One tooth per segment of mesh, and
-zooming in did not help: the teeth grew with everything else.
+zooming in did not help: the teeth grew too.
 
 A ribbon is drawn as triangles, each corner carrying one residue's colour,
 and GAWP never blends two of them: orange and blue average to a grey, and
@@ -78,4 +78,4 @@ GAWP finds the pixels an edge runs through and sends four more rays
 through each, so a silhouette stopped being a staircase while you dragged
 and a ribbon seen nearly edge-on stopped breaking into dashes. Nothing is
 carried over from the frame before, so nothing smears behind a moving
-edge, and it costs nothing once the view is still.
+edge.

@@ -36,13 +36,69 @@ esac
 
 # The credential is checked BEFORE a release build, because `store-credentials`
 # is interactive and discovering it is missing after a build is a waste of a
-# build. `history` is the cheapest authenticated call that proves the profile
-# works, and it is also the call that proved the "unsigned agreement" theory
-# wrong: it succeeded while the theory said it could not.
-if ! xcrun notarytool history --keychain-profile "$PROFILE" >/dev/null 2>&1; then
-  echo "notarize  no working credential for profile '$PROFILE'." >&2
-  echo "notarize  run: xcrun notarytool store-credentials $PROFILE" >&2
+# build. `history` is the cheapest authenticated call that proves the
+# credential works, and it is also the call that proved the "unsigned
+# agreement" theory wrong: it succeeded while the theory said it could not.
+#
+# **TWO WAYS TO AUTHENTICATE, AND THE SECOND IS A FILE ON DISK.** Until
+# 2026-12-11 there was only the keychain profile, and on that day it was
+# simply GONE — `notarytool history` answered "No Keychain password item
+# found for profile: tagplex" on a machine that had notarized four builds
+# the day before, with the signing certificates still in the same keychain.
+# Nothing in this project put it there or took it away: a notary profile is
+# invisible local state created once, by hand, by a command that prompts.
+# A release step that depends on it is a release step that works until the
+# day it does not, and the explanation is "run this interactive command",
+# which is no use to anything running unattended.
+#
+# The App Store Connect API key authenticates the notary service just as
+# well, is already on disk, and `credentials.sh` already finds it for
+# `asc.py` and `upload.sh`. So the keychain profile is tried first — it is
+# what has always been used and costs nothing to keep — and the key is the
+# fallback. The key's path, id and issuer are read from the environment and
+# never echoed.
+NOTARY_AUTH=()
+if xcrun notarytool history --keychain-profile "$PROFILE" >/dev/null 2>&1; then
+  NOTARY_AUTH=(--keychain-profile "$PROFILE")
+  echo "notarize  authenticating with keychain profile '$PROFILE'"
+elif [ -n "${ASC_KEY_PATH-}" ] && [ -n "${ASC_KEY_ID-}" ] \
+     && [ -n "${ASC_ISSUER_ID-}" ] && [ -f "${ASC_KEY_PATH}" ] \
+     && xcrun notarytool history --key "$ASC_KEY_PATH" \
+          --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" \
+          >/dev/null 2>&1; then
+  NOTARY_AUTH=(--key "$ASC_KEY_PATH" --key-id "$ASC_KEY_ID"
+               --issuer "$ASC_ISSUER_ID")
+  echo "notarize  keychain profile '$PROFILE' is not there;" \
+       "authenticating with the App Store Connect key"
+else
+  echo "notarize  no working credential." >&2
+  echo "notarize  either: . ./scripts/credentials.sh   (the API key)" >&2
+  echo "notarize  or:     xcrun notarytool store-credentials $PROFILE" >&2
   exit 1
+fi
+
+# STOP HERE WHEN ONLY THE CHOICE IS BEING TESTED. Everything below builds a
+# release and submits it, which is minutes and a network call, and neither
+# is what the choice above needs to be checked. `GAWP_APPSTORE_ENTITLEMENTS`
+# exists in `appstore.sh` for the same reason: a branch that cannot be
+# reached from outside is a branch nobody has run. The gate's `notary-auth`
+# stage uses this with a shimmed `xcrun`.
+if [ -n "${GAWP_NOTARY_CHECK_ONLY-}" ]; then
+  # **AND IT REFUSES TO BE SET DURING A RELEASE.** This knob exits 0 having
+  # done nothing, which is the shape of the exact bug the stage below it
+  # exists to catch: a release where every script succeeded and nothing
+  # shipped. A release always names the build it is making; the gate never
+  # does. So the two cannot be confused, and if they ever are it stops here
+  # loudly instead of leaving a stale zip to be published as the new one.
+  if [ -n "${GAWP_BUILD_NUMBER-}" ]; then
+    echo "notarize  REFUSED: GAWP_NOTARY_CHECK_ONLY is set and so is" >&2
+    echo "notarize  GAWP_BUILD_NUMBER=$GAWP_BUILD_NUMBER. That would exit 0" >&2
+    echo "notarize  having notarized nothing, and publish-download.sh would" >&2
+    echo "notarize  then ship whatever zip was already lying in build/dist." >&2
+    exit 1
+  fi
+  echo "notarize  credential only; nothing built and nothing submitted"
+  exit 0
 fi
 
 # `bundle.sh` signs in a staging copy outside the iCloud-synced tree and writes
@@ -56,7 +112,7 @@ test -n "$ZIP" && test -f "$ZIP" || {
   echo "notarize  bundle.sh produced no artefact to submit" >&2; exit 1; }
 echo "notarize  submitting $(du -h "$ZIP" | cut -f1) as $IDENTITY"
 
-xcrun notarytool submit "$ZIP" --keychain-profile "$PROFILE" --wait
+xcrun notarytool submit "$ZIP" "${NOTARY_AUTH[@]}" --wait
 
 # STAPLE THE UNPACKED COPY, NOT THE ZIP. A ticket is stapled into a bundle, and
 # the bundle has to come out of the archive to receive it. Staple outside the
