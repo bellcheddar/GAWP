@@ -23667,3 +23667,53 @@ It is not a gate stage. It needs the network and reads a remote a
 contributor may not be able to write, so in `ci.sh` it would either fail for
 reasons that are not about the code or be wrapped in a skip, and a check
 that skips when its condition is absent is not a check.
+
+### the ribbon faceting is not the cross-section either, 2026-12-11
+
+Second hypothesis for Marc's faceting, and the second one to fail. The first
+was the chain tessellation: `subdivisions = 32` changed 14% of figure pixels
+and left every crease where it was. This one was better founded — the
+cross-section is a superellipse with `e ≈ 5`, so it is a rounded rectangle,
+and at `defaultSides = 16` the corners where the normal turns fastest get
+about two samples each. That is where a facet would live.
+
+**It is not there.** Built at 48 sides and at 4, same script, same camera:
+
+| sides | what the picture shows |
+| --- | --- |
+| 4 | the box prism: hard angular facets, a sharp diagonal crease across the helix, a polygonal silhouette |
+| 16 (shipping) | smooth; no crease, no facet, a continuous shading gradient |
+| 48 | smooth; indistinguishable from 16 at this zoom but for a slightly rounder silhouette |
+
+So 16 is already on the smooth side of the knee, and tripling it buys
+nothing visible. Two hypotheses eliminated, neither of them the cause.
+
+**The part worth keeping is how nearly I got this wrong.** I wrote a crease
+metric — interior luminance kinks, excluding silhouette and colour
+boundaries — and it scored:
+
+    4 sides   23.38 per 1000      16 sides  23.95      48 sides  23.33
+
+The 4-sided box prism, whose hard 90° edges run its whole length and which
+the G4 review originally flagged, measured **the same as the 48-sided one**.
+I had already been about to report "the cross-section is ruled out" on the
+16-vs-48 pair before running that control. The metric was counting
+antialiasing dither, which is everywhere and isolated, with the facet signal
+underneath it.
+
+So I required coherence — only kinked pixels in a connected run of 40 or
+more, since an edge is a line and dither is not. **It failed identically**:
+276 lines in both, 13.7 against 12.9 per 1000. Two instruments, both built
+to measure faceting, both blind to a 4-sided prism.
+
+What settled it was cropping 700×480 of the actual ribbon out of each render
+and **looking at the three pictures**, which took a minute and was not
+ambiguous for a second. This is [[gawp-look-at-the-app]] again and
+`tests-that-measure-the-source` in a new costume: a number that cannot
+distinguish the case it exists to detect is worse than no number, because it
+reads as evidence.
+
+**What this does not establish.** It does not reproduce Marc's complaint. At
+14 Å on 1UBQ's helices the shipping ribbon is smooth, so whatever he is
+seeing is somewhere this test did not look — another representation, another
+zoom, or the occlusion step, which is the one thing measurably still moving.
