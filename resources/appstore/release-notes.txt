@@ -1,58 +1,81 @@
-Build 76 (1.76).
+Build 77 (1.77).
 
-SMOOTH EDGES WHILE YOU TURN THE FIGURE
+THE DARK BLOTCHES ARE GONE
 
-1.75 took the speckle out of the light. What it left behind was the shape:
-every silhouette was a staircase while you dragged, and a ribbon seen
-nearly edge-on broke into a row of dashes. On a cartoon a third of the
-pixels on screen are within two of an edge, and on a sticks figure seven
-in ten, so this was most of what a moving frame still got wrong.
+1.76 took the staircase off the edges, and that made something else
+visible: broad faces lit mostly by bounced light showed faint dark
+patches while you dragged, roughly eight pixels across, drifting as the
+figure turned.
 
-The cause was that a moving frame sent one ray through the middle of each
-pixel, so a pixel a silhouette crossed was either the figure or the
-background, never part of each. GAWP now finds the pixels an edge runs
-through — a few in a hundred — sends four more rays through each of them,
-and four more again where those four disagree, and shows the pixel as what
-the edge actually covers of it.
+The cause was in how a dragged frame reuses what the frame before it
+worked out. GAWP found the point each pixel was looking at by measuring
+the first hit's distance along the line from the eye. Through a camera
+with perspective every ray does leave the eye, so that is the right
+point. GAWP's viewport has no perspective: the rays are parallel and only
+the middle one passes through the eye. So the further a pixel sat from
+the middle of the window, the further off the point was, and the frame
+before was asked about a pixel up to a hundred away. It answered, GAWP
+saw it was looking at something else, and threw the history away. Across
+a dragged frame, 97% of pixels were starting from scratch.
 
-Measured on 1UBQ turning half a degree a frame, against the settled
-picture it is heading for, in units of 255:
+Fixed, on the app's own camera and its own gesture, in units of 255:
 
-  speckle on the edge pixels   cartoon 6.33 to 4.16, sticks 7.01 to 4.45
-  how far those pixels are off cartoon 8.48 to 6.20, sticks 9.86 to 7.32
-  over the whole figure        cartoon 2.59 to 1.91, sticks 5.54 to 3.74
-  change from frame to frame   cartoon 3.32 to 2.41, sticks 8.12 to 5.64
+  patchiness over 5 pixels  cartoon 1.11 to 0.71, spheres 2.86 to 0.95
+  speckle off the edges     cartoon 1.01 to 0.80, sticks 2.05 to 1.31
 
-Nothing is carried over from the frame before, so nothing smears or trails
-behind a moving edge. It costs nothing once the view is still, because by
-then the picture is being built the slow and exact way instead.
+Direct light is identical row for row — this only ever touched the
+bounced part. There is no measurable cost: five runs each way on three
+figures, medians and worst-in-twenty overlapping.
 
-Turning is also faster than it was in 1.75: on this machine the slowest
-one frame in twenty went from 17.4 to 13.9 ms on 1ATP, and from 26.6 to
-15.4 ms on a solvent surface.
+WHERE TWO COLOURS MEET ON A RIBBON
+
+Colour a cartoon by anything that changes along the chain — hydrophobicity,
+B-factor, a chain — and the line between two colours ran as a regular
+zigzag rather than across the ribbon. One tooth per segment of mesh, and
+zooming in did not help: the teeth grew with everything else.
+
+A ribbon is drawn as triangles, each corner carrying one residue's colour,
+and GAWP never blends two of them: orange and blue average to a grey, and
+grey is a category in the very legend beside them. So each point takes one
+corner's colour, and which corner is the whole question — one the ray
+tracer and the rasteriser had been answering differently, each under a
+comment saying they agreed. Nothing had ever compared them.
+
+The tracer took the corner with the most of the point, which on a ring of
+ribbon reaches the true line at the triangle's edges and falls a third of
+the way short in its middle. That is the zigzag, one tooth per ring, at
+any zoom.
+
+Both tiers now work out which colour has the most of the point between
+them, which is the same line the rasteriser was already drawing, and both
+call the same piece of code to do it. On a two-colour cartoon they
+disagreed about 6.7 pixels in a thousand and now disagree
+about 0.3.
+
+The line is also one pixel soft. A pixel that the line runs through is
+shown as the share of it each side covers, and every other pixel is one
+residue's colour exactly as before — so no grey band appears between the
+orange and the blue, which is the thing that made the obvious fix wrong.
+It costs about a fifth of a millisecond of a dragged frame on a cartoon
+and nothing measurable on a large structure.
 
 HONESTLY, WHAT IS STILL THERE
 
-Scrolling in on a large structure costs more than it did, because the
-further in you go the more edge there is to work on. 1ATP's scroll was
-already the heaviest thing GAWP does and it is now heavier.
-
-Broad faces lit mostly by bounced light can still show faint dark blotches
-while you drag. That is noise in the light rather than in the shape, it
-was there in 1.75, and this build does not address it.
+Scrolling in on a large structure still costs more than it did in 1.75,
+because the further in you go the more edge there is to work on.
 
 The stairs along the edge of a shadow, or along a crease in one surface,
-are smoothed the old approximate way rather than measured — this build
-only measures where one surface ends and another begins.
+are still smoothed the old approximate way rather than measured.
 
-A feature thinner than a single pixel can still be missed entirely.
+A surface that has just come into view has little history behind it
+whatever the arithmetic does, so about one pixel in ten of a cartoon is
+working from a single sample at any moment while you drag. That reads as
+faint unevenness now rather than as blotches.
 
-WHAT ARRIVED IN 75, IF YOU SKIPPED IT
+WHAT ARRIVED IN 76, IF YOU SKIPPED IT
 
-A dragged frame and a settled one became the same estimator, so the
-picture stopped visibly changing character when you let go of the mouse.
-The lamp became a soft 2.4 degree source on every frame rather than a
-point, which is what took the grain out of the shadows. The filter stopped
-touching the background entirely, which made frames cheaper rather than
-dearer. And the predicted aligned error heat map went a step darker, so
-the confident corners of a prediction read as confident at a glance.
+GAWP finds the pixels an edge runs through and sends four more rays
+through each, so a silhouette stopped being a staircase while you dragged
+and a ribbon seen nearly edge-on stopped breaking into dashes. Nothing is
+carried over from the frame before, so nothing smears behind a moving
+edge, and it costs nothing once the view is still.
