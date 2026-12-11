@@ -322,3 +322,16 @@ fi
 python3 scripts/site-images.py --check \
   || echo "site      the page's pictures are older than the captures; \
 python3 scripts/site-images.py && ./scripts/deploy-site.sh"
+
+# **AND THE THIRD SURFACE, which had no script until 2026-12-11.** The site
+# and TestFlight are checked above; GitHub is the one Marc's instruction of
+# 2026-12-10 names alongside them and the one that was found 154 commits and
+# five releases behind, because it lived in nobody's script.
+#
+# This is a NEXT-STEP LINE and not a `--check`, deliberately. At this point
+# in the path the release commit does not exist yet — the tree is still dirty
+# with the README and manifest this build just rewrote — so a currency check
+# here would refuse on every single release and be right every single time.
+# A warning that fires when nothing is wrong is how the real one gets
+# ignored. `publish-github.sh` does the checking, once the commit is made.
+echo "github    next: git commit, then ./scripts/publish-github.sh"

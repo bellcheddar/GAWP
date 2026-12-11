@@ -23625,3 +23625,45 @@ The build sits at the first. Whether that is the right end is **Marc's call,
 not mine** — he is the one looking at the figures, he has been iterating on
 exactly this, and the measurements above do not decide it. Asked in the
 decision wizard rather than chosen here.
+
+### the third surface had no script, and went five releases behind, 2026-12-11
+
+Marc asked whether the latest build had reached all its sources. Two of the
+three were current and one was a week stale:
+
+| surface | state when asked |
+| --- | --- |
+| gawp.mdeller.com | 1.77 live, zip served, 26,204,752 bytes — the manifest's own figure |
+| TestFlight / App Store | build 77 VALID (11 Dec 01:11), 1.77 `WAITING_FOR_REVIEW` (11 Dec 11:35) |
+| GitHub | `main` at `fb856ce`, **4 December, 154 commits behind** |
+
+So 1.73, 1.74, 1.75, 1.76 and 1.77 had all missed it. Worse than a stale
+version string: the README at the remote's HEAD had **no download section at
+all**, so the repository offered no way to get the app. `readme-download.py`
+had rewritten that section locally on every release and none of it had left
+the machine.
+
+**Nothing failed. There was nothing to fail.** `grep "git push"` across every
+script in `scripts/` returned nothing — the step existed only as an
+instruction given once on 10 December and a line in a notes file, so it ran
+as often as it was remembered, which was never. The same shape as the
+hand-typed manifest `publish-download.sh` was written for.
+
+Two details worth keeping:
+
+- **`origin/main` could not have told me.** This clone has no
+  `.git/FETCH_HEAD` — it has never fetched — so the remote-tracking ref was
+  frozen at clone time and would have reported the same answer whatever
+  GitHub held. `git ls-remote` is what answers the question.
+- **The push was the easy half.** `publish-github.sh` refuses when the
+  README's version or SHA-256 disagrees with `download.json`, because a push
+  that advertises a digest the served zip does not match tells a reader who
+  checks it that they have been handed a tampered build. All four refusals
+  were exercised against doctored copies, including a README with the
+  download section missing entirely — which is not a hypothetical, it is
+  what GitHub was serving an hour earlier.
+
+It is not a gate stage. It needs the network and reads a remote a
+contributor may not be able to write, so in `ci.sh` it would either fail for
+reasons that are not about the code or be wrapped in a skip, and a check
+that skips when its condition is absent is not a check.

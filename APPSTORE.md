@@ -833,6 +833,26 @@ and the one step that is easy to forget is the one that fails silently.
     GAWP_BUILD_NUMBER=<n> ./scripts/appstore.sh
     GAWP_BUILD_NUMBER=<n> ./scripts/upload.sh
 
+    git commit -am "<n>: shipped to gawp.mdeller.com and uploaded to TestFlight"
+    ./scripts/publish-github.sh                # the third surface
+
+**THERE ARE THREE SURFACES, AND THE THIRD HAD NO SCRIPT.** Marc's
+instruction of 2026-12-10 was *"Always update the version on
+gawp.mdeller.com, GitHub, and TestFlight each time a new version is
+built"*, and two of the three were scripted. GitHub was a thing to
+remember, so on 2026-12-11 it was found 154 commits and five releases
+behind — 1.73 through 1.77 missing, and the README's entire download
+section, written locally every release by `readme-download.py`, had never
+left the machine. The repository offered no download link at all.
+
+`publish-github.sh` is that step. It is last because it publishes commits,
+so the release commit has to exist first, and it refuses rather than
+pushing when the README's version or digest disagrees with
+`download.json` — a push that advertises a digest the served zip does not
+match is worse than no push, because a reader who checks it is told the
+build was tampered with. `--check` answers "is GitHub current?" and
+changes nothing.
+
 **There is no `release.sh`.** Looking for one and not finding it has cost
 time more than once; `notarize.sh` is the entry point for the download
 channel and `appstore.sh` for the store.
