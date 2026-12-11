@@ -23390,3 +23390,44 @@ whole while passing no `--window`, so "small enough to show whole" rested on
 whatever size the app opened at — and at the default, 76 columns do not fit.
 It now passes 1440 x 900 and says why. Another stage the gate had not reached
 in weeks.
+
+## the title-bar drag check was measuring the screen, 2026-12-11
+
+`--movetest` reported `a 96 pt drag on the title bar moved the window 0.0 pt`
+and its failure text named the cause: *"the canvas is full-bleed under the
+title bar, so the grab landed on the molecule instead"*. **Its own numbers
+disproved that in the line above** — the figure moved 0.00 pt and the camera's
+eye 0.0000 Å. Nothing took the gesture; the press reached neither the window
+nor the canvas.
+
+The grab is `frame.maxY - 14`. When the window is large enough that its top
+sits under the menu bar, that point is on the MENU BAR. Same binary, same
+minute:
+
+| window | travel |
+| --- | --- |
+| 1680 x 1050 | 0.0 pt |
+| 1440 x 900 | 89.0 pt |
+| 1280 x 800 | 89.0 pt |
+
+The app was never at fault. `TitleStrip` (2026-12-07) works exactly as its
+commit recorded — the window still travels and the camera does not turn.
+
+Two fixes. The instrument now stages the window inside `visibleFrame`, with
+room to travel the 96 pt it is about to be dragged, and restores the original
+frame afterwards; when the window cannot be both on screen and free to move it
+says COULD NOT MEASURE instead of inventing a defect — verified by forcing a
+2500 x 1353 window into a 2560 x 1354 work area. And the gate passes
+`--window 1440x900`, because the default size is not stable: it was 1680 x 1050
+in the failing run and 1440 x 900 minutes later, with
+`-ApplePersistenceIgnoreState YES` both times.
+
+**The staging branch itself is not covered by a negative control.** The bad
+geometry needs a window whose top is off screen while its height still fits,
+and `--window` sets size but not position, so I could not reproduce it on
+demand. The guard branch is verified; the staging branch is reasoned.
+
+That is **four checks in one day** whose premise depended on a window size they
+did not control: the 1ATP click, the sequence window, `--picktest`'s centre and
+this. The gate passed no `--window` anywhere, so each one asserted something
+true only at some sizes and was read as a statement about the app.

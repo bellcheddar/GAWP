@@ -4509,10 +4509,44 @@ extension InteractionTest {
         let resizesBefore = probe.resizes()
         let chromeBefore = probe.chrome()
         let eyeBefore = FrameCounter.shared.cameraEye
+        let frame0 = window.frame
         guard before > 0, let screen = window.screen ?? NSScreen.main else {
             print("move      COULD NOT MEASURE the title-bar drag — "
                   + "nothing settled")
             return []
+        }
+        // **PUT THE TITLE BAR WHERE A HAND COULD REACH IT.**
+        //
+        // The grab below is `frame.maxY - 14`. When the window is as large
+        // as the screen its top sits UNDER THE MENU BAR, so the press
+        // lands on the menu bar, nothing moves, and this instrument
+        // reported the screen's size as a defect in the app: 0.0 pt at
+        // 1680 x 1050 against 89.0 pt at both 1440 x 900 and 1280 x 800,
+        // same binary, same minute. The window must also have room to
+        // TRAVEL the 96 pt it is about to be dragged, or the window server
+        // clamps the move and the reading is short for a second reason.
+        //
+        // Measured 2026-12-11, after the failure text had spent a day
+        // blaming the molecule for a gesture nothing took. The frame is
+        // restored below exactly as it was.
+        let room = screen.visibleFrame
+        guard frame0.height <= room.height,
+              frame0.width + 120 <= room.width else {
+            print("move      COULD NOT MEASURE the title-bar drag — the "
+                  + "window is \(Int(frame0.width))x\(Int(frame0.height)) "
+                  + "in a \(Int(room.width))x\(Int(room.height)) work "
+                  + "area, so its title bar cannot be both on screen and "
+                  + "free to travel 96 pt")
+            return []
+        }
+        let staged = CGPoint(
+            x: max(room.minX,
+                   min(frame0.minX, room.maxX - frame0.width - 120)),
+            y: max(room.minY, min(frame0.minY,
+                                  room.maxY - frame0.height)))
+        if staged != frame0.origin {
+            window.setFrameOrigin(staged)
+            await settle(0.4)
         }
         let frame = window.frame
         // The title bar's middle, converted from Cocoa's bottom-left origin
@@ -4532,6 +4566,23 @@ extension InteractionTest {
             window.styleMask.contains(.fullSizeContentView)
                 ? ", fullSizeContentView" : ""))
         let grab = cg(CGPoint(x: frame.midX, y: frame.maxY - 14))
+        // **WHO ACTUALLY RECEIVES THE PRESS.** The failure text asserted
+        // the molecule took it; the figure moved 0.00 pt and the camera
+        // 0.0000 Å, so nothing took it. Ask AppKit rather than guess —
+        // the same question that settled the 1ATP click.
+        let reach = frame0.maxY > room.maxY
+            ? "OFF SCREEN, and this instrument staged the window to reach it"
+            : "reachable"
+        print("move      the window opened at \(Int(frame0.minX)),"
+              + "\(Int(frame0.minY)) with its top at "
+              + "\(Int(frame0.maxY)) — the work area ends at "
+              + "\(Int(room.maxY)), so the title bar was \(reach)")
+        print("move      the window sits at \(Int(frame.minX)),"
+              + "\(Int(frame.minY)) in a work area of "
+              + "\(Int(room.width))x\(Int(room.height)) at "
+              + "\(Int(room.minX)),\(Int(room.minY)); the app is "
+              + "\(NSApp.isActive ? "active" : "NOT ACTIVE") and the "
+              + "window is \(window.isKeyWindow ? "key" : "not key")")
         func post(_ type: CGEventType, _ at: CGPoint) {
             guard let e = CGEvent(mouseEventSource: nil, mouseType: type,
                                   mouseCursorPosition: at,
@@ -4556,7 +4607,7 @@ extension InteractionTest {
         let endedAt = window.frame.origin
         let windowTravel = hypot(endedAt.x - frame.origin.x,
                                  endedAt.y - frame.origin.y)
-        window.setFrameOrigin(frame.origin)
+        window.setFrameOrigin(frame0.origin)
         await settle(0.6)
 
         let after = FrameCounter.shared.settledSamples
@@ -4599,9 +4650,10 @@ extension InteractionTest {
         }
         if windowTravel < 1 {
             out.append(String(format:
-                "a 96 pt drag on the title bar moved the window %.1f pt: "
-                + "the canvas is full-bleed under the title bar, so the "
-                + "grab landed on the molecule instead", windowTravel))
+                "a 96 pt drag on the title bar moved the window %.1f pt. "
+                + "The figure and the camera did not move either, so "
+                + "NOTHING took the gesture — the press reached neither "
+                + "the window nor the canvas", windowTravel))
         }
         if eyeMoved > 0.01 {
             out.append(String(format:

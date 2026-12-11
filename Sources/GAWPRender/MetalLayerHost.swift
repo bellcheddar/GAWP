@@ -18,6 +18,7 @@
 // path is separated out and reports its absence rather than trapping.
 
 import Foundation
+import GAWPStyle
 import Metal
 import QuartzCore
 #if canImport(AppKit)
@@ -251,6 +252,31 @@ public struct MetalCanvas: NSViewRepresentable {
         private static let dragThreshold: CGFloat = 10
 
         public override func mouseDown(with event: NSEvent) {
+            // **A PRESS IN THE WINDOW'S OWN STRIP DRAGS THE WINDOW.**
+            //
+            // `TitleStrip` stopped the canvas ORBITING under a title-bar
+            // drag by returning early from the two SwiftUI drag gestures.
+            // Returning early declines to ACT; it does not decline the
+            // GESTURE. This `mouseDown` does not call `super` either, so
+            // after that fix the press went nowhere at all and the window
+            // stopped moving: `--movetest` measured a 96 pt drag on the
+            // title bar moving the window 0.0 pt, the camera 0.0000 Å and
+            // the figure 0.00 pt. The jiggle had been fixed by making the
+            // title bar dead, and the instrument's own failure text still
+            // blamed the molecule for taking a gesture that nothing took.
+            //
+            // `performDrag(with:)` hands the press to the window server,
+            // which is what "the strip belongs to the window" has to mean.
+            // The rule itself stays in `WindowChrome.titleStripOwns`, the
+            // one the gestures ask, so the strip cannot mean two things.
+            if let window, WindowChrome.titleStripOwns(
+                    startY: Double(convert(event.locationInWindow,
+                                           from: nil).y),
+                    stripHeight: Double(window.frame.height
+                                        - window.contentLayoutRect.height)) {
+                window.performDrag(with: event)
+                return
+            }
             guard onClick != nil else { super.mouseDown(with: event); return }
             pressedAt = convert(event.locationInWindow, from: nil)
             travelled = 0

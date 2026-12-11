@@ -1715,7 +1715,8 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   mv_log=/tmp/gawp-ci-move.log
   set +e
   timeout 120 ./build/GAWP.app/Contents/MacOS/GAWP \
-       -ApplePersistenceIgnoreState YES --open 1ubq --movetest \
+       -ApplePersistenceIgnoreState YES --window 1440x900 \
+       --open 1ubq --movetest \
        > "$mv_log" 2>&1
   mv_status=$?
   set -e
