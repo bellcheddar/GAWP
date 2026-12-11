@@ -861,3 +861,41 @@ twice. `make-site.py` is not executable, so it is run as an argument to
 `python3`. And a green gate proves the site was *built*, never published:
 check the live server returns the new zip, and that `privacy.html` names
 the new version, before saying a release is out.
+
+## 1.77 went in front of the queue, 2026-12-11
+
+Marc's decision (`appstore-queue` = `newest`): **the first version the
+public sees should be the good one.** 1.72 was a day into a normal review
+with build 72 inside it -- none of the edge antialiasing, none of the
+blotch fix, none of the colour boundaries. Builds 73 to 77 were all VALID
+at Apple and attached to nothing, because a record only accepts a build
+whose version string matches it.
+
+The price was stated before he chose and is real: **the queue position is
+gone.** 1.72 would likely have been approved while 1.77 waits.
+
+Done with `asc.py submit 1.77`, which is in the repo precisely so this is
+not a sequence of portal clicks nobody can audit. It renames the record
+rather than making one -- a record carries the screenshots, description,
+support URL and age rating, and 1.62 -> 1.72 went the same way.
+
+**Two things only a live run could teach, both now in the command:**
+
+*A cancellation is not instant.* The record stayed `WAITING_FOR_REVIEW`
+for seconds after Apple accepted the cancel. A rename sent into that
+window is a 409, which would leave the queue position given up and the
+record still saying 1.72 -- the worst of both outcomes. It now waits for
+the state to move, and if it never does it says so rather than carrying on.
+
+*"What's New" exists only for an update.* GAWP has never been released, so
+1.77 is its FIRST store version, there is nothing to be new since, and
+Apple answers `409 STATE_ERROR`, "Attribute 'whatsNew' cannot be edited at
+this time". That stopped the command half way through, after the
+withdrawal. The release notes reach people through TestFlight, which has
+its own field; the store listing carries its description instead.
+
+Read back rather than inferred from an exit code:
+
+    version 1.77  WAITING_FOR_REVIEW  build 77 VALID
+      submitted 2026-12-11T11:35:37  WAITING_FOR_REVIEW
+      submitted 2026-12-10T15:59:22  COMPLETE, item REMOVED  (the withdrawal)
