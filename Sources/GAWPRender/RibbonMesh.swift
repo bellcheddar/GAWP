@@ -557,6 +557,85 @@ public final class RibbonMesh {
     }
 }
 
+/// **WHICH COLOUR A POINT ON A TRIANGLE IS, in one place for both tiers.**
+///
+/// A vertex carries one palette slot and a triangle has three vertices, so
+/// somewhere inside a triangle whose corners disagree the colour changes.
+/// This is where, and both the rasteriser's fragment and the tracer's hit
+/// call it with the same three slots and the same three weights.
+///
+/// **THE WEIGHTS ARE SUMMED BY COLOUR FIRST.** Until 2026-12-11 the tracer
+/// took the corner with the largest weight and the rasteriser the corner
+/// whose colour the interpolated colour was nearest, under comments in
+/// both saying those were the same choice. They are the same on a triangle
+/// of three colours and not on one of two, which is every triangle a
+/// cartoon has: a ring of the ribbon is one residue and one colour, so the
+/// quad between two rings is an (A, B, B) triangle and an (A, B, A) one.
+/// Nearest-colour puts the line where A's weight is a half, straight
+/// through the middle of the quad. Largest-weight gives A only the kite
+/// about its own corner, which reaches a half on the two edges and a THIRD
+/// at the centroid — a sawtooth a sixth of a ring step to each side, one
+/// tooth a quad, at any resolution. Marc, 2026-12-11: *"smooth jagged
+/// color transitions like this"*. He was looking at the traced viewport.
+///
+/// **AND THE LINE IS ONE PIXEL SOFT, which is not attempt 2.** Attempt 2
+/// (see `RibbonOut.colour`) blended the colours across the whole triangle
+/// and drew a grey band half an angstrom wide between orange and blue.
+/// Here the choice is still all-or-nothing everywhere but within half a
+/// pixel of the line, where the pixel is shown as the share of it each
+/// colour covers: what a box filter over the hard line gives, and what the
+/// tracer's own jittered samples converge to at rest. `dx` and `dy` are
+/// what one pixel to the right and one down are worth in weight; pass
+/// `soft` false where there is no pixel to speak of (a bounce) or where
+/// the samples already average (a jittered one).
+///
+/// The rasteriser mixes the two colours by `share` in its fragment. The
+/// tracer does NOT mix in its hit: it shades the pixel `first`'s colour,
+/// its `coverage` kernel works the share out afterwards, and `MovingFrame`
+/// shows the pixel as so many eighths of the neighbour `inward` points
+/// away from. Why is in that kernel; it was four wrong builds first.
+///
+/// With three colours the two with the most weight are blended and the
+/// third is not, so the picture is discontinuous within a pixel of the
+/// point where all three meet. Nothing finer was wanted there.
+enum ColourBoundary {
+    static let metal = #"""
+    struct BoundaryChoice {
+        uint first;     // the corner whose colour has the most weight
+        uint second;    // the best corner of another colour, or `first`
+        float share;    // of `first`; the rest is `second`
+        float2 inward;  // towards more of `first`, a pixel right and down
+    };
+
+    static BoundaryChoice boundaryChoice(float3 slot, float3 w, float3 dx,
+                                         float3 dy, bool soft) {
+        float3 m0 = float3(1.0, float(slot.y == slot.x),
+                           float(slot.z == slot.x));
+        float3 m1 = float3(m0.y, 1.0, float(slot.z == slot.y));
+        float3 m2 = float3(m0.z, m1.z, 1.0);
+        float3 g = float3(dot(m0, w), dot(m1, w), dot(m2, w));
+        BoundaryChoice c;
+        c.first = (g.x >= g.y && g.x >= g.z) ? 0u : (g.y >= g.z ? 1u : 2u);
+        float3 ma = c.first == 0u ? m0 : (c.first == 1u ? m1 : m2);
+        c.second = c.first;
+        c.share = 1.0;
+        c.inward = float2(0.0);
+        float best = -1.0e30;
+        for (uint k = 0; k < 3u; ++k) {
+            if (ma[k] < 0.5 && g[k] > best) { best = g[k]; c.second = k; }
+        }
+        if (!soft || c.second == c.first) { return c; }
+        float3 mb = c.second == 0u ? m0 : (c.second == 1u ? m1 : m2);
+        float3 d = ma - mb;
+        // How far inside `first`'s side this point is, in pixels.
+        c.inward = float2(dot(d, dx), dot(d, dy));
+        float reach = length(c.inward);
+        c.share = clamp(0.5 + dot(d, w) / max(reach, 1.0e-12), 0.5, 1.0);
+        return c;
+    }
+    """#
+}
+
 public enum RibbonShaders {
 
     public static let source = #"""
@@ -578,7 +657,8 @@ public enum RibbonShaders {
         // because the new field sits LAST, so this shader read a short
         // struct rather than a misaligned one. A field added anywhere else
         // would have corrupted every matrix after it.
-        float4   material;      // specExponent, specStrength, posterise, _
+        float4   material;      // specExponent, specStrength, posterise,
+                                // boundaryAA (this shader only)
         float4   lighting;      // key, fill, rim, ambient
     };
 
@@ -586,6 +666,8 @@ public enum RibbonShaders {
         float4 positionColour;   // xyz position, w palette index
         float4 normal;           // xyz normal
     };
+
+    \#(ColourBoundary.metal)
 
     struct RibbonOut {
         float4 position [[position]];
@@ -627,6 +709,16 @@ public enum RibbonShaders {
         // have been simpler and is wrong: grey 80% is in a hydrophobicity
         // figure's own set and sits near the orange-blue midpoint, so the
         // band would come back, crisp rather than soft.
+        //
+        //  4. 2026-12-11. "Nearest" and "largest barycentric weight" are
+        //     NOT the same choice, though 3 says so and the tracer's
+        //     comment said so: see `ColourBoundary`, which both tiers
+        //     call now. This value is no longer what chooses -- the
+        //     weights are solved from `object` below -- and is kept for
+        //     its alpha and for `boundaryAA = false`. The line is also
+        //     one pixel soft, which is not attempt 2 again: a pixel ON
+        //     the line is shown as the share of it each side covers, and
+        //     every other pixel is one vertex's colour as before.
         float4 colour;
         // 1 where the residue is selected. Interpolates across the ring, but
         // every vertex of a residue carries the same value, so the only
@@ -639,6 +731,11 @@ public enum RibbonShaders {
         // belongs to neither, so a click near a residue boundary would
         // select an atom somewhere else in the structure entirely.
         float  pickID [[flat]];
+        // Where on the mesh this fragment is, BEFORE the assembly's
+        // transform, so its weights within its own triangle can be solved
+        // against the three corners the fragment reads from the buffer.
+        // See `ColourBoundary`.
+        float3 object;
     };
 
     vertex RibbonOut ribbon_vertex(
@@ -682,6 +779,7 @@ public enum RibbonShaders {
             instances[base + 8] * n.x + instances[base + 9] * n.y
           + instances[base + 10] * n.z);
 
+        out.object = p;
         v.positionColour.xyz = tp;
         v.normal.xyz = tn;
         out.position = cam.viewProjection * float4(v.positionColour.xyz, 1.0);
@@ -721,16 +819,58 @@ public enum RibbonShaders {
         RibbonFragmentOut out;
         // **ONE OF THE TRIANGLE'S OWN THREE, NEVER A MIX OF THEM.**
         float3 candidate[3];
+        uint corner[3];
+        float3 slot;
         for (uint k = 0; k < 3u; ++k) {
             uint v = meshIndex[primitive * 3u + k];
-            candidate[k] =
-                palette.read(uint(meshVertex[v].positionColour.w)).rgb;
+            corner[k] = v;
+            slot[k] = meshVertex[v].positionColour.w;
+            candidate[k] = palette.read(uint(slot[k])).rgb;
         }
         float3 nearest = candidate[0];
-        float nearestD = distance_squared(in.colour.rgb, candidate[0]);
-        for (uint k = 1; k < 3u; ++k) {
-            float d = distance_squared(in.colour.rgb, candidate[k]);
-            if (d < nearestD) { nearestD = d; nearest = candidate[k]; }
+        if (cam.material.w < 0.5) {
+            // AS IT WAS: whichever of the three the interpolated colour is
+            // nearest. Kept because the test of one is the difference from
+            // the other.
+            float nearestD = distance_squared(in.colour.rgb, candidate[0]);
+            for (uint k = 1; k < 3u; ++k) {
+                float d = distance_squared(in.colour.rgb, candidate[k]);
+                if (d < nearestD) { nearestD = d; nearest = candidate[k]; }
+            }
+        } else {
+            // **THE SAME FUNCTION THE TRACER CALLS, on the same weights.**
+            // The weights are solved from the fragment's place on the mesh
+            // against its triangle's three corners: an affine fact, so the
+            // assembly's transform does not come into it.
+            float3 q0 = meshVertex[corner[0]].positionColour.xyz;
+            float3 e1 = meshVertex[corner[1]].positionColour.xyz - q0;
+            float3 e2 = meshVertex[corner[2]].positionColour.xyz - q0;
+            float3 across = cross(e1, e2);
+            float area = dot(across, across);
+            if (area > 1.0e-20) {
+                float3 r = in.object - q0;
+                float b1 = dot(cross(r, e2), across) / area;
+                float b2 = dot(cross(e1, r), across) / area;
+                float3 w = float3(1.0 - b1 - b2, b1, b2);
+                // **THE DERIVATIVE IS TAKEN OF THE VARYING, NOT OF THE
+                // WEIGHTS.** `dfdx(w)` was the first form of this and drew
+                // pale dashes along the mesh's diagonals: a derivative is a
+                // difference from the pixel beside this one, which on a
+                // triangle's edge is a helper invocation, and what
+                // `primitive` holds there is not this triangle. The weights
+                // are linear in the position, so the position's own
+                // derivative goes through the same solve instead.
+                float3 rx = dfdx(in.object), ry = dfdy(in.object);
+                float2 wx = float2(dot(cross(rx, e2), across),
+                                   dot(cross(e1, rx), across)) / area;
+                float2 wy = float2(dot(cross(ry, e2), across),
+                                   dot(cross(e1, ry), across)) / area;
+                BoundaryChoice c = boundaryChoice(
+                    slot, w, float3(-wx.x - wx.y, wx.x, wx.y),
+                    float3(-wy.x - wy.y, wy.x, wy.y), true);
+                nearest = mix(candidate[c.second], candidate[c.first],
+                              c.share);
+            }
         }
         float4 base = float4(nearest, in.colour.a);
         // Two-sided lighting: a ribbon is thin and its inside face is visible

@@ -159,6 +159,12 @@ public final class ImpostorRenderer {
     /// orthographic one, which is the camera the app has. Kept because
     /// the test of one is the difference from the other.
     var rayReprojection = true
+    /// **A COLOUR BOUNDARY IS ONE LINE IN BOTH TIERS, AND A PIXEL SOFT.**
+    /// See `ColourBoundary`. `false` is every build to 1.76: the tracer's
+    /// largest-weight sawtooth and the rasteriser's nearest colour, hard.
+    /// Handed to the tracer on every frame this renderer asks it for.
+    /// Kept because the test of one is the difference from the other.
+    var boundaryAA = true
     /// What `coverage` wrote for the guides now in `liveAlbedo`, or nil
     /// when those guides are not the ones it was traced from.
     private var liveCoverage: RayTracedTierC.Coverage?
@@ -661,6 +667,7 @@ public final class ImpostorRenderer {
             // — they come from the first hit, which has no random choices
             // before it. Writing them once would need a separate code path
             // for sample zero, and the cost here is one texture write.
+            tracer.boundaryAA = boundaryAA
             tracer.trace(into: target, camera: camera, sampleIndex: i,
                          bounces: bounces, sampler: sampler,
                          lighting: lighting, background: background,
@@ -940,7 +947,8 @@ public final class ImpostorRenderer {
                                       instanceCount: instanceCount,
                                       jitter: jitter,
                                       material: appearance,
-                                      lighting: lighting)
+                                      lighting: lighting,
+                                      boundaryAA: boundaryAA)
 
         PassTimer.current?.attach("id+colour raster", to: pass)
         guard let cmd = queue.makeCommandBuffer(),
@@ -1043,7 +1051,8 @@ public final class ImpostorRenderer {
         var uniforms = CameraUniforms(camera: camera, width: width,
                                       height: height,
                                       atomCount: geometry.atomCount,
-                                      instanceCount: instanceCount)
+                                      instanceCount: instanceCount,
+                                      boundaryAA: boundaryAA)
         PassTimer.current?.attach("raster (timed)", to: pass)
         guard let cmd = queue.makeCommandBuffer(),
               let enc = cmd.makeRenderCommandEncoder(descriptor: pass) else {
@@ -1795,10 +1804,11 @@ public final class ImpostorRenderer {
             enc.setVertexTexture(palette, index: 0)
             enc.setFragmentTexture(palette, index: 0)
             // AND THE MESH ITSELF, to the fragment stage. It reads the three
-            // vertex colours of the triangle it is shading and draws the
-            // nearest of them rather than a blend, so a boundary between two
-            // categories invents no third colour. `RibbonOut.colour` has the
-            // whole argument.
+            // vertex colours of the triangle it is shading and draws one
+            // of them rather than a blend across the triangle, so a boundary
+            // between two categories invents no third colour.
+            // `RibbonOut.colour` has the whole argument, and
+            // `ColourBoundary` which one and where.
             enc.setFragmentBuffer(ib, offset: 0, index: 5)
             enc.setFragmentBuffer(vb, offset: 0, index: 6)
             enc.drawIndexedPrimitives(type: .triangle, indexCount: ribbon.indexCount,
@@ -1957,7 +1967,8 @@ public final class ImpostorRenderer {
                                       jitter: jitter,
                                       material: TierAAppearance(
                                           approximating: material),
-                                      lighting: lighting)
+                                      lighting: lighting,
+                                      boundaryAA: boundaryAA)
 
         PassTimer.current?.attach("raster present", to: pass)
         guard let cmd = queue.makeCommandBuffer(),
@@ -2342,6 +2353,7 @@ public extension ImpostorRenderer {
             liveTemporal?.reset()
         }
         liveLook = (lighting, background, bounces)
+        tracer.boundaryAA = boundaryAA
         tracer.trace(into: target, camera: camera, sampleIndex: sampleIndex,
                      bounces: bounces, seed: liveSeed,
                      // The first sample of a view, which is every frame of

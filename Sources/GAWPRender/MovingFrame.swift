@@ -231,7 +231,10 @@ final class MovingFrame {
         if (gid >= state[4]) { return; }
         float edges = params.x, blend = params.y;
         uint w = outTex.get_width(), h = outTex.get_height();
-        uint2 tid = uint2(list[gid] % w, list[gid] / w);
+        // The top bit says the pixel is listed for a colour boundary and
+        // not a silhouette; the pixel is the rest.
+        uint listed = list[gid] & 0x7FFFFFFFu;
+        uint2 tid = uint2(listed % w, listed / w);
         if (tid.y >= h) { return; }
         uint code = coverage.read(tid).x;
         if (code == 0u) { return; }

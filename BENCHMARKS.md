@@ -22961,3 +22961,152 @@ light, one lamp sample smoothed, and not this defect.
 * `aoRays` was a dead uniform: declared, a parameter, packed into
   `params.w`, named in the shader's comment, read nowhere. No caller passed
   it. Deleted.
+
+## where two colours meet on one ribbon
+
+2026-12-11. Marc sent a cartoon where two residues' colours meet on one
+strand in a sawtooth far coarser than a pixel. Uncommitted at the time of
+writing; `ColourBoundaryTests` is the measurement, `GAWP_BOUNDARY_DUMP=<dir>`
+writes its pictures.
+
+**The diagnosis was half right.** The tracer did pick the colour of the
+corner with the largest barycentric weight. But that is not a pixel-sized
+error: on a triangle with two corners of one colour it gives the odd corner
+a kite that reaches half way along each edge and a third of the way at the
+centroid, so the line swings a sixth of a ring step (0.47 A) either side of
+the midline, at any resolution. And the comment in both tiers saying they
+"draw the same boundary in the same place" was false and unmeasured: the
+rasteriser's rule (nearest candidate to the interpolated colour) gives the
+straight midline. Two-colour 1UBQ cartoon, 800 x 600, pixels of one sheet
+coloured differently by the two tiers, per thousand:
+
+| camera | as it was | now |
+|---|---|---|
+| orthographic | 6.69 | 0.29 |
+| perspective | 4.88 | 0.69 |
+
+The old rasteriser against the new one is 0.29 / 0.30, so it was the tracer
+that moved. The perspective residue is not colour: under a close
+perspective camera the two tiers' silhouettes already differ at 2,391
+pixels against 5 orthographic. Not fixed, see below.
+
+**What changed.** Both tiers call one Metal function, `boundaryChoice`
+(`ColourBoundary`, in `RibbonMesh.swift`): add the three weights up by
+colour and take the larger. That is the hard line, and it is the only thing
+a jittered sample does, so a settled picture converges to the box filter
+with no colour in it that no corner holds. A dragged frame has one sample
+through the pixel centre, so its line is made a pixel soft: the share of
+the pixel across the line is `0.5 + margin / |gradient of margin per
+pixel|`. The rasteriser gets the gradient from `dfdx/dfdy` of the object
+position pushed through the barycentric solve. The tracer has no
+derivatives: its `coverage` kernel re-traces the centre ray of each pixel
+on a two-coloured triangle and meets the rays of the pixel to the right
+and the pixel below with that triangle's plane. Nothing in it asks which
+camera made the rays. The pixel is then shown as k eighths (1 to 4) of the
+neighbour across the line by `MovingFrame`'s `cover`, from finished
+colours. `boundaryAA` on `ImpostorRenderer` and `RayTracedTierC` puts both
+tiers back as they were.
+
+**Is the width right, under both cameras.** Hydrophobicity cartoon, eight
+dragged frames through `tracedLiveFrame` against 32 jittered samples, hue
+error at boundary pixels in thousandths of the hue circle:
+
+| camera | as it was | now |
+|---|---|---|
+| orthographic | 204.6 | 27.9 |
+| perspective | 202.4 | 35.5 |
+
+**No band.** One centred sample plus `coverage`, hydrophobicity cartoon:
+910 of 248,650 figure pixels are blended (3.66 per thousand) orthographic,
+806 of 220,947 perspective; by eighths given away 263 / 278 / 239 / 130.
+None gives away more than half, none borrows from a neighbour of its own
+colour, none is blended with the flag off, and the albedo guide holds
+exactly the three legend colours. A blended pixel between orange and blue
+IS a greyish pixel; there is one of them across the line and never two.
+
+**Cost.** `--dragtest 6`, 2880 x 1800, GPU ms, five rounds with the three
+binaries run one after another inside each round (1.76 as installed, this
+tree with the flag on, this tree with it off). Median range (middle), then
+p95 range:
+
+| figure | 1.76 | on | off |
+|---|---|---|---|
+| 1UBQ cartoon | 6.00-6.18 (6.05), 8.03-8.70 | 6.16-6.30 (6.23), 8.05-8.28 | 5.90-6.06 (5.96), 7.90-8.59 |
+| 1ATP | 9.51-9.86 (9.74), 12.09-12.22 | 9.34-9.76 (9.61), 12.17-13.66 | 9.28-9.63 (9.40), 11.90-13.51 |
+| 1UBQ surface | 8.48-8.69 (8.51), 13.91-14.88 | 8.64-9.10 (8.74), 14.05-15.05 | 8.35-8.75 (8.45), 13.98-15.02 |
+
+The cost is one texel: `coverageFind` reads the normal guide's fourth
+number at every covered pixel to learn whether it is on a two-coloured
+triangle. Off is 1.76. The one FAIL line in 45 runs was 1.76's own (1ATP,
+56.5 fps).
+
+**"0.2 to 0.3 ms on all three" is what the table above read and is NOT what
+the shipped tree does.** Those five rounds were run from a binary one change
+old, and the change was the one that stops a scene without a ribbon paying
+for the mark. Re-measured on the tree that shipped, three rounds, the same
+three binaries one after another inside each round, no FAIL in 27 runs:
+
+| figure | 1.76 | on | off | on less off |
+|---|---|---|---|---|
+| 1UBQ cartoon | 5.99-6.05 | 6.21-6.29 | 5.89-6.09 | +0.19 |
+| 1ATP | 9.75-9.89 | 9.51-9.75 | 9.45-9.66 | +0.03 |
+| 1UBQ surface | 8.47-8.72 | 8.78-8.86 | 8.45-8.57 | +0.35 |
+
+So it is 0.2 on a small cartoon, 0.35 on a surface, and **nothing
+measurable on 1ATP**, which is the figure whose margin against the 11.7 ms
+budget is thinnest and the only one where a fifth of a millisecond would
+have mattered. On 1ATP the flag-on build is 0.24 ms FASTER than 1.76 as
+installed. p95 overlaps everywhere. Generalising one figure's cost to
+three is the mistake; the per-figure numbers are the ones to quote.
+
+**The machine moved a millisecond under this.** The same 1.76 binary read
+9.08-9.22 (surface) and 10.54-10.74 (1ATP) an hour before the table above
+and 8.5 / 9.7 in it, with nothing of mine running. Every comparison here
+that is not interleaved is therefore between builds run minutes apart in
+one state, and none is between sessions.
+
+**Negative results.**
+
+* *Smooth interpolation of the colour* is attempt 2 at `RibbonOut.colour`,
+  rejected by Marc: orange and blue make the legend's grey. Not retried.
+* *The mixture written to the albedo guide.* `TemporalReuse` and
+  `Denoiser.live` use that guide to tell surfaces apart, and a mixture is
+  nobody's albedo: dark dots strung along every boundary.
+* *The mixture in the light only, guide left hard.* The bounced light is
+  still filtered per guide, so the line was soft under the lamp and hard in
+  shadow.
+* *The width worked out inside `trace`*, pixel marked in the normal guide
+  and read by `coverageFind`. Right picture (perspective hue error 25.3,
+  better than what shipped), and +0.14 / +0.15 / +0.37 ms on the three
+  figures WITH THE FLAG OFF.
+* *The same with an atomic list written by `trace`*: 7.2 / 11.1-11.6 /
+  10.0-10.2 on and off, against 10.54-10.74 and 9.08-9.22 for 1.76 minutes
+  later. First with a dispatch over the list's whole capacity (162,000
+  threads for a thousand entries), then sized on the GPU: no difference.
+  With the arithmetic compiled out of `trace` and nothing else changed:
+  10.59-10.82 and 9.28-9.40. So `trace` pays for being a bigger kernel, in
+  code no pixel of 1ATP runs. That is why the work is in `coverage`.
+* *`dfdx` of the barycentric weights in the rasteriser*: helper
+  invocations belong to the other triangle and have its weights; pale
+  dashes along every mesh diagonal. The object position is differentiated
+  instead.
+* *Re-tracing the centre ray is not `trace`'s ray under perspective.* Same
+  sum, different kernel, and the far point is a division by a number near
+  nought: 65 of 806 blended pixels were put on the other side of the line
+  from where `trace` had put them and borrowed from their own colour,
+  which left teeth (hue error 47.0). They are now given half the neighbour
+  on the other side: 35.5. Orthographic was unaffected throughout (27.9).
+* *Skipping the guide read when the scene has no ribbon* did nothing for
+  the surface figure (8.74-8.79 on, 8.38-8.58 off): it has one underneath.
+
+**Not fixed.** The 0.2 ms on a cartoon and 0.35 on a surface (a coarse "is
+there a band near here" texture would probably recover it; untried). The
+carrier cannot simply move into the albedo guide's fourth number, which
+`nine()` already gathers for free: the guides are `rgba16Float`, so one
+ulp of a 50 A distance is 0.03 A, and that number is the distance the
+history and the filter compare surfaces by. The tiers' sub-pixel registration
+under perspective. The rasteriser mixes its soft pixel in display space,
+the tracer in linear. Three colours meeting at a point are handled as the
+largest two. The soft line exists only where `coverage` runs (coverageAA,
+unified, centred sample); elsewhere it is the hard straight line. Vector
+export is untouched.

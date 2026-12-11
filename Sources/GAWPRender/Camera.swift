@@ -951,7 +951,8 @@ public struct CameraUniforms: Sendable, Equatable {
     /// which atom and which symmetry operator it is — so one copy of the
     /// geometry serves every copy of the assembly.
     public var instancing: SIMD4<Float>
-    /// (specularExponent, specularStrength, posterise, unused).
+    /// (specularExponent, specularStrength, posterise, boundaryAA). The
+    /// last is read by the ribbon's fragment alone: see `ColourBoundary`.
     ///
     /// §6'S MATERIALS REACHED THE SHADER THROUGH NOTHING.
     ///
@@ -985,7 +986,8 @@ public struct CameraUniforms: Sendable, Equatable {
                 jitter: SIMD2<Float> = .zero,
                 material: TierAAppearance
                     = TierAAppearance(approximating: .matte),
-                lighting: Lighting = .threePoint) {
+                lighting: Lighting = .threePoint,
+                boundaryAA: Bool = true) {
         let aspect = Float(width) / Float(max(height, 1))
         // The jitter reaches the shaders through BOTH matrices or the impostor
         // quads land on the jittered projection while their depths come from
@@ -1004,7 +1006,8 @@ public struct CameraUniforms: Sendable, Equatable {
         instancing = SIMD4(Float(atomCount), Float(instanceCount), 0, 0)
         self.material = SIMD4(material.specularExponent,
                               material.specularStrength,
-                              material.posterise ? 1 : 0, 0)
+                              material.posterise ? 1 : 0,
+                              boundaryAA ? 1 : 0)
         let i = lighting.intensities
         self.lighting = SIMD4(i.key, i.fill, i.rim, lighting.ambient)
     }

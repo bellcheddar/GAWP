@@ -25,10 +25,18 @@ import GAWPStyle
 public final class RayTracedTierC {
     public static let outputFormat: MTLPixelFormat = .rgba16Float
 
+    /// **WHERE TWO COLOURS MEET ON ONE SURFACE, THE LINE IS THE
+    /// RASTERISER'S AND IS A PIXEL SOFT.** See `ColourBoundary`. `false`
+    /// is the choice every build to 1.76 made: the corner with the largest
+    /// weight, which on a triangle with two corners of one colour is not
+    /// the rasteriser's line and draws a sawtooth a third of a mesh step
+    /// deep. Kept because the test of one is the difference from the other.
+    var boundaryAA = true
+
     private struct Uniforms {
         var inverseViewProjection: simd_float4x4
         var eye: SIMD4<Float>
-        var params: SIMD4<Float>   // atomCount, sampleIndex, bounces, unused
+        var params: SIMD4<Float>   // atomCount, sampleIndex, bounces, boundaryAA
         var light: SIMD4<Float>    // key: xyz WORLD direction, w softness
         var fill: SIMD4<Float>     // centred, indirect phase, soft lamp, sampler
         var rig: SIMD4<Float>      // key share, unused, rim, floor
@@ -659,7 +667,7 @@ public final class RayTracedTierC {
             eye: SIMD4(e.x, e.y, e.z, 1),
             params: SIMD4(Float(atomCount),
                           Float((seed ?? sampleIndex) & 0xFFFF),
-                          Float(bounces), 0),
+                          Float(bounces), boundaryAA ? 1 : 0),
             light: SIMD4(key.x, key.y, key.z, 0.12),
             fill: SIMD4(centred ? 1 : 0, Float(indirectPhase),
                         softLamp ? 1 : 0,
@@ -866,7 +874,11 @@ public final class RayTracedTierC {
         var u = CoverageUniforms(
             inverseViewProjection: camera.viewProjection(aspect: aspect).inverse,
             eye: SIMD4(e.x, e.y, e.z, Float(Self.coverageSamples)),
-            limits: SIMD4(UInt32(capacity), UInt32(group), 0, 0))
+            limits: SIMD4(UInt32(capacity), UInt32(group),
+                          // Whether to look for colour boundaries, and
+                          // one more than the ribbon's instance.
+                          boundaryAA ? 1 : 0,
+                          UInt32(max(Int(ribbonInstance) + 1, 0))))
         guard let enc = PassTimer.current.map({
                   buffer.makeComputeCommandEncoder(
                       descriptor: $0.computePass("edge coverage"))
@@ -886,6 +898,9 @@ public final class RayTracedTierC {
         enc.dispatchThreads(
             MTLSize(width: target.width, height: target.height, depth: 1),
             threadsPerThreadgroup: MTLSize(width: w, height: h, depth: 1))
+
+        enc.setBuffer(ribbonVertices ?? spheres, offset: 0, index: 5)
+        enc.setBuffer(ribbonIndices ?? spheres, offset: 0, index: 6)
 
         enc.setComputePipelineState(coverageCountPipeline)
         enc.dispatchThreads(MTLSize(width: 1, height: 1, depth: 1),
@@ -941,7 +956,7 @@ public final class RayTracedTierC {
     struct Uniforms {
         float4x4 inverseViewProjection;
         float4 eye;
-        float4 params;   // atomCount, sampleIndex, bounces, unused
+        float4 params;   // atomCount, sampleIndex, bounces, boundaryAA
         float4 light;    // key: xyz WORLD direction, w softness
         float4 fill;     // centred, indirect phase, soft lamp, sampler
         float4 rig;      // key share, unused, rim, floor
@@ -1065,6 +1080,18 @@ public final class RayTracedTierC {
         h ^= h >> 16;
         uint v = h + index * sequenceSteps[dim];
         return float(v >> 8) / 16777216.0;
+    }
+
+    \(ColourBoundary.metal)
+
+    // The weights of a triangle's second and third corners where a ray
+    // meets its PLANE, inside the triangle or not.
+    static float2 planeWeights(float3 o, float3 d, float3 p0, float3 e1,
+                               float3 e2) {
+        float3 pv = cross(d, e2);
+        float inv = 1.0 / dot(e1, pv);
+        float3 tv = o - p0;
+        return float2(dot(tv, pv), dot(d, cross(tv, e1))) * inv;
     }
 
     kernel void trace(uint2 tid [[thread_position_in_grid]],
@@ -1227,6 +1254,8 @@ public final class RayTracedTierC {
             // alone and the slot lookup below stands.
             float3 albedo = float3(0.0);
             bool albedoSet = false;
+            // On a ribbon triangle whose corners are not all one colour.
+            bool band = false;
             bool selected = false;
             if (hit.type == intersection_type::triangle
                 && ribGeometry >= 0
@@ -1280,17 +1309,53 @@ public final class RayTracedTierC {
                 // barycentric weights as the normal above — which is also
                 // what `RibbonOut.colour` now does on the raster path, so
                 // the two tiers agree.
-                // The vertex with the largest barycentric weight, which
-                // is what the rasteriser's fragment arrives at by taking
-                // the nearest of the three to its interpolated colour. The
-                // two tiers therefore draw the same boundary in the same
-                // place, and neither draws a colour no vertex holds --
-                // which matters because orange and blue blend to a GREY,
-                // and grey is a category in the very legend beside them.
+                //
+                // (That blend was rejected the same day: see attempt 2 at
+                // `RibbonOut.colour`. One of the three is chosen.)
+                //
+                // **THIS SAID, UNTIL 2026-12-11, that the vertex with the
+                // largest barycentric weight "is what the rasteriser's
+                // fragment arrives at", so that "the two tiers therefore
+                // draw the same boundary in the same place".** They did
+                // not, on any triangle with two corners of one colour, and
+                // nothing had compared them: 6.6 pixels in a thousand
+                // coloured differently on a two-colour cartoon through the
+                // app's camera, 0.2 now (`ColourBoundaryTests`). Neither
+                // tier draws a colour no vertex holds -- which matters
+                // because orange and blue blend to a GREY, and grey is a
+                // category in the very legend beside them.
                 float w0 = 1.0 - bc.x - bc.y;
-                uint pick = (w0 >= bc.x && w0 >= bc.y) ? i0
-                          : (bc.x >= bc.y ? i1 : i2);
-                albedo = palette[uint(ribVerts[pick * 2u].w)].rgb;
+                if (u.params.w < 0.5) {
+                    // AS IT WAS, kept because the test of one is the
+                    // difference from the other. See `boundaryAA`.
+                    uint pick = (w0 >= bc.x && w0 >= bc.y) ? i0
+                              : (bc.x >= bc.y ? i1 : i2);
+                    albedo = palette[uint(ribVerts[pick * 2u].w)].rgb;
+                } else {
+                    // **THE LARGEST WEIGHT WAS NOT THE RASTERISER'S CHOICE,
+                    // and the difference is the sawtooth Marc sent on
+                    // 2026-12-11.** See `ColourBoundary`, which is the one
+                    // function both tiers now call.
+                    float3 slot = float3(ribVerts[i0 * 2u].w,
+                                         ribVerts[i1 * 2u].w,
+                                         ribVerts[i2 * 2u].w);
+                    // ONE COLOUR AT ALL THREE CORNERS, which is nearly every
+                    // triangle there is, and nothing below is needed.
+                    albedo = palette[uint(slot.x)].rgb;
+                    if (slot.x != slot.y || slot.x != slot.z) {
+                        // The line is hard here, and for every sample. A
+                        // dragged frame's is made a pixel soft afterwards,
+                        // by `coverage`, which is told where to look by
+                        // the fourth number of the normal guide: this hit
+                        // is on a triangle of two colours. See there for
+                        // why none of it is done in this kernel.
+                        BoundaryChoice c = boundaryChoice(
+                            slot, float3(w0, bc.x, bc.y), float3(0.0),
+                            float3(0.0), false);
+                        band = true;
+                        albedo = palette[uint(slot[c.first])].rgb;
+                    }
+                }
                 albedoSet = true;
                 // The selection flag is the LOW BIT of the normal's fourth
                 // float; the rest of it is the residue's pick id, packed as
@@ -1344,13 +1409,14 @@ public final class RayTracedTierC {
             // randomness lives, so a guide taken from them would carry the
             // noise it exists to help remove.
             if (depth == 0 && writeGuides) {
-                gNormal.write(float4(n, 1.0), tid);
+                // The fourth number: 2 where `coverage` should look for a
+                // colour boundary, 1 on any other surface.
+                gNormal.write(float4(n, band ? 2.0 : 1.0), tid);
                 // FROM THE EYE, not along this ray from the near plane:
                 // `TemporalReuse` compares it with the distance another
                 // camera would have seen the same point at.
                 gAlbedo.write(float4(albedo, length(p - u.eye.xyz)), tid);
             }
-
             // A soft shadow ray towards the key light. Softness widens the
             // cone, which is what turns a hard contact edge into the gradient
             // a reader perceives as depth.
@@ -1426,7 +1492,9 @@ public final class RayTracedTierC {
     struct CoverageUniforms {
         float4x4 inverseViewProjection;
         float4 eye;      // xyz, w: rays through an edge pixel
-        uint4 limits;    // list capacity, threads in a group of the rays
+        uint4 limits;    // list capacity, threads in a group of the rays,
+                         // whether to look for colour boundaries, the
+                         // ribbon's instance and one
     };
 
     // How far before the nearest of a pixel's neighbours and past the
@@ -1434,6 +1502,13 @@ public final class RayTracedTierC {
     // atom's radius, which is as far as a surface can fall away inside a
     // pixel.
     constant float coverageMargin = 2.0;
+
+    // The top bit of a listed pixel that is on a ribbon triangle of two
+    // colours and no silhouette, and how far apart in depth two neighbouring pixels of one
+    // sheet of ribbon may be, in angstroms: a ring of it is 0.47 from the
+    // next.
+    constant uint coverageKnown = 0x80000000u;
+    constant float coverageSheet = 0.5;
 
     // Eight points, no two in a row or a column, so an edge at any angle
     // is weighed in eighths: two rotated grids of four, the outer one
@@ -1578,16 +1653,31 @@ public final class RayTracedTierC {
                 }
             }
         }
-        if (!edge) { return; }
+        if (!edge) {
+            // **A COLOUR BOUNDARY MAY CROSS IT**: `trace` hit a ribbon
+            // triangle of two colours here. Listed with its top bit set,
+            // which sends `coverage` to work out how much of the pixel
+            // each has instead of tracing its eight rays.
+            //
+            // The read is a texel for every pixel of the figure, and is
+            // 0.2 to 0.3 ms of a dragged frame at 2880 x 1800. A scene
+            // with no ribbon in it does not pay it.
+            if (here && u.limits.z != 0u && u.limits.w != 0u
+                && gNormal.read(tid).w > 1.5) {
+                uint at = atomic_fetch_add_explicit(state, 1u,
+                                                    memory_order_relaxed);
+                if (at < u.limits.x) {
+                    list[at] = (tid.y * w + tid.x) | coverageKnown;
+                }
+            }
+            return;
+        }
         // Past the end of the list a pixel is left as it was, and shown
         // as it would have been without any of this.
         uint slot = atomic_fetch_add_explicit(state, 1u, memory_order_relaxed);
         if (slot < u.limits.x) { list[slot] = tid.y * w + tid.x; }
     }
 
-    // How many were listed, as the size of the dispatch that traces them,
-    // and the count put back to nought for the next frame.
-    //   state: [0] the running count, [1...3] threadgroups, [4] the count
     kernel void coverageCount(device uint *state [[buffer(0)]],
                               constant CoverageUniforms &u [[buffer(2)]]) {
         uint n = min(state[0], u.limits.x);
@@ -1607,8 +1697,135 @@ public final class RayTracedTierC {
                          device const uint *list [[buffer(1)]],
                          constant CoverageUniforms &u [[buffer(2)]],
                          instance_acceleration_structure accel [[buffer(3)]],
-                         intersection_function_table<instancing, triangle_data> table [[buffer(4)]]) {
+                         intersection_function_table<instancing, triangle_data> table [[buffer(4)]],
+                         device const float4 *ribVerts [[buffer(5)]],
+                         device const uint *ribIdx [[buffer(6)]]) {
         if (gid >= state[4]) { return; }
+        if ((list[gid] & coverageKnown) != 0u) {
+            // **A COLOUR BOUNDARY, MADE A PIXEL SOFT.** Two colours of one
+            // ribbon meet somewhere near this pixel. The ray through its
+            // centre is traced again to find the triangle; the rays of
+            // the pixel to its right and the one below are met with that
+            // triangle's plane, which says what one pixel is worth in the
+            // triangle's weights through whichever camera made the rays;
+            // and `boundaryChoice` turns that into how much of the pixel
+            // is across the line. `cover` then shows the pixel as so many
+            // eighths of the neighbour on that side, from the finished
+            // colours.
+            //
+            // THE PIXEL IS NOT SHADED AS A MIXTURE, and none of this is in
+            // `trace`. Four builds, in the order they failed:
+            //
+            //  * the mixture in the albedo guide is no neighbour's
+            //    albedo, and that guide is how `TemporalReuse` and
+            //    `Denoiser.live` tell one surface from another: dark dots
+            //    strung along every boundary;
+            //  * the mixture in the light only: the bounced light was
+            //    still filtered with one side's, so the line was soft
+            //    where the lamp fell and hard in every shadow;
+            //  * the width worked out in `trace` and the pixel marked in
+            //    the normal guide: right in the picture, and 0.15 to
+            //    0.4 ms on every dragged frame of every figure, cartoon
+            //    or not;
+            //  * the same with a list instead of the guide: 0.5 to 0.9 ms.
+            //    With the arithmetic compiled out of `trace` and nothing
+            //    else changed the cost went, so it was the kernel being
+            //    bigger and not anything it did.
+            //
+            // One ray for each such pixel costs the pixels near a line and
+            // no others.
+            uint w = out.get_width(), h = out.get_height();
+            uint pixel = list[gid] & 0x7FFFFFFFu;
+            uint2 tid = uint2(pixel % w, pixel / w);
+            if (tid.y >= h || u.limits.w == 0u) { return; }
+            float2 size = float2(w, h);
+            Nine n = nine(gAlbedo, tid, size);
+            if (n.depth[4] < 0.0) { return; }
+            Lens l = lens(u.inverseViewProjection, tid, size);
+            ray r;
+            r.origin = l.n0;
+            r.direction = normalize(l.f0 - l.n0);
+            // `trace`'s own ray, end to end, and not the short stretch
+            // about the depth guide that the rays below are given.
+            r.min_distance = 1e-3;
+            r.max_distance = 1e4;
+            intersector<instancing, triangle_data> isect;
+            auto hit = isect.intersect(r, accel, table);
+            if (hit.type != intersection_type::triangle
+                || hit.instance_id + 1u != u.limits.w) { return; }
+            uint t = hit.primitive_id * 3u;
+            uint i0 = ribIdx[t], i1 = ribIdx[t + 1u], i2 = ribIdx[t + 2u];
+            float3 slot = float3(ribVerts[i0 * 2u].w, ribVerts[i1 * 2u].w,
+                                 ribVerts[i2 * 2u].w);
+            if (slot.x == slot.y && slot.x == slot.z) { return; }
+            float3 p0 = ribVerts[i0 * 2u].xyz;
+            float3 e1 = ribVerts[i1 * 2u].xyz - p0;
+            float3 e2 = ribVerts[i2 * 2u].xyz - p0;
+            float2 bc = hit.triangle_barycentric_coord;
+            float3 ao = l.n0 + l.nx, bo = l.n0 + l.ny;
+            // Against this ray met with the plane the same way, and not
+            // against the weights the intersector gave: the difference
+            // of two answers from one sum is what a pixel is worth, and
+            // of two from different sums is partly their disagreement.
+            float2 here = planeWeights(r.origin, r.direction, p0, e1, e2);
+            float2 ax = planeWeights(ao, normalize(l.f0 + l.fx - ao),
+                                     p0, e1, e2) - here;
+            float2 ay = planeWeights(bo, normalize(l.f0 + l.fy - bo),
+                                     p0, e1, e2) - here;
+            float3 wx = float3(-ax.x - ax.y, ax.x, ax.y);
+            float3 wy = float3(-ay.x - ay.y, ay.x, ay.y);
+            if (!all(isfinite(wx)) || !all(isfinite(wy))) { return; }
+            BoundaryChoice c = boundaryChoice(
+                slot, float3(1.0 - bc.x - bc.y, bc.x, bc.y), wx, wy, true);
+            if (c.second == c.first) { return; }
+            // An eighth or more of it is the other side's, and never more
+            // than half: past half it would be the other side's pixel.
+            uint eighths = uint(min(round((1.0 - c.share) * 8.0), 4.0));
+            float2 across = -normalize(c.inward);
+            if (eighths == 0u || !all(isfinite(across))) { return; }
+            int2 way = int2(across.x > 0.3827 ? 1
+                              : (across.x < -0.3827 ? -1 : 0),
+                            across.y > 0.3827 ? 1
+                              : (across.y < -0.3827 ? -1 : 0));
+            // Which of the nine, row by row, as `nine` has them.
+            uint to = uint((way.y + 1) * 3 + (way.x + 1));
+            // Only where that neighbour is the same sheet: across a fold
+            // it is another residue altogether.
+            if (to == 4u) { return; }
+            // **AND ONLY IF THAT NEIGHBOUR IS ANOTHER COLOUR, which it is
+            // not always.** This ray is `trace`'s by the same sum, and
+            // through the orthographic camera it is the same ray. Through
+            // a perspective one the far point is a division by a number
+            // close to nought, two kernels round it differently, and the
+            // two rays part by a tenth of a pixel: one pixel in twelve
+            // that this put just on one side of the line, `trace` had put
+            // just on the other, and it was told to borrow from a
+            // neighbour of its own colour -- which left it hard, a tooth
+            // in an otherwise soft line. Such a pixel is within that
+            // tenth of the line, so it is half its neighbour on the
+            // OTHER side.
+            float3 mine = gAlbedo.read(tid).rgb;
+            int2 top = int2(int(w) - 1, int(h) - 1);
+            int2 step = int2(int(to % 3u) - 1, int(to / 3u) - 1);
+            if (all(gAlbedo.read(uint2(clamp(int2(tid) + step, int2(0), top)))
+                        .rgb == mine)) {
+                to = 8u - to;
+                step = -step;
+                eighths = 4u;
+                if (all(gAlbedo.read(uint2(clamp(int2(tid) + step, int2(0),
+                                                 top))).rgb == mine)) {
+                    return;
+                }
+            }
+            if (n.depth[to] < 0.0
+                || abs(n.depth[to] - n.depth[4]) > coverageSheet) { return; }
+            uint code = 0u;
+            for (uint k = 0u; k < 8u; ++k) {
+                code |= (k < eighths ? to + 1u : 5u) << (4u * k);
+            }
+            out.write(uint4(code), tid);
+            return;
+        }
         uint w = out.get_width(), h = out.get_height();
         uint2 tid = uint2(list[gid] % w, list[gid] / w);
         if (tid.y >= h) { return; }
