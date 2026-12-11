@@ -22855,3 +22855,109 @@ scroll 12.14 → 10.65 (1UBQ), 30.21 → 24.38 (surface), and 24.68 → 28.11
 at a quarter of the picture and never comes near it; a cap that falls as
 the figure's share of the glass rises would spend the pass where an edge
 is a large part of what is seen and skip it where it is not. Not measured.
+
+## smooth tracing: the blotches, and the camera nobody tested through
+
+2026-12-10. Marc, on 1.76: *"fix the dark blotches, they are more visible
+now, otherwise the ray tracing is looking better."* `RENDERER.md` §13 has
+the decision; these are the numbers.
+
+**The cause was not the one looked for.** `TemporalReuse` placed a pixel's
+world point along the line from the eye, which is the pixel's ray through a
+perspective camera and is not through an orthographic one. The app's camera
+is orthographic; every test's is perspective. History kept a pixel, in
+samples of bounced light, after the app's own gesture (figure of eight, 150
+frames, 1.1 deg mean) at 1280 x 960:
+
+| 1UBQ | perspective | orthographic, as it was | orthographic, now |
+|---|---|---|---|
+| samples a pixel | 10.8 | **1.0** | 10.3 |
+| pixels with one | 9.0% | **97.4%** | 10.8% |
+| bounced light's speckle before the filter | 3.58 | 12.15 | 3.95 |
+
+**Before and after, through the app's camera** (`GAWP_SMOOTH_ORTHO=1
+GAWP_SMOOTH_ALL=1`, `GAWP_SMOOTH_RAY=0` for the old lookup). Of 255.
+"Inside" is away from edges; "blotch" is `SmoothTracingTests.blotch` on the
+bounced light, with the share of the interior it could be taken over.
+
+The app's gesture (`GAWP_SMOOTH_PATH=eight GAWP_SMOOTH_FRAMES=150
+GAWP_SMOOTH_ZOOM=0.7 GAWP_SMOOTH_DEGREES=1.1`):
+
+| | error | flicker | inside | inside, bounced | blotch, bounced | blotch, all | on edges |
+|---|---|---|---|---|---|---|---|
+| cartoon was | 4.48 | 5.44 | 1.06 | 1.01 | 1.111 (17%) | 0.867 | 4.49 |
+| cartoon now | 3.84 | 3.80 | 0.89 | 0.80 | 0.708 | 0.596 | 4.13 |
+| spheres was | 6.69 | 7.84 | 1.15 | 0.93 | 2.860 (3%) | 3.617 | 3.70 |
+| spheres now | 3.60 | 3.96 | 0.95 | 0.68 | 0.950 | 1.576 | 3.28 |
+| sticks was | 8.03 | 9.58 | 2.25 | 2.05 | 3.172 (2%) | 3.799 | 4.64 |
+| sticks now | 6.10 | 6.97 | 1.74 | 1.31 | 1.499 | 2.786 | 4.12 |
+
+A steady orbit, the gate's two speeds, orthographic:
+
+| | error | flicker | inside, bounced | blotch, bounced |
+|---|---|---|---|---|
+| cartoon 0.5 was / now | 5.09 / 3.66 | 4.76 / 2.42 | 1.00 / 0.76 | 1.182 / 0.476 |
+| cartoon 2.0 was / now | 5.12 / 4.76 | 6.32 / 4.67 | 1.09 / 0.85 | 1.480 / 1.111 |
+| spheres 0.5 was / now | 8.33 / 3.58 | 6.62 / 2.33 | 1.03 / 0.67 | 3.933 / 0.894 |
+| spheres 2.0 was / now | 7.04 / 4.55 | 8.66 / 4.78 | 1.00 / 0.68 | 3.525 / 1.158 |
+| sticks 0.5 was / now | 9.20 / 6.70 | 10.28 / 5.59 | 2.56 / 1.32 | 4.169 / 1.249 |
+| sticks 2.0 was / now | 8.76 / 6.82 | 11.09 / 7.93 | 2.56 / 1.41 | 4.213 / 1.983 |
+
+The direct light's numbers do not move in any row (cartoon inside 0.33,
+blotch 0.214, both ways): this touches the bounced light only. Through the
+perspective camera the gate measures with, every figure reads what it read
+before the change (cartoon 0.5 deg: error 3.60, speckle 1.91, flicker 2.41,
+inside 0.88 / 0.48 / 0.75, edges 4.16 / 6.20).
+
+**The settle, orthographic, cartoon** (error at 1, 17, 33, 65, 129, 257
+samples, then the size of the first step): was 5.47, 2.51, 1.95, 1.53,
+1.20, 1.03 and 5.21; now 3.99, 2.56, 1.99, 1.56, 1.22, 1.03 and 3.76. Same
+times, same end. The middle steps are 0.03 to 0.05 further off, because
+the running mean now starts from the drag's ten samples instead of from
+one; the first step, which is the one seen, is a quarter smaller.
+
+**GPU, `--dragtest 6`, 2880 x 1800, M2 Ultra, five runs each, the same tree
+built twice with `rayReprojection` false and true.**
+
+| | median without | median with | p95 without | p95 with |
+|---|---|---|---|---|
+| 1UBQ cartoon | 6.77, 6.78, 6.79, 6.84, 7.69 | 6.66, 6.74, 6.78, 6.81, 6.82 | 8.80-9.98 | 8.86-9.49 |
+| 1ATP | 10.38, 10.43, 10.47, 10.51, 10.64 | 10.40, 10.45, 10.46, 10.50, 10.67 | 13.42-13.76 | 13.48-13.68 |
+| 1UBQ surface | 9.02, 9.03, 9.10, 9.18, 9.21 | 9.10, 9.11, 9.14, 9.17, 9.23 | 14.90-15.54 | 15.10-15.25 |
+
+1ATP `--zoomtest 6`, three runs each: median 12.94, 12.95, 13.72 without
+and 12.89, 13.01, 13.20 with; p95 23.73-27.96 and 27.31-30.06, which is
+the spread the row above this one already found that reading to have. No
+run of either build printed a FAIL. The change is a dozen arithmetic
+operations a pixel and four history reads that used to be skipped.
+
+**What a mid-drag capture shows** (the screen, 1UBQ, the same pose 1.76 was
+captured in): the mottled dark patches on the inside of the helix seen end
+on are gone and so are the period-two dot patches on the lit strand; the
+inside of the helix still has a soft unevenness where a strand has just
+passed in front of it. One soft dark spot on the orange strand is in both
+captures at the same place: it is the shadow of a water in the direct
+light, one lamp sample smoothed, and not this defect.
+
+**Negative results.**
+
+* *The quarter-rate bounce was not the cause.* Tracing it at every pixel
+  with the lookup still wrong was not measured through the app's camera,
+  because by then the lookup was known; with the lookup right it takes the
+  cartoon's error 3.84 to 3.32 and flicker 3.80 to 3.41 for four times the
+  bounce rays. Worth having, not affordable: 1ATP's median is 10.5 of 11.7.
+* *A per-block hash for which pixel bounces*, in place of the fixed
+  rotation through the 2 x 2 block. The per-pixel sample counts under a
+  steady pan do alternate by column (4 against 2), which is the rotation
+  beating with the motion. Scattering it changed nothing measurable:
+  cartoon, app gesture, orthographic, error 3.85 / 3.84, inside bounced
+  0.80 / 0.80, blotch 1.452 / 1.431 (first form of the measure). Removed.
+* *The blotch measure's first form* counted every interior pixel and read
+  1.77 on a frame whose blotches were hard to find by eye; a fifth of the
+  figure was "deeper than 2". It was the edges of shadows and highlights
+  sitting a pixel from the converged ones. The flat-reference condition
+  fixed that and cost coverage: 17% of a cartoon's interior, 2-3% of the
+  other two figures', where it should be read as a thin sample.
+* `aoRays` was a dead uniform: declared, a parameter, packed into
+  `params.w`, named in the shader's comment, read nowhere. No caller passed
+  it. Deleted.

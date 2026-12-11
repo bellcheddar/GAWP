@@ -197,6 +197,96 @@ struct SmoothTracingTests {
         /// And over the pixels that ARE on one: the staircase, which is
         /// what `RayTracedTierC.coverage` is for.
         var onEdges = 0.0, onEdgesError = 0.0
+        /// **BLOTCHES**, which speckle cannot see. See `blotch`.
+        var blotch = 0.0, blotchDirect = 0.0, blotchIndirect = 0.0
+        var blotchDark = 0.0, blotchOver = 0.0, blotchFlat = 0.0
+    }
+
+    /// **A BLOTCH IS NOT SPECKLE, AND `speckle` RATES A BLOTCHY FRAME AS
+    /// CLEAN.** `speckle` is the error less its own 3 x 3 mean: what
+    /// changes from one pixel to the next. A patch of bounced light that
+    /// is too dark over eight pixels by eight has a 3 x 3 mean equal to
+    /// itself nearly everywhere, and scores nothing — and it is exactly
+    /// what a filter makes of sparse samples, so a filter that turns grain
+    /// into blotches IMPROVES `speckle` while making the picture worse.
+    /// Marc, of 1.76: *"fix the dark blotches, they are more visible
+    /// now"*.
+    ///
+    /// So: the error from the converged picture, averaged over 5 x 5 to
+    /// take the grain out of it (and the reference's own), less the same
+    /// error averaged over 33 x 33 to take out what is smoothly a little
+    /// too dark or too light — both averages over the masked pixels only,
+    /// so nothing bleeds in across an edge. What is left is error at the
+    /// scale of three to thirty pixels, which is a blotch. `mean` is its
+    /// mean size of 255; `dark` the part of that which is too dark;
+    /// `over` how many pixels in a thousand are in one deeper than 2.
+    ///
+    /// **AND ONLY WHERE THE CONVERGED PICTURE IS ITSELF FLAT at that
+    /// scale** — the same two averages of the reference within 0.75 of
+    /// each other. The first version counted every pixel away from an
+    /// edge and was mostly measuring something else: the edge of a shadow
+    /// sits a pixel or two from where the converged one does, and a
+    /// highlight is a little narrower, and both are error at exactly
+    /// this scale, smooth and structured and a fifth of the figure deeper
+    /// than 2. Tracing the bounce at every pixel moved that number by a
+    /// tenth. Where the reference has nothing at this scale, anything the
+    /// live frame has is a blotch, whatever made it. `flat` is the share
+    /// of the masked pixels that is.
+    static func blotch(_ a: [Float], _ ref: [Float], mask: [Bool],
+                       map: String? = nil)
+        -> (mean: Double, dark: Double, over: Double, flat: Double) {
+        let w = width, h = height
+        // Summed-area tables of the masked error, of the reference and
+        // of the mask.
+        var se = [Double](repeating: 0, count: (w + 1) * (h + 1))
+        var sm = se, sr = se
+        for y in 0..<h {
+            var re = 0.0, rm = 0.0, rr = 0.0
+            for x in 0..<w {
+                let p = y * w + x
+                if mask[p] {
+                    re += Double(a[p] - ref[p]); rm += 1
+                    rr += Double(ref[p])
+                }
+                se[(y + 1) * (w + 1) + x + 1] = se[y * (w + 1) + x + 1] + re
+                sm[(y + 1) * (w + 1) + x + 1] = sm[y * (w + 1) + x + 1] + rm
+                sr[(y + 1) * (w + 1) + x + 1] = sr[y * (w + 1) + x + 1] + rr
+            }
+        }
+        func box(_ t: [Double], _ x: Int, _ y: Int, _ r: Int) -> Double {
+            let x0 = max(x - r, 0), x1 = min(x + r + 1, w)
+            let y0 = max(y - r, 0), y1 = min(y + r + 1, h)
+            return t[y1 * (w + 1) + x1] - t[y0 * (w + 1) + x1]
+                 - t[y1 * (w + 1) + x0] + t[y0 * (w + 1) + x0]
+        }
+        var sum = 0.0, dark = 0.0, n = 0, over = 0, masked = 0
+        // Mid grey is no blotch; 16 of the PNG's levels to one of 255.
+        // Black is a pixel left out because the reference is not flat.
+        var picture = [Float](repeating: map == nil ? 0 : 128,
+                              count: map == nil ? 0 : w * h)
+        defer { if let map { try? png(picture, to: map) } }
+        for y in 0..<h {
+            for x in 0..<w where mask[y * w + x] {
+                masked += 1
+                let m2 = max(box(sm, x, y, 2), 1)
+                let m16 = max(box(sm, x, y, 16), 1)
+                if abs(box(sr, x, y, 2) / m2 - box(sr, x, y, 16) / m16)
+                    > 0.75 {
+                    if map != nil { picture[y * w + x] = 0 }
+                    continue
+                }
+                let near = box(se, x, y, 2) / m2
+                let far = box(se, x, y, 16) / m16
+                let d = near - far
+                if map != nil { picture[y * w + x] = 128 + Float(d) * 16 }
+                sum += abs(d); n += 1
+                if d < 0 { dark -= d }
+                if abs(d) > 2 { over += 1 }
+            }
+        }
+        let k = Double(max(n, 1))
+        return (sum / k, dark / k, Double(over) / k * 1000,
+                Double(n) / Double(max(masked, 1)) * 100)
     }
 
     /// Which pixels sit on one surface with all eight neighbours, from the
@@ -234,12 +324,36 @@ struct SmoothTracingTests {
         let renderer = try ImpostorRenderer(device: device)
         renderer.unifiedSettle = unified
         renderer.coverageAA = antialiased
+        renderer.rayReprojection = alongRay
         let accumulation = try AccumulationPass(device: device)
         var camera = start
+        let env = ProcessInfo.processInfo.environment
+        // **THE APP'S OWN GESTURE, for looking.** `--dragtest` moves the
+        // pointer in a figure of eight, 2.4 s a lap, so the view turns
+        // one way and then back and every lap uncovers what the last one
+        // covered; a steady orbit for forty frames does neither, and at a
+        // quarter rate forty frames is ten samples of bounce where the
+        // app's history holds sixteen. `GAWP_SMOOTH_PATH=eight` is that
+        // gesture with `degrees` as its mean turn, `GAWP_SMOOTH_FRAMES`
+        // how long it is held and `GAWP_SMOOTH_ZOOM` how much nearer the
+        // camera is. None of the budgets below is taken with any of them
+        // set.
+        let eight = env["GAWP_SMOOTH_PATH"] == "eight"
+        let frames = env["GAWP_SMOOTH_FRAMES"].flatMap { Int($0) } ?? frames
+        if let z = env["GAWP_SMOOTH_ZOOM"].flatMap({ Float($0) }) {
+            camera.zoom(factor: z)
+        }
+        if orthographic { camera.isOrthographic = true }
         var m = Moving()
         var before: (live: [Float], ref: [Float])?
         for i in 0..<frames {
-            camera.orbit(dx: degrees * .pi / 180, dy: degrees * .pi / 360)
+            if eight {
+                let phase = Float(i) / 144 * 2 * .pi
+                camera.orbit(dx: 1.4 * degrees * cos(phase) * .pi / 180,
+                             dy: 1.4 * degrees * cos(2 * phase) * .pi / 180)
+            } else {
+                camera.orbit(dx: degrees * .pi / 180, dy: degrees * .pi / 360)
+            }
             accumulation.reset()
             let cmd = try #require(queue.makeCommandBuffer())
             let t = try renderer.tracedLiveFrame(
@@ -297,6 +411,21 @@ struct SmoothTracingTests {
             m.insideDirect += speckle(ld, r1, mask: within).mean / k
             m.insideIndirect +=
                 speckle(liveIndirect, refIndirect, mask: within).mean / k
+            let maps = i == frames - 1 ? dump : nil
+            if let maps {
+                try? FileManager.default.createDirectory(
+                    atPath: maps, withIntermediateDirectories: true)
+            }
+            let bl = blotch(l, r2, mask: within,
+                            map: maps.map { "\($0)/blotch-x16.png" })
+            m.blotch += bl.mean / k; m.blotchDark += bl.dark / k
+            m.blotchOver += bl.over / k; m.blotchFlat += bl.flat / k
+            m.blotchDirect += blotch(
+                ld, r1, mask: within,
+                map: maps.map { "\($0)/blotch-direct-x16.png" }).mean / k
+            m.blotchIndirect += blotch(
+                liveIndirect, refIndirect, mask: within,
+                map: maps.map { "\($0)/blotch-indirect-x16.png" }).mean / k
             var rim = mask
             for p in 0..<rim.count where within[p] { rim[p] = false }
             m.onEdges += speckle(l, r2, mask: rim).mean / k
@@ -365,8 +494,10 @@ struct SmoothTracingTests {
         let renderer = try ImpostorRenderer(device: device)
         renderer.unifiedSettle = unified
         renderer.coverageAA = antialiased
+        renderer.rayReprojection = alongRay
         let accumulation = try AccumulationPass(device: device)
         var camera = start
+        if orthographic { camera.isOrthographic = true }
         var last: MTLTexture?
         for _ in 0..<30 {
             camera.orbit(dx: 1 * .pi / 180, dy: 0.5 * .pi / 180)
@@ -465,6 +596,21 @@ struct SmoothTracingTests {
         ProcessInfo.processInfo.environment["GAWP_SMOOTH_AA"] != "0"
     }
 
+    /// `GAWP_SMOOTH_ORTHO=1` measures through an ORTHOGRAPHIC camera,
+    /// which is the one the app has. Every budget in this file was taken
+    /// through a perspective one, and until 2026-12-10 that was the whole
+    /// of the difference between what this file measured and what Marc
+    /// saw: see `TemporalReuse.blend(alongRay:)` and `appCamera` below.
+    static var orthographic: Bool {
+        ProcessInfo.processInfo.environment["GAWP_SMOOTH_ORTHO"] != nil
+    }
+
+    /// `GAWP_SMOOTH_RAY=0` looks the history up as every build to 1.76
+    /// did. Through a perspective camera it is the same lookup.
+    static var alongRay: Bool {
+        ProcessInfo.processInfo.environment["GAWP_SMOOTH_RAY"] != "0"
+    }
+
     /// How far the view turns each frame, in degrees. `GAWP_SMOOTH_DEGREES`
     /// is a list of others, for looking; only these two are held to a
     /// budget.
@@ -475,7 +621,8 @@ struct SmoothTracingTests {
     }
 
     static func label(_ unified: Bool) -> String {
-        unified ? (antialiased ? "now" : "1.75") : "was"
+        unified ? (antialiased ? (alongRay ? "now" : "1.76") : "1.75")
+                : "was"
     }
 
     static var gated: [[String]] {
@@ -523,6 +670,15 @@ struct SmoothTracingTests {
                     m.meanHistory, m.fresh, m.young, m.edges, m.inside,
                     m.insideDirect, m.insideIndirect, m.onEdges,
                     m.onEdgesError))
+                print(String(format:
+                    "blotch    %@ · %.1f°/frame · %@ · AWAY FROM EDGES AND "
+                    + "WHERE THE CONVERGED PICTURE IS FLAT (%.0f%% of it), "
+                    + "error at 3 to 30 pixels: %.3f of 255 (%.3f of it too "
+                    + "dark, %.1f per thousand deeper than 2) · direct %.3f "
+                    + "· indirect %.3f",
+                    name, degrees, Self.label(unified), m.blotchFlat,
+                    m.blotch, m.blotchDark, m.blotchOver, m.blotchDirect,
+                    m.blotchIndirect))
             }
             guard lines == Self.figures[1],
                   let now = zip(Self.modes, both).first(where: { $0.0 })?.1
@@ -562,6 +718,85 @@ struct SmoothTracingTests {
             #expect(now.flicker < (degrees < 1 ? 2.85 : 4.7),
                     "\(name) at \(degrees)° a frame: a dragged frame changes by \(now.flicker) of 255 from the one before")
         }
+    }
+
+    /// How many samples of bounced light a pixel of the figure has behind
+    /// it after `frames` frames of a steady turn, from the alpha of the
+    /// history `TemporalReuse` keeps. No reference render, so it is cheap
+    /// enough to run through both cameras and both lookups.
+    static func historyBehind(orthographic: Bool, alongRay: Bool,
+                              frames: Int = 24, device: MTLDevice)
+        throws -> Double {
+        let w = 640, h = 480
+        let (tracer, start) = try DenoiseErrorTests.build(
+            figures[1], device: device, width: w, height: h)
+        let queue = try #require(device.makeCommandQueue())
+        let renderer = try ImpostorRenderer(device: device)
+        renderer.rayReprojection = alongRay
+        let accumulation = try AccumulationPass(device: device)
+        var camera = start
+        camera.isOrthographic = orthographic
+        for _ in 0..<frames {
+            camera.orbit(dx: 1 * .pi / 180, dy: 0.5 * .pi / 180)
+            accumulation.reset()
+            let cmd = try #require(queue.makeCommandBuffer())
+            _ = try renderer.tracedLiveFrame(
+                tracer: tracer, camera: camera, accumulation: accumulation,
+                sampleIndex: 0, background: ground, moving: true,
+                shown: true, width: w, height: h, in: cmd)
+            cmd.commit()
+            cmd.waitUntilCompleted()
+        }
+        let parts = try #require(renderer.liveParts)
+        let history = try floats(parts.history, device: device, queue: queue)
+        let guide = try floats(parts.guide, device: device, queue: queue)
+        var total = 0.0, n = 0
+        for p in 0..<(w * h) where guide[p * 4 + 3] >= 0 {
+            total += Double(history[p * 4 + 3]); n += 1
+        }
+        try #require(n > 1000, "the figure covers \(n) pixels: this measured NOTHING")
+        return total / Double(n)
+    }
+
+    /// **THE CAMERA THE APP HAS.** Every other test of a dragged frame in
+    /// this target builds `Camera(isOrthographic: false)`; the viewport
+    /// builds `Camera(isOrthographic: true)`. `TemporalReuse` found a
+    /// pixel's world point along the line from the eye, which no
+    /// orthographic ray but the middle one follows, so in the app the
+    /// history was refused at nearly every pixel of every dragged frame
+    /// while this file reported ten samples behind each.
+    ///
+    /// Measured 2026-12-10, twenty-four frames at a degree a frame, a
+    /// quarter of them a sample: 6.10 samples a pixel through a
+    /// perspective camera and 6.00 through an orthographic one, where the
+    /// lookup as it was (`alongRay: false`) reads 6.10 and **1.30**. The
+    /// last is asserted too, so that this is known to fail on the defect.
+    @Test("a drag through the app's camera keeps its bounced light")
+    func appCamera() throws {
+        let device = try #require(MTLCreateSystemDefaultDevice(),
+                                  "no Metal device: this asserted NOTHING")
+        try #require(device.supportsRaytracing,
+                     "no ray tracing: this asserted NOTHING")
+        let perspective = try Self.historyBehind(
+            orthographic: false, alongRay: true, device: device)
+        let orthographic = try Self.historyBehind(
+            orthographic: true, alongRay: true, device: device)
+        let was = try Self.historyBehind(
+            orthographic: true, alongRay: false, device: device)
+        let wasPerspective = try Self.historyBehind(
+            orthographic: false, alongRay: false, device: device)
+        print(String(format:
+            "history   samples of bounced light a pixel after 24 frames: "
+            + "%.2f perspective, %.2f orthographic; as it was, %.2f and %.2f",
+            perspective, orthographic, wasPerspective, was))
+        #expect(orthographic > 4.0,
+                "through the app's orthographic camera a dragged pixel has \(orthographic) samples of bounced light behind it")
+        #expect(abs(orthographic - perspective) < 0.25 * perspective,
+                "\(orthographic) samples a pixel through an orthographic camera and \(perspective) through a perspective one")
+        #expect(abs(wasPerspective - perspective) < 0.05 * perspective,
+                "through a perspective camera the two lookups are the same point: \(wasPerspective) and \(perspective)")
+        #expect(was < 2.0,
+                "the lookup as it was keeps \(was) samples a pixel through an orthographic camera: this test cannot see the defect it is for")
     }
 
     @Test("a settle, step by step", arguments: gated)

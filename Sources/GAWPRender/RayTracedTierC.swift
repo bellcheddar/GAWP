@@ -28,7 +28,7 @@ public final class RayTracedTierC {
     private struct Uniforms {
         var inverseViewProjection: simd_float4x4
         var eye: SIMD4<Float>
-        var params: SIMD4<Float>   // atomCount, sampleIndex, bounces, aoRays
+        var params: SIMD4<Float>   // atomCount, sampleIndex, bounces, unused
         var light: SIMD4<Float>    // key: xyz WORLD direction, w softness
         var fill: SIMD4<Float>     // centred, indirect phase, soft lamp, sampler
         var rig: SIMD4<Float>      // key share, unused, rim, floor
@@ -530,7 +530,7 @@ public final class RayTracedTierC {
     /// random choices before it), so they mark every real edge exactly and
     /// let the filter blur across noise without blurring across geometry.
     public func trace(into target: MTLTexture, camera: Camera,
-                      sampleIndex: Int, bounces: Int = 2, aoRays: Int = 1,
+                      sampleIndex: Int, bounces: Int = 2,
                       /// What the sampler is seeded with, when that is
                       /// not `sampleIndex`. See `tracedLiveFrame`.
                       seed: Int? = nil,
@@ -659,7 +659,7 @@ public final class RayTracedTierC {
             eye: SIMD4(e.x, e.y, e.z, 1),
             params: SIMD4(Float(atomCount),
                           Float((seed ?? sampleIndex) & 0xFFFF),
-                          Float(bounces), Float(aoRays)),
+                          Float(bounces), 0),
             light: SIMD4(key.x, key.y, key.z, 0.12),
             fill: SIMD4(centred ? 1 : 0, Float(indirectPhase),
                         softLamp ? 1 : 0,
@@ -941,7 +941,7 @@ public final class RayTracedTierC {
     struct Uniforms {
         float4x4 inverseViewProjection;
         float4 eye;
-        float4 params;   // atomCount, sampleIndex, bounces, aoRays
+        float4 params;   // atomCount, sampleIndex, bounces, unused
         float4 light;    // key: xyz WORLD direction, w softness
         float4 fill;     // centred, indirect phase, soft lamp, sampler
         float4 rig;      // key share, unused, rim, floor

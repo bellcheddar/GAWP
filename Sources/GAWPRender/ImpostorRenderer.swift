@@ -152,6 +152,13 @@ public final class ImpostorRenderer {
     /// by `MovingFrame` alone. Kept because the test of one is the
     /// difference from the other.
     var coverageAA = true
+    /// **A DRAGGED FRAME'S HISTORY IS LOOKED UP ALONG THE PIXEL'S OWN
+    /// RAY.** See `TemporalReuse.blend(alongRay:)`. `false` is the lookup
+    /// every build to 1.76 made, which finds the world point on the line
+    /// from the eye: right for a perspective camera and wrong for an
+    /// orthographic one, which is the camera the app has. Kept because
+    /// the test of one is the difference from the other.
+    var rayReprojection = true
     /// What `coverage` wrote for the guides now in `liveAlbedo`, or nil
     /// when those guides are not the ones it was traced from.
     private var liveCoverage: RayTracedTierC.Coverage?
@@ -2484,7 +2491,8 @@ public extension ImpostorRenderer {
             blended = liveTemporal?.blend(
                 sample: target, direct: direct, guide: g.albedo,
                 camera: camera, tracer: tracer, split: split,
-                unified: unified, first: sampleIndex == 0, in: cmd)
+                unified: unified, first: sampleIndex == 0,
+                alongRay: rayReprojection, in: cmd)
         }
         if split {
             // **ONLY THE BOUNCED LIGHT IS FILTERED.** See `MovingFrame`:

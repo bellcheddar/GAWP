@@ -217,6 +217,36 @@ final class TemporalReuse {
                       /// from this sample, which is exact, and the bounced
                       /// light falls back to a moving frame's history.
                       first: Bool = false,
+                      /// **WHERE THE FIRST HIT IS, found along the ray
+                      /// the tracer sent through this pixel.** The guide
+                      /// holds the hit's distance from the EYE. Through a
+                      /// perspective camera every ray leaves the eye, so
+                      /// the point is that far along the line from the
+                      /// eye through the pixel, and that is what this
+                      /// file assumed from its first version. Through an
+                      /// ORTHOGRAPHIC camera the rays are parallel and
+                      /// only the middle one passes through the eye: the
+                      /// same arithmetic puts a point ten angstroms off
+                      /// the axis about three off it, the previous frame
+                      /// is asked about a pixel a hundred away, the
+                      /// surface test refuses what it finds there, and
+                      /// the pixel starts again from this frame's sample.
+                      ///
+                      /// **THE APP'S CAMERA IS ORTHOGRAPHIC, and every
+                      /// test of this file used a perspective one.**
+                      /// Measured 2026-12-10 on 1UBQ as the app opens it,
+                      /// dragged as `--dragtest` drags it: 1.0 samples of
+                      /// history a pixel and 97.4% of pixels with one,
+                      /// where the perspective camera the budgets were
+                      /// taken with reads 10.8 and 9.0%. A dragged frame
+                      /// in the app had no history of its bounced light at
+                      /// all — one quarter-rate sample through the spatial
+                      /// filter, which is what Marc called dark blotches.
+                      ///
+                      /// `RayTracedTierC.coverage` already solves for the
+                      /// point (`along`); this is the same solution.
+                      /// `false` is the lookup as it was.
+                      alongRay: Bool = true,
                       in buffer: MTLCommandBuffer)
         -> (picture: MTLTexture, indirect: MTLTexture, direct: MTLTexture,
             shadow: MTLTexture)? {
@@ -253,7 +283,8 @@ final class TemporalReuse {
         var u = Uniforms(
             inverseViewProjection: camera.viewProjection(aspect: aspect).inverse,
             previousViewProjection: prior.viewProjection(aspect: aspect),
-            eye: SIMD4(e.x, e.y, e.z, 1),
+            // w: whether the point is found along the pixel's own ray.
+            eye: SIMD4(e.x, e.y, e.z, alongRay ? 1 : 0),
             // w: whether a pixel with nothing behind it says so.
             previousEye: SIMD4(pe.x, pe.y, pe.z, unified && split ? 1 : 0),
             params: SIMD4(Float(indirectLimit),
@@ -318,7 +349,7 @@ final class TemporalReuse {
     struct Uniforms {
         float4x4 inverseViewProjection;
         float4x4 previousViewProjection;
-        float4 eye;
+        float4 eye;      // xyz, w: the point is found along the pixel's ray
         float4 previousEye;
         float4 params;   // indirect limit, valid, direct limit, still
     };
@@ -440,6 +471,21 @@ final class TemporalReuse {
         float4 farH = u.inverseViewProjection * float4(ndc, 1.0, 1.0);
         float3 dir = normalize(farH.xyz / farH.w - u.eye.xyz);
         float3 p = u.eye.xyz + dir * guide.w;
+        if (u.eye.w > 0.5) {
+            // **THE PIXEL'S OWN RAY, as the tracer sent it.** See
+            // `blend(alongRay:)`: through an orthographic camera only
+            // the middle ray passes through the eye, so the point is not
+            // `guide.w` along the line from the eye — it is where this
+            // pixel's ray is that far FROM the eye, which is solved for.
+            // Through a perspective camera the two are the same point.
+            float4 nearH = u.inverseViewProjection * float4(ndc, 0.0, 1.0);
+            float3 origin = nearH.xyz / nearH.w;
+            dir = normalize(farH.xyz / farH.w - origin);
+            float3 o = origin - u.eye.xyz;
+            float b = dot(o, dir);
+            p = origin + dir * (-b + sqrt(max(
+                b * b - dot(o, o) + guide.w * guide.w, 0.0)));
+        }
 
         float4 clip = u.previousViewProjection * float4(p, 1.0);
         if (clip.w <= 0.0) {
