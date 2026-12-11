@@ -667,6 +667,29 @@ if python3 ./scripts/asc.py frobnicate --dry-run >/dev/null 2>&1; then
   exit 1
 fi
 refused=$((refused + 1))
+# **`versions` IS READ-ONLY AND MUST STAY SO.** It is the command that
+# answers "is this release going anywhere" — the question nine VALID builds
+# behind one queued version record went unanswered on (`APPSTORE.md`). It is
+# only ever run by hand at a release, so without this it would be exercised
+# for the first time by the release it exists to check. A dry run exits 1
+# because a GET returns nothing without credentials; that is not the
+# question here.
+vers=$(python3 ./scripts/asc.py versions --dry-run 2>&1 || true)
+case "$vers" in
+  *"POST "*|*"PATCH "*|*"DELETE "*)
+    echo "asc       'versions' is not read-only any more:" >&2
+    printf '%s\n' "$vers" >&2; exit 1 ;;
+esac
+case "$vers" in
+  *Traceback*) echo "asc       'versions' raised on a dry run" >&2
+               printf '%s\n' "$vers" >&2; exit 1 ;;
+esac
+case "$vers" in
+  *"GET /apps?filter[bundleId]"*) : ;;
+  *) echo "asc       'versions' never asked which app it is" >&2
+     printf '%s\n' "$vers" >&2; exit 1 ;;
+esac
+refused=$((refused + 1))
 # A FLAG THAT IS NOT UNDERSTOOD MUST NOT BECOME A LIVE RUN. `asc.py --help`
 # once printed nothing and performed the default command, which is `all`: the
 # flag was filtered out of argv, no words were left, and a request for the

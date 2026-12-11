@@ -781,3 +781,37 @@ is on its way:
 
 What to do about it on 2026-12-10 is Marc's decision, recorded in
 `BUILD.md` §8.
+
+### The version's state and the submission's state are two different clocks
+
+Read on 2026-12-11, after build 76:
+
+    VERSION 1.72  WAITING_FOR_REVIEW  build 72 VALID  created 2026-11-22
+    reviewSubmissions
+      8f6fa12b…  submitted 2026-12-10T15:59Z  WAITING_FOR_REVIEW  item READY_FOR_REVIEW
+      2faaa31a…  submitted 2026-12-05T01:13Z  COMPLETE            item REMOVED
+
+**A version record created on 2026-11-22 and still `WAITING_FOR_REVIEW`
+reads like nineteen days in a queue, and it was one.** `createdDate` is
+when the record was made, not when anything was submitted; the record was
+renamed from 1.62 to 1.72 and a build attached, which does not reset it.
+The submission is the clock that matters, and the live one is a day old.
+The 2026-12-05 submission was withdrawn rather than rejected — its item
+is `REMOVED`, and a rejection would say so on the submission.
+
+So there are three questions, not one, and `appStoreVersions` alone answers
+only the first:
+
+    which version record exists, and in what state  /apps/<id>/appStoreVersions
+    which build is inside it                        /appStoreVersions/<id>/build
+    whether it is actually in a queue, and since    /apps/<id>/reviewSubmissions
+
+`scripts/asc.py` has no command for any of them, which is why this was
+read with a throwaway script twice. It is worth a command.
+
+**What this means for the build after it.** Builds 73 to 76 are VALID and
+behind 1.72. Putting a newer build in front of them means removing 1.72
+from review and submitting a new record, which costs the queue position
+the app has already waited for. Leaving it means 1.72 is what reaches the
+store next and everything after it queues normally. Leaving it is the
+default here, and changing it is Marc's call, not a release step.

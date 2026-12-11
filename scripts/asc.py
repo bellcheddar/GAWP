@@ -359,7 +359,86 @@ def status(auth):
     return 0
 
 
-USAGE = ("asc       commands: all, status, bundle-id, certificates, profile\n"
+
+def versions(auth):
+    """**WHETHER A RELEASE IS GOING ANYWHERE, which builds never answer.**
+
+    `status` says the app record exists and `upload.sh` says the build is
+    VALID, and on 2026-12-10 nine VALID builds sat behind one queued
+    version record three weeks older than any of them (`APPSTORE.md`, "The
+    version record is not the build"). A build at Apple is not a build
+    shipping.
+
+    The version's own `createdDate` does not answer it either: a record
+    made on 2026-11-22, renamed and given a newer build, still reports
+    2026-11-22, which reads as nineteen days in a queue when the live
+    submission is a day old. So the submissions are printed beside it, and
+    a withdrawn one is distinguished from a rejected one -- a withdrawal
+    leaves the item `REMOVED` and the submission `COMPLETE`, which looks
+    like a finished review until the item is read.
+
+    Read-only: every request here is a GET.
+    """
+    apps = call("GET", f"/apps?filter[bundleId]={BUNDLE_ID}", auth=auth)
+    data = apps.get("data", [])
+    if not data:
+        print(f"asc       NO APP RECORD for {BUNDLE_ID}")
+        return 1
+    app = data[0]
+    aid = app["id"]
+    print(f"asc       {app['attributes'].get('name')}  ({aid})")
+
+    found = call("GET", f"/apps/{aid}/appStoreVersions?limit=10", auth=auth)
+    records = found.get("data", [])
+    if not records:
+        print("asc       NO VERSION RECORD. A build with no record ships "
+              "nowhere; make one at appstoreconnect.apple.com.")
+    for rec in records:
+        a = rec["attributes"]
+        print(f"asc       version {a.get('versionString')}  "
+              f"{a.get('appStoreState')}  "
+              f"release={a.get('releaseType')}  "
+              f"record created {(a.get('createdDate') or '')[:10]}")
+        got = call("GET", f"/appStoreVersions/{rec['id']}/build", auth=auth)
+        inside = got.get("data")
+        if inside:
+            b = inside["attributes"]
+            print(f"asc         build {b.get('version')} "
+                  f"{b.get('processingState')}")
+        else:
+            print("asc         no build attached — this record ships nothing")
+
+    subs = call("GET", f"/apps/{aid}/reviewSubmissions?limit=10",
+                auth=auth).get("data", [])
+    if not subs:
+        print("asc       no review submission, ever")
+    for sub in subs:
+        a = sub["attributes"]
+        items = call("GET", f"/reviewSubmissions/{sub['id']}/items?limit=20",
+                     auth=auth).get("data", [])
+        states = ", ".join(i["attributes"].get("state", "?") for i in items)
+        print(f"asc       submitted {(a.get('submittedDate') or '')[:19]}  "
+              f"{a.get('state')}  items: {states or 'none'}")
+        if a.get("state") == "COMPLETE" and "REMOVED" in states:
+            print("asc         withdrawn, not reviewed")
+
+    newest = call("GET", f"/apps/{aid}/builds?limit=200",
+                  auth=auth).get("data", [])
+    # **SORTED HERE, NOT BY APPLE.** `sort=-uploadedDate` is a 400 on this
+    # endpoint and an unsorted request returns the OLDEST first, so asking
+    # for five gives five builds from months ago that look like the latest.
+    newest.sort(key=lambda r: r["attributes"].get("uploadedDate") or "",
+                reverse=True)
+    for r in newest[:5]:
+        a = r["attributes"]
+        print(f"asc       build {a.get('version')}  "
+              f"{a.get('processingState')}  "
+              f"uploaded {(a.get('uploadedDate') or '')[:19]}  "
+              f"expired={a.get('expired')}")
+    return 0
+
+
+USAGE = ("asc       commands: all, status, versions, bundle-id, certificates,\nasc                 profile\n"
          "asc       flags:    --dry-run")
 
 
@@ -385,6 +464,8 @@ def main() -> int:
     auth = None if DRY else token()
     if command == "status":
         return status(auth)
+    if command == "versions":
+        return versions(auth)
     if command in ("all", "bundle-id", "certificates", "profile"):
         bundle_ref = None
         cert_ids = {}
