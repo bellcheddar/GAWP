@@ -9162,6 +9162,7 @@ struct ShellView: View {
         redoStack = []
         lastMutation = nil
         seqWindow = nil
+        seqWindowZoomed = false
         searchQuery = ""
         focusRestoreScript = true
         focusRestoreSequence = true
