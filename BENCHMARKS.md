@@ -23471,3 +23471,35 @@ yet and nothing here pretends otherwise.
 
 The `--dragtest` stage had never been reached on any run before today — the
 window-move stage ahead of it failed first.
+
+## the gate is green end to end, 2026-12-11
+
+`GATE_EXIT=0`. **80 stages, 2,844 tests across 8 bundles, 1,222 s.** No stage
+skipped, no instrument reporting NOT VERIFIED.
+
+This is the first run that reached the end. The record of the day is six
+failures found one behind the other, because `ci.sh` exits at the first red
+stage and each fix exposed the next:
+
+| order | what failed | where the defect was |
+| --- | --- | --- |
+| 1 | the 1ATP click check | the harness (3 faults) — and `pickLive` trapped |
+| 2 | `--picktest` | the instrument, 350 px from the figure |
+| 3 | the sequence window | **the app** — no refit on a width change |
+| 4 | `resetSession` | the app — my own new field, caught by a test |
+| 5 | the title-bar drag | the instrument, measuring the menu bar |
+| 6 | the sustained drag | nothing — an unstated canvas, nine times the pixels |
+
+**Two app defects, one of them a crash** (`pickLive` indexing past its
+readback buffer on a click at the viewport's edge, reachable with a mouse and
+untested for as long as the function has existed), and one user-visible
+(a wider window showed no more sequence). Three instruments measuring points
+no click could reach. One measurement that was never comparable with itself.
+
+The thread through all of it: **four checks asserted something true only at
+some window sizes, and the gate passed no `--window` anywhere.** Every one of
+those failures read as a statement about the app. The sizes are stated now.
+
+And a standing caution worth more than any of the fixes: a green run that
+stops early is green only up to where it stopped. Stages 2, 5 and 6 had never
+executed on any run.
