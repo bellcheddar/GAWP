@@ -970,6 +970,46 @@ if python3 ./scripts/asc.py all status --dry-run >/dev/null 2>&1; then
   echo "asc       accepted two commands at once" >&2; exit 1
 fi
 refused=$((refused + 1))
+# **`submit` CHANGES A PUBLIC LISTING, so its refusals are the check.** It
+# withdraws a submission from Apple's review queue, renames a version record
+# and submits it. Nothing in a gate can rehearse that against a live portal,
+# and nothing should try. What a gate CAN hold is that the command refuses
+# to run without being told which version it is aiming at — the argument
+# that stops a write landing on the wrong record — and that its two modes
+# stay distinct, because the whole point of `--rehearse` is that it is not
+# `--dry-run` and the whole point of `--dry-run` is that it reads nothing.
+# THE MESSAGE, NOT THE EXIT CODE. `submit` exits non-zero in a dry run
+# whatever happens, because a GET returns nothing without credentials, so
+# `if ! asc.py submit --dry-run` passes just as happily when the command
+# accepted the missing argument and died later for an unrelated reason.
+# Checked by deleting the refusal and watching this stay green, 2026-12-11.
+noversion=$(python3 ./scripts/asc.py submit --dry-run 2>&1 || true)
+case "$noversion" in
+  *"submit needs the version string"*) : ;;
+  *) echo "asc       'submit' did not refuse a missing version:" >&2
+     printf '%s\n' "$noversion" >&2; exit 1 ;;
+esac
+refused=$((refused + 1))
+both=$(python3 ./scripts/asc.py submit 1.77 --dry-run --rehearse 2>&1 || true)
+case "$both" in
+  *"pick one"*) : ;;
+  *) echo "asc       'submit' did not refuse --dry-run with --rehearse:" >&2
+     printf '%s\n' "$both" >&2; exit 1 ;;
+esac
+refused=$((refused + 1))
+# The dry run must still send nothing, even on the command that writes.
+sub=$(python3 ./scripts/asc.py submit 1.77 --dry-run 2>&1 || true)
+case "$sub" in
+  *"POST "*|*"PATCH "*|*"DELETE "*)
+    echo "asc       'submit --dry-run' tried to WRITE:" >&2
+    printf '%s\n' "$sub" >&2; exit 1 ;;
+esac
+case "$sub" in
+  *"NO CREDENTIALS USED"*) : ;;
+  *) echo "asc       'submit --dry-run' did not say it sent nothing" >&2
+     printf '%s\n' "$sub" >&2; exit 1 ;;
+esac
+refused=$((refused + 1))
 echo "asc       dry run asks for the three Apple allows, never /apps, $refused refusals"
 
 # ── certificate key ownership ───────────────────────────────────────────────
