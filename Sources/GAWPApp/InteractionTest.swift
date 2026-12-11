@@ -317,6 +317,23 @@ enum InteractionTest {
     /// afternoon, and the same shape as `liveScript`.
     @MainActor static var residueOfAtom: [Int32] = []
 
+    /// **THE NUMBER A SENTENCE NAMES, PER RESIDUE INDEX**, or -1 where the
+    /// file gives no author numbering.
+    ///
+    /// `residueOfAtom` holds INDICES, and every comparison this harness
+    /// makes is against a number parsed out of a script line — which is an
+    /// `authSeqID`. On 1UBQ, numbered 1 to 76, those differ by exactly one,
+    /// and that off-by-one was the whole of the ⌘-click failure: the check
+    /// excluded "the residue already open" by index while the app had named
+    /// it by number, so it aimed at the one residue it meant to avoid and
+    /// CLOSED it. Measured 2026-12-11 — `GAWP_PICK_MEASURE=1` reported
+    /// `+1` on every one of five agreements and nothing else.
+    ///
+    /// A map rather than a lookup through `Structure`, for the same reason
+    /// `residueOfAtom` is one: a closure made at launch captures the
+    /// structure as it was before the file loaded. Set wherever that is.
+    @MainActor static var residueNumber: [Int32] = []
+
     /// Sleeps, which yields to the application's event loop. The whole
     /// harness depends on this being a suspension and not a spin.
     static func settle(_ seconds: Double) async {
@@ -424,6 +441,27 @@ enum InteractionTest {
             let total = fresh.count + pointerFree.count
             print("interaction \(total - bad)/\(total) passed on \(structureName)")
             exit(bad == 0 ? 0 : 1)
+        }
+        // **WHICH OF THE TWO IS WRONG, MEASURED RATHER THAN ARGUED.**
+        //
+        // Marc's decision of 2026-12-11 (`decisions/displaced-click` =
+        // `measure`): the aiming map and a real click disagree about the
+        // residue under a pixel, and before either is "fixed" we find out
+        // which one moved. Fixing the harness when the APP is displaced
+        // would hide a defect he has already reported once ("ruler clicks
+        // are still displaced", 2026-11-26).
+        //
+        // Behind an environment variable so the gate never runs it: it
+        // clicks a dozen times and every click writes a `look at` line, so
+        // it is destructive to the session it measures.
+        //
+        // The pair is taken with NOTHING in between: `residueAt` is read
+        // immediately before the click, and the app's own answer is read
+        // from `liveScript` immediately after. Any disagreement is between
+        // the two picks and not between two moments.
+        if ProcessInfo.processInfo.environment["GAWP_PICK_MEASURE"] != nil {
+            await measurePickAgreement(window: window)
+            exit(0)
         }
         var results = [oneViewportRectangle(window: window)]
         results.append(centreBelongsToTheViewport(window: window))
@@ -4936,5 +4974,77 @@ extension InteractionTest {
             try? await Task.sleep(for: .seconds(10))
         }
         exit(failures.isEmpty ? 0 : 1)
+    }
+}
+
+extension InteractionTest {
+
+    /// **DOES THE MAP THE HARNESS AIMS WITH AGREE WITH A REAL CLICK?**
+    ///
+    /// Prints one line per sample: the pixel, what `residueAt` says is
+    /// there, and the residue the app's own click resolved to. Both go
+    /// through `ImpostorRenderer.pickLive` with the same tolerance, so in
+    /// principle they cannot differ — and they do, which is why this
+    /// measures instead of assuming.
+    ///
+    /// **A near-miss and a displacement look different and want different
+    /// fixes.** If the disagreements are all at residue boundaries and
+    /// small, the map is simply resolving ties differently and the harness
+    /// should aim further from an edge. If they are large, or consistent in
+    /// direction, the app's click is landing somewhere other than where the
+    /// picture says it was — which is a defect a user feels.
+    ///
+    /// Run: `GAWP_PICK_MEASURE=1 GAWP.app/Contents/MacOS/GAWP --open 1ubq
+    /// --interactiontest`.
+    @MainActor
+    static func measurePickAgreement(window: NSWindow) async {
+        guard let metal = metalFrame(in: window) else {
+            print("pick      no viewport; this measured NOTHING")
+            return
+        }
+        let height = window.contentView?.bounds.height ?? 0
+        let scale = window.backingScaleFactor
+        FileRequests.shared.statementRequested =
+            "show \(polymerSubject ?? "the protein") as cartoon"
+        await settle(1.2)
+        print("pick      pixel(drawable)      map    click   delta")
+        var agreed = 0, pairs = 0, missed = 0
+        for turn in 0..<16 {
+            guard let c = figureCentre(), c.count > 0 else { break }
+            let from = CGPoint(x: metal.minX + CGFloat(c.x) / scale,
+                               y: metal.minY + CGFloat(c.y) / scale)
+            // Spread the samples around the figure rather than walking out
+            // from its middle, so a disagreement that depends on WHERE in
+            // the picture a pixel is cannot hide in one neighbourhood.
+            let angle = Double(turn) * 137.5 * Double.pi / 180
+            let radius = 18.0 + Double(turn % 5) * 22.0
+            let p = CGPoint(x: from.x + CGFloat(cos(angle)) * radius,
+                            y: from.y + CGFloat(sin(angle)) * radius)
+            let px = Int((p.x - metal.minX) * scale)
+            let py = Int((p.y - metal.minY) * scale)
+            guard viewportTakesClick(at: p, in: metal),
+                  let mapped = residueAt(px, py) else { continue }
+            let before = liveScript.last { $0.hasPrefix("select residue ") }
+            await clickOnce(at: CGPoint(x: p.x, y: height - p.y), in: window)
+            await settle(0.5)
+            let after = liveScript.last { $0.hasPrefix("select residue ") }
+            pairs += 1
+            guard let after, after != before,
+                  let hit = Int(after.dropFirst("select residue ".count)
+                                   .prefix(while: \.isNumber)) else {
+                missed += 1
+                print(String(format: "pick      (%4d,%4d)  %6d   none    "
+                             + "— the click wrote no new selection",
+                             px, py, mapped))
+                await figureStill()
+                continue
+            }
+            if hit == mapped { agreed += 1 }
+            print(String(format: "pick      (%4d,%4d)  %6d  %6d  %+6d",
+                         px, py, mapped, hit, hit - mapped))
+            await figureStill()
+        }
+        print("pick      \(agreed) of \(pairs) agreed, \(missed) wrote "
+              + "nothing at all")
     }
 }

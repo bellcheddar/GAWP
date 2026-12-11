@@ -4563,6 +4563,9 @@ struct ShellView: View {
         derivedSites = DerivedAnnotations.all(in: s)
         ribbon = Self.ribbon(for: s)
         InteractionTest.residueOfAtom = s.atoms.residueIndex
+        InteractionTest.residueNumber = s.residues.map {
+            Int32($0.authSeqID ?? -1)
+        }
         InteractionTest.someResidues = Self.someResidues(of: s)
         InteractionTest.polymerSubject = LoadDefaults.polymerSubject(s)
         // The viewport reloads its geometry off this. See the `onChange`.
@@ -5109,6 +5112,9 @@ struct ShellView: View {
         ribbon = Self.ribbon(for: structure)
         // See `InteractionTest.residueOfAtom`.
         InteractionTest.residueOfAtom = structure.atoms.residueIndex
+        InteractionTest.residueNumber = structure.residues.map {
+            Int32($0.authSeqID ?? -1)
+        }
         InteractionTest.someResidues = Self.someResidues(of: structure)
         InteractionTest.polymerSubject = LoadDefaults.polymerSubject(structure)
         ribbonChain = structure.chains.first?.authAsymID ?? "A"
@@ -14182,11 +14188,29 @@ struct CanvasWorkspace: View {
                                 // ⌘-click check aimed at residue 56, the
                                 // app opened 57, and the next click closed
                                 // what the first had opened.
+                                // **AND IT ANSWERS IN THE NUMBER A
+                                // SENTENCE NAMES, not the index behind it.**
+                                // `residueIndex` is 0-based; a click writes
+                                // `select residue <authSeqID>`, and every
+                                // comparison the harness makes is against
+                                // that line. Returning the index made the
+                                // two differ by one on 1UBQ — enough for
+                                // the ⌘-click check to aim at the residue
+                                // it was trying to avoid. See
+                                // `InteractionTest.residueNumber`.
                                 guard let a = engine.renderer.pickLive(
                                         x: x, y: y),
                                       a < InteractionTest.residueOfAtom.count
                                 else { return nil }
-                                return Int(InteractionTest.residueOfAtom[a])
+                                let index =
+                                    Int(InteractionTest.residueOfAtom[a])
+                                guard index >= 0,
+                                      index < InteractionTest.residueNumber
+                                          .count
+                                else { return nil }
+                                let number =
+                                    InteractionTest.residueNumber[index]
+                                return number < 0 ? nil : Int(number)
                             })
                         InteractionTest.figureCentre = {
                             engine.renderer.liveAtomCentroid()
