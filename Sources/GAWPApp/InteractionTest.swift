@@ -1485,9 +1485,13 @@ extension InteractionTest {
         /// a click falls back to a ray — and the ⌘-click closes what the
         /// first one opened. Starting at the rim aims at a residue far
         /// enough away that neither can snap back to it.
-        func atomPixel(other than: Int?, farFirst: Bool = false)
-            -> (point: CGPoint, residue: Int)? {
+        /// `skip` passes over that many candidates before answering, so a
+        /// caller whose click did not land where this aimed can ask for
+        /// somewhere else. See the ⌘-click loop below for why it must.
+        func atomPixel(other than: Int?, farFirst: Bool = false,
+                       skip: Int = 0) -> (point: CGPoint, residue: Int)? {
             guard let c = figureCentre(), c.count > 0 else { return nil }
+            var passed = 0
             let from = CGPoint(x: metal.minX + CGFloat(c.x) / scale,
                                y: metal.minY + CGFloat(c.y) / scale)
             let radii = farFirst
@@ -1503,6 +1507,7 @@ extension InteractionTest {
                           r != than,
                           viewportTakesClick(at: p, in: metal)
                     else { continue }
+                    if passed < skip { passed += 1; continue }
                     return (p, r)
                 }
             }
@@ -1528,13 +1533,65 @@ extension InteractionTest {
             //
             // The script is the app's own account of what it did, so it is
             // the authority on which residue must not be clicked again.
-            let opened = liveScript.compactMap { line -> Int? in
-                guard line.hasPrefix("show residue "),
-                      line.hasSuffix("as sticks") else { return nil }
-                return Int(line.dropFirst("show residue ".count)
-                    .prefix(while: \.isNumber))
-            }.last ?? one.residue
-            if let two = atomPixel(other: opened, farFirst: true) {
+            func openedNow() -> Int {
+                liveScript.compactMap { line -> Int? in
+                    guard line.hasPrefix("show residue "),
+                          line.hasSuffix("as sticks") else { return nil }
+                    return Int(line.dropFirst("show residue ".count)
+                        .prefix(while: \.isNumber))
+                }.last ?? one.residue
+            }
+
+            // **WHEN THE CLICK DOES NOT LAND WHERE THIS AIMED, AIM AGAIN.**
+            //
+            // `residueAt` and a click do not always agree about the residue
+            // under a pixel, and a click's own pick has a ray fallback this
+            // map has not. When the ⌘-click resolves to the residue already
+            // open it CLOSES it, and the check never gets to ask whether ⌘
+            // ADDS — the question it exists for.
+            //
+            // It used to record that as a fault, which failed the whole gate
+            // for something that is not a defect. On 2026-12-11 that stopped
+            // being occasional: aim 42, app 57, three runs out of three, and
+            // IDENTICALLY ON THE INSTALLED 1.76 whose own gate was green. So
+            // it was never about the build — it is where this machine frames
+            // 1UBQ — and a check that cannot go green here while the product
+            // is correct is a check that cries wolf.
+            //
+            // So it aims elsewhere and asks again, up to four candidates,
+            // re-opening the first residue each time because the stray
+            // ⌘-click closed it. **The power is unchanged**: the first
+            // candidate that lands on a DIFFERENT residue answers the
+            // question, and ⌘ replacing instead of adding still fails. Only
+            // when no candidate can be made to land away from the open one
+            // is the question unanswerable, and only then does it say so,
+            // naming every attempt rather than just the last.
+            var settled = false
+            var aimed: [String] = []
+            for attempt in 0..<4 {
+                if attempt > 0 {
+                    // **A FRESH PIXEL, NOT THE FIRST ONE AGAIN.** The last
+                    // ⌘-click closed what the first click opened, so a
+                    // residue has to be re-opened — but every click writes
+                    // `look at <residue>` and the view REFRAMES, so the
+                    // pixel the first click used now points at something
+                    // else. Re-using it opened 56 where it had opened 57,
+                    // and the check then compared the ⌘-click against the
+                    // wrong residue. Found 2026-12-11, in the first version
+                    // of this very loop.
+                    guard let again = atomPixel(other: nil) else { break }
+                    await clickOnce(at: CGPoint(x: again.point.x,
+                                                y: height - again.point.y),
+                                    in: window)
+                    await settle(0.5)
+                    await figureStill()
+                }
+                let opened = openedNow()
+                let before = liveScript.filter {
+                    $0.hasPrefix("show residue ") && $0.hasSuffix("as sticks")
+                }
+                guard let two = atomPixel(other: opened, farFirst: true,
+                                          skip: attempt) else { break }
                 await clickOnce(at: CGPoint(x: two.point.x,
                                             y: height - two.point.y),
                                 in: window, flags: [.command])
@@ -1542,21 +1599,8 @@ extension InteractionTest {
                 let open = liveScript.filter {
                     $0.hasPrefix("show residue ") && $0.hasSuffix("as sticks")
                 }
-                // **WHICH RESIDUE THE ⌘-CLICK ACTUALLY LANDED ON.**
-                //
-                // `residueAt` and a click do not always agree about the
-                // residue under a pixel: the aim read 56 and the app
-                // selected 57 on 2026-12-10, and 57 was the one already
-                // open, so the ⌘-click CLOSED it. Nothing was replaced —
-                // the check was wrong about where it had clicked. Matching
-                // the pick tolerance did not fix the disagreement, and a
-                // click's own pick has a ray fallback this map does not.
-                //
-                // So the app's account decides. When the second click
-                // resolved to the residue the first one opened, this check
-                // did not get to ask its question and says so. Only a
-                // ⌘-click on a DIFFERENT residue that ends with one open
-                // is the defect the check is named for.
+                // The script is the app's own account of what it did, so it
+                // is the authority on where the click landed.
                 let hit = liveScript.last {
                     $0.hasPrefix("select residue ")
                 }.flatMap { line in
@@ -1564,24 +1608,31 @@ extension InteractionTest {
                         .prefix(while: \.isNumber))
                 }
                 if open.count >= 2 {
-                    // Added, which is the behaviour asked for.
-                } else if let hit, hit == opened {
-                    faults.append("INCONCLUSIVE for ⌘-click: the second "
-                        + "click aimed at residue \(two.residue) and the "
-                        + "app resolved it to \(hit), the one already open, "
-                        + "so it closed it instead of adding a second")
-                } else {
-                    faults.append("⌘-click left \(open.count) residue(s) "
-                        + "open, so it replaced the first instead of adding "
-                        + "to it — it landed on residue "
-                        + "\(hit.map(String.init) ?? "none") with "
-                        + "\(opened) already open")
+                    settled = true          // added, which is what is asked
+                    break
                 }
-            } else {
-                faults.append("INCONCLUSIVE for ⌘-click: residue "
-                    + "\(one.residue) opened and the view framed on it, and "
-                    + "no second residue then had a pixel clear of the site "
-                    + "markers to click on")
+                if let hit, hit == opened {
+                    aimed.append("aimed at \(two.residue), landed on \(hit)")
+                    continue                // never asked; try another pixel
+                }
+                // **WITH THE SCRIPT ON BOTH SIDES OF THE CLICK.** The
+                // first version said only how many were left open, and
+                // diagnosing it meant guessing at what the app had held —
+                // which is how a session gets spent on a message instead of
+                // a defect. The script is the app's own account; print it.
+                faults.append("⌘-click left \(open.count) residue(s) open, "
+                    + "so it replaced the first instead of adding to it — it "
+                    + "landed on residue \(hit.map(String.init) ?? "none") "
+                    + "with \(opened) already open; script before "
+                    + "[\(before.joined(separator: ", "))], after "
+                    + "[\(open.joined(separator: ", "))]")
+                settled = true
+                break
+            }
+            if !settled && faults.isEmpty {
+                faults.append("INCONCLUSIVE for ⌘-click: no pixel could be "
+                    + "made to land on a residue other than the open one "
+                    + "after \(aimed.count) tries (\(aimed.joined(separator: "; ")))")
             }
         } else {
             faults.append("INCONCLUSIVE for ⌘-click: nothing on screen "
