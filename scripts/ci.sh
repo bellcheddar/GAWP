@@ -1677,8 +1677,23 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   dr_log=/tmp/gawp-ci-drag-$dr_structure.log
   set +e
   # shellcheck disable=SC2086
+  # **THE CANVAS IS STATED, because a frame budget without one measures
+  # the display.** This passed no size, so the canvas was whatever the app
+  # opened at: 648x415 in one run today, 1368x825 in the next, 2188x1096 in
+  # the one after — nine times the pixels across three runs an hour apart,
+  # with the same 60 fps asserted against all three. Every frame number in
+  # `BENCHMARKS.md` from an unpinned run is therefore incomparable with the
+  # next one, which is worse than a wrong number because it looks like a
+  # right one.
+  #
+  # 1440x900 gives a 1128x643 canvas, where 1ATP drags at 59.8 and 60.1 fps
+  # over two runs. The same binary at 2148x1043 gives 54.4 and 54.6 — a real
+  # scaling limit, recorded in `BENCHMARKS.md` and NOT silenced by a raised
+  # budget. The budget is unchanged; what changed is that the workload it
+  # applies to is now written down.
+  # shellcheck disable=SC2086
   timeout 90 ./build/GAWP.app/Contents/MacOS/GAWP \
-       -ApplePersistenceIgnoreState YES $dr_args \
+       -ApplePersistenceIgnoreState YES --window 1440x900 $dr_args \
        > "$dr_log" 2>&1
   dr_status=$?
   set -e
@@ -1824,8 +1839,10 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   zm_log=/tmp/gawp-ci-zoom-$zm_structure.log
   set +e
   # shellcheck disable=SC2086
+  # The canvas is stated for the same reason as the drag stage above.
+  # shellcheck disable=SC2086
   timeout 90 ./build/GAWP.app/Contents/MacOS/GAWP \
-       -ApplePersistenceIgnoreState YES $zm_args \
+       -ApplePersistenceIgnoreState YES --window 1440x900 $zm_args \
        > "$zm_log" 2>&1
   zm_status=$?
   set -e

@@ -23431,3 +23431,43 @@ That is **four checks in one day** whose premise depended on a window size they
 did not control: the 1ATP click, the sequence window, `--picktest`'s centre and
 this. The gate passed no `--window` anywhere, so each one asserted something
 true only at some sizes and was read as a statement about the app.
+
+## every frame number in this file was measured at an unstated canvas, 2026-12-11
+
+The drag and scroll stages passed no `--window`, so the canvas was whatever
+size the app happened to open at — and that is not stable even with
+`-ApplePersistenceIgnoreState YES`. Three gate runs within about an hour, same
+binary:
+
+| run | canvas | 1UBQ drag |
+| --- | --- | --- |
+| one | 648 x 415 | 60.0 fps |
+| two | 1368 x 825 | 60.0 fps |
+| three | 2188 x 1128 | 59.8 fps |
+
+**Nine times the pixels, with 60 fps asserted against all three.** Any frame
+figure in this file from an unpinned run is therefore not comparable with the
+next, which is worse than a wrong number because it reads like a right one.
+Both stages now state `--window 1440x900`, giving a 1128 x 643 canvas.
+
+### and at a large canvas 1ATP does not hold 60 fps
+
+Measured twice each, same binary, minutes apart:
+
+| canvas | pixels | 1ATP drag |
+| --- | --- | --- |
+| 1128 x 643 | 0.73 MP | 59.8, 60.1 fps |
+| 2148 x 1043 | 2.24 MP | 54.4, 54.6 fps |
+
+Reproducible, not a hitch: ~18.3 ms a frame against 16.7 ms, a **10% miss**,
+which is inside `BUILD.md` §6's 20% G2 threshold, so it is logged and the work
+continues rather than stopping. 1UBQ holds 59.8 fps on the same canvas, so it
+scales with the structure as well as the pixels.
+
+**No budget was raised.** The gate asserts the same 60 fps it always did, now
+at a stated workload, and this is the open item: a maximised window on a large
+display drags a 350-residue kinase at ~54 fps. Nothing has been done about it
+yet and nothing here pretends otherwise.
+
+The `--dragtest` stage had never been reached on any run before today — the
+window-move stage ahead of it failed first.
