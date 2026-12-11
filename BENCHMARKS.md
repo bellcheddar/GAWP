@@ -23164,3 +23164,47 @@ The script stays out of `scripts/` on purpose. A measurement that gives
 to put in the gate, or to quote. It needs a rule for choosing the region —
 contrast across the edge, and the edge's angle — before it is worth
 anything to anyone else.
+
+
+## the drag budget was never a perspective measurement — I had that wrong
+
+2026-12-11. I put four decisions to Marc in a wizard. The first card said
+that every drag budget in G2 "describes a camera the app does not use",
+measured through a perspective camera while the viewport is orthographic,
+and asked whether to re-base them. He chose to keep the budgets and have
+the app's own numbers recorded beside them. **Going to take those numbers
+is what showed the card was wrong.**
+
+Three things, each checkable in one grep:
+
+  * the gate's drag stage runs the real app binary under `--dragtest`
+    (`ci.sh`, the `interaction · a sustained drag` cases) and lets the app
+    decide pass or fail by its exit code;
+  * the app's viewport camera is `Camera(isOrthographic: true)`, in both
+    places it is built — `GAWPApp.swift:10262` and `:10452`;
+  * the threshold is not a camera measurement in the first place.
+    `FrameBudget.current` is `0.7 * 1000 / hz` — 70% of the PANEL's frame,
+    which is 11.7 ms on a 60 Hz display and 5.8 on a 120 Hz one. It was
+    set that way on 2026-11-30 to replace §2's flat 8.3 ms.
+
+So the drag numbers have always been the app's own camera, held to a
+budget derived from the display. **The decision was satisfiable before it
+was asked**, and there is no second row to record: writing one labelled
+"orthographic" beside an identical one labelled "perspective" would be
+inventing a distinction to justify the question.
+
+**What is actually perspective**, and what the card confused with this:
+the renderer's package tests build perspective cameras, and the
+history-reuse measurement that found the blotch bug (10.8 samples a pixel
+through the harness, 1.0 through the app) is exactly that gap. That
+finding stands and is recorded in `RENDERER.md`'s log for 2026-12-10. It
+is about which pixel the previous frame is asked for. It is not about the
+GPU-time budgets, and I generalised one into the other.
+
+**Why this is the third time today.** The same error ran through the
+agent's "0.2-0.3 ms on all three figures" from one figure's cost, through
+my own "the settled silhouette is binary" from one unrepresentative crop,
+and now through a decision card. In each case a true observation about one
+thing was stated as a property of a larger class without the step that
+would have checked it. The cost here was the highest: it spent Marc's
+attention on a question that had no content.
