@@ -29,7 +29,15 @@ DIR="resources/appstore"
 BUILD="${GAWP_BUILD_NUMBER:?set GAWP_BUILD_NUMBER — the version is derived from it}"
 . "$(dirname "$0")/version.sh"
 
-GAWP_APP_ID="$APP_ID" GAWP_LISTING_DIR="$DIR" \
+# `--check` COMPARES AND WRITES NOTHING, which is a different question from
+# the one this script was built to answer and the one that went unasked. On
+# 2026-12-11 GitHub was found five releases behind because no step asked "is
+# it current?" — only steps that made it current, when run. Reading is cheap;
+# the reason it was never read is that there was no way to read it.
+LISTING_CHECK=0
+[ "${1-}" = "--check" ] && LISTING_CHECK=1
+
+GAWP_APP_ID="$APP_ID" GAWP_LISTING_DIR="$DIR" LISTING_CHECK="$LISTING_CHECK" \
 GAWP_BUILD_NUMBER="$BUILD" GAWP_VERSION="$VERSION" python3 - <<'PY'
 import os, sys, pathlib, subprocess
 sys.path.insert(0, "scripts")
@@ -39,11 +47,22 @@ APP = os.environ["GAWP_APP_ID"]
 DIR = pathlib.Path(os.environ["GAWP_LISTING_DIR"])
 build = os.environ.get("GAWP_BUILD_NUMBER") or ""
 version = os.environ.get("GAWP_VERSION") or ""
+CHECK = os.environ.get("LISTING_CHECK") == "1"
 
 t = asc.token()
 versions = asc.call("GET", f"/apps/{APP}/appStoreVersions", auth=t)["data"]
 if not versions:
     print("listing   no app store version to update"); sys.exit(0)
+
+# **HAS THIS APP EVER BEEN RELEASED?** It decides whether `whatsNew` is a
+# field at all: Apple refuses it until there is a previous release for the
+# text to be new since. The write path handles that refusal when it
+# arrives; the compare path has to know it in advance or it reports the
+# refusal as drift.
+RELEASED = {"READY_FOR_SALE", "PENDING_DEVELOPER_RELEASE",
+            "REPLACED_WITH_NEW_VERSION"}
+ever_released = any(x["attributes"].get("appStoreState") in RELEASED
+                    for x in versions)
 v = versions[0]
 state = v["attributes"].get("appStoreState")
 
@@ -52,10 +71,18 @@ state = v["attributes"].get("appStoreState")
 # deciding to.
 EDITABLE = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED",
             "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"}
-if state not in EDITABLE:
+# **THE STATE GUARD BLOCKS WRITING, NOT LOOKING.** It used to return before
+# the comparison, so while a version sat in review — which is most of the
+# time, and 1.72 sat for eighteen days — this script could not say whether
+# the listing matched the repo. The guard is about what may be sent, and
+# under `--check` nothing is sent.
+if state not in EDITABLE and not CHECK:
     print(f"listing   NOT updated — version {v['attributes'].get('versionString')} "
           f"is {state}, which a build script must not rewrite")
     sys.exit(0)
+if state not in EDITABLE:
+    print(f"listing   version {v['attributes'].get('versionString')} is {state} — "
+          f"comparing only, nothing could be written anyway")
 
 locs = asc.call("GET", f"/appStoreVersions/{v['id']}/appStoreVersionLocalizations",
                 auth=t)["data"]
@@ -86,10 +113,23 @@ for loc in locs:
                   f"{LIMITS[field]} limit — nothing was sent")
             sys.exit(1)
         if (attrs.get(field) or "") != text:
+            # **WRITTEN HERE, EMPTY AT APPLE, AND APPLE WILL NOT TAKE IT
+            # YET.** That is the documented 409 below, not a listing out of
+            # step, and `--check` said `whatsNew (984 chars)` on its very
+            # first run because it did not know the difference. A check that
+            # reports a permanent condition as a difference is a check that
+            # gets ignored, which is the argument written into upload.sh on
+            # the same day.
+            if (field == "whatsNew" and not attrs.get(field)
+                    and not ever_released):
+                refused.append(field)
+                continue
             patch[field] = text
             changed.append(f"{field} ({len(text)} chars)")
         else:
             unchanged.append(field)
+    if patch and CHECK:
+        continue
     if patch:
         try:
             asc.call("PATCH", f"/appStoreVersionLocalizations/{loc['id']}",
@@ -126,7 +166,10 @@ for loc in locs:
                 print(f"listing   {field} did not store what was sent")
                 sys.exit(1)
 
-if changed:
+if changed and CHECK:
+    print(f"listing   DIFFERS from Apple on {version} ({state}): "
+          f"{', '.join(changed)}")
+elif changed:
     print(f"listing   updated {', '.join(changed)} on {version} ({state})")
 else:
     print(f"listing   already current ({len(unchanged)} field(s) checked)")
@@ -137,6 +180,11 @@ if refused:
           f"{', '.join(sorted(set(refused)))} — 'what's new' needs a "
           f"previous release to be new since, so it goes up with the "
           f"first update and not before")
+
+# A difference found under `--check` is the answer to a question, so it is
+# reported through the exit code too and not only on stdout.
+if CHECK and changed:
+    sys.exit(1)
 PY
 
 # ── App Review notes, from the repo ────────────────────────────────────────
@@ -147,7 +195,7 @@ PY
 # one place. They are a file now, like the description, and
 # `ListingClaimsTests` checks the count against `fixtures/cif`.
 if [ -f resources/appstore/review-notes.txt ]; then
-  GAWP_APP_ID="$APP_ID" python3 - <<'REVIEWPY'
+  GAWP_APP_ID="$APP_ID" LISTING_CHECK="$LISTING_CHECK" python3 - <<'REVIEWPY'
 import os, pathlib, sys
 sys.path.insert(0, "scripts")
 import asc
@@ -172,6 +220,13 @@ if d is None:
     sys.exit(0)
 if (d["attributes"].get("notes") or "").rstrip("\n") == notes:
     print("review    notes already current"); sys.exit(0)
+# **THIS SCRIPT HAS THREE WRITERS AND `--check` HAS TO REACH ALL OF THEM.**
+# The flag was added for the first one only, and this block and the build
+# notes below would still have written — a read-only mode that writes is
+# worse than none, because it is used in place of care.
+if os.environ.get("LISTING_CHECK") == "1":
+    print(f"review    DIFFERS from Apple ({len(notes)} chars here)")
+    sys.exit(1)
 asc.call("PATCH", f"/appStoreReviewDetails/{d['id']}",
          {"data": {"type": "appStoreReviewDetails", "id": d["id"],
                    "attributes": {"notes": notes}}}, auth=t)
@@ -190,7 +245,8 @@ fi
 # store description is prose about the app, and this is a list of what is
 # different since the last build — which a commit log already is.
 if [ -n "${GAWP_BUILD_NUMBER:-}" ] && [ -f resources/appstore/build-notes.txt ]; then
-  GAWP_APP_ID="$APP_ID" GAWP_BUILD_NUMBER="$GAWP_BUILD_NUMBER" python3 - <<'PY'
+  GAWP_APP_ID="$APP_ID" GAWP_BUILD_NUMBER="$GAWP_BUILD_NUMBER" \
+  LISTING_CHECK="$LISTING_CHECK" python3 - <<'PY'
 import os, sys, pathlib
 sys.path.insert(0, "scripts")
 import asc
@@ -224,6 +280,16 @@ if b is None:
     sys.exit(0)
 locs = asc.call("GET", f"/builds/{b['id']}/betaBuildLocalizations",
                 auth=t).get("data", [])
+# `--check` compares and writes nothing here either. See the review block.
+if os.environ.get("LISTING_CHECK") == "1":
+    here = notes.strip()
+    current = [(x["attributes"].get("whatsNew") or "").strip() for x in locs]
+    if current and all(c == here for c in current):
+        print(f"notes     build {want} already current")
+        sys.exit(0)
+    print(f"notes     DIFFERS from Apple on build {want} "
+          f"({len(notes)} chars here)")
+    sys.exit(1)
 if locs:
     loc = locs[0]
     asc.call("PATCH", f"/betaBuildLocalizations/{loc['id']}",

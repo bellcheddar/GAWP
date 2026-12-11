@@ -485,13 +485,42 @@ success. §11's promise is that a reviewer can regenerate the figure; it was
 returning a different one. Fixed, and the audit now compares the figures and
 not only the logs.
 
-**The store description still says PNG at 300 dpi.** That is deliberate and
-stays until a build carrying 4b.5 and 4b.6 is uploaded: **the listing
-describes the uploaded build, not the working tree.** The build in App Store
-Connect is `1.2 (1)`, which predates all of 4b, so a description claiming
-vector PDF or SVG today would be false about the binary a reader can
-actually install. The description is not a roadmap and it is not a changelog
-either.
+**The store description waited for the build, and the wait is over.** The
+rule it waited on — **the listing describes the uploaded build, not the
+working tree** — was written when App Store Connect held `1.2 (1)`, which
+predated all of 4b, so a description claiming vector PDF or SVG would have
+been false about the binary a reader could install. The description is not a
+roadmap and not a changelog.
+
+**Settled 2026-12-11.** Build 77 is VALID at Apple and carries 4b.5 and
+4b.6, so the condition fired; nothing noticed, because the condition lived
+in this paragraph and in no check. The description had been brought up to
+vector PDF at some point and **still did not mention SVG anywhere** — not
+in the description, the keywords, the promotional text or the build notes —
+six days after `export as svg` shipped. It says both formats now, and says
+what is true of each rather than the simpler thing: the script is embedded
+in PDF as well, but `gawp-cli regenerate` reads **PNG and SVG only**, so the
+copy promises regeneration from those two and does not imply it of the PDF.
+
+**What let it go unnoticed is now a command.** `listing.sh --check` compares
+every field against Apple and writes nothing, which is a question the script
+could not previously be asked: the state guard returned before the
+comparison, so while a version sat in review — eighteen days, for 1.72 —
+nothing could say whether the listing matched the repo. Two faults turned up
+in the writing of it, both mine and both caught by running it rather than
+reading it:
+
+- its first run reported `whatsNew (984 chars)` as a difference. It is not
+  one. Apple refuses that field until a release exists for the text to be
+  new since, so the check was reporting a permanent condition and would have
+  done so on every run forever — the thing `upload.sh`'s own comment, written
+  the same day, argues against.
+- `--check` **still wrote.** The script has three writers — the
+  localizations, the review notes and the TestFlight build notes — and the
+  flag reached the first. A read-only mode that writes is worse than none,
+  because it gets used in place of care. All three honour it, and the
+  no-write claim was then verified by doctoring a local field, running the
+  check, and reading Apple back to confirm it still held the repo's text.
 
 **Two guards earned their keep closing 4b.1 to 4b.4**, both catching real
 faults of mine rather than hypothetical ones: `AppSurfaceTests.noModals`

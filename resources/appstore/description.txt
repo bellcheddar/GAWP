@@ -22,11 +22,11 @@ Colour by pLDDT, PAE, ipTM or pTM. A predicted structure is read and coloured on
 
 EXPORT A JOURNAL WILL ACCEPT
 
-Vector PDF, with the cartoon as real paths rather than a bitmap with a traced outline. PNG and TIFF where a raster is wanted, at the preset's own resolution.
+Vector PDF and SVG, with the cartoon as real paths rather than a bitmap with a traced outline. PNG and TIFF where a raster is wanted, at the preset's own resolution.
 
 Twelve presets with the column width and dpi already right: Nature, Science, Cell, PNAS, eLife, ACS and IUCr, plus slide, poster and thesis.
 
-The script travels inside the PNG, so a reviewer can regenerate the figure from the figure.
+The script travels inside the figure, so a reviewer can regenerate it from a PNG or an SVG.
 
 Ask for shadows and the figure is path traced, cartoons included: the ribbon's own triangles go into the tracer, so what is traced is the cartoon on screen. The viewport traces too, refining once you stop moving the camera. A surface asking for shadows is still refused with the reason, because tracing the atoms underneath one would hand you a space-filling model under the name of a surface.
 
