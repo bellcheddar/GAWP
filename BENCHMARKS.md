@@ -23567,3 +23567,33 @@ Two things ARE visible, both quality rather than noise, both v1.1 item 4:
 `saveShownTraced` is instrumentation: it stalls the GPU to read the texture
 back and runs only when `GAWP_GRAIN_SHOTS` names a directory. The app is
 sandboxed, so that directory has to be inside its container.
+
+### the ribbon faceting is NOT tessellation, 2026-12-11 — NOT ESTABLISHED
+
+Zoomed onto 1UBQ's β-sheet, strands show flat shaded bands with hard creases
+across them. The obvious hypothesis was the chain tessellation:
+`RibbonBuilder.subdivisions = 8`.
+
+**Tested rather than assumed.** Rebuilt at `subdivisions = 32` and rendered the
+identical script through `shots.sh`:
+
+| | |
+| --- | --- |
+| 8 vs 32 subdivisions | mean &#124;Δ&#124; 3.43, 14.08% of figure pixels differ by >2 |
+
+A real difference — but **looking at the two pictures, the creases are still
+there**, in the same places. The 14% is the spline resampling to a slightly
+different shape, not the facets smoothing out. Four times the geometry buys
+nothing visible, so the change is reverted.
+
+What this rules out: the chain tessellation. What it leaves: the cross-section
+(a 16-point superellipse whose exponent pushes a strand's profile toward a
+rectangle, so its top really is a flat slab with real edges) or the normals.
+A flat ribbon is SUPPOSED to have flat faces and sharp sides, so part of what
+I called faceting may simply be a slab drawn correctly.
+
+**Not established, not cleared.** Settling it needs a comparison against the
+same view in PyMOL rather than more measurement of GAWP against itself — which
+is exactly what `RELEASE_REVIEW.md`'s figure comparison is for, and what G4
+was passed without resolving. Recorded here so the next attempt starts from
+the experiment already done instead of repeating it.
