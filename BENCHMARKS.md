@@ -23110,3 +23110,57 @@ the tracer in linear. Three colours meeting at a point are handled as the
 largest two. The soft line exists only where `coverage` runs (coverageAA,
 unified, centred sample); elsewhere it is the hard straight line. Vector
 export is untouched.
+
+## is the settled silhouette aliased in the app — NOT ESTABLISHED
+
+2026-12-11, after 1.77 shipped. The agent that did the colour boundaries
+noted in passing that silhouettes in real-app screenshots "look
+stair-stepped in both builds" and did not find the cause. 1.76's whole
+feature was taking the staircase off a *moving* edge, and its notes say the
+still picture is "built the slow and exact way instead", so a still picture
+with a hard silhouette would mean that sentence is wrong and that a
+headline feature is wired into one path and not another. It was worth
+looking at. **The answer is that I could not tell, and the two wrong
+answers I got on the way are the useful part.**
+
+The measurement is the pixels ACROSS a silhouette, not near it: scan a row
+until it leaves the background, then ask whether that first figure pixel is
+partway between the background and the pixel behind it. An antialiased edge
+has one on most rows; a binary edge has none. (`edge-profile.py` in the
+session scratchpad; deliberately not added to `scripts/` — see below.)
+
+**Wrong answer 1: "the app is binary."** A 300 x 200 crop of a real
+screenshot, magnified, showed a diagonal silhouette with no intermediate
+pixel anywhere, and the profile agreed: 17 crossings, 0% partly covered,
+`(2,2,2)` straight to `(115,248,203)`. Four other regions of the SAME
+screenshot then read 29.7%, 17.0%, 56.8% and 15.3%. The first region was
+unrepresentative and I had generalised from it — the same mistake as
+quoting one figure's GPU cost for three, in the section above, on the same
+day.
+
+**Wrong answer 2: "the settled picture is binary everywhere, harness
+included."** The harness's own 32-sample settled picture read 1.0% partly
+covered, which would have meant the accumulation does not antialias at all.
+It does: that reading came from a dark, low-contrast corner where the
+"crossing" the scan found was shading noise. In a bright-figure,
+dark-ground region the same picture reads **40.0%** partly covered, against
+**36.7%** for the dragged frame beside it. The accumulation is fine.
+
+**Where that leaves it.** App 15–57% by region, harness 40%. These are not
+comparable, because the app renders at 2880 x 1800 and the harness at 800 x
+600, and a silhouette at four times the resolution is locally four times
+straighter: a nearly axis-aligned run needs no blended pixel at all and
+correctly has none. The confound is bigger than the effect being looked
+for. An app screenshot at 800 x 600 would settle it; `shots.sh` refused
+`GAWP_SHOTS_SIZE=400x300` and bailed before the capture, and chasing that
+was not worth more time with nothing yet pointing at a real defect.
+
+**So: not a known defect, and not cleared either.** What would settle it is
+a like-for-like render — the same scene, camera and PIXEL COUNT through the
+harness and through the app — rather than more crops of a screenshot.
+
+The script stays out of `scripts/` on purpose. A measurement that gives
+0%, 40% or 57% on one picture depending on where it is pointed is not one
+to put in the gate, or to quote. It needs a rule for choosing the region —
+contrast across the edge, and the edge's angle — before it is worth
+anything to anyone else.
