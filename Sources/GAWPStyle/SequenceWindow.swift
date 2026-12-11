@@ -102,6 +102,30 @@ public struct SequenceWindow: Sendable, Equatable {
     }
 
     /// The whole chain, which is what "Fit Chain" means.
+    /// **THE SAME WINDOW AT A NEW PANEL WIDTH.**
+    ///
+    /// `initial` was consulted once, when the panel first appeared, and a
+    /// width change after that was ignored unless there was no window at
+    /// all. So a window opened narrow stayed narrow however wide the app
+    /// was made: at 1440 x 900 the panel had room for 113 columns and
+    /// showed 60 of 1UBQ's 76 — this file's own contract, "a chain that
+    /// already fits at a readable size is never windowed", failing in the
+    /// one direction nobody resized to check. The minimap sat under it
+    /// advertising the 16 residues it was hiding for no reason.
+    ///
+    /// Measured with `--seqwindow` across three window sizes, 2026-12-11.
+    /// 1ATP never showed the fault because its 350 columns do not fit at
+    /// any size, so the stale span and the correct one agreed.
+    ///
+    /// Keeps the middle of what is on screen, so a resize does not move
+    /// the reader somewhere else in the chain.
+    public func refitted(to width: CGFloat) -> SequenceWindow {
+        let fits = Self.readableSpan(in: width)
+        guard total > fits else { return fitted() }
+        let middle = first + span / 2
+        return SequenceWindow(span: fits, total: total).centred(on: middle)
+    }
+
     public func fitted() -> SequenceWindow {
         SequenceWindow(span: total, first: 0, total: total)
     }

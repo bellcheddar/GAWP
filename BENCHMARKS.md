@@ -23352,3 +23352,41 @@ red stage is not a passing stage.
 That is three instruments in one day that measured a point no click could
 reach — `viewportTakesClick`, the click check's search, and this — and in two
 of the three the comment above the code already said the right thing.
+
+## the sequence panel kept a span it fitted before the window was its size, 2026-12-11
+
+`SequenceWindow.swift` opens with its own contract: *"A chain that already
+fits at a readable size is never windowed."* It was broken, in the one
+direction nobody resizes to check.
+
+`SequenceWindow.initial` was consulted when the panel first appeared, and the
+width-change handler refitted **only when there was no window at all**
+(`if seqWindow == nil`). So the span was whatever the first measurement
+happened to give, and growing the app never changed it. Measured with
+`--seqwindow`:
+
+| window | 1UBQ (76 res) | 1ATP (350 res) |
+| --- | --- | --- |
+| 960 x 672 | span 60 | span 60 |
+| 1440 x 900 | **span 60** | span 113 |
+| 1680 x 1050 | span 76, whole | span 140 |
+
+At 1440 x 900 the panel had room for 113 columns and showed 60 of 1UBQ's 76,
+with the minimap underneath advertising the 16 residues it was hiding for no
+reason. **1ATP never showed the fault** — its 350 columns fit at no width, so
+the stale span and the correct one agreed, which is why one structure in the
+pair could not catch it.
+
+`refitted(to:)` re-derives the span and keeps the middle of what is on screen,
+so a resize does not move the reader. A span the user zoomed to is left alone,
+because refitting that away would trade one silent override for another; `fit`
+clears the flag, since asking to fit is asking for what the panel decides.
+
+After: 1UBQ whole at 1440 and 1680, correctly windowed at 960; 1ATP unchanged
+at all three.
+
+**The gate's own check could not have been right.** It asserted 1UBQ shows
+whole while passing no `--window`, so "small enough to show whole" rested on
+whatever size the app opened at — and at the default, 76 columns do not fit.
+It now passes 1440 x 900 and says why. Another stage the gate had not reached
+in weeks.

@@ -2722,14 +2722,22 @@ struct ShellView: View {
             note("⌘E exports the figure, and the figure is in the Canvas. "
                  + "Switch to it (⌘1) and export from there.")
         }
+        // **A SPAN THE USER CHOSE IS NOT REFITTED AWAY.** Without this
+        // flag, making the window wider would undo the zoom the user had
+        // just asked for — trading one silent override for another.
+        // `fitChain` clears it: "fit" is a request to go back to what the
+        // panel decides, which is what a refit then does.
         .onChange(of: requests.zoomIn) { _, _ in
             seqWindow = seqWindow?.zoomed(by: 0.6)
+            seqWindowZoomed = true
         }
         .onChange(of: requests.zoomOut) { _, _ in
             seqWindow = seqWindow?.zoomed(by: 1.0 / 0.6)
+            seqWindowZoomed = true
         }
         .onChange(of: requests.fitChain) { _, _ in
             seqWindow = seqWindow?.fitted()
+            seqWindowZoomed = false
         }
         .onChange(of: requests.focusSearch) { _, _ in
             // The panel has to be on screen for its search field to take
@@ -3318,9 +3326,18 @@ struct ShellView: View {
                                     .onChange(of: ribbon.columns.count) { _, _ in
                                         fitWindow(ribbon, g.size.width)
                                     }
+                                    // **A WIDER PANEL SHOWS MORE
+                                    // SEQUENCE.** This refitted only when
+                                    // there was no window at all, so the
+                                    // span was whatever the first
+                                    // measurement happened to give and no
+                                    // resize ever changed it. See
+                                    // `SequenceWindow.refitted(to:)`.
                                     .onChange(of: g.size.width) { _, x in
                                         if seqWindow == nil {
                                             fitWindow(ribbon, x)
+                                        } else {
+                                            refitWindow(x)
                                         }
                                     }
                             })
@@ -4195,6 +4212,9 @@ struct ShellView: View {
     @State private var lastMutation: Mutation.Report?
 
     @State private var seqWindow: SequenceWindow?
+    /// Whether the span on screen is one the user asked for rather than
+    /// one the panel fitted. See the zoom handlers.
+    @State private var seqWindowZoomed = false
 
     @State private var searchQuery = ""
     @FocusState private var searchFocused: Bool
@@ -6276,8 +6296,21 @@ struct ShellView: View {
     }
 
     /// Opens the panel on a readable window of this chain.
+    /// The gutter the label column takes before the cells begin. The
+    /// window must be sized to the ROW's width, not the panel's; see
+    /// `fitWindow`.
+    private var seqGutter: CGFloat { CGFloat(IconMetrics.gridUnit * 11) }
+
+    /// Re-derives the span after the panel's width changes, leaving a span
+    /// the user chose alone.
+    private func refitWindow(_ width: CGFloat) {
+        guard width > 1, !seqWindowZoomed, let w = seqWindow else { return }
+        seqWindow = w.refitted(to: max(1, width - seqGutter))
+    }
+
     private func fitWindow(_ r: AnnotationRibbon, _ width: CGFloat) {
         guard width > 1 else { return }
+        seqWindowZoomed = false
         // **THE ROW'S WIDTH, NOT THE PANEL'S.** Each row is preceded by a
         // label gutter ("sequence", "B-factor") and a gap, so the cells
         // get less than the panel is measured at. Using the panel's width
@@ -6285,10 +6318,9 @@ struct ShellView: View {
         // the six points at which a letter is drawn — a windowed panel
         // showing no more sequence than the unwindowed one, which is the
         // whole feature failing quietly.
-        let gutter = CGFloat(IconMetrics.gridUnit * 11)
         seqWindow = SequenceWindow.initial(
             total: r.columns.count,
-            width: max(1, width - gutter),
+            width: max(1, width - seqGutter),
             focus: selectedSpan.min())
     }
 

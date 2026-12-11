@@ -1980,7 +1980,11 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # GAWP (there is no such noun), lands in the script exactly the same way
   # and reports "nothing in this structure is called 'the selection'". So a
   # check on the script would pass with the pronoun dead.
-  stage "interaction · a statement after the figure, and `it`"
+  # The backticks are ESCAPED: unescaped, bash runs `it` as a command
+  # inside the double quotes, so the stage printed its own title with the
+  # word missing and "it: command not found" to stderr. Harmless to the
+  # run, and exactly the sort of noise that trains you to skim a log.
+  stage "interaction · a statement after the figure, and \`it\`"
   r_log=/tmp/gawp-ci-run.log
   set +e
   timeout 90 ./build/GAWP.app/Contents/MacOS/GAWP \
@@ -2007,6 +2011,15 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # identical. One structure small enough to show whole and one too large
   # for it, so a panel that had stopped windowing and a panel that windowed
   # everything would each fail one case.
+  #
+  # **THE WINDOW SIZE IS PASSED, because "small enough" is a statement
+  # about the PANEL'S WIDTH and this stage did not control it.** A readable
+  # cell is 9 pt, so 1UBQ's 76 columns need about 772 pt of row: it shows
+  # whole at 1440 x 900 and is correctly windowed at 960 x 672. Without
+  # `--window` the expectation held or failed on whatever size the app
+  # happened to open at — and at the default it failed, which is how the
+  # stale-refit defect in `SequenceWindow` was found. 1ATP's 350 columns
+  # fit at no size, so it answers false at every width and is the control.
   for w_case in "1ubq:true" "1atp:false"; do
   w_s="${w_case%%:*}"
   w_whole="${w_case#*:}"
@@ -2014,7 +2027,8 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   w_log=/tmp/gawp-ci-seqwindow.log
   set +e
   timeout 90 ./build/GAWP.app/Contents/MacOS/GAWP \
-       -ApplePersistenceIgnoreState YES --open $w_s --seqwindow \
+       -ApplePersistenceIgnoreState YES --window 1440x900 \
+       --open $w_s --seqwindow \
        > "$w_log" 2>&1
   w_status=$?
   set -e
