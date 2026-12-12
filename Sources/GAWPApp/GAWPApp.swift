@@ -5438,7 +5438,32 @@ struct ShellView: View {
                 .entryLine()
                 .focused($searchFocused)
                 .onSubmit {
-                    if let line = searchResult?.statement { submit(line) }
+                    // **SELECT, THEN LOOK AT IT.** Marc, 2026-12-11: *"The
+                    // find should select and zoom into the part of the
+                    // protein that is searched for and also highlight it
+                    // in the sequence ruler."* The ruler highlight is the
+                    // `outlined` track and has always worked; the zoom
+                    // did not exist — Return wrote the selection and left
+                    // the camera where it was, so finding a residue on
+                    // the far side of the protein showed you nothing.
+                    //
+                    // Two sentences rather than a camera call, because §1
+                    // makes the script the state: `look at the selection`
+                    // is a line the author can read, undo and regenerate
+                    // the figure from, and a camera moved behind the
+                    // script is the silent state change §1 forbids.
+                    if let line = searchResult?.statement {
+                        submit(line)
+                        submit("look at the selection")
+                    } else if searchResult?.askTheModel == true {
+                        // **A WORD NOTHING HERE COULD READ GOES TO THE
+                        // MODEL**, which is the path a line nothing
+                        // understood already takes in the command box.
+                        // Marc asked for free English in this box; the
+                        // search owns no model and says when it has run
+                        // out of readings.
+                        askTheModel(about: searchQuery)
+                    }
                 }
             if let r = searchResult, !searchQuery.isEmpty {
                 Text(r.summary)
@@ -6345,11 +6370,22 @@ struct ShellView: View {
     }
 
     /// What the current query matches in the panel on screen.
+    ///
+    /// **THE COMPONENTS COME FROM THE FILE, because no rule about the
+    /// spelling can tell `ATP` from `DFG`.** Both are three letters and
+    /// both are legal one-letter peptides — Ala-Thr-Pro and Asp-Phe-Gly —
+    /// and in 1ATP one of them is a bound nucleotide and the other a
+    /// kinase motif. `SequenceSearch` offers a component reading and
+    /// answers it only when the structure actually holds that component;
+    /// without this set it cannot, and the search falls back to the
+    /// pattern reading, which says that it is a pattern.
     private var searchResult: SequenceSearch.Result? {
         guard let ribbon, !searchQuery.isEmpty else { return nil }
         return SequenceSearch.run(searchQuery,
                                   columns: ribbon.columns,
-                                  chain: ribbonChain)
+                                  chain: ribbonChain,
+                                  components: Set(
+                                    structure?.components.keys ?? [:].keys))
     }
 
     private func leaveFocusMode() {

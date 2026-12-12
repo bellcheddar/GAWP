@@ -54,7 +54,15 @@ import Foundation
 // the geometry is reached through `Mutation`, which is in this module, and
 // nothing outside needs the table itself — the provenance a caption wants
 // travels in `Mutation.basis`. The tests see it through `@testable`.
-enum AminoAcidGeometry {
+// **PUBLIC BECAUSE ITS MEMBERS ALREADY WERE.** `code(for:)` and the
+// sidechain builders have been declared `public static` since Phase 3
+// inside an INTERNAL enum, so nothing outside this module could reach
+// them — the module's own version of the commonest defect in this
+// repository, code written for a caller it was never connected to. The
+// sequence search needs `code(for:)` to read `PHENYLALANINE 129`, and
+// the alternative was a second copy of the twenty names in GAWPStyle,
+// which is how two tables come to disagree about aspartate.
+public enum AminoAcidGeometry {
 
     /// One atom, and the three already-placed atoms it is built from.
     public struct Atom: Sendable, Equatable {

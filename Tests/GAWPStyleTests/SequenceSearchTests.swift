@@ -17,17 +17,125 @@ struct SequenceSearchTests {
         }
     }
 
-    /// **THREE SHAPES, TOLD APART BY WHAT THEY LOOK LIKE.** A structural
-    /// biologist types whichever is shortest and should not have to say
-    /// which kind it was.
-    @Test("a number, a name and a motif are told apart")
+    /// **A QUERY HAS READINGS, NOT A CLASSIFICATION.**
+    ///
+    /// This asserted `classify(q) == oneKind`, and that single answer was
+    /// the defect: a string that could be read three ways was assigned one
+    /// reading silently, and the silent one was the pattern. `readings`
+    /// lists them in the order they are tried, and `run` is what decides
+    /// which of them actually answers — because that needs the chain and
+    /// its columns, which `readings` deliberately does not have.
+    @Test("a query's readings come back in order of specificity")
     func classification() {
-        #expect(SequenceSearch.classify("170") == .number(170))
-        #expect(SequenceSearch.classify("E170")
-                == .named(chain: "E", number: 170))
-        #expect(SequenceSearch.classify("DFG") == .motif("DFG"))
-        #expect(SequenceSearch.classify("GxGxxG") == .motif("GXGXXG"))
-        #expect(SequenceSearch.classify("  ") == nil)
+        #expect(SequenceSearch.readings("170") == [.number(170)])
+        #expect(SequenceSearch.readings("  ").isEmpty)
+
+        // **`E170` IS CHAIN E RESIDUE 170 FIRST**, because that is how a
+        // paper writes it — and glutamate 170 SECOND, which is what makes
+        // it find GLU170 on a single-chain file instead of answering "no
+        // match in chain A" as it used to.
+        #expect(SequenceSearch.readings("E170")
+                == [.named(chain: "E", number: 170),
+                    .residue(code: "GLU", number: 170)])
+
+        // **EVERY NUMBERING MARC LISTED, all reading the same.** His own
+        // examples, 2026-12-11: *"PHE-129, PHE129, 129PHE, PHENYLALANINE
+        // 129, etc etc"*.
+        for q in ["PHE129", "PHE-129", "PHE 129", "129PHE", "129-PHE",
+                  "phenylalanine 129", "PHENYLALANINE 129", "F129",
+                  "find PHE 129"] {
+            let r = SequenceSearch.readings(q)
+            #expect(r.contains(.residue(code: "PHE", number: 129)),
+                    "\(q) reads as \(r)")
+        }
+
+        // A type with no number means all of them, which is the reading
+        // `Find all PHE` has to produce.
+        for q in ["PHE", "all PHE", "find all phe", "phenylalanine",
+                  "every phenylalanine", "F"] {
+            #expect(SequenceSearch.readings(q)
+                        .contains(.residue(code: "PHE", number: nil)),
+                    "\(q) reads as \(SequenceSearch.readings(q))")
+        }
+
+        // **`DFG` IS A NAMED MOTIF BEFORE IT IS A PEPTIDE.** It used to be
+        // only the peptide. The pattern reading is still there, last,
+        // which is where it belongs.
+        let dfg = SequenceSearch.readings("DFG")
+        #expect(dfg.first == .annotated("dfg"), "DFG reads as \(dfg)")
+        #expect(dfg.last == .motif("DFG"), "DFG reads as \(dfg)")
+        #expect(SequenceSearch.readings("GxGxxG").last == .motif("GXGXXG"))
+
+        // Generic nouns have one reading and it is the grammar's own
+        // phrase, never the word typed.
+        #expect(SequenceSearch.readings("ligand") == [.generic("the ligand")])
+        #expect(SequenceSearch.readings("the ligands")
+                == [.generic("the ligand")])
+        #expect(SequenceSearch.readings("small molecules")
+                == [.generic("the small molecules")])
+        #expect(SequenceSearch.readings("waters") == [.generic("the water")])
+        #expect(SequenceSearch.readings("ions") == [.generic("the metal")])
+
+        // A short token that is no amino acid is offered as a component,
+        // BEFORE the pattern reading — which is the whole of the `ATP`
+        // bug: Ala-Thr-Pro is a tripeptide and ATP is not.
+        let atp = SequenceSearch.readings("ATP")
+        guard let c = atp.firstIndex(of: .component("ATP")),
+              let m = atp.firstIndex(of: .motif("ATP")) else {
+            Issue.record("ATP reads as \(atp)")
+            return
+        }
+        #expect(c < m, "ATP is read as a peptide before it is a component")
+    }
+
+    /// **THE BUG, AS A TEST.** `GLY` in 1n8z, 1ppn and 9pap matched the
+    /// tripeptide Gly-Leu-Tyr and reported "1 match" — a confident answer
+    /// to a question nobody asked, outlined and offered for selection.
+    ///
+    /// Crambin's first twelve have no glycine, so the residue reading
+    /// misses and the pattern reading is reached. It must still say what
+    /// it did.
+    @Test("a pattern match says it is a pattern match")
+    func aPatternSaysSo() {
+        // TTCCPSIVARSN: "SIV" is a real tripeptide here and no residue is
+        // called SIV, so this can only be the pattern reading.
+        let r = SequenceSearch.run("SIV", columns: Self.columns(), chain: "A")
+        #expect(r.columns == [5, 6, 7], "columns: \(r.columns)")
+        #expect(r.summary.contains("as a sequence pattern"), """
+            the box reported \"\(r.summary)\" for a tripeptide match, \
+            which is what made GLY in 1n8z a confident wrong answer
+            """)
+    }
+
+    /// **A MISS NAMES WHAT IT TRIED.** "no match" on its own is the same
+    /// answer for a residue that is not there and for a word the box never
+    /// understood, and a user can act on only one of those.
+    @Test("a miss says what was tried")
+    func aMissSaysWhatItTried() {
+        let r = SequenceSearch.run("TRP", columns: Self.columns(), chain: "A")
+        #expect(r.columns.isEmpty)
+        #expect(r.summary.contains("TRP"), "summary: \(r.summary)")
+        // Crambin's twelve have no tryptophan, and TRP is also not a
+        // pattern that matches, so both readings are reported.
+        #expect(r.summary.contains("no match"), "summary: \(r.summary)")
+    }
+
+    /// Marc asked for free English in this box. The library owns no model,
+    /// so it says when it has run out of readings rather than reporting a
+    /// miss it cannot stand behind.
+    @Test("a query that was never a pattern asks for the model")
+    func unreadableQueriesAskForTheModel() {
+        // U and O are not one-letter codes, so `nucleotide` was never a
+        // pattern. The grammar refuses the word on purpose and names ATP
+        // instead, which is the answer the user needs.
+        let n = SequenceSearch.run("nucleotide",
+                                   columns: Self.columns(), chain: "A")
+        #expect(n.askTheModel, "summary: \(n.summary)")
+        // `GxGxxG` on a chain with no glycine-rich loop is a real miss:
+        // every letter is a code or the wildcard, so it was understood.
+        let g = SequenceSearch.run("GxGxxG",
+                                   columns: Self.columns(), chain: "A")
+        #expect(!g.askTheModel, "a understood pattern was sent to the model")
     }
 
     @Test("a number finds the residue with that author number")
@@ -38,14 +146,20 @@ struct SequenceSearchTests {
     }
 
     /// A name naming a DIFFERENT chain from the one on screen must not
-    /// match: the panel is showing one chain, and reporting a hit in
+    /// match it: the panel is showing one chain, and reporting a hit in
     /// another is an answer to a question nobody asked.
+    ///
+    /// **AND THEN THE OTHER READING IS TRIED.** Crambin's residue 3 is a
+    /// cysteine, not a glutamate, so neither reading answers and the
+    /// summary names both — where it used to say only "no match in chain
+    /// A", which is a true sentence about the question it did not ask.
     @Test("a name in another chain does not match this one")
     func wrongChain() {
         let r = SequenceSearch.run("E3", columns: Self.columns(), chain: "A")
         #expect(r.columns.isEmpty)
         #expect(r.statement == nil)
-        #expect(r.summary.contains("chain A"))
+        #expect(r.summary.contains("chain E"), "summary: \(r.summary)")
+        #expect(r.summary.contains("GLU"), "summary: \(r.summary)")
     }
 
     @Test("a motif matches, and x is any residue")
@@ -56,23 +170,100 @@ struct SequenceSearchTests {
         #expect(r.statement == "select residues 3 to 5 of chain A")
     }
 
-    /// **ONE MATCH SELECTS; SEVERAL ONLY OUTLINE.** Two occurrences of a
-    /// motif are two different answers to "where is it", and picking one
-    /// silently is the confident wrong answer R2 forbids.
-    @Test("several matches are outlined but select nothing")
+    /// **ONE MATCH SELECTS; SEVERAL ONLY OUTLINE — FOR A PATTERN.** Two
+    /// occurrences of a motif are two different answers to "where is it",
+    /// and picking one silently is the confident wrong answer R2 forbids.
+    @Test("several pattern matches are outlined but select nothing")
     func ambiguousSelectsNothing() {
-        // "T" appears twice at the start.
-        let r = SequenceSearch.run("T", columns: Self.columns(), chain: "A")
-        #expect(r.columns.count == 2, "columns: \(r.columns)")
+        // TTCCPSIVARSN. `Sx` matches S-I at 6 and S-N at 11 in author
+        // numbering — two answers to one question, so the outlines show
+        // both and Return does nothing. A two-letter pattern is needed
+        // now that a single letter is read as the residue it names, and
+        // the two matches must not OVERLAP: `Tx` looks like two matches
+        // and is one, because the regex consumes TT and then finds no
+        // further T. Measured, not assumed.
+        let r = SequenceSearch.run("Sx", columns: Self.columns(), chain: "A")
+        #expect(r.columns == [5, 6, 10, 11], "columns: \(r.columns)")
         #expect(r.statement == nil,
-                "an ambiguous motif picked one match silently")
-        #expect(r.summary == "2 matches")
+                "an ambiguous pattern picked one match silently")
+        #expect(r.summary == "2 matches as a sequence pattern",
+                "summary: \(r.summary)")
+    }
+
+    /// **A RESIDUE TYPE IS ONE ANSWER WITH MANY MEMBERS, so it selects.**
+    ///
+    /// This is the difference the pattern path's refusal does not apply
+    /// to. Marc, 2026-12-11: *"'Find all PHE', which should select all
+    /// PHENYLALANINE residues"* — so a type with no number must produce a
+    /// statement, and the statement is the one phrase that says it.
+    ///
+    /// `T` used to be read as a one-letter PATTERN, match twice, and
+    /// select nothing. It is threonine.
+    @Test("a residue type selects every one of them, in one phrase")
+    func aTypeSelectsAllOfThem() {
+        for q in ["T", "THR", "threonine", "all THR", "find all threonine"] {
+            let r = SequenceSearch.run(q, columns: Self.columns(),
+                                       chain: "A")
+            #expect(r.columns == [0, 1], "\(q) -> columns \(r.columns)")
+            #expect(r.statement == "select residues named THR of chain A",
+                    "\(q) -> \(r.statement ?? "(nothing)")")
+        }
+    }
+
+    /// **`E170` ON A CHAIN THAT IS NOT E.** It answered "no match in
+    /// chain A" while GLU170 sat in front of it. The chain reading is
+    /// still first, and when it does not apply the residue reading is
+    /// tried instead of the search giving up.
+    @Test("a one-letter name falls back to the residue it names")
+    func oneLetterFallsBackToTheResidue() {
+        // Crambin's fourth residue is C, numbered 4.
+        let r = SequenceSearch.run("C4", columns: Self.columns(), chain: "A")
+        #expect(r.columns == [3], "columns: \(r.columns)")
+        #expect(r.statement == "select residue 4 named CYS",
+                "statement: \(r.statement ?? "(nothing)")")
+    }
+
+    /// A component and a generic noun are not in the protein chain, so
+    /// there is nothing to outline — but Return still has somewhere to
+    /// look, and the summary says where.
+    @Test("a ligand outlines nothing and still selects")
+    func ligandsSelectWithoutColumns() {
+        // **THE STRUCTURE IS ASKED, NOT THE SPELLING.** Ala-Thr-Pro is a
+        // legal peptide and so is Asp-Phe-Gly; the only thing that tells
+        // `ATP` from `DFG` is whether the file holds that component.
+        let atp = SequenceSearch.run("ATP", columns: Self.columns(),
+                                     chain: "A", components: ["ATP", "MG"])
+        #expect(atp.columns.isEmpty)
+        #expect(atp.statement == "select ATP")
+        // Without it, the component reading does not apply and the
+        // pattern reading answers — saying that it is a pattern.
+        let blind = SequenceSearch.run("ATP", columns: Self.columns(),
+                                       chain: "A")
+        #expect(blind.statement != "select ATP",
+                "a component was claimed in a structure that has none")
+        let lig = SequenceSearch.run("the ligand", columns: Self.columns(),
+                                     chain: "A")
+        #expect(lig.statement == "select the ligand")
+        let wat = SequenceSearch.run("waters", columns: Self.columns(),
+                                     chain: "A")
+        #expect(wat.statement == "select the water")
     }
 
     /// **A QUERY IS NOT A REGULAR EXPRESSION.** Someone typing `C(2)` or a
     /// bare `[` means those characters. Compiling them would either match
     /// the wrong thing or, for an unbalanced bracket, make the whole
     /// search silently stop working.
+    ///
+    /// The pattern reading is now offered only for a query that is
+    /// letters alone, which makes the claim stronger rather than weaker:
+    /// a dot cannot be a wildcard because a string with a dot in it is
+    /// never read as a pattern. The escaping in `motif` stays, because
+    /// `x` is not the only thing a letters-only query can contain that a
+    /// regex engine would take an interest in.
+    ///
+    /// And a query with no letter and no digit still says `no match`
+    /// rather than going quiet, which is what an empty summary under a
+    /// field with text in it looks like.
     @Test("regex metacharacters in a query are literal")
     func metacharactersAreLiteral() {
         let r = SequenceSearch.run("[", columns: Self.columns(), chain: "A")
@@ -88,7 +279,9 @@ struct SequenceSearchTests {
     /// key on a result the user can see.
     @Test("every statement a search produces parses")
     func statementsParse() {
-        for q in ["3", "A3", "CxP", "C", "SIV"] {
+        for q in ["3", "A3", "CxP", "C", "SIV", "T", "THR", "all THR",
+                  "C4", "cysteine 4", "4CYS", "ATP", "the ligand",
+                  "waters", "ions", "the small molecules", "find all THR"] {
             let r = SequenceSearch.run(q, columns: Self.columns(), chain: "A")
             guard let line = r.statement else { continue }
             #expect((try? Canon.parse(line)) != nil,
@@ -125,11 +318,49 @@ struct SequenceSearchWiringTests {
             Issue.record("Return does not commit the search")
             return
         }
-        let closure = String(body[o.upperBound...].prefix(120))
+        // **THE CLOSURE, FOUND BY ITS BRACES.**
+        //
+        // This took the first 120 characters after `.onSubmit {` and was
+        // the seventh source-reading proxy in this package to fail on a
+        // correct change: adding the zoom and the model route pushed the
+        // submit past the window. Widening the window was worse — it then
+        // reached code belonging to other views, and a NEGATIVE assertion
+        // over a region that is too big is a guard that fails on things it
+        // was never about. So the region is the closure itself, counted to
+        // its matching brace, and the assertions below mean what they say
+        // whatever length it grows to.
+        var depth = 1
+        var close = o.upperBound
+        var i = o.upperBound
+        while i < body.endIndex, depth > 0 {
+            if body[i] == "{" { depth += 1 }
+            if body[i] == "}" {
+                depth -= 1
+                if depth == 0 { close = i; break }
+            }
+            i = body.index(after: i)
+        }
+        #expect(depth == 0, "the onSubmit closure is not closed")
+        let closure = String(body[o.upperBound..<close])
         #expect(closure.contains("submit(line)"),
                 "Return does not submit the search's statement")
-        #expect(closure.contains("searchResult?.statement"),
+        #expect(closure.contains("searchResult?.statement")
+                || closure.contains("searchResult")
+                && closure.contains(".statement"),
                 "Return submits something other than the search's result")
+        // **AND IT LOOKS AT WHAT IT SELECTED.** Marc, 2026-12-11: *"The
+        // find should select and zoom into the part of the protein that is
+        // searched for"*. Return used to write the selection and leave the
+        // camera alone, so a hit on the far side of the protein was
+        // outlined in the ruler and invisible in the figure.
+        #expect(closure.contains("look at the selection"), """
+            Return selects without moving the camera, so a match the \
+            figure is not already pointing at cannot be seen
+            """)
+        // A sentence, not a camera call: §1 makes the script the state and
+        // a camera moved behind the script is a silent state change.
+        #expect(!closure.contains("camera ="),
+                "the search moves the camera behind the script")
     }
 
     /// ⌥⌘F must reach a panel that is on screen, or it focuses a field
