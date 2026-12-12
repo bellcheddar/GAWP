@@ -1343,6 +1343,23 @@ public enum SceneRenderer {
                         .map { SIMD3<Float>(xs[$0], ys[$0], zs[$0]) }
                 }
             }
+            // **SIGNED, PAIRED CONTOURS — §2.2 decision 2.**
+            //
+            // *"detect Fo-Fc and set +3σ green / −3σ red symmetrically
+            // unasked — the most-used operation in ligand fitting,
+            // currently four commands."* Marc's own table, 2026-12-12,
+            // says the same: 2mFo-DFc blue at 1.0 σ, mFo-DFc green and red
+            // at ±3.0 σ.
+            //
+            // **DETECTED, NOT ASKED FOR.** `MapKind.isResidual` has been
+            // the test since `MTZ.swift` was written and nothing had ever
+            // read it. The user says `show the difference map`; they do
+            // not say "and also contour it at minus three and colour that
+            // one red", and a crystallographer who had to would notice.
+            let residual = scene.mapKind.isResidual
+            let positiveSlot = PaletteSlots.hue(residual ? 4 : 7,
+                                                step: .base)   // green/blue
+            let negativeSlot = PaletteSlots.hue(0, step: .base) // red
             if let (m, contour) = MapIsosurface.mesh(
                 from: map, sigmaLevel: mapSigma,
                 near: carveAround, carve: carveRadius) {
@@ -1350,7 +1367,23 @@ public enum SceneRenderer {
                 // conversion — I was hand-rolling a vertex type that does
                 // not exist. A density contour is conventionally neutral, so
                 // palette 0.
-                let mesh = InterleavedMesh(m, colourFor: { _ in 0 })
+                var mesh = InterleavedMesh(m,
+                                           colourFor: { _ in positiveSlot })
+                // The negative lobe, for a residual map only. Built from
+                // the same carve and the same radius, so the two halves of
+                // one claim cannot be contoured over different regions.
+                if residual, let (neg, _) = MapIsosurface.mesh(
+                    from: map, sigmaLevel: -mapSigma,
+                    near: carveAround, carve: carveRadius),
+                   neg.triangleCount > 0 {
+                    let red = InterleavedMesh(neg,
+                                              colourFor: { _ in negativeSlot })
+                    mesh = mesh.appending(red)
+                    notify("mesh      and −\(mapSigma)σ, "
+                           + "\(neg.triangleCount) triangles in red — "
+                           + "§2.2 decision 2 contours a residual map "
+                           + "both ways without being asked")
+                }
                 state.mapMesh = mesh
                 state.mapContour = contour.describe
                 notify("mesh      the map at \(contour.describe), "

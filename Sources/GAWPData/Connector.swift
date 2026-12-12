@@ -413,9 +413,20 @@ public enum Connectors {
                      path: "/pdbe/entry-files/{accession}.ccp4",
                      kind: "ccp4", egress: .accession,
                      lowercaseAccession: true),
+            // **`ccp4-diff`, NOT `ccp4`, AND THE DIFFERENCE IS THE CACHE.**
+            //
+            // `CacheKey` is (source, accession, kind, version). With both
+            // endpoints spelled `ccp4` the two maps of an entry shared one
+            // cache entry, so whichever was asked for second was served
+            // the first one's bytes — under the caption of the map that
+            // had been ASKED for. 1ATP showed "mFo-DFc map for 1ATP from
+            // PDBe · σ 0.249" over 2mFo-DFc data; the difference map's own
+            // σ is 0.102, and that number is the only thing on screen that
+            // disagreed. A wrong map under a confident label is the worst
+            // answer this fetch could give.
             Endpoint(id: "difference",
                      path: "/pdbe/entry-files/{accession}_diff.ccp4",
-                     kind: "ccp4", egress: .accession,
+                     kind: "ccp4-diff", egress: .accession,
                      lowercaseAccession: true),
         ],
         licence: "CC0 1.0", version: "2026-12",

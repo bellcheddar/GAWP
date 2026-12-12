@@ -23,6 +23,24 @@ public struct InterleavedMesh: Sendable {
 
     public init() {}
 
+    /// **TWO MESHES AS ONE, keeping the second one's own colours.**
+    ///
+    /// §2.2 decision 2's signed pair is one claim drawn in two colours —
+    /// the +3σ lobe and the −3σ lobe of the same residual map — and the
+    /// renderer has a single slot for the map. Concatenating the vertex
+    /// arrays and rebasing the indices is all that is needed, because
+    /// colour is a per-vertex channel here rather than a draw-call
+    /// uniform: that is what lets green and red live in one buffer.
+    public func appending(_ other: InterleavedMesh) -> InterleavedMesh {
+        guard !other.indices.isEmpty else { return self }
+        guard !indices.isEmpty else { return other }
+        var out = self
+        let base = UInt32(vertexCount)
+        out.vertices.append(contentsOf: other.vertices)
+        out.indices.append(contentsOf: other.indices.map { $0 + base })
+        return out
+    }
+
     /// **A COLOUR BOUNDARY IS REFINED; THE REST OF THE SURFACE IS NOT.**
     ///
     /// A vertex carries one palette slot, so the line where two categories

@@ -82,7 +82,22 @@ public enum MapIsosurface {
                                     // threshold − density: zero AT the
                                     // contour, negative where density is
                                     // above it.
-                                    brick.samples[i] = threshold - v
+                                    //
+                                    // **AND THE OTHER WAY ROUND BELOW
+                                    // ZERO — §2.2 decision 2.** A residual
+                                    // map is contoured at +3σ AND −3σ, and
+                                    // the negative lobe is where the model
+                                    // has atoms the data does not support:
+                                    // the half a crystallographer looks at
+                                    // first. `threshold − v` finds density
+                                    // ABOVE a level, so at −3σ it would
+                                    // enclose everything above −3σ — the
+                                    // whole map but its deepest holes,
+                                    // inside out. The sign of the level is
+                                    // the sign of the comparison.
+                                    brick.samples[i] = sigmaLevel < 0
+                                        ? v - threshold
+                                        : threshold - v
                                     any = true
                                     sampled += 1
                                 } else {

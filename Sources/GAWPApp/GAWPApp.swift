@@ -5402,6 +5402,23 @@ struct ShellView: View {
                 // label existed. The row has about 850 pt to sit in and
                 // wants a little over 400.
                 HStack(spacing: Chrome.hair) {
+                    // **DENSITY, LEFT OF B-FACTOR.** Marc, 2026-12-12:
+                    // *"Add a 'Density' button to the left of the
+                    // 'B-factor' button which displays the 2mFo-DFc at 1
+                    // sigma; make the button toggle to show the
+                    // 'Difference' (mFo-Fc) on a second click."*
+                    //
+                    // **NOT A `SequenceColouring` CASE**, though the row
+                    // it sits in is built from that enum. Every case there
+                    // answers "what are these residues coloured BY" and
+                    // owns a `colour the protein by …` sentence; density
+                    // is a thing shown, not a colouring, and forcing it
+                    // into the enum would put a `show` verb behind a
+                    // property name in `scriptColourMode`'s reverse
+                    // lookup — which reads `structureStatement` back by
+                    // exact string equality and would then match a
+                    // sentence that colours nothing.
+                    densityChip
                     ForEach(SequenceColouring.allCases, id: \.self) { c in
                         sequenceColourChip(c)
                     }
@@ -5412,6 +5429,58 @@ struct ShellView: View {
                       + "colours the figure is already using.")
             }
         }
+    }
+
+    /// **THE DENSITY BUTTON, which is a sentence like every other.**
+    ///
+    /// One click says `show the map`, a second says `show the difference
+    /// map`, a third puts it away — because a button that only ever turns
+    /// something on is a button you cannot undo, and `hide` is the verb
+    /// the grammar already has for that.
+    ///
+    /// The label follows what is in force rather than what the next click
+    /// will do. A control captioned with its own future tense reads as a
+    /// description of the figure and is wrong half the time it is on
+    /// screen; this one says what you are looking at.
+    @ViewBuilder
+    private var densityChip: some View {
+        let kind = scene.scene.mapShown ? scene.scene.mapKind : nil
+        let on = kind != nil
+        let label = kind == .difference ? "Difference" : "Density"
+        Button {
+            switch kind {
+            case nil: submit("show the map")
+            case .twoFoFc: submit("show the difference map")
+            default: submit("hide the map")
+            }
+        } label: {
+            Text(label)
+                .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                              weight: on ? .semibold : .regular))
+                .foregroundStyle(swiftUIColour(on ? theme.accent
+                                                  : theme.secondaryText))
+                .padding(.horizontal, Chrome.inner)
+                .padding(.vertical, Chrome.hair)
+                .fixedSize(horizontal: true, vertical: false)
+        }
+        .buttonStyle(.plain)
+        .glassSurface(theme, radius: Chrome.wellRadius)
+        .overlay(
+            RoundedRectangle(cornerRadius: Chrome.wellRadius,
+                             style: .continuous)
+                .strokeBorder(swiftUIColour(on ? theme.accent : theme.border)
+                                .opacity(on ? 0.9 : 0.4),
+                              lineWidth: 1)
+        )
+        .help(kind == nil
+              ? "Fetch this entry's deposited 2mFo-DFc map and contour it "
+                + "at 1.0 σ, carved 2 Å around the structure."
+              : kind == .twoFoFc
+              ? "Showing 2mFo-DFc at 1.0 σ. Click for the mFo-DFc "
+                + "difference map at 3.0 σ."
+              : "Showing the mFo-DFc difference map at 3.0 σ. Click to "
+                + "put the density away.")
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }
 
     /// One chip in the row above the ruler.
