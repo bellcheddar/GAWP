@@ -15987,11 +15987,36 @@ struct RamachandranOverlay: View {
     /// has the height does the arithmetic. Neither guesses.
     var onCaptionHeight: (CGFloat) -> Void = { _ in }
 
+    /// **HOW MUCH COLUMN IS LEFT UNDER THE PLOT AND ITS CAPTION.**
+    ///
+    /// Zero for the floating overlay, where there is none. The panel
+    /// computes it from the same geometry it computes the square from, so
+    /// the two cannot disagree about how much room there is. See
+    /// `outliers` for what fills it and why the plot cannot.
+    var spare: CGFloat = 0
+
+    /// Needed to turn an outlier into a name and a sentence. Nil keeps the
+    /// list away rather than printing residue indices, which are an
+    /// implementation detail no reader has ever been shown.
+    var outlierStructure: Structure? = nil
+
     /// The plot is square and sized so it reads at a glance without taking
     /// the figure's space. §2's grid unit keeps it on the same rhythm as
     /// every other panel.
+    /// **THE AXIS GUTTER**, in points: the ψ scale up the left and the φ
+    /// scale under the bottom.
+    ///
+    /// A Ramachandran plot with no numbers on it is a scatter of dots in a
+    /// box. The 0° cross was the only orientation a reader was given, and
+    /// which way is +180 is exactly what a reader coming to the panel does
+    /// not know. The square loses these points rather than the labels
+    /// being drawn inside it: the top-left quadrant is where the α points
+    /// are, and that is the corner a label would land in.
+    static let axisGutter: CGFloat = 26
+
     private var side: CGFloat {
-        sideOverride ?? CGFloat(IconMetrics.gridUnit) * 26
+        max(60, (sideOverride ?? CGFloat(IconMetrics.gridUnit) * 26)
+              - Self.axisGutter)
     }
     private var hitRadius: Double { 0.035 }
 
@@ -16015,10 +16040,199 @@ struct RamachandranOverlay: View {
     }
 
     /// The plot and its caption, which both callers want.
+    /// **THE PLOT WITH NUMBERS ON IT.**
+    ///
+    /// ψ up the left, φ along the bottom, −180 / 0 / 180 on each. The
+    /// labels sit OUTSIDE the square, in `axisGutter`, because the inside
+    /// of a Ramachandran plot is not empty where a label would go: the
+    /// top-left quadrant holds the α points, which in 1ATP is the densest
+    /// region on the plot.
+    private var axedPlot: some View {
+        let tick = CGFloat(TypeScale.size(.caption)) - 2
+        let ink = swiftUIColour(theme.secondaryText)
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .top, spacing: 4) {
+                // The ψ scale, top to bottom, which is +180 down to −180
+                // because the plot's own y runs the reader's way up.
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text("180").font(.system(size: tick)).foregroundStyle(ink)
+                    Spacer(minLength: 0)
+                    Text("ψ").font(.system(size: tick, weight: .semibold))
+                        .foregroundStyle(ink)
+                    Spacer(minLength: 0)
+                    Text("−180").font(.system(size: tick))
+                        .foregroundStyle(ink)
+                }
+                .frame(width: Self.axisGutter - 4, height: side)
+                plot
+            }
+            HStack(spacing: 0) {
+                Spacer(minLength: 0).frame(width: Self.axisGutter)
+                Text("−180").font(.system(size: tick)).foregroundStyle(ink)
+                Spacer(minLength: 0)
+                Text("φ").font(.system(size: tick, weight: .semibold))
+                    .foregroundStyle(ink)
+                Spacer(minLength: 0)
+                Text("180").font(.system(size: tick)).foregroundStyle(ink)
+            }
+            .frame(width: Self.axisGutter + side)
+        }
+    }
+
+    /// **THE OUTLIERS, NAMED AND CLICKABLE — AND WHY THEY ARE HERE.**
+    ///
+    /// Marc, twice: *"Resize the ramachandran plot to fill and fit its
+    /// panel"* (2026-12-10) and *"Ramachandran plot still not filling the
+    /// panel"* (2026-12-11). Measured in the real window on 2026-12-12
+    /// with `--tab rama --expand`: the expanded panel is about 1140 px of
+    /// column and the plot with its caption uses about 535 of them. The
+    /// rest is black.
+    ///
+    /// **AND THE PLOT CANNOT TAKE IT.** φ and ψ both run −180 to 180, so
+    /// the plot is square by construction; the column is 304 pt wide and
+    /// far taller than that, so the square is WIDTH-limited and is already
+    /// as large as it can be. Stretching it would be a lie about the
+    /// axes — a Ramachandran plot with a different scale on each axis is
+    /// not one.
+    ///
+    /// So the space is filled with the thing a reader opens this panel
+    /// for. The caption has always said "4 outliers" and never which
+    /// four, and finding them meant hunting four dots among 352. Each row
+    /// writes the same sentence a click on its dot writes, through the
+    /// same `onStatement` — which the margin turns into a select AND a
+    /// look at — so the list and the plot cannot disagree about what a
+    /// point is.
+    ///
+    /// Only in the panel, and only when there is room: as an overlay
+    /// floating over the figure there is none, and a list that pushed the
+    /// plot off its own glass would be worse than the black.
+    @ViewBuilder
+    private var outliers: some View {
+        let bad = placed.filter { $0.region == .outlier }
+        // **AND THEN THE ALLOWED ONES, WHICH IS WHAT FILLS IT.**
+        //
+        // Four outliers is four rows, and on a well-refined structure it
+        // is none — so a list of outliers alone leaves most of the panel
+        // black on exactly the files that look best. The allowed band is
+        // the one a reviewer reads next: 1ATP is 352 residues, 294
+        // favoured and 4 outliers, so 54 are allowed-but-not-favoured,
+        // and that is more than the column can show. The space decides
+        // how many, which means this panel is full on any structure that
+        // has something to say and short only when there is nothing.
+        let ok = placed.filter { $0.region == .allowed }
+        if spare > 40, !(bad.isEmpty && ok.isEmpty),
+           let s = outlierStructure {
+            // **AS MANY AS FIT, AND THE COUNT OF THE REST.** A list that
+            // runs past the panel is the scrollbar the plot was moved out
+            // of in the first place.
+            // **THE COUNT IS IN THE HEADING, NOT IN A LAST LINE.**
+            //
+            // It was `and 48 more` at the foot of the list, which is the
+            // one row a clip takes first — so the list had to be sized
+            // conservatively to protect it, and the panel came back with
+            // 75 pt of black under ten rows. Measured in the real window
+            // on 2026-12-12. With the total in the heading the list can
+            // fill the space it has: over-filling now costs one residue
+            // off the bottom and nothing a reader needs, and the only
+            // honest alternative — measuring a row and reporting it back,
+            // as the caption does — is a second geometry round trip for
+            // a line of text whose height is a type size.
+            //
+            // **THE ROW IS MEASURED, NOT ESTIMATED — like the caption
+            // above it, and for the same reason.**
+            //
+            // It was `caption + 4`, which left three rows of black; then
+            // `caption + 2`, which drew half a row into the clip. Both
+            // were guesses at a height SwiftUI already knows, and the
+            // comment over `onCaptionHeight` says what happens to guesses
+            // here: *"every attempt to guess was wrong somewhere"*. So the
+            // first row reports what it actually came out as, and the
+            // arithmetic uses that. It converges in one pass because a
+            // row's height does not depend on how many rows there are.
+            let rowHeight = max(8, measuredRow)
+            let headings: CGFloat = (bad.isEmpty ? 0 : rowHeight)
+                + (ok.isEmpty ? 0 : rowHeight)
+            // **NO SAFETY ROW, BECAUSE THE ROW IS MEASURED.** While the
+            // height was a guess this took one row off the end, since
+            // filling to the last point left a HALF-DRAWN row at the clip
+            // — which reads as a bug rather than as a list that is longer
+            // than the panel. With the real pitch the division is exact
+            // and the margin is waste.
+            let room = max(1, Int((spare - headings) / rowHeight))
+            let badShown = Array(bad.prefix(room))
+            let okShown = Array(ok.prefix(max(0, room - badShown.count)))
+            VStack(alignment: .leading, spacing: 1) {
+                if !badShown.isEmpty {
+                    listHeading("outliers · \(bad.count)")
+                    ForEach(Array(badShown.enumerated()), id: \.offset) {
+                        _, p in outlierRow(p, in: s)
+                    }
+                }
+                if !okShown.isEmpty {
+                    listHeading("allowed, not favoured · \(ok.count)")
+                    ForEach(Array(okShown.enumerated()), id: \.offset) {
+                        _, p in outlierRow(p, in: s)
+                    }
+                }
+            }
+        }
+    }
+
+    private func listHeading(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                          weight: .semibold))
+            .foregroundStyle(swiftUIColour(theme.secondaryText))
+    }
+
+    /// What one row of the list actually came out as, in points, reported
+    /// by the first row that drew. See `rowHeight` in `outliers`.
+    @State private var measuredRow: CGFloat = 15
+
+    private func outlierRow(_ p: RamachandranPlot.Placed,
+                            in s: Structure) -> some View {
+        let name: String = {
+            guard p.residueIndex >= 0, p.residueIndex < s.residues.count
+            else { return "residue" }
+            let r = s.residues[p.residueIndex]
+            let chain = s.chains[Int(r.chainIndex)].authAsymID
+            return r.label(chainID: chain)
+        }()
+        return Button {
+            if let line = RamachandranPlot.statement(for: p, in: s) {
+                onStatement(line)
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Text(name)
+                    .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                                  design: .monospaced))
+                    .foregroundStyle(swiftUIColour(theme.text))
+                Text("φ \(Int(p.phi.rounded()))° ψ \(Int(p.psi.rounded()))°")
+                    .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                    .foregroundStyle(swiftUIColour(theme.secondaryText))
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+            // **THE ROW REPORTS ITS OWN HEIGHT.** One point of the VStack's
+            // spacing goes with it, because what `room` divides by is the
+            // pitch from one row to the next rather than the height of a
+            // line of text.
+            .background(GeometryReader { r in
+                Color.clear
+                    .onAppear { measuredRow = r.size.height + 1 }
+                    .onChange(of: r.size.height) { _, h in
+                        measuredRow = h + 1
+                    }
+            })
+        }
+        .buttonStyle(.plain)
+    }
+
     private var inner: some View {
         VStack(alignment: .leading,
                spacing: CGFloat(IconMetrics.gridUnit) / 2) {
-            plot
+            axedPlot
             // §9 MODEL HONESTY: the plot says what its regions are from.
             // `Ramachandran.isMolProbityEquivalent` is false, and a reader
             // who took these for MolProbity contours would report an outlier
@@ -16049,6 +16263,8 @@ struct RamachandranOverlay: View {
                             onCaptionHeight(h)
                         }
                 })
+            // The panel's leftover height, put to work. See `outliers`.
+            outliers
         }
     }
 

@@ -1001,7 +1001,34 @@ struct MarginView: View {
                         // sizes other than the one they were measured at.
                         // See `RamachandranOverlay.fills`.
                         sideOverride: side,
-                        onCaptionHeight: { ramaCaptionHeight = $0 })
+                        onCaptionHeight: { ramaCaptionHeight = $0 },
+                        // **WHAT IS LEFT UNDER THE SQUARE**, from the same
+                        // geometry the square comes from, so the panel and
+                        // the plot cannot disagree about how much room
+                        // there is. φ and ψ both run −180 to 180, so the
+                        // plot is square and in a 304 pt column it is
+                        // WIDTH-limited: measured in the real window on
+                        // 2026-12-12, the expanded panel is about 1140 px
+                        // of column and the plot with its caption uses
+                        // about 535. Marc has asked twice for it to fill
+                        // the panel and the square cannot — stretching it
+                        // would put a different scale on each axis, which
+                        // is not a Ramachandran plot. So the remainder
+                        // gets the outliers, which the caption has always
+                        // counted and never named.
+                        //
+                        // **AND IT KNOWS ABOUT THE AXIS GUTTER**, because
+                        // the overlay takes it out of `sideOverride` to
+                        // make room for the ψ and φ scales: the square it
+                        // draws is `side - axisGutter`, so a `spare` that
+                        // subtracted the whole of `side` was short by the
+                        // gutter less the φ row and the panel came back
+                        // with three rows of black under a full list.
+                        spare: max(0, space.size.height - side
+                                      + RamachandranOverlay.axisGutter
+                                      - ramaCaptionHeight * 2
+                                      - gap * 3),
+                        outlierStructure: s)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             } else {
