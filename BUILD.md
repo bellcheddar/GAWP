@@ -713,6 +713,38 @@ the plot's contents.
 A hit must **select it, zoom to it, and highlight it in the sequence ruler**
 — all three, not just the selection.
 
+**MEASURED 2026-12-11, before any of it was written.** `SequenceSearch` is
+187 lines and answers exactly three shapes: a bare number, one or two chain
+letters followed by digits, and a motif matched over the chain's ONE-LETTER
+sequence. Everything else falls into the third case. So:
+
+| typed | what it is read as | what happens |
+|---|---|---|
+| `PHE-129`, `PHE129` | one-letter motif, 3+ letters so not a name | no match |
+| `129PHE` | one-letter motif (no leading letters) | no match |
+| `PHENYLALANINE 129` | one-letter motif | no match |
+| `ATP` | the tripeptide Ala-Thr-Pro | no match in all 30 fixtures |
+| `GLY` | the tripeptide Gly-Leu-Tyr | **matches in 1n8z, 1ppn, 9pap** |
+| `DFG`, `GxGxxG` | one-letter motif | works — this is what it was built for |
+| `E170` | chain E, residue 170 | *"no match in chain A"*, though a
+  structural biologist writing `E170` almost always means GLU170 |
+
+So the box is not broken in the way it looks. It answers the kinase-motif
+question it was written for and reads every other query as a peptide motif.
+Three of the thirty committed fixtures return a confident WRONG answer to
+`GLY` — a Gly-Leu-Tyr tripeptide, outlined and offered for selection with
+no hint that it understood the word differently. `PHE` and `ATP` happen to
+miss in all thirty, which is why it reads to a user as *"doesn't find
+anything"* rather than as a liar.
+
+It also searches ONE CHAIN: `run(_:columns:chain:)` takes the panel's chain
+and answers *"no match in chain A"* for anything elsewhere.
+
+**The silent-wrong-answer band is what makes this urgent.** `README.md`
+publishes *silently wrong: 0* for the grammar. This box is not the grammar
+and is not covered by that measurement, and it is currently the one place
+in the app that answers a question it misunderstood without saying so.
+
 And it must take **common words through the language model**: *"Find all
 PHE"* selects every phenylalanine.
 
