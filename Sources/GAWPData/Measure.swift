@@ -25,6 +25,25 @@ public enum MeasureKind: String, Sendable, Equatable {
     case rmsd
     case radiusOfGyration = "radius of gyration"
     case centreOfMass = "centre of mass"
+    // **THE PLIP KINDS — Marc, 2026-12-12.** *"displays all PLIP
+    // interactions with the ligand."* `Interactions.profile` has computed
+    // all eight since the annotations panel was built, with the atom pairs
+    // and the distances; `measure` could reach two of them. Asked for any
+    // of these, it answered either "could not resolve two selections" —
+    // for a sentence that named both — or, worse, the plain contact count
+    // under the name of the kind that was asked for.
+    case hydrophobic
+    case saltBridges = "salt bridges"
+    case metalCoordination = "metal coordination"
+    case halogenBonds = "halogen bonds"
+    case waterBridges = "water bridges"
+    case piStacking = "π-stacking"
+    case piCation = "π-cation"
+    /// **ALL OF THEM AT ONCE**, which is what a binding site is looked at
+    /// as. Marc, 2026-12-12: *"displays all PLIP interactions with the
+    /// ligand."* One sentence rather than nine, because the script is the
+    /// record of what was done and nine lines per click would bury it.
+    case interactions
 
     /// **THE UNIT OF THE SINGLE NUMBER, IN ONE PLACE.**
     ///
@@ -45,7 +64,14 @@ public enum MeasureKind: String, Sendable, Equatable {
         case .distance, .rmsd, .radiusOfGyration: return " Å"
         // A count has no unit, and a centre of mass is three numbers whose
         // own text carries them.
-        case .hydrogenBonds, .contacts, .clashes, .centreOfMass: return ""
+        // A count has no unit. The PLIP kinds are counts too: each row
+        // carries its own distance, and the measurement itself is "how
+        // many of these are there", not one number in Å.
+        case .hydrogenBonds, .contacts, .clashes, .centreOfMass,
+             .hydrophobic, .saltBridges, .metalCoordination,
+             .halogenBonds, .waterBridges, .piStacking, .piCation,
+             .interactions:
+            return ""
         }
     }
 }
@@ -135,6 +161,17 @@ public struct MeasureResult: Sendable, Equatable {
         case .hydrogenBonds:
             head = "\(pairs.count) bond\(pairs.count == 1 ? "" : "s")"
         case .contacts, .clashes:
+            head = "\(pairs.count) \(kind.rawValue)"
+        // **AND THE PLIP KINDS COUNT TOO.** Without a case here every
+        // one of them fell to `default`, which formats `value` — and
+        // these have none, because the measurement IS how many there
+        // are. Six kinds that had just been computed correctly each
+        // printed its own criteria beside a dash where the number
+        // belongs. The kind's raw value is the noun, so no second
+        // table of plurals can drift away from the enum.
+        case .hydrophobic, .saltBridges, .metalCoordination,
+             .halogenBonds, .waterBridges, .piStacking, .piCation,
+             .interactions:
             head = "\(pairs.count) \(kind.rawValue)"
         default:
             head = value.map { String(format: "%.2f", $0) + kind.unit } ?? "—"
@@ -482,6 +519,63 @@ public enum Measure {
             kind: .contacts, subject: "", value: nil, pairs: pairs,
             criteria: String(format: "van der Waals contact within %.1f Å", tolerance),
             frozen: frozen)
+    }
+
+    /// **ANY PLIP KIND, from the profile that already computes them all.**
+    ///
+    /// Marc, 2026-12-12: *"displays all PLIP interactions with the
+    /// ligand … with distances displayed next to the bond."*
+    ///
+    /// **THE GEOMETRY IS NOT REIMPLEMENTED HERE.** `Interactions` owns the
+    /// criteria for all eight kinds, prints them with every count, and the
+    /// annotations panel shows those numbers. A second salt-bridge rule in
+    /// `Measure` would be a second answer to the same question, and the
+    /// panel and the measurement would disagree in front of the user. This
+    /// reads the profile and reshapes its contacts into pairs.
+    ///
+    /// Returns nil for a kind the profile did not compute, which is a
+    /// different thing from one it computed as zero — `Kind.count` is
+    /// optional for exactly that reason, and a caller that flattened the
+    /// two would report "no salt bridges" for "salt bridges not computed".
+    public static func interaction(_ s: Structure, named kind: MeasureKind,
+                                   between a: Selection, and b: Selection,
+                                   frozen: String = Aligner.today())
+        -> MeasureResult? {
+        let profile = Interactions.profile(s, subject: a, environment: b)
+        func rows(_ k: Interactions.Kind) -> [MeasuredPair] {
+            k.contacts.compactMap { c in
+                guard let i = c.subjectAtoms.first,
+                      let j = c.environmentAtoms.first else { return nil }
+                return MeasuredPair(a: i, b: j, value: c.distance,
+                                    usedHydrogen: false)
+            }
+        }
+        // **`measure the interactions` IS EVERY KIND, and says which it
+        // found.** One sentence for a binding site, because that is how a
+        // binding site is looked at — and the criteria line names each
+        // kind with its own count, so an answer of 16 can be read back as
+        // the kinds it came from rather than being one unexplained number.
+        if kind == .interactions {
+            let computed = profile.filter { $0.count != nil }
+            guard !computed.isEmpty else { return nil }
+            let found = computed.filter { ($0.count ?? 0) > 0 }
+            let summary = found.isEmpty
+                ? "none of \(computed.count) PLIP kinds"
+                : found.map { "\($0.count ?? 0) \($0.name)" }
+                    .joined(separator: ", ")
+            return MeasureResult(
+                kind: kind, subject: "", value: nil,
+                pairs: computed.flatMap(rows),
+                criteria: "PLIP criteria, per kind — \(summary)",
+                frozen: frozen)
+        }
+        let wanted = kind.rawValue
+        guard let found = profile.first(where: { $0.name == wanted }),
+              found.count != nil
+        else { return nil }
+        return MeasureResult(kind: kind, subject: "", value: nil,
+                             pairs: rows(found), criteria: found.criteria,
+                             frozen: frozen)
     }
 
     /// A steric clash: van der Waals overlap between atoms that are not

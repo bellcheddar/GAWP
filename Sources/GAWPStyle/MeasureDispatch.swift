@@ -178,6 +178,31 @@ public enum LoadDefaults {
             : (selfComparable ? a : nil)
 
         switch subject {
+        // **THE PLIP KINDS FIRST, because the generic cases below match
+        // by substring and would swallow them.**
+        //
+        // Marc, 2026-12-12: *"displays all PLIP interactions with the
+        // ligand."* Before this, `measure hydrophobic contacts between the
+        // protein and the ligand` reached `k.contains("contact")`, dropped
+        // the word "hydrophobic", and answered **86 contacts · van der
+        // Waals contact within 0.5 Å** — the ALL-contacts number, under
+        // the name of the kind that was asked for. PLIP's hydrophobic
+        // count for that structure is 9. A silently widened measurement
+        // reported with its criteria attached is the most convincing wrong
+        // answer this file can produce, and the criteria line made it look
+        // checked.
+        //
+        // `measure salt bridges between the protein and the ligand` fell
+        // to `default` and was refused with *"GAWP could not resolve two
+        // selections"* — for a sentence that names both. The message
+        // blamed the phrasing for a feature that was simply absent, which
+        // is R2's plausible wrong answer in an error path.
+        case let k where Self.plipKind(k) != nil:
+            guard let a, let b, let kind = Self.plipKind(k) else { return nil }
+            // nil, not a zero result: `Interactions` returns a count of nil
+            // for a kind it could not compute, and answering 0 would say
+            // the structure has none of them.
+            return Measure.interaction(s, named: kind, between: a, and: b)
         case let k where k.contains("hydrogen"):
             guard let a, let b else { return nil }
             return Measure.hydrogenBonds(s, between: a, and: b)
@@ -312,6 +337,38 @@ public extension LoadDefaults {
     /// **Why a measurement did not happen, in one sentence, for BOTH
     /// binaries.**
     ///
+    /// **THE SPELLINGS OF THE PLIP KINDS, longest first.**
+    ///
+    /// Longest first because `π-stacking` and `stacking` both name it and
+    /// a shorter key must not win over a longer one that also matches.
+    /// `hydrophobic` is listed without "contacts" because the noun is
+    /// optional — `measure hydrophobic contacts` and `measure the
+    /// hydrophobic interactions` are the same request — and it is tested
+    /// before the generic `contact` case for exactly that reason.
+    static func plipKind(_ k: String) -> MeasureKind? {
+        let table: [(String, MeasureKind)] = [
+            ("metal coordination", .metalCoordination),
+            ("water bridge", .waterBridges),
+            ("salt bridge", .saltBridges),
+            ("halogen bond", .halogenBonds),
+            ("pi-stacking", .piStacking),
+            ("π-stacking", .piStacking),
+            ("pi stacking", .piStacking),
+            ("stacking", .piStacking),
+            ("pi-cation", .piCation),
+            ("π-cation", .piCation),
+            ("pi cation", .piCation),
+            ("hydrophobic", .hydrophobic),
+            // Last of the specific kinds and before the bare metals and
+            // halogens, so `measure the hydrophobic interactions` is
+            // hydrophobic rather than everything.
+            ("interaction", .interactions),
+            ("metal", .metalCoordination),
+            ("halogen", .halogenBonds),
+        ]
+        return table.first { k.contains($0.0) }?.1
+    }
+
     /// `gawp-cli` printed "NOT MEASURED: GAWP could not resolve two
     /// selections for `X`" and the app printed NOTHING -- its dispatch ends
     /// `guard let result = … else { continue }`, so a measurement a user
