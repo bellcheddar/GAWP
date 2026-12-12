@@ -7277,14 +7277,41 @@ struct ShellView: View {
     /// asked rather than that the structure has none.
     private func adoptDomains(_ map: [Int: String]) {
         guard !map.isEmpty, var s = structure else { return }
+        // **NOTHING HAPPENS WHEN NOTHING CHANGED.** The fetch can land
+        // more than once for one model — a reload, a second chain
+        // resolving to the same accession — and the first version of this
+        // called `rebuildFromScript()` every time it did. That is a full
+        // script re-run triggered by a network response arriving, on every
+        // structure Pfam has an opinion about, which is nearly all of
+        // them. The gate caught it as a hover failure on 1UBQ: the row is
+        // asked what is under the pointer while the rebuild is replacing
+        // the view that would answer.
+        guard s.domains != map else { return }
         s.domains = map
         s.domainSource = "Pfam"
         structure = s
+        // **AND THE RULER'S ROW GETS THEM TOO**, so the Domains button has
+        // something to colour by. The ribbon was built from the sequence
+        // at load, before the fetch returned.
         if let r = ribbon {
             ribbon = r.withDomains(map,
                                    colours: ColourScheme.domainColours(s))
         }
-        rebuildFromScript()
+        // **THE SAME RE-APPLY THE MOTIFS USE, AND NOT THE DEFAULT THEY
+        // TAKE.** `structureRevision` re-renders a figure that is already
+        // asking for domains, so clicking Domains before Pfam answered
+        // does not leave it grey for good — the exact defect recorded
+        // against `adoptMotifs`.
+        //
+        // What is deliberately NOT copied is the motif path's "if nobody
+        // chose a colour, switch to this one". KLIFS answers for kinases
+        // and GPCRdb for receptors, so that default fires on a minority of
+        // structures and says something specific when it does. Pfam
+        // answers for nearly every protein there is, so the same line
+        // would quietly make Domains the colouring of every figure GAWP
+        // ever opens — a default nobody asked for, arriving a second after
+        // the window did.
+        structureRevision += 1
     }
 
     private func adoptMotifs() {
