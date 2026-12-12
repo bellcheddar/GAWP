@@ -109,7 +109,17 @@ struct VerbTests {
         ("select residues within 5 Å of ATP", "select residues within 5 Å of ATP"),
         // `at` is a SIZE for export and a CONTOUR for a map.
         ("export the figure at 1200x900", "export the figure at 1200x900"),
-        ("show the difference map at 3 sigma", "show the map at 3 sigma"),
+        // **THIS LINE USED TO ASSERT THE DEFECT.** It expected
+        // `show the difference map at 3 sigma` to render as `show the map
+        // at 3 sigma` — the word DROPPED — and it passed for as long as
+        // that was true. The claim it was making is about `at` being a
+        // contour and not a camera word, and `at 3 sigma` survives either
+        // way, so the wrong half of the pair was never what the test was
+        // looking at. See `Entity.differenceMap`: a difference map is a
+        // different map, and `SYMMETRY_MAPS.md` §2.2's own example is this
+        // exact sentence.
+        ("show the difference map at 3 sigma",
+         "show the difference map at 3 sigma"),
         // `about` is still `spin`'s axis, and `around` still only spin's.
         ("spin about y for 5 seconds", "spin about y for 5 seconds"),
         // `to` is still a TARGET for align and compare, not a colour.

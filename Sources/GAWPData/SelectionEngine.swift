@@ -498,7 +498,7 @@ public struct SelectionEngine {
                     + "them; to select atoms NEAR one, say what you want of "
                     + "this copy, because that is where the atoms are.")
 
-        case .map:
+        case .map, .differenceMap:
             // A MAP HAS NO ATOMS. `the map` is a volume, and `show the map as
             // mesh` is handled by the volume renderer rather than the
             // selection engine — so asking this engine to resolve it is a
@@ -508,7 +508,7 @@ public struct SelectionEngine {
             // empty selection is indistinguishable from "nothing matched", and
             // INTERFACE.md §0 lists exactly that silence as PyMOL tell 7.
             throw SelectionError.notAnAtomSelection(
-                "the map",
+                entity.canonical,
                 because: "it is a volume, drawn by the volume renderer. "
                     + "Select the atoms you want it carved around instead.")
 

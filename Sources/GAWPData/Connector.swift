@@ -379,6 +379,48 @@ public enum Connectors {
         licence: "CC0 1.0", version: "2026-11",
         summary: "per-residue fit to the density")
 
+    /// **PDBe's PRECOMPUTED CRYSTALLOGRAPHIC MAPS**, which is what makes
+    /// `show the electron density` a sentence that draws something.
+    ///
+    /// Marc, 2026-12-12: *"Maps will be pulled from common sources such as
+    /// RCSB if available or calculated for older structures using
+    /// gemmi/ctxb tools we already have installed."*
+    ///
+    /// **CALCULATING THEM IS BLOCKED, BOTH WAYS, so fetching is the route.**
+    /// `StructureFactors` transforms reflections by DIRECT SUMMATION and
+    /// says so in its own header — *"a real dataset needs an FFT; this
+    /// path is for small maps and tests"* — and refuses past a size limit
+    /// rather than taking hours. gemmi exists here only as a Python module
+    /// under `/opt/anaconda3`, and GAWP ships sandboxed, so it cannot
+    /// spawn it. An FFT and the `-sf.cif` structure factors are the
+    /// fallback for entries PDBe has no map for; that is separate work.
+    ///
+    /// **NO NEW HOST AND NO NEW LICENCE.** `www.ebi.ac.uk` already serves
+    /// SIFTS, Pfam and the validation report, at this same `.accession`
+    /// egress class — a four-character entry id, carrying nothing of the
+    /// user's. And the format is CCP4, which `MapReader` already reads for
+    /// EMDB, so the map arrives in a path that is already exercised.
+    ///
+    /// Verified 2026-12-12: both files are 200 at 1.66 MB for 1ATP.
+    /// Lowercase, like the validation report on the same host and for the
+    /// same reason — `/pdbe/entry-files/1ATP.ccp4` is a 404, and a 404
+    /// reads as "this entry has no map" when the only fact is that the
+    /// question was spelled wrong.
+    public static let pdbeMaps = ConnectorManifest(
+        id: "pdbe-maps", name: "PDBe maps", host: "www.ebi.ac.uk",
+        endpoints: [
+            Endpoint(id: "2fofc",
+                     path: "/pdbe/entry-files/{accession}.ccp4",
+                     kind: "ccp4", egress: .accession,
+                     lowercaseAccession: true),
+            Endpoint(id: "difference",
+                     path: "/pdbe/entry-files/{accession}_diff.ccp4",
+                     kind: "ccp4", egress: .accession,
+                     lowercaseAccession: true),
+        ],
+        licence: "CC0 1.0", version: "2026-12",
+        summary: "2mFo-DFc and mFo-DFc maps, precomputed")
+
     public static let sifts = ConnectorManifest(
         id: "sifts", name: "PDBe SIFTS", host: "www.ebi.ac.uk",
         endpoints: [
@@ -542,8 +584,8 @@ public enum Connectors {
         hasLocalEquivalent: true)
 
     public static let all: [ConnectorManifest] =
-        [rcsb, rcsbModels, sifts, pdbeValidation, uniprot, pfam, klifs,
-         gpcrdb, alphafold, ccd, emdb,
+        [rcsb, rcsbModels, sifts, pdbeValidation, pdbeMaps, uniprot, pfam,
+         klifs, gpcrdb, alphafold, ccd, emdb,
          localFilesystem]
 
     /// `DATASOURCES.md` §4's v1 shipping set: "RCSB · PDBe + SIFTS ·

@@ -249,6 +249,28 @@ public enum Entity: String, Sendable, Equatable, CaseIterable {
     /// that accepts filters and property ramps — which only an entity can be.
     /// As a bare literal it could take neither.
     case map
+    /// **THE DIFFERENCE MAP IS A DIFFERENT MAP, 2026-12-12.**
+    ///
+    /// `show the difference map` used to canonicalise to `show the map`:
+    /// `("the difference map", .map)` in `Vocabulary` mapped the phrase to
+    /// the bare entity, so the word was DROPPED and the user was shown the
+    /// 2mFo-DFc map without being told. Asking for the one map that shows
+    /// what the model fails to explain, and silently getting the one that
+    /// shows what it does, is the worst shape a wrong answer can take.
+    ///
+    /// The comment that justified it cited `SYMMETRY_MAPS.md` §2.2
+    /// decision 2 — "the difference is detected from the data, not
+    /// asserted by the user". **That misreads the decision.** Decision 2
+    /// is about applying signed paired contours AUTOMATICALLY once a
+    /// difference map is in play, and §2.2's own worked example is
+    /// `show the difference map at 3 sigma -> +3σ green, −3σ red`. The
+    /// spec always expected the user to be able to name it.
+    ///
+    /// Two entities rather than a modifier because they ARE two things:
+    /// different coefficients, different default contour, different
+    /// convention for colour, and — now that GAWP fetches them — different
+    /// files. Marc's own table (2026-12-12) lists them as separate rows.
+    case differenceMap = "the difference map"
     /// **The Ramachandran plot, as a noun.**
     ///
     /// Marc asked for it on 2026-11-23: "Add the ramachandran to grammar and
@@ -326,6 +348,7 @@ public enum Entity: String, Sendable, Equatable, CaseIterable {
         case .interface: return "the interface"
         case .pocket: return "the pocket"
         case .map: return "the map"
+        case .differenceMap: return "the difference map"
         case .ramachandran: return "the ramachandran"
         case .view: return "the view"
         case .session: return "the session"

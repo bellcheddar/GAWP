@@ -660,7 +660,83 @@
           "to" : "afterEntity"
         },
         {
-          "symbol" : "the map",
+          "symbol" : "the 2mfo-dfc map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "2mfo-dfc map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the 2fo-fc map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "2fo-fc map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "2mfo-dfc",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "2fo-fc",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the electron density map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "electron density map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the mfo-dfc map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "mfo-dfc map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the fo-fc map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "fo-fc map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "mfo-dfc",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "fo-fc",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the difference density",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "difference density",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the omit map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "omit map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the polder map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "polder map",
           "to" : "afterEntity"
         },
         {
@@ -669,6 +745,10 @@
         },
         {
           "symbol" : "difference map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the map",
           "to" : "afterEntity"
         },
         {
@@ -1438,7 +1518,83 @@
           "to" : "afterEntity"
         },
         {
-          "symbol" : "the map",
+          "symbol" : "the 2mfo-dfc map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "2mfo-dfc map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the 2fo-fc map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "2fo-fc map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "2mfo-dfc",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "2fo-fc",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the electron density map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "electron density map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the mfo-dfc map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "mfo-dfc map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the fo-fc map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "fo-fc map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "mfo-dfc",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "fo-fc",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the difference density",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "difference density",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the omit map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "omit map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the polder map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "polder map",
           "to" : "afterEntity"
         },
         {
@@ -1447,6 +1603,10 @@
         },
         {
           "symbol" : "difference map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the map",
           "to" : "afterEntity"
         },
         {
@@ -2947,9 +3107,29 @@
       "seeds",
       "classes",
       "both",
-      "the map",
+      "the 2mfo-dfc map",
+      "2mfo-dfc map",
+      "the 2fo-fc map",
+      "2fo-fc map",
+      "2mfo-dfc",
+      "2fo-fc",
+      "the electron density map",
+      "electron density map",
+      "the mfo-dfc map",
+      "mfo-dfc map",
+      "the fo-fc map",
+      "fo-fc map",
+      "mfo-dfc",
+      "fo-fc",
+      "the difference density",
+      "difference density",
+      "the omit map",
+      "omit map",
+      "the polder map",
+      "polder map",
       "the difference map",
       "difference map",
+      "the map",
       "map",
       "maps",
       "the ramachandran",

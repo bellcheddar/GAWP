@@ -166,7 +166,52 @@ public struct SceneState: Sendable {
     /// overlay toggled by a click with no line behind it would be state the
     /// script cannot reproduce, and the figure would not regenerate.
     public private(set) var ramachandranShown = false
-    public private(set) var mapSigma: Float = 1.5
+
+    /// **WHICH MAP, because they are not interchangeable.**
+    ///
+    /// Marc, 2026-12-12, with the conventions written out: 1.0 σ for
+    /// 2mFo-DFc, ±3.0 σ for mFo-DFc, blue for the first and green/red for
+    /// the second. Before this the scene knew only that "a map" was
+    /// wanted, which is why `show the difference map` could be answered
+    /// with the 2mFo-DFc map and nobody noticed.
+    public enum MapKind: String, Sendable, Equatable, CaseIterable {
+        case twoFoFc, difference
+
+        /// The contour a crystallographer expects when they did not say.
+        ///
+        /// **±3.0 σ FOR THE DIFFERENCE MAP IS ONE NUMBER, NOT TWO.** The
+        /// map is contoured at +3 and −3 together — the sign pair is the
+        /// whole point of a difference map, and showing one side is how a
+        /// model gets confirmed instead of tested. The renderer draws both
+        /// from this one level; `signed` is what says so.
+        public var defaultSigma: Float {
+            switch self {
+            case .twoFoFc: 1.0
+            case .difference: 3.0
+            }
+        }
+        public var signed: Bool { self == .difference }
+        public var canonical: String {
+            switch self {
+            case .twoFoFc: "the map"
+            case .difference: "the difference map"
+            }
+        }
+    }
+    public private(set) var mapKind: MapKind = .twoFoFc
+
+    /// **THE DEFAULT WAS 1.5 σ, WHICH IS NOBODY'S CONVENTION.** Marc's
+    /// table gives 1.0 σ for 2mFo-DFc (common range 0.8–1.5) and ±3.0 σ for
+    /// mFo-DFc (2.5–3.5). 1.5 sat at the top of the first range and
+    /// nowhere near the second, so a difference map drawn at it showed
+    /// noise as though it were signal.
+    ///
+    /// It now follows the KIND unless the script names a level, which is
+    /// what `mapSigmaChosen` is for: a script that says `at 2 sigma` keeps
+    /// 2 when the kind changes under it, and one that never said anything
+    /// moves to the new kind's convention.
+    public private(set) var mapSigma: Float = MapKind.twoFoFc.defaultSigma
+    private var mapSigmaChosen = false
     /// B-factor sharpening in Å², from `sharpen the map by −50 Å²`.
     ///
     /// SYMMETRY_MAPS.md §2.3's own example. The verb parsed and the
@@ -678,13 +723,26 @@ public struct SceneState: Sendable {
             }
             if key.lowercased().contains("map") {
                 mapShown = true
+                // The noun says which map. `key` is the canonical entity,
+                // so this reads the sentence rather than guessing.
+                mapKind = key.lowercased().contains("difference")
+                    ? .difference : .twoFoFc
                 if let m = s.modifiers.first(where: { $0.kind == .atSigma }) {
                     let digits = m.canonical
                         .replacingOccurrences(of: "at ", with: "")
                         .replacingOccurrences(of: " sigma", with: "")
                         .trimmingCharacters(in: .whitespaces)
-                    if let v = Float(digits) { mapSigma = v }
+                    if let v = Float(digits) {
+                        mapSigma = v
+                        mapSigmaChosen = true
+                    }
                 }
+                // **A LEVEL NOBODY CHOSE FOLLOWS THE MAP.** Switching from
+                // 2mFo-DFc to a difference map and keeping 1.0 σ would
+                // draw a difference map at a third of its conventional
+                // contour, which is a screen full of noise that looks like
+                // density everywhere.
+                if !mapSigmaChosen { mapSigma = mapKind.defaultSigma }
             }
             for m in s.modifiers where m.kind == .withDecoration {
                 let word = m.canonical

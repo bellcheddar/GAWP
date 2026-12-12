@@ -723,6 +723,132 @@ the receptor reads salmon-extracellular, orange-membrane,
 yellow-cytoplasmic from top to bottom. `SubdomainColourTests` holds the
 property so nobody restores the tidier-looking version.
 
+### 4g. Density, pockets, surfaces and menus — 2026-12-12
+
+Marc's second queue of the day, with a stated goal: *"a new build on the
+testflight and gawp site with improved electron density support,
+single-click pocket features, improved surface quality like ChimeraX, and
+improved menu structure, content and features."*
+
+**ALL FOUR WERE MEASURED BEFORE ANY CODE WAS WRITTEN.** What follows is what
+the running build actually does today, not what it looked like it did.
+
+#### 1 — electron density from the command box
+
+| phrase | parses | understood | what happens |
+|---|---|---|---|
+| `show electron density` | yes | → `show the map` | refused twice: "not an atom selection" and "none is open" |
+| `show the difference map` | yes | **"difference" dropped** | silently the 2Fo-Fc map |
+| "show the 2mfo-dfc map" | yes | **no** | "nothing in this structure is called that" |
+| "show the omit map", "show the polder map" | yes | no | same |
+| "add the map" | no | — | "add is not one of the 26 verbs" |
+| "contour the map at 2 sigma" | no | — | "contour is not one of the 26 verbs" |
+| "show the map at 3 sigma around the ligand" | no | — | "Expected end of statement, found around" |
+| `display the map`, `draw the map` | yes | → `show the map` | already right |
+| `fetch the map` | yes | → `load the map` | already right |
+
+Three separate defects, not one:
+
+1. **No fetch exists at all.** A map can only arrive through `openMap(at:)`
+   — a file the user opens by hand. Nothing asks RCSB or PDBe for one.
+2. **The map KIND is not in the model.** `Vocabulary`'s entry for the phrase collapses the phrase to the bare entity, so the word is
+   dropped silently; every other kind name is simply unknown.
+3. **`show the map` demands a selection** instead of defaulting to the
+   structure on screen.
+
+**AND THE SPEC WAS ON MARC'S SIDE ALL ALONG.** The `Vocabulary` comment
+cites `SYMMETRY_MAPS.md` §2.2 decision 2 as the reason "difference" is a
+modifier rather than a kind — "the difference is detected from the data,
+not asserted by the user". But §2.2's own worked example is:
+
+```
+show the difference map at 3 sigma
+   -> +3σ green, −3σ red, carved 2 Å around the ligand
+```
+
+Decision 2 is about applying signed paired contours AUTOMATICALLY once a
+difference map is in play. It never said the user may not name the map they
+want. So this is a defect against the spec's own example, not a design
+disagreement with it — which is why no §6 spec-contradiction stop fires.
+
+**WHERE THE MAPS COME FROM.** Verified by request, 2026-12-12:
+
+| URL | status | size |
+|---|---|---|
+| `www.ebi.ac.uk/pdbe/entry-files/1atp.ccp4` | 200 | 1.66 MB |
+| `www.ebi.ac.uk/pdbe/entry-files/1atp_diff.ccp4` | 200 | 1.66 MB |
+| `files.rcsb.org/download/1atp-sf.cif` | 200 | 1.01 MB |
+
+PDBe serves BOTH kinds, precomputed, as CCP4 — the format `MapReader`
+already reads for EMDB — on `www.ebi.ac.uk`, the host SIFTS, Pfam and the
+PDBe validation report already use, at the same `.accession` egress class.
+No new host, no new licence, nothing of the user's leaves.
+
+**AND COMPUTING THEM LOCALLY IS BLOCKED, BOTH WAYS.** `StructureFactors`
+transforms reflections by DIRECT SUMMATION and says so in its own header:
+*"a real dataset needs an FFT; this path is for small maps and tests"* — it
+refuses past a size limit rather than taking hours. gemmi is present only as
+a Python module in `/opt/anaconda3`, and GAWP ships sandboxed, so it cannot
+spawn it. Precomputed maps are therefore the route for v1; structure factors
+and an FFT are the fallback for entries PDBe has no map for, and that is a
+separate piece of work.
+
+#### 2 — a Pocket button
+
+The data is already there and the figure cannot draw most of it.
+`Interactions.Contact` carries the kind, both atom sets and **the distance**,
+and the annotations panel reports eight kinds. The `measure` verb draws two:
+
+| kind | drawn today |
+|---|---|
+| hydrogen bonds | **yes** — 22 lines on 1ATP |
+| contacts | **yes** — 86 lines |
+| hydrophobic contacts | **"yes" — also 86 lines, the identical number** |
+| salt bridges, π-stacking, halogen bonds, water bridges, metal coordination | NOT MEASURED |
+
+**`hydrophobic` is dropped exactly as `difference` is** — same count, same
+silence, same defect family. Two unrelated-looking bugs with one cause: a
+modifier in front of a known noun is discarded rather than refused.
+
+#### 3 — surfaces
+
+Marc reported "heavy triangulation" once before, on 2026-12-07, and the fix
+built then refines only the triangles that straddle a COLOUR boundary. His
+new images show something else: triangular facets across open surface, and
+dark triangles that look like shading errors rather than resolution.
+
+**THE NORMAL IS THE SUSPECT, NOT THE GRID.** `MarchingCubes` takes a
+central difference of the field at the CELL, one voxel either side, while
+the surface-nets vertex sits somewhere inside that cell. At 0.5 Å voxels
+against ~1.7 Å atoms that direction quantises visibly, and no amount of
+extra resolution removes it.
+
+The field is "a plain union-of-spheres field: the distance to the nearest
+probe-expanded sphere", so the exact normal anywhere is
+`normalize(p − centre of the nearest atom)` — analytic, smooth, independent
+of the grid, and cheaper than the central difference it replaces.
+
+#### 4 — menus
+
+Delegated to Fable as Marc asked, and delivered as one artifact with five
+proposals. Ten concrete defects came back with it; two were verified by hand
+before being believed:
+
+* **⌘0 is bound twice** — catalogue key `"0"` ("Look at Everything") and an
+  explicit `.keyboardShortcut("0", modifiers: [.command])` in `GAWPApp`.
+* **The ramp list is typed twice in different orders** — `MenuCatalogue.ramps`
+  and the viewport context menu. The same two-sources defect this repository
+  has been bitten by before.
+
+
+**AND A BACKTICK IN A SPEC MEANS "THIS PARSES".** The table above first
+wrote every phrase in backticks, including the ones whose whole point is
+that they are refused — and `SpecExampleTests` reads `BUILD.md`, takes each
+backticked phrase as an example GAWP should accept, and failed. The guard
+was right: in this repository a backticked sentence in a spec is a claim
+that the grammar takes it. The sentences that are refused are quoted
+instead, which is the difference between recording a failure and
+publishing a promise.
 ## 1. A `Domains` button, and the grammar audit behind it
 
 To the LEFT of `Motifs`. Colours the protein **and the sequence** by domain.

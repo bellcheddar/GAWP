@@ -466,15 +466,45 @@ enum Vocab {
         ("both", .both),
         // SYMMETRY_MAPS.md §2.3's own examples: `show the map as mesh`,
         // `show the map within 2 Å of ATP`, `colour the map by local
-        // resolution`. "the difference map" is the same entity — the
-        // difference is detected from the data (§2.2 decision 2), not asserted
-        // by the user, so it is a modifier on the noun rather than a noun of
-        // its own.
+        // resolution`.
+        //
+        // **THE DIFFERENCE MAP IS ITS OWN ENTITY, 2026-12-12.** It used to
+        // be listed here as `.map`, which DROPPED the word: `show the
+        // difference map` canonicalised to `show the map` and the user got
+        // the 2mFo-DFc map without being told. See `Entity.differenceMap`
+        // for why the §2.2 decision cited in the old comment does not say
+        // what it was read as saying — that section's own example is
+        // `show the difference map at 3 sigma`.
+        //
         // Listed WITHOUT the article as well: `parseNounPhrase` strips
         // articles before matching, so "the map" alone would never match —
         // which is why every other entity here is also listed bare.
-        ("the map", .map), ("the difference map", .map),
-        ("difference map", .map), ("map", .map), ("maps", .map),
+        //
+        // **THE COEFFICIENT NAMES ARE THE POINT.** A crystallographer types
+        // `2fo-fc` and `mfo-dfc`, not "the map"; all of these parsed as a
+        // THING CALLED that and answered "nothing in this structure is
+        // called 'the 2mfo-dfc map'". Longest-first matching means the
+        // two-letter-prefixed forms must precede the bare ones.
+        ("the 2mfo-dfc map", .map), ("2mfo-dfc map", .map),
+        ("the 2fo-fc map", .map), ("2fo-fc map", .map),
+        ("2mfo-dfc", .map), ("2fo-fc", .map),
+        ("the electron density map", .map), ("electron density map", .map),
+        ("the mfo-dfc map", .differenceMap),
+        ("mfo-dfc map", .differenceMap),
+        ("the fo-fc map", .differenceMap), ("fo-fc map", .differenceMap),
+        ("mfo-dfc", .differenceMap), ("fo-fc", .differenceMap),
+        ("the difference density", .differenceMap),
+        ("difference density", .differenceMap),
+        // Omit and polder maps ARE mFo-DFc maps, computed with the ligand
+        // left out of the model. Same entity, because the difference
+        // between them is how the coefficients were made and not what the
+        // user is looking at; GAWP cannot make either and says so rather
+        // than pretending a fetched difference map is an omit map.
+        ("the omit map", .differenceMap), ("omit map", .differenceMap),
+        ("the polder map", .differenceMap), ("polder map", .differenceMap),
+        ("the difference map", .differenceMap),
+        ("difference map", .differenceMap),
+        ("the map", .map), ("map", .map), ("maps", .map),
         // Bare as well as articled, for the reason stated above.
         ("the ramachandran", .ramachandran), ("ramachandran", .ramachandran),
         ("the ramachandran plot", .ramachandran),
