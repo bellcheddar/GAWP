@@ -14,17 +14,53 @@ struct MotifRulerTests {
 
     /// **TO THE LEFT OF CHEMISTRY**, which is `allCases` order, because
     /// that is what draws the row.
-    @Test("Motifs is the first button")
+    ///
+    /// **THE RELATIONSHIP, NOT THE POSITION.** This asserted
+    /// `order.first == .motif` as well, which is a fact about the enum's
+    /// front rather than about what Marc asked for — and on 2026-12-11 he
+    /// asked for two more buttons *"to the left of the 'Motifs' button"*,
+    /// so the position assertion failed on exactly the change it should
+    /// have been indifferent to. What he asked for on 2026-12-04 was
+    /// Motifs to the LEFT OF CHEMISTRY, and that is what is checked. The
+    /// row's own left edge is asserted in `theLeftmostButtonIsBFactor`,
+    /// where it belongs, because that is a separate instruction.
+    @Test("Motifs is to the left of Chemistry")
     func motifIsFirst() {
         let order = SequenceColouring.allCases
-        #expect(order.first == .motif,
-                "the row starts with \(String(describing: order.first))")
         guard let m = order.firstIndex(of: .motif),
               let c = order.firstIndex(of: .chemistry) else {
             Issue.record("a mode is missing from the row")
             return
         }
-        #expect(m < c, "Motifs is not to the left of Chemistry")
+        #expect(m < c, """
+            Motifs is not to the left of Chemistry: the row reads \
+            \(order.map(\.label).joined(separator: " | "))
+            """)
+    }
+
+    /// **B-FACTOR IS THE ROW'S LEFT EDGE**, Marc 2026-12-11: *"Add a
+    /// 'B-factor' button to the left of the new button"*, the new button
+    /// being Domains, which is to the left of Motifs. Until Domains
+    /// exists, B-factor is leftmost; once it does, B-factor is still
+    /// leftmost and Domains sits between it and Motifs.
+    @Test("B-factor is the leftmost button, and it colours the figure")
+    func theLeftmostButtonIsBFactor() {
+        let order = SequenceColouring.allCases
+        #expect(order.first == .bfactor, """
+            the row reads \(order.map(\.label).joined(separator: " | "))
+            """)
+        #expect(SequenceColouring.bfactor.label == "B-factor")
+        // The sentence is the feature: `ColourScheme` has supported
+        // `b-factor` since Phase 2, so the button is the panel catching
+        // up with the command box rather than new colour maths.
+        #expect(SequenceColouring.bfactor.structureStatement
+                == "colour the protein by B-factor",
+                "the button does not colour the figure")
+        #expect(ColourScheme.supported.contains("b-factor"), """
+            the row offers a B-factor button and the figure cannot be \
+            coloured by B-factor, so clicking it would write a sentence \
+            the renderer refuses
+            """)
     }
 
     /// It says what it is, and it puts the FIGURE in the same scheme —

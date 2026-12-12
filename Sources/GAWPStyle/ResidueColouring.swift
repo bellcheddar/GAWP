@@ -54,10 +54,26 @@ public enum SequenceColouring: String, Sendable, CaseIterable {
     /// 'Chemistry' button which loads this view and color"*. It is the
     /// scheme a kinase already opens in, so the button is the way back
     /// to it after reading the sequence by chemistry.
-    case motif, chemistry, secondary, figure
+    /// **`bfactor` FIRST, because Marc asked for it to the LEFT of the
+    /// button he asked for to the left of Motifs.**
+    ///
+    /// Marc, 2026-12-11: *"Add a 'B-factor' button to the left of the new
+    /// button that colors the protein according to B-factor"* — the new
+    /// button being `Domains`, which is still to come. `allCases` order is
+    /// what draws the row, so the row reads left to right in declaration
+    /// order and this case has to be first.
+    ///
+    /// **THE SENTENCE FOR IT ALREADY WORKED.** `colour the protein by
+    /// B-factor` has been in `ColourScheme.supported` since Phase 2, and
+    /// measured on 1ATP it puts 2,934 atoms into 64 distinct colours. So
+    /// this button is the panel catching up with the command box, which is
+    /// the opposite of the usual direction and the reason it was built
+    /// first: nothing had to be invented to test it.
+    case bfactor, motif, chemistry, secondary, figure
 
     public var label: String {
         switch self {
+        case .bfactor: "B-factor"
         case .motif: "Motifs"
         case .chemistry: "Chemistry"
         case .secondary: "Secondary Structure"
@@ -83,6 +99,7 @@ public enum SequenceColouring: String, Sendable, CaseIterable {
     /// script already says", so there is nothing to impose.
     public var structureStatement: String? {
         switch self {
+        case .bfactor: "colour the protein by B-factor"
         case .motif: "colour the protein by motif"
         case .chemistry: "colour the protein by chemistry"
         case .secondary: "colour the protein by secondary structure"

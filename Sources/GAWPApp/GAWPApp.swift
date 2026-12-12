@@ -4144,7 +4144,27 @@ struct ShellView: View {
     /// every apply through `onRibbonColours`, which is observed state and
     /// redraws the row.
     private var figureResidueColours: [UInt8]? {
-        guard requests.sequenceColouring == .figure else { return nil }
+        switch requests.sequenceColouring {
+        case .figure:
+            break
+        // **THE FIGURE'S COLOURS ONLY WHILE THE FIGURE IS IN THAT SCHEME.**
+        //
+        // `.figure` means "mirror whatever the script says", so any colour
+        // statement will do and no check is possible. `.bfactor` names ONE
+        // quantity, and the row's label then promises which one: click
+        // B-factor, then type `colour the protein by chain`, and the
+        // renderer's per-residue indices are chain colours. Handing those
+        // to a row labelled B-factor would put a wrong key under a right
+        // picture, which is the one thing a legend must never do.
+        //
+        // `scriptColourMode` is the button-to-sentence map read backwards,
+        // the same map the button writes forwards, so this cannot drift
+        // from what clicking it actually does.
+        case .bfactor:
+            guard scriptColourMode == .bfactor else { return nil }
+        default:
+            return nil
+        }
         return ribbonColours.isEmpty ? nil : ribbonColours
     }
 
@@ -15612,6 +15632,30 @@ struct TrackRow: View {
     /// would shift every column after it, and the ribbon would quietly lie
     /// about which residue is which — so an unobserved column keeps its place
     /// and shows its absence instead.
+    /// **THE FIGURE'S OWN COLOUR FOR ONE RESIDUE**, or nil where it has
+    /// none — a residue outside the model, or no figure colours pushed yet.
+    ///
+    /// Extracted because two modes now ask the same question: `.figure`
+    /// ("mirror the figure") and `.bfactor` ("show me this one quantity,
+    /// and the figure is already showing it"). Two copies of a palette
+    /// lookup is how the row and the figure come to disagree about the
+    /// same indices, which is the defect this whole path exists to avoid.
+    ///
+    /// **THE FIGURE'S OWN SCALE, NOT THE DEFAULT ONE.** These indices come
+    /// from the figure, and a continuous scheme emits slots in a 64-entry
+    /// block holding its ramp. A no-argument lookup would read viridis out
+    /// of a charge figure and look like a fourth opinion about the same
+    /// colours.
+    private func figureColour(for column: RibbonColumn) -> Color? {
+        guard let r = column.residueIndex,
+              let indices = figureColours, r >= 0, r < indices.count
+        else { return nil }
+        let table = PaletteTexture.indices(scale: figureScale)
+        let i = Int(indices[r])
+        guard i >= 0, i < table.count else { return nil }
+        return swiftUIColour(table[i])
+    }
+
     private func colour(for column: RibbonColumn) -> Color {
         // **THE RULER IS AN AXIS, NOT DATA.** It took the sequence row's
         // fill when it was added, so the numbers were grey on the same
@@ -15633,17 +15677,36 @@ struct TrackRow: View {
             // doubles as a legend — PyMOL's behaviour, and what Fable's
             // design asks for. Falls back to chemistry where the figure has
             // no colour for a residue, rather than drawing a gap.
-            if colouring == .figure,
-               let r = column.residueIndex,
-               let indices = figureColours, r >= 0, r < indices.count {
-                // **THE FIGURE'S OWN SCALE HERE TOO.** These indices
-                // come from the figure, and a continuous one now emits
-                // slots in a 64-entry block holding its ramp. The row
-                // would otherwise read viridis out of a charge figure and
-                // look like a fourth opinion about the same colours.
-                let table = PaletteTexture.indices(scale: figureScale)
-                let i = Int(indices[r])
-                if i >= 0, i < table.count { return swiftUIColour(table[i]) }
+            if colouring == .figure, let c = figureColour(for: column) {
+                return c
+            }
+            // **OR BY B-FACTOR**, Marc's 2026-12-11 button, and the only
+            // one of the row's modes whose quantity is CONTINUOUS.
+            //
+            // The figure's own colours first, for the reason every other
+            // mode here gives: the renderer decides what colour a residue
+            // is and a panel that worked it out again would disagree with
+            // the picture it sits under. `figureResidueColours` hands them
+            // over only while the script is in the B-factor scheme, which
+            // is what the button itself writes, so this is the normal path
+            // and not the exception.
+            //
+            // **THE FALLBACK IS THE PANEL'S OWN SCALE, DELIBERATELY.**
+            // Reached only when the figure is in some other scheme, where
+            // there is no figure B-factor colour to agree with. It is then
+            // the same expression, the same ramp and the same fixed 0–100
+            // clamp as the confidence track directly below — so the two
+            // B-factor bands in one window read against one scale, rather
+            // than the row auto-scaling and the track not. `confidenceKind`
+            // carries the pLDDT case, which runs the other way and has its
+            // own ramp: a predicted model's row must not invert.
+            if colouring == .bfactor {
+                if let c = figureColour(for: column) { return c }
+                guard let b = column.confidence else {
+                    return swiftUIColour(theme.chip)
+                }
+                return swiftUIColour(
+                    ribbon.confidenceKind.ramp.colour(for: max(0, min(100, b))))
             }
             // **OR BY SECONDARY STRUCTURE**, which Marc asked for as a
             // third button. The sequence row then carries the same three
