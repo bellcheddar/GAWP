@@ -81,3 +81,85 @@ struct MapIsosurfaceTests {
         #expect(MapIsosurface.field(from: flat, sigmaLevel: 1.5) == nil)
     }
 }
+
+/// **§2.2 decision 1 — carve by default — measured on a real map.**
+///
+/// *"a whole map is visual fog; default to a carve radius around the
+/// selection or view."* The spec wrote that in 2026-11; the first GAWP
+/// build that drew density in the app proved it by contouring the whole
+/// asymmetric unit over 1ATP and burying the model in a white thicket.
+///
+/// **THE POSITIVE CONTROL IS THE POINT.** A carve test that only asserts
+/// "fewer triangles" passes for a carve that deletes everything, and an
+/// empty mesh is exactly the failure that looks like a working feature
+/// from the statistics. So this holds both ends: the carve removes most
+/// of the map AND keeps the density around what was named, and the kept
+/// vertices are checked against the radius itself.
+@Suite("§2.2 decision 1 — the map is carved around the selection")
+struct MapCarveTests {
+
+    @Test("carving around one point keeps only density near it")
+    func carvesToAPoint() throws {
+        let m = try MapIsosurfaceTests.map()
+        let whole = try #require(MapIsosurface.mesh(from: m, sigmaLevel: 1.5))
+        let centre = whole.mesh.positions.reduce(SIMD3<Float>.zero, +)
+            / Float(max(1, whole.mesh.positions.count))
+        let carved = try #require(MapIsosurface.mesh(
+            from: m, sigmaLevel: 1.5, near: [centre], carve: 3.0))
+
+        // It kept something: a carve that empties the mesh would satisfy
+        // every "smaller than" assertion below.
+        #expect(carved.mesh.triangleCount > 0,
+                """
+                carving 3 Å around the map's own centroid kept NOTHING. \
+                An empty contour is the failure that reads as a working \
+                carve in every count-based check.
+                """)
+        #expect(carved.mesh.triangleCount < whole.mesh.triangleCount,
+                """
+                carve kept \(carved.mesh.triangleCount) of \
+                \(whole.mesh.triangleCount) triangles — it removed nothing, \
+                so the default is still the fog §2.2 decision 1 forbids
+                """)
+
+        // And every vertex it kept is where it claimed to keep it. The
+        // radius is 3 Å per VERTEX, but a triangle survives on any one
+        // vertex being inside, so its other two may sit outside by up to
+        // one edge. Measured against the loosest honest bound.
+        let far = carved.mesh.positions.filter { distance($0, centre) > 12 }
+        #expect(far.isEmpty,
+                """
+                \(far.count) kept vertices lie more than 12 Å from the \
+                carve centre, so the filter is not carving around the \
+                point it was given
+                """)
+    }
+
+    @Test("no carve radius means the whole map, unchanged")
+    func zeroRadiusKeepsEverything() throws {
+        let m = try MapIsosurfaceTests.map()
+        let whole = try #require(MapIsosurface.mesh(from: m, sigmaLevel: 1.5))
+        let uncarved = try #require(MapIsosurface.mesh(
+            from: m, sigmaLevel: 1.5, near: [.zero], carve: 0))
+        #expect(uncarved.mesh.triangleCount == whole.mesh.triangleCount,
+                """
+                carve: 0 changed the mesh — \(uncarved.mesh.triangleCount) \
+                triangles against \(whole.mesh.triangleCount). The CLI and \
+                every existing caller pass no carve and must get the map \
+                they always got.
+                """)
+    }
+
+    @Test("an empty selection carves nothing away rather than everything")
+    func emptySelectionIsNotAnEmptyMap() throws {
+        let m = try MapIsosurfaceTests.map()
+        let whole = try #require(MapIsosurface.mesh(from: m, sigmaLevel: 1.5))
+        let none = try #require(MapIsosurface.mesh(
+            from: m, sigmaLevel: 1.5, near: [], carve: 2.0))
+        // "Carve around nothing" must not mean "show nothing": a structure
+        // whose atoms failed to resolve would silently lose its density,
+        // and a blank viewport would be blamed on the map.
+        #expect(none.mesh.triangleCount == whole.mesh.triangleCount,
+                "an empty carve target emptied the map")
+    }
+}

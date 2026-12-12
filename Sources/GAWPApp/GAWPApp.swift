@@ -2155,7 +2155,24 @@ struct ShellView: View {
             "\(String(describing: s.selected))",
             "\(String(describing: s.lastSelection))",
             "\(s.names.keys.sorted())",
+            // **AND WHETHER A MAP IS ACTUALLY LOADED, 2026-12-12.**
+            //
+            // This read the scene's map FLAGS and not the app's map. When
+            // `show the electron density` began fetching its own map, the
+            // sentence set `mapShown` first and the bytes arrived a second
+            // later — by which time every component of this signature was
+            // already what it is now, so the cached scene was reused and
+            // the mesh was never built. The status bar said "2mFo-DFc map
+            // for 1ATP from PDBe · 72×72×80 grid" over a viewport with no
+            // density in it.
+            //
+            // The comment four lines above this one is about exactly this
+            // failure mode: "a fingerprint with a blind spot does not
+            // report 'I cannot see this'; it reports 'nothing happened'".
+            // The map was the blind spot.
             "map\(s.mapShown)\(s.mapSigma)\(s.mapSharpenB)",
+            "mapdata\(volumeMap?.sigma ?? -1)\(volumeMap?.columns ?? 0)",
+            "mapkind\(String(describing: fetchedMapKind))",
             "slice\(String(describing: s.mapSliceThrough))",
             "rama\(s.ramachandranShown)",
             // App state the scene does not carry.
@@ -4295,6 +4312,12 @@ struct ShellView: View {
     @State private var pendingMeasurement: String?
     /// The density map, opened like a structure and passed to the canvas.
     @State private var volumeMap: VolumeMap?
+    /// Which kind the map in `volumeMap` is, when GAWP fetched it — so
+    /// asking for the other one fetches rather than redrawing this one at
+    /// the other one's contour, which would be a difference map's colours
+    /// over a 2mFo-DFc map's data.
+    @State private var fetchedMapKind: MapKind?
+    @State private var mapFetchInFlight = false
     /// Where the open map came from, and the sharpening it was built with.
     ///
     /// **`sharpen the map by −50 Å²` was ignored by the app.** Sharpening is
@@ -7585,6 +7608,97 @@ struct ShellView: View {
         InteractionTest.statements.append(statement)
         compile()
         run()
+        // **AND IF THE SENTENCE ASKED FOR DENSITY, GO AND GET IT.**
+        //
+        // After `compile()`, because the scene is what knows WHICH map was
+        // asked for — reading the statement text here would be a second
+        // parser beside the one that just ran.
+        fetchMapIfNeeded()
+    }
+
+    /// **`show the electron density` NOW FETCHES THE DENSITY.**
+    ///
+    /// Marc, 2026-12-12: *"'show electron density' currently doesn't work …
+    /// Maps will be pulled from common sources such as RCSB if available."*
+    /// Until now a map could only arrive through `openMap(at:)` — a file the
+    /// user opened by hand — so the sentence answered *"asked for density
+    /// and none is open. Open a CCP4, MRC or MTZ file first"*, which is a
+    /// true statement and a useless one.
+    ///
+    /// **PDBe, NOT RCSB, AND FOR A REASON.** RCSB serves structure factors;
+    /// turning those into a map needs an FFT that `StructureFactors` says
+    /// in its own header it does not have. PDBe serves the finished maps,
+    /// both kinds, in the CCP4 format `MapReader` already reads for EMDB,
+    /// on a host GAWP already asks. See `Connectors.pdbeMaps`.
+    ///
+    /// **A MAP THE USER OPENED IS NEVER REPLACED.** Somebody who opens
+    /// their own refinement and then clicks Density means the map in front
+    /// of them, not the deposited one — so `mapURL` being set stops this.
+    private func fetchMapIfNeeded() {
+        let wanted = scene.scene.mapKind
+        guard scene.scene.mapShown else { return }
+        // Already have the right one, or the user brought their own.
+        guard mapURL == nil else { return }
+        guard volumeMap == nil || fetchedMapKind != wanted else { return }
+        guard let id = structureName?.trimmingCharacters(in: .whitespaces),
+              id.count == 4, id.allSatisfy(\.isLetter) || true else {
+            note("Density comes from the entry's deposited map, so GAWP "
+                 + "needs to know which entry this is. Load a PDB entry by "
+                 + "its id, or open a CCP4, MRC or MTZ file.")
+            return
+        }
+        guard let cache = Self.structureCache() else { return }
+        let kind = wanted
+        let endpoint = kind == .difference ? "difference" : "2fofc"
+        let fetching = "\(kind.rawValue) map"
+        mapFetchInFlight = true
+        Task { @MainActor in
+            defer { mapFetchInFlight = false }
+            let policy = NetworkPolicy(
+                airGapped: requests.airGapped,
+                standingConsent: [.accession],
+                allowedHosts: [Connectors.pdbeMaps.host])
+            let fetcher = Fetcher(cache: cache, ledger: ledger,
+                                  policy: policy,
+                                  transport: URLSessionTransport())
+            do {
+                let data = try await fetcher.fetch(
+                    Connectors.pdbeMaps, endpointID: endpoint,
+                    accession: id,
+                    reason: "\(fetching) for \(id.uppercased())")
+                let v = try await Task.detached {
+                    try MapReader().read(data)
+                }.value
+                volumeMap = v
+                fetchedMapKind = kind
+                // **AND THE SCRIPT IS REPLAYED, because the picture was
+                // already drawn without it.**
+                //
+                // `show the map` ran a second before these bytes arrived
+                // and the scene was built with no map in it. Setting the
+                // state is not enough: the scene is built when a statement
+                // RUNS, so a map that lands afterwards reaches nothing
+                // until something runs again. The first version bumped
+                // `structureRevision` and the viewport stayed empty under
+                // a status bar reading "2mFo-DFc map for 1ATP from PDBe".
+                rebuildFromScript()
+                note("\(fetching) for "
+                     + "\(id.uppercased()) from PDBe · "
+                     + "\(v.columns)×\(v.rows)×\(v.sections) grid, "
+                     + "σ \(String(format: "%.3f", v.sigma))")
+                structureRevision += 1
+            } catch {
+                // **NAMED, NOT SWALLOWED.** An entry with no deposited map
+                // — every cryo-EM and NMR entry, and the older X-ray ones —
+                // is a fact about the entry, and saying nothing would leave
+                // a button that looks broken.
+                note("No \(fetching) is available for \(id.uppercased()) "
+                     + "from PDBe (\(error)). Entries without deposited "
+                     + "structure factors have none, and GAWP does not "
+                     + "compute one: that needs an FFT it does not have. "
+                     + "A CCP4, MRC or MTZ file can be opened instead.")
+            }
+        }
     }
 
     /// Verbs the app can act on.
@@ -9384,6 +9498,11 @@ struct ShellView: View {
         reResolved = []
         pendingMeasurement = nil
         volumeMap = nil
+        // The fetched map's KIND and the in-flight flag go with it: a new
+        // session that kept `fetchedMapKind` would decide it already had
+        // the map the next `show the map` asks for, and show nothing.
+        fetchedMapKind = nil
+        mapFetchInFlight = false
         mapURL = nil
         mapSharpenB = 0
         mutationsApplied = false
@@ -9934,8 +10053,15 @@ struct CanvasWorkspace: View {
     /// button's own highlight colour, so clicking `lasso` highlighted the
     /// lasso button and changed nothing else.
     var tool: Shell.Tool = .select
-    /// The density map the shell opened, if any.
+    /// The density map the shell opened or fetched, if any.
     var map: VolumeMap?
+    /// What the map IS, as a value `onChange` can compare. A `VolumeMap`
+    /// is not `Equatable` and comparing a few million voxels every render
+    /// would be absurd; the grid and σ identify it for this purpose.
+    var mapSignature: String {
+        guard let map else { return "none" }
+        return "\(map.columns)x\(map.rows)x\(map.sections)@\(map.sigma)"
+    }
     /// Reports a half-finished measurement upward, so the context bar can
     /// say so. A tool that silently waits for a second click is
     /// indistinguishable from one that ignored the first.
@@ -14312,6 +14438,29 @@ struct CanvasWorkspace: View {
             // keeps the atom COUNT the same (leucine to isoleucine is four
             // atoms out and four in) would have defeated a count-based key
             // too.
+            // **AND WHEN THE MAP ITSELF ARRIVES, 2026-12-12.**
+            //
+            // `show the electron density` fetches its map, so the bytes
+            // land a second AFTER the statement ran. Bumping
+            // `structureRevision` was not enough: both values change in
+            // one transaction, and the `onChange` below runs against the
+            // view instance from before the map was set — so it applied
+            // `map: nil` and the viewport stayed empty under a status bar
+            // reading "2mFo-DFc map for 1ATP from PDBe · 72×72×80 grid".
+            //
+            // Keyed on the map's own shape rather than on a counter, so it
+            // cannot be bumped without the map having actually changed.
+            .onChange(of: mapSignature) { _, _ in
+                guard let structure else { return }
+                engine.apply(sceneState, to: structure, map: map)
+                onRendererNotice(engine.drainNotices())
+                // **AND THE ROW'S COLOURS, like every other apply site.**
+                // `SequenceRowColourTests` counts applies against pushes
+                // and caught this one the hour it was written: a rebuild
+                // that does not push leaves the sequence row showing the
+                // colours of the figure before it.
+                onRibbonColours(engine.scene?.ribbonResidueColours ?? [])
+            }
             .onChange(of: structureRevision) { _, _ in
                 // φ and ψ come from the coordinates, so the points change
                 // with the STRUCTURE and never with the camera.

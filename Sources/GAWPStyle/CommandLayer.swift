@@ -174,30 +174,14 @@ public struct SceneState: Sendable {
     /// the second. Before this the scene knew only that "a map" was
     /// wanted, which is why `show the difference map` could be answered
     /// with the 2mFo-DFc map and nobody noticed.
-    public enum MapKind: String, Sendable, Equatable, CaseIterable {
-        case twoFoFc, difference
-
-        /// The contour a crystallographer expects when they did not say.
-        ///
-        /// **±3.0 σ FOR THE DIFFERENCE MAP IS ONE NUMBER, NOT TWO.** The
-        /// map is contoured at +3 and −3 together — the sign pair is the
-        /// whole point of a difference map, and showing one side is how a
-        /// model gets confirmed instead of tested. The renderer draws both
-        /// from this one level; `signed` is what says so.
-        public var defaultSigma: Float {
-            switch self {
-            case .twoFoFc: 1.0
-            case .difference: 3.0
-            }
-        }
-        public var signed: Bool { self == .difference }
-        public var canonical: String {
-            switch self {
-            case .twoFoFc: "the map"
-            case .difference: "the difference map"
-            }
-        }
-    }
+    ///
+    /// **`GAWPData.MapKind`, NOT A SECOND ENUM.** I wrote one here first.
+    /// It already exists in `MTZ.swift`, where `MTZColumnDetector` uses it
+    /// to decide which columns to pair — so a copy would have meant the
+    /// scene and the file reader holding separate ideas of what a
+    /// difference map is, which is this repository's commonest defect
+    /// wearing a new hat. `defaultSigma` went onto that enum for the same
+    /// reason.
     public private(set) var mapKind: MapKind = .twoFoFc
 
     /// **THE DEFAULT WAS 1.5 σ, WHICH IS NOBODY'S CONVENTION.** Marc's

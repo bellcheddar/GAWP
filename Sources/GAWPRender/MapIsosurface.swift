@@ -105,16 +105,100 @@ public enum MapIsosurface {
                              sampledVoxels: sampled))
     }
 
-    /// The mesh of a map at a σ level.
+    /// The mesh of a map at a σ level, carved around `near` if given.
+    ///
+    /// **CARVE BY DEFAULT — `SYMMETRY_MAPS.md` §2.2 decision 1.**
+    ///
+    /// *"a whole map is visual fog; default to a carve radius around the
+    /// selection or view"*, and §2.2's worked example ends *"carved 2 Å
+    /// around the ligand"*. The spec wrote that in advance and the picture
+    /// proved it: the first app build to draw density at all contoured the
+    /// whole asymmetric unit and buried the model in a white thicket.
+    ///
+    /// Marc asked for the same thing in his own words, 2026-12-12:
+    /// *"it needs a selection and should default to the whole structure
+    /// that is displayed, unless instructed otherwise."*
+    ///
+    /// **CARVED AFTER MARCHING, NOT BEFORE.** Culling bricks first would be
+    /// faster and would also move the contour: a brick clipped before the
+    /// isosurface is traced ends in a cut face at the brick boundary rather
+    /// than at the carve radius, so the mesh would show the box it was
+    /// culled with. Dropping whole triangles afterwards leaves the contour
+    /// exactly where the density put it.
     public static func mesh(from map: VolumeMap, sigmaLevel: Float,
-                            voxelSize: Float = 0.6)
+                            voxelSize: Float = 0.6,
+                            near: [SIMD3<Float>] = [],
+                            carve: Float = 0)
         -> (mesh: SurfaceMesh, contour: Contour)? {
         guard let (sdf, contour) = field(from: map, sigmaLevel: sigmaLevel,
                                           voxelSize: voxelSize)
         else { return nil }
         // isoLevel 0: the field is already `threshold − density`.
         let m = MarchingCubes.mesh(sdf, MeshRequest(isoLevel: 0))
-        return (m, contour)
+        guard carve > 0, !near.isEmpty else { return (m, contour) }
+        return (carved(m, near: near, radius: carve), contour)
+    }
+
+    /// The triangles with any vertex within `radius` of a point in `near`.
+    ///
+    /// A triangle is kept on ANY vertex being inside, not all three, so the
+    /// carve boundary is ragged outward rather than inward — the contour
+    /// around an atom is whole, and the cut never bites into density the
+    /// user asked to see.
+    static func carved(_ m: SurfaceMesh, near: [SIMD3<Float>],
+                       radius: Float) -> SurfaceMesh {
+        // A uniform grid over the kept points, so the test is against a
+        // handful of neighbours rather than every atom. A whole protein is
+        // thousands of atoms and a 1σ map is hundreds of thousands of
+        // vertices; the product is what made the naive loop unusable.
+        let r2 = radius * radius
+        let cell = max(radius, 1e-3)
+        var grid: [SIMD3<Int32>: [SIMD3<Float>]] = [:]
+        func key(_ p: SIMD3<Float>) -> SIMD3<Int32> {
+            SIMD3(Int32(floor(p.x / cell)), Int32(floor(p.y / cell)),
+                  Int32(floor(p.z / cell)))
+        }
+        for p in near { grid[key(p), default: []].append(p) }
+        var inside = [Bool](repeating: false, count: m.positions.count)
+        for (i, v) in m.positions.enumerated() {
+            let k = key(v)
+            var hit = false
+            for dx in -1...1 where !hit {
+                for dy in -1...1 where !hit {
+                    for dz in -1...1 where !hit {
+                        let n = SIMD3<Int32>(k.x + Int32(dx), k.y + Int32(dy),
+                                             k.z + Int32(dz))
+                        guard let bucket = grid[n] else { continue }
+                        for p in bucket where distance_squared(p, v) <= r2 {
+                            hit = true
+                            break
+                        }
+                    }
+                }
+            }
+            inside[i] = hit
+        }
+        var out = SurfaceMesh()
+        var remap = [Int32](repeating: -1, count: m.positions.count)
+        var i = 0
+        while i + 2 < m.indices.count {
+            let t = (Int(m.indices[i]), Int(m.indices[i + 1]),
+                     Int(m.indices[i + 2]))
+            guard inside[t.0] || inside[t.1] || inside[t.2] else {
+                i += 3
+                continue
+            }
+            for v in [t.0, t.1, t.2] {
+                if remap[v] < 0 {
+                    remap[v] = Int32(out.positions.count)
+                    out.positions.append(m.positions[v])
+                    if v < m.normals.count { out.normals.append(m.normals[v]) }
+                }
+                out.indices.append(UInt32(remap[v]))
+            }
+            i += 3
+        }
+        return out
     }
 }
 

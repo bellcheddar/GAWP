@@ -536,6 +536,7 @@ public enum SceneRenderer {
         var surfacedAtoms: [Int] = []
         /// A surface asked for over a polymer style, held until that style's
         /// mesh exists so the two can share one buffer. See `RibbonMesh.append`.
+        var mapOverlay: InterleavedMesh?
         var overlaySurface: InterleavedMesh?
 
         var colours = [UInt8](repeating: 0, count: total)
@@ -1314,16 +1315,66 @@ public enum SceneRenderer {
                    + "open. Open a CCP4, MRC or MTZ file first.")
         }
         if scene.mapShown, let map {
-            if let (m, contour) = MapIsosurface.mesh(from: map,
-                                                     sigmaLevel: mapSigma) {
+            // **CARVED BY DEFAULT — §2.2 decision 1.**
+            //
+            // *"a whole map is visual fog; default to a carve radius
+            // around the selection or view."* Marc, 2026-12-12: *"it needs
+            // a selection and should default to the whole structure that
+            // is displayed, unless instructed otherwise."* Those are the
+            // same rule, so the default target is every atom the figure is
+            // drawing and `with N Å carve around <selection>` overrides
+            // both the radius and the target.
+            //
+            // 2.0 Å because §2.2's own worked example ends "carved 2 Å
+            // around the ligand".
+            let xs = structure.atoms.x, ys = structure.atoms.y
+            let zs = structure.atoms.z
+            var carveAround = (0..<xs.count).map {
+                SIMD3<Float>(xs[$0], ys[$0], zs[$0])
+            }
+            var carveRadius: Float = 2.0
+            if let c = scene.inOrder(scene.carve).first(where: {
+                $0.key.lowercased().contains("map")
+            }) {
+                carveRadius = c.value.radius
+                if !c.value.around.isEmpty,
+                   let target = atoms(of: c.value.around) {
+                    carveAround = (0..<xs.count).filter(target.contains)
+                        .map { SIMD3<Float>(xs[$0], ys[$0], zs[$0]) }
+                }
+            }
+            if let (m, contour) = MapIsosurface.mesh(
+                from: map, sigmaLevel: mapSigma,
+                near: carveAround, carve: carveRadius) {
                 // `InterleavedMesh(_:colourFor:)` already does this
                 // conversion — I was hand-rolling a vertex type that does
                 // not exist. A density contour is conventionally neutral, so
                 // palette 0.
-                state.mapMesh = InterleavedMesh(m, colourFor: { _ in 0 })
+                let mesh = InterleavedMesh(m, colourFor: { _ in 0 })
+                state.mapMesh = mesh
                 state.mapContour = contour.describe
                 notify("mesh      the map at \(contour.describe), "
                        + "\(m.triangleCount) triangles")
+                // **AND INTO THE SLOT THE APP ACTUALLY DRAWS.**
+                //
+                // Marc, 2026-12-12: *"'show electron density' currently
+                // doesn't work."* It worked in `gawp-cli`, which is why it
+                // looked like a grammar problem. It was not.
+                // `state.mapMesh` had exactly ONE consumer in the whole
+                // repository — `ExecuteScript.swift`, which uploads it to
+                // its own `RibbonMesh` and composites it — and the app had
+                // none. The mesh was built on every `show the map` in the
+                // app, handed back on the scene, and dropped. Opening a
+                // CCP4 file by hand drew nothing either; the fetch I added
+                // first was only half the defect.
+                //
+                // `mapMesh` stays set, because the CLI's compositing path
+                // and `TracedFigure` both read it. This ADDS the app's
+                // route: the same single-slot trick `overlaySurface` uses
+                // twenty lines down — one buffer, one draw, per-vertex
+                // colour — so the viewport and the exported file draw the
+                // same contour from the same mesh.
+                mapOverlay = mesh
             } else {
                 notify("mesh      the map has no contour at \(mapSigma)σ: "
                        + "σ is \(map.sigma)")
@@ -1781,6 +1832,17 @@ public enum SceneRenderer {
                 if let over = overlaySurface, over.vertexCount > 0 {
                     state.surfaceInRibbon = m.append(
                         vertices: over.vertices, indices: over.indices)
+                }
+                // **AND THE DENSITY, carved.** See the note where
+                // `mapOverlay` is set: nothing in the app ever read
+                // `state.mapMesh`, so `show the map` drew nothing there
+                // however the map arrived. Sharing the slot is only
+                // tolerable because §2.2 decision 1's carve keeps the
+                // contour to a shell around the model instead of the
+                // white thicket the whole asymmetric unit produced.
+                if let dens = mapOverlay, dens.vertexCount > 0 {
+                    _ = m.append(vertices: dens.vertices,
+                                 indices: dens.indices)
                 }
                 state.ribbonGeometry = geo
                 state.ribbonResidueColours = residueColour

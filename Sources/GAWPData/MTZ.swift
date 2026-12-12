@@ -42,6 +42,22 @@ public enum MapKind: String, Sendable, Equatable {
     public var isResidual: Bool {
         self == .difference || self == .anomalous
     }
+
+    /// **THE CONTOUR A CRYSTALLOGRAPHER EXPECTS WHEN THEY DID NOT SAY.**
+    ///
+    /// Marc's table, 2026-12-12: 1.0 σ for 2mFo-DFc (common range
+    /// 0.8–1.5), ±3.0 σ for mFo-DFc (2.5–3.5), 3.0 σ for an omit or polder
+    /// map. σ is the map's rms deviation from its mean.
+    ///
+    /// **±3.0 σ IS ONE NUMBER, NOT TWO.** A residual is contoured at +3
+    /// and −3 together — the sign pair is the whole point, and showing one
+    /// side is how a model gets confirmed instead of tested. `isResidual`
+    /// is what says so, and §2.2 decision 2 already keyed on it.
+    ///
+    /// Here rather than in `SceneState` because the kind lives here: a
+    /// second copy of this number beside the enum it belongs to is the
+    /// two-sources defect this repository keeps paying for.
+    public var defaultSigma: Float { isResidual ? 3.0 : 1.0 }
 }
 
 /// An amplitude/phase pairing that is known, not guessed.
