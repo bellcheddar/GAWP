@@ -690,6 +690,39 @@ sentence parses, canonicalises to itself, and draws:
 are input synonyms folding to `domain`, so one spelling reaches the
 renderer and the script says the same line whichever was typed.
 
+### 4f. A second level of domain — 2026-12-12
+
+Marc: *"can we give the domains a second level of detail, incorporating
+things like lobes, transmembrane, ECD? … This is not to reproduce or repeat
+the motif, but just a finer drill down on the domain."* He chose shades
+within the Domains button over a seventh button in the row.
+
+**NEITHER SOURCE IS A NEW FETCH, AND NEITHER REPEATS THE MOTIFS.**
+
+| sub-level | from | why it is not the motif layer |
+|---|---|---|
+| extracellular · membrane · cytoplasmic | UniProt `Transmembrane` + `Topological domain`, already parsed and already fetched | covers the whole chain, and works for any membrane protein — a transporter, a channel — not only the receptors GPCRdb curates |
+| N-lobe · hinge · C-lobe | the hinge's position among the KLIFS motifs | KLIFS names ~85 pocket residues; the lobes are the whole ~300-residue domain |
+
+A drill-down must be COARSER than the motifs and FINER than the domain:
+TM1…TM7 collapse into one membrane band, β1–β5 and the αC helix into one
+N-lobe. That constraint is what picked both sources.
+
+**AND THE FIRST VERSION WAS INVISIBLE IN THE FIGURE.** Same hue, three
+palette lightness steps. In the sequence ruler it was perfect — three flat
+bands measured off the window at (235,183,143), (214,124,45), (161,91,31).
+In the 3D figure, 2RH1's extracellular end averaged (228,146,132) and its
+cytoplasmic end (221,129,116), about 17 apart, while the lighting swung
+each across a luma range of about 200. **91% of the figure's coloured
+pixels fell in one 15° hue band.**
+
+Lightness is the channel diffuse shading already uses, so the data and the
+lighting were in one channel and the lighting won. A sub-level now takes
+the next hue along at a constant step: 8/25/32/27% across four bands, and
+the receptor reads salmon-extracellular, orange-membrane,
+yellow-cytoplasmic from top to bottom. `SubdomainColourTests` holds the
+property so nobody restores the tidier-looking version.
+
 ## 1. A `Domains` button, and the grammar audit behind it
 
 To the LEFT of `Motifs`. Colours the protein **and the sequence** by domain.

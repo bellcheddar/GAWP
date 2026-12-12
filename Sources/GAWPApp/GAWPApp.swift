@@ -5125,6 +5125,7 @@ struct ShellView: View {
         uniprotState = .pending
         uniprotResult = nil
         uniprotEntry = nil
+        siftsMapping = nil
         pfamDomains = []
         klifsEntry = nil
         motifMap = [:]
@@ -5769,6 +5770,13 @@ struct ShellView: View {
     /// is one of the four questions Marc listed, and it is the only one
     /// no local computation can answer.
     @State private var uniprotEntry: UniProtEntry?
+    /// **THE SIFTS MAPPING THAT CAME WITH IT**, kept for the same reason:
+    /// it was a local inside the fetch, so anything needing to place a
+    /// UniProt-numbered answer on a residue later had no way to. The
+    /// second level of domain needs exactly that — see
+    /// `refreshSubdomains`, which can be called long after the fetch that
+    /// produced this.
+    @State private var siftsMapping: SiftsMapping?
     /// **THE PFAM DOMAINS, which were going the same way.** Marc named
     /// Pfam as one of the chat tab's sources; the app has fetched it
     /// since Phase 2, made chips from the domains and dropped them.
@@ -6127,6 +6135,8 @@ struct ShellView: View {
                       + "chain \(chain)")
             guard let accession = mapping.accessions(authorChain: chain).first
             else { settle(.absent("(no UniProt mapping)")); return }
+            // Kept, not just used and dropped: see `siftsMapping`.
+            if structureRevision == revision { siftsMapping = mapping }
             let data = try await fetcher.fetch(
                 Connectors.uniprot, endpointID: "entry",
                 accession: accession,
@@ -6138,7 +6148,13 @@ struct ShellView: View {
                 try UniProtFeatures.parse(data)
             }.value
             // Kept, not just mined for chips: see `uniprotEntry`.
-            if structureRevision == revision { uniprotEntry = entry }
+            if structureRevision == revision {
+                uniprotEntry = entry
+                // **AND THE SUB-LEVEL IS RECOMPUTED**, because the
+                // membrane topology it may be built from has only just
+                // arrived. Door two of the three; see `refreshSubdomains`.
+                refreshSubdomains()
+            }
             var chips = MarginPanels.uniprotChips(entry, mapping: mapping,
                                                   in: s, authorChain: chain)
             note("UniProt \(entry.accession) · \(entry.name) · "
@@ -7289,13 +7305,20 @@ struct ShellView: View {
         guard s.domains != map else { return }
         s.domains = map
         s.domainSource = "Pfam"
-        structure = s
         // **AND THE RULER'S ROW GETS THEM TOO**, so the Domains button has
         // something to colour by. The ribbon was built from the sequence
         // at load, before the fetch returned.
+        // **AND THE SECOND LEVEL, if anything can supply one.** It needs
+        // the domains that have just landed, so it is computed here rather
+        // than where its own inputs arrive — see `refreshSubdomains` for
+        // the other two doors into the same room.
+        refreshSubdomains(on: &s)
+        structure = s
         if let r = ribbon {
-            ribbon = r.withDomains(map,
-                                   colours: ColourScheme.domainColours(s))
+            ribbon = r.withDomains(
+                map, colours: ColourScheme.domainColours(s),
+                subdomains: s.subdomains ?? [:],
+                subColours: ColourScheme.subdomainColours(s))
         }
         // **THE SAME RE-APPLY THE MOTIFS USE, AND NOT THE DEFAULT THEY
         // TAKE.** `structureRevision` re-renders a figure that is already
@@ -7311,6 +7334,65 @@ struct ShellView: View {
         // would quietly make Domains the colouring of every figure GAWP
         // ever opens — a default nobody asked for, arriving a second after
         // the window did.
+        structureRevision += 1
+    }
+
+    /// **THE SECOND LEVEL OF DOMAIN, RECOMPUTED FROM WHATEVER HAS
+    /// ARRIVED.**
+    ///
+    /// Marc, 2026-12-12: *"can we give the domains a second level of
+    /// detail … lobes, transmembrane, ECD … a finer drill down on the
+    /// domain."*
+    ///
+    /// **THREE DOORS, ONE ROOM.** The inputs land independently and in no
+    /// fixed order: Pfam gives the domains, UniProt gives the membrane
+    /// topology, KLIFS gives the hinge the lobes are split at. A sub-level
+    /// computed when any ONE of them arrives would be right only when that
+    /// one happened to be last — the "built but not wired" defect in its
+    /// racing form, where the feature works on a fast network and not a
+    /// slow one. So all three call this, and this reads whatever is
+    /// present.
+    ///
+    /// **FILTERED TO THE DOMAIN'S OWN RESIDUES.** `Subdomains.topology`
+    /// answers for the whole chain, including the tails no Pfam entry
+    /// claims. Keeping those would let a membrane band escape the domain
+    /// it is supposed to be subdividing, and the first level would stop
+    /// being readable. A drill-down on the domain is bounded by it.
+    private func refreshSubdomains(on s: inout Structure) {
+        guard s.domains != nil else {
+            s.subdomains = nil
+            s.subdomainOrder = nil
+            s.subdomainSource = nil
+            return
+        }
+        guard let a = Subdomains.assign(
+                s, features: uniprotEntry?.features ?? [],
+                mapping: siftsMapping) else { return }
+        let inside = a.labels.filter { s.domains?[$0.key] != nil }
+        // **AND STILL MORE THAN ONE PART AFTER THE FILTER.** A domain that
+        // turns out to lie entirely on one side of the membrane has a
+        // sub-level of one, which is a flat colour wearing a key.
+        let kept = Set(inside.values)
+        guard kept.count > 1 else { return }
+        s.subdomains = inside
+        s.subdomainOrder = a.order.filter { kept.contains($0) }
+        s.subdomainSource = a.source
+    }
+
+    /// The same recompute, for the two callers that already hold the
+    /// structure in `self` rather than in hand.
+    private func refreshSubdomains() {
+        guard var s = structure, s.domains != nil else { return }
+        let before = s.subdomains
+        refreshSubdomains(on: &s)
+        guard s.subdomains != before else { return }
+        structure = s
+        if let r = ribbon, let map = s.domains {
+            ribbon = r.withDomains(
+                map, colours: ColourScheme.domainColours(s),
+                subdomains: s.subdomains ?? [:],
+                subColours: ColourScheme.subdomainColours(s))
+        }
         structureRevision += 1
     }
 
@@ -7332,6 +7414,13 @@ struct ShellView: View {
             ribbon = r.withMotifs(motifMap,
                                   colours: ColourScheme.motifColours(s))
         }
+        // **DOOR THREE.** A kinase's lobes are split at the hinge, and the
+        // hinge is one of the motifs that has just arrived. Without this
+        // the lobes appeared only when KLIFS happened to answer before
+        // Pfam did.
+        structure = s
+        refreshSubdomains()
+        s = structure ?? s
         // **THE FIGURE IS RE-APPLIED, because the structure really did
         // change** — it has an assignment now that it did not have a
         // moment ago, and `colour the protein by motif` means something
@@ -9301,6 +9390,7 @@ struct ShellView: View {
         uniprotState = .pending
         uniprotResult = nil
         uniprotEntry = nil
+        siftsMapping = nil
         pfamDomains = []
         klifsEntry = nil
         motifMap = [:]

@@ -276,6 +276,25 @@ public enum ColourScheme {
         return out
     }
 
+    /// What the ruler and the legend paint a SUB-domain, keyed by its label
+    /// and carrying its parent domain's hue.
+    public static func subdomainColours(_ s: Structure) -> [String: Colour] {
+        guard let subs = s.subdomains, let order = s.subdomainOrder,
+              let domains = s.domains else { return [:] }
+        let slots = domainSlots(s)
+        var out: [String: Colour] = [:]
+        for label in order {
+            // A sub-label's parent is whichever domain its residues are in,
+            // and they are all in one: the assignment is filtered to a
+            // domain's own residues before it is ever adopted.
+            guard let r = subs.filter({ $0.value == label }).keys.min(),
+                  let d = domains[r], let slot = slots[d]?[label]
+            else { continue }
+            out[label] = Palette.all[Int(slot)].colour
+        }
+        return out
+    }
+
     /// **NIL WHEN NOTHING WAS ASSIGNED, so the refusal stays honest.**
     ///
     /// `Structure.domains` is nil until Pfam has been asked and has
@@ -283,18 +302,71 @@ public enum ColourScheme {
     /// indistinguishable from the bug this file exists to fix, and the
     /// renderer's "NOT DRAWN" notice is the correct answer for a structure
     /// InterPro has no opinion about — which is many of them.
+    /// **A SUB-LEVEL SHIFTS HUE, IT DOES NOT SHIFT LIGHTNESS — AND THAT
+    /// WAS MEASURED, NOT ASSUMED.**
+    ///
+    /// Marc asked for the drill-down to live inside the Domains colouring,
+    /// so the first version did the obvious thing: same hue, three
+    /// lightness steps from the palette's own `light / base / deep`. In the
+    /// sequence ruler it was perfect — three flat bands, (235,183,143),
+    /// (214,124,45) and (161,91,31), read straight off the screenshot.
+    ///
+    /// **IN THE 3D FIGURE IT WAS INVISIBLE.** Sampled off the same window
+    /// on 2RH1: the extracellular end of the bundle averaged (228,146,132)
+    /// and the cytoplasmic end (221,129,116) — a difference of about 17 —
+    /// while the lighting swung each end across a luma range of about 200.
+    /// The signal was an order of magnitude under the noise.
+    ///
+    /// The reason is not a bug anywhere. **Lightness is the channel the
+    /// renderer's own shading uses.** Encoding data in lightness inside a
+    /// lit scene puts the data and the lighting in one channel, and the
+    /// lighting wins; a ribbon curving away from the key light darkens by
+    /// far more than one palette step. Hue is untouched by diffuse
+    /// shading, which is why every tone sampled off that figure held the
+    /// same r > g > b ratio across the whole 200-unit range.
+    ///
+    /// So a sub-level takes the NEXT HUE ALONG at the same step. Adjacent
+    /// hues are about 30° apart, which is near enough to read as one
+    /// family and far enough to survive being lit. Each domain takes a
+    /// block of hues as wide as the sub-level, so two domains cannot land
+    /// on each other's shades.
+    ///
+    /// **AND WITH NO SUB-LEVEL THE BLOCK IS ONE WIDE**, which is exactly
+    /// the allocation `motifSlot` has always made — so a plain domain
+    /// figure is unchanged by any of this.
+    static func domainSlots(_ s: Structure) -> [String: [String: UInt8]] {
+        let order = domainOrder(s)
+        let subs = s.subdomainOrder ?? []
+        let block = max(1, subs.count)
+        var out: [String: [String: UInt8]] = [:]
+        for (i, d) in order.enumerated() {
+            let first = i * block
+            var table = ["": PaletteSlots.hue(first, step: .base)]
+            for (j, sub) in subs.enumerated() {
+                table[sub] = PaletteSlots.hue(first + j, step: .base)
+            }
+            out[d] = table
+        }
+        return out
+    }
+
     static func byDomain(_ s: Structure) -> [UInt8]? {
         guard let domains = s.domains, !domains.isEmpty else { return nil }
-        let order = domainOrder(s)
-        var hueOf: [String: UInt8] = [:]
-        for (i, d) in order.enumerated() { hueOf[d] = motifSlot(i) }
+        let slots = domainSlots(s)
+        let subs = s.subdomains ?? [:]
         var out = [UInt8](repeating: 0, count: s.atomCount)
         for i in 0..<s.atomCount {
             let r = Int(s.atoms.residueIndex[i])
-            guard r >= 0, let d = domains[r], let slot = hueOf[d] else {
+            guard r >= 0, let d = domains[r], let table = slots[d] else {
                 continue
             }
-            out[i] = slot
+            // **THE SUB-LEVEL ONLY EVER SUBDIVIDES A DOMAIN.** A residue
+            // outside every Pfam domain stays unpainted even where UniProt
+            // has an opinion about which side of the membrane it is on.
+            // This is a finer drill down ON the domain, which is what was
+            // asked for; a band that escaped its domain would make the
+            // first level unreadable.
+            out[i] = table[subs[r] ?? ""] ?? table[""] ?? 0
         }
         return out
     }
@@ -446,12 +518,45 @@ public enum ColourScheme {
     public static func domainLegend(_ s: Structure) -> Legend? {
         let order = domainOrder(s)
         guard !order.isEmpty else { return nil }
+        let base = s.domainSource.map { "\($0) domains" } ?? "domains"
+
+        // **WITH A SUB-LEVEL, THE KEY IS THE SUB-LEVEL.** Listing the
+        // domain at its base step as well would put a fourth swatch beside
+        // three shades of itself, one of which IS the base step — a key
+        // that has to be decoded before it can be read.
+        if let subs = s.subdomainOrder, !subs.isEmpty {
+            let slots = domainSlots(s)
+            var entries: [Legend.Entry] = []
+            for d in order {
+                guard let table = slots[d] else { continue }
+                for sub in subs {
+                    guard let slot = table[sub] else { continue }
+                    // One domain names the sub-levels alone; several have
+                    // to say which domain each shade belongs to, because
+                    // the same three words appear under every hue.
+                    let label = order.count == 1 ? sub : "\(d) · \(sub)"
+                    entries.append(Legend.Entry(
+                        label: label,
+                        colour: Palette.all[Int(slot)].colour))
+                }
+            }
+            if !entries.isEmpty {
+                let title = order.count == 1
+                    ? order[0] : base
+                return Legend(
+                    title: s.subdomainSource.map { "\(title), by \($0)" }
+                        ?? title,
+                    entries: entries,
+                    note: "residues between domains keep the default colour")
+            }
+        }
+
         let entries = order.enumerated().map { i, d in
             Legend.Entry(label: d,
                          colour: Palette.all[Int(motifSlot(i))].colour)
         }
         return Legend(
-            title: s.domainSource.map { "\($0) domains" } ?? "domains",
+            title: base,
             entries: entries,
             note: "residues between domains keep the default colour")
     }

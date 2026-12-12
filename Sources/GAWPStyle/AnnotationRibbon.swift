@@ -269,6 +269,8 @@ public struct RibbonColumn: Sendable, Equatable {
     /// name for the reason `motifColour` is: the row does not have to be
     /// handed a table of its own, and cannot hold a different one.
     public var domainColour: Colour? = nil
+    /// The second level, when one applies. Always inside `domain`.
+    public var subdomain: String? = nil
 
 
     /// **WHAT TO SAY WHEN THE POINTER IS ON THIS COLUMN.**
@@ -373,14 +375,28 @@ public struct AnnotationRibbon: Sendable {
     /// `withMotifs` — this is its sibling and not its replacement: a
     /// residue has a domain and a motif, and the ruler's two buttons ask
     /// about one each.
+    /// **THE SEQUENCE ROW TAKES THE SHADE, NOT JUST THE HUE.**
+    ///
+    /// The sub-level is optional and defaults to absent, so every existing
+    /// caller keeps the plain domain colouring. When it is supplied the
+    /// column keeps BOTH names — the parent for anything that wants to say
+    /// what domain this is, the sub-label for the drill-down — and the
+    /// colour is the sub-shade, falling back to the domain's own base when
+    /// a residue is in a domain that this sub-level does not subdivide.
     public func withDomains(_ map: [Int: String],
-                            colours: [String: Colour]) -> AnnotationRibbon {
+                            colours: [String: Colour],
+                            subdomains: [Int: String] = [:],
+                            subColours: [String: Colour] = [:])
+    -> AnnotationRibbon {
         var copy = self
         copy.columns = columns.map { column in
             var c = column
             let name = column.residueIndex.flatMap { map[$0] }
+            let sub = column.residueIndex.flatMap { subdomains[$0] }
             c.domain = name
-            c.domainColour = name.flatMap { colours[$0] }
+            c.subdomain = sub
+            c.domainColour = sub.flatMap { subColours[$0] }
+                ?? name.flatMap { colours[$0] }
             return c
         }
         return copy

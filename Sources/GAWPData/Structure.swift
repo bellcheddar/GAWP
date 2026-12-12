@@ -393,6 +393,16 @@ public struct Structure: Sendable {
     /// are looking at, and InterPro, CATH and SCOP disagree about them.
     public var domainSource: String?
 
+    /// **THE SECOND LEVEL, and only ever inside the first.** A residue with
+    /// a sub-domain always has a domain: see `Subdomains` for what the two
+    /// sources are and why neither repeats the motif layer. The order is
+    /// carried because it is spatial — "extracellular, membrane,
+    /// cytoplasmic" and "N-lobe, hinge, C-lobe" both read as nonsense
+    /// sorted alphabetically.
+    public var subdomains: [Int: String]?
+    public var subdomainOrder: [String]?
+    public var subdomainSource: String?
+
     /// **THE RESIDUES THE SAME SOURCE NAMED THAT ARE NOT A SEGMENT.**
     ///
     /// Marc, 2026-12-05, `what-gets-a-colour = regions-only`: a run of
