@@ -649,6 +649,86 @@ one is numbered 4d rather than given a version it cannot have. What ships is
 read from `scripts/version.sh` and the build tags; what was decided is in
 the specs' decision logs, and what was measured is in `BENCHMARKS.md`.
 
+# 4e. The overnight queue — Marc's five, 2026-12-11
+
+Given in chat at the end of 2026-12-11, verbatim in intent and ordered as he
+wrote them. **Not started**: they were queued while the swept-normal ribbon
+fix was still under test, with his own instruction not to interrupt it.
+
+Four of the five are about the panel being a DIFFERENT PRODUCT FROM THE
+COMMAND BOX, which is the commonest defect in this repository: a button that
+works and a sentence that does not are two ways of asking for the same thing,
+and §1 makes the script the state. A figure made by clicking must be sayable,
+or it cannot be saved, reloaded or sent to anyone.
+
+## 1. A `Domains` button, and the grammar audit behind it
+
+To the LEFT of `Motifs`. Colours the protein **and the sequence** by domain.
+Marc named **NCBI's Conserved Domain Database (CDD)** "or similar available
+data".
+
+**Look at what is already wired before adding a connector.** `gawp-cli
+resolve <cif> <sifts>` maps chains to UniProt offline (`DATASOURCES.md`
+§1.4), and SIFTS already carries Pfam and CATH assignments — so domains may
+be reachable through a path that exists, is audited and needs no new egress.
+CDD proper is an NCBI fetch and therefore a **§6 stop condition — anything
+leaving the machine** — unless it goes through the audited connector path
+with its egress class declared. Marc naming the source is the authorisation
+for the SOURCE; it is not authorisation to invent a new way out of the
+machine. Check `connectors --json` first.
+
+**And the half of this item that is not about domains:** *"Also fix any of
+the other buttons so their grammar also works."* Every control in the panel
+and the margin gets a sentence that does the same thing, and the audit is the
+deliverable — a table of button → sentence → does it parse → does it resolve,
+with the dead ones fixed. `VocabularyMatrixTests` already crosses the
+vocabulary with itself; nothing crosses the UI with the vocabulary.
+
+## 2. A `B-factor` button
+
+To the left of the new `Domains` button, so the row reads
+`B-factor | Domains | Motifs | …`. Colours the protein by B-factor.
+
+The grammar for this already exists — `colour the protein by B-factor` is in
+§5's property list and works — so this is the button, the sequence strip and
+the legend, not the language. Which makes it the smallest of the five and the
+one that proves the pattern for item 1's audit.
+
+## 3. The Ramachandran plot still does not fill its panel
+
+Reported before and still true. A layout defect in the margin panel, not in
+the plot's contents.
+
+## 4. The `find a residue, name or motif` box finds nothing
+
+*"It doesn't seem to find anything."* It must recognise:
+
+- **three-letter, single-letter and full English** amino-acid names;
+- **every combination of numbering** — `PHE-129`, `PHE129`, `129PHE`,
+  `PHENYLALANINE 129`, and the rest;
+- **common and generic ligand names** — `ATP`, `nucleotide`, `ligand`,
+  `small molecule`;
+- **loaded or standard motifs**.
+
+A hit must **select it, zoom to it, and highlight it in the sequence ruler**
+— all three, not just the selection.
+
+And it must take **common words through the language model**: *"Find all
+PHE"* selects every phenylalanine.
+
+Note against the grammar's own record: the one-letter codes were
+DELIBERATELY excluded from `residues named …` on 2026-11-26, because `C` is
+cysteine, carbon and chain C (`GRAMMAR.md`, that date). A find BOX is not the
+grammar — it may disambiguate by asking or by ranking — but it must not
+silently resolve `C` to one of the three. State which it chose.
+
+## 5. (Implied by 1 and 4) the sequence ruler is a view, not a decoration
+
+Items 1 and 4 both require the sequence strip to take a highlight from
+elsewhere. Doing them separately would write that path twice.
+
+---
+
 # 5. Phase dependency and effort
 
 Phases are strictly sequential; each depends on the prior one's artifacts.

@@ -273,6 +273,74 @@ struct RibbonMeshTests {
     /// It now finds the head by the quantity the mesh actually uses, fails
     /// rather than skips when there is none, and reads the ring with the
     /// section's real size.
+    /// **A RIBBON THAT CHANGES WIDTH IS LIT BY A NORMAL THAT KNOWS IT.**
+    ///
+    /// `crossSectionNormals` is built from `s.binormal` and `s.normal` and
+    /// has no third term, so every normal it can return is EXACTLY
+    /// perpendicular to the tangent. For a tube of constant section that is
+    /// right. For a β-strand arrowhead, which tapers 2.10 Å of half-width to
+    /// zero over one residue, the side face slopes at 32° and was lit as
+    /// though it were parallel to the axis — which is the faceting Marc
+    /// photographed on 2026-12-11, in three screenshots that were all
+    /// arrowheads.
+    ///
+    /// Two cases, and the FIRST IS THE CONTROL. A straight tube of constant
+    /// radius has no ramp, so the swept normal must agree with the
+    /// cross-section normal; if it does not, the sweep itself is wrong and
+    /// the second case proves nothing. Two crease metrics died on 2026-12-11
+    /// for want of exactly this, both scoring a 4-sided prism the same as a
+    /// 48-sided one.
+    @Test("a tapering ribbon's normal tilts along the sweep, a straight one's does not")
+    func sweptNormalFollowsTheRamp() throws {
+        let sides = 16
+        func ring(radius: Float, z: Float) -> [SIMD3<Float>] {
+            (0..<sides).map { i in
+                let th = 2 * Float.pi * Float(i) / Float(sides)
+                return SIMD3<Float>(radius * cos(th), radius * sin(th), z)
+            }
+        }
+        func radial(_ r: [SIMD3<Float>]) -> [SIMD3<Float>] {
+            r.map { simd_normalize(SIMD3<Float>($0.x, $0.y, 0)) }
+        }
+
+        // ① THE CONTROL: constant radius, so there is no ramp to find.
+        let step: Float = 0.42
+        let straight = (0..<9).map { ring(radius: 1, z: Float($0) * step) }
+        let straightN = RibbonMesh.sweptNormals(
+            rings: straight, fallback: straight.map(radial))
+        for (j, r) in straightN.enumerated() where j > 0 && j < straight.count - 1 {
+            for n in r {
+                #expect(abs(n.z) < 0.02,
+                        "a constant-width tube must not tilt: \(n.z)")
+            }
+        }
+
+        // ② THE ARROWHEAD, at its real numbers: half-width 2.10 Å falling to
+        // zero over one residue of eight samples, 0.42 Å of arc each.
+        let head = (0..<9).map { j -> [SIMD3<Float>] in
+            ring(radius: 2.10 * (1 - Float(j) / 8), z: Float(j) * step)
+        }
+        let headN = RibbonMesh.sweptNormals(
+            rings: head, fallback: head.map { r in
+                // The collapsed last ring has no radial direction of its own.
+                r.allSatisfy { simd_length(SIMD3($0.x, $0.y, 0)) < 1e-5 }
+                    ? r.map { _ in SIMD3<Float>(1, 0, 0) } : radial(r)
+            })
+        // dr/dz = −2.10/8 per 0.42 Å, so the surface slopes at
+        // atan((2.10/8) / 0.42) = 32.0° and the normal tilts by the same.
+        let want = atan((2.10 / 8) / step)
+        for j in 1..<(head.count - 2) {
+            for n in headN[j] {
+                let tilt = asin(max(-1, min(1, n.z)))
+                #expect(abs(tilt - want) < 0.09,
+                        "ring \(j): tilted \(tilt) rad, the ramp is \(want)")
+            }
+        }
+        // And the thing the old code guaranteed could never happen.
+        #expect(headN[4].allSatisfy { $0.z > 0.3 },
+                "the taper's normals must lean along the sweep")
+    }
+
     @Test("an arrowhead makes a strand wider than its own body")
     func arrowWidens() throws {
         let s = try mf("1ubq.cif")

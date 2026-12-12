@@ -23863,3 +23863,68 @@ contacts`, whose nouns exist for `measure` and not for `show`; a comma list
 after `named`; two statements in one sentence; transparency as a quantity;
 and four session verbs. Not started — which of them is worth doing is a
 question on the decision sheet rather than mine to answer.
+
+## the ribbon's normals never pointed along the ribbon, 2026-12-11
+
+Marc sent three screenshots of the faceting he had been reporting since the
+sausage row. **All three are β-strand arrowheads.** That is the whole answer,
+and it is why two days of looking found nothing.
+
+`RibbonMesh.crossSectionNormals` returns the gradient of
+`|x/w|^e + |y/h|^e = 1` in the ring's own plane. It is built from
+`s.binormal` and `s.normal` and has **no third term**, so every normal it can
+return is exactly perpendicular to the tangent. That is right for a tube
+whose section never changes and wrong, by the ramp's own angle, everywhere
+the ribbon gets wider or narrower:
+
+| where | the ramp | the lighting error |
+|---|---|---|
+| β-strand arrowhead | 2.10 Å of half-width → 0 over one residue (≈3.35 Å) | **32°** |
+| the arrow's barb | 1.40 → 2.10 Å in one sample (0.42 Å) | **59°** |
+| strand → loop boundary | 1.40 → 0.20 Å, after `blendedDimensions` smooths it | **19°** |
+| the arrow tip | the ring collapses; `max(halfWidth, 1e-4)` blows the gradient up | normals snap sideways |
+
+**Why I could not reproduce it.** Both hypotheses I eliminated — the
+cross-section's side count and the superellipse exponent — were tested on
+HELICES, and a cartoon helix is 1.35 Å of half-width from one end to the
+other. It has no ramp to get wrong. Every measurement I took was on the one
+part of the ribbon that is immune to the defect, which is why a 4-sided
+prism and a 48-sided one scored the same: neither meter was wrong about
+faceting, they were both looking at a surface that had none.
+
+**The first "after" render was byte-identical in all 1,687,500 pixels.**
+`bundle.sh` builds `--product GAWPApp`, so `.build/release/gawp-cli` was
+still the pre-patch binary and I had compared the old code with itself. The
+pixel diff caught it; my eye had already begun composing a verdict about the
+two images being "subtly different". After an actual `swift build -c
+release`: **24.78% of pixels changed, 8.58% by more than 8 levels, largest
+change 108.**
+
+**The fix.** The surface is `S(s,u) = C(s) + w(s)·B(s)·x(u) + h(s)·N(s)·y(u)`,
+so its normal is `∂S/∂s × ∂S/∂u`. Both derivatives are taken from the rings
+actually emitted rather than differentiated in closed form, which means the
+twist, the width ramp, the arrow and anything added later are carried without
+`sweptNormals` being told they exist. This is the same defect as the radial
+normal that made the ribbons sausages, one dimension over: that fix made the
+normal right AROUND the ring, and nothing made it right ALONG the sweep.
+
+**The barb stays sharp.** `RibbonProfile.widthScale` says in as many words
+that the barbs ARE a discontinuity and that smoothing them away is how the
+arrow stopped reading as an arrow, so a centred difference across the step is
+exactly wrong. Where one side's step exceeds three times the other's, the
+smaller side is used alone.
+
+**Two things it does not fix, stated rather than discovered later.** The
+shelf band at the barb is bounded by two rings that each keep their own
+normal, so a 0.42 Å strip is still lit as a sidewall. And the arrow's last
+ring collapses to a point, `du` goes to zero, the cross product degenerates,
+and it falls back to a cross-section normal that at zero half-width points
+sideways.
+
+**The test has a control, and the control was run.** Case ① is a straight
+tube of constant radius: no ramp, so the swept normal must not tilt. Case ②
+is the arrowhead at its real numbers, where the normal must tilt by
+`atan((2.10/8) / 0.42)` = 32°. With `sweptNormals` disabled — one line,
+`return fallback` — **case ② fails and case ① still passes**, which is the
+shape a control has to have: if the control failed too, the test would only
+be detecting that something changed. 2,845 tests pass with the fix.

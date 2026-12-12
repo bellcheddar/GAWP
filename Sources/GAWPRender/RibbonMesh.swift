@@ -329,12 +329,32 @@ public final class RibbonMesh {
         for segment in ribbon.segments {
             guard segment.count >= 2 else { continue }
             let base = UInt32(verts.count / 8)
+
+            // **EVERY RING'S CORNERS FIRST, BECAUSE A NORMAL NEEDS ITS
+            // NEIGHBOURS.** `crossSectionNormals` can only ever return a
+            // vector perpendicular to the tangent: it is built from
+            // `s.binormal` and `s.normal` and has no third term. That is
+            // right for a tube of constant section and wrong everywhere the
+            // ribbon CHANGES WIDTH, by exactly the ramp's own angle. See
+            // `sweptNormals`.
+            let rings: [[SIMD3<Float>]] = segment.map { j in
+                Self.crossSection(ribbon.samples[j], style: style,
+                                  arrows: arrows,
+                                  dimensions: j < profile.count ? profile[j] : nil)
+            }
+            let ringNormals = Self.sweptNormals(
+                rings: rings,
+                fallback: segment.map { j in
+                    Self.crossSectionNormals(ribbon.samples[j], style: style,
+                                             arrows: arrows,
+                                             dimensions: j < profile.count
+                                                 ? profile[j] : nil)
+                })
+
             for (offset, i) in segment.enumerated() {
                 let sample = ribbon.samples[i]
                 let dims = i < profile.count ? profile[i] : nil
-                let corners = Self.crossSection(sample, style: style,
-                                                arrows: arrows,
-                                                dimensions: dims)
+                let corners = rings[offset]
                 let colour = Float(colourFor(sample.residueIndex))
                 // **TWO VALUES IN ONE FLOAT, AND NO FORMAT CHANGE.**
                 //
@@ -348,8 +368,8 @@ public final class RibbonMesh {
                 let a = atomFor(sample.residueIndex)
                 let sel = selectedResidue(sample.residueIndex) ? 1 : 0
                 let chosen = Float((a + 1) * 2 + sel)
-                let normals = Self.crossSectionNormals(
-                    sample, style: style, arrows: arrows, dimensions: dims)
+                let normals = ringNormals[offset]
+                _ = dims
                 for (k, c) in corners.enumerated() {
                     // THE GRADIENT OF THE SECTION'S IMPLICIT FORM. The radial
                     // direction shades a flat slab as a tube — the sausage.
@@ -1051,6 +1071,89 @@ extension RibbonMesh {
     /// per sample, so a strand keeps its full width to its last residue and
     /// then the arrowhead tapers, as `ExtrudeCGOSurfaceStrand` and Mol*'s
     /// `arrowFactor` both do.
+    /// **THE NORMAL OF THE SWEPT SURFACE, NOT OF THE CROSS-SECTION.**
+    ///
+    /// `crossSectionNormals` returns the gradient of `|x/w|^e + |y/h|^e = 1`
+    /// in the ring's own plane. It is built from `s.binormal` and `s.normal`,
+    /// so **every normal it can return is perpendicular to the tangent**.
+    /// That is exact for a tube whose section never changes, and wrong by the
+    /// ramp's own angle everywhere the ribbon gets wider or narrower:
+    ///
+    ///   - a β-strand ARROWHEAD tapers from 1.5 × 1.40 Å of half-width to
+    ///     zero over one residue, about 3.35 Å of arc. Its side face slopes
+    ///     at atan(2.10 / 3.35) = **32°**, and was lit as though it were
+    ///     parallel to the axis.
+    ///   - the arrow's BARB steps 1.40 → 2.10 Å in a single sample, 0.42 Å
+    ///     of arc: a **59°** shelf facing back down the strand, lit as a
+    ///     sidewall. That is the dark wedge in Marc's second screenshot.
+    ///   - every secondary-structure BOUNDARY ramps 1.40 → 0.20 across a
+    ///     residue even after `blendedDimensions` smooths it: **19°**.
+    ///
+    /// All three of the screenshots Marc sent on 2026-12-11 are β-strand
+    /// arrowheads, which is what this predicts: a helix is 1.35 Å from end
+    /// to end and has no ramp to get wrong.
+    ///
+    /// This is the same defect as the radial-normal sausage, one dimension
+    /// over. That fix made the normal right AROUND the ring; nothing made it
+    /// right ALONG the sweep, and no change to the cross-section could,
+    /// because the cross-section is not the thing being shaded.
+    ///
+    /// The surface is `S(s,u) = C(s) + w(s)·B(s)·x(u) + h(s)·N(s)·y(u)`, so
+    /// its normal is `∂S/∂s × ∂S/∂u`. Both derivatives are taken from the
+    /// rings that were actually emitted rather than differentiated in
+    /// closed form, which means the twist, the width ramp, the arrow and
+    /// anything added later are all carried without this function being
+    /// told about them.
+    ///
+    /// **THE BARB STAYS SHARP.** A centred difference across a one-sample
+    /// step tilts the two rings either side of it and rounds the barb off,
+    /// and `RibbonProfile.widthScale` says in as many words that the barbs
+    /// ARE a discontinuity and smoothing them away is how the arrow stopped
+    /// reading as an arrow. So where one side's step is more than three
+    /// times the other's, the SMALLER side is used alone: the shelf keeps
+    /// its own normal and the shaft keeps its own.
+    ///
+    /// Falls back to the cross-section normal wherever the geometry cannot
+    /// answer — a collapsed ring at an arrow's tip, a zero-length step, a
+    /// degenerate cross product — rather than emitting a zero vector.
+    static func sweptNormals(rings: [[SIMD3<Float>]],
+                             fallback: [[SIMD3<Float>]])
+        -> [[SIMD3<Float>]] {
+        guard rings.count >= 2 else { return fallback }
+        var out = fallback
+        for j in 0..<rings.count {
+            let ring = rings[j]
+            let m = ring.count
+            guard m >= 3, j < fallback.count, fallback[j].count == m else { continue }
+            let jPrev = max(j - 1, 0), jNext = min(j + 1, rings.count - 1)
+            guard rings[jPrev].count == m, rings[jNext].count == m else { continue }
+            for k in 0..<m {
+                let back = ring[k] - rings[jPrev][k]
+                let fwd = rings[jNext][k] - ring[k]
+                let lb = simd_length(back), lf = simd_length(fwd)
+                // One-sided across a deliberate discontinuity; centred
+                // everywhere else.
+                let ds: SIMD3<Float>
+                if j == 0 { ds = fwd }
+                else if j == rings.count - 1 { ds = back }
+                else if lb > 3 * lf && lf > 1e-6 { ds = fwd }
+                else if lf > 3 * lb && lb > 1e-6 { ds = back }
+                else { ds = back + fwd }
+                let du = ring[(k + 1) % m] - ring[(k + m - 1) % m]
+                let n = simd_cross(ds, du)
+                let len = simd_length(n)
+                guard len > 1e-7 else { continue }
+                var unit = n / len
+                // The cross product's sign depends on the ring's winding and
+                // the direction of travel; the cross-section normal already
+                // points outward, so it decides.
+                if simd_dot(unit, fallback[j][k]) < 0 { unit = -unit }
+                out[j][k] = unit
+            }
+        }
+        return out
+    }
+
     static func blendedDimensions(_ samples: [RibbonSample], style: Style)
         -> [(Float, Float)] {
         let raw = samples.map {
