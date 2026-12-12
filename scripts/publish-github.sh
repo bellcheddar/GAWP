@@ -75,11 +75,29 @@ def claim(pattern, what):
         sys.exit(1)
     return m.group(1)
 
+# The size and the filename were checked by NOBODY until 2026-12-11, and
+# the page states five numbers, not three. A reader who runs `shasum` on a
+# file whose name the README got wrong is checking the digest of a download
+# they do not have; a size that drifts is how a mirror looks like a
+# truncated transfer. Both are in the manifest, so both are assertable, and
+# an invariant that is assertable and unasserted is the defect this whole
+# script exists to stop.
+#
+# The megabyte figure uses `make-site.py`'s own `megabytes()` formula rather
+# than a second convention invented here: the page a reader sees and the
+# README they compare it against must round the same way, or the check
+# manufactures disagreements between two correct numbers.
+def megabytes(n: int) -> str:
+    return f"{n / 1_000_000:.0f} MB"
+
 checks = [
     (r"\*\*\[Download GAWP ([\d.]+) for macOS\]", "download link",
      manifest["version"]),
+    (r"for macOS\]\([^)]*\)\*\* — ([\d.]+ MB)", "download size",
+     megabytes(manifest["bytes"])),
     (r"\| version \| ([\d.]+) \(build \d+\) \|", "version row",
      manifest["version"]),
+    (r"\| file \| `([^`]+)` \|", "file row", manifest["file"]),
     (r"\| SHA-256 \| `([0-9a-f]{64})` \|", "SHA-256 row",
      manifest["sha256"]),
 ]
