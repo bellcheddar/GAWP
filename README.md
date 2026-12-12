@@ -663,8 +663,8 @@ grammar — the sentences a structural biologist would actually type:
 
 | | | |
 |---|---|---|
-| **understood** | **82.7%** | the parser accepts it and it does what it says |
-| **refused** | 16.4% | not understood, so it goes to the model and comes back as a suggestion |
+| **understood** | **83.0%** | the parser accepts it and it does what it says |
+| **refused** | 16.1% | not understood, so it goes to the model and comes back as a suggestion |
 | **dead** | **0.9%** | parses but selects nothing in any structure |
 | **silently wrong** | **0** | — |
 

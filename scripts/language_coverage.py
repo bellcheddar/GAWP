@@ -189,6 +189,30 @@ def render_of(cli: str, said: str) -> tuple[bool, list[str]]:
              for m in re.finditer(r"^render\s+(.*)$", out, re.M)]
     if lines:
         return True, lines
+
+    # **A VERB THAT ANSWERS IN PROSE IS STILL UNDERSTOOD, 2026-12-11.**
+    #
+    # `help` was one of Marc's five E.7 picks, it has worked since the day it
+    # was built, and this harness counted it as NOT UNDERSTOOD every time it
+    # ran — because it prints the 26 verbs and a few example sentences rather
+    # than a `render` line or an `action` line, so it fell through to the
+    # refusal branch below and was published as a sentence GAWP cannot read.
+    #
+    # The number this harness produces is now asserted by `scripts/ci.sh`
+    # against the README, so a blind spot here is no longer a note in a log:
+    # it is a figure the build enforces. One sentence of 323 is 0.3%, which
+    # is small and was still wrong in the direction that flatters nobody.
+    #
+    # The test is THE BINARY'S OWN EXIT CODE, not a second guess at its
+    # prose. `gawp-cli parse --as-typed` exits 0 when GAWP understood the
+    # sentence and 1 when it refused it, which is the classification the
+    # engine already makes; the same reasoning as `resolve`'s "is not an
+    # atom selection" branch, which asks the engine instead of keeping a
+    # list of nouns here. No lines come back, so the dead-band check has
+    # nothing to do, exactly as for an `action`.
+    if r.returncode == 0 and not re.search(r"^error:", out, re.M):
+        return True, []
+
     m = re.search(r"error:\s*(.*)$", out, re.M)
     return False, [m.group(1).strip() if m else out.strip()[:90]]
 

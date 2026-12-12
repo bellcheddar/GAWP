@@ -23786,3 +23786,80 @@ This is the third expired paragraph found this afternoon — §4b's store
 description, the v1.1 gap list, and this. It is the only one of the three
 with a harness already sitting next to it, so it is the only one that could
 be enforced instead of merely fixed.
+
+## `help` has worked since the day it was built, and the harness scored it refused, 2026-12-11
+
+An hour after wiring the coverage harness into the gate, the first thing I did
+with the enforced number was check whether it was right. It was not.
+
+`gawp-cli parse --as-typed help` prints the 26 verbs and six example
+sentences, and exits 0. It produces no `render` line and no `action` line, so
+`render_of` fell through to the refusal branch and reported `help` as a
+sentence GAWP cannot read. **`help` was one of Marc's five E.7 picks**, it has
+worked since it was built, and every published coverage figure has counted it
+against the app.
+
+| | before | after |
+|---|---|---|
+| understood | 267 — 82.7% | **268 — 83.0%** |
+| refused | 53 — 16.4% | **52 — 16.1%** |
+| dead | 3 — 0.9% | 3 — 0.9% |
+| of those, silent | 0 | 0 |
+
+One sentence of 323, which is 0.3% and would once have been a line in a log.
+It is not any more: `ci.sh` asserts this number against the README, so a blind
+spot in the harness is a figure the build enforces. **The enforcement caught
+me with it** — the stage refused the build with "README's understood says
+82.7; the harness just measured 83.0" before I had got round to the README,
+which is the whole reason it exists and the first time it fired on anything
+but a doctored input.
+
+The test is **the binary's own exit code**: 0 where GAWP understood the
+sentence, 1 where it refused. Not a second guess at its prose, and not a list
+of prose-answering verbs kept in the harness — the same reasoning as the
+`is not an atom selection` branch, which asks the engine rather than keeping
+its own table of nouns. The positive control is that **exactly one sentence
+moved**: `help` left the refused list, nothing joined it, and
+`flibbertigibbet the protein` still exits 1.
+
+**The remaining 52 are not a defect list, and should not be read as one.**
+About nine are refusals by recorded decision, and re-opening them would
+reverse an argument already had:
+
+- `turn on shadows`, `add shadows`, `add outlines`, `turn on silhouettes` —
+  GRAMMAR.md, 2026-11-27: a decoration switch names no object, and attaching
+  one to whatever happened to be loaded is the plausible-wrong-answer
+  failure. They reach the model on purpose.
+- `generate a surface for the protein`, `make the surface 50% transparent`,
+  `make it publication quality`, `make it look nice` — 2026-11-26: of seven
+  `make` sentences collected, one meant show-as-a-style, two colour, one
+  transparency, one build-me-a-surface and two were taste. *"A word that
+  means five things needs a rule, not a table line."*
+- bare `rainbow` — colour what? The same shape as `turn on shadows`.
+
+Of the rest, one is a verified inconsistency rather than an absent feature,
+and it is the kind Marc asked about by name (*"Surely compare 'with' and
+compare 'to' should be the same?"*):
+
+```
+compute the rmsd                           → parses
+compute the centre of mass of the protein  → refused
+measure the centre of mass of the protein  → renders
+```
+
+`calculate` is already a synonym of `compute`, `compute` is one of the 26
+verbs, and `centre of mass` is one of the measure kinds — so two verbs
+disagree about the same quantity. The fix is the documented one (several
+spellings in, one form out), and it has a trap: `compute the rmsd` already
+parses and renders as itself, so canonicalising the whole verb onto `measure`
+would rewrite a line a saved script may already hold. Narrow fix only, for
+the kinds `compute` currently refuses.
+
+The other clusters, each one idea rather than one sentence: five spellings of
+proximity (`around`, `surrounding`, `that contact`, `interacting with`,
+`bound to`, where `in contact with` and `contacting` already reach
+`touching`); seven camera phrasings; `show hydrogen bonds` and `show
+contacts`, whose nouns exist for `measure` and not for `show`; a comma list
+after `named`; two statements in one sentence; transparency as a quantity;
+and four session verbs. Not started — which of them is worth doing is a
+question on the decision sheet rather than mine to answer.
