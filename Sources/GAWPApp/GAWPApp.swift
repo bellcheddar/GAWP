@@ -5418,6 +5418,7 @@ struct ShellView: View {
                     // lookup — which reads `structureStatement` back by
                     // exact string equality and would then match a
                     // sentence that colours nothing.
+                    pocketChip
                     densityChip
                     ForEach(SequenceColouring.allCases, id: \.self) { c in
                         sequenceColourChip(c)
@@ -5429,6 +5430,62 @@ struct ShellView: View {
                       + "colours the figure is already using.")
             }
         }
+    }
+
+    /// **THE POCKET BUTTON — three sentences, one click.**
+    ///
+    /// Marc, 2026-12-12: *"a 'Pocket' button to the left of the Density
+    /// button that zooms in to the ligand (with padding to show
+    /// interacting residues) and displays all PLIP interactions with the
+    /// ligand … Make the view the same as the current Measure → Hydrogen
+    /// bonds menu option."*
+    ///
+    /// **SENTENCES, NOT A RENDERER MODE.** Each line is one a user could
+    /// type, so the script records what the click did and the figure can
+    /// be rebuilt, edited or exported from it — §1 allows no state change
+    /// without a statement, and a "pocket mode" flag would be exactly
+    /// that. It also means the padding is a radius anyone can change by
+    /// editing the line rather than a constant buried in the camera.
+    ///
+    /// 4.5 Å for the sticks is the contact shell §12.1's own figure uses;
+    /// 5 Å for the camera is a little wider so the sidechains it just
+    /// drew are inside the frame rather than against its edge.
+    @ViewBuilder
+    private var pocketChip: some View {
+        // `LigandChoice.rank` is the app's one answer to "what is the
+        // ligand here" — the same ranking `the ligand` resolves through —
+        // so the button is enabled exactly when the sentence it writes
+        // would find something.
+        let has = !(structure.map { LigandChoice.rank(in: $0) } ?? []).isEmpty
+        Button {
+            submit("show sidechains within 4.5 Å of the ligand as sticks")
+            submit("look at residues within 5 Å of the ligand")
+            submit("measure the interactions between the protein "
+                   + "and the ligand")
+        } label: {
+            Text("Pocket")
+                .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                .foregroundStyle(swiftUIColour(has ? theme.secondaryText
+                                                   : theme.border))
+                .padding(.horizontal, Chrome.inner)
+                .padding(.vertical, Chrome.hair)
+                .fixedSize(horizontal: true, vertical: false)
+        }
+        .buttonStyle(.plain)
+        .disabled(!has)
+        .glassSurface(theme, radius: Chrome.wellRadius)
+        .overlay(
+            RoundedRectangle(cornerRadius: Chrome.wellRadius,
+                             style: .continuous)
+                .strokeBorder(swiftUIColour(theme.border).opacity(0.4),
+                              lineWidth: 1)
+        )
+        .help(has
+              ? "Zoom to the ligand with its contact shell, draw those "
+                + "sidechains as sticks, and measure every PLIP "
+                + "interaction with it — dashed, with distances."
+              : "This structure has no ligand to look at.")
+        .accessibilityAddTraits(.isButton)
     }
 
     /// **THE DENSITY BUTTON, which is a sentence like every other.**

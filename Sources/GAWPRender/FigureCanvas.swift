@@ -25,6 +25,7 @@
 import Foundation
 import CoreGraphics
 import CoreText
+import GAWPStyle
 
 /// Where a figure's furniture is drawn.
 ///
@@ -51,8 +52,17 @@ protocol FigureCanvas: AnyObject {
 
     /// Dashed segments in one go, which is how the measurement lines are
     /// drawn: `CGContext` sets the dash once and strokes a single path.
+    /// **A TINT, because Marc asked for PyMOL's yellow.**
+    ///
+    /// 2026-12-12: *"interactions will be shown with dashed yellow bonds
+    /// (like PyMOL does) with distances displayed next to the bond."*
+    /// `FigureInk`'s own note says furniture is grey so colour cannot
+    /// compete with the molecule, and that holds for a scale bar or a
+    /// rule — but an interaction dash is a claim ABOUT the molecule, and
+    /// yellow is the convention every crystallographer reads it by.
+    /// `nil` keeps the grey, so the scale bar and the rules are untouched.
     func dashed(_ segments: [(CGPoint, CGPoint)], width: Double,
-                dash: Double, grey: Double)
+                dash: Double, grey: Double, tint: Colour?)
 
     /// A run of text at its BASELINE, in the given font.
     ///
@@ -78,11 +88,13 @@ final class CoreGraphicsCanvas: FigureCanvas {
     }
 
     func dashed(_ segments: [(CGPoint, CGPoint)], width: Double,
-                       dash: Double, grey: Double) {
+                       dash: Double, grey: Double, tint: Colour?) {
         guard !segments.isEmpty else { return }
         ctx.saveGState()
-        ctx.setStrokeColor(red: CGFloat(grey), green: CGFloat(grey),
-                           blue: CGFloat(grey), alpha: 1)
+        ctx.setStrokeColor(
+            red: CGFloat(tint?.r ?? Float(grey)),
+            green: CGFloat(tint?.g ?? Float(grey)),
+            blue: CGFloat(tint?.b ?? Float(grey)), alpha: 1)
         ctx.setLineWidth(CGFloat(width))
         ctx.setLineDash(phase: 0, lengths: [CGFloat(dash), CGFloat(dash)])
         for (a, b) in segments {
@@ -153,15 +165,18 @@ final class SVGCanvas: FigureCanvas {
     }
 
     func dashed(_ segments: [(CGPoint, CGPoint)], width: Double,
-                       dash: Double, grey: Double) {
+                       dash: Double, grey: Double, tint: Colour?) {
         guard !segments.isEmpty else { return }
+        let stroke = tint.map {
+            SVGCanvas.hex(Double($0.r), Double($0.g), Double($0.b))
+        } ?? SVGCanvas.hex(grey, grey, grey)
         let path = segments.map { a, b in
             "M \(f(Double(a.x))) \(f(height - Double(a.y))) "
             + "L \(f(Double(b.x))) \(f(height - Double(b.y)))"
         }.joined(separator: " ")
         elements.append(
             "<path d=\"\(path)\" fill=\"none\" "
-            + "stroke=\"\(SVGCanvas.hex(grey, grey, grey))\" "
+            + "stroke=\"\(stroke)\" "
             + "stroke-width=\"\(f(width))\" "
             + "stroke-dasharray=\"\(f(dash)) \(f(dash))\"/>")
     }

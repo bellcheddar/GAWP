@@ -185,6 +185,19 @@ public enum ScaleBarRenderer {
 /// is handed showed no sign that anything had been measured.
 public enum MeasurementRenderer {
 
+    /// **THE INTERACTION DASH COLOUR.** Marc, 2026-12-12: *"interactions
+    /// will be shown with dashed yellow bonds (like PyMOL does)."*
+    ///
+    /// One constant, read by the exporter here and by the app's own
+    /// overlay, so the file and the screen cannot differ about it — the
+    /// divergence this renderer has been audited for twice.
+    /// **THE PALETTE'S YELLOW, not an RGB triple typed here.** Every
+    /// other colour in a GAWP figure comes through `Palette`, which is
+    /// what makes colour-vision simulation and the light and dark grounds
+    /// work at all; a literal would be the one mark on the page that
+    /// those passes could not see.
+    public static let dashTint = Palette.colour(hue: "yellow", step: .base)
+
     /// Draws every placed line. Placement is `MeasurementLines.place`, the
     /// same projection the app uses, so the file and the screen agree about
     /// where a measurement is.
@@ -244,8 +257,12 @@ public enum MeasurementRenderer {
                             y: CGFloat(1 - p.by) * height)
             segments.append((a, b))
         }
+        // **PyMOL'S YELLOW, which Marc named by that example.** The
+        // number beside it stays in the figure's ink: a coloured dash is
+        // read as part of the molecule and a coloured numeral is read as
+        // a label that has gone wrong.
         canvas.dashed(segments, width: Double(scale), dash: Double(dash),
-                      grey: Double(ink))
+                      grey: Double(ink), tint: MeasurementRenderer.dashTint)
         // The numbers after the lines, so a value is never under a rule.
         for p in placed {
             let mid = CGPoint(
