@@ -124,6 +124,11 @@ public enum ColourScheme {
         case "hydrophobicity": return byHydrophobicity(structure)
         case "chemistry":   return byChemistry(structure)
         case "motif":       return byMotif(structure)
+        // **ONE SPELLING REACHES HERE.** `domains`, `pfam` and `family`
+        // are synonyms in `ColourProperty`, so the script says `domain`
+        // whichever was typed — which is the rule every other property
+        // follows, and the reason this switch is not a second vocabulary.
+        case "domain":      return byDomain(structure)
         case "secondary structure": return bySecondaryStructure(structure)
         default:            return nil
         }
@@ -134,7 +139,7 @@ public enum ColourScheme {
     public static let supported = ["chain", "element", "b-factor", "occupancy", "rmsf",
                                    "charge", "plddt", "hydrophobicity",
                                    "secondary structure", "rainbow",
-                                   "chemistry", "motif"]
+                                   "chemistry", "motif", "domain"]
 
     /// Kyte–Doolittle, the scale every reader of a hydrophobicity figure
     /// already knows.
@@ -239,6 +244,57 @@ public enum ColourScheme {
         var out: [String: Colour] = [:]
         for (i, m) in motifOrder(s).enumerated() {
             out[m] = Palette.all[Int(motifSlot(i))].colour
+        }
+        return out
+    }
+
+    /// The order domains take their colours in: first appearance along the
+    /// chain, so an N-terminal domain is always the first hue whichever
+    /// structure it is in.
+    public static func domainOrder(_ s: Structure) -> [String] {
+        guard let domains = s.domains, !domains.isEmpty else { return [] }
+        var order: [String] = []
+        for r in 0..<s.residues.count {
+            guard let d = domains[r] else { continue }
+            if !order.contains(d) { order.append(d) }
+        }
+        return order
+    }
+
+    /// Domain name to colour, for anything drawing beside the figure.
+    ///
+    /// **THE SAME HUE WHEEL THE MOTIFS USE**, through `motifSlot`, because
+    /// the two buttons sit next to each other in the ruler and a reader
+    /// switching between them is comparing two assignments of the same
+    /// chain. Two wheels would make that comparison a colour-matching
+    /// exercise instead of a reading.
+    public static func domainColours(_ s: Structure) -> [String: Colour] {
+        var out: [String: Colour] = [:]
+        for (i, d) in domainOrder(s).enumerated() {
+            out[d] = Palette.all[Int(motifSlot(i))].colour
+        }
+        return out
+    }
+
+    /// **NIL WHEN NOTHING WAS ASSIGNED, so the refusal stays honest.**
+    ///
+    /// `Structure.domains` is nil until Pfam has been asked and has
+    /// answered. A figure that painted everything one colour here would be
+    /// indistinguishable from the bug this file exists to fix, and the
+    /// renderer's "NOT DRAWN" notice is the correct answer for a structure
+    /// InterPro has no opinion about — which is many of them.
+    static func byDomain(_ s: Structure) -> [UInt8]? {
+        guard let domains = s.domains, !domains.isEmpty else { return nil }
+        let order = domainOrder(s)
+        var hueOf: [String: UInt8] = [:]
+        for (i, d) in order.enumerated() { hueOf[d] = motifSlot(i) }
+        var out = [UInt8](repeating: 0, count: s.atomCount)
+        for i in 0..<s.atomCount {
+            let r = Int(s.atoms.residueIndex[i])
+            guard r >= 0, let d = domains[r], let slot = hueOf[d] else {
+                continue
+            }
+            out[i] = slot
         }
         return out
     }
@@ -372,6 +428,32 @@ public enum ColourScheme {
             title: s.motifSource.map { "\($0) motifs" } ?? "motifs",
             entries: entries,
             note: "residues outside these keep the default colour")
+    }
+
+    /// **THE DOMAIN KEY, for the same reason the motifs have one.**
+    ///
+    /// Marc asked for the motif legend back *"showing the colour for each
+    /// motif"*, and a domain figure needs it more, not less: 1ATP comes
+    /// back with ONE Pfam domain, so without a key the figure says
+    /// "salmon" and never says that salmon is the protein kinase domain.
+    /// A one-colour figure with no legend is the only kind that cannot be
+    /// read at all.
+    ///
+    /// The note is not boilerplate. The white in that figure is the
+    /// N-terminal tail and the linkers, which Pfam is RIGHT to say nothing
+    /// about — and a reader who took uncoloured for unresolved would be
+    /// reading a gap in the model where there is a gap in the annotation.
+    public static func domainLegend(_ s: Structure) -> Legend? {
+        let order = domainOrder(s)
+        guard !order.isEmpty else { return nil }
+        let entries = order.enumerated().map { i, d in
+            Legend.Entry(label: d,
+                         colour: Palette.all[Int(motifSlot(i))].colour)
+        }
+        return Legend(
+            title: s.domainSource.map { "\($0) domains" } ?? "domains",
+            entries: entries,
+            note: "residues between domains keep the default colour")
     }
 
     /// **ONE SECONDARY-STRUCTURE PALETTE, FOR THE FIGURE AND THE RULER.**
@@ -1051,6 +1133,19 @@ public enum MissingInput {
                  + "to measure it against, and the grammar has no way to "
                  + "name one yet. The matrix itself is read — the margin "
                  + "panel's matrix tab draws it"
+        case "domain":
+            // **THE SAME SHAPE AS THE MOTIF REFUSAL, for the same
+            // reason.** "No Pfam annotation is loaded" is not "GAWP
+            // cannot colour by domain", and the difference decides
+            // whether a reader goes and opens the file in the app or
+            // gives up on the feature. Named: Pfam through InterPro,
+            // keyed by the UniProt accession SIFTS gives for the chain.
+            return "domains come from Pfam through InterPro, keyed by "
+                 + "the UniProt accession SIFTS maps this chain to, and "
+                 + "no domain annotation is loaded for this structure. "
+                 + "That is not the same as this structure having none: "
+                 + "GAWP has not asked. Open it in the app, where the "
+                 + "annotation fetch runs on load"
         case "conservation":
             return "needs a multiple sequence alignment; a single structure "
                  + "cannot say what is conserved across a family"

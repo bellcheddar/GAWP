@@ -708,6 +708,12 @@ public enum SceneRenderer {
                     // previous builds for the chain colouring legend,
                     // showing the colour for each motif".
                     pendingLegend = ColourScheme.motifLegend(structure)
+                case "domain":
+                    // **A ONE-COLOUR FIGURE NEEDS THIS MOST.** 1ATP comes
+                    // back with a single Pfam domain, so without a key the
+                    // figure says "salmon" and never says salmon is the
+                    // protein kinase domain.
+                    pendingLegend = ColourScheme.domainLegend(structure)
                 case "chemistry":
                     // Arrived with the ruler's buttons and carried no key.
                     pendingLegend = ColourScheme.chemistryLegend()

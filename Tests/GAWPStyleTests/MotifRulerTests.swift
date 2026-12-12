@@ -63,6 +63,48 @@ struct MotifRulerTests {
             """)
     }
 
+    /// **DOMAINS BETWEEN B-FACTOR AND MOTIFS**, which is both of Marc's
+    /// 2026-12-11 instructions at once: Domains *"to the left of the
+    /// 'Motifs' button"* and B-factor *"to the left of the new button"*.
+    @Test("Domains sits between B-factor and Motifs, and colours the figure")
+    func domainsSitBetween() {
+        let order = SequenceColouring.allCases
+        guard let b = order.firstIndex(of: .bfactor),
+              let d = order.firstIndex(of: .domain),
+              let m = order.firstIndex(of: .motif) else {
+            Issue.record("a mode is missing from the row")
+            return
+        }
+        #expect(b < d && d < m, """
+            the row reads \(order.map(\.label).joined(separator: " | "))
+            """)
+        #expect(SequenceColouring.domain.label == "Domains")
+        #expect(SequenceColouring.domain.structureStatement
+                == "colour the protein by domain",
+                "the button does not colour the figure")
+        #expect(ColourScheme.supported.contains("domain"), """
+            the row offers a Domains button and the figure cannot be \
+            coloured by domain, so clicking it would write a sentence the \
+            renderer refuses
+            """)
+    }
+
+    /// **A FAILED PFAM LOOKUP IS NOT A MISSING FEATURE.** The same claim
+    /// `explanations` makes about motifs, which was found by asking for
+    /// the Motifs button's own colouring on a structure KLIFS had never
+    /// heard of and being told the feature did not exist.
+    @Test("the domain refusal names Pfam rather than denying the feature")
+    func domainExplainsItself() {
+        let why = MissingInput.reason(for: "domain")
+        #expect(why.contains("Pfam"), "the domain refusal: \(why)")
+        #expect(why.contains("InterPro"), "the domain refusal: \(why)")
+        #expect(!why.contains("not a colouring GAWP knows"),
+                "the domain refusal denies the feature: \(why)")
+        // And the word itself is in the list a refusal prints, which is
+        // what `listsAgree` checks for every supported property.
+        #expect(MissingInput.known.map { $0.lowercased() }.contains("domain"))
+    }
+
     /// It says what it is, and it puts the FIGURE in the same scheme —
     /// which is what "loads this view and color" asks for.
     @Test("Motifs colours the structure, not only the row")

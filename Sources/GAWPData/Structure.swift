@@ -364,6 +364,35 @@ public struct Structure: Sendable {
     /// knows whose definition of "αC" they are looking at.
     public var motifSource: String?
 
+    /// **THE DOMAIN EACH RESIDUE BELONGS TO, where a database knows.**
+    ///
+    /// Marc, 2026-12-11: *"Add a 'Domains' button to the left of the
+    /// 'Motifs' button which colors the protein and sequence according to
+    /// domains. Use NCBI's Conserved Domain Database (CDD) or similar
+    /// available data."*
+    ///
+    /// **THE "SIMILAR AVAILABLE DATA" IS PFAM, AND GAWP ALREADY FETCHES
+    /// IT.** `Connectors.pfam` is EMBL-EBI's InterPro endpoint, CC0,
+    /// audited, in the shipping connector list, and the app has been
+    /// calling it on every load since 2026-11-29 to draw the annotations
+    /// panel's domain chips — then throwing the ranges away as far as the
+    /// figure was concerned. CDD would be a new host, a new audit and a
+    /// new licence for an answer one of GAWP's own connectors was already
+    /// giving.
+    ///
+    /// Keyed by RESIDUE INDEX, exactly like `motifs`, so the renderer
+    /// needs no second lookup and cannot disagree with the panel about
+    /// which residue is in the kinase domain. **Pfam answers in UNIPROT
+    /// numbering**, so the SIFTS hop happens once, where the fetch lands —
+    /// `DomainAnnotations.assign` — and never again. Mapping twice is the
+    /// mistake `DomainAnnotations`' own header table exists to prevent.
+    public var domains: [Int: String]?
+
+    /// Which database named them. `Pfam` today; the field exists because
+    /// a reader of a domain figure needs to know whose boundaries they
+    /// are looking at, and InterPro, CATH and SCOP disagree about them.
+    public var domainSource: String?
+
     /// **THE RESIDUES THE SAME SOURCE NAMED THAT ARE NOT A SEGMENT.**
     ///
     /// Marc, 2026-12-05, `what-gets-a-colour = regions-only`: a run of

@@ -23,6 +23,14 @@ public enum ColourProperty {
         // properties that did not include the two it had just been
         // asked for.
         "chemistry", "motif",
+        // **AND `domain`, 2026-12-11.** Marc asked for a Domains button
+        // beside Motifs. It goes here for the reason the two above it
+        // do: `known` is what a refusal prints, so a property missing
+        // from this list is a working feature the tool denies having.
+        // `colour the protein by domain` PARSED without it — an unknown
+        // word after `by` is taken as the property and written down —
+        // and then answered "is not a colouring GAWP knows".
+        "domain",
     ]
 
     /// Longest first, so `secondary structure` is matched before any single
@@ -61,6 +69,14 @@ public enum ColourProperty {
         "ss": "secondary structure", "sse": "secondary structure",
         "dssp": "secondary structure", "secondary": "secondary structure",
         "secondary structures": "secondary structure",
+        // The plural, and the two words a structural biologist is as
+        // likely to type. `fold` is left out deliberately: a fold is a
+        // CATH or SCOP claim about shape and Pfam's domains are a claim
+        // about sequence family, so answering one with the other would
+        // put a different database's boundaries under the same word.
+        "domains": "domain", "pfam": "domain", "family": "domain",
+        "families": "domain", "pfam domain": "domain",
+        "pfam domains": "domain",
         "chains": "chain", "chain id": "chain", "chainid": "chain",
         "chain identifier": "chain",
         "elements": "element", "atom type": "element",

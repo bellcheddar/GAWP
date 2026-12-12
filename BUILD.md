@@ -661,6 +661,35 @@ works and a sentence that does not are two ways of asking for the same thing,
 and §1 makes the script the state. A figure made by clicking must be sayable,
 or it cannot be saved, reloaded or sent to anyone.
 
+**ALL FIVE DONE, 2026-12-12.** B-factor button, the find box, the
+Ramachandran panel, the Domains button and the button-grammar audit. Each
+was looked at in the running window, not only tested.
+
+**AND CDD WAS NOT NEEDED, which is why §6 never fired.** Marc wrote *"Use
+NCBI's Conserved Domain Database (CDD) or similar available data"*, and the
+similar available data was already in the build: `Connectors.pfam` is
+EMBL-EBI's InterPro endpoint, CC0, audited, in the shipping connector list,
+and the app had been calling it on every load since 2026-11-29 to draw the
+annotations panel's domain chips — then dropping the ranges as far as the
+figure was concerned. CDD would have been a new host, a new audit and a new
+licence for an answer one of GAWP's own connectors was already giving.
+
+**THE BUTTON-GRAMMAR AUDIT, measured rather than assumed.** Every button's
+sentence parses, canonicalises to itself, and draws:
+
+| button | sentence | canonical | draws |
+|---|---|---|---|
+| B-factor | `colour the protein by B-factor` | yes | 64 colours over 2,934 atoms of 1ATP |
+| Domains | `colour the protein by domain` | yes | Pfam, live; honest refusal offline |
+| Motifs | `colour the protein by motif` | yes | KLIFS/GPCRdb, live; honest refusal offline |
+| Chemistry | `colour the protein by chemistry` | yes | 6 classes over 2,934 atoms |
+| Secondary Structure | `colour the protein by secondary structure` | yes | 3 classes over 2,934 atoms |
+| Figure Colours | — | n/a | mirrors the script by design |
+
+`domains`, `pfam`, `family`, `families`, `pfam domain` and `pfam domains`
+are input synonyms folding to `domain`, so one spelling reaches the
+renderer and the script says the same line whichever was typed.
+
 ## 1. A `Domains` button, and the grammar audit behind it
 
 To the LEFT of `Motifs`. Colours the protein **and the sequence** by domain.

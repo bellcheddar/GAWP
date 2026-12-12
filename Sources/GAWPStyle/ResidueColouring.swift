@@ -69,11 +69,24 @@ public enum SequenceColouring: String, Sendable, CaseIterable {
     /// this button is the panel catching up with the command box, which is
     /// the opposite of the usual direction and the reason it was built
     /// first: nothing had to be invented to test it.
-    case bfactor, motif, chemistry, secondary, figure
+    /// **`domain` SECOND, to the LEFT of Motifs**, which is where Marc
+    /// asked for it on 2026-12-11: *"Add a 'Domains' button to the left
+    /// of the 'Motifs' button"*.
+    ///
+    /// **PFAM, NOT CDD.** He wrote *"Use NCBI's Conserved Domain Database
+    /// (CDD) or similar available data"*, and the similar available data
+    /// is already here: `Connectors.pfam` is EMBL-EBI's InterPro
+    /// endpoint, CC0, audited, and the app has been calling it on every
+    /// load since 2026-11-29 for the annotations panel's domain chips —
+    /// then throwing the ranges away as far as the figure was concerned.
+    /// CDD would be a new host, a new audit and a new licence for an
+    /// answer one of GAWP's own connectors was already giving.
+    case bfactor, domain, motif, chemistry, secondary, figure
 
     public var label: String {
         switch self {
         case .bfactor: "B-factor"
+        case .domain: "Domains"
         case .motif: "Motifs"
         case .chemistry: "Chemistry"
         case .secondary: "Secondary Structure"
@@ -100,6 +113,7 @@ public enum SequenceColouring: String, Sendable, CaseIterable {
     public var structureStatement: String? {
         switch self {
         case .bfactor: "colour the protein by B-factor"
+        case .domain: "colour the protein by domain"
         case .motif: "colour the protein by motif"
         case .chemistry: "colour the protein by chemistry"
         case .secondary: "colour the protein by secondary structure"

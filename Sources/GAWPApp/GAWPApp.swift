@@ -2985,6 +2985,18 @@ struct ShellView: View {
             }.value
             // Kept, not just mined for chips: see `pfamDomains`.
             pfamDomains = domains
+            // **AND PUT ON THE RESIDUES, which is what Marc's Domains
+            // button colours by.**
+            //
+            // The ranges were fetched, parsed, turned into chips and then
+            // dropped as far as the figure was concerned — this
+            // repository's commonest defect, code called from one path
+            // and not the others, in the one place where the data had
+            // already crossed the network. `assign` does the SIFTS hop
+            // once, here, where the fetch lands; nothing downstream maps
+            // again.
+            adoptDomains(DomainAnnotations.assign(domains, to: s,
+                                                  using: mapping))
             return MarginPanels.pfamChips(domains, accession: accession,
                                           mapping: mapping, in: s,
                                           authorChain: chain)
@@ -7247,6 +7259,32 @@ struct ShellView: View {
               let mode = scriptColourMode,
               requests.sequenceColouring != mode else { return }
         requests.sequenceColouring = mode
+    }
+
+    /// **THE DOMAINS, ONTO THE STRUCTURE, THE RULER AND THE FIGURE.**
+    ///
+    /// The same three places `adoptMotifs` puts a motif assignment, and
+    /// for the same reasons. The ribbon was built from the sequence at
+    /// load, before the fetch returned, so its columns learn the domains
+    /// here; and the figure is re-applied because the structure really
+    /// did change — `colour the protein by domain` means something
+    /// different once there is an assignment, and without the re-apply a
+    /// user who clicked Domains before Pfam answered would be left with
+    /// the refusal for ever.
+    ///
+    /// An empty map is not adopted. "Asked and nothing is here" leaves
+    /// `domains` nil, which is what lets the refusal say GAWP has not
+    /// asked rather than that the structure has none.
+    private func adoptDomains(_ map: [Int: String]) {
+        guard !map.isEmpty, var s = structure else { return }
+        s.domains = map
+        s.domainSource = "Pfam"
+        structure = s
+        if let r = ribbon {
+            ribbon = r.withDomains(map,
+                                   colours: ColourScheme.domainColours(s))
+        }
+        rebuildFromScript()
     }
 
     private func adoptMotifs() {
@@ -15762,6 +15800,23 @@ struct TrackRow: View {
             // membership the database did not assert.
             if colouring == .motif {
                 guard let c = column.motifColour else {
+                    return swiftUIColour(theme.secondaryText)
+                }
+                return swiftUIColour(c)
+            }
+            // **OR BY DOMAIN**, Marc's 2026-12-11 button, by the same
+            // rule and from the same kind of table: the colour comes from
+            // `ColourScheme.domainColours`, which the figure and the
+            // legend also read, so the row cannot disagree with the
+            // molecule about where the kinase domain ends.
+            //
+            // A residue in no domain keeps the default grey, exactly as
+            // it does on the figure. That is not a gap in the data: the
+            // linkers and tails BETWEEN Pfam domains are real and Pfam is
+            // correct to say nothing about them, and colouring them would
+            // claim a membership InterPro did not assert.
+            if colouring == .domain {
+                guard let c = column.domainColour else {
                     return swiftUIColour(theme.secondaryText)
                 }
                 return swiftUIColour(c)

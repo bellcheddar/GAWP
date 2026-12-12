@@ -256,6 +256,20 @@ public struct RibbonColumn: Sendable, Equatable {
     /// also read.
     public var motifColour: Colour? = nil
 
+    /// **WHICH DOMAIN THIS RESIDUE IS IN**, where Pfam said so.
+    ///
+    /// Marc, 2026-12-11, asked for a Domains button to the left of
+    /// Motifs. It sits beside `motif` rather than replacing it because
+    /// the two answer different questions about the same residue — a DFG
+    /// is inside a protein kinase domain — and a reader switching between
+    /// the two buttons is comparing them.
+    public var domain: String? = nil
+
+    /// The colour that domain takes on the figure, carried beside the
+    /// name for the reason `motifColour` is: the row does not have to be
+    /// handed a table of its own, and cannot hold a different one.
+    public var domainColour: Colour? = nil
+
 
     /// **WHAT TO SAY WHEN THE POINTER IS ON THIS COLUMN.**
     ///
@@ -352,6 +366,26 @@ public struct AnnotationRibbon: Sendable {
         }
         return copy
     }
+    /// **THE SAME RIBBON WITH ITS DOMAINS FILLED IN.**
+    ///
+    /// Pfam arrives over the network after the ribbon is built, exactly as
+    /// the motifs do, so it lands the same way and by the same key. See
+    /// `withMotifs` — this is its sibling and not its replacement: a
+    /// residue has a domain and a motif, and the ruler's two buttons ask
+    /// about one each.
+    public func withDomains(_ map: [Int: String],
+                            colours: [String: Colour]) -> AnnotationRibbon {
+        var copy = self
+        copy.columns = columns.map { column in
+            var c = column
+            let name = column.residueIndex.flatMap { map[$0] }
+            c.domain = name
+            c.domainColour = name.flatMap { colours[$0] }
+            return c
+        }
+        return copy
+    }
+
     /// Which tracks have data, and which are declared missing.
     public let availableTracks: Set<RibbonTrack>
     /// Which quantity the confidence row carries, so the row names it and

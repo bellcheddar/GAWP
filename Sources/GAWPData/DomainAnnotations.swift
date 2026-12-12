@@ -247,3 +247,59 @@ enum DomainError: Error, CustomStringConvertible {
         }
     }
 }
+
+// MARK: - Putting Pfam on the residues
+
+extension DomainAnnotations {
+
+    /// **PFAM'S UNIPROT RANGES, TURNED INTO RESIDUE INDICES, ONCE.**
+    ///
+    /// Marc asked for a Domains button on 2026-12-11. The ranges come back
+    /// from InterPro in UNIPROT numbering — the first row of this file's
+    /// own table says so, and says the SIFTS hop is required — so this is
+    /// where the hop happens, and it happens exactly once. A renderer or a
+    /// panel that mapped again would put the kinase domain on the wrong
+    /// residues while looking perfectly reasonable.
+    ///
+    /// **THROUGH THE LABEL FRAME**, because `SiftsMapping` maps that one:
+    /// author numbers are absent for unobserved residues in SIFTS and are
+    /// not required to be ordered or unique across a fusion. A residue
+    /// with no label number is skipped rather than guessed at.
+    ///
+    /// **A DISCONTINUOUS DOMAIN IS ONE DOMAIN.** `PfamDomain.fragments`
+    /// carries every fragment, and all of them are walked: reading
+    /// `fragments[0]` alone would silently shorten every split domain,
+    /// which is the kind of wrong that never looks wrong.
+    ///
+    /// Returns an empty map rather than nil when nothing matched, so the
+    /// caller can tell "asked and nothing is here" from "never asked" —
+    /// `Structure.domains` stays nil for the second, which is what makes
+    /// `colour the protein by domain` able to refuse honestly.
+    public static func assign(_ domains: [PfamDomain],
+                              to structure: Structure,
+                              using mapping: SiftsMapping) -> [Int: String] {
+        guard !domains.isEmpty else { return [:] }
+        var out: [Int: String] = [:]
+        for (index, residue) in structure.residues.enumerated() {
+            guard let label = residue.labelSeqID else { continue }
+            let chain = structure.chains[Int(residue.chainIndex)].authAsymID
+            guard let (accession, number) =
+                    mapping.uniprotNumber(labelSeq: label, authorChain: chain)
+            else { continue }
+            for d in domains where d.fragments.contains(where: {
+                $0.contains(number)
+            }) {
+                // **THE FIRST DOMAIN THAT CLAIMS IT, AND NOT A BLEND.**
+                //
+                // Pfam entries overlap: a residue can be in a family and
+                // in a repeat inside it. A residue drawn in two colours is
+                // drawn in neither, so the earlier entry keeps it and the
+                // later one is simply not shown on that residue — the same
+                // rule `motifs` follows for the same reason.
+                if out[index] == nil { out[index] = d.label }
+                _ = accession
+            }
+        }
+        return out
+    }
+}
