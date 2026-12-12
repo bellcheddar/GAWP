@@ -124,6 +124,12 @@ public enum SequenceSearch {
         "find", "show", "select", "highlight", "locate", "where", "is",
         "are", "go", "to", "zoom", "look", "at", "all", "every", "each",
         "the", "a", "an", "me",
+        // **AND THE NOUN ITSELF.** Marc's instruction was "all
+        // combinations of numbering", and a bare `129` resolved while
+        // `residue 129` — the way a person says it out loud — found
+        // nothing, because "residue" was read as the residue's NAME and
+        // no amino acid is called that. Measured on 1ATP, 2026-12-12.
+        "residue", "residues", "res", "position", "number", "no",
     ]
 
     /// Generic nouns, mapped to the phrase the GRAMMAR uses for them.
@@ -273,7 +279,23 @@ public enum SequenceSearch {
            let three = ResidueColouring.threeLetter[c] {
             return three
         }
-        return AminoAcidGeometry.code(for: t)
+        if let code = AminoAcidGeometry.code(for: t) { return code }
+        // **A PLURAL ENGLISH NAME, AND ONLY WHEN IT IS SAFE.** Marc asked
+        // for "common words using the language model, for example 'Find
+        // all PHE'". `all PHE` and `lysine` both resolved; `tyrosines`,
+        // `phenylalanines` and `all the glycines` found nothing, which is
+        // the same request in the words most people would use.
+        //
+        // **THE TRAILING S CANNOT SIMPLY BE DROPPED.** LYS, HIS and CYS
+        // are three-letter codes that END IN S, and trimming theirs would
+        // turn three amino acids into nothing. So the trim is attempted
+        // only after the whole name has already failed to resolve — LYS
+        // never reaches this line — and it is accepted only when what is
+        // left is itself a name, which `LY`, `HI` and `CY` are not.
+        if t.count > 3, t.hasSuffix("S") {
+            return AminoAcidGeometry.code(for: String(t.dropLast()))
+        }
+        return nil
     }
 
     /// **CONTIGUOUS STRETCHES, SO A MATCH DRAWS AS ONE BOX.**

@@ -288,6 +288,92 @@ struct SequenceSearchTests {
                     "\(q) would submit \"\(line)\", which does not parse")
         }
     }
+
+    /// **THE NOUN SPELLED OUT.** Marc's instruction was "all combinations
+    /// of numbering". A bare `129` resolved and `residue 129` — the way a
+    /// person says it out loud — found nothing, because "residue" was read
+    /// as the residue's NAME and no amino acid is called that.
+    @Test("the word residue is a word, not a name")
+    func theNounIsStripped() {
+        // A number only resolves against a column that carries it, so
+        // this uses the suite's own twelve-residue chain and asks for
+        // residue 5 — which is in it. Bare `5` already worked; what is
+        // being tested is that the NOUN in front of it is not read as the
+        // residue's name.
+        let bare = SequenceSearch.run("5", columns: Self.columns(),
+                                      chain: "A")
+        #expect(bare.statement == "select residue 5 of chain A",
+                "the bare number stopped working: \(bare.statement ?? "-")")
+        for q in ["residue 5", "res 5", "residues 5", "position 5"] {
+            let r = SequenceSearch.run(q, columns: Self.columns(),
+                                       chain: "A")
+            #expect(r.statement == "select residue 5 of chain A",
+                    "\(q) gave \(r.statement ?? "nothing")")
+        }
+    }
+
+    /// **PLURAL ENGLISH NAMES.** Marc asked for "common words using the
+    /// language model, for example 'Find all PHE'". `all PHE` and
+    /// `lysine` both resolved; `tyrosines`, `phenylalanines` and `all the
+    /// glycines` found nothing — the same request in the words most
+    /// people use.
+    ///
+    /// Asserted on `residueCode`, which is the thing that changed. Going
+    /// through `run` would also need every one of these residues to be in
+    /// the test sequence, so a miss would mean "not in this peptide"
+    /// rather than "not understood" — and the test would be measuring the
+    /// fixture.
+    @Test("a plural English name resolves to its code")
+    func pluralNames() {
+        let cases = [("phenylalanines", "PHE"), ("tyrosines", "TYR"),
+                     ("glycines", "GLY"), ("lysines", "LYS"),
+                     ("histidines", "HIS"), ("cysteines", "CYS"),
+                     ("tryptophans", "TRP"), ("prolines", "PRO")]
+        for (q, code) in cases {
+            #expect(SequenceSearch.residueCode(q) == code, """
+                \(q) gave \(SequenceSearch.residueCode(q) ?? "nothing")
+                """)
+        }
+    }
+
+    /// **THE REASON THE PLURAL RULE IS NOT "DROP THE TRAILING S".**
+    ///
+    /// LYS, HIS and CYS are three-letter codes that END IN S. Trimming
+    /// theirs would turn three amino acids into `LY`, `HI` and `CY` and
+    /// lose them, and two of the three are in almost every structure.
+    /// This is the positive control for that hazard: the de-pluralisation
+    /// is reached only after the whole name has already failed to
+    /// resolve, so these never meet it.
+    @Test("the three codes that end in S still resolve")
+    func codesEndingInS() {
+        for code in ["LYS", "HIS", "CYS"] {
+            #expect(SequenceSearch.residueCode(code) == code)
+            #expect(SequenceSearch.residueCode(code.lowercased()) == code)
+        }
+        // And a word that is neither a name nor a name with an S on the
+        // end is still nothing, rather than whatever dropping a letter
+        // happens to produce.
+        #expect(SequenceSearch.residueCode("ligands") == nil)
+        #expect(SequenceSearch.residueCode("zzzz") == nil)
+    }
+
+    /// And it reaches the sentence, over a sequence that holds the
+    /// residues being asked for.
+    @Test("a plural English name selects all of them")
+    func pluralSelects() {
+        let seq = Array("FYGKHCWP")
+        let columns = seq.enumerated().map { i, c in
+            RibbonColumn(column: i, residueIndex: i, oneLetter: c,
+                         secondary: nil, isObserved: true,
+                         authorNumber: i + 1)
+        }
+        for (q, code) in [("phenylalanines", "PHE"), ("glycines", "GLY"),
+                          ("histidines", "HIS"), ("cysteines", "CYS")] {
+            let r = SequenceSearch.run(q, columns: columns, chain: "A")
+            #expect(r.statement == "select residues named \(code) of chain A",
+                    "\(q) gave \(r.statement ?? "nothing")")
+        }
+    }
 }
 
 @Suite("the search is wired, and outlines read as matches")
