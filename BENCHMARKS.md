@@ -23717,3 +23717,72 @@ reads as evidence.
 14 Å on 1UBQ's helices the shipping ribbon is smooth, so whatever he is
 seeing is somewhere this test did not look — another representation, another
 zoom, or the occlusion step, which is the one thing measurably still moving.
+
+## the README's coverage numbers were remembered, not measured, 2026-12-11
+
+`scripts/language-coverage.sh` was committed on 2026-11-27 for a stated
+reason: fable's measurement "lived in a scratchpad and would have evaporated
+with the session," so the harness went into the repository. The number then
+moved out of the scratchpad and into a README paragraph, which is the same
+place with better formatting.
+
+That paragraph said, in as many words, "The measurement is re-run on every
+change, so the number above is produced by `scripts/language-coverage.sh`
+rather than remembered." **The string `coverage` did not appear anywhere in
+`scripts/ci.sh`'s 3512 lines.** Nothing re-ran it. The figures were written by
+`ef5b70c` on 2026-11-29, whose own commit message says "what the harness
+measured today," and were not re-read for twelve days.
+
+Re-run on `05e181a`, against `ml/eval/fable-323.txt` on 1ATP, 34 seconds:
+
+| | published since 2026-11-29 | measured 2026-12-11 |
+|---|---|---|
+| understood | 81.4% | **82.7%** (267 of 323) |
+| dead (parses, selects nothing) | 1.2% | **0.9%** (3) |
+| of those, silently | 0 | **0** |
+| refused (reaches the model) | 17.3% | **16.4%** (53) |
+
+**The app had become better than its own README**, which is the benign
+direction and still means nobody knew which direction it had gone. The prose
+beside the table was also wrong in a way the table could not reveal: "in all
+four cases GAWP says what it did not do" described three cases.
+
+The three survivors of the dead band are `select the nucleotide`, `show the
+unit cell` and `show the biological assembly`, and all three are marked
+`said so` — GAWP states what it did not do. The silent band is genuinely
+empty, which is the row that matters.
+
+**Enforced rather than corrected.** `ci.sh` now has a `language coverage`
+stage that runs the harness and compares six claims against what it just
+measured: the corpus size, the understood, refused, dead and silently-wrong
+figures, and the spelled-out count of dead cases in the sentence beside the
+table — the one that would otherwise rot while the table stayed right.
+
+Two design notes, both from defects recorded in this file:
+
+The percentages are taken **as the harness printed them**, so the check never
+rounds a second time and cannot manufacture a disagreement between two
+correct numbers. Same reason `publish-github.sh`'s new size check borrows
+`make-site.py`'s own `megabytes()`.
+
+**There is no `|| true`.** Twenty lines below it, the acceptance-count check
+tolerates an absent citation and warns instead of failing — and the comment
+above that check records the tolerance going quiet TWICE when the README's
+wording moved, once printing `README /` and once exiting 1 with no error line
+at all. A check that degrades to a warning when it cannot find what it checks
+deletes itself the first time somebody edits a heading. If a claim this stage
+asserts is missing, the build fails and names it.
+
+Exercised against nine doctored inputs: an overstated understood figure, a
+falsified silently-wrong row, the prose count drifting while the table stays
+right, a wrong corpus size, a deleted dead row, the sentence reworded away,
+and an un-bolded cell that must still pass — plus **the positive control**,
+a doctored harness log against an untouched README, which reports all three
+disagreements and proves the stage reads the measurement rather than a
+constant. Two crease metrics died for want of that control earlier the same
+day.
+
+This is the third expired paragraph found this afternoon — §4b's store
+description, the v1.1 gap list, and this. It is the only one of the three
+with a harness already sitting next to it, so it is the only one that could
+be enforced instead of merely fixed.

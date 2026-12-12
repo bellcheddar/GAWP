@@ -3501,6 +3501,119 @@ fi
 echo "      cited counts agree: README $rmP4/$rmP13, BUILD $bd, actual $a4/$a123"
 [ "$rc123" -eq 0 ] && [ "$rc4" -eq 0 ] || exit 1
 
+# THE README'S COVERAGE NUMBERS ARE MEASURED HERE, NOT REMEMBERED.
+#
+# The README has always said "the measurement is re-run on every change, so
+# the number above is produced by `scripts/language-coverage.sh` rather than
+# remembered." **The word "coverage" did not appear anywhere in this file.**
+# The harness was committed on 2026-11-27 precisely so the number would stop
+# living in a scratchpad, and then the number moved into a paragraph instead,
+# which is the same place with better formatting.
+#
+# Written by ef5b70c on 2026-11-29 — "what the harness measured today" — and
+# not re-read until 2026-12-11, twelve days of parser and selector work
+# later. Re-running it then gave 82.7 / 0.9 / 16.4 against the published
+# 81.4 / 1.2 / 17.3: the app had got BETTER than its own README, which is the
+# benign direction and still means nobody knew.
+#
+# This is the third paragraph found the same afternoon whose trigger had
+# expired — §4b's store description, the v1.1 gap list, and the one public
+# quantitative claim GAWP makes about how well it understands people. The
+# other two were corrected. This one is enforced, because it is the only one
+# of the three with a harness already sitting next to it.
+#
+# **NO `|| true` HERE, AND THAT IS DELIBERATE.** Twenty lines below, the
+# acceptance-count check tolerates an absent citation and warns — and the
+# comment above it records that exact tolerance going quiet TWICE when the
+# README's wording moved. A check that degrades to a warning when it cannot
+# find what it checks is a check that deletes itself the first time someone
+# edits a heading. If a claim this stage asserts is gone, the build fails and
+# says which one.
+stage "language coverage"
+cov=/tmp/gawp-ci-coverage.log
+if ! ./scripts/language-coverage.sh > "$cov" 2>&1; then
+  echo "error: scripts/language-coverage.sh failed" >&2
+  tail -20 "$cov" >&2
+  exit 1
+fi
+python3 -I - "$cov" README.md <<'COVPY' || exit 1
+import re, sys
+
+log = open(sys.argv[1]).read()
+readme = open(sys.argv[2]).read()
+
+WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six",
+         7: "seven", 8: "eight", 9: "nine", 10: "ten", 11: "eleven",
+         12: "twelve"}
+
+
+def one(pattern, text, what, where):
+    m = re.search(pattern, text, re.M)
+    if not m:
+        print(f"error: {where} has no {what}. The README claims this stage",
+              file=sys.stderr)
+        print("       re-measures it; a claim that cannot be found cannot be",
+              file=sys.stderr)
+        print("       checked, so this is a failure and not a warning.",
+              file=sys.stderr)
+        sys.exit(1)
+    return m.group(1)
+
+
+# What the harness just measured. Percentages are taken as the harness
+# PRINTED them, so this file never rounds a second time.
+corpus = one(r"^corpus\s+\S+\s+—\s+(\d+) sentences", log, "corpus size",
+             "the harness output")
+understood = one(r"^understood\s+\d+\s+([\d.]+)%", log, "understood row",
+                 "the harness output")
+dead = one(r"^dead\s+(\d+)\s+[\d.]+%", log, "dead count",
+           "the harness output")
+dead_pct = one(r"^dead\s+\d+\s+([\d.]+)%", log, "dead percentage",
+               "the harness output")
+silent = one(r"^\s+of those\s+(\d+)\s+silently", log, "silent count",
+             "the harness output")
+refused = one(r"^refused\s+\d+\s+([\d.]+)%", log, "refused row",
+              "the harness output")
+
+# What the README publishes. `\*{0,2}` so re-bolding a cell does not silence
+# the check — the lesson of the acceptance-count grep, which matched the
+# wording rather than the number and went quiet twice.
+claims = [
+    ("corpus size", one(r"Against a (\d+)-sentence corpus", readme,
+                        "corpus size", "the README"), corpus),
+    ("understood", one(r"\|\s*\*{0,2}understood\*{0,2}\s*\|\s*\*{0,2}([\d.]+)%",
+                       readme, "understood row", "the README"), understood),
+    ("refused", one(r"\|\s*\*{0,2}refused\*{0,2}\s*\|\s*\*{0,2}([\d.]+)%",
+                    readme, "refused row", "the README"), refused),
+    ("dead", one(r"\|\s*\*{0,2}dead\*{0,2}\s*\|\s*\*{0,2}([\d.]+)%",
+                 readme, "dead row", "the README"), dead_pct),
+    ("silently wrong",
+     one(r"\|\s*\*{0,2}silently wrong\*{0,2}\s*\|\s*\*{0,2}(\d+)",
+         readme, "silently-wrong row", "the README"), silent),
+    # The spelled-out count is the sentence that would rot invisibly: the
+    # table can be right while the prose beside it says "all four cases"
+    # about three.
+    ("the dead cases, spelled out",
+     one(r"in all (\w+) cases GAWP says", readme, "dead-case sentence",
+         "the README"), WORDS.get(int(dead), str(dead))),
+]
+
+bad = [(w, g, e) for w, g, e in claims if g != e]
+for what, got, expected in bad:
+    print(f"error: README's {what} says {got}; the harness just "
+          f"measured {expected}", file=sys.stderr)
+if bad:
+    print("       scripts/language-coverage.sh is the authority and it ran "
+          "just now.", file=sys.stderr)
+    print("       Fix the README, not this check — and do not fix it by "
+          "deleting the claim.", file=sys.stderr)
+    sys.exit(1)
+
+print(f"      coverage agrees with the README: understood {understood}%, "
+      f"dead {dead_pct}% ({dead}), silent {silent}, "
+      f"refused {refused}%, of {corpus}")
+COVPY
+
 stage "done "
 # The previous stage's cost is only written when the next one starts, so a
 # final call is what closes the last of them.

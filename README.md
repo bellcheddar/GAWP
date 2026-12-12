@@ -663,13 +663,13 @@ grammar — the sentences a structural biologist would actually type:
 
 | | | |
 |---|---|---|
-| **understood** | **81.4%** | the parser accepts it and it does what it says |
-| **refused** | 17.3% | not understood, so it goes to the model and comes back as a suggestion |
-| **dead** | **1.2%** | parses but selects nothing in any structure |
+| **understood** | **82.7%** | the parser accepts it and it does what it says |
+| **refused** | 16.4% | not understood, so it goes to the model and comes back as a suggestion |
+| **dead** | **0.9%** | parses but selects nothing in any structure |
 | **silently wrong** | **0** | — |
 
 The last row is the one that matters. **Nothing in the dead band is silent:**
-in all four cases GAWP says what it did not do, in terms that are true of the
+in all three cases GAWP says what it did not do, in terms that are true of the
 structure in front of you. A viewer that quietly selects nothing produces an
 empty figure and no reason; this one tells you, every time.
 
@@ -679,9 +679,16 @@ bands by what it actually did — not by whether it looked plausible. Then every
 sentence in the dead band was read, and the cause fixed: usually a noun the
 grammar knew and the selector did not, or a refusal that was true but useless
 ("nothing in this structure is called 'the unit cell'" — about a crystal
-structure that plainly has one). The measurement is re-run on every change, so
-the number above is produced by `scripts/language-coverage.sh` rather than
-remembered.
+structure that plainly has one).
+
+**The numbers above are re-measured by the gate, not remembered.** This
+paragraph used to promise exactly that, and nothing kept the promise: the
+harness existed, `scripts/ci.sh` never called it, and the figures sat here for
+twelve days while the parser changed under them. `ci.sh` now runs
+`scripts/language-coverage.sh` on every build, and refuses the build if the
+four numbers, the corpus size, or the count of dead sentences spelled out
+above disagree with what the harness has just measured. If you are reading
+this, they agreed.
 
 ---
 
