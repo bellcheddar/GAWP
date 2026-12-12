@@ -99,6 +99,38 @@ let the structure show through the things written over it.</sup>
 
 ---
 
+## 📦 Getting it
+
+### Download it
+
+**[Download GAWP 1.77 for macOS](https://gawp.mdeller.com/download/GAWP-latest.zip)** — 26 MB,
+signed and **notarized by Apple**, no account of any kind needed. The same link
+and a per-version one live on
+**[gawp.mdeller.com](https://gawp.mdeller.com)**.
+
+You need a Mac running macOS 26 or later, on Apple silicon — the on-device
+model will not run on Intel. Unzip it and drag GAWP to Applications; because it is
+notarized, macOS opens it without the "unidentified developer" refusal and
+without any right-click trick.
+
+| | |
+|---|---|
+| version | 1.77 (build 77) |
+| file | `GAWP-1.77.zip` |
+| SHA-256 | `e65d9d5ae900741769e3c4a5ceaa6970b45014267730cf960cb5bf459cf64a75` |
+
+Verify it before you open it if you like: `shasum -a 256 GAWP-1.77.zip`.
+
+### Or from the App Store
+
+The listing is submitted and waiting on Apple's review. When it is approved the
+App Store copy updates itself, which the direct download does not — so that is
+the one to prefer once it exists.
+
+Building it from source instead needs neither, and is described further down.
+
+---
+
 ## 🔧 How it fits together
 
 <img src="docs/architecture.svg" alt="GAWP's architecture: what you type, the parser, the script that holds the state, what it reads, and what you see." width="100%">
@@ -650,38 +682,6 @@ grammar knew and the selector did not, or a refusal that was true but useless
 structure that plainly has one). The measurement is re-run on every change, so
 the number above is produced by `scripts/language-coverage.sh` rather than
 remembered.
-
----
-
-## 📦 Getting it
-
-### Download it
-
-**[Download GAWP 1.77 for macOS](https://gawp.mdeller.com/download/GAWP-latest.zip)** — 26 MB,
-signed and **notarized by Apple**, no account of any kind needed. The same link
-and a per-version one live on
-**[gawp.mdeller.com](https://gawp.mdeller.com)**.
-
-You need a Mac running macOS 26 or later, on Apple silicon — the on-device
-model will not run on Intel. Unzip it and drag GAWP to Applications; because it is
-notarized, macOS opens it without the "unidentified developer" refusal and
-without any right-click trick.
-
-| | |
-|---|---|
-| version | 1.77 (build 77) |
-| file | `GAWP-1.77.zip` |
-| SHA-256 | `e65d9d5ae900741769e3c4a5ceaa6970b45014267730cf960cb5bf459cf64a75` |
-
-Verify it before you open it if you like: `shasum -a 256 GAWP-1.77.zip`.
-
-### Or from the App Store
-
-The listing is submitted and waiting on Apple's review. When it is approved the
-App Store copy updates itself, which the direct download does not — so that is
-the one to prefer once it exists.
-
-Everything below builds it from source instead, which needs neither.
 
 ---
 
