@@ -1079,7 +1079,17 @@ struct GAWPApp: App {
                 Button("Sequence: Fit Chain") {
                     FileRequests.shared.fitChain += 1
                 }
-                .keyboardShortcut("0", modifiers: [.command])
+                // **⌥⌘0, BECAUSE ⌘0 IS ALREADY TAKEN.** `MenuCatalogue
+                // .view` binds ⌘0 to `look at atoms` — "Look at
+                // Everything". Two menu items sharing a shortcut is not
+                // two ways to do something: AppKit fires one of them and
+                // the other advertises a key that does nothing, with no
+                // warning at build time and nothing on screen to say
+                // which lost. The 3D view keeps the bare ⌘0, which is
+                // what "fit everything" means in PyMOL and ChimeraX; the
+                // sequence panel's own fit takes the modifier, beside its
+                // ⌘[ and ⌘] neighbours.
+                .keyboardShortcut("0", modifiers: [.command, .option])
                 Divider()
                 Button("Appearance: System") {
                     FileRequests.shared.appearance = nil
@@ -5447,9 +5457,19 @@ struct ShellView: View {
     /// that. It also means the padding is a radius anyone can change by
     /// editing the line rather than a constant buried in the camera.
     ///
-    /// 4.5 Å for the sticks is the contact shell §12.1's own figure uses;
-    /// 5 Å for the camera is a little wider so the sidechains it just
-    /// drew are inside the frame rather than against its edge.
+    /// **THE RESIDUES THAT BOND, NOT A RADIUS.** Marc, 2026-12-12:
+    /// *"interactions should show residues that bond by default."* This
+    /// drew `sidechains within 4.5 Å of the ligand`, which is a sphere —
+    /// it includes residues that merely pass nearby and, at any radius
+    /// small enough to exclude those, starts dropping ones that do bond.
+    /// `touching` is GAWP's own van der Waals contact rule, the same one
+    /// `measure contacts` reports, so the sticks on screen are the
+    /// residues the dashes are drawn to.
+    ///
+    /// The camera still frames a 5 Å shell rather than the contacting
+    /// residues alone: a view fitted exactly to them puts every one
+    /// against the edge of the frame, and Marc asked for padding in the
+    /// same sentence he asked for the button.
     @ViewBuilder
     private var pocketChip: some View {
         // `LigandChoice.rank` is the app's one answer to "what is the
@@ -5458,7 +5478,7 @@ struct ShellView: View {
         // would find something.
         let has = !(structure.map { LigandChoice.rank(in: $0) } ?? []).isEmpty
         Button {
-            submit("show sidechains within 4.5 Å of the ligand as sticks")
+            submit("show sidechains touching the ligand as sticks")
             submit("look at residues within 5 Å of the ligand")
             submit("measure the interactions between the protein "
                    + "and the ligand")
@@ -12404,8 +12424,17 @@ struct CanvasWorkspace: View {
             }
         }
         Menu("Colour \(subject)") {
-            ForEach(["by chain", "by element", "by secondary structure",
-                     "by B-factor", "by rainbow"], id: \.self) { ramp in
+            // **`MenuCatalogue.ramps`, like the styles one line above.**
+            //
+            // This was the same five ramps typed again in a different
+            // order: the menu bar offered chain, B-factor, rainbow,
+            // element, secondary structure and the right-click offered
+            // chain, element, secondary structure, B-factor, rainbow. The
+            // ORDER being different is how it was spotted; the cost is
+            // that a ramp added to the catalogue appeared in one menu and
+            // not the other, silently, which is this repository's
+            // commonest defect and the reason `styles` is shared here.
+            ForEach(MenuCatalogue.ramps, id: \.self) { ramp in
                 Button(ramp.capitalized) {
                     onStatement("colour \(subject) \(ramp)")
                 }

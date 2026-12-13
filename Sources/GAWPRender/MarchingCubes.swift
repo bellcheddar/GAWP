@@ -25,6 +25,54 @@ public struct SurfaceMesh: Sendable {
     public var indices: [UInt32] = []
 
     public var triangleCount: Int { indices.count / 3 }
+
+    /// **NORMALS AVERAGED OVER THE NEIGHBOURS THAT SHARE A TRIANGLE.**
+    ///
+    /// Marc, 2026-12-12, after the per-vertex gradient fix: *"surfaces …
+    /// still look … too blotchy and not smooth"*, against ChimeraX.
+    ///
+    /// Taking the gradient at the vertex rather than at the cell removed
+    /// the facets. It cannot remove this: a solvent-excluded field is a
+    /// Euclidean distance transform on a 0.5 Å grid, and a distance
+    /// transform is built from discrete steps, so its gradient carries
+    /// the grid's own noise wherever it is sampled. The result is a
+    /// smooth SHAPE lit by a noisy normal field — mottling inside a
+    /// single colour, which is what blotchy means here.
+    ///
+    /// **GEOMETRY IS NOT TOUCHED.** Laplacian smoothing of the positions
+    /// is the usual move and it shrinks the surface: a binding site
+    /// closes by a fraction of an Ångström per pass, and a figure that
+    /// makes a claim about a pocket would be making it about a smaller
+    /// pocket. Only the normals are averaged, so the surface still passes
+    /// exactly where the field put it and only its shading is quieted.
+    public func smoothingNormals(passes: Int = 2) -> SurfaceMesh {
+        guard passes > 0, !indices.isEmpty,
+              normals.count == positions.count else { return self }
+        // Who shares a triangle with whom, built once.
+        var neighbours = [[Int32]](repeating: [], count: positions.count)
+        var i = 0
+        while i + 2 < indices.count {
+            let t = [Int(indices[i]), Int(indices[i+1]), Int(indices[i+2])]
+            for a in t {
+                for b in t where b != a {
+                    neighbours[a].append(Int32(b))
+                }
+            }
+            i += 3
+        }
+        var out = self
+        for _ in 0..<passes {
+            var next = out.normals
+            for v in 0..<out.positions.count {
+                var sum = out.normals[v]
+                for n in neighbours[v] { sum += out.normals[Int(n)] }
+                let len = simd_length(sum)
+                if len > 1e-6 { next[v] = sum / len }
+            }
+            out.normals = next
+        }
+        return out
+    }
     public var isEmpty: Bool { indices.isEmpty }
 
     /// Bytes a vector exporter will carry.

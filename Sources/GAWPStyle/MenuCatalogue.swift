@@ -145,8 +145,14 @@ public enum MenuCatalogue {
                                 "surface", "lines"]
 
     /// Property ramps, as `colour NOUN by PROPERTY` takes them.
+    ///
+    /// **`by domain` JOINED THEM ON 2026-12-12.** The Domains button and
+    /// `colour the protein by domain` shipped that morning and no menu
+    /// named it, so the one colouring that needs a database behind it was
+    /// the one a user had to know to type.
     public static let ramps = ["by chain", "by B-factor", "by rainbow",
-                               "by element", "by secondary structure"]
+                               "by element", "by secondary structure",
+                               "by domain"]
 
     /// **THE SENTENCES HELP CAN SHOW FOR A VERB NO MENU ITEM NAMES.**
     ///

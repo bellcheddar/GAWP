@@ -399,8 +399,16 @@ public enum SurfaceBuilder {
                               parameters: parameters) else {
             return InterleavedMesh()
         }
+        // **AND THE NORMALS ARE QUIETED.** See
+        // `SurfaceMesh.smoothingNormals`: the solvent-excluded field is a
+        // distance transform on a grid, so its gradient carries the grid's
+        // noise however finely it is sampled, and the surface came out
+        // mottled inside a single colour. Shading only — the geometry is
+        // where the field put it, which a Laplacian pass over the
+        // positions would not have left true.
         let mesh = MarchingCubes.mesh(
             sdf, MeshRequest(isoLevel: parameters.contour))
+            .smoothingNormals()
         return InterleavedMesh(mesh, colourFor: colourFor)
     }
 
