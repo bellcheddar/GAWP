@@ -167,7 +167,47 @@ public enum MarchingCubes {
                 if let a, let here { return here - a }
                 return 0
             }
-            var nrm = SIMD3<Float>(grad(0), grad(1), grad(2))
+            // **AT THE VERTEX, NOT AT THE CELL — 2026-12-12.**
+            //
+            // Marc: *"Surfaces still look messy, poor quality, and not
+            // smooth or consistent enough. I can see triangular facets and
+            // jagged transitions between colors."*
+            //
+            // `grad` above samples the field at `cell ± 1`: integer
+            // lattice points. The Surface Nets vertex sits SOMEWHERE
+            // INSIDE that cell, at `local`, and every vertex in a cell
+            // therefore received the same normal no matter where in the
+            // cell it was — a normal quantised to the voxel lattice. That
+            // is a flat-shaded cell wearing a smooth mesh, and it is
+            // exactly what a triangular facet looks like.
+            //
+            // `sdf.sample(at:)` takes a continuous point, so the gradient
+            // can be taken AT the vertex. Half a voxel each way: smaller
+            // tightens the normal to the true surface, and too small
+            // starts measuring the sampler's own interpolation error
+            // rather than the field.
+            //
+            // The lattice gradient stays as the fallback. It is the one
+            // that works at a brick boundary, where `sample` returns nil
+            // on one side and a one-sided difference is all there is —
+            // the case the note above this was written for.
+            let h = sdf.voxelSize * 0.5
+            func slope(_ axis: Int) -> Float? {
+                var lo = world, hi = world
+                if axis == 0 { lo.x -= h; hi.x += h }
+                else if axis == 1 { lo.y -= h; hi.y += h }
+                else { lo.z -= h; hi.z += h }
+                guard let a = sdf.sample(at: lo),
+                      let b = sdf.sample(at: hi) else { return nil }
+                return b - a
+            }
+            var nrm: SIMD3<Float>
+            if let gx = slope(0), let gy = slope(1), let gz = slope(2),
+               simd_length(SIMD3(gx, gy, gz)) > 1e-6 {
+                nrm = SIMD3(gx, gy, gz)
+            } else {
+                nrm = SIMD3<Float>(grad(0), grad(1), grad(2))
+            }
             let len = simd_length(nrm)
             nrm = len > 1e-6 ? nrm / len : SIMD3(0, 0, 1)
 
