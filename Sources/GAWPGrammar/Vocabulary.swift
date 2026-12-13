@@ -207,6 +207,29 @@ enum Vocab {
         // that means five things needs a rule, not a table line, and a
         // wrong guess is worse than a refusal.
         "display": "show", "paint": "colour",
+        // **`add` AND `contour`, Marc 2026-12-12.** *"All show synonyms
+        // should work ('display', 'fetch', 'add', 'draw'), and all
+        // density synonyms."* Both were refused by name as not one of the
+        // 26 verbs — which is true and unhelpful, since `display` is not
+        // one of the 26 either. A synonym is not a verb; it is a spelling
+        // of one, and the verb count in `GRAMMAR.md` §4 is unchanged.
+        //
+        // **`add` IS NOT HERE, AND I PUT IT HERE FIRST.** I argued it meant
+        // one thing — put this in the figure — and the tests answered in
+        // one run: `add hydrogens` means *compute* them, and the token
+        // rewrite that says so never saw the word, because this table is
+        // read first. That is the second time `add` has been written into
+        // this table and taken back out; see `rewriteAddHydrogens`, which
+        // records the first. It is narrow in `Parser.rewriteAddDensity`
+        // instead, where it cannot reach a sentence that means something
+        // else.
+        //
+        // `contour` means one thing in crystallography and is the word
+        // for it: `contour the map at 1.5 sigma` is `show the map at 1.5
+        // sigma`, and the σ modifier the sentence carries is already
+        // parsed. It is also the word a Coot refugee reaches for first,
+        // which is the whole audience §2.2 decision 4 was written for.
+        "contour": "show",
         // **`remove` AND `delete` MEAN HIDE**, on Marc's ruling of
         // 2026-11-26. GAWP never destroys atoms — there is no sentence
         // that can, by design, because a figure's script has to regenerate

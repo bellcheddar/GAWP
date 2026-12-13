@@ -269,6 +269,12 @@ struct AbbreviationRoutingTests {
         // line.
         ("get", "load"), ("download", "load"),
         ("display", "show"), ("paint", "colour"),
+        // `contour the map at 1.5 sigma` is `show the map at 1.5
+        // sigma`: the crystallographer's word for the act, and the
+        // σ modifier it carries is already parsed. `add` is NOT in
+        // this table — it is narrow in `Parser.rewriteAddDensity`,
+        // because `add hydrogens` means compute them.
+        ("contour", "show"),
         ("superpose", "align"), ("superimpose", "align"), ("overlay", "align"),
         ("pick", "select"), ("highlight", "select"),
         ("deselect", "select nothing"), ("calculate", "compute"),

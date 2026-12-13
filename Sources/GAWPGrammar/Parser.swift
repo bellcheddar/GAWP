@@ -325,6 +325,7 @@ struct Parser {
         rewriteHideStyle()
         rewriteStopSpinning()
         rewriteAddHydrogens()
+        rewriteAddDensity()
         rewriteChiNumber()
         rewriteSelectionAlgebra()
         try rewriteCameraLeniency()
@@ -2426,6 +2427,31 @@ extension Parser {
     /// `compute the ligand` — three sentences that mean something else, one
     /// of which is a style request. Only hydrogens: everything else `add`
     /// could begin stays refused, where the model can ask.
+    /// `add the electron density` is a `show`, and only that.
+    ///
+    /// Marc, 2026-12-12: *"All show synonyms should work ('display',
+    /// 'fetch', 'add', 'draw')"*, of the density. `add` in the synonym
+    /// table is how I tried it, and `add hydrogens` came back `show
+    /// hydrogens` — the table is read before `rewriteAddHydrogens`, so
+    /// the narrow rule never saw the word it guards. The table's own
+    /// comment already records an earlier `add` put there and taken out
+    /// again; this is the second.
+    ///
+    /// Narrow for the same reason that one was: `add` begins sentences
+    /// that mean compute, and a verb swap that reaches them is worse
+    /// than a refusal, because it parses.
+    mutating func rewriteAddDensity() {
+        guard let first = cur, first.lower == "add" else { return }
+        var at = i + 1
+        if at < t.count, ["the", "a", "an"].contains(t[at].lower) { at += 1 }
+        guard at < t.count,
+              ["density", "map", "electron", "2fo-fc", "2mfo-dfc",
+               "difference"].contains(t[at].lower)
+        else { return }
+        t[i] = Token(kind: .word, raw: "show", lower: "show",
+                     value: nil, unit: nil)
+    }
+
     mutating func rewriteAddHydrogens() {
         guard let first = cur, first.lower == "add" else { return }
         var at = i + 1
