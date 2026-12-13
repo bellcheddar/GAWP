@@ -154,7 +154,36 @@ final class FileRequests: ObservableObject {
     @Published var showingAbout: Bool =
         CommandLine.arguments.contains("--about")
 
+    /// **`--recipe N` AND `--fillin N` FIRE THE TWO NEW MECHANISMS AT
+    /// LAUNCH, so they can be LOOKED AT.**
+    ///
+    /// Same argument as `--about` and `--expand` above: a surface only a
+    /// menu click can reach is a surface no screenshot has ever shown,
+    /// and the menu bar cannot be clicked by a script at all — it is not
+    /// in the window. Recipes and fill-ins would otherwise be the two
+    /// features in this build that nothing but a human hand could
+    /// exercise, which is how `--storeshot --script` came to measure
+    /// nothing for weeks.
+    ///
+    /// They set the same `@Published` the menu items set, so what a
+    /// screenshot photographs is what a click gets.
+    static func launchIndex(_ flag: String) -> Int? {
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: flag), i + 1 < args.count,
+              let n = Int(args[i + 1]) else { return nil }
+        return n
+    }
+
     @Published var statementRequested: String?
+    /// Proposal 5's first mechanism: several statements, submitted in
+    /// order, each one still going through `submit` and still landing in
+    /// the margin. A recipe is a macro only in the sense that someone
+    /// typing quickly is.
+    @Published var recipeRequested: [String]?
+    /// Proposal 5's second mechanism: a half-written line, put in the
+    /// command bar with the cursor where the user's own word goes. Not
+    /// submitted — the whole point is that it is incomplete.
+    @Published var draftRequested: String?
 
     /// **ARM A TOOL, THROUGH THE RAIL'S OWN FUNNEL.**
     ///
@@ -305,6 +334,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// which is what `scripts/shots.sh` does.
     func applicationDidFinishLaunching(_ note: Notification) {
         let args = CommandLine.arguments
+        // **`--dumpmenus` PRINTS THE MENU BAR AppKit ACTUALLY BUILT.**
+        //
+        // The menu bar is the one surface of this app a screenshot
+        // cannot reach: it is not in the window, so `screencapture
+        // -l<window>` never sees it, and opening a submenu needs a
+        // click. Every chrome defect found so far was found by looking,
+        // and the menus were the part nobody could look at — which is
+        // how ⌘0 came to be bound twice and a ramp list came to exist
+        // in two orders.
+        //
+        // This walks `NSApp.mainMenu`, not the catalogue, so it reports
+        // what macOS made of the `Commands` rather than what the data
+        // says it should have. Those are different claims, and only the
+        // first one is what a user clicks.
+        if args.contains("--dumpmenus") {
+            func walk(_ menu: NSMenu, _ depth: Int) {
+                for item in menu.items {
+                    if item.isSeparatorItem { continue }
+                    let pad = String(repeating: "  ", count: depth)
+                    var line = pad + item.title
+                    if !item.keyEquivalent.isEmpty {
+                        line += "  [\(item.keyEquivalentModifierMask.rawValue)"
+                             + ":\(item.keyEquivalent)]"
+                    }
+                    print(line)
+                    if let sub = item.submenu { walk(sub, depth + 1) }
+                }
+            }
+            if let main = NSApp.mainMenu { walk(main, 0) }
+            exit(0)
+        }
         guard let i = args.firstIndex(of: "--window"), i + 1 < args.count
         else { return }
         guard let size = GAWPApp.parseSize(args[i + 1]) else {
@@ -389,7 +449,56 @@ struct GAWPApp: App {
         return m
     }
 
+    /// **PROPOSAL 1'S TREE, DRAWN.**
+    ///
+    /// `@ViewBuilder` and recursive, because the tree nests: Show ▸
+    /// Protein as ▸ Cartoon is three levels and the renderer should not
+    /// care how deep it goes.
     @ViewBuilder
+    static func entries(_ tree: [MenuEntry]) -> some View {
+        ForEach(Array(tree.enumerated()), id: \.offset) { _, e in
+            switch e {
+            case let .command(c):
+                menuButton(c)
+            case let .submenu(title, kids):
+                Menu(title) { nested(kids) }
+            case let .recipe(title, lines):
+                Button(title) {
+                    FileRequests.shared.recipeRequested = lines
+                }
+            case let .fillIn(title, template):
+                Button(title) {
+                    FileRequests.shared.draftRequested = template
+                }
+            }
+        }
+    }
+
+    /// **THE RECURSION GOES THROUGH A CONCRETE TYPE.**
+    ///
+    /// `entries` calling itself makes its `some View` depend on itself,
+    /// which the compiler rejects — "defines the opaque type in terms of
+    /// itself". `AnyView` is a type the cycle can be cut with: one box
+    /// per submenu, built once when the menu bar is assembled, not per
+    /// frame.
+    static func nested(_ tree: [MenuEntry]) -> AnyView {
+        AnyView(entries(tree))
+    }
+
+    @ViewBuilder
+    static func menuButton(_ c: MenuCommand) -> some View {
+        if let k = c.key {
+            Button(c.title) {
+                FileRequests.shared.statementRequested = c.sentence
+            }
+            .keyboardShortcut(KeyEquivalent(k), modifiers: modifiers(c))
+        } else {
+            Button(c.title) {
+                FileRequests.shared.statementRequested = c.sentence
+            }
+        }
+    }
+
     static func items(_ commands: [MenuCommand]) -> some View {
         ForEach(commands, id: \.title) { c in
             if let k = c.key {
@@ -971,10 +1080,11 @@ struct GAWPApp: App {
             // `statementRequested` and the shell submits it through the same
             // `submit` the command bar uses, so a menu click lands in the
             // script and the margin like any other statement.
-            CommandMenu("Select") { Self.items(MenuCatalogue.select) }
-            CommandMenu("Show") { Self.items(MenuCatalogue.show) }
-            CommandMenu("Colour") { Self.items(MenuCatalogue.colour) }
-            CommandMenu("Measure") { Self.items(MenuCatalogue.measure) }
+            CommandMenu("Select") { Self.entries(MenuCatalogue.selectTree) }
+            CommandMenu("Show") { Self.entries(MenuCatalogue.showTree) }
+            CommandMenu("Colour") { Self.entries(MenuCatalogue.colourTree) }
+            CommandMenu("Measure") { Self.entries(MenuCatalogue.measureTree) }
+            CommandMenu("Recipes") { Self.entries(MenuCatalogue.recipeTree) }
             // **WHAT THE ROW OF TABS AND ICONS USED TO CARRY.**
             //
             // The row came out of the window on 2026-11-26 so that GAWP is
@@ -2641,6 +2751,44 @@ struct ShellView: View {
             // substitution is a no-op.
             submit(line.replacingOccurrences(of: "the protein",
                                              with: subjectForTools))
+        }
+        // **A RECIPE IS TYPED, ONE LINE AT A TIME.** Each goes through
+        // the same `submit` a menu item or a keystroke uses, in order,
+        // so the margin shows four statements and not one opaque
+        // "applied recipe" — §1's rule that the click is a way of
+        // typing, kept rather than excepted for the convenient case.
+        .onAppear {
+            // After the view exists, so `utterance` and `submit` are live.
+            if let n = FileRequests.launchIndex("--recipe"),
+               n >= 0, n < MenuCatalogue.recipeTree.count,
+               case let .recipe(_, lines) = MenuCatalogue.recipeTree[n] {
+                FileRequests.shared.recipeRequested = lines
+            }
+            if let n = FileRequests.launchIndex("--fillin") {
+                let all = MenuCatalogue.treeTemplates
+                if n >= 0, n < all.count {
+                    FileRequests.shared.draftRequested = all[n]
+                }
+            }
+        }
+        .onChange(of: requests.recipeRequested) { _, lines in
+            guard let lines, !lines.isEmpty else { return }
+            requests.recipeRequested = nil
+            for line in lines {
+                submit(line.replacingOccurrences(of: "the protein",
+                                                 with: subjectForTools))
+            }
+        }
+        // **A FILL-IN IS NOT SUBMITTED.** It is put in the bar with the
+        // blank still in it, and the user finishes the line. Submitting
+        // it would send `select residues with B-factor above ____` to
+        // the parser, which would rightly refuse.
+        .onChange(of: requests.draftRequested) { _, draft in
+            guard let draft, !draft.isEmpty else { return }
+            requests.draftRequested = nil
+            utterance = draft.replacingOccurrences(of: "the protein",
+                                                   with: subjectForTools)
+            commandFocused = true
         }
         // **THE RULER'S COLOUR BUTTONS PUT THE FIGURE IN THE SAME
         // SCHEME.**

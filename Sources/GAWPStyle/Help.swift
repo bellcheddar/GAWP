@@ -102,9 +102,10 @@ enum Help {
     static func everySentence() -> [String] {
         var seen = Set<String>()
         var out: [String] = []
-        for group in [MenuCatalogue.select, MenuCatalogue.show,
-                      MenuCatalogue.colour, MenuCatalogue.measure,
-                      MenuCatalogue.view] {
+        // `MenuCatalogue.groups` and not five named arrays: this list
+        // was typed out in four files, and the sixty sentences the menu
+        // trees added reached the menu bar and none of Help.
+        for group in MenuCatalogue.groups {
             for item in group where !seen.contains(item.sentence) {
                 seen.insert(item.sentence)
                 out.append(item.sentence)
@@ -120,9 +121,9 @@ enum Help {
     /// A spread across the menus rather than the first few, which would all
     /// be `select`.
     static func examples(_ n: Int) -> [String] {
-        let groups = [MenuCatalogue.show, MenuCatalogue.colour,
-                      MenuCatalogue.select, MenuCatalogue.measure,
-                      MenuCatalogue.view]
+        // Round-robin over the groups, so the spread is across the
+        // menus rather than the first few — which would all be `select`.
+        let groups = MenuCatalogue.groups
         var out: [String] = []
         var round = 0
         while out.count < n, round < 4 {

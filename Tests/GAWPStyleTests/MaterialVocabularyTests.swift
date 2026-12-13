@@ -104,8 +104,19 @@ struct SuggestedSyntaxTests {
                 }
                 // Ellipses stand for a noun the user supplies; fill them with
                 // one that resolves nowhere but parses everywhere.
+                //
+                // **AND `____` IS A BLANK, which is now a feature and not
+                // a typo.** Proposal 5's fill-in templates put a
+                // half-written line in the command bar with the cursor in
+                // the gap, so a comment explaining one quotes a statement
+                // that cannot parse as it stands. What must hold is what
+                // `MenuTreeTests.everyTemplateCompletes` holds the real
+                // templates to: filling the blank makes a sentence. Left
+                // unhandled, this test said the app suggests a line that
+                // does not parse, which was true and not the point.
                 let filled = line
                     .replacingOccurrences(of: "…", with: "ATP")
+                    .replacingOccurrences(of: "____", with: "30")
                     .trimmingCharacters(in: .whitespaces)
                 checked += 1
                 let why = "\(file) suggests `\(line)`, which does not parse"

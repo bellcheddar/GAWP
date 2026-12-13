@@ -49,9 +49,9 @@ struct MenuCatalogueTests {
             #expect(app.contains("CommandMenu(\"\(menu)\")"),
                     "there is no \(menu) menu, so those commands are unreachable")
         }
-        #expect(app.contains("MenuCatalogue.select")
-                && app.contains("MenuCatalogue.show")
-                && app.contains("MenuCatalogue.colour"),
+        #expect(app.contains("MenuCatalogue.selectTree")
+                && app.contains("MenuCatalogue.showTree")
+                && app.contains("MenuCatalogue.colourTree"),
                 "the menus no longer read the catalogue, so the tests above cover nothing")
 
         // **THROUGH THE COMMAND BAR'S OWN PATH, NOT A SECOND ROUTE.** A menu
@@ -192,5 +192,114 @@ struct PolymerSubjectSubstitutionTests {
         // caught nothing unless it actually ran.
         #expect(checked >= 20,
                 "only \(checked) name `the protein`; test now vacuous")
+    }
+}
+
+/// **THE TREES, walked to the bottom.**
+///
+/// Proposal 1 nests nouns under verbs, so an item can sit three
+/// submenus deep. A test over a flat array would check the top level
+/// and declare the menu sound.
+@Suite("every sentence a menu tree can write is a sentence")
+struct MenuTreeTests {
+
+    @Test("every command in every tree parses")
+    func everyTreeCommandParses() throws {
+        var checked = 0
+        for c in MenuCatalogue.treeCommands {
+            checked += 1
+            #expect(throws: Never.self, "`\(c.sentence)` for \(c.title)") {
+                _ = try Canon.parse(c.sentence)
+            }
+        }
+        #expect(checked > 60, "only \(checked) walked; the tree lost items")
+    }
+
+    /// **A TEMPLATE IS NOT A SENTENCE, SO IT IS CHECKED AS A SHAPE.**
+    /// `select residues with B-factor above ____` cannot parse and must
+    /// not be asked to. What has to hold is that filling the blank
+    /// makes a sentence — otherwise the menu teaches a line that fails
+    /// the moment the user completes it, which is worse than refusing.
+    @Test("every fill-in becomes a sentence when its blank is filled")
+    func everyTemplateCompletes() throws {
+        let fillings = ["30", "1.5", "129"]
+        var checked = 0
+        for t in MenuCatalogue.treeTemplates {
+            #expect(t.contains("____"), "`\(t)` has no blank to fill")
+            // One of the fillings must work: they are a number in
+            // different guises, which is what every blank here wants.
+            let ok = fillings.contains { f in
+                (try? Canon.parse(t.replacingOccurrences(of: "____",
+                                                         with: f))) != nil
+            }
+            #expect(ok, "`\(t)` parses with no filling tried")
+            checked += 1
+        }
+        #expect(checked >= 2, "only \(checked) templates; test is vacuous")
+    }
+
+    /// **THE MENU'S NAME IS THE FIRST WORD OF THE LINE IT WRITES.**
+    /// That is proposal 1's entire promise, and it is the one thing a
+    /// reorganisation can quietly break by filing an item in the
+    /// nearest-looking place.
+    @Test("a verb menu only writes its own verb")
+    func verbMenusKeepTheirPromise() throws {
+        for (name, entries) in MenuCatalogue.trees
+        where name != "Recipes" {
+            let verb = name.lowercased()
+            for c in entries.flatMap(\.commands) {
+                let first = c.sentence.split(separator: " ").first ?? ""
+                // Hide is Show's other half and says so in a submenu
+                // named Hide; count answers a number like measure does.
+                let allowed = [verb, "hide", "count"]
+                #expect(allowed.contains(String(first)),
+                        "\(name) ▸ \(c.title) writes `\(c.sentence)`")
+            }
+        }
+    }
+}
+
+/// **HELP TEACHES WHAT THE MENUS CAN SAY — ALL OF IT.**
+///
+/// The catalogue was spelled out by hand in four places: `all`,
+/// `Help.everySentence`, `Help.examples` and `HelpContent.catalogue`.
+/// The sixty-odd sentences the menu trees added reached the menu bar
+/// and none of Help, and nothing failed: every existing test asked
+/// whether a catalogued sentence parses, and none asked whether Help
+/// had heard of it.
+@Suite("help teaches the sentences the menus write")
+struct HelpKnowsTheTreesTests {
+
+    @Test("a sentence only the trees have is still taught")
+    func treeOnlySentenceIsTaught() throws {
+        // `select the helices` exists nowhere but `selectTree`.
+        let lines = try #require(Help.lines(for: "help helices"))
+            .joined(separator: " ")
+        #expect(lines.contains("select the helices"),
+                "help for `helices` said: \(lines)")
+    }
+
+    /// **THE CONTROL.** `mentions` matches whole words, so a help system
+    /// that answered every query with every sentence would pass the test
+    /// above and teach nothing.
+    @Test("help still refuses a word the language does not have")
+    func unknownWordStillRefused() throws {
+        let lines = try #require(Help.lines(for: "help unicorn"))
+            .joined(separator: " ")
+        #expect(lines.contains("no sentences"), "said: \(lines)")
+    }
+
+    /// Every group the menu bar draws is a group Help reads. A fifth
+    /// array added to the bar and not to `groups` is the old defect
+    /// returning.
+    @Test("every menu group reaches help")
+    func everyGroupReachesHelp() {
+        let taught = Set(Help.everySentence())
+        for (name, entries) in MenuCatalogue.trees {
+            for c in entries.flatMap(\.commands) {
+                #expect(taught.contains(c.sentence),
+                        "\(name) ▸ \(c.title) writes `\(c.sentence)`, which help has never heard of")
+            }
+        }
     }
 }

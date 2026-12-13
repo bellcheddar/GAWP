@@ -43,9 +43,7 @@ public enum HelpContent {
     static func catalogue() -> [String] {
         var seen = Set<String>()
         var out: [String] = []
-        for group in [MenuCatalogue.select, MenuCatalogue.show,
-                      MenuCatalogue.colour, MenuCatalogue.measure,
-                      MenuCatalogue.view] {
+        for group in MenuCatalogue.groups {
             for item in group where seen.insert(item.sentence).inserted {
                 out.append(item.sentence)
             }

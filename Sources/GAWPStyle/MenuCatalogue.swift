@@ -110,116 +110,6 @@ public indirect enum MenuEntry: Sendable, Hashable {
 
 public enum MenuCatalogue {
 
-    /// **SELECT.** The nouns §5 already knows, each one click away.
-    public static let select: [MenuCommand] = [
-        MenuCommand("All", "select atoms", key: "a"),
-        MenuCommand("None", "select nothing", key: "a", shift: true),
-        MenuCommand("Protein", "select the protein"),
-        MenuCommand("Nucleic Acid", "select the nucleic acid"),
-        MenuCommand("Ligands", "select the ligand"),
-        MenuCommand("Water", "select water"),
-        MenuCommand("Backbone", "select the backbone"),
-        MenuCommand("Sidechains", "select the sidechains"),
-    ]
-
-    /// **SHOW.** Named "Show Protein as …" rather than "Cartoon", because an
-    /// item that does not say what it acts on is the far-right "Show as"
-    /// dropdown's problem in a new place: a verb with an invisible noun.
-    public static let show: [MenuCommand] = [
-        MenuCommand("Show Protein as Cartoon",
-                    "show the protein as cartoon", key: "1", option: true),
-        MenuCommand("Show Protein as Ribbon",
-                    "show the protein as ribbon", key: "2", option: true),
-        MenuCommand("Show Protein as Sticks",
-                    "show the protein as sticks", key: "3", option: true),
-        MenuCommand("Show Protein as Spheres",
-                    "show the protein as spheres", key: "4", option: true),
-        MenuCommand("Show Protein as Surface",
-                    "show the protein as surface", key: "5", option: true),
-        MenuCommand("Show Protein as Lines",
-                    "show the protein as lines", key: "6", option: true),
-        MenuCommand("Show Ligands as Sticks", "show the ligand as sticks"),
-        MenuCommand("Hide Water", "hide water"),
-        MenuCommand("Hide Ligands", "hide the ligand"),
-        // **DENSITY, 2026-12-12.** `show the map` has been a sentence for
-        // as long as there has been a map and no menu named it, so the
-        // one half of GAWP a crystallographer comes for was reachable
-        // only by typing. Both maps, because §2.2 decision 2 makes them
-        // different claims at different contours.
-        MenuCommand("Show the Electron Density", "show the map"),
-        MenuCommand("Show the Difference Map", "show the difference map"),
-        MenuCommand("Hide the Density", "hide the map"),
-        MenuCommand("Show Everything", "show atoms"),
-    ]
-
-    /// **COLOUR.** The ramps first, because `by chain` and `by B-factor` are
-    /// what a figure actually uses; the solid hues are the Okabe-Ito names
-    /// the grammar already takes.
-    public static let colour: [MenuCommand] = [
-        MenuCommand("By Chain", "colour the protein by chain"),
-        MenuCommand("By Element", "colour the protein by element"),
-        MenuCommand("By Secondary Structure",
-                    "colour the protein by secondary structure"),
-        MenuCommand("By B-factor", "colour the protein by B-factor"),
-        MenuCommand("N to C Rainbow", "colour the protein by rainbow"),
-        MenuCommand("Light Grey", "colour the protein light grey"),
-        MenuCommand("Deep Blue", "colour the protein deep blue"),
-        MenuCommand("Orange", "colour the protein orange"),
-        MenuCommand("Teal", "colour the protein teal"),
-        // Hues come from `Vocab.hues`, which is red/orange/yellow/lime/
-        // green/teal/cyan/blue/indigo/violet/magenta/pink with the steps
-        // pale/light/deep/dark. "Vermillion" was in this list until
-        // `MenuCatalogueTests` refused it — Okabe-Ito's name for a colour
-        // the grammar spells differently, and a dead menu item nobody would
-        // have found until they clicked it.
-    ]
-
-    /// **MEASURE.** Only what needs no second selection; the rest wants the
-    /// template-with-placeholders idea and is not guessed at here.
-    public static let measure: [MenuCommand] = [
-        MenuCommand("Hydrogen Bonds to the Ligand",
-                    "measure hydrogen bonds between the protein and the ligand"),
-        // **THE COUNTS, 2026-11-27.** `count` was added the same day, and a
-        // verb with no menu item is a verb `help` cannot give an example
-        // of: help's examples are generated from this catalogue precisely
-        // so that it can only suggest sentences the grammar accepts, which
-        // means a sentence nothing here names is one help will not teach.
-        //
-        // Three, because they are the three units the answer comes in —
-        // residues, chains and atoms — and the whole design decision in
-        // `count` is that the unit follows the noun.
-        // **THE OTHER SIX PLIP KINDS, 2026-12-12.** `measure` reached two
-        // of the eight interactions `Interactions` computes and the menu
-        // named one. Marc asked for *"exposing more items and functions …
-        // for an expert crystallographer who wants to do more
-        // domain-specific, advanced actions"*, and these are exactly
-        // that: the measurements a binding-site figure is argued from.
-        //
-        // `measure the interactions` first, because it is the one a
-        // person wants and the others are how you check it.
-        MenuCommand("All Interactions with the Ligand",
-                    "measure the interactions between the protein "
-                    + "and the ligand"),
-        MenuCommand("Hydrophobic Contacts with the Ligand",
-                    "measure hydrophobic contacts between the protein "
-                    + "and the ligand"),
-        MenuCommand("Salt Bridges to the Ligand",
-                    "measure salt bridges between the protein "
-                    + "and the ligand"),
-        MenuCommand("Water Bridges to the Ligand",
-                    "measure water bridges between the protein "
-                    + "and the ligand"),
-        MenuCommand("π-Stacking with the Ligand",
-                    "measure pi-stacking between the protein "
-                    + "and the ligand"),
-        MenuCommand("Halogen Bonds to the Ligand",
-                    "measure halogen bonds between the protein "
-                    + "and the ligand"),
-        MenuCommand("Count the Waters", "count water"),
-        MenuCommand("Count the Chains", "count chains"),
-        MenuCommand("Count the Atoms", "count atoms"),
-    ]
-
     /// **VIEW.** Camera only — the appearance and colour-vision groups are
     /// chrome and write nothing, so they stay where they are.
     public static let view: [MenuCommand] = [
@@ -228,7 +118,6 @@ public enum MenuCatalogue {
                     key: "0", shift: true),
     ]
 
-    /// Every command in the catalogue, for the test that parses them all.
     /// **THE STYLES AND RAMPS, IN ONE PLACE.**
     ///
     /// The viewport's context menu typed its own list of six styles, and
@@ -315,7 +204,301 @@ public enum MenuCatalogue {
         "use the press style",
     ]
 
+    /// Every command the menus can write, for the tests that parse them
+    /// all and for Help, which teaches from exactly this list.
+    ///
+    /// **ONE LIST, BECAUSE IT USED TO BE FOUR.** `all`,
+    /// `Help.everySentence`, `Help.examples` and `HelpContent.catalogue`
+    /// each spelled out the same five arrays by hand. Adding an array
+    /// meant touching four places, and the failure mode was silent in
+    /// the worst direction: a menu item that worked, was tested, and
+    /// was never taught — or taught and never tested. The sixty-odd
+    /// sentences the trees added landed in the menu bar and in none of
+    /// Help, which is how this was noticed.
     public static var all: [MenuCommand] {
-        select + show + colour + measure + view
+        groups.flatMap { $0 }
+    }
+
+    /// The commands grouped as the menu bar groups them, in menu-bar
+    /// order. The single source the three Help entry points read.
+    public static var groups: [[MenuCommand]] {
+        trees.map { $0.entries.flatMap(\.commands) } + [view]
+    }
+
+    // MARK: - Proposal 1: one menu per verb, nouns in submenus
+
+    /// **THE TREES, which are what the menu bar actually draws.**
+    ///
+    /// Marc chose proposal 1 — *"the menu's name is always the first
+    /// word of the line it writes"* — plus the two mechanisms from
+    /// proposal 5. The flat arrays above remain the catalogue of
+    /// sentences, and `MenuCatalogueTests` still parses every one; these
+    /// say how they are grouped, and add the items proposal 1 names that
+    /// the grammar already understands.
+    ///
+    /// **EVERY SENTENCE HERE WAS RUN, NOT JUST PARSED.** `use the paper
+    /// style` sat in Help's examples for months because it parses, and
+    /// answers NOT FOUND when you run it. Of the colourings proposal 1
+    /// lists, hydrophobicity and charge draw; conservation,
+    /// electrostatics and local resolution refuse for want of data a
+    /// coordinate file does not carry; depth is not a colouring GAWP
+    /// knows. Only the two that draw are here. The ones marked ◆ in the
+    /// brainstorm — contour up and down, unit cell, assembly, the drawn
+    /// interaction decorations — need grammar or engine work and are
+    /// deliberately absent rather than present and dead.
+    public static let selectTree: [MenuEntry] = [
+        // **NO ⌘A, BECAUSE IT NEVER HAD ONE.** The catalogue declared
+        // `key: "a"` and `--dumpmenus` shows the item AppKit actually
+        // built with no key equivalent at all: the Edit menu's own
+        // Select All holds ⌘A, and SwiftUI drops the loser silently.
+        // Declaring a shortcut that does not exist is worse than
+        // declaring none — the menu prints it beside the item and the
+        // key does nothing.
+        //
+        // Edit keeps it, and should: the command bar is a text field,
+        // where ⌘A has to mean select-the-text. Select None keeps ⇧⌘A,
+        // which the dump confirms survives.
+        .command(MenuCommand("Select All", "select atoms")),
+        .command(MenuCommand("Select None", "select nothing",
+                             key: "a", shift: true)),
+        .submenu("Polymer", [
+            .command(MenuCommand("Protein", "select the protein")),
+            .command(MenuCommand("Nucleic Acid", "select the nucleic acid")),
+            .command(MenuCommand("Backbone", "select the backbone")),
+            .command(MenuCommand("Sidechains", "select the sidechains")),
+        ]),
+        .submenu("Secondary Structure", [
+            .command(MenuCommand("Helices", "select the helices")),
+            .command(MenuCommand("Sheets", "select the sheets")),
+            .command(MenuCommand("Loops", "select the loops")),
+        ]),
+        .submenu("Hetero", [
+            // Singular and plural are DIFFERENT SELECTIONS — one bound
+            // ligand, or every heteroatom group in the entry — and the
+            // grammar has always taken both. A tree that offered only
+            // the plural would quietly drop the one a binding-site
+            // figure actually wants.
+            .command(MenuCommand("Ligand", "select the ligand")),
+            .command(MenuCommand("All Ligands", "select the ligands")),
+            .command(MenuCommand("Water", "select water")),
+            .command(MenuCommand("Metals", "select the metals")),
+            .command(MenuCommand("Hydrogens", "select hydrogens")),
+        ]),
+        .submenu("Chemistry", [
+            .command(MenuCommand("Charged", "select the charged residues")),
+            .command(MenuCommand("Acidic", "select the acidic residues")),
+            .command(MenuCommand("Basic", "select the basic residues")),
+            .command(MenuCommand("Polar", "select the polar residues")),
+            .command(MenuCommand("Hydrophobic",
+                                 "select the hydrophobic residues")),
+            .command(MenuCommand("Aromatic", "select the aromatic residues")),
+            .command(MenuCommand("Disulphides", "select the disulphides")),
+        ]),
+        .submenu("Environment", [
+            .command(MenuCommand("Buried", "select the buried residues")),
+            .command(MenuCommand("Exposed", "select the exposed residues")),
+            .command(MenuCommand("Residues within 4 Å of the Ligand",
+                                 "select residues within 4 Å of the ligand")),
+            .command(MenuCommand("Water within 3.5 Å of the Ligand",
+                                 "select water within 3.5 Å of the ligand")),
+        ]),
+        .fillIn("Residues with B-factor above…",
+                "select residues with B-factor above ____"),
+    ]
+
+    public static let showTree: [MenuEntry] = [
+        // **THE NOUN IS IN THE SUBMENU'S NAME, NOT MISSING.** These
+        // items read "Cartoon", and a bare style name is the far-right
+        // "Show as" dropdown's old problem — a verb with an invisible
+        // noun. Under a submenu called "Protein as" the noun is in the
+        // path the user walked to reach it, which is proposal 1's
+        // answer to exactly this: one menu per verb, nouns in submenus.
+        .submenu("Protein as", [
+            .command(MenuCommand("Cartoon", "show the protein as cartoon",
+                                 key: "1", option: true)),
+            .command(MenuCommand("Ribbon", "show the protein as ribbon",
+                                 key: "2", option: true)),
+            .command(MenuCommand("Sticks", "show the protein as sticks",
+                                 key: "3", option: true)),
+            .command(MenuCommand("Spheres", "show the protein as spheres",
+                                 key: "4", option: true)),
+            .command(MenuCommand("Surface", "show the protein as surface",
+                                 key: "5", option: true)),
+            .command(MenuCommand("Lines", "show the protein as lines",
+                                 key: "6", option: true)),
+            .command(MenuCommand("Ball and Stick",
+                                 "show the protein as ball and stick")),
+            .command(MenuCommand("Tube", "show the protein as tube")),
+            .command(MenuCommand("Trace", "show the protein as trace")),
+            .command(MenuCommand("Dots", "show the protein as dots")),
+            .command(MenuCommand("Mesh", "show the protein as mesh")),
+        ]),
+        .submenu("Nucleic Acid as", [
+            .command(MenuCommand("Cartoon", "show the nucleic acid as cartoon")),
+        ]),
+        .submenu("Ligands as", [
+            .command(MenuCommand("Sticks", "show the ligands as sticks")),
+            .command(MenuCommand("Spheres", "show the ligands as spheres")),
+        ]),
+        .submenu("Solvent", [
+            .command(MenuCommand("Water as Spheres", "show water as spheres")),
+        ]),
+        .submenu("Density", [
+            .command(MenuCommand("Electron Density", "show the map")),
+            .command(MenuCommand("Difference Map", "show the difference map")),
+            .command(MenuCommand("Density around the Ligand",
+                                 "show the map within 2 Å of the ligand")),
+            .fillIn("At a Contour of…", "show the map at ____ sigma"),
+            .command(MenuCommand("Hide the Density", "hide the map")),
+        ]),
+        .submenu("Crystal", [
+            .command(MenuCommand("Symmetry Mates", "show the symmetry mates")),
+        ]),
+        .submenu("Hide", [
+            .command(MenuCommand("Water", "hide water")),
+            .command(MenuCommand("Ligand", "hide the ligand")),
+            .command(MenuCommand("All Ligands", "hide the ligands")),
+            .command(MenuCommand("Protein", "hide the protein")),
+            .command(MenuCommand("Hydrogens", "hide hydrogens")),
+            .command(MenuCommand("Density", "hide the map")),
+        ]),
+        .command(MenuCommand("Show Everything", "show atoms")),
+    ]
+
+    public static let colourTree: [MenuEntry] = [
+        .submenu("Protein by", [
+            .command(MenuCommand("Chain", "colour the protein by chain")),
+            .command(MenuCommand("Element", "colour the protein by element")),
+            .command(MenuCommand("Secondary Structure",
+                                 "colour the protein by secondary structure")),
+            .command(MenuCommand("B-factor", "colour the protein by B-factor")),
+            .command(MenuCommand("N to C Rainbow",
+                                 "colour the protein by rainbow")),
+            .command(MenuCommand("Domain", "colour the protein by domain")),
+            .command(MenuCommand("Hydrophobicity",
+                                 "colour the protein by hydrophobicity")),
+            .command(MenuCommand("Charge", "colour the protein by charge")),
+        ]),
+        // Hues come from `Vocab.hues` — red/orange/yellow/lime/green/
+        // teal/cyan/blue/indigo/violet/magenta/pink with the steps
+        // pale/light/deep/dark. "Vermillion" was in the old list until
+        // `MenuCatalogueTests` refused it: Okabe-Ito's name for a colour
+        // the grammar spells differently, and a dead menu item nobody
+        // would have found until they clicked it.
+        .submenu("Solid", [
+            .command(MenuCommand("Light Grey",
+                                 "colour the protein light grey")),
+            .command(MenuCommand("Deep Blue", "colour the protein deep blue")),
+            .command(MenuCommand("Orange", "colour the protein orange")),
+            .command(MenuCommand("Teal", "colour the protein teal")),
+        ]),
+        .submenu("Carbons", [
+            .command(MenuCommand("Yellow", "colour the carbons yellow")),
+        ]),
+        .submenu("Background", [
+            .command(MenuCommand("White", "colour the background white")),
+        ]),
+    ]
+
+    public static let measureTree: [MenuEntry] = [
+        .submenu("Interactions with the Ligand", [
+            .command(MenuCommand("All Interactions",
+                                 "measure the interactions between the "
+                                 + "protein and the ligand")),
+            .command(MenuCommand("Hydrogen Bonds",
+                                 "measure hydrogen bonds between the "
+                                 + "protein and the ligand")),
+            .command(MenuCommand("Hydrophobic Contacts",
+                                 "measure hydrophobic contacts between the "
+                                 + "protein and the ligand")),
+            .command(MenuCommand("Salt Bridges",
+                                 "measure salt bridges between the protein "
+                                 + "and the ligand")),
+            .command(MenuCommand("Water Bridges",
+                                 "measure water bridges between the protein "
+                                 + "and the ligand")),
+            .command(MenuCommand("π-Stacking",
+                                 "measure pi-stacking between the protein "
+                                 + "and the ligand")),
+            .command(MenuCommand("Halogen Bonds",
+                                 "measure halogen bonds between the protein "
+                                 + "and the ligand")),
+        ]),
+        // **THE COUNTS, AND ALL THREE UNITS.** `count`'s whole design
+        // decision is that the unit follows the noun, so one count item
+        // teaches none of it. Help's examples are generated from this
+        // catalogue precisely so it can only suggest sentences the
+        // grammar accepts — which means a unit nothing here names is a
+        // unit help will not teach.
+        .submenu("Count", [
+            .command(MenuCommand("Waters", "count water")),
+            .command(MenuCommand("Chains", "count chains")),
+            .command(MenuCommand("Atoms", "count atoms")),
+        ]),
+    ]
+
+    /// **RECIPES ARE NOT A VERB, AND THE MENU IS NOT NAMED LIKE ONE.**
+    ///
+    /// Proposal 1's whole promise is that the menu's name is the first
+    /// word of the line it writes. A recipe writes four lines beginning
+    /// with three different verbs, so filing it under Show or Measure
+    /// would break that promise for every other item in the menu.
+    /// Standing on its own, named for what it is, it breaks nothing:
+    /// nobody reads "Recipes" as a claim about the first word.
+    ///
+    /// Each line still goes through `submit` and still appears in the
+    /// margin, so a recipe is a macro only in the sense that someone
+    /// typing quickly is one — which is §1's rule that the click is a
+    /// way of typing, kept rather than quietly excepted.
+    public static let recipeTree: [MenuEntry] = [
+        .recipe("Ligand Binding Site", [
+            "show the protein as cartoon",
+            "show sidechains touching the ligand as sticks",
+            "look at residues within 5 Å of the ligand",
+            "measure the interactions between the protein and the ligand",
+        ]),
+        .recipe("Density around the Ligand", [
+            "show the protein as cartoon",
+            "show the ligand as sticks",
+            "show the map within 2 Å of the ligand",
+            "look at the ligand",
+        ]),
+        .recipe("Difference Density Check", [
+            "show the protein as cartoon",
+            "show the ligand as sticks",
+            "show the difference map",
+            "look at the ligand",
+        ]),
+        .recipe("Publication Figure", [
+            "use the press style",
+            "show the protein as cartoon",
+            "colour the protein by chain",
+        ]),
+        .recipe("Surface by Chemistry", [
+            "show the protein as surface",
+            "colour the protein by chemistry",
+            "look at everything",
+        ]),
+    ]
+
+    /// Every tree, so a test walks all of them and Help teaches all of
+    /// them. **One list, because the old one was typed four times** —
+    /// `all`, `Help.everySentence`, `Help.examples` and `HelpContent`
+    /// each spelled out the five arrays, so an array added to one was
+    /// tested and never taught, or taught and never tested.
+    public static let trees: [(name: String, entries: [MenuEntry])] = [
+        ("Select", selectTree), ("Show", showTree), ("Colour", colourTree),
+        ("Measure", measureTree), ("Recipes", recipeTree),
+    ]
+
+    /// Every sentence any tree can write, recipes included.
+    public static var treeCommands: [MenuCommand] {
+        trees.flatMap { $0.entries.flatMap(\.commands) }
+    }
+
+    /// Every fill-in template, for the test that checks each becomes a
+    /// sentence when its blank is filled.
+    public static var treeTemplates: [String] {
+        trees.flatMap { $0.entries.flatMap(\.templates) }
     }
 }
