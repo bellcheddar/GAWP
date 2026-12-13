@@ -496,7 +496,24 @@ extension Parser {
 
         case "named":
             i += 1
-            let n = try consumeName()
+            var n = try consumeName()
+            // **A FULL RESIDUE NAME IS A RESIDUE NAME.**
+            //
+            // `select residues named PHENYLALANINE` parsed, canonicalised
+            // to itself, and then matched nothing — because a PDB file
+            // spells it `PHE` and this took the word as typed.
+            // `Vocab.residueNameWords` has held `phenylalanine → PHE`
+            // all along; it was `select the phenylalanines` that read it
+            // and `named` that did not, so the same residue was reachable
+            // by one spelling and not the other.
+            //
+            // Mapped HERE rather than in a rewrite pass, because this is
+            // where the operand becomes a claim about the file: the
+            // canonical form now says `named PHE`, which is the string a
+            // reader can check against the coordinates.
+            if let code = Vocab.residueNameWords[n.lowercased()] {
+                n = code
+            }
             return Filter(kind: .named, negated: negated,
                           canonical: "named \(n)", operands: [n])
 

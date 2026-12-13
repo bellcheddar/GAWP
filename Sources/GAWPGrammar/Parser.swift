@@ -275,6 +275,7 @@ struct Parser {
         dropRelativeClauseBeforeAFlag()
         rewriteBareColourBy()
         rewriteResidueCodeAndNumber()
+        rewriteBareResidueNumber()
         rewriteSaveAnImage()
         rewriteFormatTail()
         dropTheSourceAfterAnAccession()
@@ -1491,14 +1492,95 @@ extension Parser {
     /// use. A rewrite would have to choose, silently, in a sentence about
     /// an atom someone is going to publish. It stays refused, where the
     /// model can ask which was meant.
+    /// **A BARE NUMBER IS A RESIDUE NUMBER.**
+    ///
+    ///     select 129   →   select residue 129
+    ///     look at 170  →   look at residue 170
+    ///
+    /// `select 129` parsed, canonicalised to itself, and answered
+    /// *"nothing in this structure is called 129"* — because a lone
+    /// number fell through to a name lookup, and no residue is named
+    /// "129". It is the shortest thing a crystallographer types and it
+    /// was the one shape that did nothing.
+    ///
+    /// **THE CONVENTION IS ALREADY THIS APP'S OWN.** ⌥⌘F's find box
+    /// "searches by number (`170`), name (`E170`) or motif (`DFG`)", so
+    /// the app had already decided what a bare number means and only the
+    /// command bar disagreed — one number, two answers, depending on
+    /// which box it was typed into.
+    ///
+    /// Narrow on purpose. The number must sit immediately after the verb
+    /// (an article may intervene), must carry NO UNIT — `spin for 10
+    /// seconds` and `show the map at 1.5 sigma` are numbers with units
+    /// and are untouched — and must not be followed by another number or
+    /// a unit word. Anything else keeps whatever meaning it had.
+    mutating func rewriteBareResidueNumber() {
+        guard i < t.count else { return }
+        var at = i + 1
+        // `look at` is a two-word verb, so the number sits one further
+        // along — and `look at 170` was the shape this rule missed first
+        // time, which is the one the find box's own help teaches.
+        if t[i].lower == "look", at < t.count, t[at].lower == "at" { at += 1 }
+        if at < t.count, ["the", "a", "an"].contains(t[at].lower) { at += 1 }
+        guard at < t.count, t[at].kind == .number, t[at].unit == nil,
+              let v = t[at].value, v == v.rounded(), v >= 1
+        else { return }
+        // **A RESIDUE NUMBER HAS NO LEADING ZERO. A COMPONENT CODE MAY.**
+        //
+        // This rule's first version turned `show 010 as sticks with green
+        // carbons` into `show residue 010 as sticks` — and `010` is a real
+        // PDB chemical component, present in these fixtures. The corpus
+        // generator caught it, refusing to write a label that no longer
+        // says what the sentence says, which is what that refusal is for:
+        // nothing else would have noticed a selection quietly changing its
+        // subject from a ligand to whichever residue shares its number.
+        //
+        // `raw` and not `value`, because `value` is 10 for both `10` and
+        // `010` — the leading zero is exactly the information that tells
+        // them apart, and converting to a number throws it away.
+        let raw = t[at].raw
+        guard !(raw.count > 1 && raw.hasPrefix("0")) else { return }
+        // Nothing unit-like or numeric may follow, or this is a measurement
+        // and not a residue: `within 5 Å`, `at 1.5 sigma`, `for 10 seconds`.
+        if at + 1 < t.count {
+            let next = t[at + 1]
+            guard next.kind != .number, next.unit == nil else { return }
+        }
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        t.insert(word("residue"), at: at)
+    }
+
     mutating func rewriteResidueCodeAndNumber() {
         var k = 0
         while k < t.count {
             let w = t[k].lower
-            // Three letters then digits, nothing else.
+            // Three letters then digits, or digits then three letters.
             guard w.count >= 4 else { k += 1; continue }
-            let letters = String(w.prefix(3))
-            let digits = String(w.dropFirst(3))
+            var letters = String(w.prefix(3))
+            var digits = String(w.dropFirst(3))
+            // **`129PHE` IS THE SAME CLAIM AS `PHE129`.**
+            //
+            // Coot writes the number first and so does half the PDB's own
+            // validation output, so a crystallographer reading a report
+            // types what is in front of them. It parsed — as one opaque
+            // word — and then matched nothing, which is the shape of
+            // failure this rewrite exists to prevent in the other order.
+            //
+            // Same safety reasoning as above, unchanged: the CODE IS
+            // KEPT, so someone who believes 129 is a phenylalanine is
+            // told when the file disagrees rather than handed a leucine.
+            if Vocab.residueNameWords[letters] == nil {
+                let tail = String(w.suffix(3))
+                let head = String(w.dropLast(3))
+                if !head.isEmpty, head.allSatisfy(\.isNumber),
+                   tail.allSatisfy(\.isLetter),
+                   Vocab.residueNameWords[tail] != nil {
+                    letters = tail
+                    digits = head
+                }
+            }
             guard !digits.isEmpty, digits.allSatisfy(\.isNumber),
                   letters.allSatisfy(\.isLetter),
                   let code = Vocab.residueNameWords[letters] else {

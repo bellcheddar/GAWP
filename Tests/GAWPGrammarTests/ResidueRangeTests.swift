@@ -83,3 +83,77 @@ struct ResidueRangeTests {
         }
     }
 }
+
+/// **THE THREE SHAPES A CRYSTALLOGRAPHER TYPES THAT DID NOTHING.**
+///
+/// All three parsed, all three canonicalised to themselves, and all
+/// three then matched no atoms — which is why none of them failed a
+/// test: every grammar test here asks whether a sentence parses, and
+/// these did. Found by RUNNING them against 1ATP.
+@Suite("a residue can be named the way the field writes it")
+struct ResidueSpellingTests {
+
+    @Test("the number may come first, as Coot writes it")
+    func numberFirst() throws {
+        #expect(try Canon.parse("select 129PHE").render()
+                == "select residue 129 named PHE")
+        // The same claim either way round.
+        let codeFirst = try Canon.parse("select PHE129").render()
+        let numberFirst = try Canon.parse("select 129PHE").render()
+        #expect(codeFirst == numberFirst,
+                "`PHE129` gives \(codeFirst), `129PHE` gives \(numberFirst)")
+    }
+
+    /// **THE CODE IS KEPT, in both orders.** Someone typing `54LEU`
+    /// believes residue 54 is a leucine; if the file disagrees they must
+    /// be told, not handed whatever is at 54. Rewriting to a bare
+    /// `residue 54` would be the plausible wrong answer R2 forbids.
+    @Test("the residue type survives the rewrite")
+    func typeIsKept() throws {
+        #expect(try Canon.parse("select 54LEU").render()
+                == "select residue 54 named LEU")
+    }
+
+    @Test("a full residue name resolves to the file's spelling")
+    func fullNameResolves() throws {
+        #expect(try Canon.parse("select residues named PHENYLALANINE")
+                .render() == "select residues named PHE")
+        // `Vocab.residueNameWords` held this all along; `select the
+        // phenylalanines` read it and `named` did not.
+        #expect(try Canon.parse("select residues named tryptophan")
+                .render() == "select residues named TRP")
+    }
+
+    @Test("a bare number is a residue number")
+    func bareNumber() throws {
+        #expect(try Canon.parse("select 129").render()
+                == "select residue 129")
+        // ⌥⌘F's find box already searches "by number (170)", so the app
+        // had decided this and only the command bar disagreed.
+        #expect(try Canon.parse("look at 170").render()
+                == "look at residue 170")
+    }
+
+    /// **THE CONTROLS, which are the whole reason the rule is narrow.** A
+    /// number carrying a unit is a measurement, and a rule that swallowed
+    /// those would turn `spin for 10 seconds` into a residue.
+    @Test("a number with a unit is left alone")
+    func unitsUntouched() throws {
+        // **UNCHANGED, not "contains no residue".** The first version of
+        // this asserted `!once.contains("residue")` and failed on
+        // `select residues within 4 Å of the ligand`, which contains the
+        // word because it is about residues. A control that cannot pass
+        // when the code is right tests nothing.
+        for line in ["spin for 10 seconds",
+                     "show the map at 1.5 sigma",
+                     "select residues within 4 Å of the ligand",
+                     "load 1atp",
+                     // `010` is a real PDB component and the corpus
+                     // generator writes it; a residue number has no
+                     // leading zero.
+                     "show 010 as sticks with green carbons"] {
+            let once = try Canon.parse(line).render()
+            #expect(once == line, "`\(line)` became `\(once)`")
+        }
+    }
+}
