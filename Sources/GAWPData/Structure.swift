@@ -238,6 +238,52 @@ public struct UnitCell: Sendable, Equatable {
         self.gamma = gamma
     }
 
+    /// The eight corners of the cell, in Cartesian Å, in the PDB's own
+    /// convention: **a** along x, **b** in the xy plane, **c** making up
+    /// the rest. Index bit 0 is the a axis, bit 1 is b, bit 2 is c.
+    ///
+    /// **THE TRICLINIC CASE IS NOT SKIPPED.** A cell drawn as a
+    /// rectangular box whenever the angles are not 90° would be a
+    /// picture of a different crystal — and it would look entirely
+    /// plausible, which is the failure §4 exists to prevent. The
+    /// fractional-to-Cartesian matrix is the standard one, so P1 with
+    /// α=103° comes out as the parallelepiped it is.
+    public var corners: [SIMD3<Float>] {
+        let ar = alpha * .pi / 180, br = beta * .pi / 180
+        let gr = gamma * .pi / 180
+        let cosA = cos(ar), cosB = cos(br), cosG = cos(gr), sinG = sin(gr)
+        // Standard orthogonalisation: the volume term is what makes this
+        // the cell's own geometry rather than a box with its lengths.
+        let v = (cosA - cosB * cosG) / sinG
+        let w2 = 1 - cosB * cosB - v * v
+        let w = w2 > 0 ? w2.squareRoot() : 0
+        let ax = SIMD3<Double>(a, 0, 0)
+        let bx = SIMD3<Double>(b * cosG, b * sinG, 0)
+        let cx = SIMD3<Double>(c * cosB, c * v, c * w)
+        var out: [SIMD3<Float>] = []
+        for i in 0..<8 {
+            let fa = Double(i & 1), fb = Double((i >> 1) & 1)
+            let fc = Double((i >> 2) & 1)
+            let p = ax * fa + bx * fb + cx * fc
+            out.append(SIMD3<Float>(Float(p.x), Float(p.y), Float(p.z)))
+        }
+        return out
+    }
+
+    /// The twelve edges, as index pairs into `corners`. An edge joins two
+    /// corners differing in exactly one axis — computed, because a
+    /// hand-typed list of twelve pairs is a list that can be wrong in a
+    /// way no picture makes obvious.
+    public static var edges: [(Int, Int)] {
+        var out: [(Int, Int)] = []
+        for i in 0..<8 {
+            for bit in 0..<3 where i & (1 << bit) == 0 {
+                out.append((i, i | (1 << bit)))
+            }
+        }
+        return out
+    }
+
     /// How the badge and a refusal say it: `73.58 × 76.28 × 80.58 Å,
     /// 90° 90° 90°`.
     public var described: String {

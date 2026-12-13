@@ -367,9 +367,20 @@ struct SymmetryMessageTests {
     func itNamesWhatIsMissing() throws {
         // **`symmetry mates` LEFT THIS LIST on 2026-11-28**, when it became
         // `Entity.symmetryMates` and stopped taking the lattice path — and
-        // this test failed, which is right. The unit cell has no entity of
-        // its own and is still the lattice's question.
-        for phrase in ["the unit cell"] {
+        // this test failed, which is right.
+        //
+        // **`the unit cell` LEFT IT ON 2026-12-13**, the same way and for
+        // the same reason: it became `Entity.unitCell` and is drawn, so it
+        // answers as a decoration rather than as the lattice's refusal.
+        // The refusal it used to give had outlived its own limitation
+        // twice over — `show the symmetry mates` places 8 copies of 1ATP,
+        // and a cell BOX never needed the operators, only the six numbers
+        // that refusal printed back to the reader while declining to use
+        // them.
+        //
+        // `symmetry` itself still takes this path and still means the
+        // lattice, which is what keeps this test about something.
+        for phrase in ["symmetry"] {
             let said = try refusal(phrase)
             // **AND IT STATES THE OPERATORS IT KNOWS.** The table is
             // carried now, so "needs a table GAWP does not carry" became

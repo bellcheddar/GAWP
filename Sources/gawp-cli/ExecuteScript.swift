@@ -1326,7 +1326,8 @@ func executeScript(_ script: Script, to outPath: String,
                 samples: Int(flagValue("--samples") ?? "") ?? ExportSampling.traced,
                 bounces: Int(flagValue("--bounces") ?? "") ?? 3,
                 denoise: !rest.contains("--no-denoise"),
-                lighting: tracedLighting)
+                lighting: tracedLighting,
+                background: SIMD3(ground.r, ground.g, ground.b))
             traced = out.frame
             // BOTH COUNTS, because a cartoon traces zero atoms and a
             // space-filling figure traces zero triangles, and each of those
@@ -1426,9 +1427,28 @@ func executeScript(_ script: Script, to outPath: String,
     // Semi-transparent, because a solid contour hides the model it is there
     // to justify. 0.45 is close to the mesh weight a crystallographer
     // expects from Coot.
+    // **A MESH OVER THE MODEL, NOT A SURFACE OVER THE MESH.**
+    //
+    // Marc, 2026-12-13: *"The electron density should be a fine mesh, not
+    // a surface, use pymol like defaults."* `SceneRenderer` was taught to
+    // draw a wireframe and the figure path was not, so this composite went
+    // on uploading the isosurface's TRIANGLES and blending them over a
+    // frame that already had the mesh in it — 568,576 pixels of
+    // translucent surface veiling the cartoon the density is there to
+    // justify. Both pictures side by side are in the 2026-12-13 log.
+    //
+    // It blends 0 pixels as a wireframe, because the base frame already
+    // carries the same lines: a map is an obstacle to tracing
+    // (`TracedFigure.obstacles`), so a density figure falls back to the
+    // raster render, where `SceneRenderer` drew those lines. It stays here
+    // because it is reached when the base is traced and the mesh is not
+    // already in it, and because a layer that adds nothing is the right
+    // thing for a layer that would otherwise add a surface.
     if let mapMesh = state.mapMesh, mapMesh.vertexCount > 0,
        let mapRibbon = try? RibbonMesh(device: renderer.device),
-       mapRibbon.upload(vertices: mapMesh.vertices, indices: mapMesh.indices) {
+       mapRibbon.appendLines(
+           vertices: mapMesh.vertices,
+           lines: MapIsosurface.wireIndices(mapMesh.indices)) {
         let over = try renderer.render(
             geometry: state.geometry, bonds: state.bonds, ribbon: mapRibbon,
             instances: state.instances, camera: camera,
@@ -1439,9 +1459,47 @@ func executeScript(_ script: Script, to outPath: String,
         let blend = ImpostorRenderer.Frame.blended(frame, with: over,
                                                    alpha: 0.45)
         frame = blend.frame
-        print("mesh      the map composited over the model, "
-              + "\(blend.pixels) pixels — 45% so the contour does not hide "
-              + "the model it justifies")
+        print("mesh      the map composited over the model as a "
+              + "wireframe, \(blend.pixels) pixels — 45%, and mostly holes, "
+              + "so the chain shows through and the fit can be judged")
+    }
+
+    // **THE CELL BOX REACHES A TRACED FIGURE THE SAME WAY.**
+    //
+    // Twelve edges are lines, and the tracer traces triangles, so the box
+    // the rasteriser draws is absent from every exported figure unless it
+    // is composited. Found by measuring: the export was identical to the
+    // byte, 0 of 1,687,500 pixels, while the geometry reached the GPU and
+    // the draw call was issued — all of it into a frame that was then
+    // thrown away for the traced one.
+    //
+    // Full alpha, unlike the map: a cell box is a dozen lines and there
+    // is nothing behind them to hide.
+    if scene.unitCellShown, let cell = loaded?.cell,
+       let cellRibbon = try? RibbonMesh(device: renderer.device) {
+        var verts: [Float] = []
+        let slot = Float(PaletteTexture.greySlot(percent: 55) ?? 0)
+        for p in cell.corners {
+            verts.append(contentsOf: [p.x, p.y, p.z, slot, 0, 0, 1, 0])
+        }
+        var idx: [UInt32] = []
+        for (a, b) in UnitCell.edges {
+            idx.append(UInt32(a)); idx.append(UInt32(b))
+        }
+        if cellRibbon.appendLines(vertices: verts, lines: idx) {
+            let over = try renderer.render(
+                geometry: state.geometry, bonds: state.bonds,
+                ribbon: cellRibbon, instances: state.instances,
+                camera: camera, width: plan.pixelWidth, height: height,
+                clear: MTLClearColorMake(Double(ground.r), Double(ground.g),
+                                         Double(ground.b), 1),
+                samples: samples)
+            let blend = ImpostorRenderer.Frame.blended(frame, with: over,
+                                                       alpha: 1.0)
+            frame = blend.frame
+            print("cell      the unit cell composited, \(blend.pixels) "
+                  + "pixels — \(cell.described)")
+        }
     }
 
     // A SURFACE OVER THE MODEL, at the transparency the script asked for.

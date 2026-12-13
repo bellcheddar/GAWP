@@ -530,6 +530,14 @@ enum Vocab {
         ("the map", .map), ("map", .map), ("maps", .map),
         // Bare as well as articled, for the reason stated above.
         ("the ramachandran", .ramachandran), ("ramachandran", .ramachandran),
+        ("the unit cell", .unitCell), ("unit cell", .unitCell),
+        // **THE BARE FORM IS THE ONE THAT IS LOOKED UP.** The article is
+        // stripped before the table is consulted, so `("the cell", …)`
+        // without `("cell", …)` is an entry no sentence can reach —
+        // `select the cell` parsed to a NAME and selected nothing. Every
+        // other noun here is paired the same way; this one was not, and
+        // `VocabularyMatrixTests` is what said so.
+        ("the cell", .unitCell), ("cell", .unitCell),
         ("the ramachandran plot", .ramachandran),
         ("ramachandran plot", .ramachandran),
         // Bare as well as articled, for the reason stated above.

@@ -295,7 +295,24 @@ public enum TracedFigure {
                               samples: Int = 64,
                               bounces: Int = 3,
                               denoise: Bool = true,
-                              lighting: Lighting = .threePoint)
+                              lighting: Lighting = .threePoint,
+                              /// **THE GROUND THE SCRIPT ASKED FOR.**
+                              ///
+                              /// `renderTraced` has taken a background
+                              /// since tier C was written and nothing ever
+                              /// passed one, so every traced figure came
+                              /// out on the default white — including one
+                              /// whose script said `colour the background
+                              /// black`. The raster path reads `ground`
+                              /// and obeys, which is how this survived:
+                              /// the two paths drew different figures from
+                              /// one statement, and which you got depended
+                              /// on whether anything in the scene stopped
+                              /// the trace. A density map stops it, so the
+                              /// same script traced white without a map
+                              /// and rastered black with one — the pair
+                              /// that found this.
+                              background: SIMD3<Float> = SIMD3(1, 1, 1))
         throws -> (frame: ImpostorRenderer.Frame, atoms: Int, triangles: Int,
                    bonds: Int) {
         guard let tracer = try? RayTracedTierC(device: renderer.device) else {
@@ -404,7 +421,7 @@ public enum TracedFigure {
         let image = try renderer.renderTraced(
             tracer, camera: traceCam, width: width, height: height,
             samples: samples, bounces: bounces, denoise: denoise,
-            lighting: lighting)
+            lighting: lighting, background: background)
         // **AND THE TRACED FRAME CARRIES ids AND depth, which it did not.**
         //
         // `renderTraced` returns `ids: [], depth: []` — the path tracer

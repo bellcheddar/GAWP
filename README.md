@@ -62,7 +62,7 @@ and is what lets the script sit over the structure without hiding it. The
 pre-26 approximations for both were tried and removed: a blurred rectangle is
 not Liquid Glass, and a cloud model is not an on-device one.
 
-**How it is tested.** 26 verbs, **2,894 tests green**, and acceptance checks
+**How it is tested.** 26 verbs, **2,904 tests green**, and acceptance checks
 that are not unit tests at all: they run the built binary, read what it prints,
 and compare it against what the figure actually contains:
 **76 on the language** and the data, **93 on the figures**. Sixteen of
@@ -663,13 +663,13 @@ grammar — the sentences a structural biologist would actually type:
 
 | | | |
 |---|---|---|
-| **understood** | **83.0%** | the parser accepts it and it does what it says |
+| **understood** | **83.3%** | the parser accepts it and it does what it says |
 | **refused** | 16.1% | not understood, so it goes to the model and comes back as a suggestion |
-| **dead** | **0.9%** | parses but selects nothing in any structure |
+| **dead** | **0.6%** | parses but selects nothing in any structure |
 | **silently wrong** | **0** | — |
 
 The last row is the one that matters. **Nothing in the dead band is silent:**
-in all three cases GAWP says what it did not do, in terms that are true of the
+in both cases GAWP says what it did not do, in terms that are true of the
 structure in front of you. A viewer that quietly selects nothing produces an
 empty figure and no reason; this one tells you, every time.
 
@@ -679,7 +679,10 @@ bands by what it actually did — not by whether it looked plausible. Then every
 sentence in the dead band was read, and the cause fixed: usually a noun the
 grammar knew and the selector did not, or a refusal that was true but useless
 ("nothing in this structure is called 'the unit cell'" — about a crystal
-structure that plainly has one).
+structure that plainly has one). The cell was the third such case and it is
+drawn now, as twelve edges from the six numbers its refusal used to print
+back at the reader; the band fell from three sentences to two on
+2026-12-13.
 
 **The numbers above are re-measured by the gate, not remembered.** This
 paragraph used to promise exactly that, and nothing kept the promise: the

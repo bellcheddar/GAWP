@@ -359,16 +359,26 @@ struct AssemblyAnswerTests {
         #expect(said.contains("instances rather than atoms"), "\(said)")
     }
 
-    /// The lattice is a different question and is genuinely not built.
-    @Test("the unit cell says the crystallographic copies are unbuilt")
+    /// **THE LATTICE IS DRAWN NOW, so it says what it is instead.**
+    ///
+    /// This test used to assert a refusal reading "GAWP knows the
+    /// operators and does not place the copies yet". Both halves had gone
+    /// stale: `show the symmetry mates` places 8 copies of 1ATP, and a
+    /// cell BOX never needed the operators — twelve edges come from a, b,
+    /// c, α, β and γ, all six of which that refusal printed back to the
+    /// reader while declining to draw them. Found by
+    /// `scripts/language-coverage.sh`, which lists dead ends; this was one
+    /// of three.
+    ///
+    /// It still refuses as a SELECTION, because a cell is not made of
+    /// atoms — the same answer `the ramachandran` gives — and the
+    /// decoration is what draws.
+    @Test("the unit cell is a decoration, not a selection")
     func theLattice() throws {
         let said = try refusal("the unit cell", in: "1atp")
-        // The wording moved when the operator table landed: GAWP now KNOWS
-        // the operators and has not placed the copies, which is a different
-        // sentence from "the table is missing".
-        #expect(said.contains("does not place the copies"), "\(said)")
-        #expect(said.contains("operators are known"), "\(said)")
-        #expect(said.contains("Biological assemblies are a separate thing"),
-                "\(said)")
+        #expect(said.contains("not an atom selection"), "\(said)")
+        #expect(said.contains("twelve edges"), "\(said)")
+        #expect(!said.contains("does not place the copies"),
+                "the refusal outlived the limitation it described: \(said)")
     }
 }

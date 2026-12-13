@@ -526,6 +526,18 @@ public struct SelectionEngine {
                     + "`show the ramachandran` turns it on; clicking a point "
                     + "writes the `select` line for that residue.")
 
+        case .unitCell:
+            // **TWELVE EDGES ARE NOT ATOMS**, and the consequence of
+            // returning an empty selection instead is the one this whole
+            // family of rulings exists for: `show the unit cell` would
+            // draw nothing and report success.
+            throw SelectionError.notAnAtomSelection(
+                "the unit cell",
+                because: "it is the crystal's cell, drawn as twelve edges "
+                    + "from a, b, c, α, β and γ. `show the unit cell` "
+                    + "turns it on; `show the symmetry mates` places the "
+                    + "copies inside it.")
+
         case .view:
             // **THE CAMERA IS NOT A SET OF ATOMS**, and the two nouns added
             // with it get the same ruling as `the map` and `the
@@ -2558,7 +2570,15 @@ public struct SelectionEngine {
         // ten minutes, because this string branch runs before entity
         // resolution. The lattice spellings below have no entity of their
         // own and still belong here.
-        if ["symmetry", "the unit cell", "unit cell", "symmetry copies"]
+        // **THE UNIT CELL IS NOT IN THIS LIST ANY MORE.** It was lumped
+        // with the symmetry nouns and refused on the grounds that GAWP
+        // "does not place the copies yet" — a message that had outlived
+        // its own limitation twice over. Mates ARE placed: `show the
+        // symmetry mates` returns 8 for 1ATP with its symops and
+        // translations. And a cell box never needed them: it is twelve
+        // edges from a, b, c, α, β, γ, all of which that very refusal
+        // printed back to the reader while declining to draw them.
+        if ["symmetry", "symmetry copies"]
             .contains(lower) {
             let assemblies = s.assemblies.count
             let ops = s.operations.count

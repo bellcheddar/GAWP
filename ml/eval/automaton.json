@@ -768,6 +768,22 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "the unit cell",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "unit cell",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the cell",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "cell",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "the ramachandran plot",
           "to" : "afterEntity"
         },
@@ -1623,6 +1639,22 @@
         },
         {
           "symbol" : "ramachandran",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the unit cell",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "unit cell",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the cell",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "cell",
           "to" : "afterEntity"
         },
         {
@@ -3134,6 +3166,10 @@
       "maps",
       "the ramachandran",
       "ramachandran",
+      "the unit cell",
+      "unit cell",
+      "the cell",
+      "cell",
       "the ramachandran plot",
       "ramachandran plot",
       "the view",

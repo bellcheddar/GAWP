@@ -285,6 +285,23 @@ public enum Entity: String, Sendable, Equatable, CaseIterable {
     /// selection would make `show the ramachandran` draw nothing and report
     /// success.
     case ramachandran
+    /// **The crystal's cell, as a noun.** `show the unit cell`, `hide the
+    /// unit cell`.
+    ///
+    /// An entity for the same reason `the map` and `the ramachandran` are:
+    /// it is a thing you do something to, so one verb covers it. And NOT an
+    /// atom selection — twelve edges computed from a, b, c, α, β and γ are
+    /// not atoms, and an empty selection would make `show the unit cell`
+    /// draw nothing and report success.
+    ///
+    /// **IT USED TO BE A SYMMETRY NOUN, and was refused as one.** `the unit
+    /// cell` sat in a list with `symmetry` and `symmetry copies` and was
+    /// declined on the grounds that GAWP "does not place the copies yet" —
+    /// a message that had outlived its limitation twice. Mates are placed:
+    /// `show the symmetry mates` returns 8 for 1ATP. And the box never
+    /// needed them; that refusal printed the cell's own six parameters back
+    /// to the reader while declining to draw them.
+    case unitCell
     /// **The camera, as a noun.** `turn the view 90 degrees about y`,
     /// `save the view as closed`.
     ///
@@ -350,6 +367,7 @@ public enum Entity: String, Sendable, Equatable, CaseIterable {
         case .map: return "the map"
         case .differenceMap: return "the difference map"
         case .ramachandran: return "the ramachandran"
+        case .unitCell: return "the unit cell"
         case .view: return "the view"
         case .session: return "the session"
         case .background: return "the background"

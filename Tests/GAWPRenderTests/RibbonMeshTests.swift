@@ -420,3 +420,52 @@ struct RibbonMeshTests {
         #expect(f.atomPixelCount == 0)
     }
 }
+
+/// **A MESH THAT IS NOTHING BUT LINES.**
+///
+/// `appendLines` routed through `upload`, which returns false on an empty
+/// index list — right for a cartoon, wrong for a wireframe layer, which has
+/// no triangles by design. Every caller wrote `if appendLines(…) { … }`, so
+/// a mesh that had not had a cartoon uploaded into it first failed
+/// silently: two composites in the CLI's figure path drew nothing at all
+/// and printed nothing either. Found by measuring an export that should
+/// have changed and had not — 0 of 1,687,500 pixels.
+@Suite("a mesh may be nothing but lines")
+struct LinesOnlyMeshTests {
+    @Test("twelve edges and no triangles still build")
+    func linesWithoutTriangles() throws {
+        guard let device = MTLCreateSystemDefaultDevice() else { return }
+        let m = try RibbonMesh(device: device)
+        var verts: [Float] = []
+        for i in 0..<8 {
+            verts.append(contentsOf: [Float(i), 0, 0, 0, 0, 0, 1, 0])
+        }
+        let idx: [UInt32] = (0..<12).flatMap { [UInt32($0 % 8),
+                                                UInt32(($0 + 1) % 8)] }
+        #expect(m.appendLines(vertices: verts, lines: idx),
+                "a lines-only mesh must build; this returned false and every caller's `if` swallowed it")
+        #expect(m.lineIndexCount == 24)
+        #expect(m.vertexCount == 8)
+        // AND THE TRIANGLE DRAW MUST STAY OFF, or the renderer indexes a
+        // buffer that was never made.
+        #expect(m.indexCount == 0)
+        #expect(m.indices == nil)
+        #expect(m.vertices != nil)
+    }
+
+    @Test("a cartoon keeps its triangles when lines are added")
+    func linesBesideTriangles() throws {
+        guard let device = MTLCreateSystemDefaultDevice() else { return }
+        let m = try RibbonMesh(device: device)
+        var verts: [Float] = []
+        for i in 0..<3 {
+            verts.append(contentsOf: [Float(i), 0, 0, 0, 0, 0, 1, 0])
+        }
+        #expect(m.upload(vertices: verts, indices: [0, 1, 2]))
+        #expect(m.appendLines(vertices: verts, lines: [0, 1]))
+        #expect(m.indexCount == 3, "the cartoon must survive the wireframe")
+        #expect(m.lineIndexCount == 2)
+        // The appended vertices are rebased past the first block.
+        #expect(m.vertexCount == 6)
+    }
+}

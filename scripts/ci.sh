@@ -3542,6 +3542,8 @@ import re, sys
 log = open(sys.argv[1]).read()
 readme = open(sys.argv[2]).read()
 
+# `both` is how English spells two when there are exactly two of them.
+BOTH = {"both": "two"}
 WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six",
          7: "seven", 8: "eight", 9: "nine", 10: "ten", 11: "eleven",
          12: "twelve"}
@@ -3593,9 +3595,17 @@ claims = [
     # The spelled-out count is the sentence that would rot invisibly: the
     # table can be right while the prose beside it says "all four cases"
     # about three.
+    # **AND THE SENTENCE MUST BE ALLOWED TO BE ENGLISH.** The pattern was
+    # `in all (\w+) cases`, which the dead band outgrew on 2026-12-13: it
+    # fell to two, and "in all two cases" is not a sentence anyone would
+    # write. A check that only passes when the prose is wrong will be
+    # satisfied by wrong prose. `both` is accepted and means two.
     ("the dead cases, spelled out",
-     one(r"in all (\w+) cases GAWP says", readme, "dead-case sentence",
-         "the README"), WORDS.get(int(dead), str(dead))),
+     BOTH.get(one(r"in (?:all |)(\w+) cases GAWP says", readme,
+                  "dead-case sentence", "the README"),
+              one(r"in (?:all |)(\w+) cases GAWP says", readme,
+                  "dead-case sentence", "the README")),
+     WORDS.get(int(dead), str(dead))),
 ]
 
 bad = [(w, g, e) for w, g, e in claims if g != e]

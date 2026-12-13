@@ -13064,7 +13064,14 @@ struct CanvasWorkspace: View {
                             // left the scale bar describing the view the
                             // reader did not get.
                             reframe: false,
-                            width: width, height: height)
+                            width: width, height: height,
+                            // The same ground the raster branch below
+                            // clears to. Omitted, this traced a white
+                            // page for a dark viewport — §9's promise is
+                            // that the export is what the viewport shows,
+                            // and the background is the first thing a
+                            // reader sees of it.
+                            background: SIMD3(g.r, g.g, g.b))
                         frame = traced.frame
                         // Both counts, for the reason the CLI states:
                         // a traced cartoon has no atoms in it.

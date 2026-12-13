@@ -1890,6 +1890,47 @@ public enum SceneRenderer {
                         vertices: dens.vertices,
                         lines: MapIsosurface.wireIndices(dens.indices))
                 }
+                // **THE CELL BOX, ON THE SAME LINE PIPELINE.** Twelve
+                // edges from a, b, c, α, β and γ — the six numbers the
+                // old refusal printed back to the reader while declining
+                // to draw them. It rides the pipeline the density mesh
+                // brought in this morning, which is the whole reason this
+                // is twenty lines rather than a new pass: a wireframe is
+                // a wireframe.
+                if scene.unitCellShown, let cell = structure.cell {
+                    let pts = cell.corners
+                    var verts: [Float] = []
+                    verts.reserveCapacity(pts.count
+                                          * InterleavedMesh.floatsPerVertex)
+                    // **SLOT 0 DREW TWELVE INVISIBLE LINES.** The first
+                    // version packed 0 as the colour because slot 0 means
+                    // "the style's default", and it seemed right that the
+                    // box should follow the figure. The geometry reached
+                    // the GPU — 8 vertices, 24 indices, the draw call
+                    // issued — and the exported PNG was identical to the
+                    // one without it, on a white ground and on a black
+                    // one. The density mesh on the same pipeline draws
+                    // perfectly, and the only difference was the slot: it
+                    // asks for `PaletteSlots.hue`, an actual colour.
+                    //
+                    // Grey 55%, which `greySlot` resolves against the
+                    // palette's own grey block, because a cell box is
+                    // furniture: it has to be legible on a white ground
+                    // and a dark one without competing with the molecule
+                    // for attention the way a hue would.
+                    let slot = Float(PaletteTexture.greySlot(percent: 55)
+                                     ?? 0)
+                    for p in pts {
+                        // An unlit line needs no real normal.
+                        verts.append(contentsOf: [p.x, p.y, p.z, slot,
+                                                  0, 0, 1, 0])
+                    }
+                    var idx: [UInt32] = []
+                    for (a, b) in UnitCell.edges {
+                        idx.append(UInt32(a)); idx.append(UInt32(b))
+                    }
+                    _ = m.appendLines(vertices: verts, lines: idx)
+                }
                 state.ribbonGeometry = geo
                 state.ribbonResidueColours = residueColour
                 for (key, style) in scene.styles

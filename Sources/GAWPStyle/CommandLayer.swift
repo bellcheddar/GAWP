@@ -159,6 +159,16 @@ public struct SceneState: Sendable {
     /// §2.2 decision 3: σ is the unit a crystallographer thinks in, so that
     /// is what a script says; the absolute value it resolves to is reported.
     public private(set) var mapShown = false
+    /// **Whether the unit cell box is drawn.**
+    ///
+    /// `show the unit cell` / `hide the unit cell`. A decoration, like the
+    /// map and the Ramachandran overlay: the cell is not made of atoms, so
+    /// it cannot be a selection, which is why asking for it used to land in
+    /// the symmetry branch and be refused for a reason that was about
+    /// placing MATES. Mates are placed — `show the symmetry mates` returns
+    /// 8 of them for 1ATP — so that refusal had outlived the limitation it
+    /// described, and the thing actually missing was a box.
+    public private(set) var unitCellShown = false
     /// **Whether the Ramachandran overlay is on.**
     ///
     /// `show the ramachandran` / `hide the ramachandran`. State lives here
@@ -705,6 +715,9 @@ public struct SceneState: Sendable {
             if key.lowercased().contains("ramachandran") {
                 ramachandranShown = true
             }
+            if key.lowercased().contains("unit cell") {
+                unitCellShown = true
+            }
             if key.lowercased().contains("map") {
                 mapShown = true
                 // The noun says which map. `key` is the canonical entity,
@@ -786,6 +799,11 @@ public struct SceneState: Sendable {
             // nothing and leave the plot on screen.
             if key.lowercased().contains("ramachandran") {
                 ramachandranShown = false
+            }
+            // Same reason: the cell is a box, not atoms, so `hidden` would
+            // take nothing off and leave it drawn.
+            if key.lowercased().contains("unit cell") {
+                unitCellShown = false
             }
             // **`hide the labels` TAKES THE LABELS OFF**, for exactly the
             // reason above and found the same way: a label is a decoration

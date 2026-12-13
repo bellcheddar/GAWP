@@ -600,8 +600,34 @@ public final class RibbonMesh {
         var merged = held.verts
         merged.append(contentsOf: verts)
         let rebased = idx.map { $0 + base }
-        // The triangle indices are untouched: the cartoon still draws.
-        guard upload(vertices: merged, indices: held.idx) else { return false }
+        // **A MESH MAY BE NOTHING BUT LINES.**
+        //
+        // `upload` returns false on an empty index list, which is right for
+        // a cartoon — a mesh with no triangles is a mesh that failed to
+        // build — and wrong here. A wireframe LAYER has no triangles by
+        // design, and routing it through that guard meant `appendLines`
+        // returned false, silently, for every mesh that had not had a
+        // cartoon uploaded into it first. Two composites in the CLI's
+        // figure path were written against this method and drew nothing at
+        // all; the condition read `if appendLines(...) { … }`, so there was
+        // no error to see, just an absent box and an absent contour.
+        //
+        // The triangle indices are untouched either way: the cartoon still
+        // draws when there is one.
+        if held.idx.isEmpty {
+            vertexCount = merged.count / 8
+            indexCount = 0
+            held = (merged, [])
+            indices = nil
+            vertices = device.makeBuffer(bytes: merged,
+                                         length: merged.count * 4,
+                                         options: .storageModeShared)
+            guard vertices != nil else { return false }
+        } else {
+            guard upload(vertices: merged, indices: held.idx) else {
+                return false
+            }
+        }
         lineIndexCount = rebased.count
         lineIndices = device.makeBuffer(bytes: rebased,
                                         length: rebased.count * 4,
