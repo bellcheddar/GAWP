@@ -76,6 +76,14 @@ public enum MenuCatalogue {
         MenuCommand("Show Ligands as Sticks", "show the ligand as sticks"),
         MenuCommand("Hide Water", "hide water"),
         MenuCommand("Hide Ligands", "hide the ligand"),
+        // **DENSITY, 2026-12-12.** `show the map` has been a sentence for
+        // as long as there has been a map and no menu named it, so the
+        // one half of GAWP a crystallographer comes for was reachable
+        // only by typing. Both maps, because §2.2 decision 2 makes them
+        // different claims at different contours.
+        MenuCommand("Show the Electron Density", "show the map"),
+        MenuCommand("Show the Difference Map", "show the difference map"),
+        MenuCommand("Hide the Density", "hide the map"),
         MenuCommand("Show Everything", "show atoms"),
     ]
 
@@ -115,6 +123,33 @@ public enum MenuCatalogue {
         // Three, because they are the three units the answer comes in —
         // residues, chains and atoms — and the whole design decision in
         // `count` is that the unit follows the noun.
+        // **THE OTHER SIX PLIP KINDS, 2026-12-12.** `measure` reached two
+        // of the eight interactions `Interactions` computes and the menu
+        // named one. Marc asked for *"exposing more items and functions …
+        // for an expert crystallographer who wants to do more
+        // domain-specific, advanced actions"*, and these are exactly
+        // that: the measurements a binding-site figure is argued from.
+        //
+        // `measure the interactions` first, because it is the one a
+        // person wants and the others are how you check it.
+        MenuCommand("All Interactions with the Ligand",
+                    "measure the interactions between the protein "
+                    + "and the ligand"),
+        MenuCommand("Hydrophobic Contacts with the Ligand",
+                    "measure hydrophobic contacts between the protein "
+                    + "and the ligand"),
+        MenuCommand("Salt Bridges to the Ligand",
+                    "measure salt bridges between the protein "
+                    + "and the ligand"),
+        MenuCommand("Water Bridges to the Ligand",
+                    "measure water bridges between the protein "
+                    + "and the ligand"),
+        MenuCommand("π-Stacking with the Ligand",
+                    "measure pi-stacking between the protein "
+                    + "and the ligand"),
+        MenuCommand("Halogen Bonds to the Ligand",
+                    "measure halogen bonds between the protein "
+                    + "and the ligand"),
         MenuCommand("Count the Waters", "count water"),
         MenuCommand("Count the Chains", "count chains"),
         MenuCommand("Count the Atoms", "count atoms"),
