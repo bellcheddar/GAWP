@@ -287,3 +287,84 @@ public extension MapIsosurface {
         return (inter, note)
     }
 }
+
+extension MapIsosurface {
+
+    /// **DENSITY IS A MESH, NOT A SURFACE.** Marc, 2026-12-13: *"The
+    /// electron density should be a fine mesh, not a surface, use pymol
+    /// like defaults."*
+    ///
+    /// This is what every crystallographer means by a map: PyMOL's
+    /// `isomesh`, Coot's and O's before it. The reason is not taste. A
+    /// solid isosurface hides the model inside it — the GAWP viewport
+    /// drew 1ATP's map as an opaque white thicket, and no amount of
+    /// shading fixes that, because the thing you need to see is BEHIND
+    /// the thing being drawn. A wireframe is mostly holes, so the chain
+    /// shows through it and you can judge whether the density fits.
+    /// Surfaces are for the molecule; mesh is for the map.
+    ///
+    /// Each triangle contributes its three edges, and an edge shared by
+    /// two triangles is drawn once: a closed isosurface shares nearly
+    /// every edge, so de-duplicating halves the lines and removes the
+    /// double-drawn ones that read as uneven weight.
+    ///
+    /// Keyed on the ORDERED pair in a 64-bit integer, so (a,b) and (b,a)
+    /// are one key. A `Set<UInt64>` rather than a set of pairs because
+    /// there are a million of them and hashing a tuple costs more than
+    /// the shift.
+    /// `pairedQuads` recovers the mesher's quads and drops their
+    /// diagonals. True for a map, which is what Surface Nets writes.
+    /// **It is a pattern match, and it cannot tell a mesher's quad from
+    /// two faces that merely happen to share an edge in that order** —
+    /// an icosahedron's do. That is harmless where the only caller is a
+    /// map and dishonest if left implicit, so it is a parameter with a
+    /// name rather than a guess, and the tests exercise both settings.
+    public static func wireIndices(_ triangles: [UInt32],
+                                   pairedQuads: Bool = true) -> [UInt32] {
+        var seen = Set<UInt64>()
+        seen.reserveCapacity(triangles.count)
+        var out: [UInt32] = []
+        out.reserveCapacity(triangles.count * 2)
+        var t = 0
+        while t + 2 < triangles.count {
+            let v = (triangles[t], triangles[t + 1], triangles[t + 2])
+            // **THE DIAGONAL IS NOT A MESH LINE.**
+            //
+            // Surface Nets emits a quad as two triangles sharing a
+            // diagonal — `[v0,v1,v2, v0,v2,v3]`, at `MarchingCubes.swift`
+            // :283 — so drawing all three edges of every triangle draws
+            // that diagonal too, and the map reads as a triangulated web
+            // instead of PyMOL's lattice. It is the single most visible
+            // difference between this and `isomesh`, and it is half the
+            // lines in the picture for none of the information: the
+            // diagonal says nothing the quad's four sides do not.
+            //
+            // The pair is recognised rather than assumed — first and
+            // third indices shared, in the order the mesher writes them.
+            // A mesh from anywhere else, or a lone triangle at the end,
+            // falls through to all three edges, which is correct if
+            // busier.
+            var edges = [(v.0, v.1), (v.1, v.2), (v.2, v.0)]
+            if pairedQuads, t + 5 < triangles.count,
+               triangles[t + 3] == v.0, triangles[t + 4] == v.2 {
+                let v3 = triangles[t + 5]
+                edges = [(v.0, v.1), (v.1, v.2), (v.2, v3), (v3, v.0)]
+                t += 6
+            } else {
+                t += 3
+            }
+            for (a, b) in edges {
+                let lo = min(a, b), hi = max(a, b)
+                // A degenerate edge is a point: it draws nothing and
+                // would key two different edges the same way.
+                if lo == hi { continue }
+                let key = UInt64(lo) << 32 | UInt64(hi)
+                if seen.insert(key).inserted {
+                    out.append(lo)
+                    out.append(hi)
+                }
+            }
+        }
+        return out
+    }
+}

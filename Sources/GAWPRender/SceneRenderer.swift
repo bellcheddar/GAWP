@@ -1873,9 +1873,22 @@ public enum SceneRenderer {
                 // tolerable because §2.2 decision 1's carve keeps the
                 // contour to a shell around the model instead of the
                 // white thicket the whole asymmetric unit produced.
+                // **AND JOINED AS LINES, NOT TRIANGLES.** Marc,
+                // 2026-12-13: *"The electron density should be a fine
+                // mesh, not a surface, use pymol like defaults."*
+                //
+                // The carve above stopped the map being a white thicket
+                // around the whole asymmetric unit; it did not stop it
+                // being opaque, because a solid isosurface hides the
+                // model inside it however tightly it is cropped. A
+                // wireframe is mostly holes, so the chain shows through
+                // and the fit can be judged — which is the only reason
+                // to draw density at all, and why PyMOL's `isomesh`,
+                // Coot and O all draw maps this way.
                 if let dens = mapOverlay, dens.vertexCount > 0 {
-                    _ = m.append(vertices: dens.vertices,
-                                 indices: dens.indices)
+                    _ = m.appendLines(
+                        vertices: dens.vertices,
+                        lines: MapIsosurface.wireIndices(dens.indices))
                 }
                 state.ribbonGeometry = geo
                 state.ribbonResidueColours = residueColour

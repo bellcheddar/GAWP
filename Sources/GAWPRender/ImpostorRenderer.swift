@@ -224,6 +224,9 @@ public final class ImpostorRenderer {
     private let pipeline: MTLRenderPipelineState
     private let cylinderPipeline: MTLRenderPipelineState
     private let ribbonPipeline: MTLRenderPipelineState
+    /// The map's wireframe. Unlit, and drawn with `.line`;
+    /// see `mesh_vertex` for why it is not the ribbon's.
+    private let meshPipeline: MTLRenderPipelineState
 
     /// **THE SAME PIPELINES, BUILT FOR THE OTHER COLOUR FORMAT.**
     ///
@@ -246,7 +249,8 @@ public final class ImpostorRenderer {
     /// make and there are only ever two formats.
     private var hdrPipelines: (impostor: MTLRenderPipelineState,
                                cylinder: MTLRenderPipelineState,
-                               ribbon: MTLRenderPipelineState)?
+                               ribbon: MTLRenderPipelineState,
+                               mesh: MTLRenderPipelineState)?
     /// The descriptors, kept so the second set can be built from them.
     private let pipelineDescriptors: [MTLRenderPipelineDescriptor]
     private let depthState: MTLDepthStencilState
@@ -355,9 +359,20 @@ public final class ImpostorRenderer {
         rdesc.colorAttachments[1].pixelFormat = Self.idFormat
         rdesc.depthAttachmentPixelFormat = Self.depthFormat
         ribbonPipeline = try device.makeRenderPipelineState(descriptor: rdesc)
+        guard let mvf = ribLib.makeFunction(name: "mesh_vertex"),
+              let mff = ribLib.makeFunction(name: "mesh_fragment") else {
+            throw RenderError.missingShaderFunction
+        }
+        let mdesc = MTLRenderPipelineDescriptor()
+        mdesc.vertexFunction = mvf
+        mdesc.fragmentFunction = mff
+        mdesc.colorAttachments[0].pixelFormat = Self.colourFormat
+        mdesc.colorAttachments[1].pixelFormat = Self.idFormat
+        mdesc.depthAttachmentPixelFormat = Self.depthFormat
+        meshPipeline = try device.makeRenderPipelineState(descriptor: mdesc)
         // Kept so the same three can be rebuilt for the accumulation
         // target's format the first time a frame needs it.
-        pipelineDescriptors = [desc, cdesc, rdesc]
+        pipelineDescriptors = [desc, cdesc, rdesc, mdesc]
 
         let dd = MTLDepthStencilDescriptor()
         // Impostors write their own depth, so the test must be less-than and
@@ -1735,9 +1750,10 @@ public final class ImpostorRenderer {
     private func pipelines(for format: MTLPixelFormat) throws
         -> (impostor: MTLRenderPipelineState,
             cylinder: MTLRenderPipelineState,
-            ribbon: MTLRenderPipelineState) {
+            ribbon: MTLRenderPipelineState,
+            mesh: MTLRenderPipelineState) {
         if format == Self.colourFormat {
-            return (pipeline, cylinderPipeline, ribbonPipeline)
+            return (pipeline, cylinderPipeline, ribbonPipeline, meshPipeline)
         }
         if let built = hdrPipelines { return built }
         var made: [MTLRenderPipelineState] = []
@@ -1750,7 +1766,7 @@ public final class ImpostorRenderer {
         for d in pipelineDescriptors {
             d.colorAttachments[0].pixelFormat = Self.colourFormat
         }
-        let built = (made[0], made[1], made[2])
+        let built = (made[0], made[1], made[2], made[3])
         hdrPipelines = built
         return built
     }
@@ -1862,6 +1878,42 @@ public final class ImpostorRenderer {
             enc.setFragmentBuffer(vb, offset: 0, index: 6)
             enc.drawIndexedPrimitives(type: .triangle, indexCount: ribbon.indexCount,
                                       indexType: .uint32, indexBuffer: ib,
+                                      indexBufferOffset: 0,
+                                      instanceCount: instanceCount)
+        }
+        // **THE MAP, AS LINES, AFTER THE SOLID GEOMETRY.**
+        //
+        // Marc, 2026-12-13: *"The electron density should be a fine mesh,
+        // not a surface, use pymol like defaults."*
+        //
+        // Same vertex buffer as the ribbon — the map's vertices were
+        // appended into it — and a second index buffer that joins them
+        // as edges instead of triangles. Its own pipeline because a map
+        // is unlit and must not be picked; see `mesh_vertex`.
+        //
+        // Drawn LAST, and depth-tested like everything else, so a line
+        // behind an atom is hidden by it. Drawing the map first would
+        // work equally well on depth, but the order is what decides the
+        // pixel where a line and a surface land on the same depth, and
+        // a map line over the model is what a crystallographer expects
+        // to see.
+        if let ribbon, let vb = ribbon.vertices,
+           let lb = ribbon.lineIndices, ribbon.lineIndexCount > 0 {
+            enc.setRenderPipelineState(pipes.mesh)
+            enc.setVertexBuffer(vb, offset: 0, index: 0)
+            enc.setVertexBytes(&uniforms,
+                               length: MemoryLayout<CameraUniforms>.stride,
+                               index: 3)
+            if let instances {
+                enc.setVertexBuffer(instances.buffer, offset: 0, index: 4)
+            } else {
+                var identity: [Float] = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]
+                enc.setVertexBytes(&identity, length: 48, index: 4)
+            }
+            enc.setVertexTexture(palette, index: 0)
+            enc.drawIndexedPrimitives(type: .line,
+                                      indexCount: ribbon.lineIndexCount,
+                                      indexType: .uint32, indexBuffer: lb,
                                       indexBufferOffset: 0,
                                       instanceCount: instanceCount)
         }

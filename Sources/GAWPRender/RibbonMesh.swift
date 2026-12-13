@@ -516,6 +516,18 @@ public final class RibbonMesh {
     /// vertices came from would be two things to keep in step for no gain.
     @discardableResult
     public func upload(vertices verts: [Float], indices idx: [UInt32]) -> Bool {
+        // **THE WIREFRAME DIES WITH THE BUFFER IT INDEXES.**
+        //
+        // `lineIndices` addresses vertices by position in THIS buffer, so
+        // the moment the buffer is replaced they point at whatever now
+        // sits at those offsets. Left alone, hiding the map would leave
+        // its lines on screen, drawn through the next structure loaded —
+        // a map that is not shown, over a molecule it does not belong to,
+        // and nothing in the scene state saying so. `appendLines` calls
+        // this first and sets them afterwards, which is the only order
+        // that is safe.
+        lineIndices = nil
+        lineIndexCount = 0
         vertexCount = verts.count / 8
         indexCount = idx.count
         guard vertexCount > 0, indexCount > 0 else {
@@ -565,6 +577,42 @@ public final class RibbonMesh {
         mergedIdx.append(contentsOf: idx.map { $0 + base })
         return upload(vertices: merged, indices: mergedIdx)
     }
+
+    /// **THE MAP'S WIREFRAME: SAME VERTICES, A SECOND INDEX BUFFER.**
+    ///
+    /// Marc, 2026-12-13: *"The electron density should be a fine mesh,
+    /// not a surface, use pymol like defaults."*
+    ///
+    /// The map's vertices already live in this buffer — the renderer has
+    /// one ribbon slot and the map has been riding in it since density
+    /// was first drawn. What changes is how they are JOINED: triangles
+    /// for the cartoon, lines for the map, from the same positions. So
+    /// this adds an index buffer rather than a mesh, and nothing that
+    /// passes a `RibbonMesh` around needs to know.
+    ///
+    /// Returns false if the vertices will not fit the existing buffer's
+    /// stride, which cannot happen today and would draw nonsense if it
+    /// ever did.
+    public func appendLines(vertices verts: [Float],
+                            lines idx: [UInt32]) -> Bool {
+        guard !verts.isEmpty, !idx.isEmpty else { return false }
+        let base = UInt32(vertexCount)
+        var merged = held.verts
+        merged.append(contentsOf: verts)
+        let rebased = idx.map { $0 + base }
+        // The triangle indices are untouched: the cartoon still draws.
+        guard upload(vertices: merged, indices: held.idx) else { return false }
+        lineIndexCount = rebased.count
+        lineIndices = device.makeBuffer(bytes: rebased,
+                                        length: rebased.count * 4,
+                                        options: .storageModeShared)
+        return lineIndices != nil
+    }
+
+    /// Line indices into the same vertex buffer, and how many. Zero when
+    /// no map is shown, which is the common case.
+    public private(set) var lineIndices: MTLBuffer?
+    public private(set) var lineIndexCount: Int = 0
 
     /// The indices now in the buffer, so a test can assert the one
     /// invariant that matters: every index addresses a vertex that exists.
@@ -1040,6 +1088,70 @@ public enum RibbonShaders {
         //
         // Already +1 encoded by the packing, so 0 still means nothing here.
         out.atomID = uint(in.pickID);
+        return out;
+    }
+
+    // ===== THE MAP IS DRAWN AS A MESH, AND A MESH IS NOT LIT. =====
+    //
+    // Marc, 2026-12-13: *"The electron density should be a fine mesh,
+    // not a surface, use pymol like defaults."*
+    //
+    // Its own pipeline, for two reasons that both matter.
+    //
+    // **It cannot share the ribbon's fragment.** That one reads the
+    // three corner colours of the TRIANGLE it is shading, out of the
+    // index buffer, to put a colour boundary in the right place
+    // (`ColourBoundary`). Drawn as lines, the same lookup reads a
+    // triangle that is not there and shades from whatever two indices
+    // happen to sit beside it.
+    //
+    // **And a map must not be lit.** Lighting a wireframe shades each
+    // line by a normal that belongs to a surface which is no longer
+    // being drawn, so the mesh would brighten and dim as the camera
+    // moves — motion that reads as the DENSITY changing. PyMOL, Coot
+    // and O all draw map lines in flat colour, and the flatness is the
+    // feature: every line the same weight, so what varies in the
+    // picture is the density and nothing else.
+    struct MeshOut {
+        float4 position [[position]];
+        float4 colour;
+    };
+
+    vertex MeshOut mesh_vertex(
+        uint vid                            [[vertex_id]],
+        uint iid                            [[instance_id]],
+        const device RibbonVertex *verts    [[buffer(0)]],
+        constant CameraUniforms &cam        [[buffer(3)]],
+        const device float *instances       [[buffer(4)]],
+        texture1d<float> palette            [[texture(0)]])
+    {
+        MeshOut out;
+        RibbonVertex v = verts[vid];
+        // The assembly applies to the map as it does to the cartoon;
+        // see the note in `ribbon_vertex`.
+        uint base = iid * 12;
+        float3 p = v.positionColour.xyz;
+        float3 tp = float3(
+            instances[base + 0] * p.x + instances[base + 1] * p.y
+          + instances[base + 2] * p.z + instances[base + 3],
+            instances[base + 4] * p.x + instances[base + 5] * p.y
+          + instances[base + 6] * p.z + instances[base + 7],
+            instances[base + 8] * p.x + instances[base + 9] * p.y
+          + instances[base + 10] * p.z + instances[base + 11]);
+        out.position = cam.viewProjection * float4(tp, 1.0);
+        out.colour = palette.read(uint(v.positionColour.w));
+        return out;
+    }
+
+    fragment RibbonFragmentOut mesh_fragment(MeshOut in [[stage_in]])
+    {
+        RibbonFragmentOut out;
+        out.colour = in.colour;
+        // **NOT PICKABLE, and that is deliberate.** A click that lands
+        // on a map line means the atom behind it: density is what you
+        // look through to see the model, so it must not take the click
+        // off the thing it is drawn around. 0 is "nothing here".
+        out.atomID = 0;
         return out;
     }
     """#

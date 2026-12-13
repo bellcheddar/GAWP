@@ -163,3 +163,70 @@ struct MapCarveTests {
                 "an empty carve target emptied the map")
     }
 }
+
+@Suite("the map is drawn as a mesh, not a surface")
+struct MapWireframeTests {
+
+    /// Two triangles sharing an edge: five lines, not six.
+    @Test("a shared edge is drawn once")
+    func sharedEdgeOnce() {
+        // 0-1-2 and 1-2-3 share the edge (1,2).
+        let tris: [UInt32] = [0, 1, 2, 1, 2, 3]
+        let lines = MapIsosurface.wireIndices(tris, pairedQuads: false)
+        #expect(lines.count == 10,
+                "5 unique edges expected, got \(lines.count / 2)")
+        // Every line addresses a vertex that exists, and no line is a point.
+        for i in stride(from: 0, to: lines.count, by: 2) {
+            #expect(lines[i] != lines[i + 1], "a degenerate edge got through")
+            #expect(lines[i] <= 3 && lines[i + 1] <= 3)
+        }
+    }
+
+    /// **THE POSITIVE CONTROL.** A metric that cannot tell a mesh from a
+    /// surface would pass the test above on a function that returned the
+    /// triangle list unchanged, so: a closed surface shares nearly every
+    /// edge, and the line count must come out well UNDER three per
+    /// triangle. An icosahedron has 20 faces and 30 edges — 1.5 per
+    /// face, not 3.
+    @Test("a closed surface shares nearly every edge")
+    func closedSurfaceShares() {
+        // The icosahedron's 20 faces.
+        let f: [UInt32] = [
+            0,11,5, 0,5,1, 0,1,7, 0,7,10, 0,10,11,
+            1,5,9, 5,11,4, 11,10,2, 10,7,6, 7,1,8,
+            3,9,4, 3,4,2, 3,2,6, 3,6,8, 3,8,9,
+            4,9,5, 2,4,11, 6,2,10, 8,6,7, 9,8,1]
+        let lines = MapIsosurface.wireIndices(f, pairedQuads: false)
+        #expect(lines.count / 2 == 30,
+                "an icosahedron has 30 edges, got \(lines.count / 2)")
+    }
+
+    /// **THE QUAD, WHICH IS WHAT A MAP ACTUALLY IS.** Surface Nets
+    /// writes a quad as `[v0,v1,v2, v0,v2,v3]`; its four sides are mesh
+    /// lines and the shared diagonal `v0-v2` is not. Six edges without
+    /// this, four with — half the lines in a map, for nothing the four
+    /// sides do not already say.
+    @Test("a mesher's quad draws four sides and no diagonal")
+    func quadHasNoDiagonal() {
+        let quad: [UInt32] = [0, 1, 2, 0, 2, 3]
+        let lines = MapIsosurface.wireIndices(quad)
+        #expect(lines.count == 8,
+                "4 sides expected, got \(lines.count / 2)")
+        for i in stride(from: 0, to: lines.count, by: 2) {
+            let pair = (min(lines[i], lines[i + 1]),
+                        max(lines[i], lines[i + 1]))
+            #expect(pair != (0, 2), "the diagonal was drawn")
+        }
+        // The positive control: asked not to, it draws the diagonal and
+        // the count goes back up.
+        let withDiagonal = MapIsosurface.wireIndices(quad,
+                                                     pairedQuads: false)
+        #expect(withDiagonal.count == 10,
+                "5 edges without quad recovery, got \(withDiagonal.count / 2)")
+    }
+
+    @Test("an empty mesh draws no lines")
+    func emptyDrawsNothing() {
+        #expect(MapIsosurface.wireIndices([]).isEmpty)
+    }
+}
