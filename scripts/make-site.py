@@ -41,6 +41,7 @@ from __future__ import annotations
 import html
 import json
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -174,6 +175,22 @@ def doc(md_path: str) -> str:
     Rendered into this page's own classes. The `# ` title is dropped: the tab already names the page.
     """
     md = (ROOT / md_path).read_text()
+    # **THE VERSION A POLICY APPLIES TO IS NOT A LITERAL.**
+    #
+    # `privacy-policy.md` carried "version 1.77" by hand. On the day 1.78
+    # shipped, the download button on that same page said 1.78 and the
+    # policy line under it said 1.77 — one page making two claims about
+    # which build it describes, and nothing in the gate able to tell.
+    # Apple is given this document.
+    #
+    # The DATE stays hand-written, because it is the date the text last
+    # changed and only a human knows that. The version is substituted from
+    # the same manifest the download button reads, so the two cannot
+    # disagree again.
+    d = download()
+    if d and d.get("version"):
+        md = re.sub(r"(version )\d+(?:\.\d+)*(?=[.,*\s])",
+                    r"\g<1>" + d["version"], md)
     body, lede_done = [], False
     for kind, lvl, payload in blocks(md):
         if kind == "h" and lvl == 1:

@@ -151,3 +151,71 @@ struct SourcesRowTests {
                 "\(local.id) reaches nothing and the site lists it among the sources data is sent to")
     }
 }
+
+/// **ONE PAGE, TWO CLAIMS ABOUT WHICH BUILD IT DESCRIBES.**
+///
+/// `privacy-policy.md` carried "version 1.77" as a literal. On the day
+/// 1.78 shipped, the published page offered `GAWP-1.78.zip` from a button
+/// and said the policy applied to 1.77 in a line underneath it. Nothing
+/// could have noticed: a hand-typed number cannot disagree with anything,
+/// which is the same defect this file's first suite exists for. Apple is
+/// given this document.
+///
+/// The date stays hand-written — only a human knows when the text last
+/// changed. The version is substituted by `make-site.py` from the same
+/// `download.json` the button reads, and this is what holds it there.
+@Suite("the policy names the version that is being downloaded")
+struct PolicyVersionTests {
+    private static func root() -> URL {
+        var u = URL(fileURLWithPath: #filePath)
+        u.deleteLastPathComponent(); u.deleteLastPathComponent()
+        u.deleteLastPathComponent()
+        return u
+    }
+
+    private func shipping() throws -> String? {
+        let m = Self.root()
+            .appendingPathComponent("resources/site/download.json")
+        guard let d = try? Data(contentsOf: m),
+              let j = try JSONSerialization.jsonObject(with: d)
+                as? [String: Any],
+              let v = j["version"] as? String else { return nil }
+        return v
+    }
+
+    private func policyVersions(_ page: String) throws -> [String] {
+        let url = Self.root()
+            .appendingPathComponent("resources/site/web/\(page)")
+        guard let text = try? String(contentsOf: url, encoding: .utf8)
+        else { return [] }
+        var found: [String] = []
+        for line in text.split(separator: "\n")
+        where line.contains("Applies to GAWP for macOS") {
+            if let r = line.range(of: #"version [0-9.]+"#,
+                                  options: .regularExpression) {
+                found.append(String(line[r])
+                    .replacingOccurrences(of: "version ", with: "")
+                    .trimmingCharacters(in: CharacterSet(charactersIn: ".")))
+            }
+        }
+        return found
+    }
+
+    @Test("the privacy page names the shipping version")
+    func privacyPage() throws {
+        guard let want = try shipping() else { return }
+        let got = try policyVersions("privacy.html")
+        guard !got.isEmpty else { return }
+        #expect(got.allSatisfy { $0 == want },
+                "download.json ships \(want); the policy says \(got)")
+    }
+
+    @Test("and so does the copy of it on the front page")
+    func frontPage() throws {
+        guard let want = try shipping() else { return }
+        let got = try policyVersions("index.html")
+        guard !got.isEmpty else { return }
+        #expect(got.allSatisfy { $0 == want },
+                "download.json ships \(want); the front page says \(got)")
+    }
+}
