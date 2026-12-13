@@ -24086,3 +24086,46 @@ figure is NOT one of them — it is a genuine opening through the molecule,
 confirmed by closing the four (brick-frontier cells, now meshed by
 treating an absent sample as outside the surface) and seeing the gap
 unchanged, pixel for pixel.
+
+## The GPU meter was timing two different things, 2026-12-13
+
+Reading the real window after wiring the interactions default, the margin
+said **49.0 of 16.7 ms**, every cell of the bar red. §6's G2 — a frame
+budget missed by more than 20% — is a stop-and-ask condition, so the
+number was checked before it was believed.
+
+Five readings of a bare `load 1atp`, nothing else in the script:
+
+| run | reading |
+|---|---|
+| 1 | 61.7 ms |
+| 2 | 55.2 ms |
+| 3 | 38.5 ms |
+| 4 | 54.3 ms |
+| 5 | 51.9 ms |
+
+Not a regression from the day's work: `load 1atp` + `show the protein as
+surface` read **12.5 ms**, against the 12.0 ms recorded for the same scene
+earlier the same day. Nor was it the waters (50.2 ms with them hidden), nor
+the new sidechain sticks (55.2 with them, 61.7 without).
+
+**It was the cartoon, because the cartoon is traced.** The default view is
+`show the protein as cartoon with shadows`, and shadows are what tier C is
+for: the figure traces when the camera stops and rasters while it moves. A
+surface is declared untraceable, which is why the surface scene read 12.5.
+
+The meter took its median over every timed frame, so a settle sample and a
+display frame went into the same number, and that number was divided by one
+display frame. The two sinks that report a raster frame already pass a
+sample count of **0** and the traced one passes its own count, so the
+series only had to be split, not re-instrumented.
+
+Reading now, same scene: **settling, 56.8 ms a sample**, bar unlit — and
+`ms` is nil, meaning there were no raster frames in the window at all.
+Every one of those 38–62 ms readings was a settle sample. There was no
+budget miss. §9's budget belongs to the raster frames, and they are what
+the bar fills from now; the settle is named beside it and not divided by it.
+
+**What this cost:** it was within one step of being escalated as a G2 stop.
+An instrument that calls the app three times over budget for doing exactly
+what it was designed to do is the number anybody judging §9 reads first.

@@ -105,6 +105,19 @@ func executeScript(_ script: Script, to outPath: String,
     /// Every measurement this script made, in order, so the figure can
     /// draw them. See the note where they are appended.
     var measured: [MeasureResult] = []
+    /// Applies what an interaction measurement implies: the residues it is
+    /// to, as sticks. Declared once because there are TWO measure paths in
+    /// this function — a frozen script's and an ordinary one's — and a
+    /// default that reaches one of them is not a default. Wiring only the
+    /// first printed nothing and changed no pixel.
+    func showPartners(of statement: Statement) {
+        for line in LoadDefaults.impliedLines(
+            for: statement, notOverwriting: script.statements) {
+            guard let implied = try? Canon.parse(line) else { continue }
+            scene.apply(implied)
+            print("default   \(line)")
+        }
+    }
     var annotations: [AssertedAnnotation] = []
     var loadedIdentifier: String?
 
@@ -565,6 +578,10 @@ func executeScript(_ script: Script, to outPath: String,
                let result = LoadDefaults.evaluate(
                    statement, in: s, antecedent: scene.lastSelection) {
                 measured.append(result)
+                // **AND THE RESIDUES IT IS TO.** Marc, 2026-12-13. A
+                // dashed line to a ribbon has nothing nameable at its far
+                // end; the partner sidechain is what makes it a reading.
+                showPartners(of: statement)
                 let recorded = statement.bindings.first.flatMap {
                     Int($0.resolution.prefix { $0.isNumber })
                 }
@@ -663,6 +680,7 @@ func executeScript(_ script: Script, to outPath: String,
             // exported figure has ever shown a measurement: there was
             // nothing left to draw by the time the pixels existed.
             measured.append(result)
+            showPartners(of: statement)
             for line in MeasurementFreezing.scriptLines(statement,
                                                         with: result) {
                 print("measure   \(line)")

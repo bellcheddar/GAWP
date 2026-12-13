@@ -467,7 +467,8 @@ struct MarginView: View {
     /// was simply absent.
     @ViewBuilder private var gpuMeter: some View {
         let reading = Self.gpuReading()
-        let load = reading.ms.map { min($0 / reading.frame, 1.0) } ?? 0
+        let shown = Self.gpuText(reading)
+        let load = shown.load
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
                 Text("GPU")
@@ -475,9 +476,7 @@ struct MarginView: View {
                                   weight: .semibold))
                     .foregroundStyle(swiftUIColour(theme.accent))
                 Spacer(minLength: 0)
-                Text(reading.ms.map {
-                        String(format: "%.1f of %.1f ms", $0, reading.frame)
-                     } ?? "not timed yet")
+                Text(shown.label)
                     .font(.system(size: CGFloat(TypeScale.size(.caption))))
                     .monospacedDigit()
                     .foregroundStyle(swiftUIColour(theme.secondaryText))
@@ -493,9 +492,7 @@ struct MarginView: View {
             }
             .frame(height: 4)
             .accessibilityLabel("GPU milliseconds per frame")
-            .accessibilityValue(reading.ms.map {
-                String(format: "%.1f of %.1f", $0, reading.frame)
-            } ?? "not timed yet")
+            .accessibilityValue(shown.label)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .entryWell(theme)
@@ -534,12 +531,42 @@ struct MarginView: View {
 
     /// The GPU's recent cost and the panel's frame, or nil before a frame
     /// has been timed. See `gpuMeter`.
-    static func gpuReading() -> (ms: Double?, frame: Double) {
+    static func gpuReading()
+        -> (ms: Double?, frame: Double, traced: Double) {
         let hz = Double(NSScreen.main?.maximumFramesPerSecond ?? 60)
         let frame = 1000.0 / max(hz, 1)
-        let median = FrameCounter.shared.recentGPUMedian
+        let median = FrameCounter.shared.recentRasterMedian
+        let traced = FrameCounter.shared.recentTracedMedian
         InteractionTest.gpuMeterDraws += 1
-        return (median > 0 ? median : nil, frame)
+        return (median > 0 ? median : nil, frame, traced)
+    }
+
+    /// What the meter says, and what its bar is filled to.
+    ///
+    /// **A TRACE SAMPLE IS NOT A FRAME.** Tier C settles the figure once
+    /// the camera STOPS, and the viewport rasters while it moves, so a
+    /// settle sample's cost is not a frame the user is waiting on. Mixing
+    /// the two into one median made 1ATP's default view — cartoon with
+    /// shadows, which tier C traces — read "50.2 of 16.7 ms" with every
+    /// cell of the bar red, while the same structure as a surface, which
+    /// tier C declines to trace, read 12.5. An instrument that calls the
+    /// app three times over budget for doing what it was built to do is
+    /// the number anybody judging §9 reads first.
+    ///
+    /// The budget belongs to the raster frames. The settle is named
+    /// beside it, in milliseconds a sample, and is not divided by it.
+    static func gpuText(_ r: (ms: Double?, frame: Double, traced: Double))
+        -> (label: String, load: Double) {
+        guard let ms = r.ms else {
+            guard r.traced > 0 else { return ("not timed yet", 0) }
+            return (String(format: "settling, %.1f ms a sample", r.traced), 0)
+        }
+        let load = min(ms / r.frame, 1.0)
+        guard r.traced > 0 else {
+            return (String(format: "%.1f of %.1f ms", ms, r.frame), load)
+        }
+        return (String(format: "%.1f of %.1f ms · settling %.0f a sample",
+                       ms, r.frame, r.traced), load)
     }
 
     /// Twelve cells: enough that a short call still lights several, few

@@ -636,10 +636,29 @@ public enum SceneRenderer {
             // **AND THE RAMP THOSE INDICES POINT INTO.** `scaleSlot`
             // emits slots in the figure's own block; without this they
             // would index whatever the last figure left there.
+            // **COLOURING BY CHAIN IS A CLAIM ABOUT CARBONS, NOT ABOUT
+            // OXYGEN.** PyMOL's `util.cbc` colours carbons by chain and
+            // leaves N, O and S their element colours; so does ChimeraX's
+            // `color bychain`. Marc's stick rule says the same thing in
+            // his words — *"C=current, N=blue, O=red"*.
+            //
+            // Recording chain-painted atoms as scheme-painted made the
+            // element pass below SKIP them, and since `colour the protein
+            // by chain` is a default on every structure that loads, the
+            // pass could only ever fire on ligands and waters. Binding
+            // site sidechains came out flat chain-red: thirty-eight
+            // interaction lines ending on sticks with no chemistry in
+            // them, which is the figure that prompted this.
+            //
+            // A DATA scheme is different and keeps every atom: b-factor,
+            // rainbow, hydrophobicity and the rest are per-atom claims,
+            // and recolouring their oxygens would be overriding an answer
+            // with a convention.
+            let identityScheme = property == "chain"
             var painted = 0
             for i in 0..<total where sel.contains(i) && i < indices.count {
                 colours[i] = indices[i]
-                schemePainted.insert(i)
+                if !identityScheme { schemePainted.insert(i) }
                 painted += 1
             }
             // The range is REPORTED, because §4 rule ③'s whole purpose is

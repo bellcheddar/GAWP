@@ -1595,7 +1595,53 @@ final class FrameCounter {
             perSample.removeFirst(perSample.count - 30)
         }
         Self.costPerSample = recentCostPerSample
+        // **AND HOW MANY SAMPLES THOSE MILLISECONDS BOUGHT.**
+        //
+        // Without this the meter divides a traced batch by one display
+        // frame and reports the result as a budget miss. 1ATP's default
+        // view — cartoon WITH SHADOWS, so tier C traces it once the camera
+        // stops — read "50.2 of 16.7 ms" with every cell of the bar lit
+        // red, on a scene that is behaving exactly as designed: it traces
+        // when still and rasters when moving. The same structure shown as
+        // a surface, which tier C declines to trace, read 12.5.
+        //
+        // An instrument that calls the app three times over budget for
+        // doing the thing it was built to do is worse than no instrument,
+        // because it is the number anybody judging §9 would read first.
+        // **ZERO ALREADY MEANT "THIS FRAME DID NOT TRACE".** The two
+        // raster sinks pass 0 and the traced one passes its sample count,
+        // so the series can be split without a new channel.
+        if samples == 0 {
+            rasterRecent.append(seconds * 1000)
+            if rasterRecent.count > 30 {
+                rasterRecent.removeFirst(rasterRecent.count - 30)
+            }
+        } else {
+            tracedRecent.append(seconds * 1000)
+            if tracedRecent.count > 30 {
+                tracedRecent.removeFirst(tracedRecent.count - 30)
+            }
+        }
     }
+
+    private var rasterRecent: [Double] = []
+    private var tracedRecent: [Double] = []
+
+    private static func median(_ xs: [Double]) -> Double {
+        guard !xs.isEmpty else { return 0 }
+        let s = xs.sorted()
+        return s[s.count / 2]
+    }
+
+    /// **WHAT §9's BUDGET IS ABOUT: the frames drawn while the camera
+    /// moves.** Tier C's settle is deliberately slower and happens when it
+    /// has stopped; averaging the two produced "50.2 of 16.7 ms" on a
+    /// scene behaving exactly as designed.
+    var recentRasterMedian: Double { Self.median(rasterRecent) }
+
+    /// One accumulation sample, when the figure is settling. Zero when
+    /// nothing is tracing.
+    var recentTracedMedian: Double { Self.median(tracedRecent) }
 
     private var perSample: [Double] = []
 
@@ -8562,6 +8608,19 @@ struct ShellView: View {
                 continue
             }
             measurements.append(result)
+            // **AND THE RESIDUES IT IS TO**, the same default the CLI
+            // applies, in the same words, from the same function. Marc,
+            // 2026-12-13: *"interactions should show residues that bond by
+            // default."* Applied to the scene rather than appended to the
+            // script, which is what `gawp-cli` does with it: the Pocket
+            // button still submits its own card, and `notOverwriting`
+            // keeps the two from arguing.
+            for line in LoadDefaults.impliedLines(for: st,
+                                                  notOverwriting: statements) {
+                guard let implied = try? Canon.parse(line) else { continue }
+                _ = scene.apply(implied)
+                note("default · \(line)")
+            }
             // THE SAME SLOT, so the newest answer wins rather than the
             // newest MEASUREMENT winning forever over everything else.
             let record = result.frozenRecord

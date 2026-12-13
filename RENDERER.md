@@ -494,3 +494,32 @@ rather than as a reason to drop the cell, which closes them.
 and re-rendering left it unchanged, pixel for pixel: it is a genuine
 opening through the molecule. A measurement that had been believed would
 have sent the next person looking for a mesh defect that is not there.
+
+### 2026-12-13 — the residues an interaction is to
+
+Marc: *"interactions should show residues that bond by default."* A
+`measure the interactions between the protein and the ligand` drew
+thirty-eight dashed lines with their distances onto a cartoon — lines with
+nothing nameable at the far end. PyMOL and PLIP's own figures both show the
+partner sidechain.
+
+`LoadDefaults.impliedLines(for:notOverwriting:)` emits `show sidechains
+touching <partner> as sticks`, the selection the Pocket button already
+submits. A LINE, not renderer state: it appears in the margin and the
+provenance, it replays, and "unless instructed otherwise" costs nothing —
+any `show` the author wrote about that partner suppresses it.
+
+**There are two measure paths in the CLI**, a frozen script's and an
+ordinary one's. Wiring only the first printed nothing and changed no pixel;
+the figure is what said so. Both go through one local function now, and the
+app's `recordMeasurements` calls the same shared function.
+
+**And the sidechains came out flat chain-red.** The element pass that puts
+blue on nitrogen and red on oxygen skipped any atom a colour scheme had
+painted — and `colour the protein by chain` is a default on every structure
+that loads, so the pass could only ever fire on ligands and waters. Colour
+by chain is a claim about CARBONS: PyMOL's `util.cbc` and ChimeraX's `color
+bychain` both leave heteroatoms their element colours, and Marc's own stick
+rule says *"C=current, N=blue, O=red"*. Chain is treated as the identity
+scheme it is; b-factor, rainbow and the rest are per-atom answers and still
+keep every atom.

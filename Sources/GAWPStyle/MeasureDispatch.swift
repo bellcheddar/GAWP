@@ -97,6 +97,57 @@ public enum LoadDefaults {
                 "between \(subject) and atoms within \(distance) of it")
     }
 
+    /// **WHAT AN INTERACTION MEASUREMENT IMPLIES: THE RESIDUES.**
+    ///
+    /// Marc, 2026-12-13: *"interactions should show residues that bond by
+    /// default."* Before this, `measure the interactions between the
+    /// protein and the ligand` drew thirty-eight dashed lines with their
+    /// distances onto a cartoon — lines running from the ligand to a
+    /// ribbon, with nothing at the far end to read. PyMOL and PLIP's own
+    /// figures both show the partner sidechain, because an interaction
+    /// without the residue it is to is a measurement of nothing nameable.
+    ///
+    /// **A LINE, not renderer state**, the same argument as the ligand
+    /// sticks default beside it: it appears in the script, in the margin,
+    /// and in the provenance; it replays; and `notOverwriting` means
+    /// "unless instructed otherwise" costs nothing to honour.
+    ///
+    /// The partner is the SECOND operand's neighbourhood, not the first:
+    /// `between the protein and the ligand` wants the protein's residues
+    /// round the ligand, and `sidechains touching X` is the selection the
+    /// Pocket button already submits for exactly this.
+    public static func impliedLines(for statement: Statement,
+                                    notOverwriting written: [Statement] = [])
+        -> [String] {
+        guard statement.verb == .measure,
+              let subject = statement.object?.text,
+              plipKind(subject) != nil
+                || subject.contains("interaction")
+                // **AND HYDROGEN BONDS**, which is the one Marc named by
+                // hand in the menus note — *"'Hydrogen bonds to the
+                // ligand' is under 'measure'"* — and which reaches a
+                // different branch of the dispatch below than the PLIP
+                // kinds do. A default that fired for `salt bridges` and
+                // not for `hydrogen bonds` would be arbitrary to anyone
+                // using it.
+                || subject.contains("hydrogen bond")
+        else { return [] }
+        var operands = statement.modifiers.flatMap(\.operands)
+        if operands.isEmpty, let scoped = scope(of: statement) {
+            operands = scoped.operands
+        }
+        guard operands.count > 1 else { return [] }
+        let partner = operands[1]
+        let line = "show sidechains touching \(partner) as sticks"
+        // **UNLESS INSTRUCTED OTHERWISE.** Any `show` the author wrote
+        // about this partner is theirs, and a default that argues with a
+        // written line is not a default.
+        let alreadySaid = written.contains {
+            $0.verb == .show && ($0.object?.text.contains(partner) ?? false)
+        }
+        return alreadySaid ? [] : [line]
+    }
+
     @MainActor
     public static func evaluate(_ statement: Statement, in s: Structure,
                                 antecedent: String? = nil) -> MeasureResult? {

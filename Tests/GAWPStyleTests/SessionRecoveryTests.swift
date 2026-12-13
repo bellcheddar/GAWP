@@ -391,14 +391,21 @@ struct SharedDefaultsMatcherTests {
         for file in ["Sources/GAWPApp/GAWPApp.swift",
                      "Sources/gawp-cli/ExecuteScript.swift"] {
             let src = try AppSurfaceTests.code(at: file)
-            // Count the calls and the ones that suppress; they must match.
-            let calls = src.components(separatedBy: "Defaults.scriptLines(")
-                .count - 1
-            let guarded = src.components(separatedBy: "notOverwriting:")
-                .count - 1
-            guard calls > 0 else { continue }
-            #expect(calls == guarded,
-                    "\(file): \(calls) calls to Defaults.scriptLines, \(guarded) suppressing")
+            // **EACH CALL SITE, NOT A TOTAL.** This counted every
+            // `notOverwriting:` in the file against every
+            // `Defaults.scriptLines(`, so any OTHER function taking that
+            // argument broke it — `LoadDefaults.impliedLines`, which
+            // suppresses itself exactly the same way, failed a test about
+            // a function it does not call. A count is not the claim; the
+            // claim is that no scriptLines call is missing its guard.
+            let sites = src.components(separatedBy: "Defaults.scriptLines(")
+                .dropFirst()
+            guard !sites.isEmpty else { continue }
+            for (n, after) in sites.enumerated() {
+                let window = String(after.prefix(400))
+                #expect(window.contains("notOverwriting:"),
+                        "\(file): call \(n + 1) to Defaults.scriptLines does not suppress what the script already states")
+            }
         }
     }
 
