@@ -18,7 +18,17 @@ import simd
 public struct InterleavedMesh: Sendable {
     public var vertices: [Float] = []
     public var indices: [UInt32] = []
-    public var vertexCount: Int { vertices.count / 8 }
+    /// Floats per vertex: x y z slot nx ny nz pad.
+    ///
+    /// **A CONSTANT because the colour-boundary fix changes it.** The
+    /// 2026-12-13 design needs two candidate slots and a blend scalar
+    /// where there is one spare channel, so this becomes 10. It was
+    /// written as a bare `8` in three places here and read as `/ 8` by
+    /// consumers that never named it; one of them missed is a mesh
+    /// reinterpreted at the wrong offset, which draws something that
+    /// looks like geometry and is not. Named once, changed once.
+    public static let stride = 8
+    public var vertexCount: Int { vertices.count / Self.stride }
     public var triangleCount: Int { indices.count / 3 }
 
     public init() {}
@@ -115,7 +125,7 @@ public struct InterleavedMesh: Sendable {
         }
 
         indices = tris
-        vertices.reserveCapacity(positions.count * 8)
+        vertices.reserveCapacity(positions.count * Self.stride)
         for (i, p) in positions.enumerated() {
             let n = normals[i]
             vertices.append(contentsOf: [p.x, p.y, p.z, Float(colours[i]),
@@ -252,7 +262,7 @@ public enum SurfaceBuilder {
                              within radius: Float) -> InterleavedMesh {
         guard !points.isEmpty, radius > 0 else { return mesh }
         let r2 = radius * radius
-        let stride = 8
+        let stride = InterleavedMesh.stride
         let vertexCount = mesh.vertices.count / stride
         var inside = [Bool](repeating: false, count: vertexCount)
         for v in 0..<vertexCount {
