@@ -119,6 +119,20 @@ public struct SceneGPUState {
     /// built) would be traced as the atoms underneath it. Set where the
     /// triangles actually go in, not inferred from the request.
     public var surfaceInRibbon = false
+
+    /// **A SURFACE TO DRAW TRANSPARENTLY, and the alpha to draw it at.**
+    ///
+    /// Set when a surface over a polymer style was asked for at less than
+    /// full opacity. It is NOT in `ribbon`: that mesh is the opaque pass,
+    /// and a surface appended there comes out solid.
+    public var transparentSurface: RibbonMesh?
+
+    /// Atoms the impostor pass draws, as opposed to `visiblePoints`,
+    /// which is what the camera frames and what a click can land on.
+    public var drawnAtoms = 0
+
+    /// 1 is opaque. Meaningful only with `transparentSurface`.
+    public var surfaceAlpha: Float = 1
     /// A map contour, kept SEPARATE from `ribbon` so a density figure can
     /// show the model and the density together — which is the only kind of
     /// density figure anybody makes.
@@ -556,6 +570,11 @@ public enum SceneRenderer {
         /// mesh exists so the two can share one buffer. See `RibbonMesh.append`.
         var mapOverlay: InterleavedMesh?
         var overlaySurface: InterleavedMesh?
+        // The same mesh when it was asked for transparently: see where
+        // this is set. It is uploaded to its own `RibbonMesh` below rather
+        // than appended to the polymer style's, because the polymer
+        // style's mesh is the opaque pass.
+        var transparentSurface: InterleavedMesh?
 
         var colours = [UInt8](repeating: 0, count: total)
         // Collected here and attached once `state` exists.
@@ -1657,7 +1676,30 @@ public enum SceneRenderer {
                         // mesh once that is built, below: same pipeline,
                         // same vertex layout, one buffer, one draw. See
                         // `RibbonMesh.append`.
-                        overlaySurface = mesh
+                        // **A TRANSPARENT SURFACE IS NOT BAKED IN.**
+                        //
+                        // `overlaySurface` is appended to the polymer
+                        // style's own mesh — one buffer, one draw — and
+                        // that mesh is the OPAQUE pass. A surface asked
+                        // for at 50% went in there and came out solid,
+                        // hiding the cartoon it exists to reveal: the
+                        // script said one thing and the viewport showed
+                        // another, §1's own failure, photographed on
+                        // 2026-12-13 with "in force: the protein as
+                        // surface" beside an opaque blob.
+                        //
+                        // Held apart instead, for `TransparencyPass` to
+                        // accumulate against the opaque depth buffer. The
+                        // CPU mesh stays in `surfaceOverModel` for the
+                        // vector exporter, which does not care.
+                        let asked = scene.inOrder(scene.transparency)
+                            .first { surfaceKeys[$0.key] != nil }?.value
+                        if let asked, asked > 0, asked < 1 {
+                            transparentSurface = mesh
+                            state.surfaceAlpha = 1 - asked
+                        } else {
+                            overlaySurface = mesh
+                        }
                         notify("surface   \(mesh.vertexCount) vertices, "
                                + "\(mesh.triangleCount) triangles, "
                                + "\(SurfaceBuilder.distinctColours(in: mesh)) "
@@ -1910,6 +1952,14 @@ public enum SceneRenderer {
                     state.surfaceInRibbon = m.append(
                         vertices: over.vertices, indices: over.indices)
                 }
+                // AND THE TRANSPARENT ONE, IN ITS OWN BUFFER. Same mesh,
+                // same vertex layout, same palette — a different pass.
+                if let clear = transparentSurface, clear.vertexCount > 0,
+                   let sm = try? RibbonMesh(device: device),
+                   sm.upload(vertices: clear.vertices,
+                             indices: clear.indices) {
+                    state.transparentSurface = sm
+                }
                 // **AND THE DENSITY, carved.** See the note where
                 // `mapOverlay` is set: nothing in the app ever read
                 // `state.mapMesh`, so `show the map` drew nothing there
@@ -1994,8 +2044,21 @@ public enum SceneRenderer {
                 // cartoon and NONE of the sidechains, and reported "0 atoms"
                 // for a selection that resolves to 101. The binding site, in
                 // a binding-site figure.
+                //
+                // **BUT NOT A SURFACE'S ATOMS.** A surface IS the
+                // representation of the atoms it was built from — that is
+                // why the branch that builds it hides them — and this
+                // loop handed them straight back, so every figure with a
+                // surface over a cartoon drew the whole molecule in
+                // spheres INSIDE the surface. It cost nothing to look at
+                // while surfaces were opaque, which is the only reason it
+                // survived: the spheres were behind a wall. The first
+                // transparent surface that actually worked showed them,
+                // 2026-12-13, and the sidechain figure this loop was
+                // written for is unaffected — sticks are not a surface.
                 for (key, style) in scene.styles
-                where Style(rawValue: style)?.group != .polymer {
+                where Style(rawValue: style)?.group != .polymer
+                   && Style(rawValue: style)?.group != .surface {
                     guard let sel = atoms(of: key) else { continue }
                     for i in 0..<total where sel.contains(i) {
                         visible[i] = true
@@ -2159,6 +2222,13 @@ public enum SceneRenderer {
         }
 
         geometry.write(visible: visible)
+        // **HOW MANY ATOMS THE IMPOSTOR PASS ACTUALLY DRAWS.**
+        //
+        // Not `visiblePoints.count`, which is built from `inFigure` and is
+        // the camera's set — it holds the atoms under a surface on purpose,
+        // so a click can resolve to one. This is the draw list, and it is
+        // the only number that answers "are there spheres in the picture".
+        state.drawnAtoms = visible.filter { $0 }.count
 
         // ANNOTATION.md §7 — the model-honesty texture.
         //

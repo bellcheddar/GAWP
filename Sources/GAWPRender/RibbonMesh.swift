@@ -1169,6 +1169,50 @@ public enum RibbonShaders {
         return out;
     }
 
+    // **THE SAME MESH, ACCUMULATED INSTEAD OF DRAWN.**
+    //
+    // `TransparencyPass` implemented weighted blended OIT (McGuire &
+    // Bavoil 2013) and was constructed only in its own tests: nothing in
+    // `Sources/` ever built one. The math was right and tested, and it had
+    // no geometry path — `accumulate` draws one SCREEN-FILLING quad per
+    // layer, which proves order-independence and cannot composite a
+    // surface. So `show the protein as surface, 50% transparent` drew an
+    // opaque surface in the viewport and task 2.13's criterion, "50%
+    // surface over cartoon correct, not approximate", was unmet by the
+    // only pass written to meet it.
+    //
+    // This is that pass's fragment shader with a real vertex behind it:
+    // `mesh_vertex` unchanged, so the surface keeps its per-vertex palette
+    // colour, and the weight is `TransparencyPass.weight` transcribed —
+    // one function, two implementations, which is a thing to watch. The
+    // Swift copy stays the authority because its tests are what establish
+    // that order does not matter.
+    struct MeshAccumOut {
+        float4 accum  [[color(0)]];
+        float  reveal [[color(1)]];
+    };
+
+    fragment MeshAccumOut mesh_oit_fragment(
+        MeshOut in                  [[stage_in]],
+        constant float &alpha       [[buffer(0)]])
+    {
+        MeshAccumOut out;
+        float a = clamp(alpha, 0.0, 1.0);
+        // View depth is not interpolated through `MeshOut`, which carries
+        // position and colour alone. `in.position.w` is the clip-space w
+        // of a perspective projection, which IS view depth, and 1 under
+        // the orthographic camera a figure export uses — where every
+        // fragment then takes the same weight, and weighted blending with
+        // equal weights is the average, which is the right answer when
+        // there is no depth to order by.
+        float z = max(abs(in.position.w), 1e-5);
+        float d = clamp(1.0 - z / 500.0, 0.0, 1.0);
+        float w = max(a, 1e-4) * max(1e-2, 3e3 * d * d * d);
+        out.accum = float4(in.colour.rgb * a * w, a * w);
+        out.reveal = 1.0 - a;
+        return out;
+    }
+
     fragment RibbonFragmentOut mesh_fragment(MeshOut in [[stage_in]])
     {
         RibbonFragmentOut out;

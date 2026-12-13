@@ -342,3 +342,57 @@ renderer; Canvas and Script cannot be proven without it.
 | 2026-12-13 | **The box was inside no frame, and the first fix reached two paths of three.** `show the unit cell` drew correctly and ran off all four edges of the window: every camera frames `visiblePoints`, which is atoms, and a 40.96 Å cell around a 27 Å protein does not fit in a frame chosen for the protein. The extent is now `SceneGPUState.framingPoints` — `visiblePoints` plus the drawn furniture — set LAST in `build`, after the surface's probe widening and the empty-scene fallback, either of which a copy taken earlier would have silently undone. `visiblePoints` stays the atoms because `Camera.orient` reads it to choose a view DIRECTION, and a cell is axis-aligned: orienting on it would spin the molecule to suit the crystal rather than the reader. The CLI and the app's two offscreen exports took it immediately; **the live viewport did not**, because it builds its own sphere list from `renderAttributes` in `Engine.fitVisible` and is the third path that frames the same picture. Photographed in the real window three times — to find it, to watch the first fix change nothing there, and to confirm the second. The scale bar went 5 Å to 10 Å, which is the camera actually pulling back. |
 | 2026-12-13 | **The transparency split deleted the thing it was splitting, and the comment describing the defect sat four lines above the line that caused it.** `SceneRenderer.build` narrows the ribbon twice — once for the figure, and again under `restrictTo`/`excluding`, which only the transparency split passes. The first reads `inFigure` and carries a comment saying that reading `visible` here "would delete the cartoon from the commonest two-layer figure there is — a transparent surface over a ribbon". The second read `visible`. Under a surface `visible` is false for every atom beneath it, so the restricted ribbon kept no residues, the front layer of the split drew nothing, and `show the protein as cartoon` + `show the protein as surface, 50% transparent` on 1CRN exported a blank page carrying a legend and a scale bar: 99.76% ground colour, "0 pixels blended" printed under a scene report that said 21,136 surface vertices and 361 cartoon samples had been built. Task 2.13 is what it broke. Now 802,477 pixels blended. Found by widening the grammar — the sentence is one of the refused phrases in `language-coverage.sh` — and then LOOKING at the figure the newly-accepted sentence produced, which is the only reason it was found at all: every count in the report was right. |
 | 2026-12-13 | **And it is still not task 2.13's picture.** The figure is a pale surface against the ground; the ribbon is not visible through it. Two mechanisms disagree: `SceneRenderer` bakes the surface into the ribbon's own mesh (`overlaySurface`, one buffer one draw, which is what makes it appear in the app at all), so the base frame already carries an OPAQUE surface over the cartoon — and the `surfaceOverModel` composite that exists to blend it at alpha then finds nothing nearer and reports 0 pixels. `TransparentFigure.compose` splits by SELECTION, and here the cartoon and the surface are the same selection in two styles, so the split cannot put one behind the other. Correct would be base = cartoon, layer = surface at alpha, which is a split by STYLE. Recorded rather than rammed through: the app cannot composite on the CPU, so changing where the surface is baked risks a transparent surface vanishing from the viewport, and that trade belongs in a decision, not in a patch. |
+
+### 2026-12-13 — the pass that was written, tested, and never constructed
+
+`TransparencyPass` implements weighted blended OIT (McGuire & Bavoil 2013).
+`grep -rn "TransparencyPass(" Sources/ Tests/` returns five hits and every
+one of them is in `TransparencyTests.swift`. Nothing in `Sources/` ever
+built one. Task 2.13's acceptance criterion — "50% surface over cartoon
+correct, not approximate" — was unmet by the only pass written to meet it,
+and the gate was green because the pass's own tests pass.
+
+It could not have been wired as it stood: `accumulate(_ layers:)` draws one
+SCREEN-FILLING QUAD per layer. That is what makes order-independence
+testable and what makes it useless for a surface, which is triangles. The
+missing half was a geometry path — `mesh_oit_fragment` beside `mesh_vertex`
+in `RibbonShaders`, and `accumulate(mesh:alpha:…)` beside the layer one,
+rendering into the same two attachments with the same weight.
+
+Three things then had to stop fighting over one surface:
+
+1. `SceneRenderer` appended the surface to the polymer style's mesh, which
+   IS the opaque pass. A transparent surface is now held in
+   `state.transparentSurface` instead and never goes in there.
+2. `ExecuteScript`'s `surfaceOverModel` composite drew it a second time.
+3. `TransparentFigure.compose` splits by SELECTION, and a cartoon with a
+   surface over it is one selection in two styles, so its front layer is
+   the whole molecule. With the surface out of the opaque mesh it drew the
+   atoms as spheres over the correct figure.
+
+**And the defect that only a working transparent surface could reveal.**
+The fix for §12.1's binding-site figure — sidechain sticks beside a cartoon
+— hands visibility back to every non-polymer style's atoms. A surface is a
+non-polymer style, so the atoms the surface branch had just hidden were
+handed straight back, and every surface-over-cartoon figure has been
+drawing the whole molecule in spheres inside the surface. Opaque, it was
+behind a wall; at 50% it is the first thing you see. Measured, not guessed:
+`surfaced=327 visible=0` at the hiding branch, and solid spheres in the
+figure at 90% transparent, which is where the surface is faint enough that
+what is underneath has to be something else.
+
+Tests: order-independence for TRIANGLES (the same mesh submitted
+back-to-front must resolve identically, with a positive control that
+anything was drawn at all), the surface held out of the opaque mesh with an
+opaque-surface control that it still rides along, and no visible atoms
+under a surface with a positive control that sticks beside a cartoon still
+show — that last control is the §12.1 figure, which this fix must not undo.
+
+A note for the next person who edits a test here: `swift build` does not
+compile the test targets, so a `#expect` comment built with `+` passes a
+clean build and fails `test-fast.sh`. Two of mine did, again.
+
+Open, and visible in the figure now: small axis-aligned facets scattered
+over the surface, on the SDF grid. They were always in the mesh and an
+opaque surface hid them. This is the "blotchy, not smooth" Marc reported on
+2026-12-12, now measurable because you can see through to it.

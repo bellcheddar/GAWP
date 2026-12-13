@@ -1420,7 +1420,18 @@ func executeScript(_ script: Script, to outPath: String,
         clear: MTLClearColorMake(Double(ground.r), Double(ground.g),
                                  Double(ground.b), 1),
         samples: samples, material: figureMaterial,
-        lighting: figureLighting)
+        lighting: figureLighting,
+        // **AND THE TRANSPARENT SURFACE, ON THE OIT PASS.**
+        //
+        // Task 2.13 asks for "50% surface over cartoon correct, not
+        // approximate", and the word the spec's own note dwells on is
+        // ORDER: a surface is a closed shell whose front and back cover
+        // the same pixel, so no draw order composites it correctly
+        // against itself. `TransparencyPass` was written for exactly
+        // that and had never been constructed outside its own tests.
+        transparent: state.transparentSurface.map {
+            ($0, state.surfaceAlpha)
+        })
 
     // THE MAP CONTOUR, COMPOSITED OVER THE MODEL.
     //
@@ -1517,7 +1528,13 @@ func executeScript(_ script: Script, to outPath: String,
     // selection, defaulting to opaque. A surface asked for at 50% that
     // rendered solid would be the §1 failure in miniature: the script says
     // one thing and the figure shows another.
-    if let over = state.surfaceOverModel, over.vertexCount > 0,
+    // **UNLESS THE OIT PASS ALREADY DREW IT.** `state.transparentSurface`
+    // is set exactly when the surface was kept out of the opaque mesh and
+    // accumulated instead, so the base frame already carries it, correctly
+    // and order-independently. Blending it again here would draw the
+    // surface twice and make a 50% figure read as 75%.
+    if state.transparentSurface == nil,
+       let over = state.surfaceOverModel, over.vertexCount > 0,
        let surfRibbon = try? RibbonMesh(device: renderer.device),
        surfRibbon.upload(vertices: over.vertices, indices: over.indices) {
         let asked = scene.inOrder(scene.transparency)
@@ -1640,7 +1657,19 @@ func executeScript(_ script: Script, to outPath: String,
     // which is the first example in the App Store description, worked in the
     // CLI and produced a byte-identical figure in the app. One copy now, and
     // only the REPORTING differs: the CLI prints, the app shows cards.
-    let composed = TransparentFigure.compose(
+    // **AND THE SELECTION SPLIT STANDS DOWN when the OIT pass drew it.**
+    //
+    // Three mechanisms were trying to render one transparent surface: the
+    // accumulation pass in the base frame, the `surfaceOverModel`
+    // composite above, and this split. The split works by SELECTION, and
+    // a cartoon with a transparent surface over it is one selection in
+    // two styles, so its "front" layer is the whole molecule and its
+    // "behind" layer is empty — which is why, with the surface no longer
+    // baked into the opaque mesh, it drew the atoms as spheres over the
+    // correct figure. Photographed; that is the only way it showed up.
+    let composed = state.transparentSurface != nil
+        ? (frame: frame, layers: [TransparentFigure.Layer]())
+        : TransparentFigure.compose(
         frame, scene: scene, structure: structure,
         device: renderer.device, renderer: renderer, camera: camera,
         width: plan.pixelWidth, height: height,

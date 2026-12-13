@@ -890,12 +890,20 @@ public final class ImpostorRenderer {
                        /// material would apply to none of them — this
                        /// overload is the one every figure export uses.
                        material: Material = .matte,
-                       lighting: Lighting = .threePoint) throws -> Frame {
+                       lighting: Lighting = .threePoint,
+                       /// Passed straight through to the single-sample
+                       /// render, once per sample: the OIT pass runs
+                       /// inside each one, so the surface is antialiased
+                       /// with everything else rather than composited
+                       /// over an averaged frame.
+                       transparent: (RibbonMesh, Float)? = nil)
+        throws -> Frame {
         guard samples > 1 else {
             return try render(geometry: geometry, bonds: bonds, ribbon: ribbon,
                               instances: instances, camera: camera,
                               width: width, height: height, clear: clear,
-                              material: material, lighting: lighting)
+                              material: material, lighting: lighting,
+                              transparent: transparent)
         }
         var sum = [Float](repeating: 0, count: width * height * 4)
         var first: Frame?
@@ -906,7 +914,7 @@ public final class ImpostorRenderer {
                                ribbon: ribbon, instances: instances,
                                camera: camera, width: width, height: height,
                                clear: clear, jitter: j, material: material,
-                               lighting: lighting)
+                               lighting: lighting, transparent: transparent)
             for k in 0..<min(sum.count, f.colour.count) {
                 sum[k] += Float(f.colour[k])
             }
@@ -940,7 +948,17 @@ public final class ImpostorRenderer {
                        /// §6's named light rig. `three point` is §6's own
                        /// default, so a caller that says nothing gets what
                        /// the spec says it should.
-                       lighting: Lighting = .threePoint)
+                       lighting: Lighting = .threePoint,
+                       /// **A SURFACE TO DRAW TRANSPARENTLY, and the alpha
+                       /// to draw it at.**
+                       ///
+                       /// Kept OUT of `ribbon`, because that mesh is the
+                       /// opaque pass: a surface appended there is drawn
+                       /// solid over the cartoon it is supposed to reveal,
+                       /// which is what `show the protein as surface, 50%
+                       /// transparent` produced in the viewport until
+                       /// 2026-12-13.
+                       transparent: (RibbonMesh, Float)? = nil)
         throws -> Frame {
         let appearance = TierAAppearance(approximating: material)
         let colourTex = try texture(Self.colourFormat, width, height,
@@ -1000,6 +1018,31 @@ public final class ImpostorRenderer {
         cmd.waitUntilCompleted()
 
         if let e = cmd.error { throw RenderError.gpu(String(describing: e)) }
+
+        // **THE TRANSPARENT SURFACE, BETWEEN THE OPAQUE PASS AND THE
+        // READBACK.**
+        //
+        // This is the only point that owns both textures: `resolve`
+        // composites into a colour TARGET, and a `Frame` is CPU arrays, so
+        // after the lines below there is nothing left to resolve into. The
+        // opaque depth buffer goes in read-only, which is what stops a
+        // transparent surface showing through the cartoon in front of it.
+        //
+        // Nothing happens unless a caller passes a mesh, so every existing
+        // path renders exactly what it rendered before.
+        if let (mesh, alpha) = transparent, alpha > 0, alpha < 1,
+           let pass = try? transparencyPass() {
+            let targets = try pass.makeTargets(width: width, height: height)
+            if try pass.accumulate(
+                mesh: mesh, alpha: alpha, uniforms: &uniforms,
+                palette: palette, instances: instances?.buffer,
+                instanceCount: instanceCount, depth: depthTex,
+                into: targets) {
+                try pass.resolve(accumulation: targets.accumulation,
+                                 revealage: targets.revealage,
+                                 into: colourTex)
+            }
+        }
 
         var colour = [UInt8](repeating: 0, count: width * height * 4)
         var ids = [UInt32](repeating: 0, count: width * height)
@@ -1133,6 +1176,20 @@ public final class ImpostorRenderer {
         cmd.waitUntilCompleted()
         if let e = cmd.error { throw RenderError.gpu(String(describing: e)) }
         return (cmd.gpuEndTime - cmd.gpuStartTime) * 1000
+    }
+
+    /// **THE OIT PASS, BUILT ONCE AND KEPT.**
+    ///
+    /// Its pipelines compile a shader library, which is not something to
+    /// do per frame; and most renders have no transparent surface, which
+    /// is why it is not built in `init`.
+    private var oit: TransparencyPass?
+
+    private func transparencyPass() throws -> TransparencyPass {
+        if let oit { return oit }
+        let p = try TransparencyPass(device: device)
+        oit = p
+        return p
     }
 
     /// The tracer's scratch target, kept between frames.

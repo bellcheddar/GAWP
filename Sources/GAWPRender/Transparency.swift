@@ -32,6 +32,18 @@ public final class TransparencyPass {
     private let resolvePipeline: MTLRenderPipelineState
     private let accumulatePipeline: MTLRenderPipelineState
 
+    /// **THE SAME ACCUMULATION, FED BY GEOMETRY.**
+    ///
+    /// `accumulatePipeline` draws screen-filling layers, which is what
+    /// makes order-independence testable and what makes it useless for a
+    /// surface. This one runs `mesh_vertex` over a `RibbonMesh` and
+    /// `mesh_oit_fragment` into the same two attachments, so a real
+    /// surface accumulates by the same math the layer tests pin down.
+    ///
+    /// Built lazily, because it needs `RibbonMesh`'s shader library and
+    /// most `TransparencyPass` users never draw geometry.
+    private var meshPipeline: MTLRenderPipelineState?
+
     /// Accumulation: premultiplied colour and weight.
     public static let accumFormat = MTLPixelFormat.rgba16Float
     /// Revealage: how much background still shows through.
@@ -116,6 +128,94 @@ public final class TransparencyPass {
         let z = max(abs(viewDepth), 1e-5)
         let d = min(1.0, max(0.0, 1.0 - z / 500.0))
         return max(alpha, 1e-4) * max(1e-2, 3e3 * d * d * d)
+    }
+
+    /// **ACCUMULATES A MESH, which is what a transparent surface is.**
+    ///
+    /// `depth` is the OPAQUE pass's depth buffer, bound read-only: a
+    /// fragment behind the cartoon is rejected by the test and never
+    /// reaches the accumulation, which is the property the file header
+    /// calls "transparency never shows through a wall". Nothing is
+    /// written back to it, because transparent geometry must not occlude
+    /// other transparent geometry — that is the whole point of being
+    /// order-independent.
+    ///
+    /// Returns false when the mesh has no triangles, so a caller can tell
+    /// "nothing to draw" from "drawn".
+    @discardableResult
+    public func accumulate(mesh: RibbonMesh, alpha: Float,
+                           uniforms: inout CameraUniforms,
+                           palette: MTLTexture,
+                           instances: MTLBuffer?, instanceCount: Int,
+                           depth: MTLTexture,
+                           into targets: (accumulation: MTLTexture,
+                                          revealage: MTLTexture)) throws
+        -> Bool {
+        guard let vb = mesh.vertices, let ib = mesh.indices,
+              mesh.indexCount > 0 else { return false }
+        if meshPipeline == nil {
+            let lib = try device.makeLibrary(source: RibbonShaders.source,
+                                             options: nil)
+            guard let v = lib.makeFunction(name: "mesh_vertex"),
+                  let f = lib.makeFunction(name: "mesh_oit_fragment") else {
+                throw RenderError.missingShaderFunction
+            }
+            let d = MTLRenderPipelineDescriptor()
+            d.vertexFunction = v
+            d.fragmentFunction = f
+            Self.configureAccumulation(d)
+            d.depthAttachmentPixelFormat = depth.pixelFormat
+            meshPipeline = try device.makeRenderPipelineState(descriptor: d)
+        }
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = targets.accumulation
+        pass.colorAttachments[0].loadAction = .clear
+        pass.colorAttachments[0].storeAction = .store
+        pass.colorAttachments[0].clearColor = Self.accumulationClear
+        pass.colorAttachments[1].texture = targets.revealage
+        pass.colorAttachments[1].loadAction = .clear
+        pass.colorAttachments[1].storeAction = .store
+        pass.colorAttachments[1].clearColor = Self.revealageClear
+        pass.depthAttachment.texture = depth
+        pass.depthAttachment.loadAction = .load
+        pass.depthAttachment.storeAction = .dontCare
+
+        guard let cmd = queue.makeCommandBuffer(),
+              let enc = cmd.makeRenderCommandEncoder(descriptor: pass),
+              let pipe = meshPipeline else {
+            throw RenderError.noCommandQueue
+        }
+        // TEST, DO NOT WRITE. See above.
+        let dd = MTLDepthStencilDescriptor()
+        dd.depthCompareFunction = .less
+        dd.isDepthWriteEnabled = false
+        if let ds = device.makeDepthStencilState(descriptor: dd) {
+            enc.setDepthStencilState(ds)
+        }
+        enc.setRenderPipelineState(pipe)
+        enc.setVertexBuffer(vb, offset: 0, index: 0)
+        enc.setVertexBytes(&uniforms,
+                           length: MemoryLayout<CameraUniforms>.stride,
+                           index: 3)
+        if let instances {
+            enc.setVertexBuffer(instances, offset: 0, index: 4)
+        } else {
+            var identity: [Float] = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]
+            enc.setVertexBytes(&identity, length: 48, index: 4)
+        }
+        enc.setVertexTexture(palette, index: 0)
+        var a = alpha
+        enc.setFragmentBytes(&a, length: MemoryLayout<Float>.stride, index: 0)
+        enc.drawIndexedPrimitives(type: .triangle,
+                                  indexCount: mesh.indexCount,
+                                  indexType: .uint32, indexBuffer: ib,
+                                  indexBufferOffset: 0,
+                                  instanceCount: max(1, instanceCount))
+        enc.endEncoding()
+        cmd.commit()
+        cmd.waitUntilCompleted()
+        if let e = cmd.error { throw RenderError.gpu(String(describing: e)) }
+        return true
     }
 
     /// Resolves accumulation and revealage over an existing colour target.
