@@ -23946,3 +23946,39 @@ Items 1 and 2 are complete and gated: density fetches from PDBe at
 Marc's contours, both maps, from a button and from eight spellings of
 the sentence; the Pocket button frames the site and draws all eight
 PLIP interaction kinds in PyMOL's yellow with distances.
+
+## 1.78 — shipped 2026-12-13
+
+Site and GitHub. Apple stays paused, as Marc set it on 2026-12-11.
+
+Notarized, stapled, Gatekeeper-strict, and the shipped zip round-trips:
+26,351,232 bytes, sha256 09ae1e3f1929…. The server serves that file at
+that size, and the live check is green on every path it probes — the
+first run reported four of them as `000`, no response rather than a
+status, and all four returned 200 when probed directly. A red live check
+is never assumed away here; this repo has shipped a green gate over a
+stale server once already.
+
+What this build carries over 1.77, all four of them Marc's own list:
+electron density from the command box with the crystallographic defaults
+and a Density button that cycles 2mFo−DFc, difference and off; a Pocket
+button that frames the ligand and draws the PLIP interactions in PyMOL's
+yellow with distances; the ChimeraX-smooth surface; and a menu bar
+rebuilt into trees, derived from the grammar rather than typed beside
+it.
+
+And four defects found by measuring rather than by reading:
+
+* The density was a **wireframe in the app and a translucent surface in
+  every exported figure** — 568,576 pixels of it, veiling the cartoon it
+  exists to justify. One instruction, two pictures.
+* `colour the background black` was obeyed by the rasteriser and
+  **ignored by the tracer**, so the same script gave a black figure or a
+  white one depending on whether anything in the scene stopped the trace.
+* `show the unit cell` is drawn, which took it out of the dead band:
+  coverage 83.0% → 83.3%, three dead ends to two.
+* The published page offered 1.78 and said the policy applied to 1.77.
+
+2,910 tests green. Gate 1,612s, 0 FAIL, 0 NOT VERIFIED on the run that
+carries the code — the mouse and drag stages ran, which they could not
+do for most of this week.
