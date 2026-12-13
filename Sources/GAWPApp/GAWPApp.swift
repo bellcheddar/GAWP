@@ -855,7 +855,13 @@ struct GAWPApp: App {
             ribbon: built.ribbon, instances: built.instances,
             camera: camera, width: w, height: h,
             clear: MTLClearColor(red: 0.04, green: 0.04, blue: 0.045, alpha: 1),
-            samples: ExportSampling.settle)
+            samples: ExportSampling.settle,
+            // The same accumulation pass the CLI uses. A surface asked for
+            // at 50% is not in `ribbon` — that mesh is the opaque pass —
+            // so an export that leaves this out draws no surface at all.
+            transparent: built.transparentSurface.map {
+                ($0, built.surfaceAlpha)
+            })
         return try FigureImage.make(rgba: frame.colour, width: w, height: h)
     }
 
@@ -2253,7 +2259,10 @@ struct ShellView: View {
             // at different resolutions measures the resolutions.
             camera: camera, width: 1500, height: 1125,
             clear: MTLClearColor(red: 1, green: 1, blue: 1, alpha: 1),
-            samples: ExportSampling.settle)
+            samples: ExportSampling.settle,
+            transparent: built.transparentSurface.map {
+                ($0, built.surfaceAlpha)
+            })
         let image = try FigureImage.make(rgba: frame.colour,
                                          width: frame.width,
                                          height: frame.height)
@@ -13048,7 +13057,14 @@ struct CanvasWorkspace: View {
                     // records the previous instance of this exact
                     // divergence, in this exact function.
                     samples: ExportSampling.settle,
-                    material: Self.figureMaterial(sceneState))
+                    material: Self.figureMaterial(sceneState),
+                    // Only `forExport` can carry one: the engine's own
+                    // fields are buffers, not a built scene, so there is
+                    // nothing to fall back to and nothing lost by saying
+                    // so plainly.
+                    transparent: forExport?.transparentSurface.map {
+                        ($0, forExport?.surfaceAlpha ?? 1)
+                    })
                 // A render that produced nothing says so. It returned
                 // in silence, and the caller's "The figure was written"
                 // ran only on the branch below — so an export that failed
@@ -14061,6 +14077,14 @@ struct CanvasWorkspace: View {
                                 surfaceUniforms: engine.surfaceUniforms,
                                 colourVision: colourVision,
                                 material: liveMaterial,
+                                // The viewport's own copy of what the
+                                // exports draw. Leaving it out here is how
+                                // a 50% surface came to be solid on screen
+                                // and correct in the file written from it.
+                                transparent: engine.scene?.transparentSurface
+                                    .map {
+                                        ($0, engine.scene?.surfaceAlpha ?? 1)
+                                    },
                                 peers: engine.composed.map {
                                     ($0.state.geometry, $0.state.bonds,
                                      $0.state.ribbon, $0.instances)
@@ -14216,6 +14240,9 @@ struct CanvasWorkspace: View {
                     surfaceUniforms: engine.surfaceUniforms,
                     colourVision: colourVision,
                     material: liveMaterial,
+                    transparent: engine.scene?.transparentSurface.map {
+                        ($0, engine.scene?.surfaceAlpha ?? 1)
+                    },
                     peers: engine.composed.map {
                         ($0.state.geometry, $0.state.bonds,
                          $0.state.ribbon, $0.instances)

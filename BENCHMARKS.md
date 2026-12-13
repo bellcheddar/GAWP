@@ -24037,3 +24037,23 @@ them, where one vertex per cell cannot separate the sheets; splitting a
 cell's vertex per surface patch is what manifold dual contouring does and
 is not attempted here. The test's ceiling is 0.5%, which fails on a
 regression without passing on a near miss.
+
+### What the accumulation pass costs in the viewport
+
+1ATP, `show the protein as cartoon` then a surface over it, read from the
+app's own GPU meter in a screenshot of the running window:
+
+| surface | GPU, of 16.7 ms |
+|---|---|
+| opaque (control) | 12.0 |
+| 50% transparent, accumulation targets `.shared` | 16.6 |
+| 50% transparent, targets `.private` | **14.8** |
+
+A shared render target is the slow path on this hardware and these two are
+written by every transparent fragment in the scene; the tests read their
+pixels back and keep `.shared`, the viewport does not and does not.
+
+2.8 ms for order-independent transparency on a 3,000-atom structure, with
+1.9 ms of headroom. Single readings from the meter, which is the frame's
+own number rather than a sampled average — the gap between 12.0 and 14.8
+is what they are good for, not the last decimal.

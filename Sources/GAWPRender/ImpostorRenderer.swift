@@ -1185,6 +1185,24 @@ public final class ImpostorRenderer {
     /// is why it is not built in `init`.
     private var oit: TransparencyPass?
 
+    /// The accumulation targets, kept between frames at the viewport's
+    /// size. Two full-resolution float textures sixty times a second is
+    /// not a thing to allocate per frame, and the size changes only when
+    /// the window does.
+    private var oitPair: (accumulation: MTLTexture, revealage: MTLTexture)?
+
+    private func oitTargets(width: Int, height: Int, pass: TransparencyPass)
+        throws -> (accumulation: MTLTexture, revealage: MTLTexture) {
+        if let oitPair, oitPair.accumulation.width == width,
+           oitPair.accumulation.height == height {
+            return oitPair
+        }
+        let made = try pass.makeTargets(width: width, height: height,
+                                        storage: .private)
+        oitPair = made
+        return made
+    }
+
     private func transparencyPass() throws -> TransparencyPass {
         if let oit { return oit }
         let p = try TransparencyPass(device: device)
@@ -2029,6 +2047,10 @@ public final class ImpostorRenderer {
                      /// the export honoured them and the screen did not.
                      material: Material = .matte,
                      lighting: Lighting = .threePoint,
+                     /// A surface to draw transparently, and its alpha.
+                     /// Kept out of `ribbon` for the same reason as in
+                     /// `render`: that mesh is the opaque pass.
+                     transparent: (RibbonMesh, Float)? = nil,
                      /// **THE OTHER STRUCTURES, drawn into the SAME pass.**
                      ///
                      /// `gawp-cli` composites multi-structure figures by
@@ -2115,7 +2137,19 @@ public final class ImpostorRenderer {
         pass.colorAttachments[1].clearColor = MTLClearColorMake(0, 0, 0, 0)
         pass.depthAttachment.texture = depthTex
         pass.depthAttachment.loadAction = .clear
-        pass.depthAttachment.storeAction = .dontCare
+        // **STORED WHEN SOMETHING READS IT AFTER THIS PASS.**
+        //
+        // `dontCare` leaves the contents undefined once the encoder ends,
+        // and the accumulation pass that follows never looked at depth.
+        // The transparency pass does: it tests transparent fragments
+        // against the opaque depth so a surface cannot show through the
+        // cartoon in front of it. Reading an undefined buffer rejected
+        // every fragment, so the viewport drew no surface at all while
+        // the exports drew it correctly — with the mesh, the alpha, both
+        // pipelines and both attachment formats all verified present and
+        // right first. Measured from the app's own log, not reasoned out.
+        pass.depthAttachment.storeAction =
+            transparent == nil ? .dontCare : .store
         pass.depthAttachment.clearDepth = 1.0
 
         var uniforms = CameraUniforms(camera: camera, width: width,
@@ -2163,6 +2197,35 @@ public final class ImpostorRenderer {
                         // must match whichever it is.
                         format: sceneTarget.pixelFormat)
         enc.endEncoding()
+
+        // **AND THE TRANSPARENT SURFACE, IN THE VIEWPORT TOO.**
+        //
+        // Before the accumulation pass, which averages samples of a
+        // finished frame: the surface belongs IN the frame, not over its
+        // average. Encoded into `cmd`, so it costs one more pass and not
+        // two blocking submissions — the viewport has 16.7 ms.
+        //
+        // This is the path the defect was photographed on: the app showed
+        // `show the protein as surface, 50% transparent` as a solid blob
+        // with "in force: the protein as surface" in the panel beside it.
+        // Wiring only the export paths would have left the picture on
+        // screen disagreeing with the file written from it, which is the
+        // failure this repository makes most often.
+        if let (clear, alpha) = transparent, alpha > 0, alpha < 1,
+           let pass = try? transparencyPass() {
+            let targets = try oitTargets(width: sceneTarget.width,
+                                         height: sceneTarget.height,
+                                         pass: pass)
+            if try pass.accumulate(
+                mesh: clear, alpha: alpha, uniforms: &uniforms,
+                palette: palette, instances: instances?.buffer,
+                instanceCount: instances?.count ?? 1, depth: depthTex,
+                into: targets, in: cmd) {
+                try pass.resolve(accumulation: targets.accumulation,
+                                 revealage: targets.revealage,
+                                 into: sceneTarget, in: cmd)
+            }
+        }
 
         if let accumulation {
             let mean = try accumulation.accumulate(sceneTarget, in: cmd)

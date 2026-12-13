@@ -432,3 +432,30 @@ shading. The normals are still worth having.
 `Manifoldness` is reported by `gawp-cli` on export and is not computed in
 the live path, where a contour drag rebuilds the surface inside §9's frame
 budget.
+
+### 2026-12-13 — and the viewport, which is where it was photographed
+
+The exports drew the transparent surface correctly while the viewport drew
+none at all. Three things were wrong in a row, each found by measuring and
+none by reading:
+
+1. **The pipelines were cached by nothing.** One accumulate pipeline and
+   one resolve pipeline, built for whichever attachment formats arrived
+   first. The viewport renders into `AccumulationPass.format` while it
+   settles and into the drawable's own format when it does not, so one of
+   the two was always wrong. Keyed by format now.
+2. **The depth buffer was `dontCare`.** After the opaque encoder ends, its
+   contents are undefined — nothing downstream had ever read depth. The
+   transparency pass reads it, to keep a surface from showing through the
+   cartoon in front of it, and an undefined buffer rejected every
+   fragment. Stored now, and only when a transparent surface follows.
+   Found from the app's own log: `transparent=true alpha=0.5 idx=102924`
+   proved the mesh and the alpha were arriving, which left the pass
+   itself, which left what it reads.
+3. **The accumulation targets were `shared`.** 1ATP: 16.6 ms of 16.7 with
+   shared, 14.8 with private, against an opaque control of 12.0.
+
+The order matters as a lesson. The first two produced an identical
+symptom — no surface, no error, nothing in any log — and the only way
+through was to print what the live path actually held and work inward from
+there.
