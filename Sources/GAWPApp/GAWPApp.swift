@@ -2829,6 +2829,21 @@ struct ShellView: View {
             utterance = draft.replacingOccurrences(of: "the protein",
                                                    with: subjectForTools)
             commandFocused = true
+            // **SAID OUT LOUD, because a fill-in writes no statement.**
+            // Every other menu item can be checked by reading the
+            // script; this one deliberately does not reach it, so
+            // without a line here the only way to see it work is to
+            // look at the command bar — and the menu bar that fires it
+            // cannot be clicked by a script. Same shape as the `menu`
+            // line above, for the same harness.
+            // **STDERR, NOT `print`.** stdout is block-buffered into a
+            // redirected file and the harness ends these runs with
+            // `kill -9`, which discards the buffer — so a `print` here
+            // appeared only when some other output happened to overflow
+            // 4 KB first. That is a diagnostic that reports whether the
+            // run was chatty, not whether the draft landed.
+            FileHandle.standardError.write(
+                Data("draft     \(utterance)\n".utf8))
         }
         // **THE RULER'S COLOUR BUTTONS PUT THE FIGURE IN THE SAME
         // SCHEME.**
@@ -4200,13 +4215,27 @@ struct ShellView: View {
         if let i = CommandLine.arguments.firstIndex(of: "--menu"),
            i + 1 < CommandLine.arguments.count {
             let want = CommandLine.arguments[i + 1]
-            guard let c = MenuCatalogue.all.first(where: {
+            // **BY PATH FIRST, THEN BY LEAF TITLE.** Leaf titles were
+            // unique while the catalogue was four flat arrays; once
+            // nouns moved into submenus, "Sticks" became three items and
+            // "Cartoon" two. The path — "Show Protein as Sticks" — names
+            // one, and reads as the sentence it writes.
+            guard let c = MenuCatalogue.paths.first(where: {
+                $0.path.caseInsensitiveCompare(want) == .orderedSame
+            })?.command ?? MenuCatalogue.all.first(where: {
                 $0.title.caseInsensitiveCompare(want) == .orderedSame
             }) else {
-                print("menu      no item called \(want)")
+                // stderr, for the reason given at the `draft` line:
+                // stdout is block-buffered into a redirected file and
+                // the harness ends these runs with `kill -9`. This one
+                // has always been read by `ci.sh`, and survived only
+                // because the app is chatty enough to overflow 4 KB.
+                FileHandle.standardError.write(
+                    Data("menu      no item called \(want)\n".utf8))
                 exit(2)
             }
-            print("menu      \(c.title) -> \(c.sentence)")
+            FileHandle.standardError.write(
+                Data("menu      \(c.title) -> \(c.sentence)\n".utf8))
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
                 requests.statementRequested = c.sentence
             }

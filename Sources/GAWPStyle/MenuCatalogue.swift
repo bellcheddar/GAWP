@@ -577,6 +577,41 @@ public enum MenuCatalogue {
         trees.flatMap { $0.entries.flatMap(\.commands) }
     }
 
+    /// Every command with the FULL MENU PATH that reaches it — "Show
+    /// Protein as Sticks" rather than "Sticks".
+    ///
+    /// **THE PATH IS THE NAME, once the menus nest.** `--menu` looked
+    /// items up by leaf title, which was unambiguous while the catalogue
+    /// was four flat arrays and stopped being so the moment nouns moved
+    /// into submenus: "Sticks" is now three items (protein, nucleic
+    /// acid, ligands) and "Cartoon" two. `ci.sh` asks for
+    /// `--menu "Show Protein as Sticks"`, which is the path, reads as a
+    /// sentence, and names exactly one item.
+    public static var paths: [(path: String, command: MenuCommand)] {
+        var out: [(String, MenuCommand)] = []
+        func walk(_ entries: [MenuEntry], _ prefix: String) {
+            for e in entries {
+                switch e {
+                case let .command(c):
+                    out.append(("\(prefix) \(c.title)", c))
+                case let .submenu(title, kids):
+                    walk(kids, "\(prefix) \(title)")
+                case let .recipe(title, lines):
+                    for (i, line) in lines.enumerated() {
+                        out.append(("\(prefix) \(title) \(i + 1)",
+                                    MenuCommand("\(title) (\(i + 1))", line)))
+                    }
+                case .fillIn:
+                    // A template is not a statement and cannot be fired.
+                    continue
+                }
+            }
+        }
+        for (name, entries) in trees { walk(entries, name) }
+        walk(viewTree, "View")
+        return out
+    }
+
     /// Every fill-in template, for the test that checks each becomes a
     /// sentence when its blank is filled.
     public static var treeTemplates: [String] {
