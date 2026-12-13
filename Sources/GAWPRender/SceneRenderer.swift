@@ -1817,12 +1817,38 @@ public enum SceneRenderer {
                 ?? keep
             if restrictTo != nil || excluding != nil {
                 var keep: Set<Int> = []
-                for i in 0..<total where visible[i] {
+                // **`inFigure`, NOT `visible` — HERE TOO.**
+                //
+                // The block immediately above says why, in those words,
+                // and this one went on reading `visible` anyway: the fix
+                // was applied to the general path and not to the narrowed
+                // path four lines below it. These two branches are the
+                // same question asked twice, and only one of them had been
+                // answered.
+                //
+                // It matters precisely when the narrowing happens, which
+                // is the transparency split — the one place this branch
+                // runs. Under a surface, `visible` is false for every atom
+                // beneath it, so `keep` came out EMPTY, the restricted
+                // ribbon had no residues, and the front layer of the split
+                // drew nothing. `show the protein as cartoon` then `show
+                // the protein as surface, 50% transparent` on 1CRN
+                // produced a blank page carrying a legend and a scale bar:
+                // 99.76% of it the ground colour, "0 pixels blended"
+                // printed underneath, and the scene report above saying
+                // 21,136 surface vertices and 361 cartoon samples had been
+                // built. Task 2.13 — "50% surface over cartoon correct,
+                // not approximate" — is the thing this broke, and the
+                // comment describing the defect was written in the same
+                // edit that left it here.
+                for i in 0..<total where inFigure[i] {
                     let r = Int(structure.atoms.residueIndex[i])
                     if r >= 0 { keep.insert(r) }
                 }
-                // INTERSECTED with what the statement selected, so a
-                // transparency split of a narrowed cartoon narrows both ways.
+                // AND THE NARROWING ITSELF, which is what this branch is
+                // for: `restrictTo`/`excluding` have already been applied
+                // to `inFigure` by the split, so intersecting with the
+                // statement's own selection still narrows both ways.
                 ribbonResidues = styledResidues.map { keep.intersection($0) }
                     ?? keep
             }

@@ -781,8 +781,24 @@ extension Parser {
                 head = canonical
             }
             switch head {
-            case ",":
-                i += 1
+            // **THE COMMA IS HOW §4 PRINTS IT, NOT HOW PEOPLE TYPE IT.**
+            //
+            // `modifierHead` has returned "%" for a percent token since it
+            // was written and nothing matched it, so `show the protein as
+            // surface 50% transparent` — the sentence a PyMOL or ChimeraX
+            // user writes, and the one `language-coverage.sh` lists among
+            // the refused — fell through to the default, left the token
+            // unconsumed, and came back "Expected end of statement, found
+            // 50%". The capability was complete: `show the protein as
+            // surface, 50% transparent` has worked all along, and the only
+            // thing missing was the comma.
+            //
+            // It canonicalises WITH the comma, like every other widened
+            // spelling here: one form comes out, so the script stays
+            // deterministic and the corpus does not gain a second way to
+            // say one thing.
+            case "%", ",":
+                if head == "," { i += 1 }
                 guard let p = cur, p.kind == .percent else {
                     throw GrammarError.expected("a transparency percentage", got: cur?.raw ?? "end")
                 }
