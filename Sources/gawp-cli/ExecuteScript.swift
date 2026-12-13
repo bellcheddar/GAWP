@@ -1129,6 +1129,9 @@ func executeScript(_ script: Script, to outPath: String,
     let state = try SceneRenderer.build(scene: scene, structure: structure,
                                         device: renderer.device,
                                         surfaces: .mesh,
+                                        // A figure being written to a file
+                                        // has time to be measured.
+                                        measureSurfaces: true,
                                         selfName: memberOrder.first,
                                         map: volume,
                                         mapSigma: scene.mapSigma,
@@ -1424,8 +1427,7 @@ func executeScript(_ script: Script, to outPath: String,
     // nobody checks. Export only: see `InterleavedMesh.manifoldness`.
     if let mesh = state.surfaceOverModel ?? state.surfaceMesh,
        mesh.vertexCount > 0 {
-        let m: Manifoldness = mesh.manifoldness()
-        if !m.isClosedManifold {
+        if let m: Manifoldness = mesh.manifoldness, !m.isClosedManifold {
             let pct = Double(m.seam) / Double(max(m.edges, 1)) * 100
             print("mesh      \(m.seam) of \(m.edges) surface edges carry "
                   + "more than two triangles "
@@ -1454,6 +1456,53 @@ func executeScript(_ script: Script, to outPath: String,
         transparent: state.transparentSurface.map {
             ($0, state.surfaceAlpha)
         })
+
+    // **WHAT THE TRANSPARENT SURFACE ACTUALLY DID TO THE FIGURE.**
+    //
+    // Not "the pass ran" — a line that prints whenever a transparent
+    // surface exists says nothing, and the check that reads it can only
+    // pass. The same figure is rendered once WITHOUT the surface and the
+    // two are compared pixel for pixel, so the number is the surface's
+    // effect and nothing else. One extra render, on the export path, for
+    // a figure being written to a file.
+    //
+    // The old composite's line stood here and said `N pixels blended`,
+    // which was the same idea measured on a mechanism that no longer
+    // draws this figure.
+    if let clear = state.transparentSurface, tracedFrame == nil {
+        let pct = Int(((1 - state.surfaceAlpha) * 100).rounded())
+        let bare = try? renderer.render(
+            geometry: state.geometry, bonds: state.bonds,
+            ribbon: state.ribbon, instances: state.instances,
+            camera: camera, width: plan.pixelWidth, height: height,
+            clear: MTLClearColorMake(Double(ground.r), Double(ground.g),
+                                     Double(ground.b), 1),
+            samples: 1, material: figureMaterial, lighting: figureLighting)
+        let with = try? renderer.render(
+            geometry: state.geometry, bonds: state.bonds,
+            ribbon: state.ribbon, instances: state.instances,
+            camera: camera, width: plan.pixelWidth, height: height,
+            clear: MTLClearColorMake(Double(ground.r), Double(ground.g),
+                                     Double(ground.b), 1),
+            samples: 1, material: figureMaterial, lighting: figureLighting,
+            transparent: (clear, state.surfaceAlpha))
+        if let bare, let with {
+            var differ = 0
+            for i in stride(from: 0, to: min(bare.colour.count,
+                                             with.colour.count), by: 4)
+            where bare.colour[i] != with.colour[i]
+               || bare.colour[i + 1] != with.colour[i + 1]
+               || bare.colour[i + 2] != with.colour[i + 2] {
+                differ += 1
+            }
+            let total = bare.colour.count / 4
+            let share = Double(differ) / Double(max(total, 1)) * 100
+            print("transparent at \(pct)% transparent, order-independent "
+                  + "— \(differ) of \(total) pixels "
+                  + "(\(String(format: "%.1f", share))%) differ from the "
+                  + "same figure without the surface · task 2.13")
+        }
+    }
 
     // THE MAP CONTOUR, COMPOSITED OVER THE MODEL.
     //

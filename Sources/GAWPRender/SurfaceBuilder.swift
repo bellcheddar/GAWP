@@ -18,6 +18,19 @@ import simd
 public struct InterleavedMesh: Sendable {
     public var vertices: [Float] = []
     public var indices: [UInt32] = []
+
+    /// **MEASURED ON THE MESH, BEFORE THE COLOUR CUT.**
+    ///
+    /// Not computed from `vertices` and `indices`: the cut deliberately
+    /// puts TWO vertices at every colour boundary, one per side, so the
+    /// drawn mesh is coincident-sheeted by design and any measurement of
+    /// it measures the cut. 1UBQ scored 11,670 edges with one triangle
+    /// that way, against 4 for the surface the mesher actually built.
+    ///
+    /// Nil unless the caller asked for it: the live viewport rebuilds a
+    /// surface on every contour drag and §9's budget has no room for a
+    /// pass over ninety thousand edges inside it.
+    public var manifoldness: Manifoldness?
     /// Floats per vertex: x y z slot nx ny nz pad.
     ///
     /// **STILL 8, AND THE REASON IS THE POINT.** I changed it to 10 for
@@ -482,6 +495,9 @@ public enum SurfaceBuilder {
     public static func mesh(for structure: Structure,
                             atoms: [Int],
                             parameters: Parameters = Parameters(),
+                            /// Measures what a closed surface owes, on the
+                            /// mesh before the colour cut. Export only.
+                            measuring: Bool = false,
                             colourFor: (SIMD3<Float>) -> UInt8 = { _ in 0 })
         -> InterleavedMesh {
         // Through `field`, so the mesher and the raymarcher cannot disagree
@@ -501,7 +517,9 @@ public enum SurfaceBuilder {
         let mesh = MarchingCubes.mesh(
             sdf, MeshRequest(isoLevel: parameters.contour))
             .smoothingNormals()
-        return InterleavedMesh(mesh, colourFor: colourFor)
+        var out = InterleavedMesh(mesh, colourFor: colourFor)
+        if measuring { out.manifoldness = mesh.manifoldness() }
+        return out
     }
 
 }
@@ -538,27 +556,6 @@ public struct Manifoldness: Sendable, Equatable {
     public var isClosedManifold: Bool { boundary == 0 && seam == 0 }
 }
 
-extension InterleavedMesh {
-    /// The same measure, on the mesh a figure actually draws.
-    ///
-    /// Computed by the EXPORT path only. The live viewport rebuilds a
-    /// surface on every drag of a contour slider and §9's budget has no
-    /// room for a dictionary over forty thousand edges in that loop; a
-    /// figure being written to a file has all the time it needs.
-    public func manifoldness() -> Manifoldness {
-        var m = SurfaceMesh()
-        m.positions.reserveCapacity(vertices.count / 8)
-        var i = 0
-        while i + 2 < vertices.count {
-            m.positions.append(SIMD3(vertices[i], vertices[i + 1],
-                                     vertices[i + 2]))
-            i += 8
-        }
-        m.indices = indices
-        return m.manifoldness()
-    }
-}
-
 extension SurfaceMesh {
     /// Quantised position key. 1/2048 Å is far below any feature and far
     /// above the float error of a coincident vertex.
@@ -569,9 +566,26 @@ extension SurfaceMesh {
                             Int32((p.z * 2048).rounded()))
     }
 
-    public func manifoldness() -> Manifoldness {
+    /// **`weldingByPosition` IS OFF, and that is the whole of the
+    /// measurement's accuracy.**
+    ///
+    /// Classic marching cubes emits a vertex per cell edge, so a shared
+    /// edge is two coincident vertices and a measurement that does not
+    /// weld calls every triangle its own island. Surface Nets emits one
+    /// vertex per CELL and shares it by index, so there is nothing to
+    /// weld — and welding actively lies: two cells whose vertices happen
+    /// to land on the same quantised point get merged, and the edges
+    /// around them come out odd.
+    ///
+    /// Welded, 1UBQ reported 1,300 edges with one triangle, which is a
+    /// surface full of holes. Unwelded it reports 4, and the figure has
+    /// no holes in it. The welded number was believed long enough to go
+    /// into `BENCHMARKS.md` and to be chased through the mesher.
+    public func manifoldness(weldingByPosition: Bool = false)
+        -> Manifoldness {
         var at: [SIMD3<Int32>: UInt32] = [:]
         func weld(_ v: UInt32) -> UInt32 {
+            guard weldingByPosition else { return v }
             let k = weldKey(v)
             if let j = at[k] { return j }
             at[k] = v

@@ -59,23 +59,31 @@ struct ManifoldnessTests {
         #expect(r.components == 1)
     }
 
-    /// **AND IT WELDS.** Two triangles sharing an edge, written with
-    /// SEPARATE coincident vertices, as marching cubes emits them. Without
-    /// the position weld this reads as two islands with six free edges,
-    /// which is what the broken first version effectively believed.
-    @Test("coincident vertices are one vertex")
+    /// **AND IT WELDS WHEN ASKED TO.** Two triangles sharing an edge,
+    /// written with SEPARATE coincident vertices, as classic marching
+    /// cubes emits them. Unwelded this reads as two islands with six free
+    /// edges — correct for Surface Nets, whose vertices are already
+    /// shared, and wrong for a mesh that needs welding, which is why the
+    /// option is still here and why both readings are asserted below.
+    @Test("coincident vertices are one vertex when welding is asked for")
     func welds() {
         var m = SurfaceMesh()
         m.positions = [SIMD3(0, 0, 0), SIMD3(1, 0, 0), SIMD3(0, 1, 0),
                        SIMD3(1, 0, 0), SIMD3(0, 1, 0), SIMD3(1, 1, 0)]
         m.normals = m.positions.map { _ in SIMD3<Float>(0, 0, 1) }
         m.indices = [0, 1, 2,  3, 5, 4]
-        let r = m.manifoldness()
+        let r = m.manifoldness(weldingByPosition: true)
         #expect(r.components == 1,
                 "the shared edge was not welded: \(r.components) components")
         #expect(r.edges == 5, "\(r.edges) distinct edges, not 5")
         #expect(r.boundary == 4, "\(r.boundary) free edges, not 4")
         #expect(r.seam == 0)
+        // **AND THE DEFAULT DOES NOT WELD**, which is the setting every
+        // caller uses and the one that was wrong for a week.
+        let raw = m.manifoldness()
+        #expect(raw.components == 2,
+                "the default welded: two separate triangles read as \(raw.components) component")
+        #expect(raw.edges == 6, "\(raw.edges) edges unwelded, not 6")
     }
 }
 
@@ -100,17 +108,25 @@ struct SurfaceManifoldnessTests {
         url.deleteLastPathComponent()
         let s = try MMCIFReader().read(
             contentsOf: url.appendingPathComponent("fixtures/cif/\(name).cif"))
-        return SurfaceBuilder.mesh(for: s, atoms: Array(0..<s.atoms.count))
+        // **`measuring`, and the measurement is of the mesher's output,
+        // not of the mesh that gets drawn.** The colour cut puts two
+        // vertices at every colour boundary on purpose, so the drawn mesh
+        // is coincident-sheeted by design and measuring it measures the
+        // cut: 1UBQ scored 11,670 free edges that way, with no holes in
+        // the figure.
+        return SurfaceBuilder.mesh(for: s, atoms: Array(0..<s.atoms.count),
+                                   measuring: true)
     }
 
     @Test("1CRN's surface has no free edges and almost no seams")
     func crambin() throws {
-        let m = try surface("1crn").manifoldness()
+        let m = try #require(try surface("1crn").manifoldness)
         #expect(m.edges > 20_000, "the mesh is too small to mean anything: \(m.edges) edges")
         #expect(m.boundary == 0,
                 "\(m.boundary) edges carry one triangle, so the surface is open")
-        // Not zero. 58 remain on 1CRN, where three or more sheets pass
-        // through ONE cell and a single vertex cannot separate them —
+        // Not zero. 58 remain on 1CRN and 88 on 1UBQ, where three or
+        // more sheets pass through ONE cell and a single vertex cannot
+        // separate them —
         // the case manifold dual contouring splits a cell's vertex for,
         // and which this fix does not address. 0.5% is a ceiling well
         // under the 7.4% it replaced and well over the 0.1% measured, so
@@ -127,5 +143,62 @@ struct SurfaceManifoldnessTests {
         let m = try surface("1crn")
         #expect(m.vertexCount > 10_000, "\(m.vertexCount) vertices")
         #expect(m.triangleCount > 20_000, "\(m.triangleCount) triangles")
+    }
+}
+
+/// The same measure on a second structure, because one is a sample of one
+/// and the mesher's defect scaled with the surface: 7.4% of 1CRN's edges
+/// and 7.2% of 1UBQ's.
+@Suite("and so is a second one")
+struct SecondSurfaceManifoldnessTests {
+    @Test("1UBQ's surface is closed too")
+    func ubiquitin() throws {
+        var url = URL(fileURLWithPath: #filePath)
+        url.deleteLastPathComponent(); url.deleteLastPathComponent()
+        url.deleteLastPathComponent()
+        let s = try MMCIFReader().read(
+            contentsOf: url.appendingPathComponent("fixtures/cif/1ubq.cif"))
+        let mesh = SurfaceBuilder.mesh(for: s, atoms: Array(0..<s.atoms.count),
+                                       measuring: true)
+        let m = try #require(mesh.manifoldness)
+        #expect(m.edges > 50_000, "\(m.edges) edges is too small to mean anything")
+        // Four, from cells on a brick's outer face whose far corners have
+        // no brick. Not zero, and a ceiling rather than an equality so a
+        // slightly different allocation is not a failure.
+        #expect(m.boundary < 50, "\(m.boundary) edges carry one triangle")
+        #expect(Double(m.seam) / Double(m.edges) < 0.005,
+                "\(m.seam) of \(m.edges) edges carry more than two triangles")
+    }
+}
+
+/// **AND THE MEASUREMENT IS NOT OF THE COLOUR CUT.**
+///
+/// A rainbow surface has a cut at every colour boundary and two vertices
+/// at each, by design. If the measurement ever moves back onto the drawn
+/// mesh, this fails: the rainbow and the single colour would score
+/// differently for a mesher that built the same surface both times.
+@Suite("a surface's score does not depend on how many colours it has")
+struct ColourIndependentManifoldnessTests {
+    @Test("rainbow and plain score the same")
+    func sameScore() throws {
+        var url = URL(fileURLWithPath: #filePath)
+        url.deleteLastPathComponent(); url.deleteLastPathComponent()
+        url.deleteLastPathComponent()
+        let s = try MMCIFReader().read(
+            contentsOf: url.appendingPathComponent("fixtures/cif/1crn.cif"))
+        let atoms = Array(0..<s.atoms.count)
+        let plain = SurfaceBuilder.mesh(for: s, atoms: atoms, measuring: true)
+        var n: UInt8 = 0
+        let many = SurfaceBuilder.mesh(for: s, atoms: atoms, measuring: true,
+                                       colourFor: { _ in
+                                           n = n &+ 1
+                                           return n % 32 &+ 1
+                                       })
+        let a = try #require(plain.manifoldness)
+        let b = try #require(many.manifoldness)
+        #expect(a == b,
+                "the measurement moved onto the drawn mesh: plain scored \(a) and many-coloured \(b)")
+        #expect(many.vertexCount > plain.vertexCount,
+                "the control: a cut surface really does carry more vertices")
     }
 }

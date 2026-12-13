@@ -459,3 +459,38 @@ The order matters as a lesson. The first two produced an identical
 symptom — no surface, no error, nothing in any log — and the only way
 through was to print what the live path actually held and work inward from
 there.
+
+### 2026-12-13 — the metric was wrong twice, and the figures caught it
+
+Both faults made the surface look worse than it is, and both were found by
+measuring a second structure and not believing the result.
+
+**It welded by position.** Right for classic marching cubes, which emits a
+vertex per cell EDGE; wrong for Surface Nets, which emits one per CELL and
+shares it by index. Welding merged two cells whose vertices landed on the
+same quantised point, and 1UBQ reported 1,300 edges with one triangle — a
+surface full of holes, in a figure with none. Unwelded: 4.
+
+**It measured the mesh after the colour cut.** The cut puts two vertices
+at every colour boundary, one per side, deliberately. Measuring the drawn
+mesh therefore measures the cut: 11,670 free edges on 1UBQ. The
+measurement is taken on the mesher's output now, before the cut, carried
+on `InterleavedMesh.manifoldness` and filled in only when the caller asks.
+A test holds that line: a rainbow surface and a plain one must score the
+same, with a control that the rainbow really does carry more vertices.
+
+Corrected, both structures, unwelded, before the cut:
+
+| | 1CRN before | after | 1UBQ before | after |
+|---|---|---|---|---|
+| seam edges | 3,226 (7.4%) | 58 (0.1%) | 5,309 (7.2%) | 88 (0.1%) |
+| boundary edges | 10 | 0 | 28 | 4 |
+
+The remaining 4 on 1UBQ are cells on a brick's outer face whose far
+corners have no brick. An absent sample is now read as outside the surface
+rather than as a reason to drop the cell, which closes them.
+
+**And the white gap in the 1UBQ figure is not a hole.** Closing those four
+and re-rendering left it unchanged, pixel for pixel: it is a genuine
+opening through the molecule. A measurement that had been believed would
+have sent the next person looking for a mesh defect that is not there.

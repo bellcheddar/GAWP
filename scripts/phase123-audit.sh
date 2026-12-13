@@ -544,7 +544,14 @@ show the protein as cartoon
 show the protein as surface, 50% transparent
 export at 1200x900 as png
 S
-check 2.13 "a surface composites over the cartoon" "50% transparent" \
+# **A NONZERO COUNT, not the words.** The figure is rendered twice, with
+# the surface and without, and the line reports how many pixels differ —
+# so this pattern cannot be satisfied by a pass that ran and drew nothing,
+# which is what the previous one (the words "50% transparent") allowed.
+# The old composite this used to read no longer draws the figure: the
+# accumulation pass does, in the base frame, order-independently.
+check 2.13 "a surface composites over the cartoon" \
+  "at 50% transparent, order-independent — [1-9][0-9]* of" \
   $G run "$T/soc.gawp" --export nature-single --out "$T/soc.png"
 
 # AND THE CARTOON SURVIVES IT, which is the half that was missing.

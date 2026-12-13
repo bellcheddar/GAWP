@@ -167,13 +167,30 @@ public enum MarchingCubes {
             var values = [Float](repeating: 0, count: 8)
             var complete = true
             for (i, off) in cornerOffsets.enumerated() {
-                guard let v = field(cell &+ off) else {
+                if let v = field(cell &+ off) {
+                    values[i] = v
+                } else {
+                    // **A CORNER WITH NO BRICK IS OUTSIDE, not a reason to
+                    // drop the cell.**
+                    //
+                    // Bricks are allocated where the surface can be, so a
+                    // sample beyond them is beyond the surface. Skipping
+                    // the cell instead left a hole wherever the surface
+                    // reached a brick's outer face — a cell on that face
+                    // needs corners one step further on, which belong to a
+                    // brick that was never allocated. Four such cells on
+                    // 1UBQ, and the four of them are a visible gap in the
+                    // figure once the surface is transparent enough to see
+                    // the background through it.
+                    //
+                    // `iso + 1` Å rather than a huge number: this value is
+                    // interpolated to place the crossing, and a large one
+                    // would drag the vertex to the cell's edge.
+                    values[i] = iso + 1
                     complete = false
-                    break
                 }
-                values[i] = v
             }
-            guard complete else { continue }
+            _ = complete
 
             // Does the isosurface cross this cell?
             var inside = 0

@@ -23989,7 +23989,7 @@ do for most of this week.
 
 | measure | value |
 |---|---|
-| connected components | 2 (13,734 vertices, and a 190-vertex interior cavity) |
+| connected components | 2 (the surface, and a 190-vertex interior cavity) |
 | distinct edges | 43,436 |
 | edges with one triangle (boundary) | 10 |
 | **edges with more than two (seam)** | **3,226 — 7.4%** |
@@ -24021,13 +24021,12 @@ vertex, with no sign test at all — and four crossed cells sit around a
 non-crossing edge wherever the surface folds back near itself, which in a
 protein is every pocket and every side chain lying against a wall.
 
-| 1CRN, default surface | before | after |
-|---|---|---|
-| triangles | 30,074 | 27,956 |
-| edges | 43,436 | 41,876 |
-| **seam edges (>2 triangles)** | **3,226 (7.4%)** | **58 (0.1%)** |
-| boundary edges (1 triangle) | 10 | 0 |
-| components | 2 | 2 |
+| default surface | 1CRN before | 1CRN after | 1UBQ before | 1UBQ after |
+|---|---|---|---|---|
+| edges | 43,436 | 41,876 | 73,747 | 71,155 |
+| **seam edges (>2 triangles)** | **3,226 (7.4%)** | **58 (0.1%)** | **5,309 (7.2%)** | **88 (0.1%)** |
+| boundary edges (1 triangle) | 10 | 0 | 28 | 4 |
+| components | 2 | 2 | 2 | 2 |
 
 The opaque figure is unchanged to the eye — it was never the one that
 showed the defect. The transparent figure loses every patch.
@@ -24057,3 +24056,33 @@ pixels back and keep `.shared`, the viewport does not and does not.
 1.9 ms of headroom. Single readings from the meter, which is the frame's
 own number rather than a sampled average — the gap between 12.0 and 14.8
 is what they are good for, not the last decimal.
+
+### A correction: the metric was measuring two wrong things
+
+Both were caught by measuring 1UBQ, where they disagreed with the figure.
+
+**It welded by position.** Classic marching cubes emits a vertex per cell
+EDGE, so a shared edge is two coincident vertices and an unwelded
+measurement calls every triangle an island. Surface Nets emits one vertex
+per CELL and shares it by index: there is nothing to weld, and welding
+merges two cells whose vertices land on the same quantised point. Welded,
+1UBQ reported 1,300 edges with one triangle — a surface full of holes, in
+a figure with none. Unwelded it reports 4. Welding is now off by default
+and kept as an option for a mesh that needs it.
+
+**It measured the mesh after the colour cut.** That pass puts TWO
+vertices at every colour boundary, one per side, deliberately, so the
+drawn mesh is coincident-sheeted by design: measuring it measures the cut.
+1UBQ scored 11,670 boundary edges that way. The measurement is taken on
+the mesher's own output now, before the cut, and only when the caller asks
+— the export path does, the viewport does not.
+
+Both numbers were believed long enough to be written into this file and
+chased through the mesher. The figures are what caught them: a surface
+with 1,300 free edges has visible holes, and this one does not.
+
+The 4 that remain on 1UBQ are real, and one visible white gap in that
+figure is NOT one of them — it is a genuine opening through the molecule,
+confirmed by closing the four (brick-frontier cells, now meshed by
+treating an absent sample as outside the surface) and seeing the gap
+unchanged, pixel for pixel.

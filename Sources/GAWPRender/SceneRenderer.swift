@@ -253,6 +253,11 @@ public enum SceneRenderer {
                              structure: Structure,
                              device: MTLDevice,
                              surfaces: SurfaceMode = .raymarch,
+                             /// Measures what the surface mesh owes as a
+                             /// closed surface. Off by default: the live
+                             /// viewport rebuilds a surface on every
+                             /// contour drag, inside §9's frame budget.
+                             measureSurfaces: Bool = false,
                              selfName: String? = nil,
                              /// The other structures the script loaded.
                              ///
@@ -1607,6 +1612,7 @@ public enum SceneRenderer {
                     fallback: surfaceColour)
                 var mesh = SurfaceBuilder.mesh(
                     for: structure, atoms: surfaced,
+                    measuring: measureSurfaces,
                     colourFor: { colourField.colour(at: $0) })
                 // `with 2 Å carve around the ligand` — §3's med-chem idiom.
                 //
