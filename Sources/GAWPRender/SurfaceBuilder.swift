@@ -20,6 +20,22 @@ public struct InterleavedMesh: Sendable {
     public var indices: [UInt32] = []
     /// Floats per vertex: x y z slot nx ny nz pad.
     ///
+    /// **STILL 8, AND THE REASON IS THE POINT.** I changed it to 10 for
+    /// the candidate-slot pair, built it, and only then followed the
+    /// mesh to the GPU: `SceneRenderer` pours an `InterleavedMesh`
+    /// straight into `RibbonMesh.upload(vertices:indices:)`. The surface
+    /// does not have a vertex format. It borrows the RIBBON's, which is
+    /// 8 floats wide, and widening one side of a shared buffer
+    /// reinterprets the other at the wrong offset — geometry that still
+    /// draws, which is the failure a renderer cannot see.
+    ///
+    /// So the colour-boundary change is a change to the ribbon's format
+    /// and shader, which the surface then inherits — and the ribbon's
+    /// fragment already softens its own colour edges. Whether the
+    /// surface can simply be given the fields that path already reads is
+    /// the first thing to settle next, and it is a much smaller question
+    /// than the one in the row above.
+    ///
     /// **A CONSTANT because the colour-boundary fix changes it.** The
     /// 2026-12-13 design needs two candidate slots and a blend scalar
     /// where there is one spare channel, so this becomes 10. It was
@@ -27,8 +43,13 @@ public struct InterleavedMesh: Sendable {
     /// consumers that never named it; one of them missed is a mesh
     /// reinterpreted at the wrong offset, which draws something that
     /// looks like geometry and is not. Named once, changed once.
-    public static let stride = 8
-    public var vertexCount: Int { vertices.count / Self.stride }
+    /// Named `floatsPerVertex` and not `stride`: inside the type a
+    /// static `stride` shadows `Swift.stride(from:to:by:)`, so walking
+    /// the triangle list stopped compiling the moment the constant
+    /// existed. The compiler caught it; a shadow that merely changed
+    /// which overload was picked would not have.
+    public static let floatsPerVertex = 8
+    public var vertexCount: Int { vertices.count / Self.floatsPerVertex }
     public var triangleCount: Int { indices.count / 3 }
 
     public init() {}
@@ -125,7 +146,7 @@ public struct InterleavedMesh: Sendable {
         }
 
         indices = tris
-        vertices.reserveCapacity(positions.count * Self.stride)
+        vertices.reserveCapacity(positions.count * Self.floatsPerVertex)
         for (i, p) in positions.enumerated() {
             let n = normals[i]
             vertices.append(contentsOf: [p.x, p.y, p.z, Float(colours[i]),
@@ -262,7 +283,7 @@ public enum SurfaceBuilder {
                              within radius: Float) -> InterleavedMesh {
         guard !points.isEmpty, radius > 0 else { return mesh }
         let r2 = radius * radius
-        let stride = InterleavedMesh.stride
+        let stride = InterleavedMesh.floatsPerVertex
         let vertexCount = mesh.vertices.count / stride
         var inside = [Bool](repeating: false, count: vertexCount)
         for v in 0..<vertexCount {
