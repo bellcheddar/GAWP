@@ -296,7 +296,22 @@ public enum MenuCatalogue {
     /// The commands grouped as the menu bar groups them, in menu-bar
     /// order. The single source the three Help entry points read.
     public static var groups: [[MenuCommand]] {
-        trees.map { $0.entries.flatMap(\.commands) } + [view]
+        // **RECIPES LAST, because the first sentence per verb becomes the
+        // PUBLIC example.** `HelpContent.grammar()` takes the first
+        // sentence it sees for each verb, and `make-site.py` prints that
+        // table on gawp.mdeller.com. With recipes ahead of `view`, the
+        // marketing page's example of `look at` became
+        // `look at residues within 5 Å of the ligand` — a true sentence,
+        // chosen for a workflow rather than to be read first by someone
+        // who has never seen the language. A curated menu item should
+        // win over a line that happens to sit inside a recipe.
+        let (recipes, menus) = trees.map { $0 }
+            .reduce(into: ([[MenuCommand]](), [[MenuCommand]]())) { acc, t in
+                let cmds = t.entries.flatMap(\.commands)
+                if t.name == "Recipes" { acc.0.append(cmds) }
+                else { acc.1.append(cmds) }
+            }
+        return menus + [view] + recipes
     }
 
     // MARK: - Proposal 1: one menu per verb, nouns in submenus
@@ -400,6 +415,23 @@ public enum MenuCatalogue {
         .submenu("Solvent", [
             .command(MenuCommand("Water as Spheres", "show water as spheres")),
         ]),
+        .submenu("Hide", [
+            .command(MenuCommand("Water", "hide water")),
+            .command(MenuCommand("Ligand", "hide the ligand")),
+            .command(MenuCommand("All Ligands", "hide the ligands")),
+            .command(MenuCommand("Protein", "hide the protein")),
+            .command(MenuCommand("Hydrogens", "hide hydrogens")),
+            .command(MenuCommand("Density", "hide the map")),
+        ]),
+        // **HIDE ABOVE DENSITY, and the reason is the public page.**
+        // `HelpContent.grammar()` takes the FIRST sentence it sees for
+        // each verb and `make-site.py` prints that table on
+        // gawp.mdeller.com, so with Density first the site's one example
+        // of `hide` became `hide the map`. `hide water` is the commonest
+        // hide a structural biologist does and the better line to be
+        // read first — and showing things then hiding them, before the
+        // specialist density and crystal groups, is the better menu
+        // anyway.
         .submenu("Density", [
             .command(MenuCommand("Electron Density", "show the map")),
             .command(MenuCommand("Difference Map", "show the difference map")),
@@ -410,14 +442,6 @@ public enum MenuCatalogue {
         ]),
         .submenu("Crystal", [
             .command(MenuCommand("Symmetry Mates", "show the symmetry mates")),
-        ]),
-        .submenu("Hide", [
-            .command(MenuCommand("Water", "hide water")),
-            .command(MenuCommand("Ligand", "hide the ligand")),
-            .command(MenuCommand("All Ligands", "hide the ligands")),
-            .command(MenuCommand("Protein", "hide the protein")),
-            .command(MenuCommand("Hydrogens", "hide hydrogens")),
-            .command(MenuCommand("Density", "hide the map")),
         ]),
         .command(MenuCommand("Show Everything", "show atoms")),
     ] }
