@@ -130,8 +130,76 @@ public enum MenuCatalogue {
     /// through `Canon.parse`, so a style named here that the grammar
     /// cannot read fails the build rather than reaching a user as a dead
     /// menu item — which is how "Vermillion" was caught before it shipped.
-    public static let styles = ["cartoon", "ribbon", "sticks", "spheres",
-                                "surface", "lines"]
+    /// **DERIVED FROM `Style`, NOT TYPED OUT.** This was six strings
+    /// against the grammar's fourteen styles, so `worm`, `tube`,
+    /// `trace`, `dots`, `mesh` and `ball and stick` were sentences the
+    /// app accepted and no menu offered — and the gap was invisible,
+    /// because a hand-typed list cannot be wrong about itself.
+    ///
+    /// `isRenderable` is the honest filter: `volume` and `slice` are
+    /// v1.1 and would be menu items that answer "NOT DRAWN in v1".
+    /// Order is curated, because declaration order puts `lines` first
+    /// and `cartoon` sixth, which is backwards for a menu — but any
+    /// style missing from `styleOrder` is APPENDED rather than dropped,
+    /// so adding a case to `Style` adds a menu item instead of silently
+    /// omitting one.
+    public static var styles: [String] {
+        renderableStyles.map(\.rawValue)
+    }
+
+    static let styleOrder: [Style] = [
+        .cartoon, .ribbon, .sticks, .spheres, .surface, .lines,
+        .ballAndStick, .tube, .worm, .trace, .dots, .mesh,
+    ]
+
+    static var renderableStyles: [Style] {
+        styleOrder.filter(\.isRenderable)
+            + Style.allCases.filter {
+                $0.isRenderable && !styleOrder.contains($0)
+            }
+    }
+
+    /// The six that had keyboard shortcuts before the tree, kept on the
+    /// same keys so a figure-maker's fingers still work.
+    static let styleKeys: [Style: Character] = [
+        .cartoon: "1", .ribbon: "2", .sticks: "3",
+        .spheres: "4", .surface: "5", .lines: "6",
+    ]
+
+    /// Title Case, with the small words left alone: `ball and stick`
+    /// reads "Ball and Stick" in a menu and "Ball And Stick" nowhere.
+    static func menuTitle(_ raw: String) -> String {
+        let small: Set<String> = ["and", "or", "of", "as"]
+        return raw.split(separator: " ").enumerated().map { i, w in
+            let word = String(w)
+            if i > 0, small.contains(word) { return word }
+            return word.prefix(1).uppercased() + word.dropFirst()
+        }.joined(separator: " ")
+    }
+
+    /// Every renderable style as `show NOUN as STYLE`.
+    ///
+    /// **`withKeys` IS NOT AN OPTION, IT IS A CONSTRAINT.** Deriving the
+    /// submenu for both polymers immediately claimed ⌥⌘1–6 twice, which
+    /// is the ⌘0 defect from this morning reintroduced by the fix for a
+    /// different one — and `--dumpmenus` showed it in the first dump.
+    /// `shortcutsAreUnique` would have failed the build anyway; the
+    /// parameter is here so the answer is stated rather than discovered
+    /// again.
+    ///
+    /// The protein submenu keeps them because its sentences have the
+    /// polymer substituted at submit time, so ⌥⌘1 on a DNA duplex
+    /// already writes `show the nucleic acid as cartoon`.
+    static func styleEntries(_ noun: String,
+                             withKeys: Bool = false) -> [MenuEntry] {
+        renderableStyles.map { st in
+            let k = withKeys ? styleKeys[st] : nil
+            return .command(MenuCommand(
+                menuTitle(st.rawValue),
+                "show \(noun) as \(st.rawValue)",
+                key: k, option: k != nil))
+        }
+    }
 
     /// Property ramps, as `colour NOUN by PROPERTY` takes them.
     ///
@@ -306,36 +374,19 @@ public enum MenuCatalogue {
                 "select residues with B-factor above ____"),
     ]
 
-    public static let showTree: [MenuEntry] = [
+    public static var showTree: [MenuEntry] { [
         // **THE NOUN IS IN THE SUBMENU'S NAME, NOT MISSING.** These
         // items read "Cartoon", and a bare style name is the far-right
         // "Show as" dropdown's old problem — a verb with an invisible
         // noun. Under a submenu called "Protein as" the noun is in the
         // path the user walked to reach it, which is proposal 1's
         // answer to exactly this: one menu per verb, nouns in submenus.
-        .submenu("Protein as", [
-            .command(MenuCommand("Cartoon", "show the protein as cartoon",
-                                 key: "1", option: true)),
-            .command(MenuCommand("Ribbon", "show the protein as ribbon",
-                                 key: "2", option: true)),
-            .command(MenuCommand("Sticks", "show the protein as sticks",
-                                 key: "3", option: true)),
-            .command(MenuCommand("Spheres", "show the protein as spheres",
-                                 key: "4", option: true)),
-            .command(MenuCommand("Surface", "show the protein as surface",
-                                 key: "5", option: true)),
-            .command(MenuCommand("Lines", "show the protein as lines",
-                                 key: "6", option: true)),
-            .command(MenuCommand("Ball and Stick",
-                                 "show the protein as ball and stick")),
-            .command(MenuCommand("Tube", "show the protein as tube")),
-            .command(MenuCommand("Trace", "show the protein as trace")),
-            .command(MenuCommand("Dots", "show the protein as dots")),
-            .command(MenuCommand("Mesh", "show the protein as mesh")),
-        ]),
-        .submenu("Nucleic Acid as", [
-            .command(MenuCommand("Cartoon", "show the nucleic acid as cartoon")),
-        ]),
+        .submenu("Protein as", styleEntries("the protein", withKeys: true)),
+        // **THE SAME TWELVE, NOT A HAND-PICKED ONE.** A DNA duplex takes
+        // every style a protein does, and offering only `cartoon` was
+        // the load defaults' old assumption in a new place — the one
+        // that said `the protein` to a duplex on 2026-12-13.
+        .submenu("Nucleic Acid as", styleEntries("the nucleic acid")),
         .submenu("Ligands as", [
             .command(MenuCommand("Sticks", "show the ligands as sticks")),
             .command(MenuCommand("Spheres", "show the ligands as spheres")),
@@ -363,7 +414,7 @@ public enum MenuCatalogue {
             .command(MenuCommand("Density", "hide the map")),
         ]),
         .command(MenuCommand("Show Everything", "show atoms")),
-    ]
+    ] }
 
     public static let colourTree: [MenuEntry] = [
         .submenu("Protein by", [

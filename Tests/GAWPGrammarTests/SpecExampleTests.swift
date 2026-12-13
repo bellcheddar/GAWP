@@ -223,8 +223,18 @@ struct SpecExampleTests {
                 let low = phrase.lowercased()
                 guard verbs.contains(where: { low.hasPrefix($0 + " ") }) else { continue }
                 // Metavariables and placeholders describe a shape, not an example.
+                //
+                // **`____` IS ONE OF THEM, and is now a feature.**
+                // Proposal 5's fill-in templates put a half-written line
+                // in the command bar with the cursor in the gap, so a
+                // spec row explaining one quotes `select residues with
+                // B-factor above ____` — a shape, by this guard's own
+                // rule, and not an example that should parse. What must
+                // hold of the real templates is held by
+                // `MenuTreeTests.everyTemplateCompletes`: filling the
+                // blank makes a sentence.
                 guard !phrase.contains("<"), !phrase.contains("…"),
-                      !phrase.contains("..."),
+                      !phrase.contains("..."), !phrase.contains("____"),
                       phrase.range(of: "[A-Z]{2,}", options: .regularExpression) == nil
                 else { continue }
                 out.insert(phrase)

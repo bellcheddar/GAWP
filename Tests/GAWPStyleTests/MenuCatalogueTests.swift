@@ -303,3 +303,89 @@ struct HelpKnowsTheTreesTests {
         }
     }
 }
+
+/// **A STYLE THE GRAMMAR TAKES IS A STYLE A MENU OFFERS.**
+///
+/// `MenuCatalogue.styles` was six hand-typed strings against `Style`'s
+/// fourteen cases, so `worm`, `tube`, `trace`, `dots`, `mesh` and
+/// `ball and stick` were sentences the app accepted and no menu named.
+/// A hand-typed list cannot be wrong about itself, which is why nothing
+/// caught it: every test asked whether the six parse.
+@Suite("every style the renderer draws is in a menu")
+struct StyleCoverageTests {
+
+    @Test("no renderable style is missing from the menus")
+    func allRenderableOffered() {
+        let offered = Set(MenuCatalogue.styles)
+        for st in Style.allCases where st.isRenderable {
+            #expect(offered.contains(st.rawValue),
+                    "`show the protein as \(st.rawValue)` draws and no menu offers it")
+        }
+    }
+
+    /// **THE CONTROL.** A menu that offered everything would pass the
+    /// test above and advertise two styles that answer "NOT DRAWN in v1".
+    @Test("a style the renderer cannot draw is not offered")
+    func unrenderableNotOffered() {
+        let offered = Set(MenuCatalogue.styles)
+        for st in Style.allCases where !st.isRenderable {
+            #expect(!offered.contains(st.rawValue),
+                    "`\(st.rawValue)` is offered and answers NOT DRAWN in v1")
+        }
+        // And there must BE one, or the control is vacuous.
+        #expect(Style.allCases.contains { !$0.isRenderable },
+                "every style is renderable, so this control proves nothing")
+    }
+
+    @Test("ball and stick reads as a menu item, not as a raw value")
+    func titleCasing() {
+        #expect(MenuCatalogue.menuTitle("ball and stick") == "Ball and Stick")
+        #expect(MenuCatalogue.menuTitle("cartoon") == "Cartoon")
+    }
+}
+
+/// **THE TWO NEW CHANNELS ARE WIRED, asserted the way the first one is.**
+///
+/// A recipe and a fill-in can only be exercised through the menu bar,
+/// which is not in the window and cannot be clicked by a script — so
+/// unlike every other surface here, neither can be photographed. These
+/// read the app's source for the same three things `ContextMenuTests`
+/// already reads for `statementRequested`: the channel is set, consumed,
+/// and goes through `submit`.
+@Suite("recipes and fill-ins reach the command layer")
+struct NewMechanismWiringTests {
+
+    static func app() throws -> String {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/GAWPApp/GAWPApp.swift")
+        return try String(contentsOf: url, encoding: .utf8)
+    }
+
+    @Test("a recipe submits each line and clears its request")
+    func recipeWired() throws {
+        let app = try Self.app()
+        #expect(app.contains("recipeRequested = lines"),
+                "nothing sets the recipe channel, so the menu items are dead")
+        #expect(app.contains("requests.recipeRequested = nil"),
+                "the request is never consumed, so a recipe fires once and sticks")
+        #expect(app.contains("for line in lines"),
+                "a recipe no longer submits its lines one at a time")
+    }
+
+    /// **A FILL-IN MUST NOT SUBMIT.** The template has a blank in it;
+    /// submitting would send `… above ____` to the parser, which would
+    /// rightly refuse, and the user would see a refusal for a line they
+    /// never finished writing.
+    @Test("a fill-in lands in the command bar and is not submitted")
+    func fillInWired() throws {
+        let app = try Self.app()
+        #expect(app.contains("draftRequested = template"),
+                "nothing sets the draft channel, so the fill-ins are dead")
+        #expect(app.contains("utterance = draft"),
+                "a fill-in no longer reaches the command bar's own text")
+        #expect(app.contains("commandFocused = true"),
+                "the cursor is never put in the bar, so the blank cannot be filled")
+    }
+}
