@@ -23928,3 +23928,21 @@ is the arrowhead at its real numbers, where the normal must tilt by
 `return fallback` — **case ② fails and case ① still passes**, which is the
 shape a control has to have: if the control failed too, the test would only
 be detecting that something changed. 2,845 tests pass with the fix.
+
+### 2026-12-13 — item 3 and item 4 decided
+
+Marc answered both open questions in the decision wizard
+(https://claude.ai/artifact/BRMxfSHZtpf26nJAGHQCRh):
+
+- **Surface**: not good enough; it is the colour boundaries, and the
+  shader change is authorised. Mottling (0.976 → 0.661) and facets are
+  fixed and not what he is seeing. Stepping index is the metric.
+- **Menus**: proposal 1 — one menu per verb, noun submenus — plus the
+  two mechanisms from proposal 5 (multi-line recipes, and fill-in
+  sentence templates that land in the command bar with the cursor on
+  the blank). Fable's own recommendation, and his.
+
+Items 1 and 2 are complete and gated: density fetches from PDBe at
+Marc's contours, both maps, from a button and from eight spellings of
+the sentence; the Pocket button frames the site and draws all eight
+PLIP interaction kinds in PyMOL's yellow with distances.
