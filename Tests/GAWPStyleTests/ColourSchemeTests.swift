@@ -565,3 +565,56 @@ struct UnknownColouringTests {
         #expect(!green, "\(said)")
     }
 }
+
+/// **A FLAT COLUMN IS NOT AN UNKNOWN PROPERTY.**
+///
+/// `colour the protein by occupancy` on 1ATP answered "is not a
+/// colouring GAWP knows. Try: chain, element, B-factor, occupancy, …" —
+/// a rejection whose own suggestion list named the thing it rejected.
+/// Occupancy was implemented all along; every atom in 1ATP has
+/// occupancy 1.00, so the ramp's `guard hi > lo` returned nil and nil
+/// read as "unknown".
+@Suite("a uniform column is reported as uniform, not unknown")
+struct FlatColumnReasonTests {
+
+    private func load(_ name: String) throws -> Structure {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        return try MMCIFReader().read(contentsOf: root
+            .appendingPathComponent("fixtures/cif/\(name).cif"))
+    }
+
+    @Test("a uniform occupancy column says so, and does not blame v1")
+    func uniformSaysSo() throws {
+        let crn = try load("1crn")
+        let n = MissingInput.note(for: "occupancy", in: crn)
+        #expect(n.reason.contains("every atom"), "said: \(n.reason)")
+        // **THE PREFIX IS A CLAIM TOO.** "in v1" sends the reader to
+        // wait for a release that will not change anything.
+        #expect(n.prefix == "NOT DRAWN", "prefix said: \(n.prefix)")
+    }
+
+    /// **THE CONTROL.** A genuinely unknown word must still get the
+    /// list, or the fix above has simply swallowed every refusal.
+    @Test("an unknown property still gets the list")
+    func unknownStillListed() throws {
+        let crn = try load("1crn")
+        let n = MissingInput.note(for: "unicorn", in: crn)
+        #expect(n.reason.contains("not a colouring"), "said: \(n.reason)")
+        #expect(n.prefix == "NOT DRAWN in v1", "prefix said: \(n.prefix)")
+    }
+
+    /// **AND THE OTHER CONTROL: it works where there is a range.** A
+    /// message fix that quietly left the feature broken would pass both
+    /// tests above.
+    @Test("occupancy ramps where the column varies")
+    func varyingRamps() throws {
+        let ejg = try load("1ejg")
+        let idx = ColourScheme.indices(for: "occupancy", in: ejg)
+        #expect(idx != nil, "1EJG has alternate conformers and did not ramp")
+        #expect(Set(idx ?? []).count > 1, "ramped to a single colour")
+        #expect(ColourScheme.constantColumn("occupancy", in: ejg) == nil,
+                "1EJG's occupancy was read as uniform")
+    }
+}

@@ -63,6 +63,24 @@ public enum ColourScheme {
     // change is about, added while fixing it. `SceneRenderer` uses the
     // ramp it draws the KEY from, so there is one.
 
+    /// The single value a ramp property takes everywhere, when it takes
+    /// only one. nil if the property is not a ramp over a column, or if
+    /// the column actually varies. See `MissingInput.reason(for:in:)`.
+    static func constantColumn(_ property: String,
+                               in structure: Structure) -> Float? {
+        let column: [Float]
+        switch normalise(property) {
+        case "b-factor", "plddt": column = structure.atoms.bFactor
+        case "occupancy":         column = structure.atoms.occupancy
+        default:                  return nil
+        }
+        let n = structure.atomCount
+        guard n > 0, column.count >= n else { return nil }
+        let first = column[0]
+        for i in 1..<n where column[i] != first { return nil }
+        return first
+    }
+
     public static func indices(for property: String,
                                in structure: Structure,
                                range: ClosedRange<Float>? = nil) -> [UInt8]? {
@@ -1221,6 +1239,47 @@ public enum MissingInput {
     /// tell `colour rainbow` from `colour <a selection called rainbow>`, and
     /// this module depends on that one rather than the other way about.
     public static let known = ColourProperty.names
+
+    /// **A FLAT COLUMN IS NOT AN UNKNOWN PROPERTY.**
+    ///
+    /// `colour the protein by occupancy` on 1ATP answered *"is not a
+    /// colouring GAWP knows. Try: chain, element, B-factor, occupancy,
+    /// …"* — a rejection whose own suggestion list contains the thing it
+    /// rejected. Occupancy is implemented, in `indices(for:)` and in
+    /// `rangeFor`; what happened is that every atom in 1ATP has
+    /// occupancy 1.00, so `ramp` hit `guard hi > lo` and returned nil,
+    /// and nil means "unknown" to the caller.
+    ///
+    /// The distinction matters because the two answers send the reader
+    /// to different places: one to the documentation to find the right
+    /// word, the other to the file to see that it is uniform — which is
+    /// itself worth knowing about an entry, and is the answer to the
+    /// question they asked.
+    ///
+    /// Takes the structure, because flatness is a property of the data
+    /// and not of the word.
+    public static func reason(for property: String,
+                              in structure: Structure?) -> String {
+        note(for: property, in: structure).reason
+    }
+
+    /// The whole line, prefix included, because **the prefix is a claim
+    /// too.** "NOT DRAWN in v1" blames the version, which is right for
+    /// electrostatics and wrong for a uniform occupancy column: that one
+    /// is drawn perfectly well in v1, by any file that has a range in
+    /// it. Saying "in v1" there sends the reader to wait for a release
+    /// that will not change anything.
+    public static func note(for property: String, in structure: Structure?)
+        -> (prefix: String, reason: String) {
+        if let s = structure,
+           let v = ColourScheme.constantColumn(property, in: s) {
+            return ("NOT DRAWN", String(format:
+                "every atom in this entry has %@ %.2f, so there is no "
+                + "range to ramp — the figure would be one colour",
+                property, v))
+        }
+        return ("NOT DRAWN in v1", reason(for: property))
+    }
 
     public static func reason(for property: String) -> String {
         switch property.lowercased() {

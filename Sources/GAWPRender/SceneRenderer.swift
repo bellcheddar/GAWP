@@ -587,8 +587,8 @@ public enum SceneRenderer {
             guard let indices = ColourScheme.indices(
                 for: property, in: structure,
                 range: scene.colourRanges[key]) else {
-                notify("colour    by \(property) NOT DRAWN in v1 — "
-                       + MissingInput.reason(for: property))
+                let n = MissingInput.note(for: property, in: structure)
+                notify("colour    by \(property) \(n.prefix) — \(n.reason)")
                 continue
             }
             // **AND THE RAMP THOSE INDICES POINT INTO.** `scaleSlot`

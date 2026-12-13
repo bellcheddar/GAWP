@@ -43,6 +43,71 @@ public struct MenuCommand: Sendable, Hashable {
     }
 }
 
+/// **A MENU IS A TREE NOW, AND IT CAN SAY MORE THAN ONE LINE.**
+///
+/// Marc, 2026-12-13, choosing proposal 1 plus the two mechanisms from
+/// proposal 5: *"better-organized sub-menus/groups, exposing more items
+/// and functions … for an expert crystallographer who wants to do more
+/// domain-specific, advanced actions."*
+///
+/// Proposal 1's rule is that **the menu's name is the first word of the
+/// line it writes**. That only works if a menu can nest, because a flat
+/// list of every noun under every verb is forty items deep. So the
+/// catalogue stops being `[MenuCommand]` and becomes a tree.
+///
+/// Two of the cases are proposal 5's mechanisms, and both exist because
+/// a single sentence is the wrong unit for some jobs:
+///
+///   - `.recipe` writes SEVERAL lines. Nobody wants hydrogen bonds on
+///     their own; they want the binding-site figure, which is five
+///     statements. Each one still goes through `submit` and still shows
+///     in the margin, so a recipe is a macro only in the sense that a
+///     person typing fast is.
+///   - `.fillIn` writes a line with a BLANK and leaves the cursor in it.
+///     `select residues with B-factor above ____` cannot be a menu item,
+///     because the number is the whole question; as a template it
+///     teaches the sentence shape and asks for the one word it needs.
+///     This is the menu bar's answer to a command language: not a
+///     dialogue box, but a half-written line.
+///
+/// `MenuCatalogueTests` walks the tree rather than an array, so an item
+/// buried three submenus deep is checked exactly like a top-level one.
+public indirect enum MenuEntry: Sendable, Hashable {
+    case command(MenuCommand)
+    case submenu(String, [MenuEntry])
+    /// Several statements, submitted in order, as if typed.
+    case recipe(String, [String])
+    /// A template with `____` where the user's own word goes.
+    case fillIn(String, String)
+
+    /// Every command in this entry and below it, for the tests and for
+    /// Help, which must teach what the menus can say.
+    public var commands: [MenuCommand] {
+        switch self {
+        case let .command(c): return [c]
+        case let .submenu(_, kids): return kids.flatMap(\.commands)
+        case let .recipe(title, lines):
+            // A recipe's lines are sentences and are checked as such.
+            return lines.enumerated().map {
+                MenuCommand("\(title) (\($0.offset + 1))", $0.element)
+            }
+        case .fillIn:
+            // A template is NOT a sentence — it has a blank in it — so it
+            // is deliberately not offered for parsing. `fillInTemplates`
+            // checks those a different way.
+            return []
+        }
+    }
+
+    public var templates: [String] {
+        switch self {
+        case let .fillIn(_, t): return [t]
+        case let .submenu(_, kids): return kids.flatMap(\.templates)
+        default: return []
+        }
+    }
+}
+
 public enum MenuCatalogue {
 
     /// **SELECT.** The nouns §5 already knows, each one click away.

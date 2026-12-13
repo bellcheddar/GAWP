@@ -2597,8 +2597,9 @@ do {
                 // LOUD, per R2. A property this version cannot compute must
                 // not silently leave the figure one colour — that is exactly
                 // how `colour by chain` went unnoticed.
-                print("colour    by \(property) NOT DRAWN in v1 — "
-                       + MissingInput.reason(for: property), to: &stdErr)
+                let n = MissingInput.note(for: property, in: structure)
+                print("colour    by \(property) \(n.prefix) — \(n.reason)",
+                      to: &stdErr)
             }
         }
         geometry.write(colourIndices: colours)
