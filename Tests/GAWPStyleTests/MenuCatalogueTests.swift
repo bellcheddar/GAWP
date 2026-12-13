@@ -163,3 +163,34 @@ struct ContextMenuTests {
         }
     }
 }
+
+/// **THE MENU BAR SAID `the protein` TO A DNA DUPLEX.**
+///
+/// 24 catalogue items name `the protein`. On 1BNA, a B-DNA dodecamer,
+/// every one of them answered "`the protein` selects no atoms" and
+/// changed nothing — so Show ▸ Protein as Cartoon did nothing at all on
+/// a nucleic-acid entry. The app now substitutes
+/// `LoadDefaults.polymerSubject` into menu sentences, which the tool
+/// rail had been doing all along.
+@Suite("a menu sentence still parses with the polymer it is given")
+struct PolymerSubjectSubstitutionTests {
+
+    @Test("every protein item parses for nucleic acid too")
+    func substitutionParses() throws {
+        var checked = 0
+        for c in MenuCatalogue.all where c.sentence.contains("the protein") {
+            let swapped = c.sentence.replacingOccurrences(
+                of: "the protein", with: "the nucleic acid")
+            checked += 1
+            #expect(throws: Never.self,
+                    "`\(swapped)` fails, so \(c.title) refuses on DNA") {
+                _ = try Canon.parse(swapped)
+            }
+        }
+        // **THE POSITIVE CONTROL.** A loop over an empty list passes
+        // every assertion in it, so the count is asserted too: this
+        // caught nothing unless it actually ran.
+        #expect(checked >= 20,
+                "only \(checked) name `the protein`; test now vacuous")
+    }
+}

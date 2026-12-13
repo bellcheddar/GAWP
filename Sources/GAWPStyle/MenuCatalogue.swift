@@ -240,7 +240,14 @@ public enum MenuCatalogue {
         "compute the average structure over the open frames",
         "mutate residue 45 of chain A to alanine",
         // A style sheet
-        "use the paper style",
+        // **`paper` IS NOT ONE OF THE STYLE SHEETS.** It parses, which
+        // is all `MenuCatalogueTests` checks, and running it answers
+        // "NOT FOUND — no style sheet called 'paper' in styles/ or the
+        // bundle". The five that exist are Cut, Elora, Ink, Press and
+        // Wash. Help's examples are where a beginner looks for a
+        // sentence that works, so one that does not is worse here than
+        // anywhere else in the app.
+        "use the press style",
     ]
 
     public static var all: [MenuCommand] {

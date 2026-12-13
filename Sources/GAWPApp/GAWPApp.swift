@@ -2619,7 +2619,28 @@ struct ShellView: View {
         .onChange(of: requests.statementRequested) { _, line in
             guard let line, !line.isEmpty else { return }
             requests.statementRequested = nil
-            submit(line)
+            // **THE MENU BAR SAID `the protein` TO A DNA DUPLEX.**
+            //
+            // 24 items in `MenuCatalogue` name `the protein`, and on
+            // 1BNA — a B-DNA dodecamer with no protein in it — every one
+            // of them reported *"`the protein` selects no atoms, so
+            // `show the protein as cartoon` left the figure as it was"*
+            // and changed nothing. Clicking Show ▸ Protein as Cartoon on
+            // a nucleic-acid entry did nothing at all.
+            //
+            // `LoadDefaults.polymerSubject` has answered this since the
+            // load defaults got it wrong once already, and the tool rail
+            // asks it through `subjectForTools`. The menu bar never did.
+            // Built, and wired to one caller of three.
+            //
+            // Substituted HERE because `items(_:)` is static and has no
+            // structure to ask, and because this is the single point
+            // every menu sentence passes through. The catalogue keeps
+            // the canonical wording, so `MenuCatalogueTests` still
+            // checks the sentence it checks today, and on a protein the
+            // substitution is a no-op.
+            submit(line.replacingOccurrences(of: "the protein",
+                                             with: subjectForTools))
         }
         // **THE RULER'S COLOUR BUTTONS PUT THE FIGURE IN THE SAME
         // SCHEME.**
