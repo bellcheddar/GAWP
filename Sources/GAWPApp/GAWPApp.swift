@@ -841,7 +841,7 @@ struct GAWPApp: App {
             scene: scene, structure: structure, device: renderer.device,
             surfaces: .mesh, notify: { _ in })
         var camera = Camera()
-        camera.frame(points: built.visiblePoints, aspect: Float(size.width / size.height))
+        camera.frame(points: built.framingPoints, aspect: Float(size.width / size.height))
         // **AND THE CHROME IS TOLD WHICH CAMERA THIS IS.** See
         // `snapshotCamera`: the scale bar is drawn by a different pass and
         // used to describe a camera that had never seen this structure.
@@ -2244,7 +2244,7 @@ struct ShellView: View {
             surfaces: .mesh, selfName: structureName, peers: structures,
             notify: { _ in })
         var camera = Camera()
-        camera.frame(points: built.visiblePoints, aspect: 4.0 / 3.0)
+        camera.frame(points: built.framingPoints, aspect: 4.0 / 3.0)
         let frame = try renderer.render(
             geometry: built.geometry, bonds: built.bonds,
             ribbon: built.ribbon, instances: built.instances,
@@ -11154,7 +11154,29 @@ struct CanvasWorkspace: View {
             return (Float((w * visW) / (h * visH)), Float(1.06 / visH) - 1)
         }
 
-        func fitVisible(_ spheres: [SIMD4<Float>]) {
+        func fitVisible(_ atoms: [SIMD4<Float>]) {
+            // **AND THE DRAWN FURNITURE, which is not an atom.**
+            //
+            // Every caller builds its sphere list straight from
+            // `renderAttributes`, so the cell box — correct geometry, on
+            // screen, in the figure — was outside every frame the live
+            // window chose, and ran off all four edges. Photographed in
+            // the real window twice: once to find it, once to believe the
+            // fix, because the same fix applied to the CLI and to the two
+            // offscreen paths had changed nothing here. Those read
+            // `SceneGPUState.framingPoints`; this builds its own list and
+            // is the third path that frames the same picture.
+            //
+            // Extent only. `orient` above keeps reading the atoms: a cell
+            // is axis-aligned, and orienting on it would spin the molecule
+            // to suit the crystal rather than the reader.
+            var spheres = atoms
+            if lastScene?.unitCellShown == true,
+               let cell = lastStructure?.cell {
+                spheres.append(contentsOf: cell.corners.map {
+                    SIMD4($0.x, $0.y, $0.z, 0)
+                })
+            }
             let box = visibleFrame
             // **THE EXTRA ROOM GOES IN AS PADDING**, so `frame` computes
             // the near and far planes from the span it actually used.

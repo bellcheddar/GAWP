@@ -366,11 +366,17 @@ public enum TracedFigure {
         // FRAMED ON THE RIBBON WHEN THERE ARE NO VISIBLE ATOMS. A cartoon's
         // `visiblePoints` is empty, and framing on an empty set points the
         // camera at the origin with nothing in shot.
+        // `state.framingPoints` is `visiblePoints` plus the drawn
+        // furniture that must be inside the frame — the cell box. The
+        // empty test stays on `visiblePoints`, because a cartoon with a
+        // cell box shown has eight corners and no atoms, and falling back
+        // to the ribbon is still the right answer there.
         var framingPoints = state.visiblePoints.isEmpty
             ? (state.ribbonGeometry?.samples.map {
                    SIMD4($0.position.x, $0.position.y, $0.position.z, 1)
-               } ?? [])
-            : state.visiblePoints
+               } ?? []) + state.framingPoints.suffix(
+                   state.framingPoints.count - state.visiblePoints.count)
+            : state.framingPoints
         // AND THE ATOMS A SURFACE COVERS, which are hidden and so are in
         // neither list: a surface-only figure would otherwise be framed on
         // nothing at all, and a surface over a cartoon on the cartoon's

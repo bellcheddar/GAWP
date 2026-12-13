@@ -64,6 +64,24 @@ public struct SceneGPUState {
     /// so the view was whichever way the coordinates happened to be
     /// deposited. For 1BNA that is straight down the helix axis.
     public var visiblePoints: [SIMD4<Float>] = []
+
+    /// **WHAT THE CAMERA MUST COVER, which is not always the atoms.**
+    ///
+    /// `visiblePoints` is atoms, and every camera read it — including
+    /// `orient`, which chooses the view DIRECTION. A cell box is drawn
+    /// furniture: it has to be inside the frame, and it must not turn the
+    /// molecule, because a cell is axis-aligned and orienting on it would
+    /// spin the structure to suit the crystal rather than the reader.
+    ///
+    /// So the two questions are separated. `orient` keeps reading
+    /// `visiblePoints`; anything choosing an EXTENT reads this. They are
+    /// the same array whenever nothing but atoms is drawn, which is most
+    /// of the time.
+    ///
+    /// Added on 2026-12-13, after the cell box came out correct and ran
+    /// off all four edges of the real window — photographed before it was
+    /// believed.
+    public var framingPoints: [SIMD4<Float>] = []
     /// Styles the scene asked for that this build cannot draw. Reported, never
     /// substituted — R2's "a missing feature must be LOUD".
     public var undrawable: [String] = []
@@ -2220,6 +2238,21 @@ public enum SceneRenderer {
                 hi = simd_max(hi, SIMD3(v.x, v.y, v.z))
                 state.visiblePoints.append(SIMD4(v.x, v.y, v.z, v.radius))
             }
+        }
+        // **THE CELL BOX JOINS THE EXTENT, not the orientation.** See
+        // `framingPoints`.
+        //
+        // LAST, after everything that can still change `visiblePoints`:
+        // the surface's probe widening, which is how a surface figure is
+        // framed around the surface rather than the atoms under it, and
+        // the empty-scene fallback above. A copy taken before either would
+        // have silently undone it — a tight frame on a surface, or an
+        // empty extent for a script that hid everything.
+        state.framingPoints = state.visiblePoints
+        if scene.unitCellShown, let cell = structure.cell {
+            state.framingPoints.append(contentsOf: cell.corners.map {
+                SIMD4($0.x, $0.y, $0.z, 0)
+            })
         }
         state.centre = (lo + hi) * 0.5
         var r2: Float = 0

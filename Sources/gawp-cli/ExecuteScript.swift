@@ -1182,7 +1182,11 @@ func executeScript(_ script: Script, to outPath: String,
     // Framed on the SCREEN extents, not on a bounding sphere: every figure
     // this tool exports is 4:3 (`height = width * 0.75` below), and fitting a
     // sphere to the height left the width mostly empty.
-    camera.frame(points: state.visiblePoints, aspect: 4.0 / 3.0)
+    // **THE EXTENT, NOT THE ATOMS.** `framingPoints` is `visiblePoints`
+    // plus whatever else has to be inside the frame — today the cell box,
+    // which came out correct and ran off all four edges of the real window
+    // while every camera went on framing the protein.
+    camera.frame(points: state.framingPoints, aspect: 4.0 / 3.0)
 
     // `look at ATP` — GRAMMAR.md §12.1's WORKED EXAMPLE, which did nothing.
     //
