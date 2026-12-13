@@ -1192,6 +1192,47 @@ public enum RibbonShaders {
         float  reveal [[color(1)]];
     };
 
+    // **AND THE SAME LIGHT RIG THE OPAQUE SURFACE GETS.**
+    //
+    // The first version of this ran off `mesh_vertex`, which is the MAP
+    // pipeline: `mesh_fragment` writes the palette colour and nothing
+    // else, because a density wire is unlit on purpose. A surface put
+    // through it came out flat — every facet one constant grey, the mesh's
+    // own polygons legible as patches, which is precisely the "blotchy and
+    // not smooth" Marc reported of surfaces on 2026-12-12. The opaque
+    // surface rides in the ribbon's mesh and is lit by `ribbon_fragment`;
+    // the transparent one has to be lit the same way or the two figures
+    // disagree about what a surface looks like.
+    //
+    // `in.normalView` and `cam.lighting` are the same inputs, and the three
+    // directions are transcribed from `ribbon_fragment` rather than
+    // imported, which is a thing to watch: if that rig changes, this one
+    // has to change with it. The specular term is left out — a highlight
+    // on a 50% shell reads as a hole in it.
+    fragment MeshAccumOut ribbon_oit_fragment(
+        RibbonOut in                [[stage_in]],
+        constant CameraUniforms &cam [[buffer(1)]],
+        constant float &alpha       [[buffer(0)]])
+    {
+        MeshAccumOut out;
+        float a = clamp(alpha, 0.0, 1.0);
+        float3 n = in.normalView;
+        float3 kDir = normalize(float3( 0.3,  0.5,  1.0));
+        float3 fDir = normalize(float3(-0.6, -0.2,  0.8));
+        float3 rDir = normalize(float3( 0.0,  0.35, -1.0));
+        float amb = cam.lighting.w;
+        float3 lit = in.colour.rgb * (amb
+            + cam.lighting.x * abs(dot(n, kDir))
+            + cam.lighting.y * abs(dot(n, fDir))
+            + cam.lighting.z * abs(dot(n, rDir)));
+        float z = max(abs(in.position.w), 1e-5);
+        float d = clamp(1.0 - z / 500.0, 0.0, 1.0);
+        float w = max(a, 1e-4) * max(1e-2, 3e3 * d * d * d);
+        out.accum = float4(lit * a * w, a * w);
+        out.reveal = 1.0 - a;
+        return out;
+    }
+
     fragment MeshAccumOut mesh_oit_fragment(
         MeshOut in                  [[stage_in]],
         constant float &alpha       [[buffer(0)]])

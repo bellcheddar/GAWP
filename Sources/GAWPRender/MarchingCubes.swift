@@ -266,22 +266,62 @@ public enum MarchingCubes {
         }
 
         // Quads between adjacent crossed cells, two triangles each.
+        // **A QUAD BELONGS TO A LATTICE EDGE THAT CROSSES THE SURFACE,
+        // NOT TO FOUR CELLS THAT HAPPEN TO BE NEIGHBOURS.**
+        //
+        // This loop used to emit a quad whenever all four cells around an
+        // edge had a vertex, without ever asking whether that edge crosses
+        // the isosurface. Four crossed cells sit around a NON-crossing
+        // edge wherever the surface folds back near itself — in a pocket,
+        // between a side chain and the wall behind it, anywhere two sheets
+        // pass within a cell of each other — and every one of those got a
+        // spurious quad bridging the two sheets.
+        //
+        // On 1CRN that was 3,226 of 43,436 edges carrying more than two
+        // triangles: 7.4% of the surface was sheets meeting along an edge,
+        // which a closed surface cannot have. None of it is visible while
+        // the surface is opaque, because the bridges are inside it. Draw
+        // the same mesh at 50% and each one accumulates and reads as a
+        // small hard-edged patch a few shades darker — "blotchy", which is
+        // the word Marc used for GAWP's surfaces on 2026-12-12, and which
+        // `smoothingNormals` could not fix because it is geometry and not
+        // shading.
+        //
+        // The sign test is the whole fix, and it is what Surface Nets
+        // says to do: for each of the three lattice edges leaving the far
+        // corner of this cell, emit the quad only if the field changes
+        // sign along it, and wind it by the direction of that change so
+        // every face of the surface points the same way.
         for cell in crossed {
             guard let v0 = vertexFor[cell] else { continue }
             for axis in 0..<3 {
                 var a = cell, b = cell, c = cell
+                // The lattice edge the four cells share runs into the
+                // corner at cell + (1,1,1) along this axis.
+                let far = cell &+ SIMD3<Int32>(1, 1, 1)
+                var near = far
                 switch axis {
                 case 0:
                     a.y += 1; b.y += 1; b.z += 1; c.z += 1
+                    near.x -= 1
                 case 1:
                     a.x += 1; b.x += 1; b.z += 1; c.z += 1
+                    near.y -= 1
                 default:
                     a.x += 1; b.x += 1; b.y += 1; c.y += 1
+                    near.z -= 1
                 }
+                guard let fNear = field(near), let fFar = field(far),
+                      (fNear < iso) != (fFar < iso) else { continue }
                 guard let v1 = vertexFor[a], let v2 = vertexFor[b],
                       let v3 = vertexFor[c] else { continue }
-                mesh.indices.append(contentsOf: [v0, v1, v2])
-                mesh.indices.append(contentsOf: [v0, v2, v3])
+                if fNear < iso {
+                    mesh.indices.append(contentsOf: [v0, v1, v2])
+                    mesh.indices.append(contentsOf: [v0, v2, v3])
+                } else {
+                    mesh.indices.append(contentsOf: [v0, v2, v1])
+                    mesh.indices.append(contentsOf: [v0, v3, v2])
+                }
             }
         }
         // **THERE IS NO SMOOTHING PASS, AND THE REASON IS A NUMBER.**

@@ -23982,3 +23982,58 @@ And four defects found by measuring rather than by reading:
 2,910 tests green. Gate 1,612s, 0 FAIL, 0 NOT VERIFIED on the run that
 carries the code — the mouse and drag stages ran, which they could not
 do for most of this week.
+
+## 2026-12-13 — surface manifoldness, and what transparency exposed
+
+1CRN, solvent-excluded surface at the default contour, 30,074 triangles:
+
+| measure | value |
+|---|---|
+| connected components | 2 (13,734 vertices, and a 190-vertex interior cavity) |
+| distinct edges | 43,436 |
+| edges with one triangle (boundary) | 10 |
+| **edges with more than two (seam)** | **3,226 — 7.4%** |
+| exactly coincident triangles | 0 |
+
+A closed surface has none of the last two. 7.4% of its edges have sheets
+meeting along them, and the triangles around those edges are what reads as
+"blotchy": at 50% transparency they accumulate on top of the surface and
+show as small hard-edged patches a few shades darker.
+
+**Proved, not inferred.** Deleting exactly the triangles that touch a seam
+edge and rendering the same figure replaced every patch with a HOLE of the
+same shape in the same place — 401 components and 5,924 free edges
+afterwards, so deletion is a diagnosis and not a fix. The patches are not
+duplicate triangles (0 coincident), not separate islands (2 components),
+not a colour-boundary artefact (they survive a single-colour figure), not a
+multisample artefact (they survive `--samples 1`), and not anything to do
+with what is underneath (they survive with no cartoon at all).
+
+The opaque figure scores the same on every one of these and looks perfect,
+which is why this has never been visible: the extra sheets are inside the
+surface, behind a wall.
+
+### The fix, measured the same way
+
+Surface Nets emits one quad per lattice edge that CROSSES the isosurface.
+GAWP's emitted one per group of four neighbouring cells that each had a
+vertex, with no sign test at all — and four crossed cells sit around a
+non-crossing edge wherever the surface folds back near itself, which in a
+protein is every pocket and every side chain lying against a wall.
+
+| 1CRN, default surface | before | after |
+|---|---|---|
+| triangles | 30,074 | 27,956 |
+| edges | 43,436 | 41,876 |
+| **seam edges (>2 triangles)** | **3,226 (7.4%)** | **58 (0.1%)** |
+| boundary edges (1 triangle) | 10 | 0 |
+| components | 2 | 2 |
+
+The opaque figure is unchanged to the eye — it was never the one that
+showed the defect. The transparent figure loses every patch.
+
+The 58 that remain are cells with three or more sheets passing through
+them, where one vertex per cell cannot separate the sheets; splitting a
+cell's vertex per surface patch is what manifold dual contouring does and
+is not attempted here. The test's ceiling is 0.5%, which fails on a
+regression without passing on a near miss.

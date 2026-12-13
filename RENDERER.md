@@ -396,3 +396,39 @@ Open, and visible in the figure now: small axis-aligned facets scattered
 over the surface, on the SDF grid. They were always in the mesh and an
 opaque surface hid them. This is the "blotchy, not smooth" Marc reported on
 2026-12-12, now measurable because you can see through to it.
+
+### 2026-12-13 — the quad that belonged to no edge
+
+The transparent surface, once it worked, showed small hard-edged patches a
+few shades darker than the surface around them. Everything ruled out by
+rendering: not the colour-boundary cut (they survive a one-colour figure),
+not the multisample (they survive `--samples 1`), not the cartoon or the
+depth buffer (they survive with nothing underneath), not duplicate
+triangles (0 coincident), not separate islands (2 components, one of them
+a genuine interior cavity).
+
+What they were: **3,226 of 43,436 edges with more than two triangles on
+them.** `MarchingCubes.mesh` is Surface Nets, and Surface Nets emits one
+quad per lattice edge that CROSSES the isosurface. This emitted one per
+group of four neighbouring cells that each had a vertex, and never tested
+the edge at all. Four crossed cells sit around a non-crossing edge wherever
+the surface folds back within a cell of itself — a pocket, a side chain
+against a wall — and each got a quad bridging two sheets.
+
+The file's own note said Surface Nets "has no ambiguous-case problem to get
+subtly wrong", which is true of the algorithm and was not true of this
+implementation of it.
+
+Proof before the fix, not after: deleting exactly the triangles that touch
+a seam edge replaced every patch with a HOLE of the same shape in the same
+place. 7.4% → 0.1%, boundary edges 10 → 0, 2,118 fewer triangles, and the
+opaque figure unchanged — it never showed the defect, because the bridges
+are inside the surface.
+
+`smoothingNormals` was the previous answer to Marc's "blotchy and not
+smooth", and it could not have worked: the defect was geometry, not
+shading. The normals are still worth having.
+
+`Manifoldness` is reported by `gawp-cli` on export and is not computed in
+the live path, where a contour drag rebuilds the surface inside §9's frame
+budget.

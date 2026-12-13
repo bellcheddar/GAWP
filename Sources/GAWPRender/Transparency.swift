@@ -156,8 +156,13 @@ public final class TransparencyPass {
         if meshPipeline == nil {
             let lib = try device.makeLibrary(source: RibbonShaders.source,
                                              options: nil)
-            guard let v = lib.makeFunction(name: "mesh_vertex"),
-                  let f = lib.makeFunction(name: "mesh_oit_fragment") else {
+            // **THE RIBBON'S VERTEX, NOT THE MAP'S.** `mesh_vertex`
+            // carries position and colour; `ribbon_vertex` carries the
+            // view normal too, and without a normal there is no lighting
+            // — which is how the first transparent surface came out flat
+            // enough to read its own polygons.
+            guard let v = lib.makeFunction(name: "ribbon_vertex"),
+                  let f = lib.makeFunction(name: "ribbon_oit_fragment") else {
                 throw RenderError.missingShaderFunction
             }
             let d = MTLRenderPipelineDescriptor()
@@ -206,6 +211,11 @@ public final class TransparencyPass {
         enc.setVertexTexture(palette, index: 0)
         var a = alpha
         enc.setFragmentBytes(&a, length: MemoryLayout<Float>.stride, index: 0)
+        // The light rig lives in the camera uniforms, and the fragment
+        // stage needs them as much as the vertex stage does.
+        enc.setFragmentBytes(&uniforms,
+                             length: MemoryLayout<CameraUniforms>.stride,
+                             index: 1)
         enc.drawIndexedPrimitives(type: .triangle,
                                   indexCount: mesh.indexCount,
                                   indexType: .uint32, indexBuffer: ib,

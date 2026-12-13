@@ -505,3 +505,109 @@ public enum SurfaceBuilder {
     }
 
 }
+
+/// **WHAT A CLOSED SURFACE OWES, COUNTED.**
+///
+/// Every edge of a closed surface has exactly two triangles. One means a
+/// boundary — a hole, or a flap with a free edge. More than two means a
+/// non-manifold seam: sheets meeting along an edge, which a closed surface
+/// cannot have and a marching-cubes mesh produces at its ambiguous cases.
+///
+/// None of this is visible while a surface is opaque: the extra sheets are
+/// inside, behind a wall. Draw the same mesh at 50% and every one of them
+/// accumulates, and they read as small hard-edged patches a few shades
+/// darker than the surface around them — "blotchy", in the word Marc used
+/// for surfaces on 2026-12-12. Proved by deleting exactly the triangles
+/// that touch a seam edge and rendering again: the patches were replaced
+/// by HOLES of the same shape in the same places.
+///
+/// Welds by position first. Marching cubes emits a vertex per cell, so a
+/// shared edge is two coincident vertices and index adjacency alone calls
+/// every triangle its own island — the first version of this measurement
+/// did exactly that and reported zero edges.
+public struct Manifoldness: Sendable, Equatable {
+    /// Connected components, after welding.
+    public var components: Int
+    /// Edges with one triangle.
+    public var boundary: Int
+    /// Edges with more than two.
+    public var seam: Int
+    /// Edges in total, as a denominator for the two above.
+    public var edges: Int
+
+    public var isClosedManifold: Bool { boundary == 0 && seam == 0 }
+}
+
+extension InterleavedMesh {
+    /// The same measure, on the mesh a figure actually draws.
+    ///
+    /// Computed by the EXPORT path only. The live viewport rebuilds a
+    /// surface on every drag of a contour slider and §9's budget has no
+    /// room for a dictionary over forty thousand edges in that loop; a
+    /// figure being written to a file has all the time it needs.
+    public func manifoldness() -> Manifoldness {
+        var m = SurfaceMesh()
+        m.positions.reserveCapacity(vertices.count / 8)
+        var i = 0
+        while i + 2 < vertices.count {
+            m.positions.append(SIMD3(vertices[i], vertices[i + 1],
+                                     vertices[i + 2]))
+            i += 8
+        }
+        m.indices = indices
+        return m.manifoldness()
+    }
+}
+
+extension SurfaceMesh {
+    /// Quantised position key. 1/2048 Å is far below any feature and far
+    /// above the float error of a coincident vertex.
+    private func weldKey(_ v: UInt32) -> SIMD3<Int32> {
+        let p = positions[Int(v)]
+        return SIMD3<Int32>(Int32((p.x * 2048).rounded()),
+                            Int32((p.y * 2048).rounded()),
+                            Int32((p.z * 2048).rounded()))
+    }
+
+    public func manifoldness() -> Manifoldness {
+        var at: [SIMD3<Int32>: UInt32] = [:]
+        func weld(_ v: UInt32) -> UInt32 {
+            let k = weldKey(v)
+            if let j = at[k] { return j }
+            at[k] = v
+            return v
+        }
+        var count: [UInt64: Int] = [:]
+        var parent: [UInt32: UInt32] = [:]
+        func find(_ a: UInt32) -> UInt32 {
+            var r = a
+            while let p = parent[r], p != r { parent[r] = parent[p] ?? p; r = p }
+            return r
+        }
+        func union(_ a: UInt32, _ b: UInt32) {
+            let x = find(a), y = find(b)
+            if parent[x] == nil { parent[x] = x }
+            if parent[y] == nil { parent[y] = y }
+            if x != y { parent[find(x)] = find(y) }
+        }
+        var i = 0
+        while i + 2 < indices.count {
+            let t = (weld(indices[i]), weld(indices[i + 1]),
+                     weld(indices[i + 2]))
+            for v in [t.0, t.1, t.2] where parent[v] == nil { parent[v] = v }
+            union(t.0, t.1); union(t.0, t.2)
+            for (x, y) in [(t.0, t.1), (t.1, t.2), (t.2, t.0)] where x != y {
+                let lo = min(x, y), hi = max(x, y)
+                count[UInt64(lo) << 32 | UInt64(hi), default: 0] += 1
+            }
+            i += 3
+        }
+        var roots: Set<UInt32> = []
+        for v in parent.keys { roots.insert(find(v)) }
+        return Manifoldness(
+            components: roots.count,
+            boundary: count.values.filter { $0 == 1 }.count,
+            seam: count.values.filter { $0 > 2 }.count,
+            edges: count.count)
+    }
+}

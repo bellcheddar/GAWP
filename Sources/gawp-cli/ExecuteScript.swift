@@ -1413,6 +1413,28 @@ func executeScript(_ script: Script, to outPath: String,
     // A traced frame replaces the raster render and nothing else: every
     // composition step below — legend, scale bar, colour-vision check,
     // provenance — runs on whichever one this is.
+    // **WHAT THE SURFACE MESH OWES AS A CLOSED SURFACE.**
+    //
+    // A closed surface has two triangles on every edge. Where it has more,
+    // sheets meet along an edge — and those extra sheets are invisible
+    // under an opaque surface and read as small dark patches through a
+    // transparent one, which is the "blotchy" in Marc's note of
+    // 2026-12-12. Reported because it is a property of the figure being
+    // written, and because a number that is never printed is a number
+    // nobody checks. Export only: see `InterleavedMesh.manifoldness`.
+    if let mesh = state.surfaceOverModel ?? state.surfaceMesh,
+       mesh.vertexCount > 0 {
+        let m: Manifoldness = mesh.manifoldness()
+        if !m.isClosedManifold {
+            let pct = Double(m.seam) / Double(max(m.edges, 1)) * 100
+            print("mesh      \(m.seam) of \(m.edges) surface edges carry "
+                  + "more than two triangles "
+                  + "(\(String(format: "%.1f", pct))%), "
+                  + "\(m.boundary) carry one, \(m.components) component(s) "
+                  + "— a closed surface has none of the first two")
+        }
+    }
+
     var frame = try tracedFrame ?? renderer.render(
         geometry: state.geometry, bonds: state.bonds, ribbon: state.ribbon,
         instances: state.instances, camera: camera,

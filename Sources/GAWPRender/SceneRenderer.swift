@@ -1705,6 +1705,21 @@ public enum SceneRenderer {
                                + "\(SurfaceBuilder.distinctColours(in: mesh)) "
                                + "colours — drawn over the polymer style "
                                + "rather than replacing it (task 2.13)")
+                    } else if let asked = scene.inOrder(scene.transparency)
+                        .first(where: { surfaceKeys[$0.key] != nil })?.value,
+                        asked > 0, asked < 1 {
+                        // **A SURFACE WITH NOTHING UNDER IT IS STILL
+                        // TRANSPARENT.** The first version of the
+                        // accumulation path only looked at the branch
+                        // where a polymer style sits underneath, so
+                        // `show the protein as surface, 50% transparent`
+                        // on its own came out solid — the same defect
+                        // that path was written to fix, two lines away
+                        // from the fix. Seen in a figure, not reasoned
+                        // about: it rendered identically to the opaque
+                        // one, pixel for pixel.
+                        transparentSurface = mesh
+                        state.surfaceAlpha = 1 - asked
                     } else {
                         // The surface IS the figure, and the single slot is
                         // the cheapest way to draw it.
@@ -1951,14 +1966,6 @@ public enum SceneRenderer {
                 if let over = overlaySurface, over.vertexCount > 0 {
                     state.surfaceInRibbon = m.append(
                         vertices: over.vertices, indices: over.indices)
-                }
-                // AND THE TRANSPARENT ONE, IN ITS OWN BUFFER. Same mesh,
-                // same vertex layout, same palette — a different pass.
-                if let clear = transparentSurface, clear.vertexCount > 0,
-                   let sm = try? RibbonMesh(device: device),
-                   sm.upload(vertices: clear.vertices,
-                             indices: clear.indices) {
-                    state.transparentSurface = sm
                 }
                 // **AND THE DENSITY, carved.** See the note where
                 // `mapOverlay` is set: nothing in the app ever read
@@ -2221,6 +2228,18 @@ public enum SceneRenderer {
             notify("style     \(style) on \(key) NOT DRAWN in v1")
         }
 
+        // **THE TRANSPARENT SURFACE, UPLOADED WHEREVER IT CAME FROM.**
+        //
+        // This lived inside the branch that builds a polymer style's mesh,
+        // so `show the protein as surface, 50% transparent` with no
+        // cartoon under it reached this far with the mesh in hand and
+        // nothing to draw it from — a blank page, found by rendering one.
+        // Both branches that can set it are above; this is below both.
+        if let clear = transparentSurface, clear.vertexCount > 0,
+           let sm = try? RibbonMesh(device: device),
+           sm.upload(vertices: clear.vertices, indices: clear.indices) {
+            state.transparentSurface = sm
+        }
         geometry.write(visible: visible)
         // **HOW MANY ATOMS THE IMPOSTOR PASS ACTUALLY DRAWS.**
         //
