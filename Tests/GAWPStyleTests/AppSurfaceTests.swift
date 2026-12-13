@@ -2179,7 +2179,16 @@ struct V12WiringTests {
         // shared rule rather than carrying its own.
         #expect(src.contains("Theme.of(preference: requests.appearance"),
                 "the view selects a palette by itself again")
-        #expect(src.contains("Appearance: System"),
+        // **THE MECHANISM, NOT THE LABEL.** This read
+        // `src.contains("Appearance: System")` and broke when View was
+        // regrouped and the item became "System" inside a
+        // `Menu("Appearance")` — the way back to following macOS was
+        // still there, one word shorter. What has to hold is that an
+        // appearance menu exists and that one of its items CLEARS the
+        // override; a label is how it is spelled this week.
+        #expect(src.contains("Menu(\"Appearance\")"),
+                "there is no appearance menu")
+        #expect(src.contains("FileRequests.shared.appearance = nil"),
                 "there is no way back to following macOS")
         // Statements and echo lines can be copied.
         #expect(src.contains(".textSelection(.enabled)"),

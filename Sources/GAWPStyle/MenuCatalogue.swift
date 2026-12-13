@@ -112,6 +112,12 @@ public enum MenuCatalogue {
 
     /// **VIEW.** Camera only — the appearance and colour-vision groups are
     /// chrome and write nothing, so they stay where they are.
+    /// The camera, as a tree, so the View menu draws it the way every
+    /// other menu draws its items. Same two commands as `view`.
+    public static var viewTree: [MenuEntry] {
+        view.map { .command($0) }
+    }
+
     public static let view: [MenuCommand] = [
         MenuCommand("Look at Everything", "look at atoms", key: "0"),
         MenuCommand("Look at the Ligand", "look at the ligand",

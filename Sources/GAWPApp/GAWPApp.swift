@@ -1134,99 +1134,139 @@ struct GAWPApp: App {
             // reach them. Three states rather than two: "System" has to be
             // nameable, or a user who switches to Light can never get back to
             // following their Mac without quitting.
+            // **VIEW WAS TWENTY-FIVE ITEMS OF FOUR DIFFERENT KINDS.**
+            //
+            // Fable's defect 8, and the one proposal 1 cannot fix by
+            // itself: View is not a verb, so "the menu's name is the
+            // first word of the line it writes" says nothing about it.
+            // What it held was six sequence colourings, a marker toggle,
+            // two camera commands, four panel toggles, three sequence
+            // zooms, three appearances, an air-gap switch and four
+            // colour-vision settings — in one flat list, in that order,
+            // with the camera buried in the middle of it.
+            //
+            // Grouped by what the item acts on, which is the only thing
+            // the four kinds differ by: the figure's camera, the
+            // window's panels, the sequence row, and the app itself.
+            //
+            // **ALL OF IT IS STILL CHROME AND STILL WRITES NO
+            // SENTENCE** — Fable's rule 3: would the exported figure, or
+            // the session on reload, differ? It would not. The camera
+            // group is the exception and always was: those two come from
+            // `MenuCatalogue.view` and go through `submit` like every
+            // other sentence.
             CommandGroup(after: .toolbar) {
                 Divider()
-                // **CHROME, SO NO SENTENCE.** Fable's rule 3: would the
-                // exported figure, or the session on reload, differ? It
-                // would not — this changes which question the sequence row
-                // answers, not what the figure is.
-                ForEach(SequenceColouring.allCases, id: \.rawValue) { c in
-                    Button("Sequence Colour: \(c.label)") {
-                        FileRequests.shared.sequenceColouringChosen = true
-                        FileRequests.shared.sequenceColouring = c
+                // The camera, FIRST and not buried: it is the only group
+                // here that changes the figure, and ⌘0 is the shortcut a
+                // PyMOL or ChimeraX user reaches for without looking.
+                Self.entries(MenuCatalogue.viewTree)
+                Divider()
+                Menu("Panels") {
+                    Button("Show or Hide Script") {
+                        FileRequests.shared.toggleScript += 1
+                    }
+                    .keyboardShortcut("i", modifiers: [.command, .option])
+                    Button("Show or Hide Sequence") {
+                        FileRequests.shared.toggleSequence += 1
+                    }
+                    .keyboardShortcut("b", modifiers: [.command, .option])
+                    Button("Focus Mode") {
+                        FileRequests.shared.toggleFocus += 1
+                    }
+                    .keyboardShortcut("f", modifiers: [.command, .shift])
+                    Button("Find Residue or Motif…") {
+                        FileRequests.shared.focusSearch += 1
+                    }
+                    .keyboardShortcut("f", modifiers: [.command, .option])
+                }
+                Menu("Sequence") {
+                    Button("Zoom In") {
+                        FileRequests.shared.zoomIn += 1
+                    }
+                    .keyboardShortcut("]", modifiers: [.command])
+                    Button("Zoom Out") {
+                        FileRequests.shared.zoomOut += 1
+                    }
+                    .keyboardShortcut("[", modifiers: [.command])
+                    // **⌥⌘0, BECAUSE ⌘0 IS ALREADY TAKEN.**
+                    // `MenuCatalogue.viewTree` binds ⌘0 to `look at
+                    // atoms` — "Look at Everything". Two menu items
+                    // sharing a shortcut is not two ways to do
+                    // something: AppKit fires one and the other
+                    // advertises a key that does nothing, with no
+                    // warning at build time and nothing on screen to
+                    // say which lost. The 3D view keeps the bare ⌘0,
+                    // which is what "fit everything" means in PyMOL
+                    // and ChimeraX; the sequence panel's own fit takes
+                    // the modifier, beside its ⌘[ and ⌘] neighbours.
+                    Button("Fit Chain") {
+                        FileRequests.shared.fitChain += 1
+                    }
+                    .keyboardShortcut("0", modifiers: [.command, .option])
+                    Divider()
+                    // The sequence row's colouring is a question about
+                    // the row, not about the figure: it changes which
+                    // question the row answers, so it belongs under the
+                    // row and not beside the figure's own colourings.
+                    Menu("Colour") {
+                        ForEach(SequenceColouring.allCases,
+                                id: \.rawValue) { c in
+                            Button(c.label) {
+                                FileRequests.shared.sequenceColouringChosen = true
+                                FileRequests.shared.sequenceColouring = c
+                            }
+                        }
                     }
                 }
-                // **CHROME, SO NO SENTENCE**, by the same rule: the markers
-                // are drawn over the figure by SwiftUI and never enter it,
-                // so an export is identical either way.
+                // The markers are drawn over the figure by SwiftUI and
+                // never enter it, so an export is identical either way.
                 Button(FileRequests.shared.siteMarkersVisible
                        ? "Hide Site Markers" : "Show Site Markers") {
                     FileRequests.shared.siteMarkersVisible.toggle()
                 }
                 Divider()
-                Self.items(MenuCatalogue.view)
-                Divider()
-                // **CHROME, SO NO SENTENCE**, by the same rule: hiding the
-                // script does not change the figure, and an export is
-                // identical either way. The shortcuts are Fable's.
-                Button("Show or Hide Script") {
-                    FileRequests.shared.toggleScript += 1
+                Menu("Appearance") {
+                    // Three states rather than two: "System" has to be
+                    // nameable, or a user who switches to Light can
+                    // never get back to following their Mac without
+                    // quitting.
+                    Button("System") {
+                        FileRequests.shared.appearance = nil
+                    }
+                    ForEach(Theme.Appearance.allCases, id: \.rawValue) { a in
+                        Button(a.rawValue.capitalized) {
+                            FileRequests.shared.appearance = a
+                        }
+                    }
                 }
-                .keyboardShortcut("i", modifiers: [.command, .option])
-                Button("Show or Hide Sequence") {
-                    FileRequests.shared.toggleSequence += 1
-                }
-                .keyboardShortcut("b", modifiers: [.command, .option])
-                Button("Focus Mode") {
-                    FileRequests.shared.toggleFocus += 1
-                }
-                .keyboardShortcut("f", modifiers: [.command, .shift])
-                Button("Find Residue or Motif…") {
-                    FileRequests.shared.focusSearch += 1
-                }
-                .keyboardShortcut("f", modifiers: [.command, .option])
-                // **CHROME AGAIN**: which part of the sequence is on
-                // screen does not change the figure, and an exported
-                // figure carries no sequence panel at all.
-                Button("Sequence: Zoom In") {
-                    FileRequests.shared.zoomIn += 1
-                }
-                .keyboardShortcut("]", modifiers: [.command])
-                Button("Sequence: Zoom Out") {
-                    FileRequests.shared.zoomOut += 1
-                }
-                .keyboardShortcut("[", modifiers: [.command])
-                Button("Sequence: Fit Chain") {
-                    FileRequests.shared.fitChain += 1
-                }
-                // **⌥⌘0, BECAUSE ⌘0 IS ALREADY TAKEN.** `MenuCatalogue
-                // .view` binds ⌘0 to `look at atoms` — "Look at
-                // Everything". Two menu items sharing a shortcut is not
-                // two ways to do something: AppKit fires one of them and
-                // the other advertises a key that does nothing, with no
-                // warning at build time and nothing on screen to say
-                // which lost. The 3D view keeps the bare ⌘0, which is
-                // what "fit everything" means in PyMOL and ChimeraX; the
-                // sequence panel's own fit takes the modifier, beside its
-                // ⌘[ and ⌘] neighbours.
-                .keyboardShortcut("0", modifiers: [.command, .option])
-                Divider()
-                Button("Appearance: System") {
-                    FileRequests.shared.appearance = nil
-                }
-                ForEach(Theme.Appearance.allCases, id: \.rawValue) { a in
-                    Button("Appearance: \(a.rawValue.capitalized)") {
-                        FileRequests.shared.appearance = a
+                // **ACCESSIBILITY IS A SUBMENU, NOT A SECOND GROUP.** The
+                // four colour-vision items were in their own
+                // `CommandGroup(after: .toolbar)`, which is why they
+                // appeared at the very bottom of View under a divider
+                // with no heading — four items whose relationship to
+                // each other, and to everything above them, the menu
+                // never stated.
+                //
+                // ~8% of men have red–green CVD, and the author cannot
+                // tell by looking, because the colours look fine to them.
+                Menu("Colour Vision") {
+                    Button("Normal") {
+                        FileRequests.shared.colourVision = nil
+                    }
+                    ForEach(ColourVision.allCases, id: \.rawValue) { kind in
+                        Button("Simulate \(kind.displayLabel)") {
+                            FileRequests.shared.colourVision = kind
+                        }
                     }
                 }
                 Divider()
-                // §1.2's switch, where a user can find it rather than in a
-                // preferences sheet the app is not allowed to have.
+                // §1.2's switch, where a user can find it rather than in
+                // a preferences sheet the app is not allowed to have.
                 Button(FileRequests.shared.airGapped
                        ? "Air-Gap Mode: On — nothing leaves this Mac"
                        : "Air-Gap Mode: Off") {
                     FileRequests.shared.airGapped.toggle()
-                }
-            }
-            CommandGroup(after: .toolbar) {
-                Divider()
-                Button("Normal Colour Vision") {
-                    FileRequests.shared.colourVision = nil
-                }
-                ForEach(ColourVision.allCases, id: \.rawValue) { kind in
-                    Button("Simulate \(kind.displayLabel)") {
-                        FileRequests.shared.colourVision = kind
-                    }
                 }
             }
         }
