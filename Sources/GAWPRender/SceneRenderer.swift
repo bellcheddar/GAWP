@@ -2229,8 +2229,30 @@ public enum SceneRenderer {
                 let spared = Set(table.bondless(among: selected,
                                                 atomCount: attrs.atomCount))
                 kept += spared.count
-                for i in selected where !spared.contains(i) {
-                    pr[i * 4 + 3] = BondGeometry.defaultRadius
+                for i in selected {
+                    if spared.contains(i) {
+                        // **A BALL, NOT A FULL SPHERE.**
+                        //
+                        // Keeping the van der Waals radius made the point
+                        // — the ion was drawn — and made it too loudly: a
+                        // potassium at 2.75 Å beside sticks of 0.18 Å is
+                        // the largest thing in the figure. `TracedBondsTests`
+                        // measured it: `show the small molecules as sticks`
+                        // on a file with bondless ions covered so many
+                        // pixels WITHOUT its bonds that the bonds no longer
+                        // added half as much again.
+                        //
+                        // 0.28 of van der Waals is the ball-and-stick
+                        // scale `Style` already defines, and an atom that
+                        // cannot be bonded is exactly what ball-and-stick
+                        // draws as a ball. Visible, larger than the sticks
+                        // around it, and not the subject.
+                        let z = structure.atoms.elementZ[i]
+                        let ball = Style.ballAndStick.sphereRadiusScale ?? 0.28
+                        pr[i * 4 + 3] = Element.radius(z: z) * ball
+                    } else {
+                        pr[i * 4 + 3] = BondGeometry.defaultRadius
+                    }
                 }
             }
             if kept > 0 {

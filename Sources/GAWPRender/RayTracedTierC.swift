@@ -1472,8 +1472,19 @@ public final class RayTracedTierC {
                 // `id * 2 + selected`. Reading the float whole lit every
                 // residue with a non-zero id, which is all of them: the
                 // first build of this drew the entire cartoon selected.
+                //
+                // **AND IT DREW THE ENTIRE SURFACE SELECTED, four builds
+                // later, for the same reason in a different disguise.** The
+                // surface rides in this mesh and packs `colour + fraction`
+                // into the same float, so `fmod` of 7.999 is 1.999 and half
+                // the palette read as selected. The raster shader is told
+                // which mesh it has by a uniform; the tracer is not, and
+                // there is no uniform here to add. A pick id is a WHOLE
+                // number — that is the whole test, and it needs no uniform.
+                float packedID = ribVerts[i0 * 2u + 1u].w;
                 selected = depth == 0
-                    && fmod(ribVerts[i0 * 2u + 1u].w, 2.0) > 0.5;
+                    && packedID == floor(packedID)
+                    && fmod(packedID, 2.0) > 0.5;
             } else if (bondGeometry >= 0
                        && int(hit.instance_id) == bondGeometry) {
                 // A BOND. The normal points away from the axis, and each

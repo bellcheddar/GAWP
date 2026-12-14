@@ -1679,6 +1679,12 @@ func executeScript(_ script: Script, to outPath: String,
             .first { Style(rawValue: scene.styles[$0.key] ?? "")?.group
                         == .surface }?.value
         let alpha = 1 - (asked ?? 0)
+        // **ONLY THIS DRAW READS `normal.w` AS A SEAM.** The cartoon packs
+        // its pick ID into that channel, so the band is switched on around
+        // the surface layer and off again straight after. See
+        // `CameraUniforms.seam`.
+        renderer.seamBand = InterleavedMesh.seamBand
+        defer { renderer.seamBand = 0 }
         let layer = try renderer.render(
             geometry: state.geometry, bonds: state.bonds,
             ribbon: surfRibbon, instances: state.instances,

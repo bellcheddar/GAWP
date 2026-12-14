@@ -165,6 +165,13 @@ public final class ImpostorRenderer {
     /// Handed to the tracer on every frame this renderer asks it for.
     /// Kept because the test of one is the difference from the other.
     var boundaryAA = true
+    /// **HALF THE WIDTH OF THE COLOUR BLEND ACROSS A SURFACE SEAM, IN Å.**
+    ///
+    /// Zero everywhere but the surface layer, because the channel it turns
+    /// on — `normal.w` — is the cartoon's pick ID. Set around the one draw
+    /// that wants it, which is the idiom `boundaryAA` beside it already
+    /// uses. See `CameraUniforms.seam`.
+    public var seamBand: Float = 0
     /// What `coverage` wrote for the guides now in `liveAlbedo`, or nil
     /// when those guides are not the ones it was traced from.
     private var liveCoverage: RayTracedTierC.Coverage?
@@ -1002,7 +1009,8 @@ public final class ImpostorRenderer {
                                       jitter: jitter,
                                       material: appearance,
                                       lighting: lighting,
-                                      boundaryAA: boundaryAA)
+                                      boundaryAA: boundaryAA,
+                                      seamBand: seamBand)
 
         PassTimer.current?.attach("id+colour raster", to: pass)
         guard let cmd = queue.makeCommandBuffer(),
@@ -1131,7 +1139,8 @@ public final class ImpostorRenderer {
                                       height: height,
                                       atomCount: geometry.atomCount,
                                       instanceCount: instanceCount,
-                                      boundaryAA: boundaryAA)
+                                      boundaryAA: boundaryAA,
+                                      seamBand: seamBand)
         PassTimer.current?.attach("raster (timed)", to: pass)
         guard let cmd = queue.makeCommandBuffer(),
               let enc = cmd.makeRenderCommandEncoder(descriptor: pass) else {
@@ -2160,7 +2169,8 @@ public final class ImpostorRenderer {
                                       material: TierAAppearance(
                                           approximating: material),
                                       lighting: lighting,
-                                      boundaryAA: boundaryAA)
+                                      boundaryAA: boundaryAA,
+                                      seamBand: seamBand)
 
         PassTimer.current?.attach("raster present", to: pass)
         guard let cmd = queue.makeCommandBuffer(),

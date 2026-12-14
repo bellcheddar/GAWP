@@ -159,6 +159,10 @@ public enum CylinderShaders {
         // the moment something else does.
         float4   material;      // specExponent, specStrength, posterise, _
         float4   lighting;      // key, fill, rim, ambient
+        // **LAST, LIKE EVERY FIELD ADDED SINCE.** This shader does not
+        // read it; it is declared so the layout matches. See
+        // `CameraUniforms.seam`.
+        float4   seam;          // half width in A, on/off, 0, 0
     };
 
     struct CylinderOut {

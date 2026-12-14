@@ -980,6 +980,30 @@ public struct CameraUniforms: Sendable, Equatable {
     /// `Lighting.intensities` and `Lighting.ambient` have carried the numbers
     /// since the materials work in task 4.14. Nothing read them here.
     public var lighting: SIMD4<Float>
+    /// **THE SEAM BAND — (half width in Å, on/off, 0, 0).**
+    ///
+    /// A surface's colour boundary is EXACT and perfectly hard: the mesh
+    /// cuts each two-colour triangle along the real boundary and puts two
+    /// vertices there, one labelled per side, so every sub-triangle is one
+    /// colour and `boundaryChoice`'s soft path — which only fires on a
+    /// triangle that spans two — never runs. The two fixes cancelled: the
+    /// boundary became a geometrically perfect knife edge. Measured, a one
+    /// pixel transition across it.
+    ///
+    /// Marc, 2026-12-14: *"the surface should be smoother and I want
+    /// smoother transitions between colors, and not straight line edge
+    /// transitions"*.
+    ///
+    /// LAST IN THE STRUCT, and that is not an accident: three Metal files
+    /// declare their own copy of this layout, two of them stop short of the
+    /// end, and a field added anywhere else would misalign every matrix
+    /// after it in those copies. A field at the end is simply not read by a
+    /// shader that does not know about it.
+    ///
+    /// Off by default, so only the draw that asks for it — the surface —
+    /// pays any attention to `normal.w`, which the cartoon packs its pick
+    /// ID into.
+    public var seam: SIMD4<Float> = .zero
 
     public init(camera: Camera, width: Int, height: Int,
                 atomCount: Int = 0, instanceCount: Int = 1,
@@ -987,7 +1011,10 @@ public struct CameraUniforms: Sendable, Equatable {
                 material: TierAAppearance
                     = TierAAppearance(approximating: .matte),
                 lighting: Lighting = .threePoint,
-                boundaryAA: Bool = true) {
+                boundaryAA: Bool = true,
+                /// Half the width of the colour blend, in Ångström. Zero
+                /// leaves the boundary as it was.
+                seamBand: Float = 0) {
         let aspect = Float(width) / Float(max(height, 1))
         // The jitter reaches the shaders through BOTH matrices or the impostor
         // quads land on the jittered projection while their depths come from
@@ -1010,6 +1037,7 @@ public struct CameraUniforms: Sendable, Equatable {
                               boundaryAA ? 1 : 0)
         let i = lighting.intensities
         self.lighting = SIMD4(i.key, i.fill, i.rim, lighting.ambient)
+        seam = SIMD4(seamBand, seamBand > 0 ? 1 : 0, 0, 0)
     }
 }
 

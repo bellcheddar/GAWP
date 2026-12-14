@@ -762,6 +762,11 @@ public enum RibbonShaders {
         float4   material;      // specExponent, specStrength, posterise,
                                 // boundaryAA (this shader only)
         float4   lighting;      // key, fill, rim, ambient
+        // **LAST, AND THAT IS NOT AN ACCIDENT.** See `CameraUniforms.seam`:
+        // two of the three Metal copies of this layout stop short of the
+        // end, and a field added anywhere else misaligns every matrix after
+        // it in those copies.
+        float4   seam;          // half width in A, on/off, 0, 0
     };
 
     struct RibbonVertex {
@@ -838,6 +843,15 @@ public enum RibbonShaders {
         // against the three corners the fragment reads from the buffer.
         // See `ColourBoundary`.
         float3 object;
+        // **HOW FAR FROM THE NEAREST COLOUR SEAM, AND WHAT IS ACROSS IT.**
+        //
+        // `other + fraction`, written by `SurfaceBuilder`. Negative when
+        // the draw is not a surface, which is how the fragment knows to
+        // leave the colour alone. Interpolates safely because every corner
+        // of a triangle in a band agrees on `other` — only two-colour
+        // triangles are cut, and a vertex out of range of any seam names
+        // its OWN colour as the other side, so the mix is a no-op there.
+        float  seam;
     };
 
     vertex RibbonOut ribbon_vertex(
@@ -892,8 +906,28 @@ public enum RibbonShaders {
         out.colour = palette.read(uint(v.positionColour.w));
         // Unpacked; see the note where it is written.
         float packed = v.normal.w;
-        out.selected = fmod(packed, 2.0);
-        out.pickID   = floor(packed / 2.0);
+        if (cam.seam.y > 0.5) {
+            // **A SURFACE PACKS SOMETHING ELSE IN THERE.** The cartoon
+            // stores `(atom + 1) * 2 + selected`; a surface has no atom to
+            // pick and stores the seam instead. One channel, two meanings,
+            // told apart by the draw that set the uniform — which is why
+            // the uniform exists at all.
+            out.seam = packed;
+            out.selected = 0.0;
+            out.pickID = 0.0;
+        } else {
+            out.seam = -1.0;
+            // **A PICK ID IS A WHOLE NUMBER.** A surface packs
+            // `colour + fraction` into this channel, so a draw that
+            // renders one without setting the uniform would read 0.999 as
+            // "selected" and highlight the whole surface. It cost 1.63 to
+            // 3.40 of temporal error before anyone saw it, because the
+            // highlight is subtle and the figure still looked like a
+            // figure.
+            bool whole = packed == floor(packed);
+            out.selected = whole ? fmod(packed, 2.0) : 0.0;
+            out.pickID   = whole ? floor(packed / 2.0) : 0.0;
+        }
         return out;
     }
 
@@ -973,6 +1007,28 @@ public enum RibbonShaders {
                 nearest = mix(candidate[c.second], candidate[c.first],
                               c.share);
             }
+        }
+        // **THE SEAM BAND.**
+        //
+        // The cut that made the boundary exact also made it a knife edge:
+        // every sub-triangle is one colour, so the soft path above finds no
+        // second colour and never fires. Measured across a chain boundary
+        // on 1BL8, a ONE pixel transition.
+        //
+        // `0.5 + 0.5 * t` rather than `t` is what makes this continuous. At
+        // the seam t is zero on BOTH sides and both compute the same even
+        // mix, so the two ramps meet at the same colour instead of at a
+        // step. A pixel's width of ramp either side is an antialias; this
+        // is `SurfaceBuilder.seamBand` of real width, which also dissolves
+        // the straight segment the boundary draws inside each triangle.
+        //
+        // Marc, 2026-12-14: *"smoother transitions between colors, and not
+        // straight line edge transitions"*.
+        if (cam.seam.y > 0.5 && in.seam >= 0.0) {
+            float otherSlot = floor(in.seam);
+            float t = clamp(in.seam - otherSlot, 0.0, 1.0);
+            float3 across = palette.read(uint(otherSlot)).rgb;
+            nearest = mix(across, nearest, 0.5 + 0.5 * t);
         }
         float4 base = float4(nearest, in.colour.a);
         // Two-sided lighting: a ribbon is thin and its inside face is visible

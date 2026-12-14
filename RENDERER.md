@@ -760,3 +760,134 @@ interest". In this structure they are the subject. The file says so — it
 carries `metalc` coordination records for all three — but reading
 `_struct_conn` to tell a functional metal from a buffer salt is a separate
 change.
+
+## 2026-12-14 — the two colour-boundary fixes cancelled each other
+
+Marc: *"the surface should be smoother and I want smoother transitions
+between colors, and not straight line edge transitions"*.
+
+There are two mechanisms for a surface colour boundary in this repo and
+each one disables the other.
+
+`SurfaceBuilder` cuts every two-colour triangle along the real boundary,
+found by bisection on the colour field, and puts **two** vertices at each
+crossing, one labelled per side — so the boundary is exact rather than a
+choice between lattice points. `ribbon_fragment` softens a colour edge by
+finding a second colour among its triangle's three corners.
+
+After the cut there is never a second colour. Every sub-triangle is one
+colour by construction, `boundaryChoice` returns `second == first`, and the
+soft path returns without doing anything. The boundary became a
+geometrically perfect knife edge: measured on 1BL8 coloured by chain, a
+**one pixel** transition.
+
+**The band.** Each vertex now carries how far it is from the nearest seam
+and which colour is across it, as `other + fraction` packed into
+`normal.w`, and the fragment mixes the two by `0.5 + 0.5 * fraction`. The
+half rather than the fraction itself is what makes it continuous: at the
+seam both sides compute the same even mix, so the two ramps meet at one
+colour instead of at a step. 0.8 Å either side — a little over one voxel
+at the mesher's 0.5 Å sampling, so the band also covers the straight
+segment the boundary polyline draws inside each triangle, which is the
+other half of what Marc asked for.
+
+**`normal.w`, because there is no ninth float.** The surface borrows the
+RIBBON's vertex format and widening one side of a shared buffer
+reinterprets the other at the wrong offset. That channel is the cartoon's
+pick ID, so the band is switched on by a uniform around the one draw that
+wants it. `CameraUniforms.seam` is LAST in the struct: two of the three
+Metal copies of that layout stop short of the end, and a field anywhere
+else misaligns every matrix after it in those copies.
+
+**And sharing vertices broke it.** One channel holds two numbers and the
+rasteriser interpolates the whole float, which is harmless only while every
+corner of a triangle agrees on the integer part. A triangle with one vertex
+on a seam and two inland is exactly the case where they do not, and it is
+the commonest triangle in the band. The first version drew a bright yellow
+fringe along every teal/salmon boundary — two colours that mix to pale
+green, so the fringe was not a blend at all but a third palette slot read
+by accident. Band triangles are now unshared, so the cost follows the
+LENGTH of the boundary, as the cut already does: 1BL8 goes from 106,464
+vertices to 187,692 with the triangle count unchanged.
+
+**Measured.** Hard colour steps across the boundary fell from 1,208 to 858
+(−29%), the median step from 76 to 56 of 255, p90 from 187 to 165. The
+cartoon is byte-identical, twice over — the uniform gate holds.
+
+**Where it was actually wrong.** The APP's surface boundaries were already
+soft: with the band forced to zero, an app screenshot of 1BL8 by chain
+differs by 0.06%. So this is the export path, which is where the knife edge
+was measured and where it is now a band. Marc's image was an exported
+figure, not the viewport.
+
+**Still open.** Some hard steps remain. Three-colour triangles are
+deliberately not cut — three colours meet at a point, not along a line —
+so no seam vertex is placed there and the band does not reach them.
+
+## 2026-12-14 — and it drew the entire surface selected
+
+The band shipped behind a uniform so the cartoon's pick ID would be safe.
+It was not safe, and the suite found it in a place I had already checked
+and cleared.
+
+`show the protein as surface` on 1UBQ got slower to converge while it
+turned: `MotionFlickerTests` measured the temporal error at 3.40 where it
+had been 1.63, and the frame-to-frame mean doubled with it. Nothing looked
+broken in a still.
+
+**Three wrong answers first,** each of which cost a 160-second run:
+
+*That the band's gradients are harder to reuse.* Plausible — a reprojected
+frame resolves a flat colour exactly and a ramp approximately. Killed by
+narrowing the band to 0.4 Å and getting a **bit-identical** number.
+A measurement that does not move when its supposed cause moves is a
+measurement of something else.
+
+*That it was the bondless-ion change in the same working tree.* Reverted
+it; the number did not move.
+
+*That it was the band at all.* Set the band to zero — the whole mechanism
+off — and the number **did not move**. Which left only the value written
+into the channel, independent of anything reading it as a band.
+
+**`fmod(packed, 2.0) > 0.5`, in the tracer.** The raster shader was taught
+to refuse a fractional pick ID and the traced path has the same decode at
+`RayTracedTierC.swift:1476`, with no uniform to tell it what mesh it has.
+`fmod(7.999, 2)` is 1.999, so roughly half the palette read as selected and
+the figure traced with a highlight over half its area, every frame.
+
+Its own comment, four builds old, says *"the first build of this drew the
+entire cartoon selected"*. The same bug, in the same line, caught the same
+way, by a mesh that did not exist when it was written.
+
+**A pick ID is a whole number.** That is the entire test, it needs no
+uniform, and it is now in both decoders. The uniform still gates the band;
+the whole-number check is what makes the channel safe to share at all —
+and the next mesh to borrow this format will not need to know the rule to
+be protected by it.
+
+**One gap left, named.** The tracer has no seam uniform, so a surface
+rendered THROUGH the tracer alone still has hard colour edges. Nothing
+Marc sees goes down that path — the export rasterises the surface layer
+and composites it over the traced model, which is why the exported figure
+blends and the flicker fixture does not — but a future traced-only surface
+would need the band taught to that shader too.
+
+## 2026-12-14 — a ball, not a full sphere
+
+The lone-ion fix had a size, and I did not choose it; I kept whatever the
+sphere pass had already written, which is the full van der Waals radius.
+A potassium at 2.75 Å beside sticks of 0.18 Å is the largest object in the
+figure, and the ion was supposed to be *present*, not the subject.
+
+`TracedBondsTests` is what said so. It renders `show the small molecules
+as sticks` twice, once with the bond list withheld, and requires the bonds
+to add half as much again in covered pixels. On a file with bondless ions
+the atoms alone now covered so much that the bonds could not clear the
+bar. The test was not measuring ion size and found it anyway, because an
+oversized atom and a missing bond look the same to a pixel count.
+
+0.28 of van der Waals is the ball-and-stick scale `Style` already defines,
+and an atom that cannot be bonded is exactly what ball-and-stick draws as
+a ball. On 1BL8 the three channel potassiums stay plainly visible and
+plainly not the point.

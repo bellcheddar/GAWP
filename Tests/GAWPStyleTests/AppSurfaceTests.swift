@@ -2320,6 +2320,19 @@ struct RibbonSecondaryTrackTests {
 /// lasso legal in this app at all: the drag is a way of typing. The grammar
 /// accepts `residues 10 to 20` and `residues 10 and 12`, so an arbitrary set
 /// has to compress into those.
+// **THESE PINNED A SENTENCE THE PARSER REFUSES.**
+//
+// `residues 1 to 3 and 7 and 20 to 22 of chain A` was asserted here and
+// came back from the grammar as *"Filters intersect by juxtaposition"*:
+// GRAMMAR.md §5.1 makes a range a filter-term and §5.2 keeps `and` off
+// filters, so a range cannot be joined to a list. The lasso was the only
+// thing writing that shape, and this test was the only thing claiming it
+// was right. Marc, 2026-12-14: *"lasso not working"*.
+//
+// Each run is now a whole noun phrase carrying its own chain, joined where
+// `and` is legal. `LassoPhraseTests` checks the half this suite cannot: it
+// PARSES every sentence it generates, which is what would have caught this
+// the first time.
 @Suite("a residue set becomes a phrase")
 struct SelectionPhraseTests {
     @Test("one residue is singular")
@@ -2332,7 +2345,7 @@ struct SelectionPhraseTests {
     @Test("a run of three or more becomes a range")
     func runs() {
         #expect(SelectionPhrase.residues([10, 11, 12], chain: "A")
-                == "residues 10 to 12 of chain A",
+                == "residues from 10 to 12 of chain A",
                 "got \(String(describing: SelectionPhrase.residues([10, 11, 12], chain: "A")))")
     }
 
@@ -2354,7 +2367,8 @@ struct SelectionPhraseTests {
     @Test("runs and singles mix")
     func mixed() {
         #expect(SelectionPhrase.residues([1, 2, 3, 7, 20, 21, 22], chain: "A")
-                == "residues 1 to 3 and 7 and 20 to 22 of chain A",
+                == "residues from 1 to 3 of chain A and residues from "
+                   + "20 to 22 of chain A and residue 7 of chain A",
                 "got \(String(describing: SelectionPhrase.residues([1, 2, 3, 7, 20, 21, 22], chain: "A")))")
     }
 

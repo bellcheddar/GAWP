@@ -350,11 +350,11 @@ struct CameraTests {
     @Test("the uniform struct matches what the shaders declare")
     func uniformLayout() throws {
         // viewProjection, view, projection (3 × float4x4 = 192)
-        // + eye, viewport, depthParams, instancing, material, lighting
-        // (6 × float4 = 96).
-        let matrices = 3 * 64, vectors = 6 * 16
+        // + eye, viewport, depthParams, instancing, material, lighting,
+        // seam (7 × float4 = 112).
+        let matrices = 3 * 64, vectors = 7 * 16
         #expect(MemoryLayout<CameraUniforms>.size == matrices + vectors)
-        #expect(MemoryLayout<CameraUniforms>.size == 288)
+        #expect(MemoryLayout<CameraUniforms>.size == 304)
         #expect(MemoryLayout<CameraUniforms>.stride % 16 == 0)
 
         // EVERY FIELD, IN EVERY SOURCE — not just the newest one.
@@ -396,7 +396,7 @@ struct CameraTests {
                 fields.append(String(name))
             }
         }
-        #expect(fields.count == 6 + 3,
+        #expect(fields.count == 7 + 3,
                 "parsed \(fields.count) fields from CameraUniforms: \(fields)")
         for (name, source) in [("ImpostorShaders", ImpostorShaders.source),
                                ("CylinderShaders", CylinderShaders.source),

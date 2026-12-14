@@ -61,6 +61,14 @@ public struct InterleavedMesh: Sendable {
     /// the triangle list stopped compiling the moment the constant
     /// existed. The compiler caught it; a shadow that merely changed
     /// which overload was picked would not have.
+    /// Half the width of the colour blend across a seam, in Ångström.
+    ///
+    /// 0.8 Å is a little over one voxel at the 0.5 Å sampling the mesher
+    /// uses, so the band covers the straight segment the boundary polyline
+    /// draws inside each triangle — which is the other half of what Marc
+    /// asked for, *"not straight line edge transitions"*. Wider reads as a
+    /// smear and stops saying where the boundary is.
+    public static let seamBand: Float = 0.8
     public static let floatsPerVertex = 8
     public var vertexCount: Int { vertices.count / Self.floatsPerVertex }
     public var triangleCount: Int { indices.count / 3 }
@@ -148,10 +156,12 @@ public struct InterleavedMesh: Sendable {
         // point, not along a line, and a straight cut there would state
         // an adjacency the field does not have; they keep the quartered
         // form above, which is what the eye reads as a corner anyway.
+        // Hoisted out of the cut below: the seam band needs to know which
+        // vertices were put ON the boundary, and that is exactly this.
+        var crossings: [UInt64: (UInt32, UInt32)] = [:]
         if colours.count == positions.count {
             var cut: [UInt32] = []
             cut.reserveCapacity(tris.count)
-            var crossings: [UInt64: (UInt32, UInt32)] = [:]
 
             /// Where along `a`→`b` the field changes, as two new
             /// vertices: the one labelled like `a`, then like `b`.
@@ -220,11 +230,156 @@ public struct InterleavedMesh: Sendable {
         }
 
         indices = tris
-        vertices.reserveCapacity(positions.count * Self.floatsPerVertex)
-        for (i, p) in positions.enumerated() {
-            let n = normals[i]
-            vertices.append(contentsOf: [p.x, p.y, p.z, Float(colours[i]),
-                                         n.x, n.y, n.z, 0])
+
+        // **THE SEAM, AND HOW FAR EACH VERTEX IS FROM IT.**
+        //
+        // The cut above makes the boundary EXACT and, in the same stroke,
+        // perfectly hard: two vertices at every crossing, one labelled per
+        // side, so every sub-triangle is a single colour. `ribbon_fragment`
+        // softens a colour edge by finding a second colour among its
+        // triangle's three corners — and after the cut there is never one.
+        // The two fixes cancelled. Measured on 1BL8 coloured by chain, the
+        // transition across a boundary is ONE pixel: a knife edge.
+        //
+        // Marc, 2026-12-14: *"the surface should be smoother and I want
+        // smoother transitions between colors, and not straight line edge
+        // transitions"*.
+        //
+        // So each vertex carries how far it is from the nearest seam and
+        // what colour lies on the other side of it, and the fragment mixes
+        // the two over a band. At the seam itself both sides compute the
+        // same even mix, which is what makes the blend continuous across
+        // it rather than two ramps meeting at a step.
+        //
+        // **PACKED INTO `normal.w`, because there is no ninth float.** The
+        // surface borrows the RIBBON's vertex format and widening one side
+        // of a shared buffer reinterprets the other at the wrong offset —
+        // geometry that still draws, which is the failure a renderer cannot
+        // see. `other + fraction` survives interpolation as long as every
+        // corner of a triangle agrees on `other`, which holds here: only
+        // two-colour triangles are cut, and a vertex out of range of any
+        // seam stores its OWN colour as the other side, which makes the
+        // mix a no-op whatever the fraction interpolates to.
+        let band = Self.seamBand
+        var seamDistance = [Float](repeating: band, count: positions.count)
+        var seamOther = colours
+        for (key, made) in crossings {
+            _ = key
+            for (v, partner) in [(made.0, made.1), (made.1, made.0)] {
+                seamDistance[Int(v)] = 0
+                seamOther[Int(v)] = colours[Int(partner)]
+            }
+        }
+        // Relax outward over the mesh's own edges. Three rounds reach about
+        // three vertices, and at 0.5 Å sampling that is past the band — the
+        // cap is what stops it, not the round count.
+        var edges: [[UInt32]] = Array(repeating: [],
+                                      count: positions.count)
+        var e = 0
+        while e + 2 < tris.count {
+            let t = (tris[e], tris[e + 1], tris[e + 2])
+            e += 3
+            edges[Int(t.0)].append(contentsOf: [t.1, t.2])
+            edges[Int(t.1)].append(contentsOf: [t.0, t.2])
+            edges[Int(t.2)].append(contentsOf: [t.0, t.1])
+        }
+        for _ in 0..<3 {
+            for v in 0..<positions.count {
+                for u in edges[v] {
+                    let d = seamDistance[Int(u)]
+                        + simd_distance(positions[v], positions[Int(u)])
+                    if d < seamDistance[v] {
+                        seamDistance[v] = d
+                        seamOther[v] = seamOther[Int(u)]
+                    }
+                }
+            }
+        }
+
+        // **`other` HAS TO BE CONSTANT ACROSS A TRIANGLE, and sharing
+        // vertices is what stops it being.**
+        //
+        // `other + fraction` is one channel holding two numbers, and the
+        // rasteriser interpolates the whole float. That is harmless while
+        // every corner agrees on the integer part and nonsense the moment
+        // they do not: `floor` then lands on whatever slot lies between
+        // them. A triangle with one vertex ON a seam (other = B) and two
+        // inland (other = their own A) is exactly that, and it is the
+        // commonest triangle in the band.
+        //
+        // The first version shared vertices and drew a bright yellow fringe
+        // along every teal/salmon boundary — two colours that mix to pale
+        // green, so the fringe was not a blend at all but a third slot read
+        // by accident.
+        //
+        // So a triangle that touches the band gets its own three vertices,
+        // all carrying the `other` of whichever corner is nearest the seam.
+        // Only band triangles are unshared, so the cost follows the LENGTH
+        // of the boundary, as the cut above does.
+        var outPositions = positions
+        var outNormals = normals
+        var outColours = colours
+        // **A MESH WITH NO SEAM WRITES NOTHING, and that is not an
+        // optimisation.**
+        //
+        // `normal.w` is the CARTOON's pick ID, and the vertex shader tells
+        // the two apart by a uniform that only the surface layer sets. A
+        // draw that renders a surface WITHOUT setting it decodes
+        // `colour + 0.999` as `selected = fmod(0.999, 2) = 0.999` — and
+        // draws the whole surface as a selected object. That is exactly
+        // what happened: `show the protein as surface` on 1UBQ is a single
+        // colour with no seam anywhere, and its temporal error doubled,
+        // from 1.63 to 3.40, because every frame was drawing a highlight.
+        //
+        // So a single-colour surface writes the zero it always wrote, and
+        // the fragment's own decode refuses a fractional pick ID besides.
+        // Two guards, because the channel is shared and the failure is
+        // silent.
+        // **ZERO IS A VALID SEAM VALUE, WHICH IS WHY NOTHING MAY WRITE
+        // IT.** `other + fraction` with both zero reads as "palette slot 0,
+        // right on the seam", and the fragment duly mixed half of slot 0
+        // into every pixel: a salmon surface came out nearly white. Every
+        // vertex names its OWN colour as the other side instead, which
+        // makes the mix a no-op wherever there is no seam to cross.
+        let hasSeam = !crossings.isEmpty
+        var outPacked = positions.indices.map {
+            Float(colours[$0]) + 0.999
+        }
+        var unshared: [UInt32] = []
+        unshared.reserveCapacity(indices.count)
+        var t = 0
+        while t + 2 < indices.count {
+            let v = (Int(indices[t]), Int(indices[t + 1]),
+                     Int(indices[t + 2]))
+            t += 3
+            let ds = [seamDistance[v.0], seamDistance[v.1],
+                      seamDistance[v.2]]
+            guard hasSeam, let near = ds.min(), near < band else {
+                unshared.append(contentsOf: [UInt32(v.0), UInt32(v.1),
+                                             UInt32(v.2)])
+                continue
+            }
+            let corner = [v.0, v.1, v.2][ds.firstIndex(of: near)!]
+            let other = Float(seamOther[corner])
+            for (k, idx) in [v.0, v.1, v.2].enumerated() {
+                _ = k
+                outPositions.append(positions[idx])
+                outNormals.append(normals[idx])
+                outColours.append(colours[idx])
+                // Capped below 1 so `floor` always recovers `other`: at
+                // exactly 1.0 it would read the next palette slot.
+                let f = min(seamDistance[idx] / max(band, 1e-6), 0.999)
+                outPacked.append(other + f)
+                unshared.append(UInt32(outPositions.count - 1))
+            }
+        }
+        indices = unshared
+
+        vertices.reserveCapacity(outPositions.count * Self.floatsPerVertex)
+        for (i, p) in outPositions.enumerated() {
+            let n = outNormals[i]
+            vertices.append(contentsOf: [p.x, p.y, p.z, Float(outColours[i]),
+                                         n.x, n.y, n.z, outPacked[i]])
         }
     }
 }
