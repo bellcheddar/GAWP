@@ -1269,6 +1269,19 @@ public final class RayTracedTierC {
             }
             float3 p = origin + dir * hit.distance;
             float3 n;
+            // **THE SURFACE THE RAY ACTUALLY HIT, kept beside the one it is
+            // shaded by.** They are the same for a sphere, whose normal is
+            // analytic. For a triangle they are not: a mesh is shaded with
+            // interpolated vertex normals so the facets do not show, and a
+            // shadow ray offset along THAT normal can start below the facet
+            // it came from. It then hits its own neighbour and the pixel
+            // comes back black — the speckle and the short dark dashes on a
+            // traced surface.
+            float3 geoN = float3(0.0);
+            // How far to step off the surface before asking what is in the
+            // way. Fixed at 1e-3 Å it was two and a half orders of magnitude
+            // smaller than a surface triangle.
+            float hitScale = 0.0;
             uint idx = 0;
             // Set by the ribbon branch, which blends three palette colours
             // rather than picking one slot. Every other branch leaves it
@@ -1311,6 +1324,15 @@ public final class RayTracedTierC {
                 // for exactly that triangle.
                 float3 geo = normalize(cross(p1 - p0, p2 - p0));
                 n = length_squared(interp) > 1e-12 ? normalize(interp) : geo;
+                geoN = geo;
+                // The triangle's own size. A surface mesh at 0.5 Å sampling
+                // gives edges of about that; a ribbon's are longer. Scaling
+                // the step to the facet keeps it large enough to clear the
+                // neighbour and small enough not to lift the shadow off its
+                // caster — measured: of the 1,180 regions that stopped being
+                // dark, 1,167 are under 50 px and the median is ONE pixel.
+                hitScale = max(max(length(p1 - p0), length(p2 - p0)),
+                               length(p2 - p1));
                 // A ribbon is two-sided: a sheet lit from behind would come
                 // back black without this.
                 if (dot(n, dir) > 0.0) { n = -n; }
@@ -1452,10 +1474,18 @@ public final class RayTracedTierC {
             float l2 = first ? sequence(pixelKey, lampIndex, 3) : rand(state);
             float3 jl = hemisphere(L, l1 * u.light.w, l2);
             ray sr;
-            sr.origin = p + n * 1e-3;
+            // **OFF THE GEOMETRIC SURFACE, by a fraction of the facet.**
+            // Along the shading normal and by a fixed 1e-3 Å, a smooth-shaded
+            // mesh shadowed itself: `dot(n, L)` can be positive on the
+            // interpolated normal while the facet itself faces away, so the
+            // ray left into its own neighbour and the pixel came back black.
+            float3 offN = length_squared(geoN) > 1e-12 ? geoN : n;
+            if (dot(offN, n) < 0.0) { offN = -offN; }
+            float eps = max(1e-3, hitScale * 0.05);
+            sr.origin = p + offN * eps + n * 1e-3;
             sr.direction = centred && depth == 0 && !softLamp
                 ? L : normalize(mix(L, jl, u.light.w));
-            sr.min_distance = 1e-3;
+            sr.min_distance = eps;
             sr.max_distance = 1e4;
             auto shadow = shadowIsect.intersect(sr, accel, table);
             float lit = shadow.type == intersection_type::none

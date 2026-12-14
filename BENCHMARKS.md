@@ -24129,3 +24129,54 @@ the bar fills from now; the settle is named beside it and not divided by it.
 **What this cost:** it was within one step of being escalated as a G2 stop.
 An instrument that calls the app three times over budget for doing exactly
 what it was designed to do is the number anybody judging §9 reads first.
+
+## Shadow acne on a traced mesh, and two metrics that could not see it
+
+A surface traces when the script says `with shadows`, and the traced
+figure is the one with ChimeraX's depth in it. It also carried scattered
+black speckle and short dark dashes — the "ray-tracing speckling" Marc has
+reported more than once.
+
+**The cause.** The shadow ray left the surface along the SHADING normal,
+by a fixed 1e-3 Å. A mesh is shaded with interpolated vertex normals so
+its facets do not show, and `dot(n, L)` can be positive on that normal
+while the facet itself faces away: the ray starts below its own facet,
+hits a neighbour, and the pixel comes back black. 1e-3 Å is also two and a
+half orders of magnitude smaller than a 0.5 Å surface triangle. The ray
+now leaves along the geometric normal, by 5% of the facet's longest edge.
+
+| 1UBQ surface, traced | regions | pixels |
+|---|---|---|
+| **lost darkness** | **1,180** (1,167 under 50 px, median 1) | 4,162 |
+| gained darkness | 39 (largest 4 px) | 53 |
+
+A thousand one-pixel regions cleared is acne. One or two large ones would
+have been a shadow lifted off its caster, which is the failure to watch
+for. 1ATP's cartoon: 293 regions lost, all under 50 px, 395 px, 167 gained.
+
+### Two metrics, both wrong, one of them for a whole day
+
+**The first counted the scale bar.** It found small dark regions over the
+whole page and scored three different renders at 113, 108 and 121 marks —
+because most of what it found was the scale bar and the legend's type,
+which are identical in every render. On that number the fix was reverted
+as useless. It was restored when a pixel-by-pixel diff showed 4,162 dark
+pixels removed and 53 added.
+
+**The second could only see marks on lit surface.** Rewritten to measure
+the frame before any furniture, it required a mark's surroundings to be
+brighter than 170 — which finds acne on a white lobe and none in the
+mid-tones, where most of it is. It saw 5 of the 1,180 regions. Made
+relative instead (much darker than whatever surrounds it), its area moved
+the OPPOSITE way to the pixel count: 1,069 px before the fix, 1,276 after.
+
+A number that changes sign when you restate its definition is not a
+measurement, so none was shipped. What is stable is the difference between
+two renders of the same script, and that is now `scripts/speckle-diff.py`:
+every pixel that was dark and is not, grouped into connected regions. The
+shape of that distribution is the answer, not its total.
+
+**The positive control was the thing never run.** Not once in either
+metric's life was it asked whether it could tell a figure known to be
+speckled from one known to be clean. Both would have failed that question
+in a minute.

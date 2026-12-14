@@ -523,3 +523,25 @@ bychain` both leave heteroatoms their element colours, and Marc's own stick
 rule says *"C=current, N=blue, O=red"*. Chain is treated as the identity
 scheme it is; b-factor, rainbow and the rest are per-atom answers and still
 keep every atom.
+
+### 2026-12-13 — the shadow ray started below its own facet
+
+A traced surface carried scattered black speckle and short dark dashes.
+The shadow ray left along the SHADING normal, by a fixed 1e-3 Å. A mesh is
+shaded with interpolated vertex normals so its facets do not show, and
+`dot(n, L)` can be positive on that normal while the facet itself faces
+away — the ray starts under its own facet, hits a neighbour, and the pixel
+is black. 1e-3 Å is also two and a half orders of magnitude smaller than a
+0.5 Å surface triangle.
+
+The geometric normal was already computed a few lines above, as the
+fallback for a degenerate vertex normal; it is now carried out of that
+branch alongside the shading one, with the facet's longest edge. The ray
+leaves along the geometric normal by 5% of that edge.
+
+1,180 regions on 1UBQ stopped being dark, 1,167 of them under 50 px with a
+median of ONE pixel; 39 regions totalling 53 px became dark. A thousand
+one-pixel regions is acne. One or two large ones would have been a shadow
+lifted off its caster, which is why the distribution is what gets reported
+and not the total. See `BENCHMARKS.md` for the two metrics that could not
+see any of this, one of which was counting the scale bar.
