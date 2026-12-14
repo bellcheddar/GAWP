@@ -44,7 +44,28 @@ public enum OKLab {
         c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
     }
     static func sRGB(fromLinear c: Float) -> Float {
-        c <= 0.0031308 ? 12.92 * c : 1.055 * pow(c, 1 / 2.4) - 0.055
+        // **IN `Double`, BECAUSE WHITE CAME OUT 254.**
+        //
+        // `1.055 * pow(1, 1/2.4) - 0.055` is exactly 1. In `Float` it is
+        // 0.99999994, because 1.055 and 0.055 are not representable and
+        // the subtraction keeps the error. Times 255 that is 254.99998,
+        // which rounds to 255 and TRUNCATES to 254 — so the answer
+        // depended on which of the two a pipeline happened to do.
+        //
+        // `Palette.white` is `OKLab.resolve(L: 1, C: 0, H: 0)`, whose
+        // linear value is exactly 1, so this was every white in the
+        // product. A traced export on a white ground wrote 254 254 254
+        // over 64% of the frame while the figure declared 255 255 255 —
+        // a figure dropped on a white page with a faint grey box around
+        // it. The rasterised export rounded and came out right, which is
+        // why the two paths disagreed on a colour neither had changed.
+        //
+        // Doubling the precision is enough: the error is ~6e-8, and a
+        // `Double` carries the subtraction exactly where it matters.
+        // Clamping instead would have hidden it anywhere but 1.
+        let v = Double(c)
+        let e = v <= 0.0031308 ? 12.92 * v : 1.055 * pow(v, 1 / 2.4) - 0.055
+        return Float(e)
     }
 
     /// OKLab -> linear sRGB. May return values outside [0,1]: that is how

@@ -927,3 +927,38 @@ because the scale bar does. The span now ignores the bottom 15%.
 **And it now has a positive control.** The gate renders the same figure at
 200 Å and fails if the check accepts it. The old floor would have had no
 way to say that it had stopped working, which is how it stayed broken.
+
+## 2026-12-14 — white came out 254, and only when traced
+
+`scripts/export-check.sh` renders `show the protein as surface` on a white
+ground and compares the file's commonest colour to the ground the figure
+declares. It found 254 254 254 over 64% of the frame against a declared
+255 255 255 — a figure that lands on a journal's white page inside a faint
+grey box.
+
+The rasterised export of the same figure was 255 255 255. Two paths, one
+colour, neither of them changed in months.
+
+**`1.055 * pow(1, 1/2.4) - 0.055` is exactly 1, and in `Float` it is
+0.99999994.** Neither 1.055 nor 0.055 is representable, and the
+subtraction keeps the error. Times 255 that is 254.99998: it ROUNDS to 255
+and TRUNCATES to 254, so the answer depended on which of the two a
+pipeline happened to do, and the two paths happened to differ.
+
+`Palette.white` is `OKLab.resolve(L: 1, C: 0, H: 0)`, whose linear value
+is exactly 1 — the matrix is fine — so this was every white in the
+product, waiting for a consumer that truncates.
+
+The encode is now done in `Double` and narrowed once at the end. The error
+is about 6e-8 and a `Double` carries the subtraction exactly where it
+matters. Clamping the result to 1 instead would have fixed white and left
+the same error everywhere else.
+
+**Measured:** traced white ground 254 → 255, a mid-tone ground
+(218 233 255) unchanged in both paths before and after, 2,974 tests green.
+
+**And it was pre-existing**, confirmed by building 35ced8a and seeing the
+same 254. The third such thing found in one afternoon by fixing the gate
+stage in front of it — see the framing note above, and `INTERFACE.md` on
+parity and on the click checks. Four checks, all long broken, all behind
+one that failed earlier and stopped the run.
