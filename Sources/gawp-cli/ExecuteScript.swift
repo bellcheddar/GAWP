@@ -1329,7 +1329,16 @@ func executeScript(_ script: Script, to outPath: String,
     // flag stays as a synonym for people who already type it.
     var decorationsAsked: Set<String> = []
     for (_, set) in scene.decorations { decorationsAsked.formUnion(set) }
-    let shadowsAsked = decorationsAsked.contains("shadows")
+    // **`with ambient occlusion` IS A LIGHTING, AND IT NEEDS THE TRACER.**
+    //
+    // Occlusion is what a path tracer computes; there is no occlusion in a
+    // rastered frame to switch to. So the decoration asks for tier C the
+    // same way `with shadows` does, and then chooses `ambient only`:
+    // shape read by occlusion alone, with no key light. That mode has
+    // worked since §6 and could be reached only through a command-line
+    // flag — so the app, which has no flags, could never ask for it.
+    let occlusionAsked = decorationsAsked.contains("ambient occlusion")
+    let shadowsAsked = decorationsAsked.contains("shadows") || occlusionAsked
     /// The traced frame, when the script asked for shadows. Nil means
     /// the raster render below produces the figure.
     var tracedFrame: ImpostorRenderer.Frame?
@@ -1353,8 +1362,13 @@ func executeScript(_ script: Script, to outPath: String,
     }
     if !yieldedToRaster, rest.contains("--trace") || shadowsAsked {
         if shadowsAsked {
-            print("tier C    `with shadows` — tracing, because shadows are "
-                  + "what tier C is for")
+            let asked = occlusionAsked
+                && !decorationsAsked.contains("shadows")
+                ? "`with ambient occlusion` — tracing, because occlusion is "
+                  + "what a path tracer computes and a rastered frame has none"
+                : "`with shadows` — tracing, because shadows are what tier C "
+                  + "is for"
+            print("tier C    \(asked)")
         }
         // THE TRACE IS IN `TracedFigure`, SHARED WITH THE APP.
         //
@@ -1366,7 +1380,10 @@ func executeScript(_ script: Script, to outPath: String,
         // `--lighting` REACHES THE TRACE. It is resolved for the raster
         // figure further down, after this branch has already drawn, so a
         // traced figure asked for `--lighting flat` came out three point.
-        let tracedLightingName = flagValue("--lighting") ?? "three point"
+        // The flag still wins, so a figure can be re-lit without editing
+        // the script — but the SENTENCE is what the app has.
+        let tracedLightingName = flagValue("--lighting")
+            ?? TracedFigure.lighting(scene).rawValue
         guard let tracedLighting = Lighting(rawValue: tracedLightingName) else {
             let names = Lighting.allCases.map(\.rawValue).joined(separator: ", ")
             print("unknown lighting '\(tracedLightingName)'; §6 names: \(names)",
@@ -2184,6 +2201,10 @@ func executeScript(_ script: Script, to outPath: String,
                 + "is what a solvent-excluded surface means. Another probe "
                 + "is a different claim about the molecule, and `with probe` "
                 + "is not in STYLE.md §10's v1 list"
+        case "ambient occlusion":
+            why = "the figure is lit by occlusion alone — `ambient only`, "
+                + "STYLE.md §6 — and traced, because a rastered frame has "
+                + "no occlusion to read"
         default:
             why = "not applied in v1"
         }

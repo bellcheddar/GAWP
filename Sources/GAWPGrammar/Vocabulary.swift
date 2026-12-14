@@ -1027,6 +1027,19 @@ enum Vocab {
     static let decorations: Set<String> = [
         "outlines", "hydrogens", "labels", "arrows", "sidechains",
         "shadows", "carve", "carbons", "probe",
+        // **`with ambient occlusion`, which three places already knew
+        // about and this set did not.** `Decoration.ambientOcclusion`
+        // carries it, `Style.canonical` renders it, the completions offer
+        // it — and because it was missing HERE it was refused as "neither
+        // a decoration GAWP draws nor a filter it computes". A phrase the
+        // app suggests and the parser rejects is worse than one it has
+        // never heard of.
+        //
+        // It asks for `Lighting.ambientOnly`: shape read by occlusion
+        // alone, with no key light. That mode existed, worked, and could
+        // be reached only by a command-line flag — so the app, which has
+        // no flags, could never ask for it at all.
+        "ambient occlusion",
         // v1.1 scope item 5. `with outlines` is the precedent: a decoration
         // that names a screen-space pass rather than a thing in the scene.
         // Two idioms for one thing — the tone the renderer computed — and a

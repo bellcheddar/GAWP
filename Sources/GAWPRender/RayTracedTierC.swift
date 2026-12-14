@@ -677,8 +677,18 @@ public final class RayTracedTierC {
         // floor is left so a deep pocket is dark rather than black.
         // `exposure` then places an open, key-facing surface at about its
         // own colour instead of well past it.
-        let total = max(i.key + i.fill + lighting.ambient, 1e-3)
-            / Self.exposure
+        // **THE EXPOSURE ASSUMES A KEY LIGHT CARRIES THE FIGURE.**
+        //
+        // 1.45 was chosen so an open face lit by the key lands at the
+        // colour's own brightness. With `ambient only` there IS no key:
+        // the whole budget goes to the sky, which put `skyLevel` at 2.3,
+        // and a first bounce that reaches the sky returns 2.3 x 0.55 =
+        // 1.28 of the albedo. Most of the surface clipped to white, and
+        // what clips cannot show a gradient — so the one mode whose whole
+        // purpose is reading shape by occlusion came out flat.
+        let directional = i.key + i.fill + i.rim
+        let exposure = directional <= 1e-4 ? 1.0 : Self.exposure
+        let total = max(i.key + i.fill + lighting.ambient, 1e-3) / exposure
         let shareKey = i.key / total
         let shareSky = (i.fill + lighting.ambient) / total
         let floorLevel = Self.floorShare * shareSky

@@ -69,7 +69,26 @@ public enum TracedFigure {
 
     /// True when the script asks for shadows anywhere.
     public static func wanted(_ scene: SceneState) -> Bool {
-        scene.decorations.values.contains { $0.contains("shadows") }
+        scene.decorations.values.contains {
+            $0.contains("shadows") || $0.contains("ambient occlusion")
+        }
+    }
+
+    /// **THE LIGHTING THE SCENE'S OWN SENTENCES ASK FOR.**
+    ///
+    /// `with ambient occlusion` is `Lighting.ambientOnly` — shape read by
+    /// occlusion with no key light at all. That mode has worked since §6
+    /// and could be reached only through the CLI's `--lighting` flag, so
+    /// the app, which has no flags, could never ask for it; and the
+    /// grammar refused the phrase, though `Decoration.ambientOcclusion`
+    /// carries it and the completions offer it.
+    ///
+    /// Here rather than in any one caller, because THREE paths trace —
+    /// the CLI, the app's export and the live viewport — and a lighting
+    /// chosen in one of them is a figure that changes when you export it.
+    public static func lighting(_ scene: SceneState) -> Lighting {
+        scene.decorations.values.contains { $0.contains("ambient occlusion") }
+            ? .ambientOnly : .threePoint
     }
 
     /// **THE STYLES TIER C WILL NOT DRAW, named once.**

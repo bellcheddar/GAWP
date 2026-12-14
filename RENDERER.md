@@ -663,3 +663,20 @@ changelog entry, which is the defect this repository ships most often.
 `SurfaceNormalsTests` keeps the measurement with a bound of 2%, because a
 real sign fault would put it in the tens of per cent — which is exactly
 what was feared, and exactly what the number ruled out.
+
+### 2026-12-14 — the mode whose purpose was reading shape came out flat
+
+`Lighting.ambientOnly` turns every directional light off and reads shape
+by occlusion alone. Wired to a sentence it produced a figure with almost
+no shape in it: flat colour regions, the silhouette barely there.
+
+The exposure. 1.45 was chosen so an open face lit by the KEY lands at the
+colour's own brightness — and with no key the whole budget moves to the
+sky, which put `skyLevel` at 2.3 and a first bounce reaching it at
+2.3 x 0.55 = 1.28 of the albedo. Most of the surface clipped to white,
+and what clips cannot show a gradient. The one mode whose entire purpose
+is reading shape by occlusion was being asked to show that gradient in
+the part of the range where it had already been thrown away.
+
+A rig with no directional light now exposes at 1.0. The default lighting
+is untouched — verified pixel for pixel on the 1UBQ surface, not argued.

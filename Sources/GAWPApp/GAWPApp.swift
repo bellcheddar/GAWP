@@ -13218,6 +13218,10 @@ struct CanvasWorkspace: View {
                             // that the export is what the viewport shows,
                             // and the background is the first thing a
                             // reader sees of it.
+                            // The export is what the viewport shows, and
+                            // that now includes which lighting the script
+                            // asked for. See `TracedFigure.lighting`.
+                            lighting: TracedFigure.lighting(sceneState),
                             background: SIMD3(g.r, g.g, g.b))
                         frame = traced.frame
                         // Both counts, for the reason the CLI states:
@@ -13229,8 +13233,10 @@ struct CanvasWorkspace: View {
                                   + "\(traced.triangles) ribbon triangles"
                                 : "\(traced.triangles) ribbon triangles"
                         }
-                        onExportRefused("Path traced: \(what) "
-                                        + "with shadows.")
+                        let how = TracedFigure.lighting(sceneState)
+                            == .ambientOnly
+                            ? "with ambient occlusion" : "with shadows"
+                        onExportRefused("Path traced: \(what) \(how).")
                     } catch {
                         // REFUSED WITH THE REASON, and the figure is
                         // still written — without shadows, which is what
@@ -14290,6 +14296,14 @@ struct CanvasWorkspace: View {
                                 camera: engine.camera, accumulation: acc,
                                 sampleIndex: acc.samples,
                                 background: SIMD3(g.r, g.g, g.b),
+                                // **THE VIEWPORT IS THE THIRD PATH.**
+                                // It never passed a lighting at all, so
+                                // it was always three-point — and a
+                                // figure that says `with ambient
+                                // occlusion` would have been lit one way
+                                // on screen and another in the file. See
+                                // `TracedFigure.lighting`.
+                                lighting: TracedFigure.lighting(sceneState),
                                 // The outline is drawn from the raster's
                                 // ids, which describe this view only once
                                 // the pass above has refreshed them.
