@@ -387,3 +387,32 @@ without claiming anything about what is left.
 The chip reads `scene.styles.values.contains("surface")` for its own
 state, so it reports what is in force rather than what the next click will
 do — the same rule the Density chip's note argues for.
+
+## 2026-12-14 — the two binaries filed the same statement under two names
+
+`scripts/parity.sh` runs one script through the app and the CLI and
+compares what each reported, keyed on the statement. On
+`parity-multi.gawp` it found two divergences:
+
+    `show the protein as cartoon` — the cli did not report it at all
+    `show the protein as cartoon with shadows` — the app did not report it
+
+One statement. Both binaries applied it, identically, to the same 602
+atoms. They disagreed only about its NAME.
+
+The CLI grafts a decoration the opening default was carrying onto the line
+that replaced it — `OpeningLook.graft`, so that `show the protein as
+surface` does not silently drop the tracing — and it reported the GRAFTED
+statement. The app reports `Canon.parse(line).render()`, the line as
+written, because at that point it has not grafted anything.
+
+The written line is now the key on both sides. It is the one string both
+binaries certainly share, since they read the same file, and what the graft
+added was never hidden: the CLI prints it on its own `default` line
+directly below. 226 statements across six corpora agree.
+
+**It was not new.** Neither side's code had changed; the parity stage is
+second from last and the framing stage before it had been failing, so no
+gate run reached this in a long time. Two stages, two long-standing
+failures, found in one run by fixing the one in front of them. The order
+of a gate's stages is a filter on which of its checks you ever see.

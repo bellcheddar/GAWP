@@ -149,6 +149,22 @@ func executeScript(_ script: Script, to outPath: String,
 
     for statement in script.statements {
         var statement = statement
+        // **THE PARITY KEY IS WHAT THE SCRIPT SAYS, not what it means.**
+        //
+        // The graft below rewrites this statement to carry a decoration the
+        // opening default was holding, and the report used to echo the
+        // rewritten form. The app does not graft before it reports: it
+        // prints `Canon.parse(line).render()`, the line as written. So one
+        // binary filed `show the protein as cartoon with shadows` and the
+        // other `show the protein as cartoon`, the comparison is keyed on
+        // that string, and a statement both binaries APPLIED identically
+        // came out as two divergences — each "not reported at all" by the
+        // other.
+        //
+        // The written line is the one thing both binaries certainly share,
+        // because they read the same file. What the graft added is already
+        // reported, on its own `default` line, immediately below.
+        let written = statement.render()
         // **THE DEFAULT'S DECORATION, ONTO THE LINE THAT REPLACED IT.**
         //
         // Suppression is by verb and object, so `show the protein as
@@ -234,7 +250,7 @@ func executeScript(_ script: Script, to outPath: String,
                 print(ScriptReport.Line(
                     outcome: refusedAloud ? .said
                         : (applied ? .applied : .silent),
-                    statement: statement.render(),
+                    statement: written,
                     atoms: atoms).rendered)
             }
         }
