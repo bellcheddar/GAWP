@@ -660,8 +660,8 @@ verbs         += "zoom" "the view" "to" distance "angstroms"
 
 ### 2026-12-13 — `around the x axis`, and a refusal that was not a gap
 
-`language-coverage.sh` reports 269 of 321 phrasings understood (83.3%) and
-52 refused. **A refusal there is information, not a defect list** — the
+`language-coverage.sh` reported 269 of 321 phrasings understood (83.3%)
+and 52 refused; 270 and 51 (83.6%) after the rotation below. **A refusal there is information, not a defect list** — the
 script's own summary says they reach the model, which is where an
 ambiguous sentence belongs.
 
