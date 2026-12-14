@@ -545,3 +545,26 @@ one-pixel regions is acne. One or two large ones would have been a shadow
 lifted off its caster, which is why the distribution is what gets reported
 and not the total. See `BENCHMARKS.md` for the two metrics that could not
 see any of this, one of which was counting the scale bar.
+
+### 2026-12-13 — the line that replaced the default took the tracing with it
+
+Marc, 2026-11-29: *"all structures should be raytraced as default on
+load"*, and the sentence that asks for it is `with shadows` on the opening
+`show` line — a LINE IN THE SCRIPT rather than a renderer setting, for the
+three reasons recorded with that decision.
+
+Suppression of an opening default is by verb and object. So anyone who
+typed `show the protein as surface` replaced `show the protein as cartoon
+with shadows` whole, and the tracing went with it: no tier C, and a flat,
+lifeless figure. **That is the surface Marc said looked nothing like
+ChimeraX.** The same surface with `with shadows` traces, and the lobes
+read as solid.
+
+The author's style is theirs. A decoration they never mentioned is still
+the default's to give, so `OpeningLook` now carries a `graft` — the
+decorations the suppressed line held that the author's own line does not —
+and `without shadows`, or `with shadows` said by hand, takes it back.
+
+**Three paths apply the opening defaults** — the live session, the app's
+snapshot, and the CLI — and all three read the same `OpeningLook`. All
+three graft. The live one is the only one a person looks at.

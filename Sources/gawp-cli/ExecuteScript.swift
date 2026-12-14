@@ -143,7 +143,36 @@ func executeScript(_ script: Script, to outPath: String,
     /// Maps the script loaded, by the name it gave them.
     var mapsLoaded: [String: URL] = [:]
 
+    /// Decorations the opening default was carrying when the author's own
+    /// line replaced it, keyed by `verb object`. See `OpeningLook.graft`.
+    var grafts: [String: [String]] = [:]
+
     for statement in script.statements {
+        var statement = statement
+        // **THE DEFAULT'S DECORATION, ONTO THE LINE THAT REPLACED IT.**
+        //
+        // Suppression is by verb and object, so `show the protein as
+        // surface` replaced `show the protein as cartoon with shadows`
+        // whole — and took the tracing with it, against Marc's *"all
+        // structures should be raytraced as default on load"*. The figure
+        // came out flat and untraced, which is why a surface looked
+        // nothing like ChimeraX: the same surface with `with shadows`
+        // traces and has the depth in it.
+        if let key = statement.object.map({
+            "\(statement.verb.rawValue) \($0.text.lowercased())"
+        }), let add = grafts[key] {
+            for name in add {
+                guard let parsed = try? Canon.parse(
+                    "\(statement.render()) \(name)"),
+                    parsed.modifiers.count > statement.modifiers.count
+                else { continue }
+                statement = parsed
+                print("default   \(name) — kept from the opening line that "
+                      + "`\(statement.verb.rawValue) "
+                      + "\(statement.object?.text ?? "")` replaced")
+            }
+            grafts[key] = nil
+        }
         // **THE PARITY REPORT, emitted from the CLI's REAL pipeline.**
         //
         // `scripts/parity.sh` runs one script through both binaries and
@@ -388,16 +417,18 @@ func executeScript(_ script: Script, to outPath: String,
             // emits the default and the later line replaces it; the figure
             // is the same and the records differ by that one default line.
             if let s = loaded {
-                for line in Defaults.scriptLines(
+                let look = Defaults.scriptLines(
                     chainCount: LoadDefaults.polymerChainCount(s),
                     isPredicted: LoadDefaults.looksPredicted(s),
                     subject: LoadDefaults.polymerSubject(s),
                     hasSmallMolecules: LoadDefaults.hasSmallMolecules(s),
-                    notOverwriting: script.statements).emit {
+                    notOverwriting: script.statements)
+                for line in look.emit {
                     guard let parsed = try? Canon.parse(line) else { continue }
                     scene.apply(parsed)
                     print("default   \(line)")
                 }
+                for (key, add) in look.graft { grafts[key] = add }
             }
             continue
         }

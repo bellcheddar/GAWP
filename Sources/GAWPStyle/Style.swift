@@ -414,6 +414,29 @@ public enum Defaults {
     public struct OpeningLook: Sendable, Equatable {
         public let emit: [String]
         public let kept: [String]
+        /// **DECORATIONS THE SUPPRESSED DEFAULT WAS CARRYING.**
+        ///
+        /// Keyed by `verb object`, the same key the suppression uses.
+        ///
+        /// Marc, 2026-11-29: *"all structures should be raytraced as
+        /// default on load"*, and the sentence that asks for it is `with
+        /// shadows` on the opening `show` line. Suppression is by verb and
+        /// object, so an author who writes `show the protein as surface`
+        /// replaces that whole line — and the tracing goes with it. The
+        /// figure comes out flat and untraced, which is the opposite of the
+        /// rule, and it is why a surface looked nothing like ChimeraX: the
+        /// SAME surface with `with shadows` traces and has the depth in it.
+        ///
+        /// The author's own style is theirs. The decoration they never
+        /// mentioned is still the default's to give, and `without shadows`
+        /// takes it away again.
+        public let graft: [String: [String]]
+        public init(emit: [String], kept: [String],
+                    graft: [String: [String]] = [:]) {
+            self.emit = emit
+            self.kept = kept
+            self.graft = graft
+        }
     }
 
     public static func scriptLines(chainCount: Int,
@@ -428,6 +451,7 @@ public enum Defaults {
         })
         var emit: [String] = []
         var kept: [String] = []
+        var graft: [String: [String]] = [:]
         for line in scriptLines(chainCount: chainCount,
                                 isPredicted: isPredicted,
                                 subject: subject,
@@ -440,8 +464,25 @@ public enum Defaults {
                 continue
             }
             kept.append(line)
+            // What the author's line does not say, and the default did.
+            let key = "\(st.verb.rawValue) \(o.lowercased())"
+            let theirs = stated.filter {
+                guard let t = $0.object?.text else { return false }
+                return "\($0.verb.rawValue) \(t.lowercased())" == key
+            }
+            for modifier in st.modifiers where modifier.kind == .withDecoration {
+                let name = modifier.canonical
+                let bare = name.hasPrefix("with ")
+                    ? String(name.dropFirst(5)) : name
+                // Said either way by the author, in any of their lines for
+                // this subject: theirs stands, including `without shadows`.
+                let spoken = theirs.contains { st2 in
+                    st2.modifiers.contains { $0.canonical.contains(bare) }
+                }
+                if !spoken { graft[key, default: []].append(name) }
+            }
         }
-        return OpeningLook(emit: emit, kept: kept)
+        return OpeningLook(emit: emit, kept: kept, graft: graft)
     }
 
     public static func scriptLines(chainCount: Int,

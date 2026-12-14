@@ -419,6 +419,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+
+/// Re-applies an author's statement with a decoration the opening default
+/// was carrying when that statement replaced it.
+///
+/// Suppression is by verb and object, so `show the protein as surface`
+/// replaces `show the protein as cartoon with shadows` whole and takes the
+/// tracing with it — against Marc's *"all structures should be raytraced as
+/// default on load"*, and the reason a surface came out flat. The author's
+/// style is theirs; a decoration they never mentioned is still the
+/// default's to give, and `without shadows` takes it back.
+@MainActor
+func applyGrafts(_ graft: [String: [String]],
+                 to statements: [Statement],
+                 in scene: inout JournalledScene) {
+    for st in statements {
+        guard let object = st.object?.text else { continue }
+        let key = "\(st.verb.rawValue) \(object.lowercased())"
+        guard let add = graft[key] else { continue }
+        var line = st.render()
+        for name in add { line += " \(name)" }
+        if let parsed = try? Canon.parse(line) { scene.apply(parsed) }
+    }
+}
+
 @main
 struct GAWPApp: App {
 
@@ -682,14 +706,16 @@ struct GAWPApp: App {
                 let replayed = built.scene.script.compactMap {
                     try? Canon.parse($0)
                 }
-                for line in Defaults.scriptLines(
+                let look = Defaults.scriptLines(
                     chainCount: LoadDefaults.polymerChainCount(st),
                     isPredicted: LoadDefaults.looksPredicted(st),
                     subject: LoadDefaults.polymerSubject(st),
                     hasSmallMolecules: LoadDefaults.hasSmallMolecules(st),
-                    notOverwriting: replayed).emit {
+                    notOverwriting: replayed)
+                for line in look.emit {
                     if let parsed = try? Canon.parse(line) { built.apply(parsed) }
                 }
+                applyGrafts(look.graft, to: replayed, in: &built)
             }
             GAWPApp.snapshotScene = built
         }
@@ -749,14 +775,16 @@ struct GAWPApp: App {
                 // The store shot's own script states the style and the
                 // colour, so the defaults must not be laid over it: the
                 // picture is supposed to be what those three lines produce.
-                for line in Defaults.scriptLines(
+                let look = Defaults.scriptLines(
                     chainCount: LoadDefaults.polymerChainCount(st),
                     isPredicted: LoadDefaults.looksPredicted(st),
                     subject: LoadDefaults.polymerSubject(st),
                     hasSmallMolecules: LoadDefaults.hasSmallMolecules(st),
-                    notOverwriting: shot).emit {
+                    notOverwriting: shot)
+                for line in look.emit {
                     if let parsed = try? Canon.parse(line) { built.apply(parsed) }
                 }
+                applyGrafts(look.graft, to: shot, in: &built)
                 GAWPApp.snapshotScene = built
             }
             // THE FIGURE FIRST, because the chrome render reads the static.
@@ -7003,6 +7031,39 @@ struct ShellView: View {
             // empty, every colour card looked like the user's, and the
             // motif colouring never ran once.
             if line.hasPrefix("colour ") { defaultColourLine = line }
+        }
+        // **AND THE DECORATION THE SUPPRESSED LINE WAS CARRYING.**
+        //
+        // The live session's defaults, the snapshot's and the CLI's all
+        // read the same `OpeningLook`; this is the third of the three, and
+        // it is the one a person actually looks at. Suppression is by verb
+        // and object, so somebody who types `show the protein as surface`
+        // replaced `show the protein as cartoon with shadows` whole and
+        // lost the tracing with it — against Marc's *"all structures
+        // should be raytraced as default on load"*, and the reason a
+        // surface came out flat instead of looking like ChimeraX.
+        for (key, add) in look.graft {
+            guard let said = (replayStatements + script.activeStatements)
+                .first(where: {
+                    guard let o = $0.object?.text else { return false }
+                    return "\($0.verb.rawValue) \(o.lowercased())" == key
+                }) else { continue }
+            var line = said.render()
+            for name in add { line += " \(name)" }
+            let echo = CommandLayer.compile(
+                line, known: Set(scene.scene.names.keys))
+            guard let card = try? CommandLayer.run(
+                echo, on: &scene,
+                atomsIn: { atomsAffected(by: $0) },
+                tallyOf: { tally(of: $0) },
+                frozenBinding: { frozenResolution(of: $0) }) else { continue }
+            cards.append(card)
+            for l in echo.lines {
+                guard let parsed = try? Canon.parse(l) else { continue }
+                _ = script.append(parsed)
+            }
+            FileHandle.standardError.write(
+                Data("default   \(add.joined(separator: " ")) kept on `\(line)`\n".utf8))
         }
         contents.scriptStatementCount = scene.scene.statementCount
     }
