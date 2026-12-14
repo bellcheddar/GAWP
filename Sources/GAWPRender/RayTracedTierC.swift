@@ -1501,7 +1501,24 @@ public final class RayTracedTierC {
             // ray left into its own neighbour and the pixel came back black.
             float3 offN = length_squared(geoN) > 1e-12 ? geoN : n;
             if (dot(offN, n) < 0.0) { offN = -offN; }
-            float eps = max(1e-3, hitScale * 0.05);
+            // **AND SCALED BY THE SLOPE, because that is where acne is.**
+            //
+            // A flat 5% of the facet still left a one-pixel dark hairline
+            // along every crease of a traced surface — visible at ordinary
+            // zoom, and the reason a smooth surface still read as cracked.
+            // Raising the constant to 25% removed 590 regions of it, but a
+            // bias that large everywhere lifts a contact shadow off the
+            // thing casting it.
+            //
+            // The error a bias has to clear is the facet's own rise across
+            // its width, which is the facet size times the TANGENT of the
+            // angle between the surface and the light: nothing at normal
+            // incidence, unbounded at grazing. So the bias is the same 5%
+            // where contact shadows live and grows where the acne is,
+            // capped so a silhouette cannot push it to infinity.
+            float ndl = max(dot(n, L), 0.0);
+            float slope = sqrt(max(0.0, 1.0 - ndl * ndl)) / max(ndl, 0.05);
+            float eps = max(1e-3, hitScale * 0.05 * (1.0 + min(slope, 8.0)));
             sr.origin = p + offN * eps + n * 1e-3;
             sr.direction = centred && depth == 0 && !softLamp
                 ? L : normalize(mix(L, jl, u.light.w));

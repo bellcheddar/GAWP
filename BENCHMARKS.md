@@ -24207,3 +24207,34 @@ light that moved. Nothing anywhere got darker, which is the half of the
 measurement that says the sheets were left alone — and the positive
 control is the figure itself, where a helix's inner face and a strand's
 back are still lit rather than black.
+
+### The hairline along every crease, 2026-12-14
+
+A traced surface still read as cracked at ordinary zoom: thin dark lines,
+one pixel wide, following the creases. **They were not in the mesh.** The
+same surface drawn `without shadows` has none of them, which is what said
+this was the tracer and not the geometry — the mesh has 88 seam edges and
+4 boundary edges on 1UBQ, nowhere near enough to crack a figure.
+
+Residual shadow acne, then, left over from the facet-scaled offset of
+2026-12-13. Raising that offset from 5% of the facet to 25% removed 590
+regions of darkness and added 59 — but a bias that large everywhere lifts
+a contact shadow off the thing casting it, and a contact shadow is most
+of what makes a surface sit in space.
+
+The error a shadow bias has to clear is the facet's own rise across its
+width: the facet size times the TANGENT of the angle between surface and
+light. Nothing at normal incidence, unbounded at grazing. So the bias
+stays at 5% where contact shadows live and grows where the acne is,
+capped at 8 so a silhouette cannot send it to infinity.
+
+| against | regions of darkness lost | gained |
+|---|---|---|
+| the flat 5% | **531** (3,679 px) | 53 (60 px) |
+| the flat 25% | 220 (606 px) | 257 (796 px) |
+
+531 of the flat-25% fix's 590, at a fraction of its bias. **And the
+ribbons did not move**: 91 regions lost, 79 gained, none above 11 px — a
+cartoon's facets are large enough that 5% always cleared them, so the
+slope term changes nothing there. That is the control: a bias that had
+grown everywhere would have shifted the cartoon too.
