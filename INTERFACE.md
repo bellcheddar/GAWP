@@ -358,3 +358,32 @@ as a plain `let`, so the viewport could not put it back. It now calls
 `onToolSpent()` when the loop closes, and the parent sets `.select`. A path
 too short to be a loop spends the tool too: leaving it armed after a flick
 is the same trap, since the next drag is meant as a rotation.
+
+## 2026-12-14 — the Surface button
+
+Marc: *"add a 'Surface' button to the left of the pocket button, which
+shows the surface in the color currently displayed, a second click hides
+the surface"*.
+
+Two sentences, like every other chip in that row, so the script records
+what the click did and §1 keeps its rule that no state changes without a
+statement behind it:
+
+    show the protein as surface      ← on
+    hide the surface                 ← off
+
+**The colours come free.** The surface is drawn over whatever colouring is
+in force rather than replacing it, and the renderer says how many it
+found: `colour the protein by chain` on 1BL8 reports *"106464 vertices,
+205258 triangles, 4 colours"*. So "in the colour currently displayed"
+needs no second sentence — and writing one would overwrite a colouring the
+user had chosen.
+
+**`hide the surface` rather than restating a style.** The off switch has
+to put back whatever the figure was, and only the author knows what that
+was. `hide` is the verb the grammar already has for taking a thing away
+without claiming anything about what is left.
+
+The chip reads `scene.styles.values.contains("surface")` for its own
+state, so it reports what is in force rather than what the next click will
+do — the same rule the Density chip's note argues for.

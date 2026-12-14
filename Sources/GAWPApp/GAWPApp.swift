@@ -5751,6 +5751,7 @@ struct ShellView: View {
                     // lookup — which reads `structureStatement` back by
                     // exact string equality and would then match a
                     // sentence that colours nothing.
+                    surfaceChip
                     pocketChip
                     densityChip
                     ForEach(SequenceColouring.allCases, id: \.self) { c in
@@ -5829,6 +5830,60 @@ struct ShellView: View {
                 + "interaction with it — dashed, with distances."
               : "This structure has no ligand to look at.")
         .accessibilityAddTraits(.isButton)
+    }
+
+    /// **THE SURFACE BUTTON — one sentence on, one sentence off.**
+    ///
+    /// Marc, 2026-12-14: *"add a 'Surface' button to the left of the pocket
+    /// button, which shows the surface in the color currently displayed, a
+    /// second click hides the surface"*.
+    ///
+    /// **THE COLOURS COME FREE.** `show the protein as surface` is drawn
+    /// over whatever colouring is in force rather than replacing it — the
+    /// renderer reports how many it found, and `colour the protein by
+    /// chain` on 1BL8 gives "4 colours" on the surface too. So "in the
+    /// colour currently displayed" needs no second sentence, and writing
+    /// one would overwrite a colouring the user chose.
+    ///
+    /// **`hide the surface`, not `show … as cartoon`.** The off switch has
+    /// to put back whatever the figure was, and only the author knows what
+    /// that was; `hide` is the verb the grammar already has for taking a
+    /// thing away without claiming anything about what is left.
+    ///
+    /// Like every chip here it writes sentences, so the script records what
+    /// the click did and §1 keeps its rule that no state changes without a
+    /// statement behind it.
+    @ViewBuilder
+    private var surfaceChip: some View {
+        let on = scene.scene.styles.values.contains("surface")
+        Button {
+            submit(on ? "hide the surface"
+                      : "show the protein as surface")
+        } label: {
+            Text("Surface")
+                .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                              weight: on ? .semibold : .regular))
+                .foregroundStyle(swiftUIColour(on ? theme.accent
+                                                  : theme.secondaryText))
+                .padding(.horizontal, Chrome.inner)
+                .padding(.vertical, Chrome.hair)
+                .fixedSize(horizontal: true, vertical: false)
+        }
+        .buttonStyle(.plain)
+        .glassSurface(theme, radius: Chrome.wellRadius)
+        .overlay(
+            RoundedRectangle(cornerRadius: Chrome.wellRadius,
+                             style: .continuous)
+                .strokeBorder(swiftUIColour(on ? theme.accent : theme.border)
+                                .opacity(on ? 0.9 : 0.4),
+                              lineWidth: 1)
+        )
+        .help(on
+              ? "Showing the solvent-excluded surface, in the colours the "
+                + "figure is already using. Click to put it away."
+              : "Draw the solvent-excluded surface over this figure, in "
+                + "the colours it is already using.")
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }
 
     /// **THE DENSITY BUTTON, which is a sentence like every other.**
