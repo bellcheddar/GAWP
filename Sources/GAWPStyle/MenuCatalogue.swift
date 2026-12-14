@@ -488,6 +488,26 @@ public enum MenuCatalogue {
     ] }
 
     public static let colourTree: [MenuEntry] = [
+        // **THE SEVEN MATERIALS, AS FILL-INS, BECAUSE §6 WILL NOT LET
+        // THEM BE ANYTHING ELSE.** "The material prefixes the colour
+        // rather than taking a modifier of its own, so the phrase reads
+        // as one appearance" — `in waxy deep blue` parses and `in matte
+        // grey 50` does not. There is no sentence that sets a material
+        // and leaves the colour alone, so a plain menu item would have
+        // to pick a colour and would silently repaint the figure.
+        //
+        // The blank is where the author's own colour goes, which is the
+        // honest shape of a grammar that binds the two together. Under
+        // `Colour` because the sentence is a `colour`.
+        .submenu("Material", [
+            MenuEntry.fillIn("Matte…", "colour the protein in matte ____"),
+            .fillIn("Glossy…", "colour the protein in glossy ____"),
+            .fillIn("Metallic…", "colour the protein in metallic ____"),
+            .fillIn("Glass…", "colour the protein in glass ____"),
+            .fillIn("Waxy…", "colour the protein in waxy ____"),
+            .fillIn("Clay…", "colour the protein in clay ____"),
+            .fillIn("Toon…", "colour the protein in toon ____"),
+        ]),
         .submenu("Protein by", [
             .command(MenuCommand("Chain", "colour the protein by chain")),
             .command(MenuCommand("Element", "colour the protein by element")),
