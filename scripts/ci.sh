@@ -3273,20 +3273,35 @@ PYEOF
 # under it.
 #
 # Both faults are visible and neither is subtle, so both are checked: nothing
-# may touch the border, and the subject must fill enough of the frame that a
+# may touch the border, and the subject must SPAN enough of the frame that a
 # margin has not quietly crept back.
+# **WHAT THIS CHECKS, AND WHAT IT USED TO.**
+#
+# It used to require the figure's ink to cover a fraction of the frame:
+# 45% for spheres and surface, 10% for cartoon. That is not a framing
+# measurement. It is a measurement of how SOLID the style is — 1UBQ's
+# sphere silhouette covers 37% of its own tight frame and no camera move
+# can raise that, because the molecule is an irregular blob and the rest of
+# the box is background between its lobes. Measured 2026-12-14: cartoon
+# 10%, spheres 37%, surface 33%, against floors of 10%, 45%, 45%. Two of
+# the three could never pass, and the third passed by rounding.
+#
+# Nobody noticed because this stage is the last one but two: every gate run
+# that failed earlier — at the site check, say — stopped before reaching
+# it. A check nobody reaches is a check nobody has.
+#
+# What framing actually controls is how much of the FRAME the figure
+# SPANS, which is style-independent. Measured the same day: cartoon 70%,
+# spheres 83%, surface 77% on the wider axis, against 28% for the same
+# figure zoomed to 200 Å and 11% at 500 Å. The floor is 55%, between the
+# two with about a factor of two either side.
+#
+# The span ignores the bottom 15% of the frame, where the scale bar lives.
+# Without that it measures the scale bar: the 500 Å figure, a dot in a sea
+# of white, still "spanned" 51% of the frame because the bar does.
 stage "framing"
-for style in cartoon spheres surface; do
-  cat > /tmp/gawp-ci-frame.gawp <<SCRIPT
-load "fixtures/cif/1ubq.cif"
-hide water
-show the protein as $style
-colour the protein in blue
-SCRIPT
-  ./.build/release/gawp-cli run /tmp/gawp-ci-frame.gawp \
-    --export nature-single-column --out "/tmp/gawp-ci-frame-$style.png" \
-    > /dev/null 2>&1 || { echo "framing render failed for $style"; exit 1; }
-  python3 - "$style" <<'PYEOF' || exit 1
+
+cat > /tmp/gawp-ci-frame.py <<'PYEOF'
 import sys, zlib, struct
 
 style = sys.argv[1]
@@ -3341,15 +3356,58 @@ if touching:
     print(f"{style}: the figure is clipped — {touching} border pixels carry ink")
     sys.exit(1)
 
-covered = sum(1 for y in range(0, h, 4) for x in range(0, w, 4) if ink(x, y))
-frac = covered / ((h + 3) // 4 * ((w + 3) // 4))
-floor = {"cartoon": 0.10, "spheres": 0.45, "surface": 0.45}[style]
-if frac < floor:
-    print(f"{style}: fills only {frac:.0%} of the frame, floor {floor:.0%}")
+# The scale bar sits in the bottom strip and spans a good part of the
+# width whatever the camera does, so it is excluded: with it in, a figure
+# zoomed to 500 Angstroms -- one dot of ink -- still measured 51%.
+top = int(h * 0.85)
+xs = [x for x in range(0, w, 2) for y in range(0, top, 2) if ink(x, y)]
+ys = [y for y in range(0, top, 2) for x in range(0, w, 2) if ink(x, y)]
+if not xs:
+    print(f"{style}: no ink at all above the scale bar")
     sys.exit(1)
-print(f"framing   {style} fills {frac:.0%}, nothing touches the border")
+wide, tall = (max(xs) - min(xs)) / w, (max(ys) - min(ys)) / h
+span = max(wide, tall)
+# The WIDER axis: an export's aspect is fixed and a molecule's is not, so a
+# tightly framed figure fills one axis and leaves margin on the other.
+FLOOR = 0.55
+if span < FLOOR:
+    print(f"{style}: spans only {wide:.0%} x {tall:.0%} of the frame, "
+          f"floor {FLOOR:.0%} on the wider axis -- the camera is too far out")
+    sys.exit(1)
+print(f"framing   {style} spans {wide:.0%} x {tall:.0%}, "
+      f"nothing touches the border")
 PYEOF
+
+frame_render() {   # style, extra statement, output
+  cat > /tmp/gawp-ci-frame.gawp <<SCRIPT
+load "fixtures/cif/1ubq.cif"
+hide water
+show the protein as $1
+colour the protein in blue
+$2
+SCRIPT
+  ./.build/release/gawp-cli run /tmp/gawp-ci-frame.gawp \
+    --export nature-single-column --out "$3" > /dev/null 2>&1 \
+    || { echo "framing render failed for $1"; exit 1; }
+}
+
+for style in cartoon spheres surface; do
+  frame_render "$style" "" "/tmp/gawp-ci-frame-$style.png"
+  python3 -I /tmp/gawp-ci-frame.py "$style" "/tmp/gawp-ci-frame-$style.png" \
+    || exit 1
 done
+
+# **THE POSITIVE CONTROL.** The same figure, pushed to a 200 Å view, which
+# is four times what 1UBQ needs. If the check passes THAT, it is measuring
+# nothing — which is exactly the state the coverage floor was in.
+frame_render spheres "zoom the view to 200 angstroms" /tmp/gawp-ci-frame-wide.png
+if python3 -I /tmp/gawp-ci-frame.py wide /tmp/gawp-ci-frame-wide.png \
+     > /dev/null 2>&1; then
+  echo "framing   a figure zoomed to 200 Å PASSED — this check cannot fail"
+  exit 1
+fi
+echo "framing   rejects the same figure zoomed to 200 Å"
+
 
 stage "sweep"
 for f in fixtures/cif/*.cif; do

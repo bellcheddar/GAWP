@@ -891,3 +891,39 @@ oversized atom and a missing bond look the same to a pixel count.
 and an atom that cannot be bonded is exactly what ball-and-stick draws as
 a ball. On 1BL8 the three channel potassiums stay plainly visible and
 plainly not the point.
+
+## 2026-12-14 — the framing check could not be passed
+
+The gate's framing stage required the figure's ink to cover a fraction of
+the frame: 45% for spheres and surface, 10% for cartoon. 1UBQ as spheres
+covers 37% of a frame it fills tightly, with nothing clipped and no margin
+to give back. The rest of the box is background between the molecule's
+lobes, and no camera move can fill it.
+
+Measured: cartoon 10%, spheres 37%, surface 33%, against floors of 10%,
+45%, 45%. **Two of the three could never pass and the third passed by
+rounding.** The check was measuring how SOLID a style is — a property of
+the style and the molecule — and calling it framing.
+
+**Why it went unseen for 731 commits.** The stage is third from last, after
+build, test, bundle, versions and the marketing site. A gate run that stops
+at any of those never reaches it. Mine stopped at the site check, I fixed
+that, and the next run was the first to arrive here in a long time. A check
+nobody reaches is a check nobody has, and it looks exactly like a check
+that passes.
+
+**What framing actually controls** is how much of the frame the figure
+SPANS, which does not care how solid the style is: cartoon 70%, spheres
+83%, surface 77% on the wider axis, against 28% for the same figure zoomed
+to 200 Å and 11% at 500 Å. The floor is 55%, with about a factor of two
+either side. The wider axis, because an export's aspect ratio is fixed and
+a molecule's is not — a tight frame fills one axis and leaves margin on the
+other, and 1UBQ's cartoon is wider than it is tall.
+
+**The scale bar nearly spoiled it.** Measured over the whole frame, the
+500 Å figure — one dot of ink in a field of white — still spanned 51%,
+because the scale bar does. The span now ignores the bottom 15%.
+
+**And it now has a positive control.** The gate renders the same figure at
+200 Å and fails if the check accepts it. The old floor would have had no
+way to say that it had stopped working, which is how it stayed broken.
