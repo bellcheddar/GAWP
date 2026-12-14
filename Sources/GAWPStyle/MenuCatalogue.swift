@@ -408,6 +408,47 @@ public enum MenuCatalogue {
         // the load defaults' old assumption in a new place — the one
         // that said `the protein` to a duplex on 2026-12-13.
         .submenu("Nucleic Acid as", styleEntries("the nucleic acid")),
+        // **THE MENU BAR IS THE OTHER ROUTE, AND IT CARRIED NO
+        // DECORATION AT ALL.** `INTERFACE.md` §2: "the menu bar carries
+        // both, so **⌘K is never the only route** to a feature. The rule
+        // is unchanged and it is the rule that matters." Not one
+        // decoration was in any menu — not `with shadows`, not `with
+        // carbons`, not `with outlines` — and neither were the five
+        // lighting presets. Every one could be typed and none found.
+        //
+        // **Under `Show`, because the sentence is a `show`.** One menu
+        // per verb, nouns in submenus, which is the rule the two
+        // submenus above already follow.
+        //
+        // The sentences carry NO STYLE, which `show the protein with rim
+        // lighting` allows: the item decorates whatever the figure is
+        // already drawn as, rather than overwriting the author's cartoon
+        // or surface in order to say something about its light.
+        .submenu("Lighting", [
+            MenuEntry.command(MenuCommand(
+                "Three Point", "show the protein with three point lighting")),
+            .command(MenuCommand(
+                "Rim", "show the protein with rim lighting")),
+            .command(MenuCommand(
+                "Dramatic", "show the protein with dramatic lighting")),
+            .command(MenuCommand(
+                "Flat", "show the protein with flat lighting")),
+            .command(MenuCommand(
+                "Ambient Occlusion",
+                "show the protein with ambient occlusion")),
+        ]),
+        .submenu("Decoration", [
+            MenuEntry.command(MenuCommand(
+                "Shadows", "show the protein with shadows")),
+            .command(MenuCommand(
+                "No Shadows", "show the protein without shadows")),
+            .command(MenuCommand(
+                "Outlines", "show the protein with outlines")),
+            .command(MenuCommand(
+                "Hatching", "show the protein with hatching")),
+            .command(MenuCommand(
+                "Halftone", "show the protein with halftone")),
+        ]),
         .submenu("Ligands as", [
             .command(MenuCommand("Sticks", "show the ligands as sticks")),
             .command(MenuCommand("Spheres", "show the ligands as spheres")),
