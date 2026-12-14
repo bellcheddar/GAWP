@@ -273,6 +273,7 @@ struct Parser {
         dropAllBeforeTheArticle()
         rewriteResidueAndIonNames()
         dropRelativeClauseBeforeAFlag()
+        rewriteTurnAxis()
         rewriteBareColourBy()
         rewriteResidueCodeAndNumber()
         rewriteBareResidueNumber()
@@ -1628,6 +1629,71 @@ extension Parser {
     /// chain` already names its object, and `colour bychain` — a real
     /// corpus typo — is a sentence about a thing called "bychain", which
     /// belongs with the refusals where the model can ask about it.
+    /// **`around the x axis`, which is how the rotation is said.**
+    ///
+    /// The capability was there — `turn the view 90 degrees about y` has
+    /// worked all along, and so have `rotate` for `turn` and a `by` before
+    /// the angle. Two spellings were not: `around` for `about`, and `the y
+    /// axis` for a bare `y`. `rotate the view by 90 degrees around the x
+    /// axis` was in `language-coverage.sh`'s refusals, answered with
+    /// *Expected end of statement, found "around"* — a message about a
+    /// sentence whose meaning was never in doubt, for an operation PyMOL
+    /// spells `turn x, 90` and every crystallographer uses daily.
+    ///
+    /// Scoped to a turn, because `around` means something else elsewhere:
+    /// `with 2 Å carve around the ligand` is a distance from a selection,
+    /// and rewriting that word everywhere would break it.
+    mutating func rewriteTurnAxis() {
+        guard let first = cur,
+              ["turn", "rotate", "spin"].contains(first.lower) else { return }
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        var n = i
+        while n < t.count {
+            if t[n].lower == "around" { t[n] = word("about") }
+            n += 1
+        }
+        // `about the y axis` → `about y`. The article and the noun carry
+        // nothing the axis letter does not.
+        n = i
+        while n + 3 < t.count {
+            if t[n].lower == "about", t[n + 1].lower == "the",
+               ["x", "y", "z"].contains(t[n + 2].lower),
+               t[n + 3].lower == "axis" {
+                t.remove(at: n + 3)
+                t.remove(at: n + 1)
+                continue
+            }
+            n += 1
+        }
+    }
+
+    mutating func rewriteAddDecoration() {
+        guard let first = cur else { return }
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        var at = i + 1
+        if first.lower == "add" {
+            // `add` alone.
+        } else if first.lower == "turn", peek(1)?.lower == "on" {
+            at = i + 2
+        } else {
+            return
+        }
+        guard at < t.count else { return }
+        // ChimeraX's word for the same pass, which is the vocabulary a
+        // crystallographer coming from it will reach for first.
+        if t[at].lower == "silhouettes" || t[at].lower == "silhouette" {
+            t[at] = word("outlines")
+        }
+        let rest = t[at...].map(\.lower).joined(separator: " ")
+        guard Vocab.decorations.contains(rest) else { return }
+        t.replaceSubrange(i..<at, with: [word("show"), word("everything"),
+                                         word("with")])
+    }
+
     mutating func rewriteBareColourBy() {
         guard let first = cur, first.lower == "colour" || first.lower == "color",
               t.count > i + 1 else { return }

@@ -657,3 +657,33 @@ verbs         += "zoom" "the view" "to" distance "angstroms"
 
 | 2026-12-12 | `fetch the electron density` answered "the map NOT FOUND" in the CLI and nothing at all in the app. `fetch` is a spelling of `load`, which is right for `fetch 1atp` and wrong for a map: a map is not a file on disk, it is a thing GAWP goes and gets, and `show the map` is the sentence that gets it. Marc's ask was *"All show synonyms should work ('display', 'fetch', 'add', 'draw')"*. **Fixed in `Canon.parse`, not in either consumer.** I fixed it twice first — in the CLI's loader, then in the app's `submit` — and both times the other half still had the bug, because opening a `.gawp` goes through neither. Three consumers, two fixes, one still broken: the defect this repository keeps finding in itself. A statement that should not exist is deleted where statements are made. `add` and `contour` joined the synonym table on the same pass; the 26 verbs are unchanged, since a synonym is a spelling of a verb and not a verb (`display` is not one of the 26 either). |
 | 2026-12-13 | **THREE SPELLINGS A CRYSTALLOGRAPHER TYPES, ALL OF WHICH PARSED AND SELECTED NOTHING.** Found by RUNNING them against 1ATP rather than canonicalising them, which is the only reason they were found: each one parsed, each canonicalised to itself, and each then matched no atoms — so every grammar test here passed on all three, because they all ask whether a sentence parses. **(1) `129PHE`.** Coot writes the number first and so does half the PDB's validation output, so a reader types what is in front of them; `PHE129` has been rewritten to `residue 129 named PHE` since 2026-11-xx and the reverse order fell through as one opaque word. Same safety reasoning as the original, unchanged: **the code is kept**, so `54LEU` against 1ATP answers *"`residue 54 named LEU` selects no atoms"* rather than handing over whichever residue is at 54. **(2) `residues named PHENYLALANINE`.** `Vocab.residueNameWords` has held `phenylalanine → PHE` all along — `select the phenylalanines` read it and the `named` clause did not, so the same residue was reachable by one spelling and not the other. Mapped where the operand becomes a claim about the file, so the canonical form says `named PHE`, the string a reader can check against the coordinates. **(3) A BARE NUMBER IS A RESIDUE NUMBER.** `select 129` answered *"nothing in this structure is called 129"* — the shortest thing anybody types was the one shape that did nothing. The convention was already this app's own: ⌥⌘F's find box *"searches by number (`170`), name (`E170`) or motif (`DFG`)"*, so one number had two answers depending on which box it was typed into. **And the first version of that rule was wrong in the way this grammar is built to refuse.** It turned `show 010 as sticks with green carbons` into `show residue 010 as sticks` — `010` is a real PDB chemical component and is in these fixtures. The corpus generator caught it by refusing to write a label that no longer says what the sentence says; nothing else would have noticed a selection quietly changing its subject from a ligand to whichever residue shares its number. **A residue number has no leading zero and a component code may**, which is a discriminator in the token's own shape — read off `raw`, not `value`, because `value` is 10 for both `10` and `010` and the leading zero is exactly the information that tells them apart. **The residual ambiguity is stated rather than hidden:** a purely numeric component code with no leading zero — `222` — would still read as a residue. None of the 30 fixtures has one, every numeric-leading code they do carry has a letter in it (`1MA`, `2MG`, `5MC`, `7MG`, `H2U`, `M2G`), and the rule is narrow besides: the number must follow the verb directly, carry no unit, and not be followed by another number or a unit, so `spin for 10 seconds` and `show the map at 1.5 sigma` are untouched. |
+
+### 2026-12-13 — `around the x axis`, and a refusal that was not a gap
+
+`language-coverage.sh` reports 269 of 321 phrasings understood (83.3%) and
+52 refused. **A refusal there is information, not a defect list** — the
+script's own summary says they reach the model, which is where an
+ambiguous sentence belongs.
+
+One of them was a real gap. `rotate the view by 90 degrees around the x
+axis` was answered *Expected end of statement, found "around"*. The
+capability had been there all along: `turn the view 90 degrees about y`
+works, and so do `rotate` for `turn` and a `by` before the angle. Two
+spellings were not — `around` for `about`, and `the y axis` for a bare
+`y`. PyMOL spells the same operation turn x, 90 — unbackticked, because
+it is PyMOL's syntax and not GAWP's, and `SpecExampleTests` reads every
+backticked example in these files as a sentence this grammar must parse.
+It is a daily operation.
+
+The rewrite is scoped to a turn, because `around` does another job
+elsewhere: `with 2 Å carve around the ligand` is a distance from a
+selection, and a global rewrite would break the med-chem idiom. A test
+holds that line.
+
+**And one of them was not a gap.** A rewrite making `add outlines` and
+`turn on shadows` parse was written, built and run — and `AddHydrogensTests`
+failed it, because that decision is already recorded: `add` maps to
+`compute` for hydrogens alone, and *"add a surface", "add shadows", "add
+outlines" stay refused, where the model can ask*. The rewrite was taken
+back out. A coverage number read as a to-do list would have undone a
+decision made deliberately, with its reasoning written down beside it.
