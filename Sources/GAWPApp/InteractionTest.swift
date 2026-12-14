@@ -1746,7 +1746,30 @@ extension InteractionTest {
             var settled = false
             var aimed: [String] = []
             for attempt in 0..<4 {
-                if attempt > 0 {
+                // **ATTEMPT 0 NEEDS THE RE-OPEN TOO, now that the lasso
+                // puts itself away.**
+                //
+                // The step above this one is `a second click CLOSES it`, so
+                // by here nothing is open and the ⌘-click has nothing to add
+                // to: it opens one residue, the check reads 1 where it wants
+                // 2, and reports that ⌘ replaced a selection that was not
+                // there. `script before []` in the failure message said so
+                // all along.
+                //
+                // It passed before because the app STAYED in lasso mode for
+                // the whole run — the lasso check runs just above — and the
+                // closing click did not close. Marc asked for the lasso to
+                // revert to select after one loop (2026-12-14), so these
+                // clicks are plain select clicks now and behave like it.
+                // The check was reading the bug as its starting state.
+                //
+                // The question it exists for is unchanged, and so is its
+                // power: ⌘ must ADD to what is open, and a ⌘-click that
+                // replaces still fails.
+                let nothingOpen = !liveScript.contains {
+                    $0.hasPrefix("show residue ") && $0.hasSuffix("as sticks")
+                }
+                if attempt > 0 || nothingOpen {
                     // **A FRESH PIXEL, NOT THE FIRST ONE AGAIN.** The last
                     // ⌘-click closed what the first click opened, so a
                     // residue has to be re-opened — but every click writes
@@ -1756,17 +1779,52 @@ extension InteractionTest {
                     // and the check then compared the ⌘-click against the
                     // wrong residue. Found 2026-12-11, in the first version
                     // of this very loop.
-                    guard let again = atomPixel(other: nil) else { break }
-                    await clickOnce(at: CGPoint(x: again.point.x,
-                                                y: height - again.point.y),
-                                    in: window)
-                    await settle(0.5)
-                    await figureStill()
+                    // **SETTLE BEFORE READING THE PIXEL, not only after
+                    // clicking it.** Every click writes `look at <residue>`
+                    // and the camera moves; `atomPixel` read the map while
+                    // it was still moving, so the point it chose was where
+                    // the residue HAD been. The clicks landed on background
+                    // and the live script filled with `select nothing`,
+                    // three in a row, which is what the empty `before` was.
+                    // **AND CHECK THAT IT LANDED.** A click that misses
+                    // writes `select nothing`, which CLOSES whatever was
+                    // open — so a missed re-open is worse than no re-open,
+                    // and it is silent. The live script said so: `look at
+                    // residue 227 of chain E` followed by three
+                    // `select nothing` in a row, and an empty `before`.
+                    //
+                    // The aim itself is sound; `residueAt` is the same
+                    // `pickLive` a click uses. What moves is the CAMERA —
+                    // each click writes `look at <residue>` and the view
+                    // flies there — and the event is delivered a moment
+                    // after the pixel is read. So this tries candidates
+                    // until the script shows a residue open, rather than
+                    // assuming the first one arrived.
+                    var reopened = false
+                    for candidate in 0..<6 {
+                        await figureStill()
+                        guard let again = atomPixel(other: nil,
+                                                    skip: candidate)
+                        else { break }
+                        await clickOnce(at: CGPoint(x: again.point.x,
+                                                    y: height - again.point.y),
+                                        in: window)
+                        await settle(0.5)
+                        await figureStill()
+                        if liveScript.contains(where: {
+                            $0.hasPrefix("show residue ")
+                                && $0.hasSuffix("as sticks")
+                        }) { reopened = true; break }
+                    }
+                    if !reopened { break }
                 }
                 let opened = openedNow()
                 let before = liveScript.filter {
                     $0.hasPrefix("show residue ") && $0.hasSuffix("as sticks")
                 }
+                // The same reason as above: the re-opening click has
+                // just reframed the view.
+                await figureStill()
                 guard let two = atomPixel(other: opened, farFirst: true,
                                           skip: attempt) else { break }
                 await clickOnce(at: CGPoint(x: two.point.x,

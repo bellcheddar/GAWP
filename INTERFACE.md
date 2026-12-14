@@ -416,3 +416,40 @@ second from last and the framing stage before it had been failing, so no
 gate run reached this in a long time. Two stages, two long-standing
 failures, found in one run by fixing the one in front of them. The order
 of a gate's stages is a filter on which of its checks you ever see.
+
+## 2026-12-14 — the click checks had been running in lasso mode
+
+Making the lasso put itself away after one loop — Marc, *"lasso should be
+active for one click and then revert to standard select"* — failed the
+⌘-click check on 1ATP, and the reason is worth more than the fix.
+
+The lasso check runs immediately above it. While the tool stayed armed
+after a loop, **every check below it ran with the app in lasso mode**, and
+in lasso mode a click does not pick: no residue opens, no `look at` is
+written, the camera never moves. The ⌘-click check was calibrated against
+that: it clicked, read a pixel, clicked again, and the view stood still
+between them because nothing it did was being handled as a click.
+
+With select restored, each click picks a residue, writes `look at
+<residue>` and the camera flies there. The next pixel is read from
+`pickLive` — correct at the instant it is read — and the event arrives a
+moment later, by which time the residue has moved. The click lands on
+background, writes `select nothing`, and `select nothing` CLOSES whatever
+was open. Three of them in a row, in the live script, behind a check that
+reported only that ⌘ had "replaced" a selection:
+
+    look at residue 227 of chain E, select nothing, select nothing,
+    select nothing
+
+The empty `script before []` in its own failure message was the symptom,
+printed every time and never read as the cause.
+
+**A missed click is worse than no click**, because it closes things, and it
+is silent. The re-open now tries up to six candidates and checks the script
+after each, instead of assuming the first arrived. The question the check
+exists for is untouched: ⌘ must ADD to what is open, and a ⌘-click that
+replaces still fails it. 18/18 on both 1ATP and 1UBQ.
+
+**What this cost to see.** The check was green for weeks against a product
+bug — not despite it, but THROUGH it. A harness that drives the app in a
+state no user is in measures that state.
