@@ -1,4 +1,4 @@
-GAWP 1.77 (77) — recent changes
+GAWP 1.79 (79) — recent changes
 
 Build 77 (1.77).
 
