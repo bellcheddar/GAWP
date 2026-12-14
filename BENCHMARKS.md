@@ -24304,3 +24304,38 @@ it is the mode it helped least, because there the dark marks are mostly
 the mesh's own 88 seam edges showing through, which no bias can close.
 The default figure is where the bounce ray does most of its work and it
 is where the fix lands.
+
+## 2026-12-14 — six asked for, five found
+
+Marc's list: the metal label with no metal under it, the lasso writing a
+sentence the grammar refuses, the lasso staying armed, double arrowheads,
+hard colour edges on a surface, and a Surface button. All six are in.
+
+Then the gate was run end to end for the first time in a long while, and
+the stages past the one that had been failing turned out to hold five
+long-standing defects — every one of them pre-existing, confirmed by
+building 35ced8a and measuring the same number.
+
+| what | measured |
+|---|---|
+| colour boundary band | hard steps 1,208 → 858 (−29%), median 76 → 56 of 255, p90 187 → 165 |
+| surface drew itself selected | 1UBQ temporal error 3.40 → 1.63, mean 2.62 → 1.66 |
+| framing check | could not be passed: spheres cover 37% of a tight frame against a 45% floor. Now spans 83%, floor 55%, with a 200 Å control |
+| parity | 2 divergences on one statement both binaries applied identically → 226 statements agree across six corpora |
+| ⌘-click check | had been running in lasso mode; 17/18 → 18/18 on 1ATP and 1UBQ |
+| white | traced export's ground 254 → 255, `1.055 * pow(1, 1/2.4) - 0.055` in `Float` |
+| figure3 | exported nothing at all; now exports with its 15 measurement lines |
+
+**2,974 tests, phase 4 93/93, phase 1-3 76/76, `ci.sh` green end to end
+(1,647 s).**
+
+**Not measured this run:** the export stage and the pointer checks need an
+unlocked screen and the session is locked. `export-check.sh` passed by hand
+before the lock; the white fix is confirmed through the CLI's own export,
+which writes 255 255 255 where it wrote 254 254 254.
+
+**The thing worth keeping.** Four of the five had been reported as passing
+— `README` cited 93 and 76 — and each was hidden behind a stage that fails
+earlier and stops the run. The order of a gate's stages is a filter on
+which of its checks anyone ever sees, and a check nobody reaches looks
+exactly like a check that passes.
