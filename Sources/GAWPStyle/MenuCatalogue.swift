@@ -448,6 +448,29 @@ public enum MenuCatalogue {
                 "Hatching", "show the protein with hatching")),
             .command(MenuCommand(
                 "Halftone", "show the protein with halftone")),
+            .command(MenuCommand(
+                "Wash", "show the protein with a wash")),
+            .command(MenuCommand(
+                "Flat Colour", "show the protein with flat colour")),
+            .command(MenuCommand(
+                "Strand Arrows", "show the protein with arrows")),
+            .command(MenuCommand(
+                "No Strand Arrows", "show the protein without arrows")),
+        ]),
+        // **THE BASE OPTIONS, WHICH ONLY A DUPLEX HAS.** Beside
+        // `Nucleic Acid as` rather than inside `Decoration`, because the
+        // subject is different: these say `the nucleic acid`, and an
+        // item that said `the protein` to a duplex is the load
+        // defaults' old mistake in a new place.
+        .submenu("Bases", [
+            MenuEntry.command(MenuCommand(
+                "Filled", "show the nucleic acid with filled bases")),
+            .command(MenuCommand(
+                "Blocks", "show the nucleic acid with base blocks")),
+            .command(MenuCommand(
+                "Ladder", "show the nucleic acid with a base ladder")),
+            .command(MenuCommand(
+                "None", "show the nucleic acid without bases")),
         ]),
         .submenu("Ligands as", [
             .command(MenuCommand("Sticks", "show the ligands as sticks")),
