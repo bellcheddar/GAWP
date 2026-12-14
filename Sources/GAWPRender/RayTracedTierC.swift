@@ -1349,8 +1349,24 @@ public final class RayTracedTierC {
                 // shading normal is bent just past grazing (Schüssler's
                 // shading-normal adaptation); if the geometry faces away it
                 // really is the other side of a sheet, and it flips.
+                //
+                // **AND THE FACET IS ORIENTED AGAINST THE SHADING NORMAL
+                // FIRST.** `MarchingCubes` does not wind its quads
+                // consistently — measured, not assumed: half of a
+                // surface's triangles disagree with their own vertex
+                // normals, on both 1UBQ and 1CRN, and making the two
+                // winding branches identical does not change that, so the
+                // circulation around a lattice edge is simply not the same
+                // rotational direction for all three axes. Nothing else in
+                // the renderer depends on it, because nothing else
+                // back-face culls. This does, so it orients the facet the
+                // same way the shadow offset below does — and then the
+                // test is about the GEOMETRY and not about the winding.
                 if (dot(n, dir) > 0.0) {
-                    if (length_squared(geoN) > 1e-12 && dot(geoN, dir) < 0.0) {
+                    float3 facing = geoN;
+                    if (dot(facing, n) < 0.0) { facing = -facing; }
+                    if (length_squared(facing) > 1e-12
+                        && dot(facing, dir) < 0.0) {
                         n = normalize(n - dir * (dot(n, dir) + 1e-3));
                     } else {
                         n = -n;

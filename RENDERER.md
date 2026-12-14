@@ -632,3 +632,34 @@ from a 1024-sample render of the same scene over the pixels that carry
 ink, because local variance cannot tell noise from a crease and a figure
 is mostly creases. 64 scored 2.47 with a worst pixel of 28; 256 scores
 0.89 and 9, for 1.43 s against 0.53 s. The export now takes 256.
+
+### 2026-12-14 — the facet was arbitrary, and the normals were not
+
+Yesterday's silhouette fix uses the facet to tell a silhouette from the
+back of a sheet. It assumed the facet had a meaningful side. It does not:
+**`MarchingCubes` does not wind its quads consistently.** Half of a
+surface's triangles disagree with their own vertex normals, on 1UBQ and
+on 1CRN, and making the two winding branches identical does not change
+that — so the circulation around a lattice edge is not the same
+rotational direction for all three axes.
+
+Nothing had ever depended on it, because nothing back-face culls. The
+silhouette test did, and so it was wrong on half the surface. Orienting
+the facet against the shading normal first — the same thing the shadow
+offset three lines below had been doing all along — removed another 299
+regions of darkness and added 2.
+
+**And then a wrong theory, measured and dropped.** The dark chevrons that
+survive under `ambient only` looked like flipped normals: about one
+triangle in a hundred has vertex normals more than a right angle apart.
+An orientation pass was written to flip any vertex that disagrees with
+its neighbours. It flipped **one vertex in all of 1UBQ**, which is what
+proved those triangles to be sharp geometry rather than sign errors —
+where the probe rolls into a crease between two atoms, the surface really
+does turn through more than a right angle inside one triangle. The pass
+was deleted rather than shipped: one vertex is a no-op with a
+changelog entry, which is the defect this repository ships most often.
+
+`SurfaceNormalsTests` keeps the measurement with a bound of 2%, because a
+real sign fault would put it in the tens of per cent — which is exactly
+what was feared, and exactly what the number ruled out.
