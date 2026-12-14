@@ -40,6 +40,13 @@ public final class RayTracedTierC {
         var light: SIMD4<Float>    // key: xyz WORLD direction, w softness
         var fill: SIMD4<Float>     // centred, indirect phase, soft lamp, sampler
         var rig: SIMD4<Float>      // key share, unused, rim, floor
+        // **THE RIM LIGHT THE TRACER THREW AWAY.** `rig.z` carried the
+        // intensity and NOTHING READ IT, while the raymarch path has a
+        // third directional light and applies it. So every figure lost
+        // its separation light the moment the camera settled and the
+        // trace replaced the raster frame. xyz is a world direction, w
+        // its share of the rig's budget.
+        var rimLight: SIMD4<Float>
         var ground: SIMD4<Float>   // background rgb, w exposure
         var sky: SIMD4<Float>      // what a bounce that escapes collects
     }
@@ -688,8 +695,15 @@ public final class RayTracedTierC {
         // purpose is reading shape by occlusion came out flat.
         let directional = i.key + i.fill + i.rim
         let exposure = directional <= 1e-4 ? 1.0 : Self.exposure
-        let total = max(i.key + i.fill + lighting.ambient, 1e-3) / exposure
+        // **THE RIM IS IN THE BUDGET NOW, so adding it does not bleach
+        // the figure.** The exposure was tuned with the rim missing, and
+        // a third light laid on top of a tuned rig is a brighter figure,
+        // not a better lit one. In the sum, the rim takes its share FROM
+        // the key, which is what the raymarch path has always done.
+        let total = max(i.key + i.fill + i.rim + lighting.ambient, 1e-3)
+            / exposure
         let shareKey = i.key / total
+        let rimWorld = Self.worldDirection(LightRig(lighting).rim, camera: camera)
         let shareSky = (i.fill + lighting.ambient) / total
         let floorLevel = Self.floorShare * shareSky
         let skyLevel = (1 - Self.floorShare) * shareSky / Self.bounceAlbedo
@@ -704,6 +718,12 @@ public final class RayTracedTierC {
                         softLamp ? 1 : 0,
                         sampler == .stratified ? 1 : 0),
             rig: SIMD4(shareKey, 0, i.rim, floorLevel),
+            // The same direction the raymarch gives it, turned into the
+            // world the geometry is in — `keyDirection`'s own convention,
+            // so the rim turns with the camera and stays a BACK light
+            // rather than sliding round to the front as the figure spins.
+            rimLight: SIMD4(rimWorld.x, rimWorld.y, rimWorld.z,
+                            i.rim / total),
             ground: SIMD4(background.x, background.y, background.z, 1),
             sky: SIMD4(skyLevel, skyLevel, skyLevel, 1))
 
@@ -991,6 +1011,7 @@ public final class RayTracedTierC {
         float4 light;    // key: xyz WORLD direction, w softness
         float4 fill;     // centred, indirect phase, soft lamp, sampler
         float4 rig;      // key share, unused, rim, floor
+        float4 rimLight; // xyz world direction, w its share
         float4 ground;   // background rgb, w exposure
         float4 sky;      // what a bounce that escapes collects
     };
@@ -1559,7 +1580,14 @@ public final class RayTracedTierC {
             // below, so that they are occluded where the molecule occludes
             // them: that is what makes a pocket darker than a face. See
             // `trace` for the rig this replaced and why it read as flat.
-            float3 directLight = albedo * (u.rig.w + u.rig.x * lit);
+            // **AND THE RIM, UNSHADOWED.** A rim light that casts
+            // shadows is not a rim light: its whole job is to put a
+            // bright edge on the side the key cannot reach, and the
+            // raymarch path does not shadow it either. Clamped into the
+            // same budget above, so this separates the figure from the
+            // page without brightening it.
+            float rimLit = max(dot(n, u.rimLight.xyz), 0.0) * u.rimLight.w;
+            float3 directLight = albedo * (u.rig.w + u.rig.x * lit + rimLit);
             if (depth == 0 && writeDirect) {
                 // **THE DIRECT LIGHT AS IT WOULD BE WITH NO SHADOW, and
                 // how much of it the shadow left.** The two multiply to
@@ -1578,9 +1606,16 @@ public final class RayTracedTierC {
                 // Its SIGN is whether this pixel's indirect was traced
                 // this frame: negative when it was skipped and the
                 // history must stand in for it.
-                float open = u.rig.w + u.rig.x * max(dot(n, L), 0.0);
+                // **THE RIM IS IN BOTH TERMS**, because it is light the
+                // shadow ray never touched. Left out of `open` the two
+                // would stop multiplying to `directLight` and the
+                // denoiser would smooth a guide missing the separation
+                // light — the invariant this comment asserts is exactly
+                // the one a new light breaks if nobody looks.
+                float open = u.rig.w + u.rig.x * max(dot(n, L), 0.0)
+                           + rimLit;
                 float share = open > 1e-6
-                    ? (u.rig.w + u.rig.x * lit) / open : 1.0;
+                    ? (u.rig.w + u.rig.x * lit + rimLit) / open : 1.0;
                 gDirect.write(float4(albedo * open,
                                      (doIndirect ? 1.0 : -1.0)
                                          * (1.0 + share)), tid);

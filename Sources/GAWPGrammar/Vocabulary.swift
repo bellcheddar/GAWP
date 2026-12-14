@@ -969,7 +969,15 @@ enum Vocab {
 
     static let decorationHeads: [String] = [
         "yellow carbons", "cyan carbons", "carbons", "outlines", "shadows",
-        "ambient occlusion", "carve", "probe", "hydrogens", "sidechains",
+        "ambient occlusion",
+        // The four §11 named and gave no production to. In the HEADS list
+        // as well as the parser's, because `AutomatonSyncTests` asserts
+        // every decoration the parser takes is one the model can say —
+        // `with hatching` was typable and unsuggestable from the day it
+        // shipped, and that guard is why this one did not repeat it.
+        "rim lighting", "dramatic lighting", "flat lighting",
+        "three point lighting",
+        "carve", "probe", "hydrogens", "sidechains",
         "labels", "arrows", "flat sheets", "their names", "names",
         // **THE TWO STYLISATION PASSES, which were in `decorations` and not
         // here for as long as they have existed.**
@@ -1040,6 +1048,19 @@ enum Vocab {
         // be reached only by a command-line flag — so the app, which has
         // no flags, could never ask for it at all.
         "ambient occlusion",
+        // **AND THE OTHER FOUR LIGHTING PRESETS.** §11 defines
+        // `lighting := "three point" | flat | rim | dramatic | "ambient
+        // only"` and then NO PRODUCTION REFERENCES IT: the vocabulary was
+        // specified and the sentence was not. All five modes work in the
+        // renderer and four could be reached only by a command-line flag,
+        // so the app — which has no flags — could not ask for them.
+        //
+        // The noun is `lighting`, which is how `with rim lighting` and
+        // `with dramatic lighting` end. `ambient only` keeps its own
+        // spelling above, because `with ambient occlusion` is what §6
+        // pairs with `clay` and what a reader of figures would say.
+        "rim lighting", "dramatic lighting", "flat lighting",
+        "three point lighting",
         // v1.1 scope item 5. `with outlines` is the precedent: a decoration
         // that names a screen-space pass rather than a thing in the scene.
         // Two idioms for one thing — the tone the renderer computed — and a

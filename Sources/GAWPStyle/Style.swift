@@ -241,6 +241,20 @@ public enum Decoration: Sendable, Equatable, Hashable {
     case wash
     case shadows
     case ambientOcclusion
+    /// **A LIGHTING PRESET, NAMED.** §12 lists "lighting presets" as a
+    /// v1.1 item beside materials and style sheets, both of which ship.
+    /// §11 defines `lighting := "three point" | flat | rim | dramatic |
+    /// "ambient only"` as a grammar symbol and then **no production
+    /// references it** — the vocabulary was specified and the sentence
+    /// was not, so five modes existed in the renderer and four of them
+    /// could be reached only by a command-line flag.
+    ///
+    /// Spelled as a decoration, because that is how `with ambient
+    /// occlusion` already arrives and a figure should not have two
+    /// grammars for one idea. `Lighting.ambientOnly` keeps its own
+    /// spelling: `with ambient occlusion` is what §6 pairs with `clay`
+    /// and what a reader of figures would say.
+    case lighting(Lighting)
     case flatSheets
     case withoutArrows
     // THE NUCLEIC-ACID BASE OPTIONS, which all three reference packages
@@ -280,6 +294,7 @@ public enum Decoration: Sendable, Equatable, Hashable {
         case .wash: "with a wash"
         case .shadows: "with shadows"
         case .ambientOcclusion: "with ambient occlusion"
+        case let .lighting(l): "with \(l.rawValue) lighting"
         case .flatSheets: "with flat sheets"
         case .withoutArrows: "without arrows"
         case .filledBases: "with filled bases"
@@ -300,6 +315,12 @@ public enum Decoration: Sendable, Equatable, Hashable {
         case .carbons: style.group == .atomic
         case .hydrogens: style.group == .atomic
         case .sidechains: style.group == .polymer
+        // **A LIGHTING IS NOT ABOUT THE SELECTION IT IS WRITTEN ON.** It
+        // lights the whole figure, the way the background and the camera
+        // do, so there is no style it fails to apply to — writing it on
+        // `the ligand as sticks` is not a user error, it is just where
+        // the sentence happened to be said.
+        case .lighting: true
         case .flatSheets, .withoutArrows: style == .cartoon
         // The same two styles that draw the ladder at all. `as tube` on a
         // duplex is already a bare backbone — which is what PyMOL's two

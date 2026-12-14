@@ -2418,6 +2418,22 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "rim lighting",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "dramatic lighting",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "flat lighting",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "three point lighting",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "carve",
           "to" : "afterEntity"
         },
@@ -2788,6 +2804,22 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "rim lighting",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "dramatic lighting",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "flat lighting",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "three point lighting",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "carve",
           "to" : "afterEntity"
         },
@@ -2999,6 +3031,10 @@
       "outlines",
       "shadows",
       "ambient occlusion",
+      "rim lighting",
+      "dramatic lighting",
+      "flat lighting",
+      "three point lighting",
       "carve",
       "probe",
       "hydrogens",

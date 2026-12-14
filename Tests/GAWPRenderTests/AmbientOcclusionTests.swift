@@ -68,6 +68,38 @@ struct AmbientOcclusionTests {
     /// albedo: most of the surface clipped to white, and what clips cannot
     /// show a gradient. The one mode whose whole purpose is reading shape
     /// by occlusion came out flat.
+    /// **THE FOUR §11 NAMED AND GAVE NO SENTENCE TO.** All five modes
+    /// existed in the renderer; four could be reached only by the CLI's
+    /// `--lighting` flag, so the app could not ask for them at all.
+    @Test("every lighting preset has a sentence that selects it",
+          arguments: [("rim", Lighting.rim),
+                      ("dramatic", Lighting.dramatic),
+                      ("flat", Lighting.flat),
+                      ("three point", Lighting.threePoint)])
+    func everyPresetIsSayable(_ c: (said: String, want: Lighting)) throws {
+        let s = try scene(
+            ["show the protein as surface with \(c.said) lighting"])
+        #expect(TracedFigure.lighting(s) == c.want,
+                "`with \(c.said) lighting` gave \(TracedFigure.lighting(s))")
+    }
+
+    /// **`rig.z` CARRIED THE RIM INTENSITY AND NOTHING READ IT.** The
+    /// raymarch path has a third directional light and applies it; the
+    /// tracer did not, so a figure lost its separation light the moment
+    /// the camera settled and the trace replaced the raster frame. A
+    /// preset whose whole character is that light was a no-op.
+    @Test("the presets that promise separation carry a rim to separate with")
+    func separationPresetsHaveARim() {
+        #expect(Lighting.rim.intensities.rim > Lighting.threePoint.intensities.rim,
+                "rim lighting has no more rim than the default")
+        #expect(LightRig(Lighting.rim).rimIntensity > 0,
+                "the rig has no rim intensity to give the tracer")
+        // Behind the subject: a rim light that came from the front would
+        // be a second key, and the edge it is for would never light.
+        #expect(LightRig(Lighting.rim).rim.z < 0,
+                "the rim light is in front: \(LightRig(Lighting.rim).rim)")
+    }
+
     @Test("a rig with no directional light is not over-exposed")
     func ambientOnlyIsNotOverExposed() {
         let i = Lighting.ambientOnly.intensities

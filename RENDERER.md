@@ -680,3 +680,29 @@ the part of the range where it had already been thrown away.
 
 A rig with no directional light now exposes at 1.0. The default lighting
 is untouched — verified pixel for pixel on the 1UBQ surface, not argued.
+
+### 2026-12-14 — the rim light the tracer threw away
+
+`rig.z` carried the rim intensity into the path tracer's uniforms and
+**nothing read it**. The raymarch path has a third directional light and
+applies it, so every figure lost its separation light the moment the
+camera settled and the trace replaced the raster frame — a figure that
+changed appearance for no reason the author could see or name.
+
+With the rim in, two things had to follow. It joins the exposure budget
+(`key + fill + rim + ambient`), because a third light laid on top of a
+tuned rig is a brighter figure, not a better lit one: the rim takes its
+share FROM the key, which is what the raymarch has always done. And it
+goes into BOTH halves of the denoiser's direct/shadow split, which the
+comment there asserts multiply back to `directLight` exactly — an
+unshadowed light left out of `open` breaks precisely that invariant, and
+the guide the denoiser smooths would have lost the separation light.
+
+The default figure moves RMS 25.7 of 255 and is not worse: the interior
+is a shade less blown out. `with rim lighting` moves 92.
+
+**And the build check that hid it.** `swift build | grep -E "error:.*swift:"`
+matches nothing, because the path comes BEFORE `error:` on the line. Three
+builds "passed" that had failed, and every render they produced was the old
+binary — which is why a rim wired end to end measured RMS 0.00 and read as
+a no-op worth abandoning. The grep was the bug, not the rim.

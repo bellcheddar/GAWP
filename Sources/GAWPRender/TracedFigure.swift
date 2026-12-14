@@ -87,8 +87,19 @@ public enum TracedFigure {
     /// the CLI, the app's export and the live viewport — and a lighting
     /// chosen in one of them is a figure that changes when you export it.
     public static func lighting(_ scene: SceneState) -> Lighting {
-        scene.decorations.values.contains { $0.contains("ambient occlusion") }
-            ? .ambientOnly : .threePoint
+        var asked: Set<String> = []
+        for set in scene.decorations.values { asked.formUnion(set) }
+        if asked.contains("ambient occlusion") { return .ambientOnly }
+        // **`with rim lighting`, and the three others §11 named and gave
+        // no sentence to.** The decoration word is the mode's own name
+        // followed by `lighting`, so `three point lighting` finds
+        // `Lighting(rawValue: "three point")` and nothing else has to
+        // know the list. A mode added to §6 arrives here for free.
+        for word in asked where word.hasSuffix(" lighting") {
+            let name = String(word.dropLast(" lighting".count))
+            if let l = Lighting(rawValue: name) { return l }
+        }
+        return .threePoint
     }
 
     /// **THE STYLES TIER C WILL NOT DRAW, named once.**

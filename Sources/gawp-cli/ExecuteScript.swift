@@ -2205,6 +2205,17 @@ func executeScript(_ script: Script, to outPath: String,
             why = "the figure is lit by occlusion alone — `ambient only`, "
                 + "STYLE.md §6 — and traced, because a rastered frame has "
                 + "no occlusion to read"
+        case let d where d.hasSuffix(" lighting"):
+            // **THE NOTE HAS TO BE TRUE.** `not applied in v1` is what
+            // the default said while the preset was changing the figure
+            // by a quarter of its tonal range — a line in the record
+            // flatly contradicting the picture beside it.
+            let name = String(d.dropLast(" lighting".count))
+            why = Lighting(rawValue: name) != nil
+                ? "the rig is `\(name)` — STYLE.md §6 — key, fill and rim "
+                  + "sharing one budget, so the figure changes character "
+                  + "and not its brightness"
+                : "not a rig STYLE.md §6 names"
         default:
             why = "not applied in v1"
         }
