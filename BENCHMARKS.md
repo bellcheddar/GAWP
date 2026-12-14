@@ -24180,3 +24180,30 @@ shape of that distribution is the answer, not its total.
 metric's life was it asked whether it could tell a figure known to be
 speckled from one known to be clean. Both would have failed that question
 in a minute.
+
+### A dark fringe round every traced figure, 2026-12-13
+
+A ribbon is two-sided, so the tracer flips the shading normal whenever it
+has turned away from the camera: without that, a sheet lit from behind
+comes back black. On a closed surface shaded with interpolated normals
+that rule is wrong in one band — round the silhouette, where the SHADING
+normal has already turned away while the facet itself still faces the
+camera. Flipping there points the normal into the molecule, and the figure
+gets a thin dark fringe along every edge.
+
+The facet tells the two cases apart, and the shadow work three commits ago
+had already put the geometric normal in hand. Where the geometry faces the
+camera it is a silhouette, and the shading normal is bent just past
+grazing instead of flipped; where the geometry faces away too, it really
+is the other side of a sheet, and it still flips.
+
+| | regions | px | median |
+|---|---|---|---|
+| darkness removed | 2,332 | 3,386 | 1 px |
+| darkness added | **none** | 0 | — |
+
+Every region is under 50 px and the median is one pixel: a fringe, not a
+light that moved. Nothing anywhere got darker, which is the half of the
+measurement that says the sheets were left alone — and the positive
+control is the figure itself, where a helix's inner face and a strand's
+back are still lit rather than black.

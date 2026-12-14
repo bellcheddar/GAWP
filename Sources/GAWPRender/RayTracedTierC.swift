@@ -1333,9 +1333,29 @@ public final class RayTracedTierC {
                 // dark, 1,167 are under 50 px and the median is ONE pixel.
                 hitScale = max(max(length(p1 - p0), length(p2 - p0)),
                                length(p2 - p1));
-                // A ribbon is two-sided: a sheet lit from behind would come
-                // back black without this.
-                if (dot(n, dir) > 0.0) { n = -n; }
+                // **TWO-SIDED FOR A SHEET; BENT, NOT FLIPPED, AT A
+                // SILHOUETTE.**
+                //
+                // A ribbon is two-sided: a sheet lit from behind comes back
+                // black without the flip. But a closed surface shaded with
+                // interpolated normals has a band round its silhouette
+                // where the SHADING normal has already turned away from the
+                // camera while the facet itself still faces it — flipping
+                // there points the normal into the molecule and draws a
+                // thin dark fringe along every edge of the figure.
+                //
+                // The two cases are told apart by the facet: if the
+                // geometry faces the camera it is a silhouette and the
+                // shading normal is bent just past grazing (Schüssler's
+                // shading-normal adaptation); if the geometry faces away it
+                // really is the other side of a sheet, and it flips.
+                if (dot(n, dir) > 0.0) {
+                    if (length_squared(geoN) > 1e-12 && dot(geoN, dir) < 0.0) {
+                        n = normalize(n - dir * (dot(n, dir) + 1e-3));
+                    } else {
+                        n = -n;
+                    }
+                }
                 // **THE INDEX IS NOT INTERPOLATED; THE COLOUR IS.**
                 //
                 // Index 3.5 is not a colour, and blending two indices picks
