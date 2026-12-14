@@ -962,3 +962,50 @@ same 254. The third such thing found in one afternoon by fixing the gate
 stage in front of it — see the framing note above, and `INTERFACE.md` on
 parity and on the click checks. Four checks, all long broken, all behind
 one that failed earlier and stopped the run.
+
+## 2026-12-14 — a spec demo figure could not be exported at all
+
+`fixtures/figure3.gawp` has a transparent selection in it. Tier C does not
+draw transparency, `with shadows` is the default nobody types, and the CLI
+answered a trace refusal with `exit(1)`. So the figure exported **nothing**:
+no file, status 1, for a script that names no decoration at all.
+
+It is not an obscure fixture. It is the spec's own demo, it measures
+fifteen hydrogen bonds, and under the default it drew none of them.
+
+**Six checks had been failing on it**, all with one cause and all reported
+as passing by `README`:
+
+| check | wanted |
+|---|---|
+| 4.14 materials reach the shader | `metallic — specular 0.90` |
+| 4.14 a material reaches the figure | `waxy — specular 0.25` |
+| 4.15 the §7 demo script produces a figure | `1051×788 at 300 dpi` |
+| 4.17 a regenerated figure keeps its measurement lines | `15 line(s) drawn` |
+| 12.1 transparency reaches the figure | `pixels blended` |
+| 1.5 figure3 | wrote nothing |
+
+Every one of them is a raster-path feature — materials, transparency,
+measurement lines, the export's own size line — that never ran because the
+figure went to the tracer and the tracer refused.
+
+**The refusal's rule is right and was applied to the wrong alternative.**
+This file's header says *"a warning above a wrong figure is still a wrong
+figure"*, and it means tracing the atoms under a ribbon and calling the
+result a ribbon. A RASTERED figure is not that: it honours every statement
+in the script and has no shadows. The choice was never between a right
+figure and a wrong one. It was between a right figure without shadows and
+no figure, and the CLI picked no figure.
+
+A trace refusal now rasters and says what was lost. `--trace` insists and
+still refuses with the reason — it is never a default, so a run that names
+it means it. `verdict` already yielded to raster when it could see the
+conflict coming; this is the same yield at the only point that has the
+whole figure in front of it, so it cannot be missed.
+
+**The app had this right all along** and catches the same refusal, reports
+it and writes the figure anyway. The usual defect in this repo is a fix
+wired into one path and not the others; this was one binary never given a
+fix the other had.
+
+**After:** phase 4 93/93, phase 1-3 76/76 — the counts README cites.

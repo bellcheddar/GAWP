@@ -1407,7 +1407,9 @@ func executeScript(_ script: Script, to outPath: String,
                   to: &stdErr)
             exit(2)
         }
-        let traced: ImpostorRenderer.Frame
+        // Optional, because a trace refusal now rasters instead of
+        // ending the run: see the `catch` below.
+        let traced: ImpostorRenderer.Frame?
         do {
             let out = try TracedFigure.render(
                 scene: scene, state: state, renderer: renderer,
@@ -1434,8 +1436,47 @@ func executeScript(_ script: Script, to outPath: String,
             print(String(format: "tier C    %@ traced in %.2fs",
                          what, Date().timeIntervalSince(t0)))
         } catch let refusal as TracedFigure.Refusal {
-            print("tier C    \(refusal.description)", to: &stdErr)
-            exit(1)
+            // **A REFUSAL HERE RASTERS; IT DOES NOT END THE RUN.**
+            //
+            // `verdict` above already yields to raster when it can SEE the
+            // conflict coming. This is the same conflict, found later by
+            // the one piece of code with the whole figure in front of it.
+            //
+            // Exiting meant `fixtures/figure3.gawp` — a spec demo figure,
+            // with a transparent selection in it — exported NOTHING: exit
+            // 1 and no file, under a `with shadows` nobody typed. Five
+            // Phase 4 checks and one Phase 1-3 check had been failing on
+            // exactly that, and README cited all six as passing.
+            //
+            // The refusal's rule is in this file's header and it is right:
+            // *"a warning above a wrong figure is still a wrong figure"* —
+            // tracing the atoms under a ribbon hands back a space-filling
+            // model under the name of a ribbon. A RASTERED figure is not
+            // that. It honours every statement in the script and has no
+            // shadows. The choice here is not between a right figure and a
+            // wrong one; it is between a right figure without shadows and
+            // no figure at all, and the script is told what it lost.
+            //
+            // `--trace` is how to insist and be told why it cannot be had.
+            // It is never a default, so a run that names it means it.
+            if rest.contains("--trace") {
+                print("tier C    \(refusal.description)", to: &stdErr)
+                exit(1)
+            }
+            // The refusal's own advice is "export without shadows for
+            // this figure", which is now what this does — so it is cut
+            // rather than printed beside the thing it asks for.
+            let why = refusal.description
+                .replacingOccurrences(
+                    of: " Export without shadows for this figure.", with: "")
+                .replacingOccurrences(
+                    of: " Export without shadows for those.", with: "")
+            print("tier C    NOT TRACED — \(why) The figure is rastered "
+                  + "instead, with every statement in it drawn and no "
+                  + "shadows. Pass `--trace` to insist and be told why it "
+                  + "cannot be had.")
+            yieldedToRaster = true
+            traced = nil
         }
         // **AND IT GOES THROUGH THE SAME COMPOSITION AS THE RASTER ONE.**
         //
