@@ -568,3 +568,31 @@ and `without shadows`, or `with shadows` said by hand, takes it back.
 **Three paths apply the opening defaults** — the live session, the app's
 snapshot, and the CLI — and all three read the same `OpeningLook`. All
 three graft. The live one is the only one a person looks at.
+
+### 2026-12-13 — the same graft, three paths, two of them wrong first
+
+The CLI amends the author's statement before applying it, and never
+rewrites their `.gawp`. Getting the app to the same place took two wrong
+versions, and each was wrong in a way the figure could not show:
+
+1. **Emitted beside the line.** The graft went out as a default of its
+   own, so the journal read `show the protein as surface with shadows` on
+   line 3 and the author's own `show the protein as surface` on line 4.
+   The figure was right and the record disagreed with it.
+2. **Amended at submit.** Held until the author's line arrived — and
+   never fired once. The opening look is deferred until the load is in
+   the journal, and an opened `.gawp` has run all of its statements by
+   then. It compiled, it was dead, and the only thing that said so was
+   the app's own log. The screenshot could not: the figure looked
+   identical either way, because the decoration had already reached the
+   scene by another route in the version before it.
+
+The third applies the decorated statement to the scene where the
+defaults run. The journal keeps BOTH lines, which is the app's documented
+behaviour for a default a later line replaces — and the record is
+faithful, which was checked rather than assumed: replaying those four
+lines through the CLI traces, and grafts nothing further, because the
+author's own line 3 already says `with shadows`.
+
+**The log said what the screenshot could not.** Version 2 was found by
+printing a line when the graft fired and seeing no line, not by looking.

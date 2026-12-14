@@ -7032,16 +7032,25 @@ struct ShellView: View {
             // motif colouring never ran once.
             if line.hasPrefix("colour ") { defaultColourLine = line }
         }
-        // **AND THE DECORATION THE SUPPRESSED LINE WAS CARRYING.**
+        // **TO THE SCENE, NOT TO THE JOURNAL.**
         //
-        // The live session's defaults, the snapshot's and the CLI's all
-        // read the same `OpeningLook`; this is the third of the three, and
-        // it is the one a person actually looks at. Suppression is by verb
-        // and object, so somebody who types `show the protein as surface`
-        // replaced `show the protein as cartoon with shadows` whole and
-        // lost the tracing with it — against Marc's *"all structures
-        // should be raytraced as default on load"*, and the reason a
-        // surface came out flat instead of looking like ChimeraX.
+        // The author's line stays exactly as they wrote it. The CLI does
+        // the same — it decorates the statement it applies and never
+        // rewrites the `.gawp` file — so a replay re-derives the graft
+        // from the same defaults and lands in the same place.
+        //
+        // Appending a second line instead was the first version, and the
+        // journal came out reading `show the protein as surface with
+        // shadows` on line 3 and the author's own `show the protein as
+        // surface` on line 4, undecorated and last: the figure right and
+        // the record wrong, which is the worse of the two.
+        //
+        // **AND NOT AT SUBMIT TIME EITHER.** The second version amended
+        // the line as it was submitted, which never fired once: the
+        // opening look is deferred until the load is in the journal, and
+        // by then an opened `.gawp` has already run all of its
+        // statements. It compiled, it was dead, and only the app's own
+        // log said so.
         for (key, add) in look.graft {
             guard let said = (replayStatements + script.activeStatements)
                 .first(where: {
@@ -7052,18 +7061,15 @@ struct ShellView: View {
             for name in add { line += " \(name)" }
             let echo = CommandLayer.compile(
                 line, known: Set(scene.scene.names.keys))
-            guard let card = try? CommandLayer.run(
+            guard (try? CommandLayer.run(
                 echo, on: &scene,
                 atomsIn: { atomsAffected(by: $0) },
                 tallyOf: { tally(of: $0) },
-                frozenBinding: { frozenResolution(of: $0) }) else { continue }
-            cards.append(card)
-            for l in echo.lines {
-                guard let parsed = try? Canon.parse(l) else { continue }
-                _ = script.append(parsed)
-            }
-            FileHandle.standardError.write(
-                Data("default   \(add.joined(separator: " ")) kept on `\(line)`\n".utf8))
+                frozenBinding: { frozenResolution(of: $0) })) != nil
+            else { continue }
+            let kept = add.joined(separator: " ")
+            let note = "default   \(kept) kept on `\(said.render())`\n"
+            FileHandle.standardError.write(Data(note.utf8))
         }
         contents.scriptStatementCount = scene.scene.statementCount
     }
@@ -8003,23 +8009,6 @@ struct ShellView: View {
     }
 
     private func submit(_ statement: String) {
-        // **`undo` AND `redo` ARE WORDS A USER TYPES, 2026-11-28.**
-        //
-        // ⌘Z and ⇧⌘Z have worked since 1.3 and the menu says so, and typing
-        // the word the menu shows you answered *"'undo' is not one of the
-        // 26 verbs"*. Marc's *"complete the list"*; `V1_4.md` §1 item 5.
-        //
-        // **THEY ARE NOT VERBS AND MUST NOT BECOME ONE.** §4's list is
-        // closed, and the reason is better than that: a verb writes a
-        // statement into the script, and `undo` changes the SCRIPT. A line
-        // reading `undo` in a figure's own recipe would be a statement about
-        // editing rather than about a molecule, and replaying it would mean
-        // replaying the act of taking something back.
-        //
-        // So they are intercepted here, before the command layer, exactly
-        // as `save the session` is on the line below — and `gawp-cli` still
-        // refuses both, which is correct and not an oversight: a script
-        // cannot contain an undo, because a script IS the state after it.
         let word = statement.trimmingCharacters(in: .whitespaces).lowercased()
         switch CommandLayer.typedAction(word) {
         case .undo: undoLastStatement(); return
