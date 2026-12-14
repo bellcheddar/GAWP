@@ -243,6 +243,37 @@ public enum TracedFigure {
     /// instances, a map's mesh) is not attributed to a line, and yields to
     /// raster: of the two honest outcomes that is the one that still
     /// produces the figure.
+    /// True when the script asked for shadows with the obstacle ALREADY
+    /// in the figure — the author insisting, rather than inheriting.
+    ///
+    /// **`verdict` answers this question too, and only for obstacles it can
+    /// name in advance.** A refusal raised inside `render` is one it could
+    /// not: `verdict` returned `.trace`, the trace began, and the whole
+    /// figure in front of the renderer said otherwise. The caller still has
+    /// to decide whether that refusal is the author's own contradiction or
+    /// a default's, and it is the same question with the same answer — so
+    /// it is the same scan, factored out rather than guessed at again.
+    ///
+    /// `with shadows` on the statement itself, after the transparency is
+    /// stated, is insisting. The opening default carries `with shadows`
+    /// before any of the author's lines have run, so it never is.
+    public static func insistedOnShadows(_ scene: SceneState) -> Bool {
+        var prefix = SceneState()
+        var atShadows: SceneState?
+        for line in scene.script {
+            guard let st = try? Canon.parse(line) else { continue }
+            _ = prefix.apply(st)
+            let asks = st.modifiers.contains {
+                $0.kind == .withDecoration
+                    && $0.canonical.contains("shadows")
+            }
+            if asks { atShadows = prefix }
+        }
+        guard let then = atShadows else { return false }
+        return !statedObstacles(then).isEmpty
+            || !untraceableStated(then).isEmpty
+    }
+
     public static func verdict(_ scene: SceneState,
                                state: SceneGPUState?) -> Verdict {
         let blocked = untraceable(scene, state: state)

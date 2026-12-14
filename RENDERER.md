@@ -1009,3 +1009,26 @@ wired into one path and not the others; this was one binary never given a
 fix the other had.
 
 **After:** phase 4 93/93, phase 1-3 76/76 — the counts README cites.
+
+**Insisting is saying it on the statement.** `ci.sh` checks that `show the
+protein as surface, 50% transparent with shadows` still fails, and it must:
+the author named the transparency and the shadows together, so the
+contradiction is theirs and a figure missing one of them is not what they
+asked for. figure3 names neither — it inherits `with shadows` from the
+opening default — so it rasters.
+
+Telling the two apart needed the script AS TYPED. `scene` cannot answer it,
+because the opening default's decoration is grafted onto the line that
+replaced it: `show the protein as cartoon in light grey, 60% transparent`
+becomes `... with shadows`, and a decoration nobody typed now sits on a
+statement the author did type. The same merge filed one statement in the
+parity report under two names on the same day — `INTERFACE.md`, 2026-12-14.
+`script.statements` is the file, and the file is the author.
+
+**And `regenerate` reads a transcript, not an author.** The script embedded
+in a figure carries the graft, so read back it looks typed, and a figure
+that exported BY RASTERING refused to regenerate itself. `regenerate` is
+the only caller of `runScript`, so it says so. **Still open:** the card
+should record the script as written and let replay re-apply the defaults,
+so the two runs agree by construction instead of by a flag. That is a
+provenance change and is not made here.

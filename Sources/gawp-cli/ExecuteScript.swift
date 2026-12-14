@@ -87,7 +87,21 @@ func executeScript(_ script: Script, to outPath: String,
                    plan: ExportPlan, preset: JournalPreset,
                    figure figureIn: FigureAppearance,
                    stamp: ScriptStamp,
-                   reportParity: Bool = false) throws {
+                   reportParity: Bool = false,
+                   // **A REGENERATED SCRIPT IS A TRANSCRIPT, NOT AN
+                   // AUTHOR.** The embedded script carries the opening
+                   // default's `with shadows` already grafted onto the
+                   // author's own line, so read back it is indis-
+                   // tinguishable from someone typing it — and a figure
+                   // that exported by rastering would refuse to
+                   // regenerate itself. See `authorAskedShadows` below.
+                   //
+                   // The deeper fix is for the card to record the script
+                   // as WRITTEN and let replay re-apply the defaults, so
+                   // the two runs agree by construction rather than by a
+                   // flag. That is a provenance change and is noted in
+                   // `RENDERER.md` rather than made here.
+                   regenerated: Bool = false) throws {
     // **THE SCRIPT SAYS THE GROUND NOW**, which closes GRAMMAR.md's open
     // item of 2026-11-24 from the executing end. `--ground` was refused
     // there and is still refused, for the reason the refusal gives: a flag
@@ -1346,6 +1360,23 @@ func executeScript(_ script: Script, to outPath: String,
     // flag stays as a synonym for people who already type it.
     var decorationsAsked: Set<String> = []
     for (_, set) in scene.decorations { decorationsAsked.formUnion(set) }
+    // **THE AUTHOR'S OWN `with shadows`, read from the script AS TYPED.**
+    //
+    // `scene` cannot answer this. The opening default's decoration is
+    // GRAFTED onto the line that replaced it — `show the protein as
+    // cartoon in light grey, 60% transparent` becomes `... with shadows`
+    // — so by the time the scene is built, a decoration nobody typed sits
+    // on a statement the author did type, and the two are indis-
+    // tinguishable. The same merge put one statement in the parity report
+    // under two names; see `INTERFACE.md`, 2026-12-14.
+    //
+    // `script.statements` is the file. If `with shadows` is in there, the
+    // author asked for it.
+    let authorAskedShadows = !regenerated && script.statements.contains { st in
+        st.modifiers.contains {
+            $0.kind == .withDecoration && $0.canonical.contains("shadows")
+        }
+    }
     // **`with ambient occlusion` IS A LIGHTING, AND IT NEEDS THE TRACER.**
     //
     // Occlusion is what a path tracer computes; there is no occlusion in a
@@ -1459,7 +1490,18 @@ func executeScript(_ script: Script, to outPath: String,
             //
             // `--trace` is how to insist and be told why it cannot be had.
             // It is never a default, so a run that names it means it.
-            if rest.contains("--trace") {
+            // **INSISTING IS SAYING IT ON THE STATEMENT, not passing a
+            // flag.** The yield above already tells the author how to
+            // insist — *"Say `with shadows` on the statement itself"* —
+            // and `ci.sh` checks that `show the protein as surface, 50%
+            // transparent with shadows` still fails. It must: the author
+            // named the transparency and the shadows together, so the
+            // contradiction is theirs and a figure without one of them is
+            // not what they asked for. figure3 names neither; it inherits
+            // `with shadows` from the opening default, and rasters.
+            if rest.contains("--trace")
+                || (authorAskedShadows
+                    && TracedFigure.insistedOnShadows(scene)) {
                 print("tier C    \(refusal.description)", to: &stdErr)
                 exit(1)
             }
@@ -2669,8 +2711,10 @@ func runScript(path: String, exportPreset: String,
         dpi: requestedDPI,
         contents: [.cartoon, .label, .surface]))
     let stamp = ScriptStamp(locale: script.locale, authoredWith: nil)
+    // `runScript` has one caller, `regenerate`, so the script it is
+    // handed always came out of a figure.
     try executeScript(script, to: outPath, plan: plan, preset: preset,
-                      figure: figure, stamp: stamp)
+                      figure: figure, stamp: stamp, regenerated: true)
 }
 
 enum ScriptRunFailure: Error, CustomStringConvertible {
