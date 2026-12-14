@@ -23947,6 +23947,48 @@ Marc's contours, both maps, from a button and from eight spellings of
 the sentence; the Pocket button frames the site and draws all eight
 PLIP interaction kinds in PyMOL's yellow with distances.
 
+## 1.79 — shipped 2026-12-14
+
+Site and GitHub. Apple stays paused, as Marc set it on 2026-12-11.
+
+Notarized, stapled, Gatekeeper-strict, and the shipped zip round-trips:
+26,386,099 bytes, sha256 59edcd2bf540…. `site-current.sh` reports the
+LIVE page at 1.79 and the download link answers 200 as a zip — the
+server, not the build log, which is the distinction a green gate cannot
+make.
+
+**THE 21 STAGES THAT HAD READ `NOT VERIFIED` FOR DAYS ARE GREEN.** Every
+one was a mouse or a drag, skipped because the session was locked and a
+posted click goes nowhere without focus. There was no substitute to
+write: `--dragtest` posts real `leftMouseDragged` events through the
+queue SwiftUI's own gesture reads, and it exists *because* `--frametest`
+and the scripted `spin` were both green at 59 fps while Marc, with a hand
+on the mouse, watched the figure stutter. A headless stand-in would have
+measured the thing that already lied.
+
+With the screen unlocked the gate ran them: 153 mouse lines, every one a
+measurement. Two identical drags turned 18.0° apiece. The eye moved
+(-69.4, -66.3, 38.4) → (-52.…). 110,601 atom pixels centred on the
+canvas. Four scroll notches took the camera 147.11 → 384.20 Å. A zoom
+survived the next statement at 294.20 Å. **0 FAIL, 0 NOT VERIFIED.**
+
+What is in it since 1.78:
+
+* `with ambient occlusion` — a phrase `Decoration`, `Style.canonical` and
+  the completions all knew and the parser refused. Its mode then read
+  flat, because the exposure of 1.45 assumes a KEY light carries the
+  figure and with no key the whole budget went to the sky: most of the
+  surface clipped to white, and what clips cannot show a gradient.
+* The rim light `rig.z` carried into the tracer's uniforms **where
+  nothing read it**, while the raymarch path applies one — so every
+  figure lost its separation light the moment the camera settled.
+* The four lighting presets §11 named and gave no production to.
+* `Show ▸ Lighting`, `Show ▸ Decoration` and a `Bases` submenu. The menu
+  bar carried **no decoration at all**, and §2 says ⌘K is never the only
+  route to a feature.
+* The seven materials as fill-ins, and the fill-in guard that two
+  comments described and neither of them wrote.
+
 ## 1.78 — shipped 2026-12-13
 
 Site and GitHub. Apple stays paused, as Marc set it on 2026-12-11.
