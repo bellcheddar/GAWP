@@ -68,6 +68,28 @@ public enum LoadDefaults {
         return hit.count > 0
     }
 
+    /// **A LONE ION DRAWN AS STICKS IS DRAWN AS NOTHING.**
+    ///
+    /// `show the small molecules as sticks` is the opening default and it
+    /// claims the ions along with the ligands. Sticks are BONDS, and a
+    /// monatomic ion has none — so KcsA's three potassiums, the whole
+    /// point of that structure, rendered as empty space. The label was
+    /// placed correctly on an atom nobody could see, which is what Marc
+    /// reported on 2026-12-14: *"the metal label on K 403 on the built in
+    /// example for 1BL8 is displaced and not on the metal"*. It was on
+    /// the metal. There was no metal.
+    ///
+    /// So the metals get their own default, emitted AFTER the sticks line
+    /// so it wins, and suppressed by `notOverwriting` the moment an
+    /// author says anything about `the metals` themselves.
+    public static func hasMetals(_ s: Structure) -> Bool {
+        guard let st = try? Canon.parse("select the metals"),
+              let object = st.object,
+              let hit = try? SelectionEngine(structure: s).resolve(object)
+        else { return false }
+        return hit.count > 0
+    }
+
     /// Runs a `measure` statement against a structure.
     ///
     /// The kind comes from the statement's object — "hydrogen bonds",

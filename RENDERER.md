@@ -706,3 +706,57 @@ matches nothing, because the path comes BEFORE `error:` on the line. Three
 builds "passed" that had failed, and every render they produced was the old
 binary — which is why a rim wired end to end measured RMS 0.00 and read as
 a no-op worth abandoning. The grep was the bug, not the rim.
+
+## 2026-12-14 — a lone ion drawn as sticks is drawn as nothing
+
+Marc: *"the metal label on K 403 on the built in example for 1BL8 is
+displaced and not on the metal"*.
+
+The label was on the metal. There was no metal.
+
+`show the small molecules as sticks` is the opening default and it claims
+KcsA's three potassiums along with any ligand. The stick pass then shrinks
+every atom in a stick selection to the bond radius, 0.18 Å, and its own
+comment says why: the atoms survive only to "cap the cylinders and round
+the joints", and at full van der Waals radius a stick figure reads as
+space-filling instead.
+
+That reasoning is sound and it stops at the ion. **No cylinder reaches a
+monatomic ion.** There is no joint to round, so the shrink does not turn
+the atom into a cap — it deletes it. A 0.18 Å sphere is sub-pixel at any
+framing a reader would choose.
+
+Measured, before: `colour the metals in red`, `show the metals as spheres`,
+`look at the metals` → **0 red pixels of 1,687,500**, while the report
+said `spheres   the metals — full van der Waals radii`. The same script on
+1HHO, whose iron is not in a stick selection, drew 159. Both reported the
+same line. The report was describing the radius it had set, not the radius
+that survived.
+
+After: the three ions draw at full radius, and `ViewportLabels.anchor`
+puts each label on the atom it names — the placement was never wrong.
+
+The rule lives in `BondTable.bondless(among:atomCount:)` so the renderer
+has one home for it, and `StickScopeTests` checks it against 1BL8 itself:
+three potassiums in `the small molecules`, no bond touching any of them.
+The positive control is 1ATP's ATP, where every atom is bonded and nothing
+is spared — without it, a `bondless` that returned its input would pass.
+
+**What this guard does not cover.** No test constructs a `SceneRenderer`,
+so nothing in CI asserts the renderer still calls `bondless`. Deleting the
+call would leave the suite green. The check that caught it, and the check
+that confirmed the fix, was a screenshot of the real app.
+
+**Metals also get their own default.** `show the metals as spheres` is
+emitted after the small-molecules line, so it wins, and `notOverwriting`
+drops it the moment a script says anything about the metals itself. Wired
+through all four paths that build defaults — `ExecuteScript` and the app's
+three — because the repo's commonest defect is a fix wired into one.
+
+**Still open, not fixed here.** `ModelHonesty` lists `K` unconditionally as
+a crystallisation additive, so KcsA's selectivity-filter ions carry the
+dotted stipple and the legend "crystallisation chemistry, not a ligand of
+interest". In this structure they are the subject. The file says so — it
+carries `metalc` coordination records for all three — but reading
+`_struct_conn` to tell a functional metal from a buffer salt is a separate
+change.

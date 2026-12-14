@@ -464,6 +464,7 @@ public enum Defaults {
                                    isPredicted: Bool,
                                    subject: String = "the protein",
                                    hasSmallMolecules: Bool = false,
+                                   hasMetals: Bool = false,
                                    notOverwriting stated: [Statement])
         -> OpeningLook {
         let keys = Set(stated.compactMap { st -> String? in
@@ -476,7 +477,8 @@ public enum Defaults {
         for line in scriptLines(chainCount: chainCount,
                                 isPredicted: isPredicted,
                                 subject: subject,
-                                hasSmallMolecules: hasSmallMolecules) {
+                                hasSmallMolecules: hasSmallMolecules,
+                                hasMetals: hasMetals) {
             guard let st = try? Canon.parse(line),
                   let o = st.object?.text,
                   keys.contains("\(st.verb.rawValue) \(o.lowercased())")
@@ -509,7 +511,8 @@ public enum Defaults {
     public static func scriptLines(chainCount: Int,
                                    isPredicted: Bool,
                                    subject: String = "the protein",
-                                   hasSmallMolecules: Bool = false)
+                                   hasSmallMolecules: Bool = false,
+                                   hasMetals: Bool = false)
         -> [String] {
         // THE POLYMER THE STRUCTURE ACTUALLY CONTAINS.
         //
@@ -596,6 +599,14 @@ public enum Defaults {
         // solvent handling stays in charge of them.
         if hasSmallMolecules {
             lines.append("show the small molecules as sticks")
+        }
+        // **AFTER the sticks line, because it has to win.** Sticks are
+        // bonds and a monatomic ion has none, so the ions in the line
+        // above draw as empty space — KcsA's three potassiums, the whole
+        // point of 1BL8, were invisible with their labels correctly
+        // placed on nothing. See `LoadDefaults.hasMetals`.
+        if hasMetals {
+            lines.append("show the metals as spheres")
         }
         return lines
     }

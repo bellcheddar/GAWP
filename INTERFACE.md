@@ -317,3 +317,44 @@ has to exist from the first statement the app ever executes.
 | 2026-12-14 | **A GUARD NAMED IN TWO COMMENTS AND WRITTEN IN NEITHER.** `MenuCatalogue.treeTemplates` carries the comment "for the test that checks each becomes a sentence when its blank is filled", and `MenuEntry.commands` returns `[]` for `.fillIn` saying a template "is deliberately not offered for parsing — `fillInTemplates` covers them". There was no such test and no such symbol. Every `.fillIn` shipped unparsed: a template whose blank sat in the wrong place would reach a user as a menu item that refuses the moment they fill it in. Now each is filled with ordinary values and must parse on at least one, with a control asserting the list is not empty — the failure mode the missing test had, which is that a suite over nothing passes. The seven §6 materials arrive as the first fill-ins to use it, because §6 binds the material to the colour (`in waxy deep blue` parses, `in matte grey 50` does not) and a plain item would have had to pick a colour and silently repaint the figure. |
 
 | 2026-12-14 | **THIRTEEN DECORATIONS HAD NO MENU ROUTE, AND THREE OF THEM SHOULD NOT HAVE ONE.** The §2 rule is about what a user can find, so the only way to tell the two groups apart was to run each decoration and read what it said. `with carve` prints "not applied in v1"; `with probe` states a constant (1.4 Å, water) rather than changing one; `with labels` redirects to the `label` verb, which has its own items. Those three stay out, with the reading recorded in the guard so the exclusion is a decision and not an oversight. The other ten are in: `Wash`, `Flat Colour`, `Strand Arrows` and `No Strand Arrows` under `Show ▸ Decoration`, and a `Bases` submenu beside `Nucleic Acid as` — a different subject, since an item that said `the protein` to a duplex is the load defaults' old mistake in a new place. **And `base slabs`, `ladder rungs` and `ring fill` turned out to be spellings, not features**: `canon` keeps all three distinct, the renderer does not, and each pair measured RMS 0.00 against its twin over 155,379 ink pixels of 1BNA. One item covers both spellings. |
+
+## 2026-12-14 — the lasso wrote a sentence the grammar refuses
+
+Marc: *"lasso not working, 'Not understood....Nested boolean logic is not
+part of the grammar...'"*, and *"lasso should be active for one click and
+then revert to standard select"*.
+
+**The sentence.** `SelectionPhrase.residues` collapsed a residue set into
+runs and joined them with `and`, hanging one `of chain A` off the end:
+
+    residues 23 and 27 to 30 of chain A   → Expected end of statement, found "of"
+    residues 23 to 30 and 40 of chain A   → Filters intersect by juxtaposition
+
+Both are refusals the grammar is right to make. `GRAMMAR.md` §5 gives
+`list` as flat ids — `id ("," id)* (("and"|"or") id)?` — with no nesting,
+and §5.1 gives a range as `"from" int "to" int`, a **filter-term**. §5.2
+keeps `and` off filters entirely. So a range cannot sit inside a list, and
+a list cannot be joined to a range.
+
+The lasso was the only thing writing that shape, which is why it survived
+until someone drew a loop across a gap.
+
+Now each run becomes a whole noun phrase carrying its own chain, joined at
+the top level where `and` is legal:
+
+    residues from 27 to 30 of chain A and residue 23 of chain A
+
+Runs of three or more become ranges; anything shorter joins a flat list, so
+two adjacent residues read as `residues 23 and 24` rather than a range of
+two. Verified the union resolves: 47 atoms = 31 + 16, exactly.
+
+`LassoPhraseTests` fills eight residue sets — single, pair, run, split run,
+scattered — and requires every generated sentence to parse, that no residue
+is dropped, and that every phrase names its chain. Positive control: the
+old shape, restored by hand, fails seven of them.
+
+**One click.** `toolMode` is the parent's `@State` and reaches the viewport
+as a plain `let`, so the viewport could not put it back. It now calls
+`onToolSpent()` when the loop closes, and the parent sets `.select`. A path
+too short to be a loop spends the tool too: leaving it armed after a flick
+is the same trap, since the next drag is meant as a rotation.

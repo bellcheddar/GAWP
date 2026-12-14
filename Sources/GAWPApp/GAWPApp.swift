@@ -711,6 +711,7 @@ struct GAWPApp: App {
                     isPredicted: LoadDefaults.looksPredicted(st),
                     subject: LoadDefaults.polymerSubject(st),
                     hasSmallMolecules: LoadDefaults.hasSmallMolecules(st),
+                    hasMetals: LoadDefaults.hasMetals(st),
                     notOverwriting: replayed)
                 for line in look.emit {
                     if let parsed = try? Canon.parse(line) { built.apply(parsed) }
@@ -780,6 +781,7 @@ struct GAWPApp: App {
                     isPredicted: LoadDefaults.looksPredicted(st),
                     subject: LoadDefaults.polymerSubject(st),
                     hasSmallMolecules: LoadDefaults.hasSmallMolecules(st),
+                    hasMetals: LoadDefaults.hasMetals(st),
                     notOverwriting: shot)
                 for line in look.emit {
                     if let parsed = try? Canon.parse(line) { built.apply(parsed) }
@@ -6160,6 +6162,7 @@ struct ShellView: View {
                         },
                         tool: toolMode,
                         map: volumeMap,
+                        onToolSpent: { toolMode = .select },
                         onMeasurePending: { pendingMeasurement = $0 },
                         onPointed: { p in
                             pointed = p.map { .init(label: $0.label,
@@ -6981,6 +6984,7 @@ struct ShellView: View {
             isPredicted: LoadDefaults.looksPredicted(s),
             subject: LoadDefaults.polymerSubject(s),
                     hasSmallMolecules: LoadDefaults.hasSmallMolecules(s),
+                    hasMetals: LoadDefaults.hasMetals(s),
             // **THE WHOLE FILE, WHEN THERE IS A FILE.** See
             // `replayStatements`: replaying a script knows what is coming,
             // and a default the file states is the file's line, not a
@@ -10564,6 +10568,14 @@ struct CanvasWorkspace: View {
         guard let map else { return "none" }
         return "\(map.columns)x\(map.rows)x\(map.sections)@\(map.sigma)"
     }
+    /// **THE LASSO IS SPENT BY DRAWING IT ONCE.**
+    ///
+    /// Marc, 2026-12-14: *"lasso should be active for one click and then
+    /// revert to standard select"*. `toolMode` is the parent's `@State`
+    /// and arrives here as a plain `let`, so the viewport cannot put it
+    /// back itself — without this the lasso stayed armed and the next
+    /// drag, which the hand means as a rotation, drew another loop.
+    var onToolSpent: () -> Void = { }
     /// Reports a half-finished measurement upward, so the context bar can
     /// say so. A tool that silently waits for a second click is
     /// indistinguishable from one that ignored the first.
@@ -14908,6 +14920,13 @@ struct CanvasWorkspace: View {
                     .onEnded { _ in
                         if tool == .lasso {
                             finishLasso()
+                            // One loop, then the pointer is a pointer
+                            // again. `finishLasso` returns without a
+                            // sentence when the path is too short to be
+                            // a loop, and that still spends it: an
+                            // accidental flick leaves the tool armed
+                            // otherwise, which is the same trap.
+                            onToolSpent()
                             return
                         }
                         lastDrag = .zero

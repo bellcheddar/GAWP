@@ -245,3 +245,39 @@ public enum BondInference {
 public extension Structure {
     func inferBonds() -> BondTable { BondInference.infer(self) }
 }
+
+public extension BondTable {
+
+    /// **Atoms this table never touches — the ones a stick figure must not
+    /// shrink.**
+    ///
+    /// A `sticks` style keeps its atoms only to cap the cylinders and round
+    /// the joints, so it shrinks them to the bond radius. An atom with NO
+    /// bond has no cylinder to cap: shrinking it to 0.18 Å does not make it
+    /// a joint, it deletes it from the figure.
+    ///
+    /// KcsA's three potassiums — the entire point of 1BL8 — were caught by
+    /// the opening default `show the small molecules as sticks` and rendered
+    /// as nothing. Measured: zero pixels, while the log reported "spheres
+    /// the metals — full van der Waals radii". The label was placed
+    /// correctly on an atom that was not drawn, which is what Marc reported
+    /// on 2026-12-14: *"the metal label on K 403 on the built in example for
+    /// 1BL8 is displaced and not on the metal"*. It was on the metal. There
+    /// was no metal.
+    ///
+    /// Here rather than inline in the renderer so the rule has ONE home and
+    /// can be checked against a real file.
+    func bondless(among selected: some Sequence<Int>,
+                  atomCount: Int) -> [Int] {
+        var touched = [Bool](repeating: false, count: atomCount)
+        for bond in bonds {
+            if bond.a >= 0, Int(bond.a) < atomCount {
+                touched[Int(bond.a)] = true
+            }
+            if bond.b >= 0, Int(bond.b) < atomCount {
+                touched[Int(bond.b)] = true
+            }
+        }
+        return selected.filter { $0 >= 0 && $0 < atomCount && !touched[$0] }
+    }
+}

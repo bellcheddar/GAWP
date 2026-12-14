@@ -422,6 +422,7 @@ func executeScript(_ script: Script, to outPath: String,
                     isPredicted: LoadDefaults.looksPredicted(s),
                     subject: LoadDefaults.polymerSubject(s),
                     hasSmallMolecules: LoadDefaults.hasSmallMolecules(s),
+                    hasMetals: LoadDefaults.hasMetals(s),
                     notOverwriting: script.statements)
                 for line in look.emit {
                     guard let parsed = try? Canon.parse(line) else { continue }

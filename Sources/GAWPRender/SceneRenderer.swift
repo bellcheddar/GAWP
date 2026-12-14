@@ -2201,11 +2201,42 @@ public enum SceneRenderer {
             // and round the joints, which is what every viewer draws and what
             // stops a bent chain showing daylight at its elbows. They are
             // just shrunk to the bond radius.
+            //
+            // **A LONE ION CAPS NOTHING.**
+            //
+            // The shrink above is justified entirely by the cylinders it
+            // serves. An atom with NO BONDS has no cylinder to cap and no
+            // elbow to round, so shrinking it to 0.18 Å does not make it a
+            // joint — it deletes it. KcsA's three potassiums, which are the
+            // entire point of 1BL8, were caught by the opening default
+            // `show the small molecules as sticks` and rendered as nothing:
+            // zero pixels, measured, while the log cheerfully reported
+            // "spheres the metals — full van der Waals radii". The label
+            // sat correctly on an atom that was not there, which is what
+            // Marc reported on 2026-12-14: *"the metal label on K 403 ...
+            // is displaced and not on the metal"*.
+            //
+            // It was on the metal. There was no metal.
+            //
+            // So a bondless atom keeps the radius the sphere pass gave it.
+            // Water is unaffected: it is not in `the small molecules`, and
+            // where a script does name it `waterRadius` has already sized
+            // it, above, and that is the radius kept here.
+            var kept = 0
             for key in stickKeys.keys {
                 guard let sel = atoms(of: key) else { continue }
-                for i in 0..<attrs.atomCount where sel.contains(i) {
+                let selected = (0..<attrs.atomCount).filter(sel.contains)
+                let spared = Set(table.bondless(among: selected,
+                                                atomCount: attrs.atomCount))
+                kept += spared.count
+                for i in selected where !spared.contains(i) {
                     pr[i * 4 + 3] = BondGeometry.defaultRadius
                 }
+            }
+            if kept > 0 {
+                notify("sticks    \(kept) atom(s) have no bonds — drawn as "
+                       + "spheres, because a stick with no cylinder to cap "
+                       + "is not drawn at all")
             }
         }
 

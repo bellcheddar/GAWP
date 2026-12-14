@@ -255,27 +255,61 @@ public enum SelectionPhrase {
         if sorted.count == 1 {
             return "residue \(first) of chain \(chain)"
         }
-        // Contiguous runs of three or more are worth a range; two in a row is
-        // the same length either way and reads better as `and`.
-        var parts: [String] = []
+        // **A RANGE IS A FILTER, AND `and` NEVER JOINS FILTERS.**
+        //
+        // §5.1 gives a range as `"from" int "to" int` — a filter-term —
+        // and §5.2 keeps `and` off filters entirely. §5's `list` is flat
+        // ids. So `residues 23 and 27 to 30 of chain A` is not a long
+        // way of saying something legal; it is two different productions
+        // spliced, and the parser refused it exactly as it should:
+        //
+        //     residues 23 and 27 to 30 of chain A
+        //       → Expected end of statement, found "of"
+        //     residues 23 to 30 and 40 of chain A
+        //       → Filters intersect by juxtaposition
+        //
+        // **The lasso wrote that sentence.** Draw a loop round two
+        // separated stretches and this is what it produced, so the one
+        // gesture whose whole output is a residue list could not say
+        // what it had picked. Marc, 2026-12-14: *"lasso not working,
+        // 'Not understood…. Nested boolean logic is not part of the
+        // grammar'"*.
+        //
+        // `and` DOES join noun phrases — §5, amended 2026-11-23 — and a
+        // noun phrase carries its own filters. So each run becomes a
+        // whole phrase with its own `of chain`, and the union is the
+        // reading §5.2 forces rather than one this chose.
+        var runs: [(low: Int, high: Int)] = []
         var runStart = first
         var previous = first
-        func close() {
-            let length = previous - runStart + 1
-            if length >= 3 {
-                parts.append("\(runStart) to \(previous)")
-            } else {
-                for n in runStart...previous { parts.append("\(n)") }
-            }
-        }
         for n in sorted.dropFirst() {
             if n == previous + 1 { previous = n; continue }
-            close()
+            runs.append((runStart, previous))
             runStart = n
             previous = n
         }
-        close()
-        return "residues \(parts.joined(separator: " and ")) of chain \(chain)"
+        runs.append((runStart, previous))
+
+        // Runs of three or more are worth a range. Everything shorter
+        // stays an id, and all the loose ids share ONE phrase — they are
+        // a list, which is the production that does take `and`.
+        var phrases: [String] = []
+        var loose: [Int] = []
+        for run in runs where run.high - run.low + 1 >= 3 {
+            phrases.append(
+                "residues from \(run.low) to \(run.high) of chain \(chain)")
+        }
+        for run in runs where run.high - run.low + 1 < 3 {
+            for n in run.low...run.high { loose.append(n) }
+        }
+        if loose.count == 1 {
+            phrases.append("residue \(loose[0]) of chain \(chain)")
+        } else if loose.count > 1 {
+            let ids = loose.sorted().map(String.init)
+                .joined(separator: " and ")
+            phrases.append("residues \(ids) of chain \(chain)")
+        }
+        return phrases.joined(separator: " and ")
     }
 }
 
