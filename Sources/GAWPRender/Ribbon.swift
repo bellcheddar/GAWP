@@ -60,6 +60,13 @@ public struct RibbonSample: Sendable {
     /// continuous between samples because it is interpolated rather than
     /// looked up per residue.
     public var arrowTail: Float = .infinity
+    /// True when this sample's strand is followed by something else — a
+    /// loop, a turn, another strand. False when the strand ends the chain.
+    ///
+    /// An arrow that runs into a loop finishes AT the loop's cross-section
+    /// so it leads straight into the tube; one that ends the chain still
+    /// comes to a point, because there is nothing for it to lead into.
+    public var arrowIntoLoop: Bool = false
     /// Whether this sample traces a nucleic-acid backbone.
     ///
     /// DSSP calls every nucleotide coil, so without this the duplex was drawn
@@ -1004,9 +1011,11 @@ public enum RibbonBuilder {
             var k = j
             while k + 1 < segment.upperBound,
                   samples[k + 1].kind == samples[j].kind { k += 1 }
+            let intoLoop = k + 1 < segment.upperBound
             for m in j...k {
                 samples[m].arrowTail =
                     Float(k - m) / Float(subdivisions)
+                samples[m].arrowIntoLoop = intoLoop
             }
             j = k + 1
         }
@@ -1245,5 +1254,64 @@ public enum RibbonProfile {
         guard arrows, kind == .betaStrand || kind == .isolatedBridge,
               tail < 1 else { return 1 }
         return 1.5 * max(0, tail)
+    }
+
+    /// **THE ARROWHEAD, AND WHAT IT RUNS INTO.**
+    ///
+    /// `widthScale` alone takes the half-width to ZERO at the tip while the
+    /// half-thickness stays at the strand's 0.40 and the profile stays
+    /// rectangular. The next sample is the loop, which starts at the full
+    /// (0.20, 0.20) circle. So the ribbon pinched to a blade, then flared
+    /// back out over one segment — and that flare is a second, smaller
+    /// arrowhead sitting on the tip of the first. Marc, 2026-12-13: *"we
+    /// still have ugly looking second arrows at the end of strands"*,
+    /// *"arrow ends should lead directly into a cylindrical loop"*.
+    ///
+    /// So the head interpolates ALL THREE of the things that make a
+    /// cross-section — half-width, half-thickness and the profile exponent
+    /// that says rectangle or circle — from the strand's at the barbs to
+    /// the loop's at the tip. The last ring of the arrow is then the first
+    /// ring of the tube, and there is nothing to flare.
+    ///
+    /// **THE BARBS ARE UNTOUCHED.** At the base of the head the width is
+    /// still 1.5x the shaft's and the step is still a step: that
+    /// discontinuity is what makes an arrow read as an arrow.
+    ///
+    /// A strand that ends the chain has no loop to lead into, so it keeps
+    /// the point it always had. See `RibbonSample.arrowIntoLoop`.
+    public static func arrowProfile(style: Style,
+                                    kind: SecondaryStructureKind,
+                                    nucleic: Bool,
+                                    tail: Float,
+                                    intoLoop: Bool,
+                                    arrows: Bool = true,
+                                    base given: (Float, Float)? = nil)
+        -> (halfWidth: Float, halfThickness: Float, exponent: Float) {
+        // **THE BASE IS WHAT THE CALLER ALREADY SMOOTHED.**
+        //
+        // `RibbonMesh.blendedDimensions` hands every sample a width and a
+        // thickness averaged over a window, so the strand's own numbers are
+        // not what the ring is built from. The first version of this
+        // recomputed them from the kind and was overridden by the caller on
+        // every single sample — it compiled, it was dead, and the figure
+        // came out pixel for pixel identical.
+        let base = given.map {
+            (halfWidth: $0.0, halfThickness: $0.1)
+        } ?? dimensions(style: style, kind: kind, nucleic: nucleic)
+        let e = profileExponent(style: style, kind: kind, nucleic: nucleic)
+        guard arrows, intoLoop,
+              kind == .betaStrand || kind == .isolatedBridge,
+              tail < 1
+        else {
+            let w = base.halfWidth
+                * widthScale(kind: kind, tail: tail, arrows: arrows)
+            return (w, base.halfThickness, e)
+        }
+        let loop = dimensions(style: style, kind: .coil, nucleic: nucleic)
+        let le = profileExponent(style: style, kind: .coil, nucleic: nucleic)
+        let t = max(0, min(1, tail))
+        return (loop.halfWidth + (base.halfWidth * 1.5 - loop.halfWidth) * t,
+                loop.halfThickness + (base.halfThickness - loop.halfThickness) * t,
+                le + (e - le) * t)
     }
 }

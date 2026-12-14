@@ -44,7 +44,30 @@ import GAWPGrammar
 public enum ExportSampling {
     public static let settle = 20
     /// Path-traced exports converge more slowly, so tier C takes more.
-    public static let traced = 64
+    ///
+    /// **MEASURED AGAINST A CONVERGED RENDER, NOT GUESSED.** Marc,
+    /// 2026-12-13: *"still seeing blotches on your screenshots of
+    /// surfaces"*. The denoiser does not run here — `denoiseBelow` is 8
+    /// and this is far above it — so what an export writes is raw Monte
+    /// Carlo, and 64 samples left grain a reader can see on a flat helix.
+    ///
+    /// `scripts/noise-vs-reference.py` renders the same figure at 1024 and
+    /// measures the RMS difference over the pixels that carry ink, because
+    /// local variance cannot tell noise from a crease and a figure is
+    /// mostly creases. 1UBQ as a traced cartoon, 1500x1125:
+    ///
+    /// |    n | RMS from converged | worst pixel | seconds |
+    /// |-----:|-------------------:|------------:|--------:|
+    /// |   64 |               2.47 |          28 |    0.53 |
+    /// |  128 |               1.37 |          15 |    0.84 |
+    /// |  256 |               0.89 |           9 |    1.43 |
+    /// | 1024 |                  — |           — |    5.23 |
+    ///
+    /// 256 for a worst-case pixel inside 4% of its converged value, at
+    /// under a second and a half. The next doubling buys a third as much
+    /// again for twice the time, which is the wrong side of the curve for
+    /// a file somebody waits on.
+    public static let traced = 256
 
     /// **AND THE LIVE VIEW CONVERGES NO FASTER THAN THE EXPORT DOES.**
     ///

@@ -392,16 +392,29 @@ struct RibbonMeshTests {
         // whole head was before: a collapse rather than an arrow.
         #expect(head.contains { width(withArrows, $0) > width(without, $0) })
 
-        // And the tip is a point, which is the half of the shape the old
-        // scale got right by accident and for the wrong reason.
+        // **AND THE TIP IS THE LOOP'S SECTION, NOT A POINT.**
+        //
+        // This asserted `< 0.02` until 2026-12-13 — a tip pinched to
+        // nothing. That pinch was the defect: the next sample is the loop
+        // at its full width, so the ribbon flared straight back out and
+        // the flare read as a second, smaller arrowhead on the tip of the
+        // first. Marc: *"arrow ends should lead directly into a
+        // cylindrical loop"*. See `RibbonProfile.arrowProfile`.
+        //
+        // A floor AND a ceiling: too narrow is the pinch coming back, too
+        // wide is the head never tapering at all.
+        let loopWidth = 2 * RibbonProfile.dimensions(
+            style: .cartoon, kind: .coil, nucleic: false).halfWidth
         let tips = ribbon.samples.indices.filter {
             ribbon.samples[$0].kind == .betaStrand
                 && ribbon.samples[$0].arrowTail == 0
+                && ribbon.samples[$0].arrowIntoLoop
         }
         #expect(tips.count >= 5, "found \(tips.count) strand tips")
         for ring in tips {
-            #expect(width(withArrows, ring) < 0.02,
-                    "ring \(ring) tip is \(width(withArrows, ring)) Å wide")
+            let w = width(withArrows, ring)
+            #expect(abs(w - loopWidth) < 0.05,
+                    "ring \(ring) tip is \(w) Å across, the loop is \(loopWidth)")
         }
     }
 

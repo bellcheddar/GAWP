@@ -596,3 +596,39 @@ author's own line 3 already says `with shadows`.
 
 **The log said what the screenshot could not.** Version 2 was found by
 printing a line when the graft fired and seeing no line, not by looking.
+
+### 2026-12-13 — the second arrow, and the grain
+
+Marc, looking at the figures: *"we still have ugly looking second arrows
+at the end of strands"*, *"arrow ends should lead directly into a
+cylindrical loop"*, *"still seeing blotches on your screenshots of
+surfaces"*.
+
+**The second arrow was a flare, not an arrow.** `widthScale` takes the
+head's half-width to ZERO at the tip, while the half-thickness stays at
+the strand's 0.40 and the profile stays rectangular. The next sample is
+the loop at its full (0.20, 0.20) circle. So the ribbon pinched to a
+blade and flared back out over one segment — and a flare on the end of a
+taper reads as a second, smaller arrowhead whether it was meant as one or
+not. The head now interpolates all three of the things that make a
+cross-section — half-width, half-thickness, and the exponent that says
+rectangle or circle — from the strand's at the barbs to the loop's at the
+tip, so the arrow's last ring IS the tube's first. The barbs are
+untouched: an arrowhead is wider than its shaft, and that step is what
+makes it read. A strand that ends a chain has nothing to lead into and
+keeps its point.
+
+**It was written twice before it did anything.** The first version
+recomputed the base dimensions from the kind — and `RibbonMesh` passes
+`blendedDimensions` for every sample, so the caller overrode it every
+time. It compiled, it was dead, and the figure came out identical pixel
+for pixel. `ArrowIntoLoopTests.baseIsHonoured` is the control for it.
+
+**The grain was raw Monte Carlo.** The denoiser does not run on an export
+— `denoiseBelow` is 8 and the export asks for far more — so what gets
+written is unfiltered, and 64 samples left speckle a reader can see on a
+flat helix. `scripts/noise-vs-reference.py` measures the RMS difference
+from a 1024-sample render of the same scene over the pixels that carry
+ink, because local variance cannot tell noise from a crease and a figure
+is mostly creases. 64 scored 2.47 with a worst pixel of 28; 256 scores
+0.89 and 9, for 1.43 s against 0.53 s. The export now takes 256.

@@ -84,14 +84,18 @@ public final class RibbonMesh {
                                     sides: Int = RibbonMesh.defaultSides,
                                     dimensions: (Float, Float)? = nil)
         -> [SIMD3<Float>] {
-        var (halfWidth, halfThickness) = dimensions
-            ?? RibbonProfile.dimensions(style: style, kind: s.kind,
-                                        nucleic: s.isNucleic)
-        halfWidth *= RibbonProfile.widthScale(kind: s.kind,
-                                              tail: s.arrowTail,
-                                              arrows: arrows)
-        let e = RibbonProfile.profileExponent(style: style, kind: s.kind,
-                                              nucleic: s.isNucleic)
+        // The arrowhead blends into the loop it runs into — width,
+        // thickness AND profile — so its last ring is the tube's first and
+        // there is no second arrow flaring off the tip. See
+        // `RibbonProfile.arrowProfile`.
+        let shape = RibbonProfile.arrowProfile(
+            style: style, kind: s.kind, nucleic: s.isNucleic,
+            tail: s.arrowTail, intoLoop: s.arrowIntoLoop, arrows: arrows,
+            base: dimensions)
+        let halfWidth = shape.halfWidth
+        let halfThickness = shape.halfThickness
+        let e = shape.exponent
+
         let n = max(4, sides)
         var out: [SIMD3<Float>] = []
         out.reserveCapacity(n)
@@ -117,14 +121,18 @@ public final class RibbonMesh {
                              sides: Int = RibbonMesh.defaultSides,
                              dimensions: (Float, Float)? = nil)
         -> [SIMD3<Float>] {
-        var (halfWidth, halfThickness) = dimensions
-            ?? RibbonProfile.dimensions(style: style, kind: s.kind,
-                                        nucleic: s.isNucleic)
-        halfWidth *= RibbonProfile.widthScale(kind: s.kind,
-                                              tail: s.arrowTail,
-                                              arrows: arrows)
-        let e = RibbonProfile.profileExponent(style: style, kind: s.kind,
-                                              nucleic: s.isNucleic)
+        // The arrowhead blends into the loop it runs into — width,
+        // thickness AND profile — so its last ring is the tube's first and
+        // there is no second arrow flaring off the tip. See
+        // `RibbonProfile.arrowProfile`.
+        let shape = RibbonProfile.arrowProfile(
+            style: style, kind: s.kind, nucleic: s.isNucleic,
+            tail: s.arrowTail, intoLoop: s.arrowIntoLoop, arrows: arrows,
+            base: dimensions)
+        let halfWidth = shape.halfWidth
+        let halfThickness = shape.halfThickness
+        let e = shape.exponent
+
         let n = max(4, sides)
         var out: [SIMD3<Float>] = []
         out.reserveCapacity(n)
