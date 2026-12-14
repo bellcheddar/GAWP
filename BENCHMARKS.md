@@ -24238,3 +24238,27 @@ ribbons did not move**: 91 regions lost, 79 gained, none above 11 px — a
 cartoon's facets are large enough that 5% always cleared them, so the
 slope term changes nothing there. That is the control: a bias that had
 grown everywhere would have shifted the cartoon too.
+
+### The bounce ray had the offset the shadow ray used to have, 2026-12-14
+
+Two rays leave a surface in tier C and only one of them had been fixed.
+The shadow ray got a facet-scaled, slope-scaled bias; the BOUNCE ray —
+the cosine-weighted hemisphere ray that fills a pocket with soft light
+and is the whole of the shading under `ambient only` — still left along
+the shading normal by a flat 1e-3 Å. The same failure, in the same place,
+for the same reason: on a smooth-shaded mesh the facet can face away
+from the direction the ray leaves in, so the bounce starts under its own
+triangle and comes back dark.
+
+| figure | regions of darkness lost | gained |
+|---|---|---|
+| 1UBQ surface, default lighting | **2,177** (8,165 px) | 39 (40 px) |
+| 1UBQ surface, `ambient only` | 23 (42 px) | 15 (19 px) |
+| 1UBQ cartoon | 155 (167 px) | 47 (47 px) |
+
+**The number is biggest where the light is.** `ambient only` was the
+mode that made the marks obvious, so that is where this was found — and
+it is the mode it helped least, because there the dark marks are mostly
+the mesh's own 88 seam edges showing through, which no bias can close.
+The default figure is where the bounce ray does most of its work and it
+is where the fix lands.

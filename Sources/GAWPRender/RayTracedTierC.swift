@@ -1569,7 +1569,27 @@ public final class RayTracedTierC {
             float b1 = first ? sequence(pixelKey, index, 4) : rand(state);
             float b2 = first ? sequence(pixelKey, index, 5) : rand(state);
             dir = hemisphere(n, b1, b2);
-            origin = p + n * 1e-3;
+            // **THE SAME OFFSET THE SHADOW RAY GETS.**
+            //
+            // A fixed 1e-3 Å along the SHADING normal is what the shadow
+            // ray had before 2026-12-13, and it failed for the same reason
+            // here: on a smooth-shaded mesh the facet can face away from
+            // the direction the ray leaves in, so the bounce starts under
+            // its own triangle and comes back as a dark mark. It shows
+            // worst under `ambient only`, where occlusion is ALL the
+            // shading there is and every one of those marks is the figure.
+            //
+            // Scaled by the slope the same way: a cosine-weighted bounce
+            // is most often near the normal and sometimes near grazing,
+            // and it is the grazing ones that self-hit.
+            float3 bN = length_squared(geoN) > 1e-12 ? geoN : n;
+            if (dot(bN, n) < 0.0) { bN = -bN; }
+            float bndl = max(dot(n, dir), 0.0);
+            float bslope = sqrt(max(0.0, 1.0 - bndl * bndl))
+                / max(bndl, 0.05);
+            float beps = max(1e-3,
+                             hitScale * 0.05 * (1.0 + min(bslope, 8.0)));
+            origin = p + bN * beps + n * 1e-3;
         }
 
         out.write(float4(radiance, 1.0), tid);
