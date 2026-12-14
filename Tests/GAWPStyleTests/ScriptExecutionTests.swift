@@ -223,13 +223,37 @@ struct TracedFurnitureTests {
             Issue.record("the tier C branch is gone")
             return
         }
-        // Between the trace and the end of its block there must be no PNG
-        // write: that was the early return which skipped the furniture.
-        let after = String(src[r.upperBound...].prefix(900))
-        #expect(!after.contains("RasterExport.writePNG"),
+        // **ORDER, NOT A CHARACTER WINDOW.**
+        //
+        // This read the 900 characters after the marker and required the
+        // hand-off inside them. On 2026-12-14 a comment was added to the
+        // `catch` between the two — about rastering a refusal instead of
+        // exiting — and the hand-off moved past 900. The code was right;
+        // the ruler was short. A window measured in characters fails on
+        // the next edit that writes anything down, which is an argument
+        // against writing things down.
+        //
+        // What the check is actually about is ORDER: after the trace, the
+        // frame must reach the composition BEFORE any PNG is written, or
+        // the legend and the scale bar are skipped. That is a question
+        // about two positions, and it does not care what is between them.
+        let after = String(src[r.upperBound...])
+        let handOff = after.range(of: "tracedFrame = traced")
+        let earlyWrite = after.range(of: "RasterExport.writePNG")
+        #expect(handOff != nil,
+                "the traced frame is never handed to the composition")
+        if let handOff, let earlyWrite {
+            let why = "a PNG is written after the trace and before the "
+                + "frame reaches the composition, which skips the legend "
+                + "and the scale bar"
+            #expect(handOff.lowerBound < earlyWrite.lowerBound, "\(why)")
+        }
+        let window = String(after.prefix(
+            handOff.map { after.distance(from: after.startIndex,
+                                         to: $0.lowerBound) } ?? 0))
+        #expect(!window.contains("RasterExport.writePNG"),
                 "the traced branch writes its own PNG again, which skips the legend and the scale bar")
-        #expect(after.contains("tracedFrame = traced"),
-                "the traced frame is not handed to the composition")
+
     }
 
     /// And the raster render is the thing that yields to it — not the
