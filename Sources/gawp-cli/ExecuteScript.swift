@@ -2169,7 +2169,24 @@ func executeScript(_ script: Script, to outPath: String,
             // it defaults to `.cartoon`, so reading it for a figure drawn as
             // spheres would report the style the figure does NOT have.
             let decoration = Decoration(decorationWord: w)
-            if w.hasPrefix("without base") {
+            // **ARROWS ARE NOT BASES.**
+            //
+            // Everything below this point reasons about nucleotide bases,
+            // so `without arrows` — which is `Decoration.withoutArrows`,
+            // the strand arrowhead switch — was answered with "this
+            // structure has no nucleic acid, so there are no bases to
+            // draw". It had been applied. The note described a different
+            // decoration entirely, on a protein that has no bases and was
+            // never asking about them.
+            if w.contains("arrow") {
+                why = w.hasPrefix("without ")
+                    ? "strand arrowheads off — the strand keeps its width "
+                      + "to the end, as PyMOL's `cartoon_flat_sheets` "
+                      + "figures do"
+                    : "strand arrows are drawn by the cartoon itself, so "
+                      + "this asks for what is already in force; "
+                      + "`without arrows` is the one that changes anything"
+            } else if w.hasPrefix("without base") {
                 why = "no bases drawn — PyMOL's two zeroes, ChimeraX's "
                     + "`nucleotides atoms`"
             } else if let geo = state.ribbonGeometry {

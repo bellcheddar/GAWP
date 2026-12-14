@@ -381,3 +381,60 @@ the whole list**, because they fix published-figure errors rather than appearanc
 | 2026-12-14 | **`with ambient occlusion` is a decoration, and it always was — in three places out of four.** `Decoration.ambientOcclusion` carries it, `Style.canonical` renders it, the completions offer it, and `GrammarVocabulary.decorations` did not list it. So the app suggested a phrase the parser then refused as "neither a decoration GAWP draws nor a filter it computes", which is worse than never offering it. It selects `Lighting.ambientOnly` — §6's pairing with `clay`, shape read by occlusion with no key light — a mode that worked and could be reached only through the CLI's `--lighting`. The app has no flags, so the app could not ask for it at all. **Three paths trace** and the lighting is chosen once, in `TracedFigure.lighting`, because a lighting picked in one of them is a figure that changes when you export it: the live viewport passed no lighting and was always three-point. |
 
 | 2026-12-14 | **§11 defines `lighting` and no production references it.** The vocabulary was specified and the sentence was not, so all five modes worked in the renderer and four could be reached only by the CLI's `--lighting` flag — the app, which has no flags, could not ask for them. §12 lists "lighting presets" as a v1.1 item beside materials and style sheets, both of which ship. Spelled as a decoration (`with rim lighting`, `with dramatic lighting`, `with flat lighting`, `with three point lighting`), because that is how `with ambient occlusion` already arrives and a figure should not have two grammars for one idea; `ambient only` keeps its own spelling. In the completion HEADS list too, which `AutomatonSyncTests` asserts: `with hatching` was typable and unsuggestable from the day it shipped. |
+
+## 2026-12-14 — two arrowheads, and six menu items that did nothing
+
+Marc: *"strands still look bad with double arrow heads"*.
+
+**The second arrowhead.** `RibbonBuilder.markArrows` broke a run wherever
+the sample KIND changed, and `E` and `B` are two kinds. `DSSP.assign`
+writes ladders first and isolated bridges second, and its `set` only ever
+fills a residue still marked coil — so a bridge lands exactly where a
+ladder stops, which is a strand's own end. The run was cut there, the `E`
+part counted as running into a loop because something followed it, and it
+grew a barb mid-strand; the one-residue `B` after it grew a second. Two
+arrowheads, a residue apart, inside one strand.
+
+Measured on the fixtures: 1N8Z has 7 such junctions in 113 sheet runs.
+1UBQ, 1ATP, 2F6J, 1FBV and 1HVR have none, which is why it survived —
+every structure anyone had looked at was a structure that could not show
+it.
+
+`SecondaryStructureKind.isSheet` is the predicate `GRAMMAR.md` already
+uses, and `arrowProfile` accepts both kinds identically, so the two were
+never meant to be told apart here. `intoLoop` now means what its name
+says. `ArrowRunTests` asserts barbs never outnumber sheet runs in 1N8Z,
+with the old line restored by hand as the positive control — it fails.
+
+**What this is not.** The width profile along a strand end is a single
+arrow and always was: a plateau at the shaft, one step out to the barb,
+one taper to the loop. A first measurement suggested two peaks and that
+was my detector reading tent-filter ripple of ±0.01 Å as a feature.
+
+**Six menu items that parsed and did nothing.** `cartoonOptions` reads a
+cartoon's decorations off the statement carrying its `as <style>`
+modifier — they belong to the statement that set the style, so a base
+option cannot outlive it. A decoration on a line of its own belongs to no
+style statement and is read by nobody.
+
+The Decoration and Bases submenus added on 2026-12-14 wrote exactly that
+form. Measured: `show the nucleic acid with base blocks` alone moved
+**0.00%** of pixels; with `as cartoon` in it, **4.64%**. `without arrows`
+alone **0.00%**; attached **1.06%**. The control for the differ is 16.67%
+on two figures that really differ.
+
+`DecorationMenuRouteTests` passed all six, because it asks whether a route
+exists and whether the sentence parses. Both were true throughout. A
+sentence that parses is not a sentence that acts, and that is the whole
+lesson: `CartoonOptionMenuTests` now requires any menu sentence carrying a
+cartoon-only decoration to name its style, and its own positive control is
+the shipped form.
+
+With the style named, the pair is reversible — `as cartoon with arrows`
+after `as cartoon without arrows` returns the figure to 0.00% from the
+default, because restating the style resets the options.
+
+**And the note was about the wrong decoration.** `without arrows` fell
+through `ExecuteScript`'s base-decoration branch and was answered with
+"this structure has no nucleic acid, so there are no bases to draw". It
+had been applied, on a protein that has no bases and was not asking.

@@ -453,24 +453,45 @@ public enum MenuCatalogue {
             .command(MenuCommand(
                 "Flat Colour", "show the protein with flat colour")),
             .command(MenuCommand(
-                "Strand Arrows", "show the protein with arrows")),
+                "Strand Arrows",
+                "show the protein as cartoon with arrows")),
             .command(MenuCommand(
-                "No Strand Arrows", "show the protein without arrows")),
+                "No Strand Arrows",
+                "show the protein as cartoon without arrows")),
         ]),
         // **THE BASE OPTIONS, WHICH ONLY A DUPLEX HAS.** Beside
         // `Nucleic Acid as` rather than inside `Decoration`, because the
         // subject is different: these say `the nucleic acid`, and an
         // item that said `the protein` to a duplex is the load
         // defaults' old mistake in a new place.
+        // **A CARTOON OPTION TRAVELS ON THE CARTOON.**
+        //
+        // `SceneRenderer.cartoonOptions` reads the decorations off the
+        // statement that carries the `as <style>` modifier — the
+        // decorations belong to the statement that set the style, so that a
+        // base option cannot outlive it. A decoration written on its own
+        // line therefore has no style statement to belong to and is read by
+        // nobody.
+        //
+        // Measured: `show the nucleic acid with base blocks` on its own
+        // moved 0.00% of pixels; with `as cartoon` in it, 4.64%. Same for
+        // the arrows above — 0.00% against 1.06%. These six menu items
+        // were written the short way and did nothing at all, and
+        // `DecorationMenuRouteTests` passed them because a sentence that
+        // parses is not a sentence that acts.
         .submenu("Bases", [
             MenuEntry.command(MenuCommand(
-                "Filled", "show the nucleic acid with filled bases")),
+                "Filled",
+                "show the nucleic acid as cartoon with filled bases")),
             .command(MenuCommand(
-                "Blocks", "show the nucleic acid with base blocks")),
+                "Blocks",
+                "show the nucleic acid as cartoon with base blocks")),
             .command(MenuCommand(
-                "Ladder", "show the nucleic acid with a base ladder")),
+                "Ladder",
+                "show the nucleic acid as cartoon with a base ladder")),
             .command(MenuCommand(
-                "None", "show the nucleic acid without bases")),
+                "None",
+                "show the nucleic acid as cartoon without bases")),
         ]),
         .submenu("Ligands as", [
             .command(MenuCommand("Sticks", "show the ligands as sticks")),

@@ -1000,17 +1000,35 @@ public enum RibbonBuilder {
     /// which is why this walks the samples instead of the control points —
     /// and walking them is also what makes the tail CONTINUOUS, which
     /// `runFraction` could not be. See `RibbonSample.arrowTail`.
+    /// **A SHEET RUN IS A SHEET RUN, WHATEVER DSSP CALLS EACH RESIDUE.**
+    ///
+    /// This broke a run wherever the kind CHANGED, and `E` and `B` are two
+    /// kinds. `DSSP.assign` writes ladders first and isolated bridges
+    /// second, and `set` only ever fills a residue still marked coil — so a
+    /// bridge residue lands exactly where a ladder stops, which is a
+    /// strand's own end. The run was then cut mid-strand, the `E` part was
+    /// "into a loop" because something followed it, and it grew an
+    /// arrowhead there; the one-residue `B` that followed grew a second.
+    /// Two arrowheads, a residue apart, in the middle of one strand.
+    ///
+    /// Marc, 2026-12-14: *"strands still look bad with double arrow
+    /// heads"*. Measured on the fixtures: 1N8Z has 7 of these, in 113 sheet
+    /// runs; the other five have none, which is why it survived.
+    ///
+    /// `isSheet` is the predicate `GRAMMAR.md` already uses for this, and
+    /// `arrowProfile` accepts both kinds identically — so the two were
+    /// never meant to be told apart here. `intoLoop` now means what its
+    /// name says: the next sample is NOT a sheet.
     static func markArrows(_ samples: inout [RibbonSample],
                            in segment: Range<Int>) {
         var j = segment.lowerBound
         while j < segment.upperBound {
-            guard samples[j].kind == .betaStrand
-                    || samples[j].kind == .isolatedBridge else {
+            guard samples[j].kind.isSheet else {
                 j += 1; continue
             }
             var k = j
             while k + 1 < segment.upperBound,
-                  samples[k + 1].kind == samples[j].kind { k += 1 }
+                  samples[k + 1].kind.isSheet { k += 1 }
             let intoLoop = k + 1 < segment.upperBound
             for m in j...k {
                 samples[m].arrowTail =
