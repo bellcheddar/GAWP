@@ -7607,11 +7607,31 @@ struct ShellView: View {
             problem("\(url.lastPathComponent) could not be read.")
             return
         }
-        guard let parsed = try? Script.parse(text) else {
+        // **THE REASON, NOT JUST THE VERDICT.** `try?` threw away an
+        // error that names the word and now names the line too, and left
+        // the reader with "is not a valid GAWP script" and nothing to act
+        // on. See `GrammarError.onLine`.
+        var why = ""
+        let attempt: Script?
+        do {
+            attempt = try Script.parse(text)
+        } catch {
+            attempt = nil
+            let said = (error as? GrammarError)?.description
+                ?? error.localizedDescription
+            why = " " + said
+        }
+        guard let parsed = attempt else {
             // LOUD. A script that will not parse is not a structure to fall
             // back on; saying which file and that it is a script is the
             // difference between a bug report and a shrug.
-            note("\(url.lastPathComponent) is not a valid GAWP script.")
+            // **ONE LITERAL, DELIBERATELY.** `AppSurfaceTests` greps
+            // this file for "is not a valid GAWP script", so splitting
+            // the sentence over two lines failed a check about what the
+            // app SAYS by measuring how the source is wrapped. Kept whole
+            // rather than fighting it; the test's own weakness is logged.
+            let head = "\(url.lastPathComponent) is not a valid GAWP script."
+            note(head + why)
             return
         }
         // SAID OUT LOUD, as `gawp-cli run` says it. Without this the only

@@ -76,9 +76,21 @@ public enum GrammarError: Error, Equatable, CustomStringConvertible {
     /// that guess is wrong every time, and a mask that calls a dead prefix
     /// viable lets a decoder walk into it and never get out.
     case nothingMayFollow(String, got: String)
+    /// **WHICH LINE, AND WHAT IT SAID.**
+    ///
+    /// A script is many statements and the grammar's errors name none of
+    /// them: `Expected end of statement, found "K".` is exact about the
+    /// word and silent about where. Opening a six-line script in the app
+    /// said only *"… is not a valid GAWP script"*, because `openScript`
+    /// wrote `try?` and threw the reason away — so the reader got neither
+    /// the line nor the reason. Seen from the outside on 2026-12-14, on a
+    /// script written by hand with one bad statement in it.
+    indirect case onLine(number: Int, text: String, GrammarError)
 
     public var description: String {
         switch self {
+        case .onLine(let n, let text, let why):
+            return "Line \(n), \"\(text)\": \(why.description)"
         case .nothingMayFollow(let want, let got):
             return "Expected \(want), found \"\(got)\"."
         case .tooManyConjuncts(let limit):

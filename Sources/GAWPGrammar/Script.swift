@@ -65,16 +65,24 @@ public struct Script: Equatable, Sendable {
         var pendingText: String?
         var pendingBindings: [FreezeBinding] = []
 
+        // Which line `pendingText` began on, so an error can say.
+        var pendingLine = 0
         func flush() throws {
             guard let txt = pendingText else { return }
-            var st = try Canon.parse(txt)
+            var st: Statement
+            do {
+                st = try Canon.parse(txt)
+            } catch let e as GrammarError {
+                throw GrammarError.onLine(number: pendingLine,
+                                          text: txt, e)
+            }
             st.bindings = pendingBindings
             lines.append(.statement(st))
             pendingText = nil
             pendingBindings = []
         }
 
-        for line in raw {
+        for (atLine, line) in raw.enumerated() {
             let trimmed = line.trimmed
 
             if trimmed.isEmpty {
@@ -96,7 +104,9 @@ public struct Script: Equatable, Sendable {
 
             if indented, trimmed.hasPrefix("->") {
                 guard pendingText != nil else {
-                    throw GrammarError.malformedBinding(trimmed)
+                    throw GrammarError.onLine(
+                        number: atLine + 1, text: trimmed,
+                        .malformedBinding(trimmed))
                 }
                 let body = String(trimmed.dropFirst(2)).trimmed
                 pendingBindings.append(FreezeBinding(raw: body))
@@ -111,6 +121,7 @@ public struct Script: Equatable, Sendable {
 
             try flush()
             pendingText = trimmed
+            pendingLine = atLine + 1
         }
         try flush()
 

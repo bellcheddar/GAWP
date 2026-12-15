@@ -118,6 +118,13 @@ public enum Continuations {
                 return .dead
             case .nothingMayFollow:
                 return .dead
+            // **CANNOT REACH HERE**, and said rather than defaulted.
+            // `Script.parse` wraps a line's error to say which line it was
+            // on; `Canon.parse` above is given ONE statement and never
+            // wraps. A `default` would have swallowed it silently and
+            // called a viable prefix dead if that ever changed.
+            case .onLine(_, _, let inner):
+                return uncachedViability(inner.description)
             case .expected(_, let got):
                 // "end" is the sentinel the parser uses when it ran out of
                 // input — and it is spelled more than one way, which is itself

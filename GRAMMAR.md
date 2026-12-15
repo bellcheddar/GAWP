@@ -687,3 +687,42 @@ failed it, because that decision is already recorded: `add` maps to
 outlines" stay refused, where the model can ask*. The rewrite was taken
 back out. A coverage number read as a to-do list would have undone a
 decision made deliberately, with its reasoning written down beside it.
+
+## 2026-12-14 — the error named the word and never the line
+
+Opening a four-line script with one bad statement, the app said:
+
+> shots-current.gawp is not a valid GAWP script.
+
+That is the whole message. `openScript` wrote `try? Script.parse(text)`,
+so the error — which names the word exactly — was thrown away, and the
+reader got the verdict without the reason or the location. The CLI was
+only a little better: `error: Expected end of statement, found "K".` with
+no line either, on a script of any length.
+
+Found from outside, by writing a script by hand and watching the app
+refuse it. The statement was `show residue K 403 as spheres`, which the
+grammar does not take.
+
+`GrammarError.onLine(number:text:)` wraps a line's error with the line
+number and the line itself. `Script.parse` wraps; `Canon.parse` does NOT,
+because it is given one statement and "Line 1" is noise — and because
+`Continuations` reads these errors to decide whether a half-typed phrase
+is still a viable prefix, so a wrapper there would have made every prefix
+look dead. Both are pinned by tests, the second as a control.
+
+Now:
+
+> Line 3, "show residue K 403 as spheres": Expected end of statement,
+> found "K".
+
+in the CLI and on the app's badge, from the same error.
+
+### And a source-text test fired on the line wrapping
+
+Making the app's message say more meant splitting a string literal, and
+`AppSurfaceTests.failuresAreCards` greps `GAWPApp.swift` for the sentence
+"is not a valid GAWP script". It failed — on how the source is WRAPPED,
+not on what the app says, which was strictly better than before. Kept as
+one literal rather than fought, and noted here because that family of
+test has now cost four separate edits.
