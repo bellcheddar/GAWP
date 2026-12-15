@@ -872,6 +872,45 @@ deliverable — a table of button → sentence → does it parse → does it res
 with the dead ones fixed. `VocabularyMatrixTests` already crosses the
 vocabulary with itself; nothing crosses the UI with the vocabulary.
 
+### The audit, 2026-12-15 — `ControlGrammarAuditTests`
+
+Measured on 1HVR, with the pronouns bound as the app binds them. **No dead
+controls: every sentence parses, and every one resolves or is a declared
+non-selection.**
+
+| sentence a control writes | parses · resolves |
+|---|---|
+| `colour the protein by B-factor` | yes · 1844 atoms |
+| `colour the protein by chemistry` | yes · 1844 atoms |
+| `colour the protein by domain` | yes · 1844 atoms |
+| `colour the protein by motif` | yes · 1844 atoms |
+| `colour the protein by secondary structure` | yes · 1844 atoms |
+| `hide the map` | yes · not an atom selection, by design |
+| `hide the surface` | yes · not an atom selection, by design |
+| `look at residues within 5 Å of the ligand` | yes · 335 atoms |
+| `look at the selection` | yes · 46 atoms |
+| `measure the interactions between the protein and the ligand` | yes · 46 atoms |
+| `show sidechains touching the ligand as sticks` | yes · 79 atoms |
+| `show the difference map` | yes · not an atom selection, by design |
+| `show the map` | yes · not an atom selection, by design |
+| `show the protein as surface` | yes · 1844 atoms |
+
+**THE TABLE IS NOT THE DELIVERABLE — THE TEST THAT REGENERATES IT IS.** A
+typed table is a snapshot of the day it was written, and a button added
+next month would never appear in it. The rows are read out of the app's
+own source: every string literal at the top level of a `submit(...)` call
+is a sentence a control writes, so a new button with a dead sentence fails
+on the build it lands in.
+
+Two positive controls, because a table of passes proves nothing on its
+own. Changing the Surface chip to write `show the protein as a lovely
+surface` fails it — *"which does not parse"*. Changing it to `show the
+flux capacitor as surface` fails it — *"which neither resolves nor is a
+declared non-selection"*. The second is the one that matters: it PASSED
+the first version of this audit, because an invented name and the pronoun
+`the selection` raise the same error against a bare structure. Binding the
+pronouns is what separated them.
+
 ## 2. A `B-factor` button
 
 To the left of the new `Domains` button, so the row reads

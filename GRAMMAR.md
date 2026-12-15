@@ -730,3 +730,45 @@ Making the app's message say more meant splitting a string literal, and
 not on what the app says, which was strictly better than before. Kept as
 one literal rather than fought, and noted here because that family of
 test has now cost four separate edits.
+
+## 2026-12-15 — crossing the UI with the vocabulary
+
+`VocabularyMatrixTests` crosses the vocabulary with itself. Nothing
+crossed the UI with it, which is what BUILD.md §4 item 1 asked for:
+*"a table of button → sentence → does it parse → does it resolve, with the
+dead ones fixed."*
+
+`ControlGrammarAuditTests` is that, and **the test is the deliverable, not
+the table it produces.** A typed table is a snapshot of the day it was
+written. The rows are read out of the app's own source instead: every
+string literal at the top level of a `submit(...)` call is a sentence a
+control writes, so a button added next month with a dead sentence fails on
+the build it lands in.
+
+The answer today is that **nothing is dead** — fourteen sentences, all
+parse, all resolve or are declared non-selections.
+
+**THE FIRST VERSION OF THIS AUDIT COULD NOT FAIL, AND A POSITIVE CONTROL
+IS WHAT SHOWED IT.** Changing the Surface chip to write `show the flux
+capacitor as surface` passed the whole audit. `couldNotResolveHere` was on
+the list of acceptable outcomes, because `look at the selection` raises it
+too — a pronoun and an invented name are the same error to a bare
+structure. The fix is not to narrow the list but to resolve the way the
+app does: the pronouns are BOUND first, so `the selection` resolves to 46
+atoms for real and `the flux capacitor` does not resolve at all.
+
+Three smaller things the reader of this test should know, each found by it
+failing on its own reader rather than on the app:
+
+  * `\(` inside a Swift string is an interpolation, not an escape. Eating
+    it as one turned `colour \(phrase) by element` into the literal
+    `colour phrase) by element`, and the audit's first three failures were
+    its own extraction.
+  * Not every literal inside `submit(...)` is a sentence. The call may
+    wrap `replacingOccurrences(of: "the protein", …)`, whose argument is a
+    fragment. Only literals at the call's own bracket depth are statements
+    — which keeps both arms of `cond ? "…" : "…"` and drops the rest.
+  * Filtering by leading verb looked principled and was wrong: `Verb`'s
+    raw value is `lookAt`, so `look at the selection` would have been
+    dropped silently. The guard that the audit found at least fourteen
+    controls is what caught that.
