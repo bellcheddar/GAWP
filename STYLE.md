@@ -382,6 +382,55 @@ the whole list**, because they fix published-figure errors rather than appearanc
 
 | 2026-12-14 | **§11 defines `lighting` and no production references it.** The vocabulary was specified and the sentence was not, so all five modes worked in the renderer and four could be reached only by the CLI's `--lighting` flag — the app, which has no flags, could not ask for them. §12 lists "lighting presets" as a v1.1 item beside materials and style sheets, both of which ship. Spelled as a decoration (`with rim lighting`, `with dramatic lighting`, `with flat lighting`, `with three point lighting`), because that is how `with ambient occlusion` already arrives and a figure should not have two grammars for one idea; `ambient only` keeps its own spelling. In the completion HEADS list too, which `AutomatonSyncTests` asserts: `with hatching` was typable and unsuggestable from the day it shipped. |
 
+## 2026-12-15 — the helix, and a PyMOL formula that does not travel
+
+Marc: *"while you are looking make the helices more like pymols"*.
+
+One thing changed and one thing did not, and the second is the interesting
+one.
+
+**Changed: the section is a true ellipse.** PyMOL's default helix is
+`cCartoon_oval` — `cartoon_fancy_helices` 0, `cartoon_cylindrical_helices` 0 —
+and `CartoonExtrudeOval` calls `ExtrudeOval(ex, quality, cartoon_oval_width,
+cartoon_oval_length)`, 0.25 by 1.35. GAWP already had those dimensions and
+drew them as a superellipse at exponent 5: a rounded rectangle, which is a
+shape PyMOL uses for no cartoon kind at all. It is 2 now. On 2RH1 that moves
+0.68% of pixels — real, and small.
+
+**Not changed: where the face points.** `RepCartoonComputeRoundHelices`
+(`cartoon_round_helices` is 1) estimates a point on the helix axis from four
+consecutive Cα,
+
+```c
+add3f(v1, v4, t0);  add3f(v2, v3, t1);
+scale3f(t0, 0.2130F, t0);  scale3f(t1, 0.2870F, t1);
+add3f(t0, t1, t0);
+```
+
+— the weights whose radial parts cancel over the 300° that four Cα span — and
+takes the face as `cross(axis direction, tangent)`. GAWP uses
+`Cα(k) − midpoint(Cα(k−1), Cα(k+1))`. Four points average a residue of noise
+where three see it, so I ported PyMOL's and measured the residual roll per
+sample, bisector against the port:
+
+    2RH1  sd 0.86° max 10.69°  |  sd 4.17° max 64.43°
+    1N8Z  sd 2.10° max 18.24°  |  sd 6.66° max 62.28°
+    1UBQ  sd 1.25° max  7.18°  |  sd 9.05° max 65.03°
+
+Five times the spread and steps that reverse. The reason is in the cross
+product: along a helix the axis and the chain tangent are separated only by
+the pitch angle, so their cross product is short and its direction is mostly
+whichever estimate is rougher. PyMOL survives that because it computes ONE
+window per helix and back-fills the four Cα behind it from that single axis
+step. Computing it per control point, which this builder must, feeds the
+estimate's own jitter straight into the face.
+
+So it was reverted and the numbers are in the comment above `outward`. This is
+the counterweight to the arrow entry below: reading the reference
+implementation was worth four rounds of guessing there, and here the same
+reading produced a change that had to be measured and thrown away. A formula
+does not necessarily travel out of the loop it was written for.
+
 ## 2026-12-15 — the arrow is PyMOL's, line for line
 
 Marc, with a screenshot of two cyan β-arrows: *"they still look bad, arrows

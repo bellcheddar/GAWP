@@ -779,6 +779,33 @@ public enum RibbonBuilder {
             /// minus the midpoint of its neighbours. Positions only — the
             /// whole point is that this is continuous where curvature is not.
             ///
+            /// **PYMOL'S OWN FORMULA IS WORSE HERE, AND I MEASURED IT.**
+            /// `RepCartoonComputeRoundHelices` estimates a point on the axis
+            /// from four consecutive Cα — `0.2130*(v1+v4) + 0.2870*(v2+v3)`,
+            /// the combination whose radial parts cancel over 300° of turn —
+            /// and takes the face as `cross(axis direction, tangent)`. Four
+            /// points average a residue of noise where three see it, so I
+            /// ported it expecting steadier helices. Residual roll per
+            /// sample, bisector against the port:
+            ///
+            ///     2RH1  sd 0.86° max 10.69°  |  sd 4.17° max 64.43°
+            ///     1N8Z  sd 2.10° max 18.24°  |  sd 6.66° max 62.28°
+            ///     1UBQ  sd 1.25° max  7.18°  |  sd 9.05° max 65.03°
+            ///
+            /// Five times the spread and a step that reverses. The reason is
+            /// in the cross product: along a helix the AXIS and the CHAIN
+            /// TANGENT are separated only by the pitch angle, so their cross
+            /// product is short and its direction is mostly the noise in
+            /// whichever estimate is rougher. PyMOL gets away with it because
+            /// it computes one window per helix and back-fills the four Cα
+            /// behind it from that single axis step; computing it per control
+            /// point, as this builder must, feeds the estimate's own jitter
+            /// straight into the face.
+            ///
+            /// So the bisector stays. Not because PyMOL is wrong — because
+            /// the formula does not survive being lifted out of the loop it
+            /// was written for, and the numbers above say so.
+            ///
             /// Nil at a run's ends, where there is no pair of neighbours to
             /// bisect and inventing one would tilt the first and last turn.
             func outward(_ k: Int) -> SIMD3<Float>? {
