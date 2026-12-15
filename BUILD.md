@@ -884,20 +884,19 @@ one that proves the pattern for item 1's audit.
 
 ## 3. The Ramachandran plot still does not fill its panel
 
-**DONE, 2026-12-15 — and the premise was wrong.** This item assumed the
-plot was on screen and badly laid out. It was not on screen at all: the
-canvas overlay is full bleed to the WINDOW, so the plot was drawn
-top-trailing BEHIND the script column, every pixel of it. The contents
-were correct throughout — title, φ/ψ axes, 74 points on 1UBQ,
-"67 favoured, 0 outliers".
+**STILL OPEN, and it needs Marc's answer before any code moves.**
 
-Padded clear of the margin by `requests.marginWidth`, the same fix `help`
-already had and this overlay never got. Made visible it then collided with
-`reset` and `help`, so the top strip those occupy is reserved again.
+There are TWO Ramachandran plots. The canvas overlay was built 2026-11-23
+to his instruction *"an overlay on the workspace"*; the margin panel's
+`rama` tab was added 2026-12-03 with the six-feature panel. The canvas one
+has been invisible since 2026-11-27, when the script column became a
+full-height trailing inset and closed over its corner — it draws in full,
+74 points on 1UBQ, every pixel behind the margin.
 
-The harness now reads the panel's own frame and fails unless it ends
-inside the canvas — a check on the point count alone passes with all 74
-points hidden, and did. See `INTERFACE.md`, 2026-12-15.
+Padding it clear was tried on 2026-12-15 and reverted the same day:
+*"The plot should not be on the canvas, that was never requested."* So the
+open question is not layout, it is which of the two plots should exist.
+**Nothing moves until that is answered.** See `INTERFACE.md`, 2026-12-15.
 
 ## 4. The `find a residue, name or motif` box finds nothing
 
