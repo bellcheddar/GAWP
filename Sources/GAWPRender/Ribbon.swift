@@ -1019,6 +1019,43 @@ public enum RibbonBuilder {
     /// `arrowProfile` accepts both kinds identically — so the two were
     /// never meant to be told apart here. `intoLoop` now means what its
     /// name says: the next sample is NOT a sheet.
+    /// **AND A SHEET RUN OF ONE RESIDUE IS NOT A STRAND.**
+    ///
+    /// Marc, 2026-12-15: *"strands still have bad looking double arrows,
+    /// this is the 4th time this has been requested"*. The three fixes
+    /// before this one each repaired a mechanism that put a SECOND head
+    /// on one strand. None of them asked the prior question: **which runs
+    /// deserve a head at all.**
+    ///
+    /// Every sheet run got one, and a run can be a single residue. DSSP
+    /// writes `B` for a residue whose only bridge partner is on no ladder
+    /// — a β-bridge, which by its own definition is not a strand — and
+    /// those land scattered through the loops. Measured over the emitted
+    /// width profile, a one-residue run reads
+    ///
+    ///     0.25 0.34 0.49 0.68 | 1.23 1.30 1.25 1.11 0.89 0.62 0.38 0.20 | 0.68 …
+    ///
+    /// a flare from the loop to five times its width and a taper back to
+    /// a point, all inside one residue: a spearhead floating in a tube,
+    /// with no shaft for the barb to step off. **62 of them across the
+    /// five fixtures** — 34 of 1N8Z's 113 heads, 16 of 4CHA's 46, 9 of
+    /// 9PAP's 18, 2 of 1UBQ's 7, 1 of 1HVR's 22. Every single
+    /// one-residue run in all five is `allB`; every run containing an `E`
+    /// is two residues or longer. Land one a residue from a real
+    /// strand's tip and the figure has two arrowheads in it.
+    ///
+    /// That is what the count-based gate could never see: `ArrowRunTests`
+    /// asserted heads ≤ runs, and each of these WAS one head on one run.
+    ///
+    /// Arrowheads a residue or two apart along the chain, before → after:
+    /// 1N8Z 12 → 3, 4CHA 2 → 0, 9PAP 2 → 0, 1HVR 1 → 0, 1UBQ 0 → 0. The
+    /// three that remain in 1N8Z are a genuine two-residue ladder three
+    /// residues after a longer one (LEU46/TYR49 and ASN137/TYR140 of A,
+    /// LYS150/PHE153 of B); suppressing those would delete a real strand.
+    ///
+    /// The rule is written as a SHAFT rule and not as "`B` gets no head",
+    /// because the geometry is what fails: a one-residue `E` run, were
+    /// DSSP ever to write one, would draw exactly the same spearhead.
     static func markArrows(_ samples: inout [RibbonSample],
                            in segment: Range<Int>) {
         var j = segment.lowerBound
@@ -1029,6 +1066,23 @@ public enum RibbonBuilder {
             var k = j
             while k + 1 < segment.upperBound,
                   samples[k + 1].kind.isSheet { k += 1 }
+            // **AN ARROWHEAD NEEDS A SHAFT.** The head is ONE RESIDUE long
+            // whatever the run's length, so on a run of one residue the
+            // head IS the run: the ribbon steps from the loop's 0.20 Å
+            // half-width straight out to 1.30 and tapers back to 0.20 over
+            // that single residue. There is no plateau for the barb to
+            // step off, and what gets drawn is a spearhead floating in a
+            // loop. Land one of those a residue from a real strand's tip
+            // and you are looking at two arrowheads.
+            //
+            // Leaving `arrowTail` at `.infinity` is what "no arrow" is
+            // spelled as: `widthScale` and `arrowProfile` both guard on
+            // `tail < 1`, so the run keeps its own cross-section and
+            // `RibbonMesh.blendedDimensions` eases it into the loop at
+            // both ends, symmetrically. Nothing points.
+            guard samples[j].residueIndex != samples[k].residueIndex else {
+                j = k + 1; continue
+            }
             let intoLoop = k + 1 < segment.upperBound
             for m in j...k {
                 samples[m].arrowTail =

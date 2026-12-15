@@ -109,6 +109,25 @@ struct SpecExampleTests {
             "the subject of the annotation that reports it as broken; "
             + "`zinc` is an element token and the phrase that works is "
             + "`the cross-brace zinc module`",
+        // **A SWIFT SOURCE LITERAL AND THE WRONG READING OF IT**, both
+        // quoted in GRAMMAR.md's row of 2026-12-15 because the row is
+        // about an extractor that could not tell them apart.
+        //
+        // `colour \(phrase) by element` is what the app's own source
+        // says; `\(` there is an interpolation, and the audit's first
+        // reader ate it as an escape and produced the second. Neither is
+        // a sentence anybody types — the first still carries its
+        // interpolation, the second is what is left when the `\(` is
+        // swallowed and the `)` is not. The row has to be able to spell
+        // both, or it cannot say what went wrong.
+        "colour \\(phrase) by element":
+            "a Swift source literal, interpolation and all, quoted in "
+            + "GRAMMAR.md's row of 2026-12-15 — the audit reads these out "
+            + "of `submit(...)` and must not hand one to the parser",
+        "colour phrase) by element":
+            "what eating `\\(` as an escape leaves behind; quoted in the "
+            + "same row as the extraction defect it names",
+
         "colour atoms by chain E":
             "the stranded-object output the bare-property shorthand no "
             + "longer produces; quoted in GRAMMAR.md's row of 2026-12-01",

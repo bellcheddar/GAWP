@@ -382,6 +382,63 @@ the whole list**, because they fix published-figure errors rather than appearanc
 
 | 2026-12-14 | **§11 defines `lighting` and no production references it.** The vocabulary was specified and the sentence was not, so all five modes worked in the renderer and four could be reached only by the CLI's `--lighting` flag — the app, which has no flags, could not ask for them. §12 lists "lighting presets" as a v1.1 item beside materials and style sheets, both of which ship. Spelled as a decoration (`with rim lighting`, `with dramatic lighting`, `with flat lighting`, `with three point lighting`), because that is how `with ambient occlusion` already arrives and a figure should not have two grammars for one idea; `ambient only` keeps its own spelling. In the completion HEADS list too, which `AutomatonSyncTests` asserts: `with hatching` was typable and unsuggestable from the day it shipped. |
 
+## 2026-12-15 — an arrowhead with no shaft is a spearhead in a loop
+
+Marc: *"strands still have bad looking double arrows, this is the 4th time
+this has been requested for a fix, so do a deep dive and fix it now"*.
+
+**The three fixes before this one all answered the wrong question.**
+2026-12-11 made the arrow flare at all; 2026-12-13 stopped its tip pinching
+to nothing and flaring back out; 2026-12-14 stopped one strand's run being
+cut at an `E`/`B` junction. Each repaired a mechanism that put a SECOND
+head on one strand. **None of them asked which runs deserve a head.**
+
+Every sheet run got one, and a run can be a single residue. DSSP writes `B`
+for a residue whose only bridge partner is on no ladder — a β-bridge, which
+by its own definition is not a strand — and they land scattered through the
+loops. The width profile the mesh actually emits for a one-residue run,
+measured sample by sample in Å of half-width:
+
+    0.25 0.34 0.49 0.68 | 1.23 1.30 1.25 1.11 0.89 0.62 0.38 0.20 | 0.68 0.49
+
+A flare from the loop to five times its width and a taper back to a point,
+all inside one residue. There is no plateau for the barb to step off, so
+what gets drawn is a **spearhead floating in a tube** — and when one lands a
+residue or two from a real strand's tip, the figure has two arrowheads in
+it. Photographed on 4CHA before and after: the pointed blades hanging off
+the loops are gone and the ribbon runs through smoothly.
+
+**62 of them across the five fixtures** — 34 of 1N8Z's 113 heads, 16 of
+4CHA's 46, 9 of 9PAP's 18, 2 of 1UBQ's 7, 1 of 1HVR's 22. Not one structure
+anybody had looked at was free of it. Every one-residue run in all five is
+`allB`; every run containing an `E` is two residues or longer.
+
+Arrowheads within three residues of the one before, before → after:
+**1N8Z 12 → 3, 4CHA 2 → 0, 9PAP 2 → 0, 1HVR 1 → 0**, 1UBQ 0 → 0. 0.23% of
+the 4CHA figure's pixels move. The three that remain in 1N8Z are a genuine
+two-residue ladder three residues after a longer one — LEU46/TYR49 and
+ASN137/TYR140 of chain A, LYS150/PHE153 of B — and suppressing those would
+delete a real strand rather than a drawing artefact.
+
+**Why the gate was green for all of it.** `ArrowRunTests` asserts barbs
+never outnumber sheet runs. Each of these 62 WAS one barb on one run, so
+the assertion was true the whole time. The defect is not how many heads a
+run gets; it is whether the run is long enough to carry one. The new test
+asserts that every head has at least two residues of run behind it, over
+all five fixtures, with the rule removed by hand as its control — it fails
+on all five — and a second control asserting those fixtures really do
+contain one-residue runs, so it cannot pass on files that could never show
+it.
+
+**The rule is a SHAFT rule, not "`B` gets no head".** The geometry is what
+fails: a one-residue `E` run, were DSSP ever to write one, would draw the
+same spearhead. `markArrows` leaves `arrowTail` at `.infinity` for such a
+run — which is already how "no arrow" is spelled, since `widthScale` and
+`arrowProfile` both guard on `tail < 1` — so the run keeps its own
+cross-section and `blendedDimensions` eases it into the loop at both ends,
+symmetrically. A bridge is still drawn flat and still reads as `B` on the
+secondary-structure track. Nothing points.
+
 ## 2026-12-14 — two arrowheads, and six menu items that did nothing
 
 Marc: *"strands still look bad with double arrow heads"*.
