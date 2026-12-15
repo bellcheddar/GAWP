@@ -24372,3 +24372,35 @@ The eleven that measured for the first time:
 
 Also in this run, and new: the surface mesh carries 31 non-manifold edges
 on 1UBQ's figure where it carried 88, with boundary edges unmoved.
+
+## 2026-12-14 night — six delivered, five more found by looking
+
+Marc's six items were all committed and the gate was green: 81 stages,
+2,982 tests, 51 mouse checks. Then the screen was unlocked and the window
+was photographed.
+
+| what the window showed | gate said |
+|---|---|
+| the `M` metal marker in a corner, the ion's label correctly on the ion | green |
+| the soft colour boundary absent — `seamBand` set in `gawp-cli` alone | green |
+| then present while dragging and HARD once settled | green |
+| the one-shot lasso revert with no check at all | green |
+| the Surface button drawn, never clicked by anything | green |
+| "is not a valid GAWP script", no line, no reason | green |
+
+Each is logged where it belongs, with its control. Two were proved by
+deletion in the real app — remove the lasso revert and the gate stays
+green; make the Surface chip always write `show` and the new check fails.
+
+Closing state: `ci.sh` EXIT 0, 81 stages, 1,492 s, **zero** "NOT MEASURED"
+or "LOCKED" lines, the surface-chip check running on both 1ATP and 1UBQ.
+2,985 tests. Thirteen commits since `35ced8a`, none pushed.
+
+### The mesher, separately
+
+Surface Nets now puts one vertex per SHEET rather than per cell: 1UBQ's
+figure carries 31 non-manifold edges where it carried 88, 1BL8 164 where
+it carried 428, with boundary edges unmoved. It does NOT fix the blotchy
+transparent surface it was aimed at — measured, 238.4 to 238.3 mean
+luminance where pixels moved — and that negative is written down in
+`RENDERER.md` rather than quietly dropped.
