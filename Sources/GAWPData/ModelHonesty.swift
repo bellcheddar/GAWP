@@ -164,10 +164,103 @@ public enum ModelHonesty {
     /// they are excluded rather than flagged forever.
     static let backboneAtomNames: Set<String> = ["N", "CA", "C", "O", "OXT"]
 
+    /// Single-atom ions the POLYMER coordinates, by residue index.
+    ///
+    /// **A LIST OF THREE-LETTER CODES CANNOT TELL A BUFFER SALT FROM THE
+    /// POINT OF THE STRUCTURE.** `K` is in `additives` because most
+    /// potassiums in the PDB are from the crystallisation drop. In 1BL8 the
+    /// three potassiums ARE the selectivity filter — the whole reason the
+    /// structure exists — and GAWP drew the honesty stipple over them.
+    /// Every structural zinc in the fixtures had the same treatment: 1CHC,
+    /// 1FBV, 1HCQ and 2F6J are zinc fingers, and their zinc was annotated
+    /// as something the crystallographer added to make the protein behave.
+    ///
+    /// **Geometry, not `_struct_conn`**, for the reason `SelectionEngine`
+    /// gives for disulphides: the category is optional and predicted models
+    /// have none at all. A coordinated ion is one with several polymer
+    /// N/O/S at coordination distance, and that is in every file by
+    /// construction.
+    ///
+    /// Measured across the fixtures, polymer N/O/S within 3.2 Å:
+    ///
+    /// | ion | contacts |
+    /// |---|---|
+    /// | 1BL8 K401, K403 (filter) | 7, 8 |
+    /// | 1BL8 K402 (central cavity) | **0** |
+    /// | 1CHC, 1FBV, 1HCQ, 2F6J zinc fingers | 4 each |
+    /// | 1SUP Ca276, Na277 | 7, 5 |
+    /// | 1EHZ Mg (tRNA) | 0, 0, 2, 2, 3 |
+    /// | 1PPN UNL301 | 1 |
+    ///
+    /// Three is the line, and nothing in the set sits at the boundary
+    /// except 1EHZ's MG590 — three inner-sphere contacts to RNA, which is a
+    /// specific site by any crystallographic reading.
+    ///
+    /// **And an ion in the same site as a coordinated one.** 1BL8's K402
+    /// sits in the water-filled central cavity with NO protein contact, 3.30
+    /// Å from K403, which has eight. It is the same conduction pathway and
+    /// stippling one of three would read as a rendering fault rather than
+    /// an annotation — the failure 1BNA already taught. The next nearest
+    /// ion-to-ion distance in the fixtures is 7.32 Å, and in 1EHZ 8.92, so
+    /// 4 Å separates "the same site" from "two sites" with room to spare.
+    static func coordinatedIons(_ s: Structure) -> Set<Int> {
+        var ions: [(residue: Int, x: Float, y: Float, z: Float)] = []
+        for (i, r) in s.residues.enumerated()
+        where r.atoms.count == 1 && additives.contains(r.compID) {
+            let a = r.atoms.lowerBound
+            ions.append((i, s.atoms.x[a], s.atoms.y[a], s.atoms.z[a]))
+        }
+        guard !ions.isEmpty else { return [] }
+
+        var contacts = [Int](repeating: 0, count: ions.count)
+        for (j, r) in s.residues.enumerated() {
+            guard isPolymerResidue(s, r) else { continue }
+            for b in r.atoms {
+                let e = s.atoms.elementZ[b]
+                guard e == 7 || e == 8 || e == 16 else { continue }
+                let bx = s.atoms.x[b], by = s.atoms.y[b], bz = s.atoms.z[b]
+                for (k, ion) in ions.enumerated() where ion.residue != j {
+                    let dx = bx - ion.x, dy = by - ion.y, dz = bz - ion.z
+                    if dx * dx + dy * dy + dz * dz <= 3.2 * 3.2 {
+                        contacts[k] += 1
+                    }
+                }
+            }
+        }
+
+        var functional = Set<Int>()
+        for (k, ion) in ions.enumerated() where contacts[k] >= 3 {
+            functional.insert(ion.residue)
+        }
+        // One pass of "the same site": an uncoordinated ion beside a
+        // coordinated one. Not transitive, so a chain of buffer ions
+        // cannot walk the flag away from the protein.
+        for (k, ion) in ions.enumerated() where contacts[k] < 3 {
+            for (m, other) in ions.enumerated()
+            where m != k && contacts[m] >= 3 {
+                let dx = other.x - ion.x
+                let dy = other.y - ion.y
+                let dz = other.z - ion.z
+                if dx * dx + dy * dy + dz * dz <= 4.0 * 4.0 {
+                    functional.insert(ion.residue)
+                    break
+                }
+            }
+        }
+        return functional
+    }
+
+    static func isPolymerResidue(_ s: Structure, _ r: Residue) -> Bool {
+        if let e = s.entities[r.entityID] { return e.type == .polymer }
+        return ComponentRef.aminoAcids.contains(r.compID)
+            || ComponentRef.nucleotides.contains(r.compID)
+    }
+
     /// Flags every residue, from the file alone.
     public static func analyse(_ s: Structure) -> [FlaggedResidue] {
         var out: [FlaggedResidue] = []
         let histidineRuns = terminalHistidineRuns(s)
+        let functionalIons = coordinatedIons(s)
 
         for (i, r) in s.residues.enumerated() {
             var flags = Set<HonestyFlag>()
@@ -200,7 +293,8 @@ public enum ModelHonesty {
                     flags.insert(.sidechainNotModelled)
                 }
 
-                if !isAminoAcid, additives.contains(r.compID) {
+                if !isAminoAcid, additives.contains(r.compID),
+                   !functionalIons.contains(i) {
                     flags.insert(.crystallisationAdditive)
                 }
                 if histidineRuns.contains(i) {

@@ -1032,3 +1032,49 @@ the only caller of `runScript`, so it says so. **Still open:** the card
 should record the script as written and let replay re-apply the defaults,
 so the two runs agree by construction instead of by a flag. That is a
 provenance change and is not made here.
+
+## 2026-12-14 — the honesty stipple was over the point of the structure
+
+`ModelHonesty.additives` is a list of three-letter codes, and a code cannot
+tell a buffer salt from a selectivity filter. `K` is on it because most
+potassiums in the PDB come out of the crystallisation drop. In 1BL8 the
+three potassiums ARE the filter — the reason the structure was solved — and
+GAWP drew the dotted "the crystallographer added this" texture over them.
+
+Every structural zinc in the fixtures had it too: 1CHC, 1FBV, 1HCQ and 2F6J
+are zinc fingers, and their zinc was annotated as an additive.
+
+This is the 1BNA failure again, stated the other way round. There the note
+says an honesty texture must never read as a rendering fault; here it reads
+as an annotation and says something false.
+
+**Geometry, not `_struct_conn`,** for the reason `SelectionEngine` already
+gives for disulphides: the category is optional and predicted models have
+none. A coordinated ion is one with polymer N/O/S at coordination distance,
+and that is in every file by construction. Measured across the fixtures,
+within 3.2 Å:
+
+| ion | contacts |
+|---|---|
+| 1BL8 K401, K403 (filter) | 7, 8 |
+| 1BL8 K402 (central cavity) | **0** |
+| 1CHC, 1FBV, 1HCQ, 2F6J zinc fingers | 4 each |
+| 1SUP Ca276, Na277 | 7, 5 |
+| 1EHZ Mg (tRNA) | 0, 0, 2, 2, 3 |
+| 1PPN UNL301 | 1 |
+
+Three or more is coordinated. Nothing sits at the boundary but 1EHZ's
+MG590, whose three are inner-sphere contacts to RNA — a specific site by
+any crystallographic reading.
+
+**And an ion in the same site as a coordinated one.** K402 has NO protein
+contact: it sits in the water-filled central cavity, 3.30 Å from K403,
+which has eight. Stippling one of three would read as a rendering fault,
+which is the thing 1BNA taught. The next nearest ion-to-ion distance in the
+fixtures is 7.32 Å, so 4 Å separates "the same site" from "two sites". One
+pass, not transitive, so a chain of buffer ions cannot walk the flag away
+from the protein.
+
+**The control is the whole value.** Sparing every ion passes every test
+about potassium and zinc and deletes the feature, so 1EHZ's magnesiums must
+still be flagged and `CoordinatedIonTests` requires it. 2,979 tests green.
