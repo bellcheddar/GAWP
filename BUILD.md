@@ -402,6 +402,37 @@ code, not against memory:
 reader for a trajectory format GAWP cannot currently open. Everything else
 on this list was built and the list was not told.
 
+**AND THE `.xtc` HALF OF THAT IS A DECISION, NOT A GAP — 2026-12-15.**
+There is still no `.xtc` reader, and the reason is written at the top of
+`DCDReader.swift`, where it has been since the reader was written:
+
+> DCD rather than XTC, deliberately. XTC is GROMACS' compressed format and
+> its integer packing is several hundred lines of bit-level code whose
+> failure mode is coordinates that are plausible and wrong. DCD is a fixed
+> Fortran record layout that can be read correctly in a page, and NAMD,
+> CHARMM, X-PLOR and LAMMPS all write it.
+
+So this list has been carrying a closed decision as unfinished work. §6's
+rule for a spec contradiction is to choose the more specified option, and
+between a line naming a gap and a paragraph giving the reason the gap was
+chosen, the paragraph is more specified.
+
+**What would change the decision, written down so it is a decision and not
+an excuse.** `DCDReaderTests` says what it does not prove — the fixtures are
+written by the test's own helper, so they prove the reader agrees with the
+writer and not that either agrees with CHARMM. What makes that acceptable
+for DCD is that its layout is simple enough that a misunderstanding throws
+rather than decodes: the tests spend most of their effort on refusals.
+**That mitigation does not transfer to XTC.** A bit-level error in
+`xdr3dfcoord` yields coordinates, not an exception, and a self-written
+encoder and decoder can be wrong in the same direction and round-trip
+perfectly. So XTC needs a file from the field to be written responsibly,
+and a file from the field is a §6 stop — anything leaving the machine.
+
+Reopen it if a real `.xtc` arrives on the host by some other route. Until
+then the honest entry is "declined, with a reason", and the painter sheets
+are the only open work on this list.
+
 This is the same failure as §4b's store-description paragraph, found the
 same afternoon: a condition recorded in prose, with nothing that re-reads
 it. Prose does not notice when it stops being true.
