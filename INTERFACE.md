@@ -515,3 +515,32 @@ the other way this project has fooled itself.
 Confirmed both ways in the real app, not in a unit test: with the call,
 `ok a lasso round the molecule selects it`; without it, `FAIL — the loop
 left the tool as nothing`.
+
+## 2026-12-14 — the Surface button nobody clicked
+
+Marc's sixth item: *"add a \"Surface\" button to the left of the pocket
+button, which shows the surface in the color currently displayed, a second
+click hides the surface"*. It was built, it is in the right place, and a
+photograph of the window shows it there. **Nothing clicked it.**
+
+That is the pattern this file keeps recording, pointed at the button that
+answers a request: drawn correctly and connected to a check that does not
+exist. The chip could have been wired to nothing and every one of the 81
+gate stages would still be green.
+
+`theSurfaceChipShowsAndHides` clicks the chip's own reported frame — not a
+computed guess, so a chip that stops being drawn stops reporting and the
+check says INCONCLUSIVE rather than clicking empty chrome — and it clicks
+it TWICE, because the second click is half the request and a chip that
+only ever turns on passes any check that stops after one.
+
+Proved both ways in the real app. With the toggle made to always write
+`show the protein as surface`:
+
+> FAIL the surface chip shows a surface and hides it again — the second
+> click wrote ["show the protein as surface"] …
+
+and restored:
+
+> ok one click wrote `show the protein as surface`, a second wrote
+> `hide the surface`

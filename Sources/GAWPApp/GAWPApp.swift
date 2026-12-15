@@ -5870,6 +5870,16 @@ struct ShellView: View {
                       : "show the protein as surface")
         } label: {
             Text("Surface")
+                .background(GeometryReader { geo in
+                    Color.clear
+                        .onAppear {
+                            InteractionTest.surfaceChipRect =
+                                geo.frame(in: .global)
+                        }
+                        .onChange(of: geo.frame(in: .global)) { _, f in
+                            InteractionTest.surfaceChipRect = f
+                        }
+                })
                 .font(.system(size: CGFloat(TypeScale.size(.caption)),
                               weight: on ? .semibold : .regular))
                 .foregroundStyle(swiftUIColour(on ? theme.accent

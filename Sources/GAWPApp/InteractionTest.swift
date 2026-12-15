@@ -514,6 +514,7 @@ enum InteractionTest {
         results.append(await theTwoEntryBoxesAreDistinct(window: window))
         results.append(await pointingNamesWhatIsUnderIt(window: window))
         results.append(await lassoRoundTheMoleculeSelectsIt(window: window))
+        results.append(await theSurfaceChipShowsAndHides(window: window))
         results.append(await clickOpensAndClosesAResidue(window: window))
         results.append(await theCanvasFollowsTheAppearance())
         for r in results {
@@ -1181,6 +1182,51 @@ extension InteractionTest {
     /// splash were drawn correctly and connected to nothing — this
     /// project's commonest defect, on its most-seen screen — every pixel
     /// check would pass and this is the one that would fail.
+    /// **THE SURFACE BUTTON, CLICKED.**
+    ///
+    /// Marc, 2026-12-14: *"add a \"Surface\" button to the left of the
+    /// pocket button, which shows the surface in the color currently
+    /// displayed, a second click hides the surface"*. It was built and
+    /// nothing clicked it.
+    ///
+    /// **BOTH CLICKS, because the second is half the request** and a chip
+    /// that only ever turns on passes any check that stops after one. The
+    /// off switch says `hide the surface` rather than naming a style,
+    /// because only the author knows what the figure was before.
+    static func theSurfaceChipShowsAndHides(window: NSWindow)
+        async -> Result {
+        let name = "the surface chip shows a surface and hides it again"
+        let rect = surfaceChipRect
+        guard rect != .zero else {
+            return Result(name: name, passed: false,
+                          note: "INCONCLUSIVE: the chip reported no frame, "
+                              + "so it is not on screen to click")
+        }
+        let height = window.contentView?.bounds.height ?? 0
+        let at = CGPoint(x: rect.midX, y: height - rect.midY)
+        statements.removeAll()
+        await clickOnce(at: at, in: window)
+        let afterOn = statements
+        guard afterOn.contains(where: { $0.contains("as surface") }) else {
+            return Result(name: name, passed: false,
+                          note: "the first click wrote \(afterOn) — no "
+                              + "statement asking for a surface")
+        }
+        statements.removeAll()
+        await clickOnce(at: at, in: window)
+        let afterOff = statements
+        guard afterOff.contains(where: { $0.contains("hide the surface") })
+        else {
+            return Result(name: name, passed: false,
+                          note: "the second click wrote \(afterOff) — the "
+                              + "chip did not turn the surface off, which "
+                              + "is half of what was asked for")
+        }
+        return Result(name: name, passed: true,
+                      note: "one click wrote `\(afterOn.first ?? "")`, a "
+                          + "second wrote `\(afterOff.first ?? "")`")
+    }
+
     static func aSplashDoorOpensAStructure(window: NSWindow) async -> Result {
         let name = "a door on the splash opens a structure"
         guard residueOfAtom.isEmpty else {
@@ -2592,6 +2638,17 @@ extension InteractionTest {
     /// to pass on the build it was written to fail.
     @MainActor static var fittedExtent: (centre: SIMD3<Float>, radius: Float)?
     @MainActor static var splashFirstChip: CGRect = .zero
+
+    /// **WHERE THE SURFACE CHIP IS, so a check can click the real one.**
+    ///
+    /// Marc asked for it on 2026-12-14: *"add a \"Surface\" button to the
+    /// left of the pocket button, which shows the surface in the color
+    /// currently displayed, a second click hides the surface"*. It was
+    /// built, and nothing clicked it — the project's commonest defect
+    /// aimed at the button that answers a request. Reported from the
+    /// chip's own drawn frame, so a chip that stops being drawn stops
+    /// reporting and the check says so rather than clicking a guess.
+    @MainActor static var surfaceChipRect: CGRect = .zero
     @MainActor static var findField: CGRect = .zero
     @MainActor static var commandField: CGRect = .zero
 
