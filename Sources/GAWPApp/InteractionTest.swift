@@ -515,7 +515,8 @@ enum InteractionTest {
         results.append(await pointingNamesWhatIsUnderIt(window: window))
         results.append(await lassoRoundTheMoleculeSelectsIt(window: window))
         results.append(await theSurfaceChipShowsAndHides(window: window))
-        results.append(await theRamachandranDrawsWhenAskedFor())
+        results.append(
+            await theRamachandranDrawsWhenAskedFor(window: window))
         results.append(await clickOpensAndClosesAResidue(window: window))
         results.append(await theCanvasFollowsTheAppearance())
         for r in results {
@@ -1193,9 +1194,11 @@ extension InteractionTest {
     ///
     /// Through `statementRequested`, the channel the command box uses, so
     /// this measures the path a reader takes.
-    static func theRamachandranDrawsWhenAskedFor() async -> Result {
-        let name = "asking for the ramachandran draws one"
+    static func theRamachandranDrawsWhenAskedFor(
+        window: NSWindow) async -> Result {
+        let name = "asking for the ramachandran draws one, where it shows"
         ramaPointsDrawn = 0
+        ramaPanelRect = .zero
         FileRequests.shared.statementRequested = "show the ramachandran"
         await settle(1.2)
         let drew = ramaPointsDrawn
@@ -1206,10 +1209,25 @@ extension InteractionTest {
                               + "scene records it, so the plot is missing "
                               + "between the scene and the screen")
         }
+        // **AND IT IS NOT UNDER THE MARGIN.** The points alone were 74
+        // while the whole panel sat behind the script column, so a
+        // check that stopped at the count could never have failed.
+        let panel = ramaPanelRect
+        let clear = window.contentView.map {
+            $0.bounds.width - FileRequests.shared.marginWidth
+        } ?? 0
+        guard panel.width > 0, clear > 0, panel.maxX <= clear + 1 else {
+            let said = "the panel drew \(drew) points at "
+                     + "\(Int(panel.minX))–\(Int(panel.maxX)) and the "
+                     + "canvas ends at \(Int(clear)) — it is behind "
+                     + "the margin, where nobody can see it"
+            return Result(name: name, passed: false, note: "\(said)")
+        }
         FileRequests.shared.statementRequested = "hide the ramachandran"
         await settle(0.8)
-        return Result(name: name, passed: true,
-                      note: "the overlay drew \(drew) points")
+        let good = "the overlay drew \(drew) points, ending at "
+                 + "\(Int(panel.maxX)) with the canvas \(Int(clear)) wide"
+        return Result(name: name, passed: true, note: "\(good)")
     }
 
     /// **THE SURFACE BUTTON, CLICKED.**
@@ -2683,6 +2701,10 @@ extension InteractionTest {
     /// How many points the Ramachandran overlay last drew. Zero means the
     /// overlay never ran. See where it is written.
     @MainActor static var ramaPointsDrawn = 0
+
+    /// Where the Ramachandran panel landed on screen, in window
+    /// coordinates. Zero means it never appeared.
+    @MainActor static var ramaPanelRect: CGRect = .zero
     @MainActor static var findField: CGRect = .zero
     @MainActor static var commandField: CGRect = .zero
 

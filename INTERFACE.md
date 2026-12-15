@@ -544,3 +544,49 @@ and restored:
 
 > ok one click wrote `show the protein as surface`, a second wrote
 > `hide the surface`
+
+## 2026-12-15 — the plot that drew 74 points nobody could see
+
+`show the ramachandran` drew nothing in the window. Five checks, all
+headless, all said it should: the statement parses, `UnknownClause` does
+not refuse it, `CommandLayer.run` does not throw and sets
+`ramachandranShown`, the overlay is composed on that flag inside the
+canvas workspace, and only `hide the ramachandran` clears it.
+
+None of them could be wrong and the plot still absent — so one of them was
+measuring the wrong thing, and the view itself said nothing at all. Giving
+it a readout (`InteractionTest.ramaPointsDrawn`, as the lasso has) turned
+the contradiction sharp instead of resolving it: **the overlay reported
+drawing 74 points while the photograph showed none.**
+
+What named the cause was a red box. An unconditional `Color.red` 200x200
+in the overlay's place appeared NOWHERE in a 2880x1800 shot; moved to
+`.topLeading` it appeared instantly, with the real plot drawn behind it —
+title, φ/ψ axes, 74 points, "67 favoured, 0 outliers", all of it correct
+and all of it behind the script column.
+
+`FileRequests.marginWidth` already carries this exact note, written for
+`help`: *"an overlay on the canvas is laid out across the full width and
+the margin then covers its right third."* The fix for `help` was to pad it
+clear by `marginWidth`. The Ramachandran overlay never got it. The
+commonest defect in this repository is a fix that was applied on one path
+and not its neighbour, and this is one more.
+
+`safeAreaPadding(.trailing)` does not substitute: the inset is applied by
+an ancestor in `ShellView` and the canvas's own safe area does not carry
+it down. Photographed, not reasoned.
+
+Made visible, the plot was then drawn under `reset` and `help` — a
+collision that could not have been seen while it was behind the margin,
+and that the top inset used to reserve a strip for before the appearance
+switch moved to the margin. The strip is reserved again.
+
+**The check that would have caught it is not the one that drew.** A check
+on `ramaPointsDrawn` alone passes while all 74 points sit behind the
+margin; it did pass. The harness now reads the panel's own frame and
+fails unless it ends inside the canvas. With the padding removed it
+reports *"the panel drew 74 points at 1208–1290 and the canvas ends at
+1208"* and fails; restored, 20/20.
+
+BUILD.md's open item said the plot "does not fill its panel", which
+assumed it was on screen. It was not on screen at all.
