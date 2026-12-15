@@ -954,7 +954,24 @@ one that proves the pattern for item 1's audit.
 
 ## 3. The Ramachandran plot still does not fill its panel
 
-**STILL OPEN, and it needs Marc's answer before any code moves.**
+**ANSWERED AND DONE, 2026-12-15 — `599bb01`.** Marc: *"Delete canvas
+overlay, Rama tab remains."* The margin panel's `rama` tab is the only plot
+now and it fills its panel — 74 residues on 1UBQ, 67 favoured, 0 outliers,
+with the seven allowed-not-favoured listed beneath, photographed.
+
+Deleting the overlay alone would have left `show the ramachandran` parsing,
+setting a flag and showing nothing while the CLI went on saying it turns the
+plot on; `MarginView.ramachandranAsked` opens the tab instead. The control:
+delete `openRama()`'s callers and the harness fails with *"the rama tab never
+opened"*.
+
+**And this heading is the failure it describes.** The text below was still
+telling the next reader that nothing could move until Marc answered, hours
+after he had answered and the code had shipped — *"Prose does not notice when
+it stops being true"*, §4's own sentence, turned on §4. The list is only
+worth reading if something re-reads it.
+
+What follows is the question as it stood before he answered it.
 
 There are TWO Ramachandran plots. The canvas overlay was built 2026-11-23
 to his instruction *"an overlay on the workspace"*; the margin panel's
