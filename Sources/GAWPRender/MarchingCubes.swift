@@ -110,6 +110,31 @@ public enum MarchingCubes {
         (0, 4), (1, 5), (2, 6), (3, 7),
     ]
 
+    /// The six faces, each as four corners in cyclic order, so that
+    /// positions 0 and 2 are one diagonal and 1 and 3 the other. The
+    /// asymptotic decider needs the cycle, not the set.
+    static let faceCorners: [[Int]] = [
+        [0, 1, 2, 3],   // z = 0
+        [4, 5, 6, 7],   // z = 1
+        [0, 1, 5, 4],   // y = 0
+        [3, 2, 6, 7],   // y = 1
+        [0, 3, 7, 4],   // x = 0
+        [1, 2, 6, 5],   // x = 1
+    ]
+
+    /// Which of a cell's twelve cube edges runs between two lattice
+    /// points, or nil when they are not both corners of that cell.
+    static func cubeEdge(of cell: SIMD3<Int32>,
+                         from p: SIMD3<Int32>,
+                         to q: SIMD3<Int32>) -> Int? {
+        guard let i = cornerOffsets.firstIndex(of: p &- cell),
+              let j = cornerOffsets.firstIndex(of: q &- cell)
+        else { return nil }
+        return edgeCorners.firstIndex {
+            ($0.0 == i && $0.1 == j) || ($0.0 == j && $0.1 == i)
+        }
+    }
+
     /// Corner offsets in the standard marching-cubes winding.
     /// Declared as `Int32` to match the grid's own index type: SIMD has no
     /// implicit `SIMD3<Int32>(SIMD3<Int>)` conversion, and converting at every
@@ -141,7 +166,9 @@ public enum MarchingCubes {
         let iso = request.isoLevel - request.carveDistance
 
         // One vertex per crossed cell, keyed by the cell's minimum corner.
-        var vertexFor: [SIMD3<Int32>: UInt32] = [:]
+        // Twelve slots a cell, one per cube edge: the vertex of the
+        // SHEET that edge belongs to. `.max` where the edge is uncrossed.
+        var vertexAt: [SIMD3<Int32>: [UInt32]] = [:]
         var crossed: [SIMD3<Int32>] = []
 
         func field(_ g: SIMD3<Int32>) -> Float? {
@@ -197,29 +224,95 @@ public enum MarchingCubes {
             for v in values where v < iso { inside += 1 }
             guard inside > 0 && inside < 8 else { continue }
 
-            // Average the edge crossings — the Surface Nets vertex.
-            var sum = SIMD3<Float>.zero
-            var n = 0
-            for (a, b) in edgeCorners {
+            // **ONE VERTEX PER SHEET, NOT PER CELL.**
+            //
+            // Surface Nets puts a single vertex in every crossed cell. When
+            // the surface passes through a cell as TWO disconnected sheets
+            // — opposite corners inside, the rest out — both sheets hang
+            // off that one vertex and pinch together there. The edge they
+            // share then has four triangles on it instead of two, which is
+            // a non-manifold seam: 141 of them on 1UBQ at 0.5 Å, 428 on
+            // 1BL8, and they scale with resolution because finer cells meet
+            // more such configurations.
+            //
+            // Opaque, they are invisible — the extra sheet is inside, behind
+            // a wall. At 50% every one of them accumulates and reads as a
+            // small hard-edged patch a few shades darker: "blotchy", Marc,
+            // 2026-12-12. `SurfaceBuilder.Manifoldness` proved it by
+            // deleting the triangles that touch a seam edge, which left
+            // HOLES of the same shape in the same places.
+            //
+            // So the cell's inside corners are grouped into connected
+            // regions and each region gets its own vertex, placed at the
+            // average of ITS crossings. Two sheets, two vertices, nothing
+            // to pinch.
+            var parent = Array(0..<8)
+            func find(_ x: Int) -> Int {
+                var r = x
+                while parent[r] != r { r = parent[r] }
+                var c = x
+                while parent[c] != c { let n = parent[c]; parent[c] = r; c = n }
+                return r
+            }
+            func union(_ x: Int, _ y: Int) {
+                let a = find(x), b = find(y)
+                if a != b { parent[a] = b }
+            }
+            // Along a cube edge, two inside corners are one region.
+            for (a, b) in edgeCorners
+            where values[a] < iso && values[b] < iso {
+                union(a, b)
+            }
+            // **AND ACROSS A FACE, BY THE ASYMPTOTIC DECIDER.**
+            //
+            // Two inside corners diagonally opposite on a face may or may
+            // not be joined there, and the cell cannot decide it alone: the
+            // cell on the other side of that face sees the same four values
+            // and must reach the SAME answer, or one of them joins the
+            // sheets and the other does not, and the mesh opens a crack
+            // where they disagree. A hole is worse than a pinch, and it is
+            // the trap this whole approach sets.
+            //
+            // The decider reads only the face's own four values, so both
+            // cells get the same answer by construction. It is the sign of
+            // the bilinear saddle between them — where the interpolated
+            // field is stationary on that face — which is the exact answer
+            // for a trilinear field rather than a convention.
+            for face in faceCorners {
+                let f = face.map { values[$0] - iso }
+                let insideMask = f.map { $0 < 0 }
+                guard insideMask.filter({ $0 }).count == 2 else { continue }
+                // Diagonal, not adjacent: 0 with 2, or 1 with 3.
+                let which: (Int, Int)
+                if insideMask[0] && insideMask[2] { which = (0, 2) }
+                else if insideMask[1] && insideMask[3] { which = (1, 3) }
+                else { continue }
+                let other = which == (0, 2) ? (1, 3) : (0, 2)
+                let num = f[which.0] * f[which.1] - f[other.0] * f[other.1]
+                let den = f[which.0] + f[which.1] - f[other.0] - f[other.1]
+                guard abs(den) > 1e-12 else { continue }
+                // The saddle sits on the inside corners' side: one sheet.
+                if num / den < 0 { union(face[which.0], face[which.1]) }
+            }
+
+            // Each crossed edge belongs to the region of its INSIDE end.
+            var crossingsFor: [Int: [SIMD3<Float>]] = [:]
+            var edgesFor: [Int: [Int]] = [:]
+            for (e, pair) in edgeCorners.enumerated() {
+                let (a, b) = pair
                 let va = values[a], vb = values[b]
                 guard (va < iso) != (vb < iso) else { continue }
                 let t = (iso - va) / (vb - va)
                 let pa = SIMD3<Float>(cornerOffsets[a])
                 let pb = SIMD3<Float>(cornerOffsets[b])
-                sum += pa + (pb - pa) * t
-                n += 1
+                let region = find(va < iso ? a : b)
+                crossingsFor[region, default: []].append(pa + (pb - pa) * t)
+                edgesFor[region, default: []].append(e)
             }
-            guard n > 0 else { continue }
-            let local = sum / Float(n)
-            let world = sdf.origin
-                      + (SIMD3<Float>(cell) + local) * sdf.voxelSize
+            guard !crossingsFor.isEmpty else { continue }
 
-            // Central-difference normal, which the exporter needs for shading.
-            // Central difference where both neighbours exist, ONE-SIDED where
-            // only one does. Returning zero at a brick boundary left a
-            // degenerate normal and the fallback (0,0,1) pointed the wrong way
-            // over much of the surface — and a sphere's surface often sits
-            // exactly at a brick edge, so this was not a rare case.
+            // Whole-cell central difference, the fallback when the
+            // half-voxel probe steps outside the allocated bricks.
             func grad(_ axis: Int) -> Float {
                 var lo = cell, hi = cell
                 if axis == 0 { lo.x -= 1; hi.x += 1 }
@@ -232,53 +325,40 @@ public enum MarchingCubes {
                 if let a, let here { return here - a }
                 return 0
             }
-            // **AT THE VERTEX, NOT AT THE CELL — 2026-12-12.**
-            //
-            // Marc: *"Surfaces still look messy, poor quality, and not
-            // smooth or consistent enough. I can see triangular facets and
-            // jagged transitions between colors."*
-            //
-            // `grad` above samples the field at `cell ± 1`: integer
-            // lattice points. The Surface Nets vertex sits SOMEWHERE
-            // INSIDE that cell, at `local`, and every vertex in a cell
-            // therefore received the same normal no matter where in the
-            // cell it was — a normal quantised to the voxel lattice. That
-            // is a flat-shaded cell wearing a smooth mesh, and it is
-            // exactly what a triangular facet looks like.
-            //
-            // `sdf.sample(at:)` takes a continuous point, so the gradient
-            // can be taken AT the vertex. Half a voxel each way: smaller
-            // tightens the normal to the true surface, and too small
-            // starts measuring the sampler's own interpolation error
-            // rather than the field.
-            //
-            // The lattice gradient stays as the fallback. It is the one
-            // that works at a brick boundary, where `sample` returns nil
-            // on one side and a one-sided difference is all there is —
-            // the case the note above this was written for.
-            let h = sdf.voxelSize * 0.5
-            func slope(_ axis: Int) -> Float? {
-                var lo = world, hi = world
-                if axis == 0 { lo.x -= h; hi.x += h }
-                else if axis == 1 { lo.y -= h; hi.y += h }
-                else { lo.z -= h; hi.z += h }
-                guard let a = sdf.sample(at: lo),
-                      let b = sdf.sample(at: hi) else { return nil }
-                return b - a
-            }
-            var nrm: SIMD3<Float>
-            if let gx = slope(0), let gy = slope(1), let gz = slope(2),
-               simd_length(SIMD3(gx, gy, gz)) > 1e-6 {
-                nrm = SIMD3(gx, gy, gz)
-            } else {
-                nrm = SIMD3<Float>(grad(0), grad(1), grad(2))
-            }
-            let len = simd_length(nrm)
-            nrm = len > 1e-6 ? nrm / len : SIMD3(0, 0, 1)
 
-            vertexFor[cell] = UInt32(mesh.positions.count)
-            mesh.positions.append(world)
-            mesh.normals.append(nrm)
+            var slots = [UInt32](repeating: .max, count: 12)
+            for (region, points) in crossingsFor {
+                var sum = SIMD3<Float>.zero
+                for q in points { sum += q }
+                let local = sum / Float(points.count)
+                let world = sdf.origin
+                          + (SIMD3<Float>(cell) + local) * sdf.voxelSize
+                let h = sdf.voxelSize * 0.5
+                func slope(_ axis: Int) -> Float? {
+                    var lo = world, hi = world
+                    if axis == 0 { lo.x -= h; hi.x += h }
+                    else if axis == 1 { lo.y -= h; hi.y += h }
+                    else { lo.z -= h; hi.z += h }
+                    guard let a = sdf.sample(at: lo),
+                          let b = sdf.sample(at: hi) else { return nil }
+                    return b - a
+                }
+                var nrm: SIMD3<Float>
+                if let gx = slope(0), let gy = slope(1), let gz = slope(2),
+                   simd_length(SIMD3(gx, gy, gz)) > 1e-6 {
+                    nrm = SIMD3(gx, gy, gz)
+                } else {
+                    nrm = SIMD3<Float>(grad(0), grad(1), grad(2))
+                }
+                let len = simd_length(nrm)
+                nrm = len > 1e-6 ? nrm / len : SIMD3(0, 0, 1)
+
+                let index = UInt32(mesh.positions.count)
+                mesh.positions.append(world)
+                mesh.normals.append(nrm)
+                for e in edgesFor[region] ?? [] { slots[e] = index }
+            }
+            vertexAt[cell] = slots
             crossed.append(cell)
         }
 
@@ -310,7 +390,7 @@ public enum MarchingCubes {
         // sign along it, and wind it by the direction of that change so
         // every face of the surface points the same way.
         for cell in crossed {
-            guard let v0 = vertexFor[cell] else { continue }
+            guard vertexAt[cell] != nil else { continue }
             for axis in 0..<3 {
                 var a = cell, b = cell, c = cell
                 // The lattice edge the four cells share runs into the
@@ -330,8 +410,26 @@ public enum MarchingCubes {
                 }
                 guard let fNear = field(near), let fFar = field(far),
                       (fNear < iso) != (fFar < iso) else { continue }
-                guard let v1 = vertexFor[a], let v2 = vertexFor[b],
-                      let v3 = vertexFor[c] else { continue }
+                // **THE VERTEX OF THE SHEET THIS LATTICE EDGE IS ON.**
+                //
+                // Each of the four cells round this edge may now hold two
+                // vertices, and the quad must take the one belonging to the
+                // sheet that crosses THIS edge — the other is a different
+                // sheet passing through the same cell. Taking "the cell's
+                // vertex" is what tied them together in the first place.
+                //
+                // The lattice edge runs from `near` to `far`, and those are
+                // two corners of each of the four cells, at a different
+                // local index in each. `slot` finds it.
+                func slot(_ c: SIMD3<Int32>) -> UInt32? {
+                    guard let table = vertexAt[c],
+                          let e = cubeEdge(of: c, from: near, to: far)
+                    else { return nil }
+                    let v = table[e]
+                    return v == .max ? nil : v
+                }
+                guard let v0 = slot(cell), let v1 = slot(a),
+                      let v2 = slot(b), let v3 = slot(c) else { continue }
                 if fNear < iso {
                     mesh.indices.append(contentsOf: [v0, v1, v2])
                     mesh.indices.append(contentsOf: [v0, v2, v3])
