@@ -433,6 +433,16 @@ Reopen it if a real `.xtc` arrives on the host by some other route. Until
 then the honest entry is "declined, with a reason", and the painter sheets
 are the only open work on this list.
 
+**AND THE PAINTER SHEETS ARE A QUESTION, NOT A QUEUE.** `STYLE.md`'s own
+reasoning argues against writing the remaining ten: with the stages that
+exist they would be *"fifteen combinations wearing painters' names"*, the
+failure v1.1 item 5 was written to avoid, and the fourth stage it names —
+brush direction — is the one that CAN move the figure, which breaks the
+*"cannot move anything"* rule hatching and halftone were both chosen by.
+Put to Marc with the three options at
+<https://claude.ai/artifact/F1RmbgDfFGMUsDBvrrsfgJ>, alongside item 1's
+data source. Nothing moves on either until they are answered.
+
 This is the same failure as §4b's store-description paragraph, found the
 same afternoon: a condition recorded in prose, with nothing that re-reads
 it. Prose does not notice when it stops being true.
