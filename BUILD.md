@@ -884,10 +884,29 @@ one that proves the pattern for item 1's audit.
 
 ## 3. The Ramachandran plot still does not fill its panel
 
-Reported before and still true. A layout defect in the margin panel, not in
-the plot's contents.
+**DONE, 2026-12-15 — and the premise was wrong.** This item assumed the
+plot was on screen and badly laid out. It was not on screen at all: the
+canvas overlay is full bleed to the WINDOW, so the plot was drawn
+top-trailing BEHIND the script column, every pixel of it. The contents
+were correct throughout — title, φ/ψ axes, 74 points on 1UBQ,
+"67 favoured, 0 outliers".
+
+Padded clear of the margin by `requests.marginWidth`, the same fix `help`
+already had and this overlay never got. Made visible it then collided with
+`reset` and `help`, so the top strip those occupy is reserved again.
+
+The harness now reads the panel's own frame and fails unless it ends
+inside the canvas — a check on the point count alone passes with all 74
+points hidden, and did. See `INTERFACE.md`, 2026-12-15.
 
 ## 4. The `find a residue, name or motif` box finds nothing
+
+**DONE — verified 2026-12-14, item left standing after it was fixed.**
+`SequenceSearch.readings` was probed against every shape listed below and
+answers all of them: `PHE-129`, `PHE129`, `129PHE` and
+`PHENYLALANINE 129` all read as residue PHE 129; `ATP` as a component;
+`GLY` as the residue before the tripeptide; `ligand` and `small molecule`
+as generic; `E170` as the named chain-E residue first and GLU 170 second.
 
 *"It doesn't seem to find anything."* It must recognise:
 
