@@ -215,7 +215,13 @@ struct RibbonTests {
         // strand's length is — which is the whole point of counting
         // residues rather than taking a fraction of the run.
         #expect(RibbonProfile.widthScale(kind: .betaStrand, tail: 4) == 1)
-        #expect(RibbonProfile.widthScale(kind: .betaStrand, tail: 1) == 1)
+        #expect(RibbonProfile.widthScale(kind: .betaStrand, tail: 2) == 1)
+        // **AND AT `tail == 1` IT NECKS TO HALF.** PyMOL's
+        // `if (a == subN) scale3f(s0, 0.50F, s0)`: the shaft's last ring,
+        // the one sample where the head begins. This read `== 1` until
+        // 2026-12-15, which is a shaft running straight into the barb —
+        // a bulge rather than a shoulder. See `arrowProfile`.
+        #expect(RibbonProfile.widthScale(kind: .betaStrand, tail: 1) == 0.5)
         // At the base of the head it is widest.
         let base = RibbonProfile.widthScale(kind: .betaStrand, tail: 0.99)
         #expect(base > 1.4, "\(base)")

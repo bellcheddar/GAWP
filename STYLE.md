@@ -382,6 +382,108 @@ the whole list**, because they fix published-figure errors rather than appearanc
 
 | 2026-12-14 | **§11 defines `lighting` and no production references it.** The vocabulary was specified and the sentence was not, so all five modes worked in the renderer and four could be reached only by the CLI's `--lighting` flag — the app, which has no flags, could not ask for them. §12 lists "lighting presets" as a v1.1 item beside materials and style sheets, both of which ship. Spelled as a decoration (`with rim lighting`, `with dramatic lighting`, `with flat lighting`, `with three point lighting`), because that is how `with ambient occlusion` already arrives and a figure should not have two grammars for one idea; `ambient only` keeps its own spelling. In the completion HEADS list too, which `AutomatonSyncTests` asserts: `with hatching` was typable and unsuggestable from the day it shipped. |
 
+## 2026-12-15 — the arrow is PyMOL's, line for line
+
+Marc, with a screenshot of two cyan β-arrows: *"they still look bad, arrows
+should be crisp and clean like this pymol example attached, take a deep dive
+into pymol to learn how it does it"*, and then *"while you are looking make
+the helices more like pymols"*.
+
+So I stopped designing an arrowhead and went and read
+`layer1/Extrude.cpp` and `layer2/RepCartoon.cpp`. Four things were different,
+and the first one is the one that mattered.
+
+**1. The head tapers to a point, and only the broad dimension moves.**
+
+```c
+subN = I->N - sampling;                                    /* head = 1 residue */
+if (a == subN) scale3f(s0, 0.50F, s0);                     /* the waist */
+s0[2] = s0[2] * ((1.5F * ((I->N - 1) - a)) / sampling);    /* the head */
+```
+
+`ExtrudeRectangle` writes x, y, z in that order, so `s0[1]` is
+`cartoon_rect_width` (0.40, the half-THICKNESS) and `s0[2]` is
+`cartoon_rect_length` (1.40, the half-width across). Nothing in the arrow path
+multiplies `s0[1]`. The head keeps the strand's full thickness all the way to
+a tip of exactly zero width, and the section never changes shape.
+
+GAWP's `arrowProfile` had, since the 2026-12-13 "the second arrow was a
+flare" fix, interpolated half-width, half-thickness AND the profile exponent
+toward the loop's circle across the head. That removed the flare by removing
+the arrowhead: what it draws is a leaf. Three separate fixes had been aimed at
+the *flare* and none at the *head*, and the leaf is what Marc has now objected
+to four times.
+
+The flare was real. PyMOL does not have it because **PyMOL never joins the
+two**: `CheckExtrudeContigFlags` raises `extrudeFlag` wherever the cartoon
+type changes, and `prioritize(a, b)` returns `cCartoon_loop` for two different
+types, so a strand and the loop after it are separate extrusions sharing one
+point and no band. `RibbonMesh.build` now breaks its triangle strip at the tip
+for the same reason and caps the cut with a fan. The caps are collected and
+emitted after the segment's rings are down, because the strip indexes rings as
+`base + offset * m` and a vertex appended between two rings shifts every ring
+after it — that one was caught by reading the indexing before rendering, not
+after.
+
+The emitted silhouette now matches PyMOL's digit for digit:
+
+    GAWP   1.000 0.500 1.312 1.125 0.938 0.750 0.562 0.375 0.188 0.000
+    PyMOL  1.000 0.500 1.313 1.125 0.938 0.750 0.563 0.375 0.188 0.000
+
+**2. A strand is a true rectangle, and a helix a true ellipse.**
+
+`ExtrudeRectangle(ex, width, length, 0)` emits `Ns = 8`: four corners, each
+listed TWICE so each copy carries its own face normal, `(0,±1,0)` and
+`(0,0,±1)`. The duplication is the whole trick — a shared corner averages two
+faces and shades the edge round. `cartoon_flat_sheets` is 1 by default, so
+that IS a PyMOL strand. The default helix is `cCartoon_oval`
+(`cartoon_fancy_helices` 0, `cartoon_cylindrical_helices` 0), and
+`CartoonExtrudeOval` calls `ExtrudeOval(ex, quality, 0.25, 1.35)` — a true
+ellipse.
+
+GAWP drew both as a superellipse at exponent 5, a rounded rectangle, which is
+a shape PyMOL uses for no kind at all. `RibbonMesh.rectangleSection` now
+builds the sheet's ring from corners with per-face normals, sixteen points
+rather than eight because every ring in a strip must have the same count as
+its neighbours. The helix exponent is 2.
+
+**3. The sheet-flattening pass, and the control that said what it is for.**
+
+`RepCartoonFlattenSheets` runs `cartoon_flat_cycles` (4) rounds of a 3-point
+box average over the Cα points AND the orientation vectors, re-orthogonalising
+each round. GAWP had the first half at λ 0.55 × 3 and neither of the others.
+
+I added the missing half believing it was the fix for a twisting plank. **It
+is not, and the control is in the doc comment above `flattenSheets`.** With
+the pass at 4 cycles and at 0, the total residual roll along a strand —
+measured about the tangent, so that curvature scores zero — is 153.0° against
+153.6°, 97.9° against 97.9°, 171.5° against 174.2°. What moves is the worst
+single step, down by a third to a half. The ~26°/residue that remains is the
+sheet's own right-handed twist: it is in the coordinates and PyMOL draws it
+too. The pass stays, because it is PyMOL's and because smoothing the steps
+matters once a ring is four flat faces — but the comment now says that
+instead of the thing I assumed.
+
+That is the second time in two days a number was read as evidence for the
+mechanism I had in mind rather than measured against its own absence. The flat
+caps were the first: I was sure the blocky junctions were open strip ends,
+added the caps, and the render came back unchanged.
+
+**4. What the tests used to say.**
+
+Seven tests failed on this change and every one of them encoded a behaviour I
+had deliberately replaced — `ArrowIntoLoopTests` entire, the strand profile's
+`widthScale(tail: 1) == 1`, and two mesh counts. They are rewritten as a
+conformance suite against the three quoted PyMOL lines, so the numbers are
+read off `Extrude.cpp` rather than off the implementation being tested.
+
+One of them was measuring the wrong thing and had been since it was written:
+`width()` in `RibbonMeshTests` was `distance(p(0), p(sides/2))`, which is the
+width only while the section is a superellipse with point 0 at its widest. On
+a rectangle ring point 0 is a corner and point n/2 the corner diagonally
+opposite, so it returned the diagonal with the thickness mixed in. It now
+projects the whole ring onto the binormal, which is honest for any section.
+
 ## 2026-12-15 — an arrowhead with no shaft is a spearhead in a loop
 
 Marc: *"strands still have bad looking double arrows, this is the 4th time

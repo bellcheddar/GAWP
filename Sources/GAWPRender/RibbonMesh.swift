@@ -97,6 +97,11 @@ public final class RibbonMesh {
         let e = shape.exponent
 
         let n = max(4, sides)
+        if Self.isFlat(s.kind, style: style, nucleic: s.isNucleic) {
+            return Self.rectangleSection(s, halfWidth: halfWidth,
+                                         halfThickness: halfThickness,
+                                         sides: n).normals
+        }
         var out: [SIMD3<Float>] = []
         out.reserveCapacity(n)
         for i in 0..<n {
@@ -134,6 +139,12 @@ public final class RibbonMesh {
         let e = shape.exponent
 
         let n = max(4, sides)
+        // A SHEET IS A RECTANGLE, with duplicated corners and flat faces.
+        if Self.isFlat(s.kind, style: style, nucleic: s.isNucleic) {
+            return Self.rectangleSection(s, halfWidth: halfWidth,
+                                         halfThickness: halfThickness,
+                                         sides: n).points
+        }
         var out: [SIMD3<Float>] = []
         out.reserveCapacity(n)
         // Counter-clockwise seen along the tangent, so the winding stays
@@ -152,6 +163,71 @@ public final class RibbonMesh {
                        + s.normal * (halfThickness * v))
         }
         return out
+    }
+
+    /// `cartoon_flat_sheets` is 1 by default, and a flat sheet is the one
+    /// cross-section PyMOL builds from corners rather than from a curve.
+    /// Nothing else is: a helix is `ExtrudeOval`, a loop a circle.
+    static func isFlat(_ kind: SecondaryStructureKind, style: Style,
+                       nucleic: Bool) -> Bool {
+        guard !nucleic, style == .cartoon else { return false }
+        return kind == .betaStrand || kind == .isolatedBridge
+    }
+
+    /// **A TRUE RECTANGLE, THE WAY PYMOL EXTRUDES A SHEET.**
+    ///
+    /// `ExtrudeRectangle(ex, width, length, 0)` emits `Ns = 8` points —
+    /// four corners, each listed TWICE, once per adjoining face, so each
+    /// copy can carry its own face normal `(0,±1,0)` / `(0,0,±1)`. That
+    /// duplication is the whole trick: a shared corner averages the two
+    /// faces and shades the edge round, and a ribbon with round edges is
+    /// the soft look Marc has been objecting to. `cartoon_flat_sheets`
+    /// is 1 by default, so this is what a PyMOL strand IS.
+    ///
+    /// GAWP drew it as a superellipse at exponent 5 — a rounded rectangle.
+    /// That exists for a good reason (`profileExponent` records it: the
+    /// section was once literally four corners and loops came out as
+    /// square prisms), but the fix was applied to every kind alike, and a
+    /// SHEET is the one kind that is supposed to have edges.
+    ///
+    /// Sixteen points rather than PyMOL's eight, because every ring in a
+    /// strip has to have the same count as its neighbours — a loop ring
+    /// has sixteen and the stitch indexes by arithmetic. So each face
+    /// carries four points: its two corners and two along it. The corners
+    /// are still duplicated, and `sweptNormals` still resolves each copy
+    /// to its own face, because the neighbour it differences against on
+    /// one side IS the coincident duplicate and on the other lies along
+    /// the face.
+    static func rectangleSection(_ s: RibbonSample,
+                                 halfWidth: Float, halfThickness: Float,
+                                 sides: Int)
+        -> (points: [SIMD3<Float>], normals: [SIMD3<Float>]) {
+        let faces = 4
+        let per = max(2, sides / faces)
+        // (u, v) in the ring's plane: u along the binormal is the WIDTH,
+        // v along the normal is the thickness.
+        let corner: [SIMD2<Float>] = [
+            SIMD2(halfWidth, -halfThickness), SIMD2(halfWidth, halfThickness),
+            SIMD2(-halfWidth, halfThickness), SIMD2(-halfWidth, -halfThickness),
+        ]
+        let face: [SIMD2<Float>] = [
+            SIMD2(1, 0), SIMD2(0, 1), SIMD2(-1, 0), SIMD2(0, -1),
+        ]
+        var points: [SIMD3<Float>] = [], normals: [SIMD3<Float>] = []
+        points.reserveCapacity(faces * per)
+        normals.reserveCapacity(faces * per)
+        for f in 0..<faces {
+            let a = corner[f], b = corner[(f + 1) % faces]
+            let n = s.binormal * face[f].x + s.normal * face[f].y
+            for k in 0..<per {
+                let t = Float(k) / Float(per - 1)
+                let q = a + (b - a) * t
+                points.append(s.position
+                              + s.binormal * q.x + s.normal * q.y)
+                normals.append(n)
+            }
+        }
+        return (points, normals)
     }
 
     /// Sides of the stick that joins a sugar to its base.
@@ -337,6 +413,8 @@ public final class RibbonMesh {
         for segment in ribbon.segments {
             guard segment.count >= 2 else { continue }
             let base = UInt32(verts.count / 8)
+            var caps: [([SIMD3<Float>], SIMD3<Float>, SIMD3<Float>,
+                        Float, Float)] = []
 
             // **EVERY RING'S CORNERS FIRST, BECAUSE A NORMAL NEEDS ITS
             // NEIGHBOURS.** `crossSectionNormals` can only ever return a
@@ -386,9 +464,51 @@ public final class RibbonMesh {
                                               out.x, out.y, out.z, chosen])
                     _ = k
                 }
+                // **THE STRIP BREAKS WHERE THE ARROW ENDS.**
+                //
+                // PyMOL extrudes each secondary-structure run separately —
+                // `CheckExtrudeContigFlags` raises `extrudeFlag` wherever
+                // the cartoon type changes — so a strand's surface and the
+                // loop's are two surfaces that share one point and no face.
+                // That is what lets the arrowhead taper to a true POINT:
+                // there is nothing between the zero-width tip and the
+                // loop's 0.2 Å tube to flare.
+                //
+                // GAWP stitches one continuous mesh through every sample,
+                // so the tip's ring and the loop's first ring were joined
+                // by a band that opened from nothing to full width over one
+                // subdivision — and a flare on the end of a taper is a
+                // second, smaller arrowhead. That band is why the head had
+                // to be interpolated into the loop on 2026-12-13, and why
+                // the arrows have read soft ever since. Dropping the band
+                // is what buys the point back.
+                // `segment` is contiguous, so the previous sample is
+                // `i - 1` whenever there is one.
+                let brokeAtTheTip = offset > 0
+                    && ribbon.samples[i - 1].kind.isSheet
+                    && ribbon.samples[i - 1].arrowTail < 1
+                    && !sample.kind.isSheet
+                // **AND A BROKEN STRIP HAS AN OPEN END.** PyMOL closes
+                // every extrusion with `cCylCap::Flat`; without it the
+                // loop leaving an arrowhead is a pipe you can see down,
+                // and the first photograph of this change showed exactly
+                // that — hollow boxes where the strands ended. The cap
+                // faces back along the tangent, into the arrow it is
+                // emerging from, so it is hidden by the head's own bulk
+                // and visible only where the head is edge on.
+                //
+                // **DEFERRED, BECAUSE THE STRIP INDEXES BY ARITHMETIC.**
+                // Ring `offset` lives at `base + offset * m`, so a cap
+                // appended between two rings shifts every ring after it
+                // and the whole strand comes apart. The caps are collected
+                // here and emitted once the segment's rings are all down.
+                if brokeAtTheTip {
+                    caps.append((corners, sample.position, -sample.tangent,
+                                 colour, chosen))
+                }
                 // Stitch this ring to the previous one: four quads, eight
                 // triangles.
-                if offset > 0 {
+                if offset > 0 && !brokeAtTheTip {
                     // THE RING SIZE, not a literal 4. This was `* 4` and
                     // `% 4` in three places, which is what made the box a box.
                     let m = corners.count
@@ -400,6 +520,13 @@ public final class RibbonMesh {
                                                 a + k1, b + k2, a + k2])
                     }
                 }
+            }
+            // Now that every ring of this segment is down and nothing
+            // else indexes by arithmetic, the cut faces.
+            for cap in caps {
+                Self.appendCap(cap.0, centre: cap.1, facing: cap.2,
+                               colour: cap.3, chosen: cap.4,
+                               into: &verts, &idx)
             }
         }
 
@@ -1441,6 +1568,36 @@ extension RibbonMesh {
         return out
     }
 
+    /// A flat disc closing one end of a broken strip: a triangle fan from
+    /// the ring's centre, every vertex carrying the SAME normal, which is
+    /// what makes it read as a cut face rather than as more tube.
+    ///
+    /// PyMOL's `cCylCap::Flat`, and its arrow's own back face, are both
+    /// this. A zero-area ring — the arrowhead's tip — produces degenerate
+    /// triangles rather than a visible disc, which is correct and is why
+    /// there is no guard against it.
+    static func appendCap(_ ring: [SIMD3<Float>], centre: SIMD3<Float>,
+                          facing normal: SIMD3<Float>,
+                          colour: Float, chosen: Float,
+                          into verts: inout [Float],
+                          _ idx: inout [UInt32]) {
+        guard ring.count >= 3 else { return }
+        let base = UInt32(verts.count / 8)
+        let n = simd_length(normal) > 1e-6
+            ? simd_normalize(normal) : SIMD3<Float>(0, 0, 1)
+        verts.append(contentsOf: [centre.x, centre.y, centre.z, colour,
+                                  n.x, n.y, n.z, chosen])
+        for c in ring {
+            verts.append(contentsOf: [c.x, c.y, c.z, colour,
+                                      n.x, n.y, n.z, chosen])
+        }
+        let m = UInt32(ring.count)
+        for k in 0..<m {
+            idx.append(contentsOf: [base, base + 1 + k,
+                                    base + 1 + (k + 1) % m])
+        }
+    }
+
     static func blendedDimensions(_ samples: [RibbonSample], style: Style)
         -> [(Float, Float)] {
         let raw = samples.map {
@@ -1453,8 +1610,25 @@ extension RibbonMesh {
         let reach = max(1, RibbonBuilder.subdivisions / 2)
         var out = raw
         for j in 0..<raw.count {
+            // **A SHEET IS NOT BLENDED, IN EITHER DIRECTION.**
+            //
+            // PyMOL does not blend across a secondary-structure boundary at
+            // all: each run is its own extrusion and the junction is an
+            // overlap, not a ramp. The tent filter was added here on
+            // 2026-11-26 for the square shoulder at a terminus, and for a
+            // helix running into a loop it is still the right answer — but
+            // on a STRAND it eats the arrow. The barb is meant to be
+            // `1.5 × 1.40 = 2.10` Å and the blend had already pulled the
+            // base down to 1.0 by the time the head got there, so the
+            // shoulder was a third shallower than PyMOL's before the
+            // arrow was even applied. `RibbonMesh.build` breaks the strip
+            // at the arrow's tip, so the ramp has nothing left to smooth.
+            if samples[j].kind.isSheet { continue }
             var w: Float = 0, t: Float = 0, total: Float = 0
             for k in max(0, j - reach)...min(raw.count - 1, j + reach) {
+                // And a sheet's own size does not leak OUT either, or the
+                // loop leaving an arrow starts fat.
+                if samples[k].kind.isSheet { continue }
                 // A tent: full weight at the sample, falling to zero at the
                 // edge of the window. A box filter would move the profile
                 // of a long run's END residue as much as its middle.

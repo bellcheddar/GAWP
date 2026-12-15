@@ -648,14 +648,6 @@ public enum RibbonBuilder {
 
         // Control points: one Cα per observed amino-acid residue, grouped into
         // runs that are both sequence-consecutive and spatially connected.
-        struct Control {
-            var ca: SIMD3<Float>
-            /// Carbonyl oxygen direction, which defines the peptide plane.
-            var carbonyl: SIMD3<Float>?
-            var kind: SecondaryStructureKind
-            var residue: Int32
-            var isNucleic: Bool
-        }
         var runs: [[Control]] = []
         var current: [Control] = []
         var previous: (residue: Int, chain: Int, seq: Int)? = nil
@@ -744,6 +736,7 @@ public enum RibbonBuilder {
                 }
                 runs[r] = next
             }
+            Self.flattenSheets(&runs[r])
         }
 
         var samples: [RibbonSample] = []
@@ -987,6 +980,118 @@ public enum RibbonBuilder {
         }
         return RibbonGeometry(samples: samples, segments: segments,
                               rungs: ladder(s, residues: onlyResidues))
+    }
+
+    /// One residue's guide point, before any splining.
+    ///
+    /// Declared on the builder rather than inside `build` so that the
+    /// passes over it — `flattenSheets` — can be written as functions and
+    /// tested, which is what PyMOL's own `RepCartoonFlattenSheets` is.
+    struct Control {
+        var ca: SIMD3<Float>
+        /// Carbonyl oxygen direction, which defines the peptide plane.
+        var carbonyl: SIMD3<Float>?
+        var kind: SecondaryStructureKind
+        var residue: Int32
+        var isNucleic: Bool
+    }
+
+    /// **A STRAND IS A FLAT PLANK, AND THAT IS A PASS, NOT A SECTION.**
+    ///
+    /// PyMOL's `RepCartoonFlattenSheets` — `cartoon_flat_sheets` is 1 by
+    /// default — runs `cartoon_flat_cycles` (4) rounds over each sheet run
+    /// of three things:
+    ///
+    ///     box-average the Cα POINTS over three residues
+    ///     box-average the ORIENTATION vectors over three residues
+    ///     re-derive the tangent and take its component back out of them
+    ///
+    /// GAWP had the first of those and neither of the others: the Cα path
+    /// is smoothed at λ 0.55 over three passes, which is close to PyMOL's
+    /// ⅔ over four. **The face direction was never touched.**
+    ///
+    /// **WHAT THIS PASS DOES, AND WHAT IT DOES NOT.** I added it believing
+    /// it would take the twist out of a strand, and the control says it
+    /// does not. Measuring the residual roll about the tangent — the
+    /// binormal parallel-transported onto the next sample's tangent, so
+    /// that a strand which merely CURVES scores zero — over 1UBQ's and
+    /// 1HVR's six strands, with `flatCycles` at 4 and then at 0:
+    ///
+    ///     1UBQ 8…55     153.0°  worst step  9.66°   |  153.6°  14.63°
+    ///     1UBQ 88…127    97.9°  worst step  7.12°   |   97.9°   8.54°
+    ///     1HVR 136…191  171.5°  worst step  8.00°   |  174.2°  11.76°
+    ///
+    /// The TOTAL barely moves. What the pass buys is the worst single
+    /// step, which it cuts by a third to a half, and that is worth having
+    /// now that a strand is a true rectangle: a ring is four flat faces,
+    /// so every abrupt step in the roll shows as a facet where a rounded
+    /// superellipse shaded it away.
+    ///
+    /// The ~26° per residue that remains is the SHEET'S OWN right-handed
+    /// twist. It is in the coordinates, PyMOL draws it too, and a pass
+    /// that removed it would be drawing a different protein. So: this is
+    /// here because it is what PyMOL does and because it smooths the
+    /// steps, NOT because it flattens a twist. Anyone reaching for it to
+    /// fix a twisted ribbon should run that control first.
+    ///
+    /// **THE PLEAT ALTERNATES, SO THE SIGNS ARE ALIGNED FIRST.** Carbonyls
+    /// in a β-strand point alternately up and down the sheet; averaged raw
+    /// they very nearly cancel, and the result is noise with a small
+    /// vector's direction. A ribbon has no front, so ±face are the same
+    /// target — the sampler already relies on that when it folds the roll
+    /// angle into ±90° — and flipping each residue's vector to agree with
+    /// its predecessor is that same fact applied one stage earlier.
+    ///
+    /// The ends of a run never move, exactly as in PyMOL, where `b` runs
+    /// `first + 1` to `last - 1`.
+    static let flatCycles = 4
+
+    static func flattenSheets(_ run: inout [Control]) {
+        var i = 0
+        while i < run.count {
+            guard run[i].kind.isSheet else { i += 1; continue }
+            var k = i
+            while k + 1 < run.count, run[k + 1].kind.isSheet { k += 1 }
+            // Fewer than three residues has no interior to average.
+            guard k - i >= 2 else { i = k + 1; continue }
+
+            var face: [SIMD3<Float>?] = (i...k).map { run[$0].carbonyl }
+            for n in 1..<face.count {
+                if let a = face[n - 1], let b = face[n], simd_dot(a, b) < 0 {
+                    face[n] = -b
+                }
+            }
+            for _ in 0..<flatCycles {
+                var ca: [SIMD3<Float>] = (i...k).map { run[$0].ca }
+                for n in 1..<(ca.count - 1) {
+                    let a: SIMD3<Float> = run[i + n - 1].ca
+                    let b: SIMD3<Float> = run[i + n].ca
+                    let c: SIMD3<Float> = run[i + n + 1].ca
+                    let sum: SIMD3<Float> = a + b + c
+                    ca[n] = sum / 3
+                }
+                for n in 1..<(ca.count - 1) { run[i + n].ca = ca[n] }
+
+                var next = face
+                for n in 1..<(face.count - 1) {
+                    guard let a = face[n - 1], let b = face[n],
+                          let c = face[n + 1] else { continue }
+                    next[n] = a + b + c
+                }
+                face = next
+
+                for n in 1..<(face.count - 1) {
+                    guard var v = face[n] else { continue }
+                    let d = run[i + n + 1].ca - run[i + n - 1].ca
+                    guard simd_length(d) > 1e-5 else { continue }
+                    let t = simd_normalize(d)
+                    v -= t * simd_dot(v, t)
+                    face[n] = simd_length(v) > 1e-5 ? simd_normalize(v) : nil
+                }
+            }
+            for n in 0..<face.count { run[i + n].carbonyl = face[n] }
+            i = k + 1
+        }
     }
 
     /// Counts each strand's samples back from its last one, so the arrowhead
@@ -1289,8 +1394,22 @@ public enum RibbonProfile {
         return switch style {
         case .cartoon:
             switch kind {
-            // A helix and a strand read as flat ribbons with rounded edges.
-            case .alphaHelix, .helix310, .piHelix: 5
+            // **A HELIX IS AN OVAL, AND PYMOL SAYS SO IN ONE WORD.**
+            // `CartoonExtrudeOval` calls `ExtrudeOval(ex, quality,
+            // cartoon_oval_width, cartoon_oval_length)` — a true ellipse,
+            // 0.25 by 1.35, which are already the numbers above. It is
+            // `cCartoon_oval` that a default helix resolves to:
+            // `cartoon_fancy_helices` is 0 and `cartoon_cylindrical_helices`
+            // is 0, so neither the dumbbell nor the cylinder applies.
+            // Marc, 2026-12-15: *"make the helices more like pymols"*.
+            // e = 5 drew it as a rounded rectangle, which is a shape PyMOL
+            // uses for no kind at all.
+            case .alphaHelix, .helix310, .piHelix: 2
+            // A SHEET IS NOT A SUPERELLIPSE AT ALL — it is a rectangle with
+            // duplicated corners, built by `RibbonMesh.rectangleSection`.
+            // This value is what the arrowhead interpolated toward until
+            // today and is now only a fallback for callers that ask for an
+            // exponent without building a ring.
             case .betaStrand, .isolatedBridge: 5
             // A loop is a round tube, and (0.25, 0.25) says so.
             default: 2
@@ -1320,37 +1439,66 @@ public enum RibbonProfile {
     /// **The shoulder at the base is a step, and it belongs there.** An
     /// arrowhead is wider than its shaft; the barbs ARE a discontinuity, and
     /// smoothing them away is how the arrow stopped reading as an arrow.
+    ///
+    /// **AND THE WAIST IS PART OF THE STEP.** PyMOL necks the shaft's last
+    /// ring to half width at the one sample where the head begins —
+    /// `if (a == subN) scale3f(s0, 0.50F, s0)` — so the silhouette reads
+    /// 1.0, 0.5, 1.31, 0: shaft, waist, barb, point. Without the waist the
+    /// barb is a bulge on a band; with it, it is a shoulder. This is the
+    /// single factor `arrowProfile` multiplies the half-width by, so the
+    /// two cannot drift apart.
     public static func widthScale(kind: SecondaryStructureKind,
                                   tail: Float,
                                   arrows: Bool = true) -> Float {
         guard arrows, kind == .betaStrand || kind == .isolatedBridge,
-              tail < 1 else { return 1 }
+              tail <= 1 else { return 1 }
+        if tail == 1 { return 0.5 }
         return 1.5 * max(0, tail)
     }
 
-    /// **THE ARROWHEAD, AND WHAT IT RUNS INTO.**
+    /// **THE ARROWHEAD, AS PYMOL BUILDS IT.**
     ///
-    /// `widthScale` alone takes the half-width to ZERO at the tip while the
-    /// half-thickness stays at the strand's 0.40 and the profile stays
-    /// rectangular. The next sample is the loop, which starts at the full
-    /// (0.20, 0.20) circle. So the ribbon pinched to a blade, then flared
-    /// back out over one segment — and that flare is a second, smaller
-    /// arrowhead sitting on the tip of the first. Marc, 2026-12-13: *"we
-    /// still have ugly looking second arrows at the end of strands"*,
-    /// *"arrow ends should lead directly into a cylindrical loop"*.
+    /// Marc, 2026-12-15, with a PyMOL screenshot: *"arrows should be crisp
+    /// and clean like this pymol example attached, take a deep dive into
+    /// pymol to learn how it does it"*. So this is read out of
+    /// `layer1/Extrude.cpp`, `ExtrudeCGOSurfaceStrand`, rather than
+    /// reasoned about:
     ///
-    /// So the head interpolates ALL THREE of the things that make a
-    /// cross-section — half-width, half-thickness and the profile exponent
-    /// that says rectangle or circle — from the strand's at the barbs to
-    /// the loop's at the tip. The last ring of the arrow is then the first
-    /// ring of the tube, and there is nothing to flare.
+    ///     subN = I->N - sampling;                       // head = ONE residue
+    ///     if (a == subN) scale3f(s0, 0.50F, s0);        // the WAIST
+    ///     s0[2] = s0[2] * ((1.5F * ((I->N - 1) - a)) / sampling);
     ///
-    /// **THE BARBS ARE UNTOUCHED.** At the base of the head the width is
-    /// still 1.5x the shaft's and the step is still a step: that
-    /// discontinuity is what makes an arrow read as an arrow.
+    /// Three facts in those three lines, and GAWP had the first and
+    /// neither of the others.
     ///
-    /// A strand that ends the chain has no loop to lead into, so it keeps
-    /// the point it always had. See `RibbonSample.arrowIntoLoop`.
+    /// **ONLY THE BROAD DIMENSION TAPERS.** `s0[2]` is the component
+    /// carrying `cartoon_rect_length` (1.40, the half-width across);
+    /// `s0[1]` carries `cartoon_rect_width` (0.40, the half-thickness)
+    /// and is never touched. The section stays the strand's rectangle
+    /// from the barb to the point. **It tapers to EXACTLY ZERO** — a
+    /// true point, not a cross-section.
+    ///
+    /// What was here until today interpolated half-width, half-thickness
+    /// AND the profile exponent from the strand's to the LOOP's, so the
+    /// head grew round as it shortened and ended as a tube. That was the
+    /// 2026-12-13 fix for the second arrow, and it worked — by replacing
+    /// the arrowhead with a leaf. It is why the arrows read soft.
+    ///
+    /// **THE WAIST.** At the one sample where the head begins, PyMOL
+    /// scales the shaft's ring to HALF in all three components. The
+    /// silhouette is then shaft 1.0 → waist 0.5 → barb 1.31 → point 0,
+    /// and that waist is most of why a PyMOL barb reads as a hard
+    /// shoulder rather than a bulge.
+    ///
+    /// **AND THE TIP DOES NOT HAVE TO LEAD ANYWHERE**, which is the fact
+    /// that made the other two affordable. PyMOL extrudes each
+    /// secondary-structure run separately — `CheckExtrudeContigFlags`
+    /// raises `extrudeFlag` wherever the cartoon type changes — so the
+    /// arrow is its own surface and the loop after it is another,
+    /// sharing one point and nothing else. A zero-width tip beside a
+    /// 0.2 Å tube is not a flare, because there is no face between them.
+    /// `RibbonMesh.build` now breaks its strip at the same place, which
+    /// is what lets the point be a point. See `RibbonSample.arrowIntoLoop`.
     public static func arrowProfile(style: Style,
                                     kind: SecondaryStructureKind,
                                     nucleic: Bool,
@@ -1371,19 +1519,16 @@ public enum RibbonProfile {
             (halfWidth: $0.0, halfThickness: $0.1)
         } ?? dimensions(style: style, kind: kind, nucleic: nucleic)
         let e = profileExponent(style: style, kind: kind, nucleic: nucleic)
-        guard arrows, intoLoop,
-              kind == .betaStrand || kind == .isolatedBridge,
-              tail < 1
-        else {
-            let w = base.halfWidth
-                * widthScale(kind: kind, tail: tail, arrows: arrows)
-            return (w, base.halfThickness, e)
-        }
-        let loop = dimensions(style: style, kind: .coil, nucleic: nucleic)
-        let le = profileExponent(style: style, kind: .coil, nucleic: nucleic)
-        let t = max(0, min(1, tail))
-        return (loop.halfWidth + (base.halfWidth * 1.5 - loop.halfWidth) * t,
-                loop.halfThickness + (base.halfThickness - loop.halfThickness) * t,
-                le + (e - le) * t)
+        guard arrows, kind == .betaStrand || kind == .isolatedBridge,
+              tail <= 1
+        else { return (base.halfWidth, base.halfThickness, e) }
+        // THE WAIST, at the single sample where the head starts, is the
+        // one place the THICKNESS moves too — PyMOL's `scale3f` takes all
+        // three components. `arrowTail` is exact here: it is
+        // `(k - m) / subdivisions` with `k - m == subdivisions`, so the
+        // comparison is on 1.0 itself.
+        let w = base.halfWidth
+            * widthScale(kind: kind, tail: tail, arrows: arrows)
+        return (w, tail == 1 ? base.halfThickness * 0.5 : base.halfThickness, e)
     }
 }

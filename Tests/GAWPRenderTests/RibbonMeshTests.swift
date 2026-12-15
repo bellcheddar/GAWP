@@ -67,6 +67,20 @@ struct RibbonMeshTests {
     }
 
 
+    /// Where `RibbonMesh.build` breaks its strip: the last sample of an
+    /// arrowhead, with a non-sheet sample after it inside the same segment.
+    static func strandTips(_ ribbon: RibbonGeometry) -> Int {
+        var n = 0
+        for segment in ribbon.segments where segment.count >= 2 {
+            for i in segment.dropFirst() {
+                let p = ribbon.samples[i - 1]
+                if p.kind.isSheet, p.arrowTail < 1,
+                   !ribbon.samples[i].kind.isSheet { n += 1 }
+            }
+        }
+        return n
+    }
+
     @Test("a cartoon mesh is built with consistent vertex and index counts")
     func builds() throws {
         let s = try mf("1ubq.cif")
@@ -77,11 +91,21 @@ struct RibbonMeshTests {
         // ONE RING PER SAMPLE, of `defaultSides` points — not four corners.
         // These read `* 4` and `* 8 * 3` while the cross-section was a box.
         let sides = RibbonMesh.defaultSides
-        #expect(mesh.vertexCount == ribbon.samples.count * sides)
+        // **PLUS A CUT FACE WHEREVER THE STRIP BREAKS.** The arrowhead now
+        // tapers to a true point and the loop after it is a separate
+        // surface, exactly as PyMOL extrudes each secondary-structure run
+        // on its own. Each break costs one fan: a centre vertex, `sides`
+        // rim vertices and `sides` triangles, and loses the `sides * 2`
+        // triangles of the band that is no longer there.
+        let breaks = RibbonMeshTests.strandTips(ribbon)
+        #expect(breaks > 0, "1UBQ has no arrowhead running into a loop")
+        #expect(mesh.vertexCount
+                == ribbon.samples.count * sides + breaks * (sides + 1))
         // Two triangles per quad, one quad per side, between each consecutive
         // pair of rings.
         let spans = ribbon.segments.reduce(0) { $0 + max($1.count - 1, 0) }
-        #expect(mesh.indexCount == spans * sides * 2 * 3)
+        #expect(mesh.indexCount
+                == (spans - breaks) * sides * 2 * 3 + breaks * sides * 3)
         #expect(mesh.vertices != nil)
         #expect(mesh.indices != nil)
         // Small enough to rebuild per style change: a 76-residue chain is tens
@@ -359,18 +383,34 @@ struct RibbonMeshTests {
         #expect(ribbon.segments.count == 1)
         #expect(ribbon.segments.first == 0..<ribbon.samples.count)
         let sides = RibbonMesh.defaultSides
-        #expect(withArrows.vertexCount == ribbon.samples.count * sides)
+        let breaks = RibbonMeshTests.strandTips(ribbon)
+        #expect(withArrows.vertexCount
+                == ribbon.samples.count * sides + breaks * (sides + 1))
 
+        // **THE EXTENT ALONG THE BINORMAL, NOT THE DISTANCE BETWEEN TWO
+        // CHOSEN POINTS.** This read `distance(p(0), p(sides/2))`, which
+        // is only the width when the section is a superellipse with point
+        // 0 at its widest and point n/2 opposite. A strand is now a true
+        // rectangle — four faces of four points, corners duplicated so
+        // each carries its own face normal — and on that ring point 0 is
+        // a CORNER and point n/2 the corner diagonally opposite, so the
+        // old measure returned the diagonal and mixed the thickness into
+        // every number. Projecting the whole ring onto the binormal is
+        // honest for any section shape, this one included.
         func width(_ m: RibbonMesh, _ ring: Int) -> Float {
             let v = m.vertices!.contents()
                 .bindMemory(to: Float.self, capacity: m.vertexCount * 8)
-            func p(_ k: Int) -> SIMD3<Float> {
-                SIMD3(v[(ring * sides + k) * 8], v[(ring * sides + k) * 8 + 1],
-                      v[(ring * sides + k) * 8 + 2])
+            let b = ribbon.samples[ring].binormal
+            var lo = Float.greatestFiniteMagnitude
+            var hi = -Float.greatestFiniteMagnitude
+            for k in 0..<sides {
+                let p = SIMD3(v[(ring * sides + k) * 8],
+                              v[(ring * sides + k) * 8 + 1],
+                              v[(ring * sides + k) * 8 + 2])
+                let d = simd_dot(p - ribbon.samples[ring].position, b)
+                lo = min(lo, d); hi = max(hi, d)
             }
-            // i = 0 sits at the widest point of the section and i = n/2
-            // opposite it, so this is the ribbon's width across.
-            return simd_distance(p(0), p(sides / 2))
+            return hi - lo
         }
 
         // The head is every sample inside a strand's last residue. Both
@@ -392,19 +432,24 @@ struct RibbonMeshTests {
         // whole head was before: a collapse rather than an arrow.
         #expect(head.contains { width(withArrows, $0) > width(without, $0) })
 
-        // **AND THE TIP IS THE LOOP'S SECTION, NOT A POINT.**
+        // **AND THE TIP IS A POINT.**
         //
-        // This asserted `< 0.02` until 2026-12-13 — a tip pinched to
-        // nothing. That pinch was the defect: the next sample is the loop
-        // at its full width, so the ribbon flared straight back out and
-        // the flare read as a second, smaller arrowhead on the tip of the
-        // first. Marc: *"arrow ends should lead directly into a
-        // cylindrical loop"*. See `RibbonProfile.arrowProfile`.
+        // `s0[2] * (1.5 * ((N-1) - a) / sampling)` is exactly zero at the
+        // last sample of the head, and `ExtrudeCGOSurfaceStrand` has no
+        // special case to stop it. The ribbon ARRIVES at a point.
         //
-        // A floor AND a ceiling: too narrow is the pinch coming back, too
-        // wide is the head never tapering at all.
-        let loopWidth = 2 * RibbonProfile.dimensions(
-            style: .cartoon, kind: .coil, nucleic: false).halfWidth
+        // This asserted the tip was a point until 2026-12-13, then the
+        // loop's own section until today, and is PyMOL's again. The reason
+        // it was changed was real — a zero-width tip beside a 0.2 Å tube
+        // flares straight back out, and that flare reads as a second,
+        // smaller arrowhead. The reason it is changed back is that PyMOL
+        // never joins them: `CheckExtrudeContigFlags` raises `extrudeFlag`
+        // wherever the cartoon type changes, so the head and the loop are
+        // separate surfaces and there is no band between them to flare.
+        // `RibbonMesh.build` now breaks its strip at the tip for the same
+        // reason, and caps the cut. Giving the tip the loop's section
+        // instead removed the flare by removing the arrowhead — a leaf,
+        // which is the softness Marc objected to four times.
         let tips = ribbon.samples.indices.filter {
             ribbon.samples[$0].kind == .betaStrand
                 && ribbon.samples[$0].arrowTail == 0
@@ -413,9 +458,13 @@ struct RibbonMeshTests {
         #expect(tips.count >= 5, "found \(tips.count) strand tips")
         for ring in tips {
             let w = width(withArrows, ring)
-            #expect(abs(w - loopWidth) < 0.05,
-                    "ring \(ring) tip is \(w) Å across, the loop is \(loopWidth)")
+            #expect(w < 0.02,
+                    "ring \(ring) tip is \(w) Å across, PyMOL's is 0")
         }
+        // **AND THE CUT IS CLOSED.** A point that opened onto nothing
+        // would be a hole; each break contributes one fan.
+        #expect(breaks >= tips.count - 1,
+                "\(tips.count) tips but only \(breaks) capped breaks")
     }
 
     @Test("an empty ribbon builds nothing rather than an empty buffer")

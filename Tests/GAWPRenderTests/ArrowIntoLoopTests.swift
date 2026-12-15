@@ -1,24 +1,44 @@
-// Marc, 2026-12-13: *"we still have ugly looking second arrows at the end
-// of strands"*, *"arrow ends should lead directly into a cylindrical
-// loop"*.
+// Marc, 2026-12-15, with a PyMOL screenshot: *"arrows should be crisp and
+// clean like this pymol example attached, take a deep dive into pymol to
+// learn how it does it"*.
 //
-// The head's half-width went to ZERO at the tip while its half-thickness
-// stayed at the strand's and its profile stayed rectangular; the next
-// sample was the loop at full radius. So the ribbon pinched to a blade and
-// flared back out over one segment, and that flare read as a second,
-// smaller arrowhead sitting on the tip of the first.
+// So this suite stopped being a description of what GAWP does and became a
+// CONFORMANCE TEST against `layer1/Extrude.cpp`, `ExtrudeCGOSurfaceStrand`:
+//
+//     subN = I->N - sampling;
+//     if (a == subN) scale3f(s0, 0.50F, s0);
+//     s0[2] = s0[2] * ((1.5F * ((I->N - 1) - a)) / sampling);
+//
+// Three claims, and the numbers below are read off those three lines rather
+// than off the implementation they are testing.
+//
+// **WHAT THIS SUITE USED TO SAY.** Until today it asserted that the tip IS
+// the loop's cross-section, and that the half-width never falls below the
+// loop's. That was the 2026-12-13 fix for a second arrowhead: the tip
+// pinched to nothing, the next sample was the loop at full radius, and the
+// flare between them read as a second, smaller head. Interpolating the head
+// into the loop removed the flare and removed the arrow with it — a leaf,
+// not an arrowhead, which is the softness Marc has now objected to four
+// times. PyMOL has no such problem because it never joins the two: each
+// secondary-structure run is its own extrusion. `RibbonMesh.build` breaks
+// its strip at the tip for the same reason, and that is what lets these
+// assertions be PyMOL's again.
 
 import Testing
 import simd
 @testable import GAWPRender
 
-@Suite("an arrowhead leads into the loop it runs into")
+@Suite("the arrowhead is PyMOL's")
 struct ArrowIntoLoopTests {
 
     private let loop = RibbonProfile.dimensions(
         style: .cartoon, kind: .coil, nucleic: false)
     private let strand = RibbonProfile.dimensions(
         style: .cartoon, kind: .betaStrand, nucleic: false)
+    private var strandExponent: Float {
+        RibbonProfile.profileExponent(
+            style: .cartoon, kind: .betaStrand, nucleic: false)
+    }
 
     private func head(_ tail: Float, intoLoop: Bool = true,
                       base: (Float, Float)? = nil)
@@ -28,53 +48,98 @@ struct ArrowIntoLoopTests {
             tail: tail, intoLoop: intoLoop, base: base)
     }
 
-    @Test("the tip IS the loop's cross-section")
-    func tipMatchesLoop() {
+    /// `s0[2] * (1.5 * ((N-1) - a) / sampling)` is zero at `a == N-1`.
+    @Test("the tip is a point, not a cross-section")
+    func tipIsAPoint() {
         let tip = head(0)
-        #expect(abs(tip.halfWidth - loop.halfWidth) < 1e-5,
-                "tip half-width \(tip.halfWidth), loop \(loop.halfWidth)")
-        #expect(abs(tip.halfThickness - loop.halfThickness) < 1e-5,
-                "tip half-thickness \(tip.halfThickness)")
-        let le = RibbonProfile.profileExponent(
-            style: .cartoon, kind: .coil, nucleic: false)
-        #expect(abs(tip.exponent - le) < 1e-5,
-                "tip exponent \(tip.exponent), loop \(le)")
+        #expect(tip.halfWidth == 0,
+                "tip half-width \(tip.halfWidth), PyMOL's is exactly 0")
+        let why = "tip half-thickness \(tip.halfThickness), the strand's is \(strand.halfThickness) and PyMOL never scales it"
+        #expect(abs(tip.halfThickness - strand.halfThickness) < 1e-5,
+                "\(why)")
+        #expect(abs(tip.exponent - strandExponent) < 1e-5,
+                "tip exponent \(tip.exponent), the strand's is \(strandExponent)")
     }
 
-    /// **THE PINCH IS WHAT MADE THE SECOND ARROW.** Zero width then a loop
-    /// at full radius is a flare, and a flare on the end of a taper is an
-    /// arrowhead whether it was meant as one or not.
-    @Test("and it never pinches to nothing on the way")
-    func noPinch() {
-        // From 0.99, not 1: the barb at the head's base is a STEP UP from
-        // the shaft, and it is meant to be. `barbSurvives` asserts it.
+    /// **ONLY `s0[2]` IS TOUCHED.** `s0[1]` carries `cartoon_rect_width`,
+    /// 0.40, and nothing in the arrow path multiplies it. A head that
+    /// thinned as it narrowed would come to an edge rather than a point.
+    @Test("the thickness is the strand's all the way to the tip")
+    func thicknessNeverMoves() {
+        for i in 0...99 {
+            let t = Float(i) / 100
+            let h = head(t)
+            let why = "at tail \(t) the half-thickness is \(h.halfThickness), the strand's is \(strand.halfThickness)"
+            #expect(abs(h.halfThickness - strand.halfThickness) < 1e-5,
+                    "\(why)")
+            #expect(abs(h.exponent - strandExponent) < 1e-5,
+                    "at tail \(t) the exponent is \(h.exponent)")
+        }
+    }
+
+    /// The whole silhouette, in PyMOL's own numbers at `sampling = 8`:
+    /// shaft, waist, then eight head samples.
+    @Test("the width profile is PyMOL's, sample for sample")
+    func profileMatchesPyMOL() {
+        let sampling = Float(RibbonBuilder.subdivisions)
+        // a == subN is the waist; a > subN is the head.
+        var expected: [(Float, Float)] = [(2, 1), (1, 0.5)]
+        for step in 0..<Int(sampling) {
+            let tail = Float(Int(sampling) - 1 - step) / sampling
+            expected.append((tail, 1.5 * tail))
+        }
+        for (tail, factor) in expected {
+            let got = head(tail).halfWidth / strand.halfWidth
+            let why = "at tail \(tail) the width factor is \(got), PyMOL's is \(factor)"
+            #expect(abs(got - factor) < 1e-4, "\(why)")
+        }
+    }
+
+    /// **THE WAIST IS THE SHOULDER.** `if (a == subN) scale3f(s0, 0.50F,
+    /// s0)` necks the shaft's last ring to half, in all three components,
+    /// at the one sample where the head begins. The barb then steps from
+    /// 0.5 to 1.3125 — a factor of 2.6 across one subdivision — and that
+    /// step is what reads as a hard shoulder instead of a bulge.
+    @Test("the shaft necks to half at the sample the head begins")
+    func theWaist() {
+        let waist = head(1)
+        #expect(abs(waist.halfWidth - strand.halfWidth * 0.5) < 1e-5,
+                "waist half-width \(waist.halfWidth)")
+        #expect(abs(waist.halfThickness - strand.halfThickness * 0.5) < 1e-5,
+                "waist half-thickness \(waist.halfThickness)")
+        let shaft = head(2).halfWidth
+        #expect(abs(shaft - strand.halfWidth) < 1e-5,
+                "the shaft is not the strand's width: \(shaft)")
+        let barb = head(1 - 1 / Float(RibbonBuilder.subdivisions)).halfWidth
+        #expect(barb > waist.halfWidth * 2.5,
+                "the barb \(barb) is not a step up from the waist \(waist.halfWidth)")
+    }
+
+    /// Monotone from the barb to the point: no bump, and nothing that
+    /// could read as a second head.
+    @Test("the head only ever narrows")
+    func monotone() {
         var previous = Float.greatestFiniteMagnitude
         for i in stride(from: 99, through: 0, by: -1) {
             let w = head(Float(i) / 100).halfWidth
-            #expect(w >= loop.halfWidth - 1e-5,
-                    "half-width fell to \(w) at tail \(Float(i) / 100), below the loop's \(loop.halfWidth)")
             #expect(w <= previous + 1e-5,
                     "half-width rose to \(w) at tail \(Float(i) / 100)")
             previous = w
         }
+        #expect(head(0).halfWidth == 0)
     }
 
-    /// **THE BARBS ARE STILL A STEP.** An arrowhead is wider than its
-    /// shaft, and smoothing that away is how the arrow stops reading.
-    @Test("the barb is still one and a half times the shaft")
-    func barbSurvives() {
-        let barb = head(0.999).halfWidth
-        let shaft = head(1).halfWidth
-        #expect(abs(shaft - strand.halfWidth) < 1e-5,
-                "the shaft is not the strand's width: \(shaft)")
-        #expect(barb > shaft * 1.4,
-                "the barb \(barb) is no wider than the shaft \(shaft)")
-    }
-
-    /// Nothing to lead into: a strand that ends the chain keeps its point.
-    @Test("a strand that ends the chain still comes to a point")
-    func chainEndKeepsItsPoint() {
-        #expect(head(0, intoLoop: false).halfWidth < 1e-5)
+    /// A strand that ends the chain has no loop to run into, and PyMOL
+    /// draws it exactly the same way — the arrow path does not consult
+    /// what follows at all.
+    @Test("a chain-end strand is the same arrowhead")
+    func chainEndIsTheSame() {
+        for i in 0...10 {
+            let t = Float(i) / 10
+            #expect(head(t, intoLoop: false).halfWidth
+                    == head(t, intoLoop: true).halfWidth,
+                    "intoLoop changed the head at tail \(t)")
+        }
     }
 
     /// **THE CONTROL FOR THE BUG THAT SHIPPED NOTHING.** The first version
@@ -82,15 +147,16 @@ struct ArrowIntoLoopTests {
     /// every sample: it compiled, it was dead, and the figure came out
     /// identical pixel for pixel. If `base:` is ignored this passes
     /// trivially, so it asserts the value MOVED.
-    @Test("the caller's own smoothed size is what gets tapered")
+    @Test("the caller's own size is what gets tapered")
     func baseIsHonoured() {
         let given = head(0.5, base: (4.0, 1.0))
         let own = head(0.5)
         #expect(abs(given.halfWidth - own.halfWidth) > 0.1,
                 "base: changed nothing — \(given.halfWidth) against \(own.halfWidth)")
-        let expected = loop.halfWidth + (4.0 * 1.5 - loop.halfWidth) * 0.5
-        #expect(abs(given.halfWidth - expected) < 1e-4,
-                "got \(given.halfWidth), expected \(expected)")
+        #expect(abs(given.halfWidth - 4.0 * 1.5 * 0.5) < 1e-4,
+                "got \(given.halfWidth), expected \(4.0 * 1.5 * 0.5)")
+        #expect(abs(given.halfThickness - 1.0) < 1e-4,
+                "the given thickness was not carried: \(given.halfThickness)")
     }
 
     @Test("arrows off restores the plain strand")
@@ -99,5 +165,14 @@ struct ArrowIntoLoopTests {
             style: .cartoon, kind: .betaStrand, nucleic: false,
             tail: 0, intoLoop: true, arrows: false)
         #expect(abs(off.halfWidth - strand.halfWidth) < 1e-5)
+        #expect(abs(off.halfThickness - strand.halfThickness) < 1e-5)
+    }
+
+    /// The loop is untouched by any of this, and it is the thing the tip
+    /// sits beside rather than becomes.
+    @Test("the loop is still a 0.2 Å tube")
+    func loopUnchanged() {
+        #expect(abs(loop.halfWidth - 0.2) < 1e-5)
+        #expect(abs(loop.halfThickness - 0.2) < 1e-5)
     }
 }
