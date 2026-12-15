@@ -3556,13 +3556,37 @@ struct RamachandranWiringTests {
 
     static var source: String { InbuiltWiringTests.source }
 
-    @Test("the overlay is drawn, and only when the script asks")
+    /// Reads `MarginView.swift`, because that is where the only plot
+    /// lives now. The canvas overlay this suite used to pin was deleted
+    /// on 2026-12-15 at Marc's word: *"Delete canvas overlay, Rama tab
+    /// remains"*.
+    static var margin: String {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Sources/GAWPApp/MarginView.swift")
+        return (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+    }
+
+    /// **THIS IS A SOURCE GREP AND IT HAS LITTLE TEETH.** It says the
+    /// three names are present, not that a reader sees a plot. The check
+    /// that has teeth is `InteractionTest`'s: it submits `show the
+    /// ramachandran` in the running app and fails unless the tab opens
+    /// and points are drawn. Deleting `openRama()`'s callers makes that
+    /// one fail and leaves this one green, which is the honest order of
+    /// trust between them.
+    @Test("the plot is drawn, and the statement opens its tab")
     func drawnWhenAsked() {
         let src = Self.source
-        #expect(src.contains("RamachandranOverlay("),
+        let mar = Self.margin
+        #expect(mar.contains("RamachandranOverlay("),
                 "nothing draws the plot")
-        #expect(src.contains("sceneState.ramachandranShown"),
-                "the overlay is not gated on the script's own state")
+        #expect(src.contains("ramachandranAsked: shownScene.ramachandranShown"),
+                "the panel is not told what the script asked for")
+        let why = "`show the ramachandran` opens no tab, so it would "
+                + "parse and change nothing a reader can see"
+        #expect(mar.contains("openRama()"), "\(why)")
     }
 
     /// §1: A CLICK WRITES A LINE, exactly as the lasso does. An overlay that
@@ -3584,10 +3608,11 @@ struct RamachandranWiringTests {
     @Test("the viewer's selection reaches the points")
     func selectionReachesThePlot() {
         let src = Self.source
-        #expect(src.contains("refreshRamachandranSelection"),
+        let mar = Self.margin
+        #expect(src.contains("ramaSelected: selectedSpan"),
                 "nothing maps the selection onto the plot")
-        #expect(src.contains("selected: selectedResidueIndices"),
-                "the overlay is not told what is selected")
+        #expect(mar.contains("selected: ramaSelected"),
+                "the plot is not told what is selected")
     }
 
     /// The points come from the COORDINATES, so they are recomputed with the

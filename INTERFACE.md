@@ -625,3 +625,40 @@ the plot and reports the span it occupies against the canvas width, so
 whichever way that is settled the measurement is on the record. It reads
 *"74 points, spanning 1208–1290 with the canvas 1208 wide — behind the
 margin"* as the code now stands.
+
+## 2026-12-15 — the canvas overlay deleted, the tab kept
+
+Marc: *"Delete canvas overlay, Rama tab remains."*
+
+The canvas `RamachandranOverlay` is gone, along with `ramachandranOverlay`
+and its `.overlay(alignment: .topTrailing)`. The margin panel's `rama` tab
+is the only plot, and it fills its panel: 74 residues, 67 favoured, 0
+outliers, with the seven allowed-not-favoured residues listed beneath.
+Photographed on 1UBQ.
+
+**A DELETION THAT WOULD HAVE BROKEN THE GRAMMAR.** `show the ramachandran`
+drove the deleted overlay and nothing else. Removing it alone would have
+left a statement that parses, sets `ramachandranShown`, and changes
+nothing a reader can see — while `gawp-cli` goes on saying *"'show the
+ramachandran' turns it on"*. `MarginView.ramachandranAsked` now opens the
+tab, so the statement acts on the plot that exists.
+
+**THE DELETION ORPHANED TWO PIECES OF STATE AND A FUNCTION.**
+`ramaPoints`, `selectedResidueIndices` and `refreshRamachandranSelection`
+existed only to feed the canvas copy; the panel takes `marginRamaPoints`
+and `selectedSpan`, which resolve the same things. All three are gone.
+`WiringTests` caught them, which is what it is for — but it failed with
+`writeOnly.isEmpty` and no names, and finding them meant re-implementing
+its own loop in a scratch script. It names them now.
+
+**AND THE READOUT HAD THE SAME DEFECT IT WAS ADDED TO FIND.** It was
+attached to the plot's chrome title, and the margin panel passes
+`chrome: false` — so it measured the canvas copy only, and reported zero
+points for a panel that was drawing 74. Moved onto `inner`, which both
+branches draw. A check that reads one of two paths is the exact defect
+this whole thread is about, and it had reappeared inside the check.
+
+The harness check is the one with teeth: delete `openRama()`'s callers and
+it fails with *"the rama tab never opened"*; restored, 20/20 on 1UBQ. The
+source greps that pinned the old overlay now pin the real wiring, and say
+in their own comment that they have little teeth.

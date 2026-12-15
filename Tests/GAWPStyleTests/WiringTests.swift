@@ -177,7 +177,12 @@ struct WiringTests {
             }
             if mentions.count > 0 && reads.isEmpty { writeOnly.append(name) }
         }
-        #expect(writeOnly.isEmpty,
-                "this state is assigned and never read, so whatever sets it changes nothing: \(writeOnly)")
+        // **IT NAMES THEM NOW.** This failed with "writeOnly.isEmpty"
+        // and nothing else, after a deletion orphaned two pieces of
+        // state; finding which took re-implementing the test's own loop
+        // in a scratch script. A check that knows the answer should say
+        // it.
+        let orphans = writeOnly.sorted().joined(separator: ", ")
+        #expect(writeOnly.isEmpty, "\(orphans) — assigned and never read, so whatever sets it changes nothing")
     }
 }

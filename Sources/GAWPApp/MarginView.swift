@@ -104,6 +104,15 @@ struct MarginView: View {
     /// seed of zero would flash a square that is briefly too tall.
     @State private var ramaCaptionHeight: CGFloat = 20
 
+    /// **`show the ramachandran` OPENS THE RAMA TAB.**
+    ///
+    /// The statement used to drive a second plot drawn over the canvas.
+    /// That one is deleted (Marc, 2026-12-15: *"Delete canvas overlay,
+    /// Rama tab remains"*), and without this the statement would parse,
+    /// set `ramachandranShown`, and change nothing anybody can see --
+    /// while the CLI goes on saying *"'show the ramachandran' turns it
+    /// on"*. The grammar keeps its word by opening the plot that exists.
+    var ramachandranAsked: Bool = false
     var filter: String?
     /// The subjects the script talks about, for the chips.
     var subjects: [String] = []
@@ -264,6 +273,12 @@ struct MarginView: View {
     /// true and was about a panel nobody had opened. R2: a flag that
     /// cannot do what it was asked prints the names it would have
     /// accepted.
+    private func openRama() {
+        featureTab = .rama
+        featureOpen = true
+        InteractionTest.ramaTabOpened = true
+    }
+
     static func requestedTab() -> FeatureTab {
         let args = CommandLine.arguments
         guard let i = args.firstIndex(of: "--tab"), i + 1 < args.count
@@ -867,6 +882,14 @@ struct MarginView: View {
         // vanished while its background drew, which is why the parameter
         // exists at all.
         .modifier(MarginSurface(theme: theme, glass: !snapshot))
+        // See `ramachandranAsked`: the statement opens the plot that
+        // exists, now that the canvas one is gone. `onAppear` as well as
+        // `onChange`, because a script that says it before the window is
+        // up sets the flag before this view is ever built.
+        .onAppear { if ramachandranAsked { openRama() } }
+        .onChange(of: ramachandranAsked) { _, asked in
+            if asked { openRama() }
+        }
         // **A FLOATING PANEL, not a strip welded to the window edge.**
         //
         // Marc: "the main margin panel looks messy, with no padding at the

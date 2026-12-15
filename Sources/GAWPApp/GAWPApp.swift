@@ -6265,6 +6265,10 @@ struct ShellView: View {
             // disagrees the first time something changes without going
             // through it.
             state: MarginState.rows(of: shownScene, in: structure),
+            // **THE STATEMENT OPENS THE TAB.** The canvas overlay it
+            // used to drive is deleted; this is what keeps `show the
+            // ramachandran` meaning something. See `ramachandranAsked`.
+            ramachandranAsked: shownScene.ramachandranShown,
             filter: marginFilter,
             subjects: MarginState.subjects(in: shownScene.script),
             onFilter: { marginFilter = $0 },
@@ -10703,14 +10707,6 @@ struct CanvasWorkspace: View {
     /// Residues the script asked to be labelled, resolved once per script
     /// change rather than once per frame.
     @State private var labelled: [Int] = []
-    /// The plot's points, computed when the STRUCTURE changes rather than
-    /// per frame: φ and ψ come from the coordinates and cannot change while
-    /// the camera moves.
-    @State private var ramaPoints: [RamachandranPlot.Placed] = []
-    /// Residues selected in the viewer, so their points draw filled. This is
-    /// the half of "interactive with the protein selection" that runs from
-    /// the molecule TO the plot.
-    @State private var selectedResidueIndices: Set<Int> = []
     /// When the spin last advanced, so the rate is per SECOND and not per
     /// frame. See the note at the orbit call.
     @State private var lastSpinTick = Date().timeIntervalSinceReferenceDate
@@ -12690,47 +12686,6 @@ struct CanvasWorkspace: View {
         return r == r.rounded() ? String(Int(r)) : String(r)
     }
 
-    /// A `select` STATEMENT LIGHTS THE HALO.
-    ///
-    /// The track ribbon already turns a click or a drag into a `select` line —
-    /// §1's invariant, honoured since Phase 4. But **nothing read it back**:
-    /// `SceneState.lastSelection` was not referenced anywhere in the app, so
-    /// selecting on the ribbon changed the script and the 3D view showed no
-    /// sign of it.
-    ///
-    /// `ANNOTATION.md` §9 asks for a ribbon "linked **bidirectionally** to the
-    /// 3D view", and only one of those directions existed. A link that runs
-    /// one way is the half that is easy to build and the half that is useless
-    /// on its own: you can select a region and then have to find it by eye.
-    ///
-    /// This is also what makes a typed `select` do something visible. Until
-    /// now the halo could be lit only by clicking the viewport — a route that
-    /// writes no script line, and so the one route §1 would not have allowed
-    /// to be the only one.
-    /// Which residues the script's current selection covers, for the plot.
-    ///
-    /// Resolved through `SelectionEngine` rather than by reading the scene's
-    /// atom set directly, so the plot and the halo in the viewport agree
-    /// about what is selected — two answers to that question is how the
-    /// pronoun antecedent and the halo disagreed earlier in this release.
-    private func refreshRamachandranSelection() {
-        guard let structure, let phrase = sceneState.selected else {
-            selectedResidueIndices = []
-            return
-        }
-        guard let object = try? Canon.parse("show \(phrase)").object,
-              let sel = try? SelectionEngine(structure: structure)
-                  .resolve(object) else {
-            selectedResidueIndices = []
-            return
-        }
-        var out = Set<Int>()
-        for atom in 0..<structure.atomCount where sel.contains(atom) {
-            let r = Int(structure.atoms.residueIndex[atom])
-            if r >= 0 { out.insert(r) }
-        }
-        selectedResidueIndices = out
-    }
 
     /// **Turns the lasso's path into the `select` statement it means.**
     ///
@@ -12979,22 +12934,6 @@ struct CanvasWorkspace: View {
                 }
     }
 
-    @ViewBuilder private var ramachandranOverlay: some View {
-            if let structure, sceneState.ramachandranShown {
-                RamachandranOverlay(
-                    structure: structure,
-                    placed: ramaPoints,
-                    selected: selectedResidueIndices,
-                    theme: theme,
-                    onStatement: onStatement)
-                    // **TWO UNITS ALL ROUND SINCE 2026-12-10.** The top
-                    // was nine, reserving a strip for the appearance
-                    // switch that used to float over this corner. The
-                    // switch is in the margin column now, so the plot
-                    // starts where the canvas does.
-                    .padding(CGFloat(IconMetrics.gridUnit) * 2)
-            }
-    }
 
     /// **`export the ligand as pdb` — COORDINATES OUT.**
     ///
@@ -14766,7 +14705,6 @@ struct CanvasWorkspace: View {
             // the capsule and its line. A plot that landed on the legend
             // would recreate the complaint that started the v1.2 interface
             // pass.
-            .overlay(alignment: .topTrailing) { ramachandranOverlay }
             // **THE ANNOTATIONS, ON THE MOLECULE.** They recorded a frozen
             // assertion and added a lane to the sequence ribbon, and drew
             // nothing in the viewport — so the user's own claim about the
@@ -14858,12 +14796,9 @@ struct CanvasWorkspace: View {
                 // written — fills the matching points. Both directions go
                 // through the script, so neither can show a selection the
                 // script does not have.
-                refreshRamachandranSelection()
             }
             .onAppear {
                 labelled = Self.labelledResidues(sceneState, structure)
-                ramaPoints = structure.map(RamachandranPlot.place) ?? []
-                refreshRamachandranSelection()
             }
             // §2's scale bar, HERE rather than in the shell, because this is
             // the only view that holds a camera — and a scale bar without one
@@ -15196,10 +15131,6 @@ struct CanvasWorkspace: View {
                 onRibbonColours(engine.scene?.ribbonResidueColours ?? [])
             }
             .onChange(of: structureRevision) { _, _ in
-                // φ and ψ come from the coordinates, so the points change
-                // with the STRUCTURE and never with the camera.
-                ramaPoints = structure.map(RamachandranPlot.place) ?? []
-                refreshRamachandranSelection()
                 if let structure {
                     engine.show(structure)
                     engine.peers = peers
@@ -15259,7 +15190,6 @@ struct CanvasWorkspace: View {
                     // ever run — `structure` had no route back to nil
                     // until the link gave it one.
                     engine.forget()
-                    ramaPoints = []
                     onRibbonColours([])
                     onRibbonScale(nil)
                     onRendererNotice(engine.drainNotices())
@@ -17083,26 +17013,6 @@ struct RamachandranOverlay: View {
                     .font(.system(size: CGFloat(TypeScale.size(.caption)),
                                   weight: .semibold))
                     .foregroundStyle(swiftUIColour(theme.text))
-                    .onAppear {
-                        // **THE OVERLAY'S OWN EVIDENCE THAT IT RAN**, as
-                        // the lasso path has. `show the ramachandran`
-                        // parses, the scene records it, this view is
-                        // composed on that flag — and a window opened on
-                        // a script containing it showed no plot. Nothing
-                        // could say which of those three was false,
-                        // because the view reported nothing.
-                        InteractionTest.ramaPointsDrawn = placed.count
-                    }
-                    .background(GeometryReader { g in
-                        // **WHERE IT LANDED, not just that it ran.**
-                        // `ramaPointsDrawn` alone said 74 points while
-                        // every one of them was behind the margin: a
-                        // check on it would have passed throughout.
-                        Color.clear.onAppear {
-                            InteractionTest.ramaPanelRect =
-                                g.frame(in: .global)
-                        }
-                    })
                 inner
             }
             .padding(CGFloat(IconMetrics.gridUnit))
@@ -17304,10 +17214,36 @@ struct RamachandranOverlay: View {
         .buttonStyle(.plain)
     }
 
+    /// **THE PLOT'S OWN EVIDENCE THAT IT RAN**, as the lasso path has.
+    /// `show the ramachandran` parses, the scene records it, the view is
+    /// composed on that flag — and a window opened on a script containing
+    /// it showed no plot. Nothing could say which of those was false,
+    /// because the view reported nothing.
+    ///
+    /// **ON `inner`, WHICH BOTH BRANCHES DRAW.** It was first attached to
+    /// the chrome title, and the margin panel passes `chrome: false` — so
+    /// the readout measured the canvas copy only and reported zero for
+    /// the panel. A check that reads one of two paths is the defect this
+    /// whole thread is about, and it had reappeared inside the check.
+    private var reported: some View {
+        Color.clear.onAppear {
+            InteractionTest.ramaPointsDrawn = placed.count
+        }
+    }
+
     private var inner: some View {
         VStack(alignment: .leading,
                spacing: CGFloat(IconMetrics.gridUnit) / 2) {
             axedPlot
+                .background(reported)
+                .background(GeometryReader { g in
+                    // **WHERE IT LANDED, not just that it ran.** The
+                    // count alone said 74 points while every one of them
+                    // sat behind the script column.
+                    Color.clear.onAppear {
+                        InteractionTest.ramaPanelRect = g.frame(in: .global)
+                    }
+                })
             // §9 MODEL HONESTY: the plot says what its regions are from.
             // `Ramachandran.isMolProbityEquivalent` is false, and a reader
             // who took these for MolProbity contours would report an outlier

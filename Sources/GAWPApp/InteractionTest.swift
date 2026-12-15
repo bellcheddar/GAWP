@@ -1196,11 +1196,24 @@ extension InteractionTest {
     /// this measures the path a reader takes.
     static func theRamachandranDrawsWhenAskedFor(
         window: NSWindow) async -> Result {
-        let name = "asking for the ramachandran draws one, and where"
+        let name = "asking for the ramachandran opens the rama tab"
         ramaPointsDrawn = 0
         ramaPanelRect = .zero
+        ramaTabOpened = false
         FileRequests.shared.statementRequested = "show the ramachandran"
-        await settle(1.2)
+        await settle(1.6)
+        // **AND THE TAB IS WHAT OPENED.** The canvas overlay the
+        // statement used to drive is deleted (Marc, 2026-12-15), so the
+        // only plot left is the margin panel's. Without the wiring the
+        // statement would parse, set the flag, and show nothing -- the
+        // exact shape of the defect that started this.
+        guard ramaTabOpened else {
+            return Result(name: name, passed: false,
+                          note: "the rama tab never opened — `show the "
+                              + "ramachandran` would change nothing a "
+                              + "reader can see")
+        }
+        await settle(0.8)
         let drew = ramaPointsDrawn
         guard drew > 0 else {
             return Result(name: name, passed: false,
@@ -1209,26 +1222,15 @@ extension InteractionTest {
                               + "scene records it, so the plot is missing "
                               + "between the scene and the screen")
         }
-        // **AND WHERE IT LANDED**, reported and not judged. The plot's
-        // position on the canvas is Marc's to set, not this check's:
-        // asked for as "an overlay on the workspace" on 2026-11-23 and
-        // questioned again on 2026-12-15. What this records is the fact
-        // a count alone cannot carry -- the panel drew 74 points while
-        // every one of them sat behind the script column, and a check
-        // on `ramaPointsDrawn` passed throughout.
+        // The plot lives in the margin panel now, so its span is
+        // recorded rather than judged against the canvas edge -- the
+        // check that matters is `ramaTabOpened` above.
         let panel = ramaPanelRect
-        let clear = window.contentView.map {
-            $0.bounds.width - FileRequests.shared.marginWidth
-        } ?? 0
-        let behind = panel.width > 0 && clear > 0 && panel.maxX > clear + 1
-        let where_ = behind
-            ? " — behind the margin, which ends at \(Int(clear))"
-            : ""
+        _ = window
         FileRequests.shared.statementRequested = "hide the ramachandran"
         await settle(0.8)
-        let good = "the overlay drew \(drew) points, spanning "
-                 + "\(Int(panel.minX))–\(Int(panel.maxX)) with the "
-                 + "canvas \(Int(clear)) wide\(where_)"
+        let good = "the rama tab opened and drew \(drew) points, "
+                 + "spanning \(Int(panel.minX))–\(Int(panel.maxX))"
         return Result(name: name, passed: true, note: "\(good)")
     }
 
@@ -2707,6 +2709,10 @@ extension InteractionTest {
     /// Where the Ramachandran panel landed on screen, in window
     /// coordinates. Zero means it never appeared.
     @MainActor static var ramaPanelRect: CGRect = .zero
+
+    /// Set when `show the ramachandran` opens the margin panel's rama
+    /// tab. Without it the statement would change nothing visible.
+    @MainActor static var ramaTabOpened = false
     @MainActor static var findField: CGRect = .zero
     @MainActor static var commandField: CGRect = .zero
 
