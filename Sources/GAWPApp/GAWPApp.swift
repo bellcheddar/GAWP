@@ -6226,7 +6226,11 @@ struct ShellView: View {
                         },
                         tool: toolMode,
                         map: volumeMap,
-                        onToolSpent: { toolMode = .select },
+                        onToolSpent: {
+                            toolMode = .select
+                            // What the harness reads. See `toolAfterLoop`.
+                            InteractionTest.toolAfterLoop = toolMode.rawValue
+                        },
                         onMeasurePending: { pendingMeasurement = $0 },
                         onPointed: { p in
                             pointed = p.map { .init(label: $0.label,

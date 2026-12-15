@@ -491,3 +491,27 @@ fails if the subject rule leaks into groups that have no subject.
 
 **Found by photographing the window, not by a gate.** 81 stages were green
 when the disc was in the corner.
+
+## 2026-12-14 — the one-shot lasso had no check at all
+
+Marc's third item this morning: *"lasso should be active for one click and
+then revert to standard select"*. The app does it — `onToolSpent` sets
+`toolMode = .select` when a loop closes — and **nothing anywhere checked
+it**. Deleting the call left all 81 gate stages green.
+
+That is the shape `BUILD.md` warns about: a guard that cannot fail. The
+proof is the deletion. With `onToolSpent()` commented out the gate was
+still green, and the way the defect actually shows up is that the NEXT
+click is read as a one-point loop — which is precisely the defect found
+this morning, where the ⌘-click checks had been running in lasso mode and
+filling the script with `select nothing`.
+
+So the revert writes `InteractionTest.toolAfterLoop`, and
+`lassoRoundTheMoleculeSelectsIt` fails unless the tool it was left holding
+is `select`. Written where the revert happens, so a revert that stops
+happening stops writing it — not a substring in a source file, which is
+the other way this project has fooled itself.
+
+Confirmed both ways in the real app, not in a unit test: with the call,
+`ok a lasso round the molecule selects it`; without it, `FAIL — the loop
+left the tool as nothing`.

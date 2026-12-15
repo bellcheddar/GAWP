@@ -776,6 +776,7 @@ extension InteractionTest {
         }
         statements.removeAll()
         lassoPathPoints = 0
+        toolAfterLoop = nil
         post(.leftMouseDown, at: onCircle(0, of: 24), in: window)
         await settle(0.06)
         for i in 1...24 {
@@ -804,6 +805,19 @@ extension InteractionTest {
         // sentence in the same gesture IS the defect, whatever it says.
         let wrote = statements
         let last = wrote.last ?? "nothing"
+        // **AND THE TOOL IS A POINTER AGAIN.** Marc, 2026-12-14: *"lasso
+        // should be active for one click and then revert to standard
+        // select"*. The app did it and nothing checked it, so the line
+        // that does it could be deleted with every stage still green —
+        // and the way it fails is that the NEXT click is read as a
+        // one-point loop, which is this morning's defect exactly.
+        let leftHolding = toolAfterLoop ?? "nothing"
+        guard leftHolding == "select" else {
+            return Result(name: name, passed: false,
+                          note: "the loop left the tool as \(leftHolding) "
+                              + "— a lasso is spent by one loop and the "
+                              + "pointer must be a pointer again")
+        }
         // **AND THE SAME LOOP OVER A HIDDEN MOLECULE MUST SELECT NOTHING.**
         //
         // The lasso projected every residue in the structure and tested the
@@ -2351,6 +2365,18 @@ extension InteractionTest {
     /// How many points the lasso overlay last drew. Zero means the overlay
     /// never ran, which is what "the lasso draws no path" means from inside.
     @MainActor static var lassoPathPoints = 0
+
+    /// **THE TOOL THE APP WAS LEFT HOLDING, after a loop spent it.**
+    ///
+    /// Marc, 2026-12-14: *"lasso should be active for one click and then
+    /// revert to standard select"*. The app does that — `onToolSpent` sets
+    /// `toolMode = .select` — and NOTHING CHECKED IT. Deleting that line
+    /// left every gate stage green, and the way the failure shows up is
+    /// that the next click is read as a one-point loop, which is how the
+    /// clicks-in-lasso-mode defect of this morning presented. Written
+    /// where the revert happens, so a revert that stops happening stops
+    /// writing this.
+    @MainActor static var toolAfterLoop: String?
 }
 
 extension InteractionTest {
