@@ -86,6 +86,17 @@ struct SpecExampleTests {
         // deleted here comes back — the refusal would then be reachable and
         // its absence would be the defect. That is `exceptionsStillFail`
         // doing the job the `unplaceable` row could not.
+        // Quoted in GRAMMAR.md's row of 2026-12-14 **as the statement
+        // that produced the useless message**: a script with this in it
+        // was refused with "is not a valid GAWP script" and nothing more.
+        // The row is about saying WHICH line and WHY, so the phrase has
+        // to be one that does not parse, and `exceptionsStillFail` holds
+        // it to that.
+        "show residue K 403 as spheres":
+            "`K` here is the residue's three-letter code, not a chain, "
+            + "and the grammar takes no code before the number; "
+            + "`residue 403 of chain A` is the spelling that works, and "
+            + "`the potassium` is the one a reader would write",
         "select helix 12":
             "the grammar stops at the bare number; H12 is the spelling "
             + "that reaches the engine",

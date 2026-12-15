@@ -702,7 +702,11 @@ no line either, on a script of any length.
 
 Found from outside, by writing a script by hand and watching the app
 refuse it. The statement was `show residue K 403 as spheres`, which the
-grammar does not take.
+grammar does not take: `K` there is the residue's three-letter code and
+no code goes before the number. `show residue 403 of chain A as spheres`
+works, and `show the potassium as spheres` is what a reader would write.
+The point of the row is that NONE of that was discoverable from what the
+app said.
 
 `GrammarError.onLine(number:text:)` wraps a line's error with the line
 number and the line itself. `Script.parse` wraps; `Canon.parse` does NOT,
