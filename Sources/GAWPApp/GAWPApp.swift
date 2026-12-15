@@ -17083,6 +17083,16 @@ struct RamachandranOverlay: View {
                     .font(.system(size: CGFloat(TypeScale.size(.caption)),
                                   weight: .semibold))
                     .foregroundStyle(swiftUIColour(theme.text))
+                    .onAppear {
+                        // **THE OVERLAY'S OWN EVIDENCE THAT IT RAN**, as
+                        // the lasso path has. `show the ramachandran`
+                        // parses, the scene records it, this view is
+                        // composed on that flag — and a window opened on
+                        // a script containing it showed no plot. Nothing
+                        // could say which of those three was false,
+                        // because the view reported nothing.
+                        InteractionTest.ramaPointsDrawn = placed.count
+                    }
                 inner
             }
             .padding(CGFloat(IconMetrics.gridUnit))

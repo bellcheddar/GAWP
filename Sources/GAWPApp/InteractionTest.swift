@@ -515,6 +515,7 @@ enum InteractionTest {
         results.append(await pointingNamesWhatIsUnderIt(window: window))
         results.append(await lassoRoundTheMoleculeSelectsIt(window: window))
         results.append(await theSurfaceChipShowsAndHides(window: window))
+        results.append(await theRamachandranDrawsWhenAskedFor())
         results.append(await clickOpensAndClosesAResidue(window: window))
         results.append(await theCanvasFollowsTheAppearance())
         for r in results {
@@ -1182,6 +1183,35 @@ extension InteractionTest {
     /// splash were drawn correctly and connected to nothing — this
     /// project's commonest defect, on its most-seen screen — every pixel
     /// check would pass and this is the one that would fail.
+    /// **`show the ramachandran` MUST DRAW A RAMACHANDRAN.**
+    ///
+    /// BUILD.md's open item says the plot "does not fill its panel", which
+    /// assumes it is on screen at all. Opening a script with the statement
+    /// in it drew NOTHING: the statement parses, `SceneState` records
+    /// `ramachandranShown`, and the overlay is composed on that flag, so
+    /// all three looked right and the plot was absent.
+    ///
+    /// Through `statementRequested`, the channel the command box uses, so
+    /// this measures the path a reader takes.
+    static func theRamachandranDrawsWhenAskedFor() async -> Result {
+        let name = "asking for the ramachandran draws one"
+        ramaPointsDrawn = 0
+        FileRequests.shared.statementRequested = "show the ramachandran"
+        await settle(1.2)
+        let drew = ramaPointsDrawn
+        guard drew > 0 else {
+            return Result(name: name, passed: false,
+                          note: "the overlay drew no points — "
+                              + "`show the ramachandran` parses and the "
+                              + "scene records it, so the plot is missing "
+                              + "between the scene and the screen")
+        }
+        FileRequests.shared.statementRequested = "hide the ramachandran"
+        await settle(0.8)
+        return Result(name: name, passed: true,
+                      note: "the overlay drew \(drew) points")
+    }
+
     /// **THE SURFACE BUTTON, CLICKED.**
     ///
     /// Marc, 2026-12-14: *"add a \"Surface\" button to the left of the
@@ -2649,6 +2679,10 @@ extension InteractionTest {
     /// chip's own drawn frame, so a chip that stops being drawn stops
     /// reporting and the check says so rather than clicking a guess.
     @MainActor static var surfaceChipRect: CGRect = .zero
+
+    /// How many points the Ramachandran overlay last drew. Zero means the
+    /// overlay never ran. See where it is written.
+    @MainActor static var ramaPointsDrawn = 0
     @MainActor static var findField: CGRect = .zero
     @MainActor static var commandField: CGRect = .zero
 
