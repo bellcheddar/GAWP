@@ -1032,6 +1032,44 @@ silently resolve `C` to one of the three. State which it chose.
 
 ## 5. (Implied by 1 and 4) the sequence ruler is a view, not a decoration
 
+**DONE — and item 4's other two thirds with it, proved 2026-12-15.**
+
+Item 4's acceptance is *"select it, zoom to it, and highlight it in the
+sequence ruler — all three, not just the selection"*, and the note recording
+it done says — accurately — that `SequenceSearch.readings` was probed. The
+READINGS were. **Nothing had ever exercised the other two.** The select and
+the zoom lived in an `onSubmit` closure on the TextField, and `--find`, the
+flag that looks like it tests this box, set the query, read the result,
+printed the statement and exited without submitting anything. The same shape
+as the `--storeshot --script` flag that never calls `submit`: a harness path
+that runs beside the user's path and reports on a journey the user does not
+take.
+
+Return's action is now one function, `submitSearch()`, and `--find` presses
+it. On 1ATP, which actually holds the residues BUILD.md names:
+
+| typed | reading | script after Return |
+|---|---|---|
+| `PHE-129` | 1 match, column 128 | `select residue 129 named PHE` · `look at the selection` |
+| `PHENYLALANINE 129` | 1 match, column 128 | `select residue 129 named PHE` · `look at the selection` |
+| `129PHE` | 1 match, column 128 | `select residue 129 named PHE` · `look at the selection` |
+| `E170` | 1 match, column 169 | `select residue 170 of chain E` · `look at the selection` |
+| `ATP` | *"not in chain E's sequence — Return looks for it in the structure"* | `select ATP` · `look at the selection` |
+
+The ruler highlight is the `outlined:` track, driven off the same
+`searchResult.columns` the table's middle column reports, so those columns
+ARE the highlight — one source, not two.
+
+The negative control is in the table too, and it is why this was run on 1ATP
+rather than 1UBQ: on 1UBQ the same five queries report `no match: tried PHE
+129` and `no match: tried chain E residue 170, GLU 170` and write NOTHING to
+the script. 1UBQ has 76 residues. A find box that answered anyway would be
+the silent-wrong-answer band this item exists to close.
+
+`ATP` is the row that closes it: it refuses the Ala-Thr-Pro peptide reading,
+says in words that it is looking in the structure instead, and submits
+`select ATP`.
+
 Items 1 and 4 both require the sequence strip to take a highlight from
 elsewhere. Doing them separately would write that path twice.
 

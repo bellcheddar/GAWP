@@ -2076,8 +2076,22 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # on the code alone -- and matching the wrong residues is the whole
   # failure worth catching here. The control below is a query that must
   # find nothing, so this stage has been seen to fail as well as pass.
+  # **AND THE SENTENCE IS NOT THE SAME THING AS PRESSING RETURN.** Until
+  # 2026-12-15 `--find` set the query, read the result, printed the
+  # statement and exited WITHOUT SUBMITTING IT: the select and the zoom
+  # lived in an onSubmit closure the harness never entered. So this stage
+  # proved the resolver and nothing else, while BUILD.md item 4 asks for
+  # three things -- select it, zoom to it, highlight it in the ruler.
+  # `--find` now calls the same `submitSearch()` the key calls and prints
+  # the script afterwards, and the `script` assertion below is what makes
+  # this stage cover the other two thirds. The four shapes BUILD.md names
+  # are cases here for the same reason.
   for f_case in "GxGxxG:select residues 50 to 55 of chain E" \
-                "DFG:select residues 184 to 186 of chain E"; do
+                "DFG:select residues 184 to 186 of chain E" \
+                "PHE-129:select residue 129 named PHE" \
+                "PHENYLALANINE 129:select residue 129 named PHE" \
+                "129PHE:select residue 129 named PHE" \
+                "E170:select residue 170 of chain E"; do
   f_q="${f_case%%:*}"
   f_want="${f_case#*:}"
   stage "interaction · ⌥⌘F · $f_q"
@@ -2097,6 +2111,23 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   elif ! grep -qF "find      Return: $f_want" "$f_log"; then
     echo "⌥⌘F matched something other than INTERFACE.md §299's residues:" >&2
     echo "  wanted  Return: $f_want" >&2
+    grep -E '^find ' "$f_log" >&2
+    exit 1
+  elif ! grep -qE "^find      script   select .* \| look at the selection$" \
+         "$f_log"; then
+    # Return SELECTED and then LOOKED. A hit on the far side of the
+    # protein that is outlined in the ruler and invisible in the figure
+    # is the defect this half catches.
+    #
+    # NOT the literal sentence from $f_want, because the journal
+    # NORMALISES it: the resolver computes "select residues 50 to 55 of
+    # chain E" and the script holds "select residues FROM 50 to 55 of
+    # chain E". Spelling it out here would hard-code that normalisation
+    # into the gate and go red the day it changed, for no defect. What
+    # matters is the pair -- a select, then the look -- and the exact
+    # sentence is already checked against $f_want above.
+    echo "⌥⌘F computed the sentence but Return did not write it:" >&2
+    echo "  wanted in the script  select … | look at the selection" >&2
     grep -E '^find ' "$f_log" >&2
     exit 1
   else

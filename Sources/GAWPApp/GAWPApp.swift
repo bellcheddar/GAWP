@@ -4011,8 +4011,21 @@ struct ShellView: View {
                     print("find      \"\(q)\" -> \(r.summary)"
                           + ", columns \(r.columns.prefix(8))")
                     print("find      Return: " + (r.statement ?? "(nothing)"))
-                    if !CommandLine.arguments.contains("--storeshot") {
-                        exit(r.columns.isEmpty ? 1 : 0)
+                    // **AND NOW ACTUALLY PRESS IT.** See `submitSearch`.
+                    // Printing the statement proved the reading; running
+                    // it is what proves the select and the zoom, which
+                    // are the other two thirds of what this box is for.
+                    // The ruler highlight is `outlined:`, driven off the
+                    // same `searchResult`, so the columns printed above
+                    // ARE the highlight.
+                    let fired = submitSearch()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                        print("find      script   "
+                              + scene.scene.script.suffix(2)
+                                .joined(separator: " | "))
+                        if !CommandLine.arguments.contains("--storeshot") {
+                            exit(r.columns.isEmpty || !fired ? 1 : 0)
+                        }
                     }
                 }
             }
@@ -6031,18 +6044,7 @@ struct ShellView: View {
                     // is a line the author can read, undo and regenerate
                     // the figure from, and a camera moved behind the
                     // script is the silent state change §1 forbids.
-                    if let line = searchResult?.statement {
-                        submit(line)
-                        submit("look at the selection")
-                    } else if searchResult?.askTheModel == true {
-                        // **A WORD NOTHING HERE COULD READ GOES TO THE
-                        // MODEL**, which is the path a line nothing
-                        // understood already takes in the command box.
-                        // Marc asked for free English in this box; the
-                        // search owns no model and says when it has run
-                        // out of readings.
-                        askTheModel(about: searchQuery)
-                    }
+                    submitSearch()
                 }
             if let r = searchResult, !searchQuery.isEmpty {
                 Text(r.summary)
@@ -6989,6 +6991,42 @@ struct ShellView: View {
                                   chain: ribbonChain,
                                   components: Set(
                                     structure?.components.keys ?? [:].keys))
+    }
+
+    /// What Return in the find box does, as ONE function, because the
+    /// harness has to be able to run the same thing the key runs.
+    ///
+    /// **THE `--find` FLAG WAS A LOOKALIKE.** It set `searchQuery`, read
+    /// `searchResult`, printed the statement and exited — it never
+    /// submitted anything. So every run of it measured the READING and
+    /// nothing else, while BUILD.md item 4 asks for three things: *"A hit
+    /// must select it, zoom to it, and highlight it in the sequence
+    /// ruler — all three, not just the selection."* The select and the
+    /// zoom lived in a closure on the TextField that no test could
+    /// reach, and the note recording item 4 as done says, accurately,
+    /// that `SequenceSearch.readings` was probed. The readings were. The
+    /// other two thirds were not, by anything.
+    ///
+    /// This is the same shape as the `--storeshot --script` flag that
+    /// never called `submit`: a harness path that looks like the user's
+    /// path, runs beside it, and reports on a journey the user does not
+    /// take.
+    @discardableResult
+    func submitSearch() -> Bool {
+        if let line = searchResult?.statement {
+            submit(line)
+            submit("look at the selection")
+            return true
+        }
+        if searchResult?.askTheModel == true {
+            // **A WORD NOTHING HERE COULD READ GOES TO THE MODEL**, which
+            // is the path a line nothing understood already takes in the
+            // command box. Marc asked for free English in this box; the
+            // search owns no model and says when it has run out of
+            // readings.
+            askTheModel(about: searchQuery)
+        }
+        return false
     }
 
     private func leaveFocusMode() {

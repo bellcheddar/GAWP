@@ -384,68 +384,78 @@ struct SequenceSearchWiringTests {
     /// script would fill it with noise, which is the reason hover does not
     /// mutate either. Return is what commits, and what it commits is the
     /// SELECTION, through the same `submit` a typed line uses.
+    ///
+    /// **THE EIGHTH FAILURE OF A SOURCE PROXY, AND THE LAST.** The version
+    /// before this one walked the braces of the `.onSubmit` closure and
+    /// asserted the closure's TEXT contained `submit(line)`. Its own
+    /// comment records that it was the seventh such guard in this package
+    /// to fail on a correct change; it then became the eighth, on
+    /// 2026-12-15, when Return's two statements moved into a named
+    /// function so that the `--find` harness could press the same button
+    /// the user presses. Behaviour unchanged, test red.
+    ///
+    /// Seven failures is not bad luck. A guard that reads the shape of the
+    /// code is measuring the author's formatting, and this package cannot
+    /// link `GAWPApp` to measure anything better. So it does the least
+    /// that is still worth doing: it anchors on a NAME rather than on a
+    /// region, which survives anything but renaming the function, and the
+    /// REAL proof lives where it can run the code —
+    /// `./build/GAWP.app/Contents/MacOS/GAWP --open 1atp --find "PHE-129"`,
+    /// which prints the script after Return and is checked by
+    /// `scripts/ci.sh`. See `BUILD.md` item 5.
     @Test("typing searches; only Return writes a sentence")
     func onlyReturnCommits() throws {
         let app = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        // 1. Return calls the one function, and does not do the work inline.
         guard let r = app.range(of: "private var searchField: some View") else {
             Issue.record("the search field is gone")
             return
         }
         let after = app[r.upperBound...]
-        let end = after.range(of: "\n    /// What the current query")?.lowerBound
-            ?? after.endIndex
-        let body = String(after[..<end])
-        // **THE SUBMIT IS INSIDE THE onSubmit, not merely nearby.**
-        // Counting call sites in a fixed window counted the rest of the
-        // file when the window failed to anchor — the same way three other
-        // guards in this package have failed on correct code. So: take
-        // the onSubmit closure itself and look in that.
-        guard let o = body.range(of: ".onSubmit {") else {
-            Issue.record("Return does not commit the search")
+        let end = after.range(of: "\n    /// What Return in the find box")?
+            .lowerBound ?? after.endIndex
+        let field = String(after[..<end])
+        #expect(field.contains(".onSubmit {"),
+                "Return does not commit the search")
+        #expect(field.contains("submitSearch()"),
+                "Return no longer calls submitSearch()")
+
+        // 2. And that function selects, then looks at what it selected.
+        guard let f = app.range(of: "func submitSearch() -> Bool {") else {
+            let why = "submitSearch is gone — if it was renamed, rename it "
+                + "here and in scripts/ci.sh's --find check"
+            Issue.record("\(why)")
             return
         }
-        // **THE CLOSURE, FOUND BY ITS BRACES.**
-        //
-        // This took the first 120 characters after `.onSubmit {` and was
-        // the seventh source-reading proxy in this package to fail on a
-        // correct change: adding the zoom and the model route pushed the
-        // submit past the window. Widening the window was worse — it then
-        // reached code belonging to other views, and a NEGATIVE assertion
-        // over a region that is too big is a guard that fails on things it
-        // was never about. So the region is the closure itself, counted to
-        // its matching brace, and the assertions below mean what they say
-        // whatever length it grows to.
         var depth = 1
-        var close = o.upperBound
-        var i = o.upperBound
-        while i < body.endIndex, depth > 0 {
-            if body[i] == "{" { depth += 1 }
-            if body[i] == "}" {
+        var close = f.upperBound
+        var i = f.upperBound
+        while i < app.endIndex, depth > 0 {
+            if app[i] == "{" { depth += 1 }
+            if app[i] == "}" {
                 depth -= 1
                 if depth == 0 { close = i; break }
             }
-            i = body.index(after: i)
+            i = app.index(after: i)
         }
-        #expect(depth == 0, "the onSubmit closure is not closed")
-        let closure = String(body[o.upperBound..<close])
-        #expect(closure.contains("submit(line)"),
-                "Return does not submit the search's statement")
-        #expect(closure.contains("searchResult?.statement")
-                || closure.contains("searchResult")
-                && closure.contains(".statement"),
+        #expect(depth == 0, "submitSearch is not closed")
+        let body = String(app[f.upperBound..<close])
+        #expect(body.contains("searchResult?.statement"),
                 "Return submits something other than the search's result")
+        #expect(body.contains("submit(line)"),
+                "Return does not submit the search's statement")
         // **AND IT LOOKS AT WHAT IT SELECTED.** Marc, 2026-12-11: *"The
         // find should select and zoom into the part of the protein that is
         // searched for"*. Return used to write the selection and leave the
         // camera alone, so a hit on the far side of the protein was
         // outlined in the ruler and invisible in the figure.
-        #expect(closure.contains("look at the selection"), """
+        #expect(body.contains("look at the selection"), """
             Return selects without moving the camera, so a match the \
             figure is not already pointing at cannot be seen
             """)
         // A sentence, not a camera call: §1 makes the script the state and
         // a camera moved behind the script is a silent state change.
-        #expect(!closure.contains("camera ="),
+        #expect(!body.contains("camera ="),
                 "the search moves the camera behind the script")
     }
 
