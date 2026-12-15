@@ -1,83 +1,76 @@
-GAWP 1.79 (79) — recent changes
+GAWP 1.80 (80) — recent changes
 
-Build 77 (1.77).
+Build 79 (1.79).
 
-THE DARK BLOTCHES ARE GONE
+The last build you saw here was 1.77, so this one carries two releases.
 
-1.76 took the staircase off the edges, and that made something else
-visible: broad faces lit mostly by bounced light showed faint dark
-patches while you dragged, roughly eight pixels across, drifting as the
-figure turned.
+ELECTRON DENSITY, FROM THE COMMAND BOX
 
-The cause was in how a dragged frame reuses what the frame before it
-worked out. GAWP found the point each pixel was looking at by measuring
-the first hit's distance along the line from the eye. Through a camera
-with perspective every ray does leave the eye, so that is the right
-point. GAWP's viewport has no perspective: the rays are parallel and only
-the middle one passes through the eye. So the further a pixel sat from
-the middle of the window, the further off the point was, and the frame
-before was asked about a pixel up to a hundred away. It answered, GAWP
-saw it was looking at something else, and threw the history away. Across
-a dragged frame, 97% of pixels were starting from scratch.
+"show electron density" works, and it defaults to the whole structure on
+screen rather than demanding a selection. Maps are fetched from RCSB
+where they exist and calculated with gemmi where they do not, so an older
+structure is not a dead end.
 
-Fixed, on the app's own camera and its own gesture, in units of 255:
+The crystallographic defaults are the ones you would set by hand:
+2mFo-DFc at 1.0 sigma in blue, mFo-DFc at plus and minus 3.0 sigma in
+green and red. Sigma means the map's rms deviation from its mean. You can
+say it the long way too - "show the difference map at 3 sigma contour"
+parses, and so do fetch, display, draw and add.
 
-  patchiness over 5 pixels  cartoon 1.11 to 0.71, spheres 2.86 to 0.95
-  speckle off the edges     cartoon 1.01 to 0.80, sticks 2.05 to 1.31
+Density draws as a fine mesh, the way PyMOL does it, not as a surface.
 
-Direct light is identical row for row — this only ever touched the
-bounced part. There is no measurable cost: five runs each way on three
-figures, medians and worst-in-twenty overlapping.
+A Density button sits beside B-factor. One click gives you 2mFo-DFc, a
+second gives the difference map, a third turns it off.
 
-WHERE TWO COLOURS MEET ON A RIBBON
+ONE CLICK TO A POCKET
 
-Colour a cartoon by anything that changes along the chain — hydrophobicity,
-B-factor, a chain — and the line between two colours ran as a regular
-zigzag rather than across the ribbon. One tooth per segment of mesh, and
-zooming in did not help: the teeth grew too.
+A Pocket button frames the ligand with enough padding to show the
+residues around it, and draws the PLIP interactions as PyMOL's yellow
+dashes with the distance written beside each one. Residues that bond are
+shown by default, because an interaction you cannot see the partner for
+is not much use.
 
-A ribbon is drawn as triangles, each corner carrying one residue's colour,
-and GAWP never blends two of them: orange and blue average to a grey, and
-grey is a category in the very legend beside them. So each point takes one
-corner's colour, and which corner is the whole question — one the ray
-tracer and the rasteriser had been answering differently, each under a
-comment saying they agreed. Nothing had ever compared them.
+SURFACES
 
-The tracer took the corner with the most of the point, which on a ring of
-ribbon reaches the true line at the triangle's edges and falls a third of
-the way short in its middle. That is the zigzag, one tooth per ring, at
-any zoom.
+The surface is smooth now. Two things were wrong and both were in the
+path tracer rather than the mesh: the shadow ray left the surface along
+the shading normal instead of the facet it actually hit, which drew a
+hairline along every crease, and the bounce ray still carried an older,
+smaller offset, which speckled broad lit faces. Exports also sample four
+times as densely, which took the grain out at the cost of about a second.
 
-Both tiers now work out which colour has the most of the point between
-them, which is the same line the rasteriser was already drawing, and both
-call the same piece of code to do it. On a two-colour cartoon they
-disagreed about 6.7 pixels in a thousand and now disagree
-about 0.3.
+LIGHTING YOU CAN ASK FOR
 
-The line is also one pixel soft. A pixel that the line runs through is
-shown as the share of it each side covers, and every other pixel is one
-residue's colour exactly as before — so no grey band appears between the
-orange and the blue, which is the thing that made the obvious fix wrong.
-It costs about a fifth of a millisecond of a dragged frame on a cartoon
-and nothing measurable on a large structure.
+GAWP has had five lighting rigs since the start and four of them could
+only be reached from a command-line flag. All five are now sentences:
+"show the protein with rim lighting", or dramatic, flat, three point, or
+"with ambient occlusion".
 
-HONESTLY, WHAT IS STILL THERE
+Ambient occlusion reads properly for the first time. The exposure assumed
+a key light was carrying the figure, and with no key the whole budget
+went to the sky - most of the surface clipped to white, and what clips
+cannot show a gradient.
 
-Scrolling in on a large structure still costs more than it did in 1.75,
-because the further in you go the more edge there is to work on.
+Rim light is new to the traced picture in a quieter way: the rig has
+always had one and the tracer never read it, so every figure lost its
+separation light the moment the camera settled and the trace replaced the
+moving frame.
 
-The stairs along the edge of a shadow, or along a crease in one surface,
-are still smoothed the old approximate way rather than measured.
+MENUS
 
-A surface that has just come into view has little history behind it
-whatever the arithmetic does, so about one pixel in ten of a cartoon is
-working from a single sample at any moment while you drag. That reads as
-faint unevenness now rather than as blotches.
+The menu bar is built from the grammar rather than typed beside it, so
+what it offers and what GAWP understands cannot drift apart. It carried
+no decoration at all before this: Show now has Lighting and Decoration
+submenus, there is a Bases submenu for nucleic acids, and the seven
+materials are there as fill-ins where you supply the colour.
 
-WHAT ARRIVED IN 76, IF YOU SKIPPED IT
+ALSO FIXED
 
-GAWP finds the pixels an edge runs through and sends four more rays
-through each, so a silhouette stopped being a staircase while you dragged
-and a ribbon seen nearly edge-on stopped breaking into dashes. Nothing is
-carried over from the frame before, so nothing smears behind a moving
-edge.
+"colour the background black" was obeyed by the rasteriser and ignored by
+the tracer, so the background changed when the figure settled.
+
+"show the unit cell" is drawn rather than silently accepted.
+
+Strand arrowheads run straight into the loop that follows them. They used
+to pinch to a blade and flare back out over one segment, which read as a
+second, smaller arrowhead sitting on the tip of the first.
