@@ -24404,3 +24404,29 @@ it carried 428, with boundary edges unmoved. It does NOT fix the blotchy
 transparent surface it was aimed at — measured, 238.4 to 238.3 mean
 luminance where pixels moved — and that negative is written down in
 `RENDERER.md` rather than quietly dropped.
+
+## 2026-12-15 — 1.80 on all three surfaces
+
+Gate run 17: **EXIT:0, 81 stages, zero skipped, 2,985 tests**, 20/20
+interaction checks on 1UBQ. The only line matching "LOCKED" was
+`blocked and recorded: files.rcsb.org`, which is the network guard doing
+its job, not a skipped stage.
+
+| surface | state |
+|---|---|
+| gawp.mdeller.com | **1.80 live**, confirmed by `site-current.sh` reading the live page, not the deploy log |
+| GitHub | **pushed**, `35ced8a..2673a04`, 30 commits, verified by `ls-remote` |
+| App Store | build 80 **uploaded**, notarized/stapled/strict, round-tripped |
+
+**THE APPLE SURFACE IS NOT "SHIPPED" AND THE SCRIPTS SAY SO.** The version
+record is still 1.79 `WAITING_FOR_REVIEW`, submitted 2026-12-14T14:37:33
+with build 79 attached. `listing.sh` refused to touch it — *"a build
+script must not rewrite a version in review"* — which is right. Build 80
+queues behind that record rather than replacing it, and release notes
+could not attach because the build had not finished processing at Apple
+within five minutes. Re-run: `GAWP_BUILD_NUMBER=80 ./scripts/listing.sh`.
+
+This is the distinction the 2026-12-13 note was written for: a VALID build
+at Apple is not a released version, and `appStoreVersions` is what says
+which. Three surfaces updated; one of them is updated as far as a build
+script is allowed to take it.
