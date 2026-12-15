@@ -138,8 +138,31 @@ public extension ViewportLabels {
     /// centroid itself, so the label sits on the molecule instead of floating
     /// in the solvent in front of it — which is what a mean position does for
     /// anything curved, and a patch on a globular protein always is.
+    /// **A SITE WITH A SUBJECT IS MARKED ON ITS SUBJECT.**
+    ///
+    /// The rule below — the residue nearest the group's mean — is right for
+    /// a patch, which has no single thing in it, and WRONG for a metal
+    /// site, whose whole content is "a metal is here". 1BL8's K403 is held
+    /// by eight donors drawn from four symmetric chains, so their mean is
+    /// on the pore axis and the residue nearest it is a protein residue
+    /// most of a turn away. The `M` disc landed there while the potassium's
+    /// own label sat correctly on the ion, and the two disagreed by most of
+    /// the viewport: *"the metal label on K 403 … is displaced and not on
+    /// the metal"*, Marc, 2026-12-14.
+    ///
+    /// `DerivedAnnotation.subject` names exactly the kinds this applies to
+    /// — `.metalSite` and `.ligandContact`, "the kinds whose residues are
+    /// defined by a distance to something" — and for both of them the
+    /// subject is `residues[0]`.
     static func placeAnnotations(
         _ annotations: [(text: String, residues: [Int])],
+        in s: Structure, camera: Camera, aspect: Float) -> [Placed] {
+        placeAnnotations(annotations.map { ($0.text, $0.residues, nil) },
+                         in: s, camera: camera, aspect: aspect)
+    }
+
+    static func placeAnnotations(
+        _ annotations: [(text: String, residues: [Int], anchor: Int?)],
         in s: Structure, camera: Camera, aspect: Float) -> [Placed] {
         let caID = s.atomNames.firstIndex(of: "CA").map { Int32($0) }
         let vp = camera.viewProjection(aspect: aspect)
@@ -158,10 +181,16 @@ public extension ViewportLabels {
             for (_, p) in points { mean += p }
             mean /= Float(points.count)
             var best = points[0]
-            var bestD = Float.greatestFiniteMagnitude
-            for (r, p) in points {
-                let d = simd_length_squared(p - mean)
-                if d < bestD { bestD = d; best = (r, p) }
+            if let want = a.anchor,
+               let fixed = points.first(where: { $0.0 == want }) {
+                // The subject itself, and no search: the mark names it.
+                best = fixed
+            } else {
+                var bestD = Float.greatestFiniteMagnitude
+                for (r, p) in points {
+                    let d = simd_length_squared(p - mean)
+                    if d < bestD { bestD = d; best = (r, p) }
+                }
             }
             let clip = vp * SIMD4<Float>(best.1, 1)
             guard clip.w > 0 else { continue }

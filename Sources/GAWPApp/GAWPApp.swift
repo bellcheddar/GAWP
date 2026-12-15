@@ -17659,8 +17659,13 @@ struct ViewportSiteOverlay: View {
         // The index is carried in the text and read back, which is ugly
         // and is the only thing the existing placer's `Placed` can carry.
         let groups = sites.enumerated().map {
+            // A site that is a site FOR something is marked ON that thing.
+            // `subject` is set for exactly those kinds, and for them the
+            // subject is the first residue. See `placeAnnotations`.
             (text: String($0.offset),
-             residues: $0.element.residues)
+             residues: $0.element.residues,
+             anchor: $0.element.subject == nil
+                 ? nil : $0.element.residues.first)
         }
         let placed = ViewportLabels.placeAnnotations(
             groups, in: structure, camera: camera(), aspect: aspect)

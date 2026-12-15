@@ -453,3 +453,41 @@ replaces still fails it. 18/18 on both 1ATP and 1UBQ.
 **What this cost to see.** The check was green for weeks against a product
 bug — not despite it, but THROUGH it. A harness that drives the app in a
 state no user is in measures that state.
+
+## 2026-12-14 — the mark for a metal was not on the metal
+
+Marc, this morning: *"the metal label on K 403 on the built in example for
+1BL8 is displaced and not on the metal"*. The commit that answered it found
+that the metal was not being drawn at all and fixed that. A photograph of
+the real window afterwards showed the complaint was still true, and for a
+second, unrelated reason.
+
+Two surfaces name a metal site, and they disagreed:
+
+- `ViewportLabelOverlay` draws the ion's own label from `label the
+  potassium`. It anchors on the residue's atom, and with the protein hidden
+  the box sits exactly on the magenta sphere. **This was never wrong.**
+- `ViewportSiteOverlay` draws the `M` disc. It anchors through
+  `placeAnnotations`, whose rule is *the residue nearest the group's mean*.
+
+That rule is right for a patch, which has no single thing in it. A metal
+site's whole content is "a metal is here". 1BL8's K403 is held by eight
+donors drawn from four symmetric chains, so their mean lies on the pore
+axis and the residue nearest it is a protein residue most of a turn away.
+The disc went there. With the protein hidden the disc was in the top-left
+corner and the ion was in the middle of the frame.
+
+`DerivedAnnotation.subject` already names exactly the kinds this applies
+to — `.metalSite` and `.ligandContact`, *"the kinds whose residues are
+defined by a distance to something"* — and for both the subject is
+`residues[0]`. A site with a subject is now marked ON its subject, and
+every other group keeps the centroid.
+
+Three tests, two of them controls: the marks land within 0.002 of the
+viewport of the metal's own label; the centroid rule is still reachable
+and is shown to miss by more than 0.01, so the fix is measuring something;
+and a twenty-residue run must still be marked at its middle, which is what
+fails if the subject rule leaks into groups that have no subject.
+
+**Found by photographing the window, not by a gate.** 81 stages were green
+when the disc was in the corner.
