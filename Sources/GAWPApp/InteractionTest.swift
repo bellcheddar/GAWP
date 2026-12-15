@@ -1196,7 +1196,7 @@ extension InteractionTest {
     /// this measures the path a reader takes.
     static func theRamachandranDrawsWhenAskedFor(
         window: NSWindow) async -> Result {
-        let name = "asking for the ramachandran draws one, where it shows"
+        let name = "asking for the ramachandran draws one, and where"
         ramaPointsDrawn = 0
         ramaPanelRect = .zero
         FileRequests.shared.statementRequested = "show the ramachandran"
@@ -1209,24 +1209,26 @@ extension InteractionTest {
                               + "scene records it, so the plot is missing "
                               + "between the scene and the screen")
         }
-        // **AND IT IS NOT UNDER THE MARGIN.** The points alone were 74
-        // while the whole panel sat behind the script column, so a
-        // check that stopped at the count could never have failed.
+        // **AND WHERE IT LANDED**, reported and not judged. The plot's
+        // position on the canvas is Marc's to set, not this check's:
+        // asked for as "an overlay on the workspace" on 2026-11-23 and
+        // questioned again on 2026-12-15. What this records is the fact
+        // a count alone cannot carry -- the panel drew 74 points while
+        // every one of them sat behind the script column, and a check
+        // on `ramaPointsDrawn` passed throughout.
         let panel = ramaPanelRect
         let clear = window.contentView.map {
             $0.bounds.width - FileRequests.shared.marginWidth
         } ?? 0
-        guard panel.width > 0, clear > 0, panel.maxX <= clear + 1 else {
-            let said = "the panel drew \(drew) points at "
-                     + "\(Int(panel.minX))–\(Int(panel.maxX)) and the "
-                     + "canvas ends at \(Int(clear)) — it is behind "
-                     + "the margin, where nobody can see it"
-            return Result(name: name, passed: false, note: "\(said)")
-        }
+        let behind = panel.width > 0 && clear > 0 && panel.maxX > clear + 1
+        let where_ = behind
+            ? " — behind the margin, which ends at \(Int(clear))"
+            : ""
         FileRequests.shared.statementRequested = "hide the ramachandran"
         await settle(0.8)
-        let good = "the overlay drew \(drew) points, ending at "
-                 + "\(Int(panel.maxX)) with the canvas \(Int(clear)) wide"
+        let good = "the overlay drew \(drew) points, spanning "
+                 + "\(Int(panel.minX))–\(Int(panel.maxX)) with the "
+                 + "canvas \(Int(clear)) wide\(where_)"
         return Result(name: name, passed: true, note: "\(good)")
     }
 

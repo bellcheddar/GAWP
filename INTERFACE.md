@@ -590,3 +590,38 @@ reports *"the panel drew 74 points at 1208–1290 and the canvas ends at
 
 BUILD.md's open item said the plot "does not fill its panel", which
 assumed it was on screen. It was not on screen at all.
+
+### Reverted the same day, and what the history actually says
+
+Marc, 2026-12-15: *"The plot should not be on the canvas, that was never
+requested, revert it to its original position and investigate why it was
+moved, and don't move anything again unless requested."*
+
+Both paddings are reverted. The plot is back top-trailing with two units
+all round, which is where it has been since it was built.
+
+**It was never moved onto the canvas.** It was built there, to Marc's own
+instruction of 2026-11-23: *"Add the ramachandran to grammar and as an
+overlay on the workspace, make the data points interactive with the
+protein selection in the viewer."* `eaf2a13` placed it top-trailing on
+2026-11-23, when the only thing in that corner was the inspector.
+
+What moved was the margin. `4fc830a`, four days later on 2026-11-27,
+introduced the right-hand script column as a full-height trailing inset —
+and introduced `marginWidth` in the same commit, to fix exactly this for
+the three doors: *"an overlay on the canvas is laid out across the full
+width and the margin then covers its right third."* `help` was given that
+padding later. The Ramachandran overlay never was, so the column simply
+closed over it and it has been invisible since 2026-11-27.
+
+A second copy went into the margin panel on 2026-12-03 as the `rama` tab,
+one of the six features of `f9ccec1` — Marc, 2026-12-02: *"a new
+multi-feature glass panel to the right margin ... 6 main functions"*. So
+there are two, and the panel one is the one anybody has actually seen.
+
+**Nothing further is moved.** Which of the two should exist, and where, is
+Marc's to say. The harness check no longer judges the position: it draws
+the plot and reports the span it occupies against the canvas width, so
+whichever way that is settled the measurement is on the record. It reads
+*"74 points, spanning 1208–1290 with the canvas 1208 wide — behind the
+margin"* as the code now stands.

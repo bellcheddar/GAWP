@@ -12987,18 +12987,12 @@ struct CanvasWorkspace: View {
                     selected: selectedResidueIndices,
                     theme: theme,
                     onStatement: onStatement)
-                    // **TWO UNITS, AND NINE AT THE TOP.** The top was
-                    // nine, reserving a strip for the appearance switch
-                    // that used to float over this corner; that went to
-                    // the margin column and the strip went with it.
-                    //
-                    // `reset` and `help` are in that strip now, and with
-                    // the plot finally VISIBLE here they were drawn over
-                    // its axes -- which nobody could have seen while the
-                    // plot was behind the margin. The strip is reserved
-                    // again, for the furniture that actually occupies it.
+                    // **TWO UNITS ALL ROUND SINCE 2026-12-10.** The top
+                    // was nine, reserving a strip for the appearance
+                    // switch that used to float over this corner. The
+                    // switch is in the margin column now, so the plot
+                    // starts where the canvas does.
                     .padding(CGFloat(IconMetrics.gridUnit) * 2)
-                    .padding(.top, CGFloat(IconMetrics.gridUnit) * 7)
             }
     }
 
@@ -14772,22 +14766,7 @@ struct CanvasWorkspace: View {
             // the capsule and its line. A plot that landed on the legend
             // would recreate the complaint that started the v1.2 interface
             // pass.
-            // **PADDED CLEAR OF THE MARGIN**, for the reason `help` is:
-            // this container is full bleed to the WINDOW, so a
-            // top-trailing overlay is laid out behind the script column.
-            // The plot was drawn in full -- title, axes, 74 points,
-            // "67 favoured, 0 outliers" -- and every pixel of it was
-            // under the margin. A red probe box put here showed nothing
-            // anywhere in the window; moved to `.topLeading` the same box
-            // appeared at once, which is what named the cause.
-            //
-            // `safeAreaPadding(.trailing)` does NOT do it: the inset is
-            // applied by an ancestor in `ShellView` and the canvas's own
-            // safe area does not carry it down. Photographed.
-            .overlay(alignment: .topTrailing) {
-                ramachandranOverlay
-                    .padding(.trailing, requests.marginWidth)
-            }
+            .overlay(alignment: .topTrailing) { ramachandranOverlay }
             // **THE ANNOTATIONS, ON THE MOLECULE.** They recorded a frozen
             // assertion and added a lane to the sequence ribbon, and drew
             // nothing in the viewport — so the user's own claim about the
