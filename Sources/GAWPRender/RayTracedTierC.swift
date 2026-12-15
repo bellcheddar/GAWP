@@ -49,6 +49,15 @@ public final class RayTracedTierC {
         var rimLight: SIMD4<Float>
         var ground: SIMD4<Float>   // background rgb, w exposure
         var sky: SIMD4<Float>      // what a bounce that escapes collects
+        /// **THE SOFT COLOUR BOUNDARY, x its width and y whether it is on.**
+        ///
+        /// The same pair `CameraUniforms.seam` carries, because the two
+        /// tiers must switch it on together or they draw different
+        /// pictures of the same figure — which is what
+        /// `ColourBoundaryTests` exists to catch, and did.
+        ///
+        /// LAST in the struct, as the raster copy's is.
+        var seam: SIMD4<Float> = .zero
     }
 
     /// **THE RIG IS FIXED TO THE CAMERA, as the rasteriser's is.**
@@ -637,6 +646,15 @@ public final class RayTracedTierC {
                       /// that must not be carried over from another frame.
                       /// Written only alongside `guides`.
                       direct: MTLTexture? = nil,
+                      /// **THE SOFT COLOUR BOUNDARY'S WIDTH, 0 for off.**
+                      ///
+                      /// Passed rather than inferred, so the tracer and the
+                      /// rasteriser switch the band on together. A tracer
+                      /// that decided for itself drew a soft boundary the
+                      /// instant the camera settled while the dragged frame
+                      /// beside it stayed hard, and turned a hydrophobicity
+                      /// guide's handful of categories into 3,408 colours.
+                      seamBand: Float = 0,
                       in buffer: MTLCommandBuffer) {
         // NOT `atomCount > 0`. A cartoon hides every atom impostor and is
         // traced entirely from ribbon triangles, so requiring spheres here
@@ -725,7 +743,8 @@ public final class RayTracedTierC {
             rimLight: SIMD4(rimWorld.x, rimWorld.y, rimWorld.z,
                             i.rim / total),
             ground: SIMD4(background.x, background.y, background.z, 1),
-            sky: SIMD4(skyLevel, skyLevel, skyLevel, 1))
+            sky: SIMD4(skyLevel, skyLevel, skyLevel, 1),
+            seam: SIMD4(seamBand, seamBand > 0 ? 1 : 0, 0, 0))
 
         // The traced sample itself. `PassTimer` is nil unless a
         // harness asked for per-pass timing, and the descriptor form is
@@ -1014,6 +1033,7 @@ public final class RayTracedTierC {
         float4 rimLight; // xyz world direction, w its share
         float4 ground;   // background rgb, w exposure
         float4 sky;      // what a bounce that escapes collects
+        float4 seam;     // x band width, y on
     };
 
     // The result a bounding-box intersection function must return: Metal
@@ -1485,6 +1505,43 @@ public final class RayTracedTierC {
                 selected = depth == 0
                     && packedID == floor(packedID)
                     && fmod(packedID, 2.0) > 0.5;
+
+                // **AND THE SOFT COLOUR BOUNDARY, WHICH THE TRACER DID
+                // NOT HAVE.**
+                //
+                // `SurfaceBuilder` writes `otherSlot + distance` into this
+                // same float on a surface, and the raster shader reads it
+                // as a band and blends across the boundary. The tracer did
+                // not, so `show the protein as surface` had a soft edge
+                // while the camera moved and a hard one the moment it
+                // settled and the traced frame took over — which is the
+                // frame Marc looks at. *"the surface should be smoother
+                // and I want smoother transitions between colors, and not
+                // straight line edge transitions"*, 2026-12-14.
+                //
+                // **No uniform, by the same test as the pick id above.**
+                // The raster shader is told which mesh it has; this kernel
+                // is not. A cartoon packs a whole number here and a
+                // surface packs a fraction, so a fraction IS the test, and
+                // the cartoon's hard boundary — the 2026-12-11 ruling that
+                // neither tier may draw a colour no vertex holds, because
+                // orange and blue blend to a grey the legend has a
+                // category for — is untouched.
+                //
+                // All three corners of a band triangle carry the SAME
+                // `otherSlot`, so interpolating the whole float is safe:
+                // `floor` is constant across it and only the distance
+                // varies. See the unshared triangles in `SurfaceBuilder`.
+                float sw0 = 1.0 - bc.x - bc.y;
+                float packedSeam = sw0 * ribVerts[i0 * 2u + 1u].w
+                                 + bc.x * ribVerts[i1 * 2u + 1u].w
+                                 + bc.y * ribVerts[i2 * 2u + 1u].w;
+                if (u.seam.y > 0.5 && packedSeam != floor(packedSeam)) {
+                    float otherSlot = floor(packedSeam);
+                    float t = clamp(packedSeam - otherSlot, 0.0, 1.0);
+                    float3 across = palette[uint(otherSlot)].rgb;
+                    albedo = mix(across, albedo, 0.5 + 0.5 * t);
+                }
             } else if (bondGeometry >= 0
                        && int(hit.instance_id) == bondGeometry) {
                 // A BOND. The normal points away from the axis, and each

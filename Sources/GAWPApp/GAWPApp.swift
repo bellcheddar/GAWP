@@ -880,6 +880,11 @@ struct GAWPApp: App {
         // Scale 2, matching `renderChrome`, so the figure is not soft beside
         // chrome drawn at twice the point size.
         let w = Int(size.width) * 2, h = Int(size.height) * 2
+        // The same band the viewport and the CLI use, on the same
+        // condition: the surface alone in the ribbon buffer.
+        renderer.seamBand = built.surfaceInRibbon
+            ? InterleavedMesh.seamBand : 0
+        defer { renderer.seamBand = 0 }
         let frame = try renderer.render(
             geometry: built.geometry, bonds: built.bonds,
             ribbon: built.ribbon, instances: built.instances,
@@ -2327,6 +2332,10 @@ struct ShellView: View {
             notify: { _ in })
         var camera = Camera()
         camera.frame(points: built.framingPoints, aspect: 4.0 / 3.0)
+        // As above: the band only where the surface owns the buffer.
+        renderer.seamBand = built.surfaceInRibbon
+            ? InterleavedMesh.seamBand : 0
+        defer { renderer.seamBand = 0 }
         let frame = try renderer.render(
             geometry: built.geometry, bonds: built.bonds,
             ribbon: built.ribbon, instances: built.instances,
@@ -14130,6 +14139,29 @@ struct CanvasWorkspace: View {
                 // `CentreProbe` because that probe is built inside the view
                 // body, and one more closure there put the type checker
                 // over its budget three statements away.
+                // **THE SOFT COLOUR BOUNDARY, IN THE APP TOO.**
+                //
+                // `SurfaceBuilder.seamBand` packs a blend into `normal.w`
+                // and `gawp-cli` switched it on around its surface layer.
+                // Nothing in the app ever did, so the fix Marc asked for —
+                // *"smoother transitions between colors, and not straight
+                // line edge transitions"*, 2026-12-14 — was in exported
+                // figures and NOT in the window he looked at. The repo's
+                // commonest defect: wired into one path of four.
+                //
+                // Set for the WHOLE frame rather than around the raster
+                // draw, because a settled viewport shows the TRACED frame
+                // and that is the one he stops on. The first version wrapped
+                // only the raster call and the boundary went hard the moment
+                // the camera came to rest.
+                //
+                // Only when the surface is alone in the ribbon buffer: the
+                // cartoon packs its pick id into that same channel, so a
+                // surface over a cartoon is one draw, one uniform, and
+                // cannot have both. The pick pass above zeroes it outright.
+                engine.renderer.seamBand =
+                    engine.scene?.surfaceInRibbon == true
+                        ? InterleavedMesh.seamBand : 0
                 FrameCounter.shared.cameraEye = engine.camera.eye
                 FrameCounter.shared.canvasAtoms = engine.geometry.atomCount
                 FrameCounter.shared.cameraRight = engine.camera.right
@@ -14240,6 +14272,13 @@ struct CanvasWorkspace: View {
                         // a drag should not pay.
                         if engine.pickIDsStale, !cameraMoved {
                             engine.pickIDsStale = false
+                            // **NEVER ON THIS PASS.** The band is read out
+                            // of `normal.w`, which is also where the pick
+                            // id lives; a pick frame drawn with it on
+                            // answers no click. See the visible draw below.
+                            let was = engine.renderer.seamBand
+                            engine.renderer.seamBand = 0
+                            defer { engine.renderer.seamBand = was }
                             try? engine.renderer.draw(
                                 into: drawable, geometry: engine.geometry,
                                 bonds: engine.bonds, ribbon: engine.ribbon,
@@ -14414,6 +14453,21 @@ struct CanvasWorkspace: View {
                     }
                 }
                 FrameCounter.shared.rasterFrames += 1
+                // **THE SOFT COLOUR BOUNDARY, IN THE APP TOO.**
+                //
+                // `InterleavedMesh.seamBand` packs a blend into `normal.w`
+                // and `gawp-cli` switched it on around the surface layer.
+                // Nothing in the app ever did, so the fix Marc asked for —
+                // *"smoother transitions between colors, and not straight
+                // line edge transitions"*, 2026-12-14 — was in exported
+                // figures and NOT in the window he looked at. The repo's
+                // own commonest defect: wired into one path of four.
+                //
+                // Only when the surface is ALONE in the ribbon buffer. The
+                // cartoon packs its pick ID into that same channel, so a
+                // surface drawn over a cartoon shares one draw and one
+                // uniform and cannot have both — and the pick pass above
+                // never gets it at all, or a click would answer nothing.
                 try? engine.renderer.draw(
                     into: drawable, geometry: engine.geometry,
                     bonds: engine.bonds, ribbon: engine.ribbon,

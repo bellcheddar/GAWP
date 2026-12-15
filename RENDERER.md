@@ -1078,3 +1078,53 @@ from the protein.
 **The control is the whole value.** Sparing every ion passes every test
 about potassium and zinc and deletes the feature, so 1EHZ's magnesiums must
 still be flagged and `CoordinatedIonTests` requires it. 2,979 tests green.
+
+## 2026-12-14 — the soft boundary was in the export and not in the window
+
+Marc asked this morning for *"smoother transitions between colors, and not
+straight line edge transitions"* on the surface. The band that answers it
+went into `SurfaceBuilder` and the raster shader, and `gawp-cli` switched
+it on around its surface layer. **Nothing else ever did.** `seamBand` was
+assigned in exactly one file — `ExecuteScript.swift` — so the figure Marc
+exported had the soft boundary and the window he looked at did not. The
+repo's commonest defect, on the item he raised it for.
+
+Three paths were missing it: the live viewport, and the app's own two
+export renders.
+
+**And the live one was missing it twice.** The first wiring wrapped the
+raster `draw` call. The boundary then went soft while the camera moved and
+HARD the moment it came to rest, because a settled viewport shows the
+traced frame — the one he stops on and the one he photographs. The band is
+now set for the whole frame.
+
+### The tracer had no band at all
+
+`RayTracedTierC` resolved a ribbon colour by `boundaryChoice` and never
+read the seam. The first attempt detected the surface the way the pick id
+is detected — a cartoon packs a whole number into `normal.w`, a surface
+packs a fraction — and needed no uniform.
+
+**`ColourBoundaryTests` failed it, and was right to.** Three ways:
+
+- a dragged boundary pixel landed 45 thousandths from the settled one's
+  hue, because the tracer now blended where the rasteriser, gated by its
+  uniform, did not;
+- one case came out `nan`;
+- *"the guide of a hydrophobicity figure holds 3408 colours"* — which is
+  the 2026-12-11 ruling arriving in the form of a number. Neither tier may
+  draw a colour no vertex holds, because orange and blue blend to a grey
+  that the legend beside them has a category for.
+
+So the tracer takes the width as an argument and gates on it, exactly as
+the rasteriser gates on `CameraUniforms.seam`. The two tiers switch the
+band on together or not at all. `Uniforms` gained `seam` LAST, as the
+raster copy did.
+
+The band stays off wherever the surface shares a buffer with a cartoon:
+one draw, one uniform, and `normal.w` cannot be both a pick id and a
+distance. The pick pass zeroes it outright — a pick frame drawn with the
+band on answers no click.
+
+Photographed before and after on 1UBQ, halves coloured blue and orange:
+a hard line, then a gradient. 2,982 tests green.

@@ -714,7 +714,8 @@ public final class ImpostorRenderer {
             tracer.trace(into: target, camera: camera, sampleIndex: i,
                          bounces: bounces, sampler: sampler,
                          lighting: lighting, background: background,
-                         guides: (normalTex, albedoTex), in: cmd)
+                         guides: (normalTex, albedoTex),
+                         seamBand: seamBand, in: cmd)
             cmd.commit()
             cmd.waitUntilCompleted()
             var raw = [UInt16](repeating: 0, count: width * height * 4)
@@ -2602,7 +2603,7 @@ public extension ImpostorRenderer {
                      background: background,
                      guides: guides.map { ($0.normal, $0.albedo) },
                      keepGuides: keepGuides,
-                     direct: direct, in: cmd)
+                     direct: direct, seamBand: seamBand, in: cmd)
         // **AND WHAT EACH EDGE PIXEL REALLY HOLDS**, for the one sample
         // that goes through every pixel's centre. A still view keeps it
         // with the guides it was traced from, and lets go of it as its
