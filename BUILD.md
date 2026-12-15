@@ -865,6 +865,16 @@ with its egress class declared. Marc naming the source is the authorisation
 for the SOURCE; it is not authorisation to invent a new way out of the
 machine. Check `connectors --json` first.
 
+**THE DOMAIN PATH ITSELF IS WIRED — checked 2026-12-15, so what is open here
+is the SOURCE and nothing else.** `GAWPApp.pfamChips` fetches
+`Connectors.pfam`, parses with `Pfam.parse`, and calls
+`DomainAnnotations.assign(domains, to:using:)` then `adoptDomains(...)` at
+the point the fetch lands, so the ranges reach the residues and not only the
+chips. `colour the protein by domain` resolves 1844 atoms in the audit table
+below. Nothing needs building for Pfam; the open question is whether CDD adds
+anything over Pfam and CATH, and that question is a §6 stop because the
+answer costs an NCBI fetch.
+
 **And the half of this item that is not about domains:** *"Also fix any of
 the other buttons so their grammar also works."* Every control in the panel
 and the margin gets a sentence that does the same thing, and the audit is the
@@ -912,6 +922,27 @@ the first version of this audit, because an invented name and the pronoun
 pronouns is what separated them.
 
 ## 2. A `B-factor` button
+
+**DONE — verified 2026-12-15 in the running app, item left standing after it
+was built.** One shot of 1UBQ under `colour the protein by B-factor` has all
+three parts at once, which is the only way to tell a built feature from a
+wired one:
+
+- the chip is in the row and SELECTED, reading
+  `Surface | Pocket | Density | B-factor | Domains | Motifs | Chemistry |
+  Secondary Structure | Figure Colours`;
+- the figure is coloured by the viridis ramp;
+- the **legend** is bottom-left — `0 10 20 30 40 Å²` with swatches, and
+  `range 2–46.9 Å²` under it, which is the structure's own range rather than
+  the ramp's nominal one;
+- the **sequence strip** has its own `B-factor` row of per-residue band,
+  below `sequence` and `secondary`.
+
+Held by tests, not only by the screenshot: `AnnotationRibbon` builds the row
+and names the kind, `ColourSchemeTests` holds `Ramps.bFactor` and its stops,
+and `AnnotationRibbonTests` holds the binding — including the guard that
+B-factor and pLDDT run OPPOSITE WAYS and must not share a ramp, which is the
+defect that band would otherwise have.
 
 To the left of the new `Domains` button, so the row reads
 `B-factor | Domains | Motifs | …`. Colours the protein by B-factor.
