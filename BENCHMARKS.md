@@ -24339,3 +24339,36 @@ which writes 255 255 255 where it wrote 254 254 254.
 earlier and stops the run. The order of a gate's stages is a filter on
 which of its checks anyone ever sees, and a check nobody reaches looks
 exactly like a check that passes.
+
+## 2026-12-14 — the first run with nothing unmeasured
+
+Every green gate this week carried skipped stages. `ci.sh` prints "NOT
+MEASURED THIS RUN" when the export stage cannot get a window and "NOT
+VERIFIED — the session is LOCKED" for the pointer checks, and both lines
+come with EXIT 0, so a run that proved eleven fewer things than the last
+one looked exactly the same from outside.
+
+Marc unlocked the screen and held it open. This run:
+
+| | run 9 (locked) | run 11 (unlocked) |
+|---|---|---|
+| stages | 81 | 81 |
+| exit | 0 | 0 |
+| "NOT MEASURED" / "LOCKED" lines | **11** | **0** |
+| wall clock | 1,647 s | 1,840 s |
+
+The eleven that measured for the first time:
+
+- `export surface ok · ground 255 255 255` — the white fix of this morning
+  was confirmed through the CLI only. This is the APP's own ⌘E saying it,
+  which is where the 254 was found.
+- `export ground ok · 0 0 0`, legend, its control, and the Nature
+  single-column plate at 89 mm / 300 dpi / 1051 px.
+- `mouse 1atp` and `mouse 1ubq`: the ANE meter, the viewport rectangle,
+  the canvas centre taking the click, two identical drags turning equally,
+  drag rotating the camera, a sequence cell selecting its own residue, the
+  figure centred on the visible canvas, and a 60 pt shift-drag panning the
+  picture as far as the pointer went.
+
+Also in this run, and new: the surface mesh carries 31 non-manifold edges
+on 1UBQ's figure where it carried 88, with boundary edges unmoved.
