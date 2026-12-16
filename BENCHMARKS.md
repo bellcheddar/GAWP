@@ -25130,3 +25130,54 @@ would make the product worse.
 That leaves `synth-cofactors` and `synth-pred` still in the shipped menu,
 which is an inconsistency I did not resolve on my own: what the store
 advertises is the author's call, and it is question 3 on the decision page.
+
+## 2026-12-16 — a white hairline along every colour boundary on a surface
+
+Found by looking at a figure the surface-normal work had no reason to
+touch: 4CHA as a surface coloured by chain. Thin pale lines run along every
+boundary between two chains, including down into grooves where a highlight
+has no business being.
+
+**It is not the new normals.** The same figure rendered with
+`analyticNormals` deleted has the same lines. It is not the background
+either: on black they stay pale, so they are not a gap showing through.
+
+### What it is, by moving one thing at a time
+
+Same geometry, same camera, same lighting, same tracer. Only the colouring
+differs. Counting pixels whose darkest channel is above 150 — a blown
+highlight rather than either chain's colour:
+
+| figure | bright pixels |
+|---|---|
+| `colour the protein by chain` | **2,742** |
+| `colour the protein in orange` | **0** |
+| by chain, with the seam band collapsed to 0.0001 Å | 2,632 |
+
+So the halo is **the colour cut**, and it is **not the cut's blend** — the
+band is what the 2026-12-07 work added to soften boundaries, and taking it
+away leaves the halo almost untouched. What is left is the cut's other
+half: the band triangles get their own unshared vertices, and that
+duplicated geometry is what the tracer is seeing. The worst pixel reads
+`255,255,211` — two channels clipped.
+
+### Two controls I ran and am throwing away
+
+`1% transparent` (to force the rasteriser) scored 111,057 and `with flat
+lighting` 9,914 — both *higher*, and both meaningless: transparency removes
+the shadows and flat lighting raises the whole image, so a metric counting
+bright pixels counts more of everything. **The metric is blind to overall
+brightness**, which makes it valid only between figures lit identically.
+The two rows that matter above differ in nothing but the colouring.
+
+### Not fixed
+
+Recorded rather than fixed: the remedy is in how the tracer handles the
+cut's coincident geometry, which is renderer surgery and wants its own
+gate run. The measurement, its control and the two discarded controls are
+here so the next attempt starts from them rather than from the picture.
+
+The 2026-12-07 note in `SurfaceBuilder` describes a bright yellow fringe of
+exactly this shape, fixed then for the rasteriser by giving band triangles
+their own vertices — *"the fringe was not a blend at all but a third slot
+read by accident"*. The traced path shows one still.
