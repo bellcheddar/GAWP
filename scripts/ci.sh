@@ -3300,22 +3300,39 @@ SCRIPT
 ./.build/release/gawp-cli regenerate /tmp/gawp-ci-prov.png \
   /tmp/gawp-ci-regen.png > /tmp/gawp-ci-regen.log 2>&1 \
   || { echo "regeneration from the figure failed"; exit 1; }
-python3 - <<'PYEOF' || exit 1
-import zlib, struct, sys
-def pixels(path):
-    d = open(path, 'rb').read(); i = 8; idat = b''
-    while i < len(d):
-        ln = struct.unpack('>I', d[i:i+4])[0]; t = d[i+4:i+8]
-        if t == b'IDAT': idat += d[i+8:i+8+ln]
-        i += 12 + ln
-        if t == b'IEND': break
-    return zlib.decompress(idat)
-a = pixels('/tmp/gawp-ci-prov.png')
-b = pixels('/tmp/gawp-ci-regen.png')
-if a != b:
-    print('a figure regenerated from its own provenance differs from the '
-          'original'); sys.exit(1)
-PYEOF
+# **THE SAME FIGURE, NOT THE SAME BYTES.** This compared the two pixel
+# payloads with `!=` until 2026-12-15, when it failed the 1.81 release gate
+# and the cause was measured rather than guessed: eight exports of one
+# unchanged script, from one unchanged binary, gave seven identical payloads
+# and one differing by 2 bytes of 3,313,540, each by 1. A Metal renderer
+# rounds a pixel or two one value apart between runs, so a byte-exact check
+# here fails about one run in two for a reason the stage is not about. It had
+# been passing by luck.
+#
+# `png-exact.py` bounds both axes instead — at most 64 bytes may differ and
+# none by more than 2 — and the control two lines below proves it still
+# refuses a figure that is actually different. The separation is four orders
+# of magnitude: the same figure moves 2 bytes by 1, a recoloured one moves
+# 175,500 by 255.
+python3 -I scripts/png-exact.py /tmp/gawp-ci-prov.png /tmp/gawp-ci-regen.png \
+  || { echo "a figure regenerated from its own provenance differs from the \
+original"; exit 1; }
+# THE CONTROL, because a comparison that cannot fail measures nothing. The
+# same structure and the same style in a different colour is the smallest
+# change a reader would call a different figure.
+sed 's/in deep blue/in firebrick/' /tmp/gawp-ci-prov.gawp \
+  > /tmp/gawp-ci-prov-other.gawp
+grep -q firebrick /tmp/gawp-ci-prov-other.gawp \
+  || { echo "the regenerate control did not recolour its script"; exit 1; }
+./.build/release/gawp-cli run /tmp/gawp-ci-prov-other.gawp \
+  --export nature-single --out /tmp/gawp-ci-prov-other.png \
+  > /tmp/gawp-ci-prov-other.log 2>&1 \
+  || { echo "the regenerate control failed to export"; exit 1; }
+if python3 -I scripts/png-exact.py /tmp/gawp-ci-prov.png \
+     /tmp/gawp-ci-prov-other.png > /dev/null 2>&1; then
+  echo "the regenerate check passed two DIFFERENT figures; its bound is wrong"
+  exit 1
+fi
 # FRAMING: THE FIGURE MUST NOT CUT OFF ITS OWN SUBJECT.
 #
 # Framing fitted a bounding SPHERE to the view's HEIGHT, so an oriented
