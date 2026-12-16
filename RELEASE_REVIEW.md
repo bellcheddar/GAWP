@@ -31,7 +31,7 @@ does not prove.
 | `align` → `unalign` | bitwise identical | holds on 4 proteins, 1–2 chains | |
 | Solvent-excluded surface, 1UBQ protein | — | **0.14 s**, 23,471 vertices | release; 12× faster than first working version |
 | Solvent-excluded surface, 2RH1 protein | — | **1.09 s**, 120,980 vertices | release |
-| App frame rate, 1UBQ loaded | — | **60.0–60.5 fps**, 660 atoms | display-limited; measured by `ci.sh` |
+| App frame rate, 1UBQ loaded, **every frame path traced** | — | **56.7–56.9 fps**, 660 atoms | five gate runs; GPU 2.91 ms median against the 11.7 ms budget, so this is the traced frame's latency and not a budget miss |
 | Corpus, longest example | ≤ 128 tokens | **max exactly 128**, 0 over of 250,000 | |
 | Planner load / plan | "on demand" (`LLM.md` §3) | 2.9 s / 1.5 s, 16 GB MoE | |
 | `swift test` | green, no skips | **3,023 tests, 0 failures, 0 skips, 0 silent skips** | see the note below |

@@ -25363,3 +25363,74 @@ half, a traced surface compared against the rastered one at a boundary, is
 not written: it costs a meshed surface through both tiers in a suite that
 is already serialized and slow. Recorded as a known gap rather than left as
 an assumption that the title covers it.
+
+## 2026-12-16 — the one performance row the gate re-measures, it contradicts
+
+`RELEASE_REVIEW.md` §1 is the table a release signer reads first. One of its
+rows said:
+
+> | App frame rate, 1UBQ loaded | — | **60.0–60.5 fps**, 660 atoms |
+> display-limited; measured by `ci.sh` |
+
+The gate's `frames` stage loads 1UBQ and reports, across five runs:
+
+| ci24 | ci25 | ci26 | ci27 | ci28 |
+|---|---|---|---|---|
+| 56.8 | 56.7 | 56.7 | 56.9 | 56.8 |
+
+Stable to a tenth, and none of them 60.
+
+**The dates say why.** The row was written on 2026-11-18 (`b579dc2`). The
+`frames` stage began asking for `with shadows` on 2026-11-22 (`11813b4`),
+four days later, and the stage now prints *"tier C 166 of 166 frames path
+traced live"* beside the number. A rastered frame was display-limited at
+60.5; a path-traced one arrives at 56.8. The claim was true when written,
+the measurement changed under it, and the document was not told — for 24
+days and at least five gate runs.
+
+**It is not a budget miss.** The same stage reports gpu 2.91 ms median
+against an 11.7 ms budget, four times under. The row now says what the gate
+says, and says that tracing is the reason.
+
+### What the gate measures at all, enumerated
+
+The gate's measuring stages are `frames` (660 atoms), `budget` (500,000
+atoms), `surface`, and the interaction stages. **There is no 2M-atom stage
+and no surface-build timing stage.** One test in the whole suite asserts a
+millisecond budget (`SSAOTests`, median < 4.0 ms at 1080p); the 2M-atom test
+is a BYTES budget, not a frame time. So the table's 2.36/2.86 ms, its 0.89 s
+tier C render, its 0.31 ms raymarched surface and its 849k atoms/ms have no
+live measurer that I could find — not that none exists, but none in the gate
+and none in the one place a ms assertion lives.
+
+**And my first instrument for this was broken**, which is worth more than
+the result. I grepped the gate log for each number as a string: `grep -q
+"2.36"` has an unescaped dot, so it matches `2x36`, and `0.89` matched a
+`0.89 ms` line about a different quantity entirely while the claim is
+`0.89 s`. Two false positives, both of which I nearly carried forward as
+"this one is re-measured". Enumerating the stages is the instrument; grepping
+for the number is not.
+
+### The surface rows still hold, and the default figure is 5× the one they describe
+
+| | the table says | measured today, one colour |
+|---|---|---|
+| 1UBQ protein | 23,471 vertices | **23,718** |
+| 2RH1 protein | 120,980 vertices | **124,855** |
+
+Within 1% and 3% — the same figure, so those rows stand. The times could not
+be re-measured: the CLI's surface line carries vertices, triangles and
+colours, and no time.
+
+But the comparison needed `colour the protein in grey` to be fair, because
+**`show the protein as surface` with nothing else said produces 63 colours**,
+and the colour cut gives band triangles their own vertices:
+
+| | one colour | as the default draws it |
+|---|---|---|
+| 1UBQ | 23,718 | **127,815 (5.4×)** |
+| 2RH1 | 124,855 | **490,735 (3.9×)** |
+
+So the two rows describe a surface no user asks for. The figure that comes
+out of `show the protein as surface` is four to five times the mesh, and
+that is the one whose cost matters.
