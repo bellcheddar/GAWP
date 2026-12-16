@@ -1,46 +1,40 @@
-Build 81 (1.81).
+Build 82 (1.82).
 
-This one is the cartoon, and almost nothing else. If you only look at one
-thing, put a beta sheet on screen as cartoon and look at the arrows.
+Two fixes, both about a figure or a panel still working when something
+it relied on is not there.
 
-ARROWS THAT LOOK LIKE PYMOL'S
+THE DOMAINS AND UNIPROT PANELS SURVIVE A SIFTS OUTAGE
 
-The strand arrowheads were wrong in three separate ways and all three are
-fixed. They are worth knowing about separately, because each shows up on
-a different structure.
+Mapping a chain to its UniProt entry went out to PDBe's SIFTS service on
+every load, and if that service did not answer - offline, blocked, slow,
+or simply down - the UniProt panel and the Domains button went with it.
 
-A strand that is only one residue long - an isolated beta bridge, which
-DSSP calls B rather than E - used to draw as a bare arrowhead floating in
-a loop, with no shaft behind it. There were 62 of those across the test
-structures. An arrowhead with no shaft is a spearhead, so a run that
-short now draws as a loop.
+Most structure files already answer the question themselves. 26 of the
+30 test structures carry their UniProt accession AND its alignment in
+the file's own cross-reference records, 50 segments in all, and 18 of
+those sit at a shifted numbering frame - 6LU7's chain starts at UniProt
+residue 3264, and 2RH1's lysozyme fusion is numbered a thousand apart
+from its receptor. GAWP reads both records at load now and uses them
+when SIFTS does not answer.
 
-Where the head met the loop it flared into a leaf shape, because the two
-surfaces were being joined. PyMOL does not join them: it stops the strip
-at the point and caps it. GAWP does that now, so the tip is a point.
+SIFTS still wins where it replies, because it is the curated answer and
+it covers the chains a file leaves out. What changed is that its silence
+is no longer the end of the feature.
 
-The profile itself is PyMOL's, taken from its own extruder rather than
-designed to look similar - the head is one residue, the waist is half
-width, and the taper is 1.5 per sample. The thickness no longer changes
-along the arrow, which is what was making the double-edged look.
+A REGENERATED FIGURE COMES BACK THE SIZE IT LEFT
 
-STRANDS ARE FLAT AND HELICES ARE ROUND
+Every exported figure carries the script that made it, so a reviewer
+holding only the image can rebuild it. The rebuild came back at Nature
+single-column width whatever the original was: a figure exported at
+Nature double column, 2161 by 1620 pixels, regenerated at 1051 by 788,
+and a Cell double-column SVG came back at 89 mm instead of 174 mm.
 
-A strand's cross-section is a true rectangle now, with four faces and
-hard edges, instead of a rounded box. A helix is a true ellipse instead
-of a near-rectangle. Those are PyMOL's cartoon_rect and cartoon_oval
-shapes with its own default dimensions, so a figure from GAWP and a
-figure from PyMOL should now read as the same drawing.
+The figure records its canvas now - the pixels, the resolution and the
+journal preset that chose them - so the rebuild matches the original.
+Figures exported before this update still rebuild; they have no canvas
+to restore, and GAWP says so rather than changing the shape in silence.
 
-You may see some twist along a long strand where the ribbon rolls. That
-is the sheet's own right-handed twist, which is real geometry - PyMOL
-draws it too. It was measured before and after and it is not a bug that
-was introduced here.
-
-RETURN IN THE FIND BOX
-
-Option-Command-F, type a residue, a name or a motif, press Return: it now
-selects the match and zooms to it. Before this build Return found the
-match and did nothing with it, on every path except the one place that
-was tested. Try GxGxxG, DFG, PHE-129, 129PHE and E170 - all five shapes
-parse.
+A figure exported from the app's own Export command records its pixels
+and no preset, because the app exports at the window's shape rather than
+a journal's. That is deliberate: restoring a preset there would give the
+figure an aspect it never had.
