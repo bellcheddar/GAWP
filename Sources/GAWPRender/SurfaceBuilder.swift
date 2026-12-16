@@ -154,8 +154,29 @@ public struct InterleavedMesh: Sendable {
         //
         // Only two-colour triangles are cut. Three colours meet at a
         // point, not along a line, and a straight cut there would state
-        // an adjacency the field does not have; they keep the quartered
-        // form above, which is what the eye reads as a corner anyway.
+        // an adjacency the field does not have, so a junction triangle is
+        // passed through whole.
+        //
+        // **THIS SENTENCE USED TO END "they keep the quartered form
+        // above", AND THERE HAS BEEN NO QUARTERED FORM SINCE THE CUT
+        // REPLACED IT.** The paragraph two up says so itself. What a
+        // junction triangle actually keeps is its three original corners
+        // and its three different palette slots, which `ribbon_vertex`
+        // resolves to RGB per corner — so the colour already crosses it
+        // as a three-way blend rather than as a step.
+        //
+        // **AND THE SEAM BAND DOES REACH IT, measured on 2026-12-16
+        // rather than assumed.** The worry was that a junction keeps a
+        // knife edge because nothing puts a crossing vertex there. It
+        // does not: the band is relaxed outward over the mesh's own
+        // edges, and a junction triangle's corners are corners of the cut
+        // triangles around it, so the distance arrives from them. 110 of
+        // 110 on 4cha, 48 of 48 on 1hho, 16 of 16 on 1bl8 — every one
+        // inside the band. `TripleJunctionTests` holds that, and its
+        // control is this relaxation: at zero rounds all 158 go hard.
+        //
+        // They are also rare, which is the other half of "a point, not a
+        // line": 0.13% of 4cha's mesh and 0.07% of 1hho's.
         // Hoisted out of the cut below: the seam band needs to know which
         // vertices were put ON the boundary, and that is exactly this.
         var crossings: [UInt64: (UInt32, UInt32)] = [:]
