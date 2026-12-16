@@ -137,8 +137,55 @@ public final class MetalLayerHost {
         case noDrawable
     }
 
+    /// **HOW LONG `nextDrawable()` MADE THE CALLER WAIT, worst and total.**
+    ///
+    /// The release hitch has survived six explanations — the site-marker
+    /// overlay, `applyCamera`, `writeDragSentence`, the margin panels, the
+    /// pick-id raster and a resolution change that turned out not to exist
+    /// — and `BENCHMARKS.md`'s own conclusion after the sixth was that the
+    /// remaining time is *"something the actor waits for rather than
+    /// something it does, and the most likely candidate left is a drawable
+    /// the GPU has not finished with"*. Every LABELLED span on the main
+    /// actor measures 0.9 ms or less while the actor goes 48 ms without
+    /// waking, which is the signature of a block rather than of work.
+    ///
+    /// `FrameScheduler` is not the thing that would stop it. It counts
+    /// GAWP's own frame slots and returns `.noFreeBuffer` rather than
+    /// waiting — that is task 2.1's `neverBlocked` invariant and it holds.
+    /// CoreAnimation's drawable pool is a SEPARATE pool, two or three deep,
+    /// and `nextDrawable()` blocks the calling thread when none of them is
+    /// free. Nothing has ever put a clock on that call.
+    ///
+    /// Measured here rather than in the app because the call is here, and
+    /// `GAWPApp` cannot reach into the render module's frame path without
+    /// giving the renderer a hook that exists only for a test. Two clock
+    /// reads a frame, about 50 ns a second at 120 Hz, is less than the
+    /// rounding on everything it is compared against.
+    public private(set) var worstDrawableWaitMs: Double = 0
+    /// How many acquisitions took longer than half a 60 Hz frame — the
+    /// number that says whether the worst reading is a one-off or a habit.
+    public private(set) var slowDrawableWaits = 0
+    /// Every acquisition, so the worst can be read against a typical one.
+    public private(set) var drawableWaitCount = 0
+    public private(set) var totalDrawableWaitMs: Double = 0
+
+    public func resetDrawableWaits() {
+        worstDrawableWaitMs = 0
+        slowDrawableWaits = 0
+        drawableWaitCount = 0
+        totalDrawableWaitMs = 0
+    }
+
     public func beginFrame() -> FrameStart {
         guard let token = scheduler.beginFrame() else { return .noFreeBuffer }
+        let askedAt = CACurrentMediaTime()
+        defer {
+            let ms = (CACurrentMediaTime() - askedAt) * 1000
+            drawableWaitCount += 1
+            totalDrawableWaitMs += ms
+            if ms > worstDrawableWaitMs { worstDrawableWaitMs = ms }
+            if ms > 8.3 { slowDrawableWaits += 1 }
+        }
         guard layer.drawableSize.width > 0, layer.drawableSize.height > 0,
               let drawable = layer.nextDrawable() else {
             // Release the slot: a frame that cannot start must not hold a

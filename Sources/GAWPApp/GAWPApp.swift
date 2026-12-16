@@ -1461,6 +1461,43 @@ final class FrameCounter {
     static let shared = FrameCounter()
     private(set) var frames = 0
     private var started: Date?
+    /// **WHAT `nextDrawable()` COST, carried over from the render module.**
+    ///
+    /// `MetalLayerHost` measures it, because that is where the call is, and
+    /// the renderer cannot reach this counter. Copied in per frame so the
+    /// drag report can print a number alongside the main-actor spans it
+    /// has been printing since the sixth explanation failed — every
+    /// labelled span reads under 0.9 ms while the actor goes 48 ms without
+    /// waking, and `BENCHMARKS.md`'s conclusion was that what is left is
+    /// something the actor WAITS for. This is the only wait on that path
+    /// that has never been timed.
+    /// **WHY TIER C DID NOT RUN, for a report that prints a GPU number.**
+    ///
+    /// Measured 2026-12-16: `--frametest 3` on 1HHO reads 0.13 ms median
+    /// against 1UBQ's 3.13 — a figure four times the size rendering
+    /// twenty-five times cheaper. The reason is that 1HHO is NOT TRACED:
+    /// the default load gives two copies of the structure and tier C does
+    /// not draw an assembly, so the figure is rastered. The app says so in
+    /// the margin and the CLI prints a paragraph about it; the frame report
+    /// said nothing, and the absence of the `tier C … path traced live`
+    /// line was the only clue.
+    ///
+    /// A GPU figure without the tier that produced it is not comparable
+    /// with the one above it, which is what this exists to stop.
+    /// `nonisolated(unsafe) static`, following `everHadWindow`: one of the
+    /// two places that set it is off the main actor, and a one-word
+    /// diagnostic string is not worth an actor hop on the frame path.
+    nonisolated(unsafe) static var traceRefusal: String?
+    /// Whether the SCRIPT asked for shadows, separately from whether the
+    /// figure could have them. The two were one flag, and a report that
+    /// said "the script did not ask" when the script plainly did sent its
+    /// first reader to the wrong half of the condition — mine, for twenty
+    /// minutes, on 2026-12-16.
+    var askedForShadows = false
+    var drawableWaitWorst: Double = 0
+    var drawableWaitSlow = 0
+    var drawableWaits = 0
+    var drawableWaitTotal: Double = 0
 
     func tick() {
         if started == nil { started = Date() }
@@ -2481,9 +2518,59 @@ struct ShellView: View {
             }
             print(String(format: "frames %d in %.1fs  (%.1f fps), %d atoms",
                          n, seconds, rate, atoms))
+            // **WHAT `nextDrawable()` COST, printed here as well as in the
+            // drag report, because this stage runs when the drag one
+            // cannot.** The drag harness needs to post clicks and a locked
+            // screen refuses them; this needs only a window. So the one
+            // wait on the frame path that has never been timed can be read
+            // without waiting for someone to unlock a Mac.
+            //
+            // It is a BASELINE and not the release hitch: this is steady
+            // drawing with no gesture in it. What it answers is whether the
+            // call blocks at all on this machine, which decides whether
+            // "the actor is waiting for a drawable" is a live explanation
+            // or a dead one.
+            let fc = FrameCounter.shared
+            if fc.drawableWaits > 0 {
+                print(String(format:
+                    "drawable  %.1f ms worst, %.2f ms mean over %d "
+                    + "acquisitions, %d over half a 60 Hz frame",
+                    fc.drawableWaitWorst,
+                    fc.drawableWaitTotal / Double(fc.drawableWaits),
+                    fc.drawableWaits, fc.drawableWaitSlow))
+            }
             let traced = FrameCounter.shared.tracedFrames
             if traced > 0 {
                 print("tier C    \(traced) of \(n) frames path traced live")
+            } else if let why = FrameCounter.traceRefusal {
+                // **A GPU NUMBER WITHOUT ITS TIER IS NOT COMPARABLE.** See
+                // `FrameCounter.traceRefusal`: 1HHO read 0.13 ms median
+                // beside 1UBQ's 3.13 because it was rastered, and the only
+                // sign of that was a line that did not appear.
+                print("tier C    NOT TRACED — \(why), so the figure is "
+                      + "rastered. The gpu figure above is a rastered "
+                      + "frame and does not compare with a traced one.")
+            } else {
+                // The honest third case: not traced, and nothing said why.
+                // **WITH THE TWO FACTS THAT NARROW IT**, because "nothing
+                // recorded a reason" sent its first reader to the wrong
+                // half of the condition. Tracing happens only when the
+                // script ASKS and the tier allows, and `prepareTracer` —
+                // which owns every refusal message — is not even called
+                // unless both hold. So the report says which.
+                let samples = FrameCounter.shared.settledSamples
+                let asked: String
+                if FrameCounter.shared.askedForShadows {
+                    asked = "the script DID ask for shadows and no reason "
+                        + "was recorded — a refusal is going unsaid"
+                } else {
+                    asked = "the script did not ask for shadows, so "
+                        + "nothing was refused; this gpu figure is a "
+                        + "rastered frame and does not compare with a "
+                        + "traced one"
+                }
+                print("tier C    0 of \(n) frames traced: " + asked
+                      + " (\(samples) settled samples)")
             }
             // **DID THE CAMERA ACTUALLY TURN?** A spinning figure and a
             // still one both render frames at 60 fps, so the frame count
@@ -11700,10 +11787,87 @@ struct CanvasWorkspace: View {
         var shadowsRefused = false
         /// Said once, like `shadowsRefused`: this is read every frame.
         var surfaceRefused = false
+        /// Said once, for the two returns that fire when the TRACER will
+        /// not build rather than when the figure asks for something it
+        /// cannot draw. See `prepareTracer`.
+        var tracerRefused = false
         /// What `prepareTracer` last said it could not trace, so a figure
         /// that changes what is in the way is told again and one that does
         /// not is told once.
         var obstaclesSaid: String?
+
+        /// **WHY THIS FIGURE CANNOT BE TRACED, or nil when it can — and
+        /// the place the refusal is SAID.**
+        ///
+        /// Extracted 2026-12-16, because the rule existed twice and only
+        /// one copy could speak. `prepareTracer` owned every message; the
+        /// draw loop's `wantsTracing` was a six-term conjunction
+        /// re-implementing the same conditions in order to pick a settle
+        /// target, and it GATED the call to `prepareTracer`. So the moment
+        /// a figure genuinely could not be traced, the one function that
+        /// would have explained it was not called at all.
+        ///
+        /// Measured on 1HHO, which opens with `show the protein as cartoon
+        /// with shadows` like every structure does: 0 of 160 frames traced,
+        /// `decorations: the protein=shadows`, and not one word anywhere
+        /// about it — not in the margin, not in the frame report, not in
+        /// the script. The CLI, running the same four lines, prints a
+        /// paragraph naming the cause: the figure has two copies of the
+        /// structure and tier C does not draw an assembly.
+        ///
+        /// This is the repository's own commonest shape — one rule written
+        /// twice, and the copy with no message winning — so the fix is the
+        /// usual one: the rule lives here, both callers ask it, and nothing
+        /// decides "can this be traced" anywhere else.
+        ///
+        /// Said once each, through the flags below, because the draw loop
+        /// reads this every frame.
+        func whyNotTraced(scene state: SceneState,
+                          state built: SceneGPUState?) -> String? {
+            guard renderer.device.supportsRaytracing else {
+                let why = "this GPU has no ray tracing, so `with shadows` "
+                    + "cannot be drawn and the figure is rastered"
+                if !shadowsRefused {
+                    shadowsRefused = true
+                    notices.append("shadows   NOT DRAWN — \(why)")
+                }
+                FrameCounter.traceRefusal = why
+                return why
+            }
+            guard let built else { return nil }
+            let refused = TracedFigure.untraceable(state, state: built)
+            if !refused.isEmpty {
+                let why = "tier C does not draw "
+                    + ResiduePhrase.listed(refused) + ", "
+                    + TracedFigure.untraceableReason(state, state: built)
+                if !surfaceRefused {
+                    surfaceRefused = true
+                    notices.append("shadows   NOT TRACED — \(why). The "
+                                   + "figure is rastered and the script "
+                                   + "still states `with shadows`.")
+                }
+                FrameCounter.traceRefusal = why
+                return why
+            }
+            var blocked = TracedFigure.obstacles(state, state: built)
+            if !composed.isEmpty { blocked.append("more than one structure") }
+            if selfInstances != nil { blocked.append("an aligned structure") }
+            if !blocked.isEmpty {
+                let said = blocked.joined(separator: ", and ")
+                let why = "this figure has " + said
+                    + ", which tier C does not draw"
+                if obstaclesSaid != said {
+                    obstaclesSaid = said
+                    notices.append("shadows   NOT TRACED — \(why), so it "
+                                   + "is rastered. The script still states "
+                                   + "`with shadows`.")
+                }
+                FrameCounter.traceRefusal = why
+                return why
+            }
+            obstaclesSaid = nil
+            return nil
+        }
 
         func prepareTracer(scene state: SceneState,
                            state built: SceneGPUState) -> Bool {
@@ -11719,73 +11883,69 @@ struct CanvasWorkspace: View {
             //
             // ONCE. This is called from the draw loop, so an unguarded
             // notice would be sixty identical lines a second.
-            guard renderer.device.supportsRaytracing else {
-                if !shadowsRefused {
-                    shadowsRefused = true
-                    notices.append("shadows   NOT DRAWN — this GPU has no "
-                                   + "ray tracing, so the figure is rastered. "
-                                   + "The script still states `with shadows`, "
-                                   + "and a Mac that can trace will draw it.")
-                }
+            // **THE RULE AND ITS MESSAGE LIVE IN `whyNotTraced`**, which
+            // the draw loop also asks before it decides a settle target.
+            // They were two copies of the same conditions and only this one
+            // could speak; see that function for what that cost on 1HHO.
+            guard whyNotTraced(scene: state, state: built) == nil else {
                 return false
             }
-            // **A SURFACE IS TRACED FROM ITS MESH, and refused only when
-            // there is none or it is transparent.**
-            //
-            // This refused every surface, saying it "is raymarched rather
-            // than built from triangles". That was true when written and
-            // false since 1a29705: the viewport's surface is a triangle
-            // mesh in `built.ribbon`, which is the buffer the tracer takes
-            // below. `TracedFigure.untraceable` owns the rule for the
-            // export and for here, and now asks the built state whether the
-            // triangles are really there rather than assuming from the
-            // style's name.
-            let refused = TracedFigure.untraceable(state, state: built)
-            guard refused.isEmpty else {
-                if !surfaceRefused {
-                    surfaceRefused = true
-                    notices.append("shadows   NOT TRACED — tier C does not "
-                                   + "draw \(ResiduePhrase.listed(refused)), "
-                                   + TracedFigure.untraceableReason(
-                                        state, state: built)
-                                   + ". The figure is rastered and the "
-                                   + "script still states `with shadows`.")
-                }
-                return false
-            }
-            // **AND EVERYTHING ELSE ONLY THE RASTERISER DRAWS.** See
-            // `TracedFigure.obstacles`, and add what only the viewport has:
-            // other structures composed into the scene and an alignment
-            // riding on an instance transform, neither of which the
-            // tracer's single untransformed copy can show.
-            var blocked = TracedFigure.obstacles(state, state: built)
-            if !composed.isEmpty { blocked.append("more than one structure") }
-            if selfInstances != nil { blocked.append("an aligned structure") }
-            guard blocked.isEmpty else {
-                let said = blocked.joined(separator: ", and ")
-                if obstaclesSaid != said {
-                    obstaclesSaid = said
-                    notices.append("shadows   NOT TRACED — this figure has "
-                                   + said + ", which tier C does not draw, "
-                                   + "so it is rastered. The script still "
-                                   + "states `with shadows`.")
-                }
-                return false
-            }
-            obstaclesSaid = nil
             if tracedRevision == 1, tracer != nil { return true }
+            // **THE TWO SILENT RETURNS, WHICH WERE THE ONLY SILENT ONES
+            // LEFT ON THIS PATH.**
+            //
+            // Every refusal above says why — no ray tracing on the GPU, a
+            // style tier C will not draw, an assembly it cannot transform.
+            // These two did not, and they are the ones that fire when the
+            // TRACER ITSELF will not build: a pipeline that fails to
+            // compile, or an acceleration structure that comes back empty.
+            // The figure then rasters and the script still says `with
+            // shadows`, which is R2's plausible wrong answer with nothing
+            // anywhere to contradict it.
+            //
+            // Found 2026-12-16 by the frame report's own third branch —
+            // *"0 of 153 frames traced, and nothing recorded a reason"* —
+            // written that morning for exactly this shape, and firing on
+            // 1HHO within the hour.
             guard let t = try? RayTracedTierC(device: renderer.device) else {
                 tracedRevision = 0
+                if !tracerRefused {
+                    tracerRefused = true
+                    let why = "the tier C tracer would not build on this "
+                        + "device, so the figure is rastered. The script "
+                        + "still states `with shadows`."
+                    notices.append("shadows   NOT TRACED — \(why)")
+                    FrameCounter.traceRefusal =
+                        "the tier C tracer would not build on this device"
+                }
                 return false
             }
             // THE EXPORT'S OWN GATHER, not a copy of it: spheres, palette,
             // ribbon and bonds, in `RayTracedTierC.build(from:)`. The copy
             // that lived here traced no bonds, and neither did the
             // export's.
-            guard let traced = try? t.build(from: built),
+            let traced = try? t.build(from: built)
+            guard let traced,
                   traced.atoms > 0 || traced.triangles >= 1
                     || traced.bonds > 0 else {
                 tracedRevision = 0
+                if !tracerRefused {
+                    tracerRefused = true
+                    // The two cases are different and the distinction is
+                    // the whole diagnostic: a throw is a build that
+                    // failed, an empty result is a build that succeeded
+                    // and found nothing to trace.
+                    let why = traced == nil
+                        ? "building the tier C acceleration structure "
+                            + "failed for this figure"
+                        : "the tier C acceleration structure came back "
+                            + "empty — no atoms, triangles or bonds "
+                            + "reached it"
+                    notices.append("shadows   NOT TRACED — \(why), so the "
+                                   + "figure is rastered. The script still "
+                                   + "states `with shadows`.")
+                    FrameCounter.traceRefusal = why
+                }
                 return false
             }
             tracer = t
@@ -14140,6 +14300,18 @@ struct CanvasWorkspace: View {
                 // callback nobody called. A source-level test cannot tell
                 // those apart; a frame count can.
                 FrameCounter.shared.tick()
+                // The drawable wait, read off the host that measured it.
+                // Assignment rather than accumulation: the host holds the
+                // worst since its last reset, so the last frame's copy is
+                // the whole gesture's answer.
+                FrameCounter.shared.drawableWaitWorst =
+                    engine.host.worstDrawableWaitMs
+                FrameCounter.shared.drawableWaitSlow =
+                    engine.host.slowDrawableWaits
+                FrameCounter.shared.drawableWaits =
+                    engine.host.drawableWaitCount
+                FrameCounter.shared.drawableWaitTotal =
+                    engine.host.totalDrawableWaitMs
                 // **ON EVERY EXIT, which is the whole point of `defer`
                 // here.** The first version of this sat at the bottom of
                 // the closure, and the traced path returns before it: so
@@ -14244,15 +14416,21 @@ struct CanvasWorkspace: View {
                 // off the REQUEST alone sent those figures chasing 256
                 // raster samples for an image that stopped improving at 20,
                 // which is twelve times the GPU for nothing.
-                let wantsTracing = TracedFigure.wanted(sceneState)
-                    && TracedFigure.untraceable(
-                        sceneState, state: engine.scene).isEmpty
-                    && TracedFigure.obstacles(
-                        sceneState, state: engine.scene).isEmpty
-                    && engine.composed.isEmpty
-                    && engine.selfInstances == nil
-                    && engine.renderer.device.supportsRaytracing
+                // **ONE RULE, ASKED — NOT RE-IMPLEMENTED.** This was a
+                // six-term conjunction repeating every check
+                // `prepareTracer` makes, and because it GATED the call to
+                // `prepareTracer`, a figure that could not be traced
+                // silenced the only function that would have said so. 1HHO
+                // opened with `with shadows` in its script and rastered
+                // without a word. See `Engine.whyNotTraced`.
+                let askedForShadows = TracedFigure.wanted(sceneState)
+                let cannotTrace = askedForShadows
+                    ? engine.whyNotTraced(scene: sceneState,
+                                          state: engine.scene)
+                    : nil
+                let wantsTracing = askedForShadows && cannotTrace == nil
                 FrameCounter.shared.wantsTracing = wantsTracing
+                FrameCounter.shared.askedForShadows = askedForShadows
                 // Before `settling` is read, which asks the accumulator.
                 let cameraMoved = engine.cameraMovedSinceLastFrame()
                 FrameCounter.shared.drawableWidth = drawable.texture.width

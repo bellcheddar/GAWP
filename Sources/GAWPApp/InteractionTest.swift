@@ -3298,6 +3298,23 @@ extension InteractionTest {
             + "worst gap BETWEEN two draws — the first is the renderer and "
             + "the view, the second is everything else on this actor",
             counter.worstInDraw, counter.worstBetweenDraws))
+        // **AND THE ONE WAIT ON THIS PATH THAT HAD NEVER BEEN TIMED.**
+        //
+        // Six explanations for the release hitch have failed and every
+        // labelled main-actor span reads under 0.9 ms, so what is left is
+        // something the actor waits for. `FrameScheduler` never waits —
+        // task 2.1's invariant, still true — but CoreAnimation's drawable
+        // pool is a different pool, and `nextDrawable()` blocks when none
+        // of it is free. `MetalLayerHost` times that call now.
+        if counter.drawableWaits > 0 {
+            let mean = counter.drawableWaitTotal
+                / Double(counter.drawableWaits)
+            print(String(format:
+                "drag      nextDrawable: %.1f ms worst, %.2f ms mean over "
+                + "%d acquisitions, %d of them over half a 60 Hz frame",
+                counter.drawableWaitWorst, mean, counter.drawableWaits,
+                counter.drawableWaitSlow))
+        }
         if let blocked = Self.stopWatchingMainActor(released: released) {
             print(String(format:
                 "drag      main actor: %.1f ms the longest it went without "

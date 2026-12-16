@@ -1534,6 +1534,63 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   stage "frames"
   frame_check frames ./build/GAWP.app/Contents/MacOS/GAWP -ApplePersistenceIgnoreState YES \
     --open 1ubq --frametest 3
+  # **AND A FIGURE THAT CANNOT BE TRACED MUST SAY SO, which is a
+  # different check from whether it traces.**
+  #
+  # Every structure opens with `with shadows` (Marc, 2026-11-29). 1HHO
+  # opens as a two-copy assembly and tier C does not draw one, so it
+  # rasters — correctly. What was wrong until 2026-12-16 is that it
+  # rastered in SILENCE: `prepareTracer` owns every refusal message and
+  # the draw loop's own copy of the same conditions gated the call, so the
+  # one function that would have explained it was never reached. The
+  # figure came out at 0.13 ms a frame against 1UBQ's 3.13, with nothing
+  # anywhere saying why, while the script went on stating `with shadows`.
+  #
+  # This asserts the SENTENCE, not the tier: a rastered figure is a fine
+  # outcome and an unexplained one is not. The two phrases it refuses are
+  # the frame report's own "nothing recorded a reason" branches, which
+  # exist to catch exactly this and would otherwise only ever be read by
+  # someone already suspicious.
+  stage "frames · an assembly says why it is not traced"
+  as_log=/tmp/gawp-ci-assembly.log
+  set +e
+  timeout 90 ./build/GAWP.app/Contents/MacOS/GAWP \
+    -ApplePersistenceIgnoreState YES --window 1440x900 \
+    --open 1hho --frametest 3 > "$as_log" 2>&1
+  as_rc=$?
+  set -e
+  if [ "$as_rc" -ne 0 ]; then
+    echo "the assembly frame check failed to run:" >&2
+    tail -5 "$as_log" >&2
+    exit 1
+  fi
+  grep -E "^tier C" "$as_log" | sed 's/^/frames    /'
+  if grep -q "nothing recorded a reason\|a refusal is going unsaid" \
+       "$as_log"; then
+    echo "1HHO traced no frames and nothing said why — the refusal is" >&2
+    echo "going unsaid again. See Engine.whyNotTraced." >&2
+    exit 1
+  fi
+  grep -q "tier C    NOT TRACED" "$as_log" || {
+    echo "1HHO did not report a tier C refusal at all. Either it traces" >&2
+    echo "now — in which case this stage should assert that instead — or" >&2
+    echo "the report stopped naming the tier." >&2
+    exit 1; }
+  grep -q "copies of the structure" "$as_log" || {
+    echo "1HHO was refused for a reason other than being an assembly:" >&2
+    grep -E "^tier C" "$as_log" >&2
+    exit 1; }
+  # THE CONTROL: the same report on a structure that DOES trace must not
+  # say any of the above, or the greps above pass on every figure.
+  grep -q "path traced live" /tmp/gawp-ci-frames.log 2>/dev/null \
+    || ./build/GAWP.app/Contents/MacOS/GAWP \
+         -ApplePersistenceIgnoreState YES --window 1440x900 \
+         --open 1ubq --frametest 3 > /tmp/gawp-ci-frames.log 2>&1
+  grep -q "tier C    NOT TRACED" /tmp/gawp-ci-frames.log && {
+    echo "the control refused too: 1UBQ is not traced either, so the" >&2
+    echo "assertion above is about the whole app and not about 1HHO." >&2
+    exit 1; }
+  echo "frames    control: 1UBQ on the same report is traced, not refused"
   # FROM A DIFFERENT DIRECTORY, because the app resolved fixtures against the
   # working directory and so loaded nothing unless launched from the project
   # root — while passing every test, all of which ran from the project root.
