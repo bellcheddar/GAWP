@@ -25281,3 +25281,22 @@ A fourth `viewProjection` turned up in `SurfaceRaymarch` and is NOT a
 fourth copy — it is the raymarcher's own `Uniforms`, with
 `inverseViewProjection` second and its own buffer. Recorded because the
 grep that found it looked exactly like a finding.
+
+### And the same hole, swept for across the whole tree
+
+The `view`/`viewProjection` case is the kind that is never alone, so every
+source assertion in the repository was asked the same question
+mechanically: is this needle a proper substring of a longer identifier in
+the file the test reads, with no standalone occurrence to match?
+
+**68 test files read product source. 132 identifier needles. 3 flagged, and
+all three are negative assertions** — `!contains("tessellat")`,
+`!contains("ground")`, `!contains("LYS")` — where matching more broadly is
+STRICTER, not weaker, so none is a defect.
+
+So the hole was not systemic, and the sweep is recorded because a negative
+result from a question actually asked is worth more than the same question
+left unasked. The script is one regex and could be made a test; it is not
+one, because at 132 needles and three known-good hits it would spend every
+run re-proving a thing that is already answered, and the next needle to go
+wrong will be a new identifier in a new file rather than one of these.
