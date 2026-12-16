@@ -24546,9 +24546,20 @@ Unlocking the screen is Marc's; nothing here can do it.
 Marc: *"decision in, release 1.80 to all 3 surfaces"*. The number named
 the surface that was behind rather than a build to cut: `origin/main` sat
 at `2673a04`, the **1.80** release commit, while the site and TestFlight
-both served **1.81**. So GitHub was the gap, and nothing in the app had
-changed since the 1.81 binary was notarised — aligning the three is a
-push, not a rebuild.
+both served **1.81**. So GitHub was the gap, and aligning the three is a
+push rather than a rebuild.
+
+**CORRECTED, SAME DAY, BECAUSE THE FIRST VERSION OF THIS PARAGRAPH SAID
+"nothing in the app had changed since the 1.81 binary was notarised" AND
+THAT IS FALSE.** The binary was built at `124321c`, which is what
+`build-1.81` tags, and one source commit landed after it: `2d24a92`, the
+`_struct_ref` fallback — `MMCIFReader`, `Structure`, `EntityResolver`,
+`DomainAnnotations` and `GAWPApp`, 272 insertions. So the shipped 1.81
+does **not** carry the SIFTS-outage fallback; the repository does. The
+push aligns the three surfaces on the 1.81 *release*, and leaves one real
+change unreleased. Written here rather than quietly fixed because this
+file's neighbouring entry is about prose that stopped being true, and the
+author of that entry managed it again four hours later.
 
 | surface | before | after |
 |---|---|---|
