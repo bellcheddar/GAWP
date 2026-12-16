@@ -24812,3 +24812,81 @@ UniProt panel and the Domains button with it. And
 `FigureProvenance.canvas` — a figure regenerated from its own provenance
 comes back the size it was exported at, where a `nature-double` figure
 used to come back as `nature-single`.
+
+## 2026-12-16 — the seventh hypothesis, and what looking for it found
+
+`BENCHMARKS.md`'s own conclusion after six failed explanations of the
+release hitch was that the remaining time is *"something the actor waits
+for rather than something it does, and the most likely candidate left is a
+drawable the GPU has not finished with"*. Nothing had ever put a clock on
+`nextDrawable()`.
+
+`MetalLayerHost` times it now, and `FrameScheduler` was never the thing
+that would have stopped it: that counts GAWP's own frame slots and returns
+`.noFreeBuffer` rather than waiting — task 2.1's `neverBlocked`, still
+true — while CoreAnimation's drawable pool is a separate pool two or three
+deep whose `nextDrawable()` blocks the caller.
+
+### Measured, on steady frames
+
+| structure | acquisitions | worst | mean | over half a 60 Hz frame |
+|---|---|---|---|---|
+| 1CRN | 160 | 6.3 ms | 0.14 ms | **0** |
+| 1UBQ | 167 | 1.0 ms | 0.09 ms | **0** |
+| 1HHO | 166 | 0.9 ms | 0.09 ms | **0** |
+| 1ATP | 152 | 1.0 ms | 0.10 ms | **0** |
+| 4CHA | 157 | 0.9 ms | 0.08 ms | **0** |
+
+**802 acquisitions, not one of them over 8.3 ms.** So the pool is not
+starved on this machine and the seventh hypothesis is dead for steady
+drawing. It is not yet dead for the release itself, which is a different
+moment — the instrument prints in the drag report too, and that report
+needs an unlocked screen to post its clicks. The screen was unlocked for
+gate run 24 and locked again within the hour.
+
+### The main-actor gaps, run 24, which do not scale with the structure
+
+| | gap in the half second after the release |
+|---|---|
+| 1UBQ · 660 atoms | **48.4 ms** |
+| 1ATP · 3,070 atoms | 33.1 ms |
+| 1UBQ surface | 53.5 ms |
+
+The recorded conclusion was *"it is proportional to size"* — 1UBQ a few
+ms, 1ATP 33, 6VXX 46–49. Today the SMALLEST structure has the LARGEST
+gap. Proportionality is not holding, which is worth knowing before a
+seventh explanation is built on it.
+
+### And the frame report was not comparable with itself
+
+1HHO: **0.13 ms median** against 1UBQ's 3.13 — a figure four times the
+size rendering twenty-five times cheaper. The cause is that 1HHO is not
+traced, and the only sign of it was the `tier C … path traced live` line
+not appearing. A GPU figure without the tier that produced it cannot be
+read beside one that has it, so the report names the tier now, in three
+branches: traced, refused with a reason, and **not traced with no reason
+recorded**.
+
+The third branch was written for a case nobody had seen. It fired on 1HHO
+within the hour, and what it found is in `ea6ba5f`: one rule written
+twice, the copy with no message gating the copy that had one, so a figure
+that genuinely could not be traced silenced the only function that would
+have said why. 1HHO had been opening with `with shadows` in its script and
+rastering without a word — in the margin, in the report, anywhere.
+
+Its first wording cost twenty minutes of looking in the wrong place: it
+read *"the script did NOT ask for shadows"* off `wantsTracing`, which is
+not "asked" but "asked AND can". A diagnostic that names the wrong half
+of a conjunction is worse than one that says nothing, because it is
+believed. The two are separate flags now.
+
+### What is still open
+
+1ATP's GPU p95 at rest, traced live at 1440x900, over five runs: 11.6,
+19.0, 20.4, 21.5, 24.7 ms against a printed budget of 11.7. The MEDIAN is
+steady at 5.0–5.2 and the same structure under a drag measures 5.70 ms
+p95, so the p95 at rest is a tail of a few settling frames rather than a
+level — and the budget printed beside it is the INTERACTIVE one. Recorded,
+not acted on, and not silenced: whether a resting traced frame has a
+budget of its own is a question for the author, and raising this one to
+make the number fit is the thing §0 forbids.
