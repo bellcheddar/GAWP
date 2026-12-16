@@ -3294,12 +3294,51 @@ hide water
 show the protein as cartoon in deep blue
 export at 1200x900 as png
 SCRIPT
-./.build/release/gawp-cli run /tmp/gawp-ci-prov.gawp --export nature-single \
+# **`nature-double`, AND THE PRESET IS THE POINT OF THE STAGE NOW.**
+#
+# This exported at `nature-single` and `regenerate` passed `nature-single`
+# as a LITERAL, so the stage agreed with the defect: a figure exported at
+# any other preset regenerated at this one. Measured 2026-12-16 —
+# `nature-double` is 2161x1620 and came back 1051x788, a different
+# journal's column and under half the linear size, with task 4.17 claiming
+# "a reviewer can regenerate from the figure". The shape now travels in
+# `gawp:canvas` and this stage exports at a preset the old literal would
+# get wrong.
+./.build/release/gawp-cli run /tmp/gawp-ci-prov.gawp --export nature-double \
   --out /tmp/gawp-ci-prov.png > /tmp/gawp-ci-prov.log 2>&1 \
   || { echo "export failed"; exit 1; }
 ./.build/release/gawp-cli regenerate /tmp/gawp-ci-prov.png \
   /tmp/gawp-ci-regen.png > /tmp/gawp-ci-regen.log 2>&1 \
   || { echo "regeneration from the figure failed"; exit 1; }
+# THE SHAPE, FROM THE FILES' OWN HEADERS, before the pixels are compared.
+# `png-exact.py` would fail on a size change too — as a payload-length
+# mismatch, which names the symptom and not the cause.
+prov_size=$(python3 -I scripts/png-size.py /tmp/gawp-ci-prov.png) || exit 1
+regen_size=$(python3 -I scripts/png-size.py /tmp/gawp-ci-regen.png) || exit 1
+echo "figures   regenerated at $regen_size, original $prov_size"
+[ "$prov_size" = "$regen_size" ] || {
+  echo "a figure regenerated from its own provenance came back a different \
+shape: $regen_size, where the original is $prov_size. The canvas in \
+gawp:canvas is not reaching the regeneration."
+  exit 1; }
+# AND THE CONTROL FOR IT: the two presets must actually differ, or the
+# equality above is satisfied by every preset being the same size and the
+# stage measures nothing.
+./.build/release/gawp-cli run /tmp/gawp-ci-prov.gawp --export nature-single \
+  --out /tmp/gawp-ci-prov-single.png > /tmp/gawp-ci-prov-single.log 2>&1 \
+  || { echo "the regenerate shape control failed to export"; exit 1; }
+single_size=$(python3 -I scripts/png-size.py /tmp/gawp-ci-prov-single.png) \
+  || exit 1
+[ "$single_size" != "$prov_size" ] || {
+  echo "nature-single and nature-double both export $prov_size, so the \
+shape check above cannot fail"
+  exit 1; }
+echo "figures   control: the same script at nature-single is $single_size"
+# And the regeneration must not have silently become that one.
+[ "$regen_size" != "$single_size" ] || {
+  echo "the regeneration came back at nature-single's shape, which is the \
+literal this stage was written to catch"
+  exit 1; }
 # **THE SAME FIGURE, NOT THE SAME BYTES.** This compared the two pixel
 # payloads with `!=` until 2026-12-15, when it failed the 1.81 release gate
 # and the cause was measured rather than guessed: eight exports of one

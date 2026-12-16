@@ -59,15 +59,100 @@ public struct FigureProvenance: Sendable, Equatable {
     public let application: String
     /// When, to the second.
     public let created: Date
+    /// **THE SHAPE THE FIGURE WAS ACTUALLY WRITTEN AT.**
+    ///
+    /// Measured 2026-12-16: a figure exported at `nature-double`
+    /// (2161x1620) and handed to `gawp-cli regenerate` came back
+    /// **1051x788** — a different journal's column width, less than half
+    /// the linear size. `regenerate` passed `exportPreset: "nature-single"`
+    /// as a literal, because the provenance it reads had nothing to say
+    /// about the canvas and something had to be chosen.
+    ///
+    /// That is 4.17's promise — *"a reviewer can regenerate from the
+    /// figure"* — kept for the CONTENT and broken for the SHAPE, and a
+    /// reviewer who regenerates a figure cannot put it back in the slot it
+    /// came from.
+    ///
+    /// **RECORDING IT REVEALS NOTHING NEW.** `BENCHMARKS.md` left this as a
+    /// decision for the author on the grounds that it *"would change what a
+    /// published figure carries"*. It does not: a PNG states its pixel size
+    /// in the IHDR and an SVG in its own header, so every figure already
+    /// publishes its canvas. The provenance restates what the container
+    /// says, which is why this is a defect fixed rather than a decision
+    /// asked for.
+    ///
+    /// `nil` for a figure written before this existed. The reader is
+    /// tolerant on purpose: the field is new, old figures are regenerable,
+    /// and refusing one over a missing canvas would break the promise this
+    /// exists to keep.
+    public let canvas: Canvas?
+
+    /// Pixels, dots per inch, and the preset that chose them.
+    ///
+    /// The PRESET is the part `regenerate` needs — it is what `run` takes —
+    /// and the pixels are what a reader can check against the file itself.
+    /// Both are recorded because a preset's dimensions could change between
+    /// versions, and then the pixels say which one was meant.
+    public struct Canvas: Sendable, Equatable {
+        public let pixelWidth: Int
+        public let pixelHeight: Int
+        public let dpi: Int
+        /// The `run --export` spelling, e.g. `nature-double-column`, or nil
+        /// where no preset chose the shape — the app's own export, which
+        /// uses the window's aspect.
+        public let preset: String?
+
+        public init(pixelWidth: Int, pixelHeight: Int, dpi: Int,
+                    preset: String? = nil) {
+            self.pixelWidth = pixelWidth
+            self.pixelHeight = pixelHeight
+            self.dpi = dpi
+            self.preset = preset
+        }
+
+        /// One line, parseable and readable: `2161x1620 @300dpi
+        /// preset=nature-double-column`.
+        public var rendered: String {
+            let base = "\(pixelWidth)x\(pixelHeight) @\(dpi)dpi"
+            guard let preset, !preset.isEmpty else { return base }
+            return base + " preset=" + preset
+        }
+
+        /// Tolerant by design — see `canvas`. Anything unparseable reads as
+        /// no canvas rather than as an error, because a figure is still
+        /// regenerable without one.
+        public static func parse(_ text: String) -> Canvas? {
+            let parts = text.split(separator: " ")
+            guard let shape = parts.first else { return nil }
+            let wh = shape.split(separator: "x")
+            guard wh.count == 2, let w = Int(wh[0]), let h = Int(wh[1]),
+                  w > 0, h > 0 else { return nil }
+            var dpi = 0
+            var preset: String?
+            for p in parts.dropFirst() {
+                if p.hasPrefix("@"), p.hasSuffix("dpi") {
+                    dpi = Int(p.dropFirst().dropLast(3)) ?? 0
+                } else if p.hasPrefix("preset=") {
+                    let name = String(p.dropFirst("preset=".count))
+                    preset = name.isEmpty ? nil : name
+                }
+            }
+            guard dpi > 0 else { return nil }
+            return Canvas(pixelWidth: w, pixelHeight: h, dpi: dpi,
+                          preset: preset)
+        }
+    }
 
     public init(script: String, stamp: ScriptStamp,
                 application: String = "GAWP",
-                created: Date = Date()) {
+                created: Date = Date(),
+                canvas: Canvas? = nil) {
         self.script = script
         self.stamp = stamp
         self.application = application
         self.created = Date(timeIntervalSince1970:
                             created.timeIntervalSince1970.rounded(.down))
+        self.canvas = canvas
     }
 
     /// Keys used in both containers. `gawp:script` is the one that matters;
@@ -77,6 +162,9 @@ public struct FigureProvenance: Sendable, Equatable {
         case stamp = "gawp:stamp"
         case application = "gawp:application"
         case created = "gawp:created"
+        /// The canvas, so a regeneration comes back the same shape. See
+        /// `canvas`.
+        case canvas = "gawp:canvas"
         /// A one-line human summary, so someone running `exiftool` sees
         /// something intelligible before they find the script.
         case summary = "Description"
@@ -100,13 +188,20 @@ public struct FigureProvenance: Sendable, Equatable {
         let summary = "Figure generated by \(application) from a "
                     + "\(lines.count)-line GAWP script embedded in "
                     + "\(Key.script.rawValue); see gawp.app to regenerate."
-        return [
+        var out: [(key: String, value: String)] = [
             (Key.script.rawValue, script),
             (Key.stamp.rawValue, stamp.render()),
             (Key.application.rawValue, application),
             (Key.created.rawValue, Self.formatter().string(from: created)),
             (Key.summary.rawValue, summary),
         ]
+        // Written only when there is one. An empty `gawp:canvas` would read
+        // as a canvas that failed to parse rather than as a figure from
+        // before the field existed, and the two deserve different answers.
+        if let canvas {
+            out.append((Key.canvas.rawValue, canvas.rendered))
+        }
+        return out
     }
 
     /// Whether every key fits the container's limit.
@@ -136,7 +231,8 @@ public struct FigureProvenance: Sendable, Equatable {
         return FigureProvenance(
             script: script, stamp: stamp,
             application: entries[Key.application.rawValue] ?? "unknown",
-            created: created)
+            created: created,
+            canvas: entries[Key.canvas.rawValue].flatMap(Canvas.parse))
     }
 
     /// Whether the embedded script actually parses — the strongest form of

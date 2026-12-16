@@ -2428,7 +2428,9 @@ func executeScript(_ script: Script, to outPath: String,
        FigureFormat.isVector(effectiveFormat) {
         let record = FigureProvenance(
             script: scene.script.joined(separator: "\n"),
-            stamp: stamp, application: "GAWP", created: Date())
+            stamp: stamp, application: "GAWP", created: Date(),
+            canvas: .init(pixelWidth: plan.pixelWidth, pixelHeight: height,
+                          dpi: plan.dpi, preset: preset.exportID))
         // THE BUILD ITSELF IS IN `VectorFigure`, SHARED WITH THE APP.
         //
         // Task 4b.5: it lived here and nowhere else, which is why the app
@@ -2528,7 +2530,11 @@ func executeScript(_ script: Script, to outPath: String,
     // separated by one drag into a folder; embedded, they cannot.
     let record = FigureProvenance(
         script: scene.script.joined(separator: "\n"),
-        stamp: stamp, application: "GAWP", created: Date())
+        stamp: stamp, application: "GAWP", created: Date(),
+        // THE SHAPE TRAVELS TOO. See `FigureProvenance.canvas`: without it
+        // `regenerate` had to pick a preset, and picked a literal.
+        canvas: .init(pixelWidth: plan.pixelWidth, pixelHeight: height,
+                      dpi: plan.dpi, preset: preset.exportID))
     if !record.keysFit(.png) {
         // Reported, not truncated. A PNG keyword silently truncates past 79
         // characters, and a half-written provenance block is worse than none
@@ -2678,10 +2684,10 @@ func runScript(path: String, exportPreset: String,
                outPath: String) throws {
     let text = try String(contentsOfFile: path, encoding: .utf8)
     let script = try Script.parse(text)
-    guard let preset = JournalPreset.allCases.first(where: {
-        $0.rawValue.lowercased().replacingOccurrences(of: " ", with: "-")
-            .hasPrefix(exportPreset.lowercased())
-    }) else { throw ScriptRunFailure.unknownPreset(exportPreset) }
+    // The same prefix rule, now shared with what a figure RECORDS: see
+    // `JournalPreset.exportID`.
+    guard let preset = JournalPreset.matching(exportPreset)
+    else { throw ScriptRunFailure.unknownPreset(exportPreset) }
 
     var figure = FigureAppearance()
     figure.background = "white"

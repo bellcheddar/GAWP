@@ -13790,7 +13790,18 @@ struct CanvasWorkspace: View {
         let record = script.isEmpty ? nil : FigureProvenance(
             script: script.joined(separator: "\n"),
             stamp: ScriptStamp(locale: .enGB, authoredWith: nil),
-            application: "GAWP", created: Date())
+            application: "GAWP", created: Date(),
+            // **PIXELS YES, PRESET NO**, and the distinction is the point.
+            // The preset in scope here sets the physical WIDTH in
+            // millimetres; the HEIGHT comes from the window. So the shape
+            // is not the preset's shape, and recording the preset would
+            // have `regenerate` restore an aspect this figure never had —
+            // the same wrong answer as the literal it replaces, arrived at
+            // more politely.
+            canvas: .init(pixelWidth: pixelWidth, pixelHeight: pixelHeight,
+                          dpi: Int((Double(pixelWidth)
+                                    / (Double(preset.widthMillimetres)
+                                       / 25.4)).rounded())))
         // The shift that centres the figure under the chrome has no meaning
         // in a file, and neither does the room the framing leaves for a
         // turn: see `Camera.asStill`. This was its own copy of the shift
@@ -13993,7 +14004,14 @@ struct CanvasWorkspace: View {
         let record = script.isEmpty ? nil : FigureProvenance(
             script: script.joined(separator: "\n"),
             stamp: ScriptStamp(locale: .enGB, authoredWith: nil),
-            application: "GAWP", created: Date())
+            application: "GAWP", created: Date(),
+            // **NO PRESET, AND THAT IS THE HONEST VALUE.** ⌘E exports at
+            // the window's aspect, so no journal preset chose this shape;
+            // recording one would tell `regenerate` to restore a canvas
+            // the figure never had. The pixels are recorded, so a reader
+            // can still see what the original was.
+            canvas: .init(pixelWidth: frame.width,
+                          pixelHeight: frame.height, dpi: dpi))
         // PROVENANCE ONLY WHERE THE CONTAINER CARRIES IT. TIFF has no
         // `iTXt`, so `Container.carriesProvenance` is false for it and a
         // TIFF figure is NOT regenerable. Passing the record anyway would

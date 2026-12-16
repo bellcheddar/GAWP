@@ -1652,8 +1652,37 @@ do {
         // second export path would be the sixth duplication of this session,
         // and a regeneration that took a DIFFERENT path to the original would
         // prove nothing about the original.
+        // **THE SHAPE COMES FROM THE FIGURE NOW, NOT FROM A LITERAL.**
+        //
+        // This passed `exportPreset: "nature-single"` whatever it was
+        // handed. Measured 2026-12-16: a figure exported at
+        // `nature-double` — 2161x1620 — regenerated as 1051x788, a
+        // different journal's column and under half the linear size. Task
+        // 4.17 is *"a reviewer can regenerate from the figure"*, and a
+        // reviewer who cannot put the result back in the slot it came from
+        // has not been given that.
+        //
+        // The gate could not see it either: its `regenerate` stage exports
+        // with the very preset this literal named, so the stage and the
+        // defect agreed. It exports at `nature-double` now.
+        //
+        // A figure from before `gawp:canvas` existed has no preset to
+        // restore, and so does one the app exported at its window's aspect.
+        // Both still regenerate — the script is what 4.17 is about — but
+        // the shape is then THIS tool's choice and says so, rather than
+        // arriving silently.
+        let canvas = FigureProvenance.read(entries)?.canvas
+        let preset = canvas?.preset ?? "nature-single"
+        if let canvas {
+            print("canvas    \(canvas.rendered)")
+        }
+        if canvas?.preset == nil {
+            print("canvas    the figure records no preset, so this "
+                  + "regeneration is nature-single — its shape is GAWP's "
+                  + "choice, not the original's")
+        }
         print("regenerate → \(out)")
-        try runScript(path: tmp.path, exportPreset: "nature-single",
+        try runScript(path: tmp.path, exportPreset: preset,
                       outPath: out)
         try? FileManager.default.removeItem(at: tmp)
         exit(0)

@@ -160,4 +160,94 @@ struct FigureProvenanceTests {
         #expect(back.created == p.created,
                 "\(back.created) != \(p.created)")
     }
+
+    /// **THE CANVAS, BECAUSE A REGENERATION THAT CHANGES SHAPE IS NOT THE
+    /// FIGURE.**
+    ///
+    /// Measured 2026-12-16 before this field existed: a figure exported at
+    /// `nature-double` (2161x1620) came back from `gawp-cli regenerate` as
+    /// 1051x788 — a different journal's column — because `regenerate`
+    /// passed `nature-single` as a literal, having nothing in the
+    /// provenance to ask.
+    @Test("the canvas round-trips, preset and all")
+    func canvasRoundTrips() throws {
+        let p = FigureProvenance(
+            script: "hide water", stamp: ScriptStamp(),
+            canvas: .init(pixelWidth: 2161, pixelHeight: 1620, dpi: 300,
+                          preset: "nature-double-column"))
+        var metadata: [String: String] = [:]
+        for (k, v) in p.entries() { metadata[k] = v }
+        #expect(metadata["gawp:canvas"]
+                == "2161x1620 @300dpi preset=nature-double-column")
+        let back = try #require(FigureProvenance.read(metadata))
+        let c = try #require(back.canvas)
+        #expect(c.pixelWidth == 2161 && c.pixelHeight == 1620)
+        #expect(c.dpi == 300)
+        #expect(c.preset == "nature-double-column")
+        #expect(back == p, "the whole record did not survive the round trip")
+    }
+
+    /// **NO PRESET IS A VALUE, NOT A GAP.** The app exports at the window's
+    /// aspect, so no journal preset chose the shape; a record that invented
+    /// one would have `regenerate` restore a canvas the figure never had.
+    @Test("a canvas with no preset survives as a canvas with no preset")
+    func canvasWithoutPreset() throws {
+        let p = FigureProvenance(
+            script: "hide water", stamp: ScriptStamp(),
+            canvas: .init(pixelWidth: 1600, pixelHeight: 1000, dpi: 220))
+        var metadata: [String: String] = [:]
+        for (k, v) in p.entries() { metadata[k] = v }
+        #expect(metadata["gawp:canvas"] == "1600x1000 @220dpi")
+        let c = try #require(FigureProvenance.read(metadata)?.canvas)
+        #expect(c.preset == nil, "a preset was invented: \(c.preset ?? "")")
+        #expect(c.pixelWidth == 1600 && c.dpi == 220)
+    }
+
+    /// **A FIGURE FROM BEFORE THE FIELD IS STILL REGENERABLE**, which is
+    /// why the reader is tolerant rather than strict. Task 4.17 is about
+    /// the script; refusing an old figure over a missing canvas would
+    /// break the promise the canvas exists to complete.
+    @Test("no canvas, and nonsense in its place, both read as no canvas")
+    func canvasIsOptionalAndTolerant() throws {
+        var old: [String: String] = [:]
+        for (k, v) in FigureProvenance(script: "hide water",
+                                       stamp: ScriptStamp()).entries() {
+            old[k] = v
+        }
+        #expect(old["gawp:canvas"] == nil,
+                "a record with no canvas wrote the key anyway")
+        let back = try #require(FigureProvenance.read(old))
+        #expect(back.canvas == nil)
+
+        for junk in ["", "wide", "0x0 @300dpi", "2161x1620",
+                     "2161x1620 @0dpi", "AxB @300dpi"] {
+            var m = old
+            m["gawp:canvas"] = junk
+            let why = "\"\(junk)\" parsed as a canvas; a half-read shape "
+                + "is worse than none, because regenerate would act on it"
+            #expect(FigureProvenance.read(m)?.canvas == nil, "\(why)")
+        }
+    }
+
+    /// The identifier a figure RECORDS and the one `run --export` ACCEPTS
+    /// have to be the same string. They were two copies of
+    /// `rawValue.lowercased().replacing(" ", "-")` written out per call
+    /// site — five of them — and this is the pair that matters.
+    @Test("every preset's recorded id is one run would accept")
+    func presetIDsResolve() throws {
+        for preset in JournalPreset.allCases {
+            let id = preset.exportID
+            #expect(!id.contains(" "), "\(id) carries a space")
+            #expect(id == id.lowercased(), "\(id) is not lower case")
+            let back = try #require(JournalPreset.matching(id),
+                                    "run would not accept \(id)")
+            let wrong = "\(id) resolves to \(back.rawValue), not "
+                + "\(preset.rawValue)"
+            #expect(back == preset, "\(wrong)")
+        }
+        // The prefix rule the command line has always used.
+        #expect(JournalPreset.matching("nature-double") == .natureDouble)
+        #expect(JournalPreset.matching("") == nil)
+        #expect(JournalPreset.matching("not-a-journal") == nil)
+    }
 }

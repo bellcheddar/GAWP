@@ -101,6 +101,32 @@ public enum JournalPreset: String, Sendable, Equatable, CaseIterable {
     case poster
     case thesis
 
+    /// **THE `--export` SPELLING, IN ONE PLACE.**
+    ///
+    /// `rawValue.lowercased().replacingOccurrences(of: " ", with: "-")` was
+    /// written out five times across the CLI — once where a preset is
+    /// resolved from the command line and four times where one is printed —
+    /// and `FigureProvenance.Canvas` needed a sixth. A spelling repeated
+    /// per call site is the two-sources defect this repository keeps
+    /// finding: the WRITER of an identifier and its READER have to agree,
+    /// and agreement held by convention is agreement until someone edits
+    /// one of them.
+    ///
+    /// So the identifier a figure records and the identifier `run` accepts
+    /// come from here and from `matching(_:)` below, which is the same
+    /// prefix rule the command line has always used.
+    public var exportID: String {
+        rawValue.lowercased().replacingOccurrences(of: " ", with: "-")
+    }
+
+    /// The preset a `--export` argument names, by the prefix rule: a
+    /// command line may say `nature-double` for `nature-double-column`.
+    public static func matching(_ id: String) -> JournalPreset? {
+        let want = id.lowercased()
+        guard !want.isEmpty else { return nil }
+        return allCases.first { $0.exportID.hasPrefix(want) }
+    }
+
     /// Final width on the page, in millimetres.
     ///
     /// §8 gives Nature single column as 89 mm; the rest are each journal's
