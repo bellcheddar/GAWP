@@ -24540,3 +24540,69 @@ the export stage, all `NOT VERIFIED — the session is LOCKED`. The Mac
 locked after run 18. Those stages report honestly instead of passing, so
 the gate's EXIT:0 is sound, but it covers 11 fewer checks than run 18 did.
 Unlocking the screen is Marc's; nothing here can do it.
+
+## 2026-12-16 — the third surface, and what it had never carried
+
+Marc: *"decision in, release 1.80 to all 3 surfaces"*. The number named
+the surface that was behind rather than a build to cut: `origin/main` sat
+at `2673a04`, the **1.80** release commit, while the site and TestFlight
+both served **1.81**. So GitHub was the gap, and nothing in the app had
+changed since the 1.81 binary was notarised — aligning the three is a
+push, not a rebuild.
+
+| surface | before | after |
+|---|---|---|
+| gawp.mdeller.com | 1.81 | 1.81, unchanged |
+| TestFlight | build 81, `IN_BETA_TESTING` | unchanged |
+| github.com/bellcheddar/GAWP | **1.80** (`2673a04`) | **1.81** and past it (`3baebf6`) |
+
+Verified by `ls-remote` after each push, by the script rather than by
+reading the web page: 23 commits delivered across three runs.
+
+### The tags had never left the machine at all
+
+`publish-github.sh` exists because the README's download block was written
+locally for five releases and never pushed. Measured on 2026-12-16, the
+same shape one ref-namespace over:
+
+| | on the machine | on the remote |
+|---|---|---|
+| `build-*` tags | 28 | **2** |
+
+Both remote tags were `build-1.41-41` and `build-1.42-42`, from before the
+2026-12-10 renaming. Twenty-six releases — every one since 1.34 — whose
+commit a reader of the repository could not find. `upload.sh` had been
+saying so in its own output the whole time: *"tagged build-1.81 — local,
+not pushed (G4)"*. Correct while a push was a §6 stop; stale from the
+moment Marc asked for three surfaces.
+
+Now pushed and read back: 26 tags arrived, and the release's own tag is
+asserted by name afterwards. `build-1.81` is on `origin` at `124321c`.
+
+### Two controls, because the hole was in the check and not the push
+
+1. **The early exit.** The script used to `exit 0` the moment the branch
+   shas matched — so a repository with a current branch and a missing
+   release tag would have been passed without the tag check running at
+   all. That is a check skipped exactly when its subject is absent, which
+   is the thing the script's own header refuses to do. Re-run with the
+   branch already current: it now prints `every build-* tag is already on
+   origin` and the `build-1.81 is on origin` assertion, where the old
+   shape would have stopped two lines earlier.
+2. **The refusal.** `git tag -d build-1.81`, re-run: `REFUSED: no local
+   tag build-1.81 for the build the manifest describes`, rc=1. Tag
+   restored to the same sha, confirmed by `rev-parse`.
+
+Covered by `test-fast.sh` at `5f68b37`: **3004 tests across 8 bundles**,
+EXIT:0 — 3003 plus the CDD-absence guard below.
+
+### And item 1 closed
+
+Marc answered `close` at 13:28 UTC: Pfam stays the source, CDD is not
+added, the InterPro fetch is not asked for. `OpenItemClaimTests` grows a
+third claim of absence — no connector in `Connectors.all` reaches an NCBI
+host, and none is called `cdd`. Control: a manifest with host
+`eutils.ncbi.nlm.nih.gov` turns both expectations red naming the id, and
+removing it turns them green. The non-vacuous half asserts the registry
+still holds its manifests and still serves Pfam, so an emptied `all`
+cannot pass the absence check by being empty.
