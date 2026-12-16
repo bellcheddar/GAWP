@@ -59,6 +59,38 @@ def main() -> int:
     readme.write_text(text)
     print(f"readme    download block now {version} (build {build}), "
           f"{mb} MB")
+
+    # **AND THE PRIVACY POLICY'S OWN VERSION LINE, from the same manifest.**
+    #
+    # `make-site.py` already substitutes it when it renders the page, so the
+    # PUBLISHED policy has been right since that was written. The SOURCE
+    # was not: `privacy-policy.md` sat at "version 1.79" while 1.81 shipped,
+    # and `ListingClaimsTests` went red on the release — correctly, because
+    # a document Apple is pointed at should not say one thing in the
+    # repository and another on the web.
+    #
+    # Substituting at render time fixed the page and left the source as a
+    # number nobody owns, which is the defect this whole file was written
+    # against. Now the release writes it, from the manifest it wrote from
+    # the file it published, so there is one number and three readers of it.
+    #
+    # The DATE is deliberately untouched: it is the date the text last
+    # changed, and only a human knows that.
+    policy = ROOT / "resources/appstore/privacy-policy.md"
+    ptext = policy.read_text()
+    pat = r"(Applies to GAWP for macOS, version )\d+(?:\.\d+)*"
+    hits = len(re.findall(pat, ptext))
+    if hits != 1:
+        print(f"readme    REFUSED: the privacy policy's 'Applies to GAWP' "
+              f"line matched {hits} times, not once. It is not the shape "
+              f"this expects and a rewrite would damage it.", file=sys.stderr)
+        return 1
+    fixed = re.sub(pat, r"\g<1>" + version, ptext)
+    if fixed != ptext:
+        policy.write_text(fixed)
+        print(f"policy    privacy policy now applies to {version}")
+    else:
+        print(f"policy    privacy policy already applies to {version}")
     return 0
 
 
