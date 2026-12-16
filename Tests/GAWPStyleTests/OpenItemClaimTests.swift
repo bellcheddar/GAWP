@@ -20,10 +20,14 @@ import Foundation
 ///
 /// **What can actually be tested is a claim of ABSENCE.** "This is done"
 /// is a judgement no test can make. "There is still no `.xtc` reader" and
-/// "five sheets ship, ten of fifteen remain" are falsifiable by looking,
-/// and they are the two claims §4 has left. So these go red on the build
-/// that makes them false, which is the build whose author is in a
-/// position to fix the sentence.
+/// "five sheets ship and five is the set" are falsifiable by looking, and
+/// they are the two claims §4 has left — both of them, since 2026-12-15,
+/// decisions rather than gaps: XTC declined in `DCDReader.swift` and the
+/// painter sheets closed at five by Marc. A decision is exactly the kind
+/// of claim that rots quietly, because the next person to add an
+/// `XTCReader` or a sixth sheet has no reason to read §4 first. So these
+/// go red on the build that makes them false, which is the build whose
+/// author is in a position to fix the sentence.
 ///
 /// This is deliberately NOT a reader of §4's prose shape. A test that
 /// parsed the list's formatting would be the ninth source-reading proxy
@@ -78,22 +82,30 @@ struct OpenItemClaimTests {
         #expect(found.isEmpty, "\(why)")
     }
 
-    /// `BUILD.md` §4: *"Five sheets ship: `cut`, `elora`, `ink`, `press`,
-    /// `wash`. Ten of the fifteen remain."*
+    /// `BUILD.md` §4, as it reads after Marc's ruling of 2026-12-15:
+    /// *"five sheets ship and five is the set."*
     ///
-    /// A COUNT in prose is the kind of claim that drifts silently: adding
+    /// **THE CLAIM CHANGED SHAPE, SO THIS TEST DID TOO.** Until tonight §4
+    /// said *"Ten of the fifteen remain"* and this asserted the
+    /// arithmetic of that sentence. The answer `stop-at-five` retires the
+    /// fifteen: there is no remainder to count, and a test still checking
+    /// `5 + 10 == 15` would be holding the repository to a plan that was
+    /// cancelled. What is left is a SET claim, which is the stronger one —
+    /// these five and no others.
+    ///
+    /// A count in prose is the kind of claim that drifts silently: adding
     /// a sixth sheet is a satisfying commit and editing a sentence in
-    /// another file is not. Both halves are checked, because five that
-    /// ship and ten that remain only add to fifteen while both are right.
-    @Test("the painter sheets on disk are the ones §4 counts")
+    /// another file is not. A sixth sheet now makes §4 false, so it has to
+    /// make this red.
+    @Test("the painter sheets on disk are the set §4 closed on")
     func painterSheetCount() throws {
         let root = Self.repoRoot()
         let build = try String(
             contentsOf: root.appendingPathComponent("BUILD.md"),
             encoding: .utf8)
-        guard build.contains("Ten of the fifteen remain") else {
-            let gone = "BUILD.md no longer counts the painter sheets; "
-                + "delete this test or restate it"
+        guard build.contains("five sheets ship and five is the set") else {
+            let gone = "BUILD.md no longer closes the painter sheets at "
+                + "five; delete this test or restate it"
             Issue.record("\(gone)")
             return
         }
@@ -105,11 +117,12 @@ struct OpenItemClaimTests {
             .sorted()
         let named = ["cut", "elora", "ink", "press", "wash"]
         let why = "styles/ holds \(sheets) — BUILD.md §4 names \(named) "
-            + "and says \"Ten of the fifteen remain\"; a sheet was added "
-            + "or removed and the sentence was not told"
+            + "and says five is the SET, not the first five of fifteen; a "
+            + "sheet was added or removed and the sentence was not told"
         #expect(sheets == named, "\(why)")
-        // And the arithmetic the sentence asserts.
-        #expect(sheets.count + 10 == 15,
-                "\(sheets.count) ship and ten remain, which is not fifteen")
+        // The set claim, stated as a count as well, because `==` above
+        // would also pass a `named` someone had edited to match disk.
+        #expect(sheets.count == 5,
+                "\(sheets.count) sheets ship where §4 closed on five")
     }
 }

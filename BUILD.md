@@ -396,11 +396,15 @@ code, not against memory:
 | tier C traces spheres only | **closed.** `RayTracedTierC` carries `ribbonVertices`/`ribbonIndices` and reports traced ribbon triangles beside the atoms |
 | no `.xtc` reader, so Timeline is NMR models and not MD | **half closed, and the half that matters is the wrong one.** There is still no `.xtc` reader. But `DCDReader` is written and wired — three call sites in `GAWPApp` plus `TrajectoryAttachment` — so Timeline **does** run over MD. The gap is one format, not the capability, and the sentence as written says the opposite |
 | nucleic-acid base pairing is not detected | **closed 2026-11-21.** Pairing comes from GAWP's own hydrogen-bond criteria; 1BNA gives 32 Watson–Crick bonds across exactly 12 pairs, and `with a base ladder` spans them |
-| the fourteen painter presets beyond `Ink` are not written | **partly closed.** Five sheets ship: `cut`, `elora`, `ink`, `press`, `wash`. Ten of the fifteen remain |
+| the fourteen painter presets beyond `Ink` are not written | **CLOSED BY DECISION, 2026-12-15.** Five sheets ship and five is the set: `cut`, `elora`, `ink`, `press`, `wash`. Marc answered `stop-at-five`; the other ten are not work owed |
 
-**The one still open, stated honestly:** ten painter sheets, and an `.xtc`
-reader for a trajectory format GAWP cannot currently open. Everything else
-on this list was built and the list was not told.
+**NOTHING ON THIS LIST IS OPEN ANY MORE — 2026-12-15.** It carried two
+entries after the sweep above, and both turned out to be decisions rather
+than work: the `.xtc` reader was declined in writing when `DCDReader` was
+written, and the ten painter sheets were answered `stop-at-five` by Marc
+tonight. Everything else on the list was built and the list was not told.
+The two blocks below record each, because a decision that is not written
+down comes back as a task.
 
 **AND THE `.xtc` HALF OF THAT IS A DECISION, NOT A GAP — 2026-12-15.**
 There is still no `.xtc` reader, and the reason is written at the top of
@@ -433,15 +437,23 @@ Reopen it if a real `.xtc` arrives on the host by some other route. Until
 then the honest entry is "declined, with a reason", and the painter sheets
 are the only open work on this list.
 
-**AND THE PAINTER SHEETS ARE A QUESTION, NOT A QUEUE.** `STYLE.md`'s own
-reasoning argues against writing the remaining ten: with the stages that
-exist they would be *"fifteen combinations wearing painters' names"*, the
-failure v1.1 item 5 was written to avoid, and the fourth stage it names —
-brush direction — is the one that CAN move the figure, which breaks the
-*"cannot move anything"* rule hatching and halftone were both chosen by.
-Put to Marc with the three options at
-<https://claude.ai/artifact/F1RmbgDfFGMUsDBvrrsfgJ>, alongside item 1's
-data source. Nothing moves on either until they are answered.
+**AND THE PAINTER SHEETS WERE A QUESTION, NOT A QUEUE — ANSWERED
+2026-12-15, `stop-at-five`.** `STYLE.md`'s own reasoning argued against
+writing the remaining ten: with the stages that exist they would be
+*"fifteen combinations wearing painters' names"*, the failure v1.1 item 5
+was written to avoid, and the fourth stage it names — brush direction — is
+the one that CAN move the figure, which breaks the *"cannot move anything"*
+rule hatching and halftone were both chosen by. Put to Marc with three
+options at <https://claude.ai/artifact/F1RmbgDfFGMUsDBvrrsfgJ>; he chose
+**stop at five** at 00:50 UTC on 2026-12-16, with no note.
+
+So **five sheets ship and five is the set.** `cut`, `elora`, `ink`,
+`press` and `wash` are the painter styles GAWP has, not the first third of
+fifteen. The scope of v1.1 item 5 is met by the five that each do
+something a material and a lighting cannot, and the ten that would have
+been combinations are not written and are not owed. `OpenItemClaimTests`
+re-reads this sentence against `styles/` on every build, so a sixth sheet
+landing turns it red rather than leaving the claim quietly false.
 
 This is the same failure as §4b's store-description paragraph, found the
 same afternoon: a condition recorded in prose, with nothing that re-reads
@@ -915,6 +927,32 @@ chips. `colour the protein by domain` resolves 1844 atoms in the audit table
 below. Nothing needs building for Pfam; the open question is whether CDD adds
 anything over Pfam and CATH, and that question is a §6 stop because the
 answer costs an NCBI fetch.
+
+**ANSWERED 2026-12-15 — `compare`: measure first, on the fixtures.** Put to
+Marc with three options at
+<https://claude.ai/artifact/F1RmbgDfFGMUsDBvrrsfgJ>; he chose **measure
+first** at 00:50 UTC on 2026-12-16, with no note. Not *"stay on Pfam and
+CATH"* and not *"add CDD"* — the ruling is that the question gets an answer
+with numbers in it before either path is taken.
+
+What that is, concretely, and what it is NOT:
+
+- **It is** a coverage report over the committed fixtures: for each chain,
+  what Pfam assigns, what CATH assigns, how much of the sequence either
+  covers, and where neither covers anything. That half is entirely offline
+  — SIFTS is already on disk and `DomainAnnotations` already resolves the
+  ranges — so it can be measured and committed without anything leaving
+  the machine.
+- **It is not** the full comparison, and the wizard said so in the option
+  Marc picked: *"Still needs the fetch to complete the comparison."* What
+  CDD *would* add can only be known by asking CDD, and that fetch is a §6
+  stop. So the offline half runs first, and the gap it measures is the
+  evidence for whether the fetch is worth asking for.
+
+The order matters: measuring Pfam and CATH coverage first can only make the
+CDD question cheaper to answer, and it may answer it outright — a fixture
+set with no uncovered chains needs no second source, and one with many says
+precisely which chains the fetch would be for.
 
 **And the half of this item that is not about domains:** *"Also fix any of
 the other buttons so their grammar also works."* Every control in the panel
