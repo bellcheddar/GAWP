@@ -954,6 +954,51 @@ CDD question cheaper to answer, and it may answer it outright — a fixture
 set with no uncovered chains needs no second source, and one with many says
 precisely which chains the fetch would be for.
 
+### MEASURED, AND IT ANSWERED OUTRIGHT — 2026-12-15
+
+Report, with the one remaining decision on it:
+<https://claude.ai/artifact/X4ADyZCzFUbzFvwQYvnYb3>
+
+**No chain in the corpus needs CDD, and the reasoning is not about Pfam's
+quality.** Pfam is keyed by UniProt accession, so the first question is how
+many chains can be keyed at all — and CDD's one structural advantage is
+that it is a sequence search against position-specific matrices, needing no
+accession. That advantage applies to exactly the chains no cross-reference
+reaches, and those can be enumerated:
+
+| chain | what it is | would CDD help? |
+|---|---|---|
+| 1n8z entities 1, 2 | Herceptin Fab light and heavy chain | no — a specific antibody has no database entry |
+| 1fbv entity 2 | ZAP-70 peptide | no — too short to carry a domain |
+| 2f6j entity 2 | histone H3 N-terminal tail | no — too short to carry a domain |
+| 3erd entity 2 | GRIP1 NR-box peptide | no — too short to carry a domain |
+| 6lu7 entity 2 | a peptidomimetic inhibitor | no — not a protein |
+| 7cn1 entity 1 | hERG channel | no — **SIFTS answers it.** The depositor referenced the PDB entry instead of UniProt, and the same protein is keyed as `Q12809` in 5va2 |
+
+Seven of 38 protein chains, and zero that a second database rescues.
+
+**AND THE QUESTION AS PUT TO MARC WAS WRONG IN ONE DETAIL, recorded because
+the answer rested on it.** The option read *"stay on Pfam + CATH"*. `CATH`
+appears exactly once in `Sources/`, in a comment on `Structure.swift`, and
+nothing fetches or reads it. SIFTS the resource does carry CATH; GAWP's
+SIFTS call asks for UniProt mappings only. The choice was never
+Pfam-and-CATH against CDD — it was Pfam against CDD.
+
+**What measuring found on the way, which is the larger result.** The SIFTS
+request was for data already in the file. See `Structure.fileMapping`,
+`SiftsMapping.fromStructRef` and `FileMappingTests`: 26 of 30 fixtures
+carry their UniProt accession AND alignment in `_struct_ref` /
+`_struct_ref_seq`, 50 segments, 18 with a shifted frame. Read at load and
+wired as the fallback, so a SIFTS 404, block or timeout no longer takes the
+UniProt panel and the Domains button down with it.
+
+**What is still unmeasured, stated rather than implied.** Within-chain
+coverage — how much of a keyed chain falls inside a domain — needs the
+InterPro reply for each of the 22 distinct accessions, and that is a §6
+stop. Marc's own option said so. It no longer changes the decision: it says
+how a Pfam figure will look, not whether a second database is needed, and
+the chains a second database could reach are enumerated above and empty.
+
 **And the half of this item that is not about domains:** *"Also fix any of
 the other buttons so their grammar also works."* Every control in the panel
 and the margin gets a sentence that does the same thing, and the audit is the
