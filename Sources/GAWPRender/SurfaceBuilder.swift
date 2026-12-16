@@ -438,16 +438,169 @@ public enum SurfaceBuilder {
         }
     }
 
+    /// **THE EXACT NORMAL ON A CONVEX PATCH, WHICH IS MOST OF THE
+    /// SURFACE.**
+    ///
+    /// §4g.3, 2026-12-12: Marc photographed *"triangular facets across
+    /// open surface, and dark triangles that look like shading errors"*,
+    /// and the spec named the normal as the suspect. It was a theory for
+    /// four days. `SurfaceNormalTests` measured it:
+    ///
+    /// | | share of vertices | mean error | p95 |
+    /// |---|---|---|---|
+    /// | convex patch | **1CRN 70%, 1UBQ 62%** | **17.2°, 17.4°** | 37.7°, 39.0° |
+    /// | re-entrant | 29%, 37% | not scorable by this rule | — |
+    ///
+    /// Seventeen degrees on two thirds of the surface is faceting you can
+    /// see, and it does not shrink with resolution: the drawn field is a
+    /// chamfer distance transform, so its gradient carries the grid
+    /// whatever the voxel size, which is what the mesher's own comment
+    /// above `smoothingNormals` says.
+    ///
+    /// A CONVEX PATCH IS THE PART WITH NO AMBIGUITY. By definition it is
+    /// the set of points at exactly one atom's radius from its centre, so
+    /// the normal there is `normalize(p − aᵢ)` — exact, grid-independent,
+    /// and needing nothing the field threw away. `SolventExcluded.apply`
+    /// keeps no probe centres, so the re-entrant patches have no analytic
+    /// normal available here and keep the smoothed gradient they have.
+    /// Two thirds exact beats none exact; claiming the other third would
+    /// need the probe centres kept, which is a larger change than the
+    /// defect warrants.
+    ///
+    /// Classified by distance to the shell rather than by the field, so
+    /// the test and the mesher agree on what "convex" means.
+    @discardableResult
+    static func analyticNormals(_ mesh: inout SurfaceMesh,
+                                positions: [SIMD3<Float>],
+                                radii: [Float],
+                                parameters: Parameters) -> [Bool] {
+        guard !positions.isEmpty,
+              mesh.normals.count == mesh.positions.count else { return [] }
+        var exact = [Bool](repeating: false, count: mesh.positions.count)
+        // The shell a convex patch sits on. An excluded surface touches the
+        // van der Waals sphere; an accessible one the probe-expanded one;
+        // and `contour` moves either outwards, which is the whole point of
+        // keeping it a uniform.
+        let extra = parameters.excluded
+            ? parameters.contour
+            : parameters.probeRadius + parameters.contour
+        var maxR: Float = 0
+        for r in radii { maxR = max(maxR, r) }
+        let reach = maxR + abs(extra) + parameters.voxelSize
+        // A uniform grid over the atoms, so this is linear in vertices
+        // rather than vertices × atoms. The live viewport rebuilds the
+        // surface on every contour drag and §9's budget has no room for
+        // thirty thousand × ten thousand.
+        let cell = max(reach, parameters.voxelSize)
+        func key(_ p: SIMD3<Float>) -> SIMD3<Int32> {
+            SIMD3<Int32>((p / cell).rounded(.down))
+        }
+        var grid: [SIMD3<Int32>: [Int32]] = [:]
+        for (i, p) in positions.enumerated() {
+            grid[key(p), default: []].append(Int32(i))
+        }
+        let tol = parameters.voxelSize * 0.15
+        for v in 0..<mesh.positions.count {
+            let p = mesh.positions[v]
+            let k = key(p)
+            var best = Float.greatestFiniteMagnitude
+            var bi = -1
+            var dz: Int32 = -1
+            while dz <= 1 {
+                var dy: Int32 = -1
+                while dy <= 1 {
+                    var dx: Int32 = -1
+                    while dx <= 1 {
+                        if let bucket = grid[k &+ SIMD3(dx, dy, dz)] {
+                            for j in bucket {
+                                let i = Int(j)
+                                let d = simd_length(p - positions[i])
+                                    - (radii[i] + extra)
+                                if abs(d) < abs(best) { best = d; bi = i }
+                            }
+                        }
+                        dx += 1
+                    }
+                    dy += 1
+                }
+                dz += 1
+            }
+            guard bi >= 0, abs(best) < tol else { continue }
+            let n = p - positions[bi]
+            let len = simd_length(n)
+            guard len > 1e-6 else { continue }
+            mesh.normals[v] = n / len
+            exact[v] = true
+        }
+        return exact
+    }
+
+    /// **AND THE SEAM, WHICH IS WHERE THE FIRST VERSION OF THIS WENT
+    /// WRONG.**
+    ///
+    /// Giving the convex patches their exact normal drove the measured
+    /// error from 17.2° to 0.008° and **made the picture worse**: 1UBQ
+    /// came out with dark jagged slivers along every valley between
+    /// atoms, where the smooth blob it had been showed none. The number
+    /// improved and the deliverable degraded, which is the whole reason
+    /// this repository looks at its own output.
+    ///
+    /// The cause is that a solvent-excluded surface is C1 — its convex
+    /// and toroidal patches meet TANGENTIALLY, so at a seam the exact
+    /// convex normal and the true re-entrant normal are the same vector.
+    /// Before, both sides came from one smoothed grid gradient: both
+    /// wrong, and wrong together, so the shading was continuous. Making
+    /// one side exact exposed how wrong the other side had always been.
+    ///
+    /// So the exact normals are PINNED and the rest relax into them —
+    /// the same Dirichlet shape as the ribbon's triple-junction
+    /// relaxation, and for the same reason: a boundary that is known
+    /// should propagate into a region that is not, rather than being
+    /// averaged back into it. A convex vertex is never moved, so the
+    /// 0.008° stands; a re-entrant vertex a long way from any seam is
+    /// barely touched, because it has no exact neighbour to pull it.
+    static func relaxNormals(_ mesh: inout SurfaceMesh, pinned: [Bool],
+                             rounds: Int = 3) {
+        guard rounds > 0, pinned.count == mesh.positions.count,
+              !mesh.indices.isEmpty,
+              mesh.normals.count == mesh.positions.count else { return }
+        var neighbours = [[Int32]](repeating: [], count: mesh.positions.count)
+        var i = 0
+        while i + 2 < mesh.indices.count {
+            let t = [Int(mesh.indices[i]), Int(mesh.indices[i + 1]),
+                     Int(mesh.indices[i + 2])]
+            for a in t {
+                for b in t where b != a { neighbours[a].append(Int32(b)) }
+            }
+            i += 3
+        }
+        for _ in 0..<rounds {
+            var next = mesh.normals
+            for v in 0..<mesh.positions.count where !pinned[v] {
+                var sum = mesh.normals[v]
+                for n in neighbours[v] { sum += mesh.normals[Int(n)] }
+                let len = simd_length(sum)
+                if len > 1e-6 { next[v] = sum / len }
+            }
+            mesh.normals = next
+        }
+    }
+
     /// Builds the signed distance field over the given atoms.
     ///
     /// Separated from `mesh` so the two consumers §3 names can share one
     /// computation: the raymarcher (task 4.1, interactive) takes the field,
     /// the mesher (task 4.2, export only) takes the same field. Building it
     /// twice would be the duplication that has cost this project a day.
-    public static func field(for structure: Structure, atoms: [Int],
-                             parameters: Parameters = Parameters())
-        -> SparseSDF? {
-        guard !atoms.isEmpty else { return nil }
+    /// **THE SPHERES THE FIELD IS MADE OF, in one place.**
+    ///
+    /// `field` gathered these inline and `analyticNormals` needs exactly
+    /// the same list with exactly the same radii — a second copy of the
+    /// radius rule would be this repository's commonest defect, and a
+    /// normal computed against radii the field did not use is worse than
+    /// no normal at all, because it looks right.
+    public static func spheres(for structure: Structure, atoms: [Int])
+        -> ([SIMD3<Float>], [Float]) {
         var positions: [SIMD3<Float>] = []
         var radii: [Float] = []
         let t = structure.atoms
@@ -455,6 +608,14 @@ public enum SurfaceBuilder {
             positions.append(SIMD3(t.x[i], t.y[i], t.z[i]))
             radii.append(Element.radius(z: t.elementZ[i]))
         }
+        return (positions, radii)
+    }
+
+    public static func field(for structure: Structure, atoms: [Int],
+                             parameters: Parameters = Parameters())
+        -> SparseSDF? {
+        guard !atoms.isEmpty else { return nil }
+        let (positions, radii) = spheres(for: structure, atoms: atoms)
         guard !positions.isEmpty else { return nil }
 
         let span = parameters.voxelSize * Float(SDFBrick.dimension)
@@ -690,9 +851,18 @@ public enum SurfaceBuilder {
         // mottled inside a single colour. Shading only — the geometry is
         // where the field put it, which a Laplacian pass over the
         // positions would not have left true.
-        let mesh = MarchingCubes.mesh(
+        var mesh = MarchingCubes.mesh(
             sdf, MeshRequest(isoLevel: parameters.contour))
             .smoothingNormals()
+        // **AND THEN THE TWO THIRDS OF IT THAT HAVE AN EXACT NORMAL GET
+        // THE EXACT ONE.** After the smoothing, not before: smoothing
+        // averages a vertex with its neighbours, so an exact normal laid
+        // down first would be blurred back into the grid noise it was put
+        // there to replace.
+        let (sp, sr) = spheres(for: structure, atoms: atoms)
+        let exact = analyticNormals(&mesh, positions: sp, radii: sr,
+                                    parameters: parameters)
+        relaxNormals(&mesh, pinned: exact)
         var out = InterleavedMesh(mesh, colourFor: colourFor)
         if measuring { out.manifoldness = mesh.manifoldness() }
         return out
