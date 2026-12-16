@@ -25181,3 +25181,64 @@ The 2026-12-07 note in `SurfaceBuilder` describes a bright yellow fringe of
 exactly this shape, fixed then for the rasteriser by giving band triangles
 their own vertices — *"the fringe was not a blend at all but a third slot
 read by accident"*. The traced path shows one still.
+
+## 2026-12-16 — the hairline was the surface being drawn selected
+
+The section above recorded the halo as measured and not fixed, and two of
+its three numbers were measuring the wrong thing. Both corrections belong
+here rather than in an edit, because the way the first metric failed is the
+more useful of the two findings.
+
+### The metric was blind to the halo
+
+`min(R,G,B) > 150` counts pale pixels. Chain F is lavender and chain C is
+pink, so those chains score on their own account, and a surface coloured
+`in orange` scores **0 whatever it does** — orange's blue channel is 20, so
+no orange pixel can ever pass, haloed or not. The control that looked
+decisive was measuring the palette's lightness.
+
+What it actually showed, read properly: 2,742 against 0 was never
+halo-against-no-halo. Differencing the two renders instead — the same
+figure before and after the fix — gives **30,104 pixels changed**, 667 of
+them by more than 60 levels, the worst going from a blown `145,255,255` to
+`107,55,0`. The earlier number moved from 2,742 to 2,570 while a third of
+a frame changed underneath it.
+
+### And the cause was neither thing I had ruled in
+
+Zeroing each suspect in turn, which is the only reason this was found at
+all: the blend turned off entirely → no change. The *selection* test turned
+off entirely → **the exact picture the fix gives, 0 pixels different.**
+
+`normal.w` carries two different things depending on which mesh holds it: a
+cartoon packs a residue pick id, `id * 2 + selected`, and a surface packs
+`otherSlot + distance`. The rasteriser is told which mesh it has by a
+uniform. **The tracer is not, and the test it uses instead is that a
+surface's value has a fraction.**
+
+`seamDistance` is exactly 0 at a crossing vertex, so the band path wrote
+`other + 0.0` — a whole number — for every vertex sitting on a boundary.
+The tracer read each as a pick id and `fmod(slot, 2) > 0.5` drew every odd
+palette slot as a SELECTED object.
+
+| | whole-numbered vertices |
+|---|---|
+| 1CRN, many-coloured, before | **51,235 of 190,528 (27%)** |
+| 1UBQ, many-coloured, before | **98,755 of 372,792 (26%)** |
+| either, after | **0** |
+| 1CRN, one colour, before or after | 0 |
+
+A quarter of every many-coloured surface was being drawn selected. The fix
+is a floor: the fraction is held at 1/1024 of the band, far below anything
+the blend can show and not zero.
+
+`SeamChannelTests` holds it, and deleting the floor is what produced the
+two rows above. The single-colour case is in the same suite as the control
+for the other direction — it has no band, writes `colour + 0.999`, and is
+green either way.
+
+**The file had already said this.** Forty lines above the line that wrote
+the zero: *"ZERO IS A VALID SEAM VALUE, WHICH IS WHY NOTHING MAY WRITE
+IT."* It was written about the no-seam path, and the band path wrote one
+anyway — one rule, stated once, enforced on one of the two paths that
+needed it.

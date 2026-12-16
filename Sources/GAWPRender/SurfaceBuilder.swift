@@ -389,7 +389,29 @@ public struct InterleavedMesh: Sendable {
                 outColours.append(colours[idx])
                 // Capped below 1 so `floor` always recovers `other`: at
                 // exactly 1.0 it would read the next palette slot.
-                let f = min(seamDistance[idx] / max(band, 1e-6), 0.999)
+                //
+                // **AND HELD ABOVE 0, WHICH IS THE WHOLE POINT OF THE
+                // FLOOR ABOVE.** `seamDistance` is exactly 0 at a crossing
+                // vertex, so this wrote `other + 0.0` — a WHOLE NUMBER —
+                // for every vertex sitting right on a boundary. The
+                // tracer has no uniform telling it whether it holds a
+                // cartoon or a surface, and the test it uses instead is
+                // that a surface packs a FRACTION here: a whole number is
+                // read as a residue's pick id, `id * 2 + selected`, and
+                // `fmod(other, 2) > 0.5` lit every odd palette slot as a
+                // SELECTED object. That is the white hairline measured
+                // down every colour boundary on 2026-12-16 — 2,742 blown
+                // pixels on a 4CHA surface coloured by chain, and 0 on the
+                // same figure in one colour.
+                //
+                // The comment forty lines above says it: **zero is a valid
+                // seam value, which is why nothing may write it.** It was
+                // written about the no-seam case and the band path wrote
+                // one anyway. 1/1024 of the band is far below anything the
+                // blend can show and is not zero, which is all the floor
+                // has to be.
+                let f = min(max(seamDistance[idx] / max(band, 1e-6),
+                                1.0 / 1024.0), 0.999)
                 outPacked.append(other + f)
                 unshared.append(UInt32(outPositions.count - 1))
             }

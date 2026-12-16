@@ -982,6 +982,18 @@ probe-expanded sphere", so the exact normal anywhere is
 `normalize(p − centre of the nearest atom)` — analytic, smooth, independent
 of the grid, and cheaper than the central difference it replaces.
 
+#### The seam channel in `normal.w`, 2026-12-16
+
+`normal.w` carries a cartoon's residue pick id (`id * 2 + selected`) on one
+mesh and a surface's `otherSlot + distance` on another. The rasteriser is
+told which it has by a uniform; **the tracer is not, and uses "a surface
+packs a fraction" as the test instead.** Anything written into that float
+must therefore never be a whole number on a surface — `SurfaceBuilder`
+floors the fraction at 1/1024 of the band, and `SeamChannelTests` fails if
+the floor goes. A crossing vertex's distance is exactly 0, which is how
+this was got wrong: 27% of every many-coloured surface was read as a pick
+id and drawn selected.
+
 #### 4 — menus
 
 Delegated to Fable as Marc asked, and delivered as one artifact with five
