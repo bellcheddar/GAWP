@@ -69,4 +69,59 @@ struct GraftedDecorationTests {
         #expect(l.graft["show the ligand"] == nil, "got \(l.graft)")
         #expect(l.emit.contains { $0.contains("with shadows") })
     }
+
+    /// **A COLOUR WRITTEN AS A MODIFIER IS STILL A COLOUR WRITTEN.**
+    ///
+    /// Found 2026-12-16 by reading a figure's provenance back out of the
+    /// PNG and comparing it with the script on disk. Written:
+    ///
+    ///     load 1ubq
+    ///     hide water
+    ///     show the protein as cartoon in deep blue
+    ///     export at 1200x900 as png
+    ///
+    /// Embedded: the same, plus `colour the protein by rainbow` after the
+    /// load. The suppression key is `verb + object`, so the author's
+    /// `show … in deep blue` did not match the `colour` default, which was
+    /// emitted in front of their line and immediately overridden by it. A
+    /// reviewer reading that provenance is told the author asked for a
+    /// rainbow, and they asked for the opposite.
+    ///
+    /// Measured before it was changed: the same script exported at
+    /// `nature-double` before and after differs by 11 bytes of 14,004,900,
+    /// each by 1 — inside the measured run-to-run wobble. The line did
+    /// nothing, which is what made it noise rather than a figure.
+    @Test("an author's colour modifier suppresses the colour default",
+          arguments: ["show the protein as cartoon in deep blue",
+                      "show the protein as surface in firebrick",
+                      "show the protein as cartoon by B-factor"])
+    func colourModifierSuppresses(_ said: String) throws {
+        let l = try look([said])
+        let why = "\(said) states a colour and the default was emitted "
+            + "anyway: \(l.emit) — it lands in front of the author's line "
+            + "and is overridden by it"
+        #expect(!l.emit.contains { $0.hasPrefix("colour the protein") },
+                "\(why)")
+    }
+
+    /// **THE CONTROL.** An author who states no colour must still get one,
+    /// or this suppression has quietly removed the default that Marc's
+    /// ruling of 2026-11-20 put there — a single chain gets a
+    /// position-in-chain ramp like every other viewer gives you.
+    @Test("an author who states no colour still gets the ramp")
+    func noColourKeepsTheDefault() throws {
+        let l = try look(["show the protein as cartoon"])
+        let gone = "the ramp was suppressed with nothing to replace it: "
+            + "\(l.emit)"
+        #expect(l.emit.contains("colour the protein by rainbow"), "\(gone)")
+    }
+
+    /// And a colour on ANOTHER subject is not this subject's colour.
+    @Test("colouring the ligand does not colour the protein")
+    func otherSubjectsColour() throws {
+        let l = try look(["show the ligand as sticks in firebrick"])
+        let why = "a colour on the ligand suppressed the protein's ramp: "
+            + "\(l.emit)"
+        #expect(l.emit.contains("colour the protein by rainbow"), "\(why)")
+    }
 }

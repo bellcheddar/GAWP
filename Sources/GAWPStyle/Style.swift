@@ -471,6 +471,32 @@ public enum Defaults {
             guard let o = st.object?.text else { return nil }
             return "\(st.verb.rawValue) \(o.lowercased())"
         })
+        // **A COLOUR THE AUTHOR WROTE AS A MODIFIER IS STILL A COLOUR THEY
+        // WROTE.**
+        //
+        // The key above is `verb + object`, so `colour the protein by
+        // rainbow` is suppressed by an author's `colour` statement and NOT
+        // by their `show the protein as cartoon in deep blue` — a different
+        // verb. The default was emitted in front of it and immediately
+        // overridden, so a figure exported from that script carried, in its
+        // own provenance, a statement the author never wrote and which did
+        // nothing. Found 2026-12-16 by reading the provenance back out of a
+        // PNG and comparing it with the file on disk.
+        //
+        // The comment on the rainbow default already says what should
+        // happen: it is *"replaced by any explicit `colour` the author
+        // writes"*, and `in deep blue` is one. This is that sentence being
+        // true of the modifier spelling as well as the statement spelling.
+        //
+        // `byProperty` counts for the same reason `inColour` does — `by
+        // B-factor` on a `show` line is the author choosing the colouring.
+        let colouredSubjects = Set(stated.compactMap { st -> String? in
+            guard let o = st.object?.text else { return nil }
+            guard st.modifiers.contains(where: {
+                $0.kind == .inColour || $0.kind == .byProperty
+            }) else { return nil }
+            return o.lowercased()
+        })
         var emit: [String] = []
         var kept: [String] = []
         var graft: [String: [String]] = [:]
@@ -482,6 +508,8 @@ public enum Defaults {
             guard let st = try? Canon.parse(line),
                   let o = st.object?.text,
                   keys.contains("\(st.verb.rawValue) \(o.lowercased())")
+                    || (st.verb == .colour
+                        && colouredSubjects.contains(o.lowercased()))
             else {
                 emit.append(line)
                 continue

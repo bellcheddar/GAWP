@@ -24727,6 +24727,44 @@ does nothing. Changing it is a trade against regeneration fidelity —
 drop the derived statements and the figure may not come back the same —
 so it is measured and written down here rather than decided in passing.
 
+**AND HALF OF IT WAS A DEFECT, FIXED THE SAME DAY.** The two additions
+have different causes and only one of them was intended.
+
+`with shadows` is a GRAFT and is meant: `Defaults.scriptLines` suppresses
+its own opening-look line when the author has written one for the same
+subject, and grafts back the decoration the author did not mention, so
+every structure opens traced on every machine. That is Marc's ruling of
+2026-11-29 and it belongs in the script.
+
+`colour the protein by rainbow` is not. The suppression key is `verb +
+object`, so an author's `colour` statement suppresses it and their `show
+the protein as cartoon in deep blue` does not — a different verb. The
+default was emitted in FRONT of the author's line and immediately
+overridden by it, so the provenance told a reviewer the author asked for
+a rainbow when they had asked for the opposite. The default's own comment
+already said what should happen: it is *"replaced by any explicit `colour`
+the author writes"*, and `in deep blue` is one.
+
+Measured before changing it, because a line that is overridden might not
+be: the same script exported at `nature-double` before and after differs
+by **11 bytes of 14,004,900, each by 1** — inside the run-to-run wobble
+measured above. The line did nothing, which is what made it noise rather
+than a figure.
+
+`GraftedDecorationTests` now covers the modifier spelling for `in <colour>`
+and `by <property>`, with two controls: an author who states no colour
+still gets Marc's position-in-chain ramp, and a colour on the LIGAND does
+not suppress the protein's. CONTROL on the fix itself: removing the
+condition turns all three cases red, naming the emitted line.
+
+What is left of the finding, and still not acted on, is the question the
+graft raises rather than the defect: `gawp:script` is the EFFECTIVE
+script, not the authored one, and a figure that opens traced carries a
+`with shadows` its author did not type. That is defensible — §1 makes the
+script the state and the effective script is what reproduces the pixels —
+and changing it trades against regeneration fidelity, so it stays
+recorded.
+
 ## 2026-12-16 — 1.82, on all three surfaces, from a complete gate
 
 | surface | state |
