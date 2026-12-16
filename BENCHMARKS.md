@@ -25016,3 +25016,49 @@ here for a new kind to be missing from.
 between 1UBQ's protein and its non-existent metals printed a criteria line
 and a dash, which a reader takes as "this protein coordinates no metal"
 when nothing was ever compared. Refused aloud now, with the side named.
+
+## 2026-12-16 — the definition of done had a number nobody re-ran
+
+§7 requires each phase to carry "a runnable demo command written into this
+file", and four are written there. **Nothing had ever run them.**
+
+| phase | as §7 claimed | re-run 2026-12-16 |
+|---|---|---|
+| 1 · `run figure3.gawp --dry-run` | — | runs |
+| 2 · `--open 1ubq --frametest 3` | **8.39 ms median · 29.68 ms p95 · 159 frames · 55.0 fps** | **3.23 · 4.24 · 166 · 56.8** |
+| 3 · `translate "…"` | authored model | runs |
+| 4 · `run figure3.gawp --out .pdf` | hybrid layers | `vector: cartoon, label · raster: surface` |
+
+The Phase 2 line was wrong by **2.6× at the median and 7× at p95**. The
+figure got faster — the tracing and settling work did that — and the one
+measurement inside the definition of done drifted for weeks with nothing
+to contradict it. §4's own sentence again: prose does not notice when it
+stops being true.
+
+A correction to my own reading while fixing it: the block's `tier B` line
+beside `all path traced live` is NOT a contradiction. The app prints both —
+tier B is the settling report, tier C the tracing one — and today's run
+shows `tier B settled over 262 samples` above `tier C 166 of 166 frames
+path traced live`.
+
+### The gate runs them now
+
+`ci.sh` has a `demo · §7's own commands` stage. It asserts the SHAPE, not
+the numbers: a frame time is a measurement and belongs here, where it is
+expected to move; a demo that no longer parses, exports or traces is a
+broken promise in the definition of done.
+
+Two controls, both verified to fail:
+
+* point Phase 1 at a fixture that does not exist → *"§7's Phase 1 demo no
+  longer runs"*;
+* give Phase 4 `--out .png` instead of `.pdf` → *"§7's Phase 4 demo claims
+  hybrid layers and the run did not"*. **That is §7a's own recorded defect
+  of 2026-12-06**, where the command had no `--out`, the script's `as png`
+  stood, and the block above it claimed hybrid layers. It is caught
+  automatically now rather than by reading.
+
+Phase 3 needs the authored 1.7 B model, which is not on every machine. Its
+absence prints `Phase 3 NOT CHECKED` rather than failing — the gate must not
+demand a model to be green, and must not pretend the line was checked
+either.

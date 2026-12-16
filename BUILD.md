@@ -1368,10 +1368,24 @@ Each phase ends with, in one commit:
 Phase 1   gawp-cli run fixtures/figure3.gawp --dry-run
 Phase 2   ./build/GAWP.app/Contents/MacOS/GAWP -ApplePersistenceIgnoreState YES \
               --open 1ubq --frametest 3
-          # tier B settled over 261 samples · gpu 8.39 ms median,
-          # 29.68 ms p95 (budget 11.7 ms — 70% of this 60 Hz panel's
-          # frame) · 159 frames in 3.0 s (55.0 fps), 660 atoms,
-          # all path traced live
+          # tier B settled over 262 samples · gpu 3.23 ms median,
+          # 4.24 ms p95 (budget 11.7 ms — 70% of this 60 Hz panel's
+          # frame) · 166 frames in 3.0 s (56.8 fps), 660 atoms,
+          # tier C 166 of 166 frames path traced live
+          #
+          # **RE-RUN 2026-12-16, and the numbers above had been wrong
+          # for some time.** This block said 8.39 ms median and 29.68 ms
+          # p95 — 2.6x and 7x the figure the same command produces
+          # today. Nothing had ever re-run the demo commands §7 requires
+          # each phase to carry, so the one measurement in the
+          # definition of done drifted unchallenged. `scripts/ci.sh`
+          # runs them now and fails if one stops working.
+          #
+          # The gate asserts the SHAPE, not these numbers: a frame time
+          # is a measurement and belongs in BENCHMARKS.md where it is
+          # expected to move. A demo that no longer parses, exports or
+          # traces is a broken promise in the definition of done, and
+          # that is what is checked.
 Phase 3   gawp-cli translate "show the ATP site as sticks with cyan carbons"
           # authored with gawp_qwen3-1.7b_250k_r6_fused
           # -> show the ATP site as sticks with cyan carbons

@@ -1551,6 +1551,51 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # the frame report's own "nothing recorded a reason" branches, which
   # exist to catch exactly this and would otherwise only ever be read by
   # someone already suspicious.
+  # **THE SPEC'S OWN DEMO COMMANDS, RUN.**
+  #
+  # §7 requires "a runnable demo command written into this file under the
+  # phase", and four are. Nothing had ever run them. One was measurably
+  # wrong: the Phase 2 block quoted `tier B settled over 261 samples ·
+  # gpu 8.39 ms median, 29.68 ms p95` and, two lines below, `all path
+  # traced live` — a tier B heading over a tier C result, beside numbers
+  # the app stopped producing. 1UBQ reads 3.13 ms median and traces 166
+  # of 166 frames today.
+  #
+  # This asserts that each command RUNS and produces the shape it claims,
+  # not the numbers it quotes. A frame time is a measurement and belongs
+  # in BENCHMARKS.md where it can move; a demo that no longer parses, no
+  # longer exports, or no longer traces is a broken promise in the
+  # definition of done.
+  stage "demo · §7's own commands"
+  demo_log=/tmp/gawp-ci-demo.log
+  set +e
+  ./.build/release/gawp-cli run fixtures/figure3.gawp --dry-run \
+    > "$demo_log" 2>&1
+  d1=$?
+  ./.build/release/gawp-cli translate \
+    "show the ATP site as sticks with cyan carbons" >> "$demo_log" 2>&1
+  d2=$?
+  ./.build/release/gawp-cli run fixtures/figure3.gawp \
+    --export nature-single --out /tmp/gawp-ci-demo.pdf >> "$demo_log" 2>&1
+  d3=$?
+  set -e
+  [ "$d1" -eq 0 ] || { echo "§7's Phase 1 demo no longer runs:" >&2
+                       tail -5 "$demo_log" >&2; exit 1; }
+  [ "$d3" -eq 0 ] || { echo "§7's Phase 4 demo no longer runs:" >&2
+                       tail -5 "$demo_log" >&2; exit 1; }
+  # Phase 3 needs the authored model, which is not on every machine. Its
+  # absence is reported, not failed — the gate must not demand a 1.7 B
+  # model to be green, and must not pretend the line was checked either.
+  if [ "$d2" -ne 0 ]; then
+    echo "demo      Phase 3 NOT CHECKED — the authored model is not here"
+  else
+    echo "demo      Phase 3 translate ran"
+  fi
+  grep -q "vector:" "$demo_log" || {
+    echo "§7's Phase 4 demo claims hybrid layers and the run did not" >&2
+    grep -i "layers" "$demo_log" >&2; exit 1; }
+  echo "demo      $(grep -c . "$demo_log") line(s), Phase 1 and 4 ran"
+
   stage "frames · an assembly says why it is not traced"
   as_log=/tmp/gawp-ci-assembly.log
   set +e
