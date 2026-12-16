@@ -25242,3 +25242,42 @@ the zero: *"ZERO IS A VALID SEAM VALUE, WHICH IS WHY NOTHING MAY WRITE
 IT."* It was written about the no-seam path, and the band path wrote one
 anyway — one rule, stated once, enforced on one of the two paths that
 needed it.
+
+## 2026-12-16 — the check on the three shader copies could not see a missing matrix
+
+`CameraUniforms` is declared four times: once in Swift and once in each of
+three Metal sources, and the file's own comment says why that is dangerous
+— *"a field added anywhere else would have corrupted every matrix after
+it"*. A test was watching. It asked `source.contains(name)` for each of the
+ten field names.
+
+**`view` is a substring of `viewProjection`.** So the view matrix — the
+field whose absence misaligns everything after it — was satisfied by any
+copy that declared `viewProjection`, which all of them do. Deleting
+`float4x4 view;` from `RibbonShaders` outright and running the old check
+over the result reports **nothing missing**.
+
+The second hole is softer and the same shape: a field named only in a
+COMMENT passed, and these very files discuss `material` and `seam` in prose
+above the struct.
+
+And neither form checked ORDER, which is the whole of what a positional
+layout is.
+
+It now parses each Metal struct's declared fields in sequence, comments
+stripped, and compares the list to the Swift struct's. Two controls, both
+of which the old check passes:
+
+| mutation | old | new |
+|---|---|---|
+| delete `float4x4 view;` from `RibbonShaders` | passes | **fails, naming both sequences** |
+| swap `material` and `lighting` in `CylinderShaders` | passes | **fails** |
+
+All three copies were in fact correct and identical in order when this was
+looked at, which is the point: the guard had never been asked to prove it
+could tell.
+
+A fourth `viewProjection` turned up in `SurfaceRaymarch` and is NOT a
+fourth copy — it is the raymarcher's own `Uniforms`, with
+`inverseViewProjection` second and its own buffer. Recorded because the
+grep that found it looked exactly like a finding.

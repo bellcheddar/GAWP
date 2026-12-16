@@ -398,13 +398,38 @@ struct CameraTests {
         }
         #expect(fields.count == 7 + 3,
                 "parsed \(fields.count) fields from CameraUniforms: \(fields)")
+        // **THE ORDER, NOT THE PRESENCE.** The check this replaces asked
+        // `source.contains(name)` for each field, which two things defeat.
+        // `view` is a substring of `viewProjection`, so the view matrix —
+        // whose absence misaligns every field after it — was satisfied by
+        // a copy that never declared it. And a field named only in a
+        // COMMENT passed: this very file's copies discuss `material` and
+        // `seam` in prose above the struct.
+        //
+        // The layout is positional, so the test has to be too.
+        func metalFields(_ source: String, of name: String) -> [String] {
+            var out: [String] = []
+            var inside = false
+            for line in source.split(separator: "\n") {
+                var t = line.trimmingCharacters(in: .whitespaces)
+                if let c = t.range(of: "//") { t = String(t[..<c.lowerBound]) }
+                t = t.trimmingCharacters(in: .whitespaces)
+                if t.hasPrefix("struct \(name)") { inside = true; continue }
+                guard inside else { continue }
+                if t.hasPrefix("}") { break }
+                guard t.hasSuffix(";"),
+                      let field = t.dropLast().split(separator: " ").last
+                else { continue }
+                out.append(String(field))
+            }
+            return out
+        }
         for (name, source) in [("ImpostorShaders", ImpostorShaders.source),
                                ("CylinderShaders", CylinderShaders.source),
                                ("RibbonShaders", RibbonShaders.source)] {
-            for f in fields {
-                #expect(source.contains(f),
-                        "\(name) does not declare \(f)")
-            }
+            let got = metalFields(source, of: "CameraUniforms")
+            #expect(got == fields,
+                    "\(name)'s copy of CameraUniforms is \(got), and the Swift struct is \(fields). The layout is positional: a field missing, renamed or out of order reinterprets every matrix after it, and the geometry still draws.")
         }
     }
 }
