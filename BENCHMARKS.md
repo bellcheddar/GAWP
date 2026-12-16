@@ -24726,3 +24726,51 @@ for shadows, and they asked for neither; the rainbow is then overridden by
 does nothing. Changing it is a trade against regeneration fidelity —
 drop the derived statements and the figure may not come back the same —
 so it is measured and written down here rather than decided in passing.
+
+## 2026-12-16 — 1.82, on all three surfaces, from a complete gate
+
+| surface | state |
+|---|---|
+| gawp.mdeller.com | **1.82**, 26,445,745 bytes, sha256 `044c9c0d…3bae56`, served zip byte-identical to the local file |
+| TestFlight | **build 82 VALID, `internal=IN_BETA_TESTING`**, export compliance answered and exempt, installable now |
+| github.com/bellcheddar/GAWP | **`e5d8440`**, tag `build-1.82` pushed and verified |
+| App Store listing | **not touched** — 1.79 is still `WAITING_FOR_REVIEW` and `listing.sh` refused on its own |
+
+Notarisation accepted and stapled, submission
+`619d9540-8c3b-41c5-9e7c-248e6dd5fbd4`, strict assessment, zip round-trips.
+42 lines of hand-written notes, 1,990 characters of 4,000, attached to
+build 82.
+
+### The gate that cut it, which is the part worth recording
+
+**Run 24: 3,009 tests across 8 bundles, 76 and 93 audit checks, 1,883 s,
+and ZERO `NOT MEASURED` or `LOCKED` lines.**
+
+Every run since 18 had reported eleven of them — the nine real-mouse
+interaction checks, the screen stage and the export stage — as
+`NOT VERIFIED — the session is LOCKED`, including run 23, which is the
+state **1.81 shipped from**. Marc unlocked the screen between 23 and 24, so
+1.82 is the first build since 1.80 cut from a gate with nothing
+unverified in it.
+
+The `regenerate` stage ran in its new form inside the real gate and not
+only in rehearsal: `regenerated at 2161x1620, original 2161x1620`,
+`control: the same script at nature-single is 1051x788`, `7 byte(s) of
+14004900 differ, worst by 1`.
+
+### The tag push, on its first real release
+
+`publish-github.sh` grew the tag step this morning, when the remote had 2
+tags against the machine's 28. Its first release since: `pushing 1 tag(s)
+missing from origin`, `build-1.82 is on origin at d8951d1`. A step that
+had to be remembered now reports a count.
+
+### What is in the build
+
+Two fixes, both about something still working when what it relied on is
+absent. `Structure.fileMapping` — 26 of 30 fixtures carry their own
+UniProt accession and alignment, so a SIFTS outage no longer takes the
+UniProt panel and the Domains button with it. And
+`FigureProvenance.canvas` — a figure regenerated from its own provenance
+comes back the size it was exported at, where a `nature-double` figure
+used to come back as `nature-single`.
