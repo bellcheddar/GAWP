@@ -25300,3 +25300,66 @@ left unasked. The script is one regex and could be made a test; it is not
 one, because at 132 needles and three known-good hits it would spend every
 run re-proving a thing that is already answered, and the next needle to go
 wrong will be a new identifier in a new file rather than one of these.
+
+## 2026-12-16 — three gate checks that treat "I found no number" as "nothing to check"
+
+The seam fix came out of looking at a figure. This came out of asking why
+nothing had told me about it, which is the better question and the one I
+nearly skipped.
+
+### One of them is dead right now
+
+The gate compares the README's test count against the run's. It extracts
+the claim with `grep -oE "Over [0-9],?[0-9]{3} tests green"` — a FLOOR. The
+README states an exact figure and has for some time: `**3,021 tests
+green**`. The pattern matches nothing, `claimed` comes back empty, and
+`if [ -n "$claimed" ] && ...` makes that a pass.
+
+Running the gate's own pipeline over today's README returns `''`.
+
+**The check immediately below it was hardened against exactly this on
+2026-11-22**, with a comment that generalises perfectly — *"A guard that
+cannot fail for the value a broken substitution produces is not a guard"* —
+and the one above it was left as it was. One lesson, written down once,
+applied to one of the two places in the same stage that needed it.
+
+### Two more of the same shape, currently live
+
+| check | on empty | now |
+|---|---|---|
+| README test count | passes silently | **fails** |
+| README acceptance counts | prints "nothing to compare" to stderr, passes | **fails** |
+| BUILD.md Phase 4 status | passes silently | **fails** |
+
+The second is the sharpest of the three: the comment directly above it
+describes a version that *"printed 'nothing to compare'... a check that had
+stopped checking and said so only in a line nobody reads as a failure"* —
+and the fix made at the time was to the PATTERN. The shape it describes was
+left in place and is still what the code does.
+
+Both of those extract live numbers today (93, 76, 93), so they are fragile
+rather than broken. All three fail on absence now.
+
+### And the rest of the scripts were swept
+
+Every `scripts/*.sh` was checked for the same shape. `parity.sh`'s two are
+the opposite polarity — empty means nothing is stale, which is the good
+case — and the rest hold no claim comparison. The finding is confined to
+the three above.
+
+## 2026-12-16 — the suite named for surfaces only ever drew a cartoon
+
+`ColourBoundaryTests` is the guard that the two tiers draw a colour
+boundary in the same place. It is titled *"where two colours meet on one
+surface"*, it was written for a traced cartoon Marc objected to on
+2026-12-11, and **every script in it says `show the protein as cartoon`**.
+
+The white hairline was on a molecular surface. The suite's title names that
+representation, its scripts never draw it, and it was green throughout.
+
+`SeamChannelTests` now guards the specific mechanism — no surface vertex
+may pack a whole number — which is the cheap and exact half. The end-to-end
+half, a traced surface compared against the rastered one at a boundary, is
+not written: it costs a meshed surface through both tiers in a suite that
+is already serialized and slow. Recorded as a known gap rather than left as
+an assumption that the title covers it.

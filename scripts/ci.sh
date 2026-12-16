@@ -281,11 +281,29 @@ echo "      $actual tests ran"
 #
 # `|| true` makes the variable empty instead, and the emptiness is then
 # CHECKED rather than skipped over.
-claimed=$(grep -oE "Over [0-9],?[0-9]{3} tests green" README.md \
-          | grep -oE "[0-9],?[0-9]{3}" | tr -d ',' || true)
-if [ -n "$claimed" ] && [ "$actual" -lt "$claimed" ]; then
-  echo "error: README claims over $claimed tests; the run reported $actual" >&2
-  echo "       a floor the suite no longer clears is a false claim, not a stale one." >&2
+# **AND THE PATTERN HAD STOPPED MATCHING THE README, so this check had
+# been doing nothing.** It looked for "Over N tests green", a FLOOR. The
+# README states an exact figure now — "**3,021 tests green**" — and has for
+# long enough that nobody noticed, because an empty `claimed` was treated as
+# nothing to check. That is the same hole the RELEASE_REVIEW check below had
+# on 2026-11-22, in the same stage, fixed there and not here: a guard that
+# cannot fail for the value a broken extraction produces is not a guard.
+#
+# Both wordings are accepted, and an absent count is now a failure. The
+# count itself is guarded for magnitude by `DocumentedCountTests` and for
+# correctness by `cite-counts.sh` at the moment it is written; what this adds
+# is that the README may not claim MORE than the run reported.
+claimed=$(grep -oE "(Over )?[0-9][0-9,]* tests green" README.md \
+          | grep -oE "[0-9][0-9,]*" | tr -d ',' | head -1 || true)
+if [ -z "$claimed" ]; then
+  echo "error: README states no test count at all; the run reported $actual" >&2
+  echo "       the number a reader sees first is absent, and nothing" >&2
+  echo "       contradicts an absent claim." >&2
+  exit 1
+fi
+if [ "$actual" -lt "$claimed" ]; then
+  echo "error: README claims $claimed tests; the run reported $actual" >&2
+  echo "       a count the suite no longer reaches is a false claim, not a stale one." >&2
   exit 1
 fi
 
@@ -3752,10 +3770,16 @@ rmP13=$(grep -oE "[0-9]+ on the language" README.md \
         | grep -oE "[0-9]+" || true)
 rmP4=$(grep -oE "[0-9]+ on the figures" README.md \
        | grep -oE "[0-9]+" || true)
-if [ -z "$rmP4" ]; then
-  echo "      README cites no acceptance-check counts; nothing to compare" >&2
+# **AND "NOTHING TO COMPARE" IS A FAILURE, not a line on stderr.** The
+# comment above describes a version of this check that printed exactly that
+# and passed; the fix then was to the PATTERN, which left the shape intact.
+if [ -z "$rmP4" ] || [ -z "$rmP13" ]; then
+  echo "error: README cites no acceptance-check counts; the audits ran $a4 and $a123" >&2
+  echo "       this stage exists to compare them, and it has nothing to" >&2
+  echo "       compare against." >&2
+  exit 1
 fi
-if [ -n "$rmP4" ] && { [ "$rmP4" -ne "$a4" ] || [ "$rmP13" -ne "$a123" ]; }; then
+if { [ "$rmP4" -ne "$a4" ] || [ "$rmP13" -ne "$a123" ]; }; then
   echo "error: README cites $rmP4 Phase 4 and $rmP13 Phase 1-3 checks;" >&2
   echo "       the audits reported $a4 and $a123" >&2
   exit 1
@@ -3763,7 +3787,12 @@ fi
 
 bd=$(grep -oE "\*\*[0-9]+ checks, 0 failures\*\*" BUILD.md \
      | grep -oE "[0-9]+" | head -1 || true)
-if [ -n "$bd" ] && [ "$bd" -ne "$a4" ]; then
+if [ -z "$bd" ]; then
+  echo "error: BUILD.md states no Phase 4 check count; the script ran $a4" >&2
+  echo "       a status that says nothing cannot be contradicted." >&2
+  exit 1
+fi
+if [ "$bd" -ne "$a4" ]; then
   echo "error: BUILD.md's Phase 4 status cites $bd checks; the script ran $a4" >&2
   echo "       a status is a claim like any other." >&2
   exit 1

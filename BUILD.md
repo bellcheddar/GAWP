@@ -866,7 +866,7 @@ prints it:
 | water bridges | **4** | a water hydrogen-bonded to both sides |
 | metal coordination | 0 here, **4** protein↔metals | metal···N/O/S ≤ 2.8 Å |
 | π-stacking | 0 | rings ≤ 5.5 Å, offset ≤ 2.0 Å, 30°/50° |
-| halogen bonds | 0 | Cl/Br/I···N/O ≤ 4.0 Å |
+| halogen bonds | 0 | **C-bonded** Cl/Br/I···N/O ≤ 4.0 Å |
 | π-cation | 0 | cation to centroid ≤ 6.0 Å |
 | interactions | **38** | = 22 + 9 + 3 + 4, which is the arithmetic of the four above |
 
