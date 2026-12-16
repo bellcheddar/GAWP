@@ -24955,3 +24955,64 @@ would "fix" this by making the surface wrong.
 are built from one copy of the radius rule. A normal computed against
 radii the field did not use is worse than no normal, because it looks
 right.
+
+## 2026-12-16 — ten kinds in the language, six at the command line
+
+§4g.2's table said five interaction kinds were NOT MEASURED and that
+`hydrophobic contacts` answered 86 — the plain contact count under the
+name of the kind asked for. It was written 2026-12-12 and was four days
+stale. Re-run on 1ATP through the export path:
+
+| kind | measured | criteria it states |
+|---|---|---|
+| hydrogen bonds | 22 | donor–acceptor ≤ 3.5 Å, D–H···A ≥ 120° |
+| contacts | 86 | van der Waals contact within 0.5 Å |
+| hydrophobic contacts | **9**, not 86 | C···C ≤ 4.0 Å, closest per residue pair |
+| salt bridges | 3 | charged N/O ≤ 5.5 Å, side chains only |
+| water bridges | 4 | a water hydrogen-bonded to both sides |
+| metal coordination | 4 protein↔metals | metal···N/O/S ≤ 2.8 Å |
+| π-cation | 1 protein↔metals | cation to centroid ≤ 6.0 Å |
+| π-stacking, halogen bonds | 0, unproven | — |
+| interactions | 38 = 22 + 9 + 3 + 4 | the arithmetic of its parts |
+
+**A zero is not a measurement until something makes it non-zero.**
+`metal coordination` reads 0 between the protein and the LIGAND, which is
+right — 1ATP's ligand is ATP and its metals are two Mn — and 4 against the
+metals, 2 on 1HHO's haem irons. π-cation turned up its own control by
+accident: a manganese over an aromatic ring. π-stacking and halogen bonds
+have none in the fixtures and are recorded as unproven, not as working.
+
+### Two defects the check found
+
+**The headline disagreed with the rows under it.**
+`MeasureResult.report` switched on the three kinds that existed when it was
+written, so every kind added since printed its scalar — which a count-based
+kind does not have:
+
+```
+   -> — · metal···N/O/S ≤ 2.8 Å
+     ASN171/E OD1 ··· MN352/E MN   2.09 Å
+     ASP184/E OD1 ··· MN351/E MN   2.35 Å
+     ASP184/E OD2 ··· MN351/E MN   2.19 Å
+     ASP184/E OD2 ··· MN352/E MN   2.14 Å
+```
+
+Nothing found, printed above four of what was found, on a structure with
+two manganese ions in it. Keyed off `MeasureKind.unit` now, which already
+states in prose which kinds are counts, so the two cannot drift. The
+control in `MeasureReportTests` is the scalar kinds: "report the pair count
+everywhere" passes the first test and turns a distance of 8.65 Å into
+"3 distance".
+
+**`gawp-cli measure` knew six kinds where the script knew ten.** The
+subcommand's switch predated the PLIP kinds and never grew, so the command
+whose entire job is to measure one answered
+`kinds: hbonds contacts clashes buried distance rg` to eight of them. It
+parses its words with the grammar and measures through `MeasureDispatch`
+now — the same path the script executor takes — so there is nothing left
+here for a new kind to be missing from.
+
+**An empty side is not a zero**, and it read as one: `metal coordination`
+between 1UBQ's protein and its non-existent metals printed a criteria line
+and a dash, which a reader takes as "this protein coordinates no metal"
+when nothing was ever compared. Refused aloud now, with the side named.

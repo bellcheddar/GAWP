@@ -852,14 +852,89 @@ The data is already there and the figure cannot draw most of it.
 `Interactions.Contact` carries the kind, both atom sets and **the distance**,
 and the annotations panel reports eight kinds. The `measure` verb draws two:
 
-| kind | drawn today |
+### MEASURED AGAIN — 2026-12-16, and the table below was four days stale
+
+Re-run on 1ATP through the export path, every kind, each line as the run
+prints it:
+
+| kind | measured | criteria it states |
+|---|---|---|
+| hydrogen bonds | **22** | donor–acceptor ≤ 3.5 Å, D–H···A ≥ 120° |
+| contacts | **86** | van der Waals contact within 0.5 Å |
+| hydrophobic contacts | **9** | C···C ≤ 4.0 Å, closest per residue pair |
+| salt bridges | **3** | charged N/O ≤ 5.5 Å, side chains only |
+| water bridges | **4** | a water hydrogen-bonded to both sides |
+| metal coordination | 0 here, **4** protein↔metals | metal···N/O/S ≤ 2.8 Å |
+| π-stacking | 0 | rings ≤ 5.5 Å, offset ≤ 2.0 Å, 30°/50° |
+| halogen bonds | 0 | Cl/Br/I···N/O ≤ 4.0 Å |
+| π-cation | 0 | cation to centroid ≤ 6.0 Å |
+| interactions | **38** | = 22 + 9 + 3 + 4, which is the arithmetic of the four above |
+
+**Every kind measures, and `hydrophobic` reports 9 rather than the 86 this
+table recorded.** The identical-number defect it names was fixed, the table
+was not, and the table is what the next reader believes — *"prose does not
+notice when it stops being true"*, again, on the item that says it.
+
+A ZERO IS NOT A MEASUREMENT UNTIL SOMETHING MAKES IT NON-ZERO.
+`metal coordination` reads 0 between the protein and the LIGAND, which is
+correct — 1ATP's ligand is ATP and its metals are two Mn — and **4** between
+the protein and the metals, **2** on 1HHO's haem irons. That is the positive
+control, and it is why the row is split.
+
+**π-cation has one too, found by accident while fixing the headline:**
+`measure the interactions between the protein and the metals` on 1ATP reads
+`5 interactions · 4 metal coordination, 1 π-cation` — a manganese sitting
+over an aromatic ring, which is what the kind is for.
+
+That leaves **π-stacking and halogen bonds** with no positive control in the
+fixtures: no committed structure has a halogenated ligand, and no stacking
+pair came back non-zero on 1ATP or 1HHO. They are recorded as unproven
+rather than as working. A kind that has only ever returned zero is
+indistinguishable from a kind that is not wired, which is this repository's
+own commonest defect.
+
+### AND THE HEADLINE DISAGREED WITH THE ROWS — fixed 2026-12-16
+
+Found while checking the above. `MeasureResult.report` switched on the three
+kinds that existed when it was written, so every PLIP kind printed its
+scalar — which a count-based kind does not have:
+
+```
+   -> — · metal···N/O/S ≤ 2.8 Å
+     ASN171/E OD1 ··· MN352/E MN   2.09 Å
+     ASP184/E OD1 ··· MN351/E MN   2.35 Å
+     ASP184/E OD2 ··· MN351/E MN   2.19 Å
+     ASP184/E OD2 ··· MN352/E MN   2.14 Å
+```
+
+Nothing found, printed above four of what was found. The measurement was
+never wrong; only the line a reader actually reads. It is keyed off
+`MeasureKind.unit` now — the one place that already states which kinds are
+counts — and held by `MeasureReportTests` with the scalar kinds as the
+control, because "report the pair count everywhere" would turn a distance of
+8.65 Å into "3 distance" and pass.
+
+**And `gawp-cli measure` knew six kinds where the script knew ten.** The
+subcommand's switch predated the PLIP kinds and never grew, so the command
+whose entire job is to measure one answered
+`kinds: hbonds contacts clashes buried distance rg` to eight of them. It
+goes through the grammar and `MeasureDispatch` now, so a kind added to the
+language is reachable there the day it is added. An empty side is refused
+loudly rather than reported as a zero: `metal coordination` between 1UBQ's
+protein and its (non-existent) metals printed a criteria line and a dash,
+which reads as "this protein coordinates no metal" when nothing was
+compared.
+
+#### What the table said before, kept because the fix is in it
+
+| kind | drawn, as recorded 2026-12-12 |
 |---|---|
-| hydrogen bonds | **yes** — 22 lines on 1ATP |
-| contacts | **yes** — 86 lines |
-| hydrophobic contacts | **"yes" — also 86 lines, the identical number** |
+| hydrogen bonds | yes — 22 lines on 1ATP |
+| contacts | yes — 86 lines |
+| hydrophobic contacts | "yes" — also 86 lines, the identical number |
 | salt bridges, π-stacking, halogen bonds, water bridges, metal coordination | NOT MEASURED |
 
-**`hydrophobic` is dropped exactly as `difference` is** — same count, same
+**`hydrophobic` was dropped exactly as `difference` is** — same count, same
 silence, same defect family. Two unrelated-looking bugs with one cause: a
 modifier in front of a known noun is discarded rather than refused.
 

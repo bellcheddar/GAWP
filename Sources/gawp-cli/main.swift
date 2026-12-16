@@ -1689,6 +1689,16 @@ do {
 
     case "measure":
         guard rest.count >= 3 else { usage() }
+        // Said once, because it is printed from two refusals below and a
+        // list that disagrees with itself is worse than no list. Pointing
+        // at `gawp-cli allowed measure` instead was tried and is not a
+        // help: it prints 370 continuations, every noun in the language
+        // among them.
+        let measurableKinds = "hydrogen bonds, contacts, clashes, buried "
+            + "area, distance, the radius of gyration, the centre of "
+            + "mass, hydrophobic contacts, salt bridges, water bridges, "
+            + "metal coordination, π-stacking, π-cation, halogen bonds, "
+            + "or interactions for every kind at once"
         let mu = URL(fileURLWithPath: rest[0])
         let mz = ["bcif", "bin"].contains(mu.pathExtension.lowercased())
             ? try BinaryCIFReader().read(contentsOf: mu)
@@ -1702,15 +1712,71 @@ do {
         let kindWord = rest[1]
         let selA = try pick(rest[2])
         let selB = rest.count > 3 ? try pick(rest[3]) : selA
-        let m: MeasureResult
+        // **SIX KINDS HERE AND TEN IN THE SCRIPT, which is the same
+        // defect this repository keeps finding: one rule, two copies, and
+        // the copy a person reaches is the lesser one.**
+        //
+        // This switch was written before the PLIP kinds existed and never
+        // grew. `measure salt bridges`, `π-stacking`, `water bridges`,
+        // `metal coordination`, `halogen bonds`, `π-cation`,
+        // `hydrophobic` and `interactions` all work in a script — each
+        // with its own criteria and its own number, measured on 1ATP on
+        // 2026-12-16 — and every one of them came back
+        // "kinds: hbonds contacts clashes buried distance rg" from the
+        // command whose entire job is to measure one.
+        //
+        // So the words go to the GRAMMAR now, and the measurement to the
+        // same `LoadDefaults.evaluate` the script executor calls. A kind
+        // added to the language is reachable here the day it is added,
+        // because there is nothing here to add it to.
+        //
+        // The six old words are kept as aliases, because they are in
+        // BENCHMARKS.md and in muscle memory, and nothing is served by
+        // breaking a diagnostic someone is in the middle of typing.
+        let phrase: String
         switch kindWord {
-        case "hbonds", "hydrogen": m = Measure.hydrogenBonds(mz, between: selA, and: selB)
-    case "contacts": m = Measure.contacts(mz, between: selA, and: selB)
-        case "clashes": m = Measure.clashes(mz, between: selA, and: selB)
-        case "buried": m = Measure.buriedArea(mz, between: selA, and: selB)
-        case "distance": m = Measure.distance(mz, from: selA, to: selB)
-        case "rg": m = Measure.radiusOfGyration(mz, of: selA)
-        default: print("kinds: hbonds contacts clashes buried distance rg"); exit(2)
+        case "hbonds", "hydrogen": phrase = "hydrogen bonds"
+        case "rg": phrase = "the radius of gyration"
+        case "buried": phrase = "the buried area"
+        default: phrase = kindWord
+        }
+        let sentence = rest.count > 3
+            ? "measure \(phrase) between \(rest[2]) and \(rest[3])"
+            : "measure \(phrase) of \(rest[2])"
+        guard let statement = try? Canon.parse(sentence) else {
+            print("measure   GAWP does not take `\(sentence)`. The kinds "
+                  + "are: " + measurableKinds + ".")
+            exit(2)
+        }
+        // **AN EMPTY SIDE IS NOT A ZERO, and it read as one.**
+        //
+        // `measure metal coordination between the protein and the metals`
+        // on 1UBQ — which has no metals — printed its criteria line and a
+        // dash, exactly as 1ATP's genuine zero does. A reader sees a
+        // measurement with stated criteria and concludes the protein
+        // coordinates no metal, when nothing was ever compared. That is
+        // R2's plausible wrong answer in the one place a caption quotes.
+        if selA.isEmpty || selB.isEmpty {
+            let which = selA.isEmpty && selB.isEmpty
+                ? "neither side resolved to an atom"
+                : (selA.isEmpty ? "`\(rest[2])` resolved to no atoms"
+                                : "`\(rest[3])` resolved to no atoms")
+            print("measure   NOT MEASURED — \(which), so there was nothing "
+                  + "to compare. This is not a zero: a zero means the test "
+                  + "ran and found none.")
+            exit(2)
+        }
+        guard let m = LoadDefaults.evaluate(statement, in: mz) else {
+            // Says both possibilities and asserts neither. A kind the
+            // grammar parses but cannot measure and a measurement that
+            // genuinely resolves to nothing arrive here the same way, and
+            // claiming one of them would be a guess printed as a finding.
+            print("measure   NOT MEASURED — GAWP parsed `\(sentence)` and "
+                  + "produced no result. Either `\(kindWord)` is not a "
+                  + "kind it measures, or the two sides resolved to "
+                  + "nothing comparable (\(selA.count) and \(selB.count) "
+                  + "atoms). The kinds are: " + measurableKinds + ".")
+            exit(2)
         }
         print("measure \(kindWord) — \(selA.count) vs \(selB.count) atoms")
         print(m.report)

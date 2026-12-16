@@ -186,6 +186,36 @@ public struct MeasureResult: Sendable, Equatable {
             head = "\(pairs.count) bond\(pairs.count == 1 ? "" : "s")"
         case .contacts, .clashes:
             head = "\(pairs.count) \(kind.rawValue)"
+        // A centre of mass has no unit and is not a count: three numbers,
+        // carried in its own text. Named before the rule below, which
+        // would otherwise report it as "0 centre of mass".
+        case .centreOfMass:
+            head = value.map { String(format: "%.2f", $0) + kind.unit } ?? "—"
+        // **EVERY KIND WHOSE ANSWER IS A COUNT, by the one place that
+        // already knows which those are.**
+        //
+        // This switch named the three kinds that existed when it was
+        // written. The seven PLIP kinds were added to `MeasureKind`, to
+        // `Interactions` and to the script path, and not here — so
+        // `gawp-cli measure 1atp.cif "metal coordination" "the protein"
+        // "the metals"` printed
+        //
+        //     -> — · metal···N/O/S ≤ 2.8 Å
+        //       ASN171/E OD1 ··· MN352/E MN   2.09 Å
+        //       ASP184/E OD1 ··· MN351/E MN   2.35 Å
+        //       ASP184/E OD2 ··· MN351/E MN   2.19 Å
+        //       ASP184/E OD2 ··· MN352/E MN   2.14 Å
+        //
+        // — a headline saying nothing was found above four rows of what
+        // was found. A reader scanning headlines reads "no metal
+        // coordination" off a structure with two manganese ions in it.
+        //
+        // Keyed off `unit`, which already states the rule in prose — "A
+        // count has no unit. The PLIP kinds are counts too" — so a kind
+        // added to that list is reported correctly here the day it is
+        // added, and the two cannot drift.
+        case let k where k.unit.isEmpty:
+            head = "\(pairs.count) \(k.rawValue)"
         default:
             head = value.map { String(format: "%.2f", $0) + kind.unit } ?? "—"
         }
