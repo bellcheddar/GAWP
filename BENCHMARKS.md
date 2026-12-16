@@ -24890,3 +24890,68 @@ level — and the budget printed beside it is the INTERACTIVE one. Recorded,
 not acted on, and not silenced: whether a resting traced frame has a
 budget of its own is a question for the author, and raising this one to
 make the number fit is the thing §0 forbids.
+
+## 2026-12-16 — the surface normal, measured and then looked at
+
+§4g.3 named the normal as the suspect behind the facets Marc
+photographed on 2026-12-12 and proposed the analytic one. It sat as a
+proposal for four days because nothing had put a number on the error.
+
+### The number, with the blind taken off it twice
+
+| surface | set | share | mean | p95 | worst |
+|---|---|---|---|---|---|
+| accessible | open | 1CRN 67% · 1UBQ 71% | 7.5° · 8.1° | 21.8° · 24.3° | 78° · 143° |
+| accessible | crease | 33% · 29% | 22.2° · 26.9° | 48.9° · 57.9° | 163° · 154° |
+| **excluded (drawn)** | **convex patch** | **70% · 62%** | **17.2° · 17.4°** | 37.7° · 39.0° | 58° · 78° |
+| excluded (drawn) | re-entrant | 29% · 37% | not scorable by this rule | | |
+
+Both splits are the measurement, not decoration. A SAS is sphere
+patches meeting along **creases**, where the field is genuinely kinked
+and the true normal is one of two directions — scoring those against
+either marks a correct normal wrong by the crease angle. The drawn
+surface is the **excluded** one, whose re-entrant patches have no
+analytic normal at all once `SolventExcluded.apply` has discarded the
+probe centres. A single average over everything would have reported
+12.4° and said nothing about where it lived.
+
+### Then the picture got worse
+
+The exact normal on the convex patches took the error from **17.2° to
+0.008°** — and 1UBQ rendered with dark jagged slivers down every
+valley, where the smooth blob it had been showed none.
+
+A number that improves while the deliverable degrades is the reason
+this repository looks at its own output. The cause: an SES is C1, its
+convex and toroidal patches meeting tangentially, so the exact convex
+normal and the true re-entrant normal are the SAME vector at a seam.
+Before, both sides came off one smoothed grid gradient — both wrong,
+wrong together, and therefore continuous. Making one side right exposed
+how wrong the other had always been.
+
+Pinning the exact normals and relaxing the rest into them, the way the
+ribbon's triple junctions are relaxed, did not shift it. **The cause
+was the tolerance on "is this a convex patch", not the normal.** Half a
+voxel reaches into the toroidal zone just outside the van der Waals
+shell, where `p − aᵢ` is not the normal, and pins it there anyway.
+
+| tolerance | exact set | slivers |
+|---|---|---|
+| 0.50 voxel (0.25 Å) | 62–70% | **yes, down every valley** |
+| 0.15 voxel (0.075 Å) | 34–39% | none, and the atoms read crisper than the original |
+
+A third of the surface exact and right beats two thirds exact and
+visibly wrong. Kept at 0.15.
+
+### What holds it
+
+`SurfaceNormalTests` carries the number, the control — deleting the
+call returns both fixtures to 17.2° and 17.4° exactly — a non-vacuity
+bound on the convex share, and a guard that the re-entrant third is
+never silently claimed by the convex rule, which is how a later change
+would "fix" this by making the surface wrong.
+
+`SurfaceBuilder.spheres(for:atoms:)` exists so the normal and the field
+are built from one copy of the radius rule. A normal computed against
+radii the field did not use is worse than no normal, because it looks
+right.
