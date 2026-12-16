@@ -886,12 +886,38 @@ control, and it is why the row is split.
 `5 interactions · 4 metal coordination, 1 π-cation` — a manganese sitting
 over an aromatic ring, which is what the kind is for.
 
-That leaves **π-stacking and halogen bonds** with no positive control in the
-fixtures: no committed structure has a halogenated ligand, and no stacking
-pair came back non-zero on 1ATP or 1HHO. They are recorded as unproven
-rather than as working. A kind that has only ever returned zero is
-indistinguishable from a kind that is not wired, which is this repository's
-own commonest defect.
+**π-stacking has one in the fixtures already — in the wrong kingdom.** It
+was looked for on proteins and a nucleic acid stacks by construction: 1BNA,
+the Drew–Dickerson dodecamer, reads **60**, and 1EHZ's tRNA **154**. The
+negative lives in the same file rather than a different one: B-DNA stacks
+WITHIN a strand, so chain A against chain B is **0**, which a rule that
+answered "stacking" to any two nearby rings would fail by scoring the base
+pairs across the helix.
+
+**Halogen bonds had no control, and finding out why found a wrong answer.**
+Every fixture was scanned: only 3ERD and 6OIM hold a halogen at all, 6OIM's
+two are fluorines — excluded on purpose, fluorine's σ-hole being too weak,
+which is PLIP's own rule — and 3ERD's is a free chloride ion. The rule was
+distance alone, so that chloride was reported as **1 halogen bond** with
+`Cl/Br/I···N/O ≤ 4.0 Å` printed beside it.
+
+A σ-hole is the positive cap a covalent bond leaves on a halogen's far side.
+An unbonded chloride has no bond and no cap: it is an anion, and an anion
+near an N or O is the opposite interaction with the charge the other way
+round. The rule requires the halogen to be bonded to a carbon now, and the
+criteria line says `C-bonded Cl/Br/I···N/O ≤ 4.0 Å`.
+
+That correction had no positive control either — a rule that only ever
+removes results is as untested as one that only ever returns zero — so
+`fixtures/synthetic/synth-halogen.cif` was authored for it, in the pattern of
+`synth-pred.cif` and for the same reason: R7 forbids fetching a structure
+that has one. Two alanines and a chloroethane, C–Cl 1.74 Å, CL···O=C 3.10 Å
+and collinear. It sits in `fixtures/synthetic/` and not `fixtures/cif/`,
+because the app lists everything in the latter as a sample a user picks from
+and the App Store description states that count — shipping a toy to make a
+test convenient would make the product worse. `ListingClaimsTests` is what
+caught it. It reads **1**, 3ERD now reads **0**, and `HalogenAndStackingTests`
+holds both with the rule deleted as the control.
 
 ### AND THE HEADLINE DISAGREED WITH THE ROWS — fixed 2026-12-16
 

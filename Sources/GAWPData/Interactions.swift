@@ -198,16 +198,50 @@ public enum Interactions {
             residues: residueLabels(s, metal.flatMap(\.environmentAtoms)),
             contacts: metal))
 
-        // HALOGEN BONDS — Cl, Br or I against an N or O acceptor.
+        // HALOGEN BONDS — Cl, Br or I against an N or O acceptor, **and the
+        // halogen has to be bonded to a carbon.**
+        //
+        // A σ-hole is the positive cap that appears on a halogen BECAUSE a
+        // covalent bond pulls electron density off its far side. A free
+        // chloride ion has no such bond and no such cap: it is an anion, and
+        // an anion near an N or O is an ionic contact or a hydrogen-bond
+        // acceptor — the opposite interaction, with the charge the other way
+        // round.
+        //
+        // Without this, the test was distance alone, and 3ERD — oestrogen
+        // receptor with a chloride in the file — reported **1 halogen bond**
+        // between its chloride and the protein. The criteria line read
+        // `Cl/Br/I···N/O ≤ 4.0 Å`, which is exactly what had been done, so
+        // the number looked checked. The NAME was the wrong answer, and a
+        // named interaction is what a figure caption quotes.
+        //
+        // Measured 2026-12-16, after scanning every fixture for a halogen:
+        // 3ERD's ion and 6OIM's two fluorines were all there was, and
+        // fluorine is excluded by `halogens` already. So the correction had
+        // no positive control until `fixtures/cif/synth-halogen.cif` was
+        // authored for it — see `scripts/make-halogen-fixture.py`. A rule
+        // that only ever removes results is as untested as one that only
+        // ever returns zero.
+        let bonds = BondInference.infer(s)
+        var bondedToCarbon = [Bool](repeating: false, count: s.atomCount)
+        for b in bonds.bonds {
+            let (i, j) = (Int(b.a), Int(b.b))
+            guard i >= 0, j >= 0, i < s.atomCount, j < s.atomCount else {
+                continue
+            }
+            if s.atoms.elementZ[j] == 6 { bondedToCarbon[i] = true }
+            if s.atoms.elementZ[i] == 6 { bondedToCarbon[j] = true }
+        }
         let halogen = contacts(
             s, kind: "halogen bonds",
             subject: subject, environment: environment,
             within: halogenMax,
-            subjectAtom: { halogens.contains(s.atoms.elementZ[$0]) },
+            subjectAtom: { halogens.contains(s.atoms.elementZ[$0])
+                           && bondedToCarbon[$0] },
             otherAtom: { s.atoms.elementZ[$0] == 7 || s.atoms.elementZ[$0] == 8 })
         kinds.append(Kind(
             name: "halogen bonds", count: halogen.count,
-            criteria: "Cl/Br/I···N/O ≤ \(halogenMax) Å",
+            criteria: "C-bonded Cl/Br/I···N/O ≤ \(halogenMax) Å",
             residues: residueLabels(s, halogen.flatMap(\.environmentAtoms)),
             contacts: halogen))
 
@@ -223,7 +257,8 @@ public enum Interactions {
         // them from the inferred bonds. The criteria say PLANAR rather than
         // aromatic, because flatness is what the coordinates can settle and
         // aromaticity is not — see `Rings`.
-        let bonds = BondInference.infer(s)
+        // `bonds` is the one above: inferring them twice is the same work
+        // done twice and two chances to disagree.
         let subjectRings = Rings.planar(in: s, bonds: bonds, atoms: subject)
         let environmentRings = Rings.planar(in: s, bonds: bonds,
                                             atoms: environment)

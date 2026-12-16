@@ -25062,3 +25062,71 @@ Phase 3 needs the authored 1.7 B model, which is not on every machine. Its
 absence prints `Phase 3 NOT CHECKED` rather than failing — the gate must not
 demand a model to be green, and must not pretend the line was checked
 either.
+
+## 2026-12-16 — a chloride ion was being called a halogen bond
+
+Four interaction kinds read 0 on 1ATP this morning. Two found controls at
+once. The other two were recorded as unproven, and chasing them found a
+wrong answer rather than a missing feature.
+
+### π-stacking was looked for in the wrong kingdom
+
+| structure | query | stacking |
+|---|---|---|
+| 1BNA · B-DNA dodecamer | whole against whole | **60** |
+| 1EHZ · tRNA | whole against whole | **154** |
+| 1BNA | chain A against chain B | **0** |
+
+A nucleic acid stacks by construction — bases 3.4 Å apart down each strand —
+so the control had been sitting in the fixtures the whole time. The negative
+is in the SAME file, which is what makes it worth having: B-DNA stacks
+within a strand, so A against B is zero, and a rule that answered "stacking"
+to any two nearby rings would score the base pairs across the helix and fail
+it.
+
+### Halogen bonds had no control, and the reason was a defect
+
+Every fixture was scanned for a halogen. Only two hold one: 6OIM's are two
+fluorines — excluded on purpose, fluorine's σ-hole being too weak to call a
+halogen bond, which is PLIP's own rule — and 3ERD's is a free chloride ion.
+
+The rule was distance alone, so **3ERD's chloride was reported as 1 halogen
+bond**, with `Cl/Br/I···N/O ≤ 4.0 Å` printed beside it. That criteria line
+is exactly what had been done, which is what made the number look checked.
+
+A σ-hole is the positive cap a covalent bond leaves on a halogen's far side.
+An unbonded chloride has no bond and no cap: it is an anion, and an anion
+near an N or O is the opposite interaction with the charge the other way
+round. The halogen must be bonded to a carbon now, and the criteria line
+says so: `C-bonded Cl/Br/I···N/O ≤ 4.0 Å`.
+
+### The correction needed its own positive control
+
+A rule that only ever removes results is as untested as one that only ever
+returns zero, and no committed structure can produce a halogen bond. R7
+forbids fetching one, so the geometry was authored —
+`scripts/make-halogen-fixture.py`, in the pattern of
+`make-predicted-fixture.py` and for the same stated reason.
+
+| | reads |
+|---|---|
+| synthetic C–Cl···O=C, 3.10 Å, collinear | **1** |
+| 3ERD's free chloride | **0** |
+| 6OIM's fluorines | **0** |
+
+`HalogenAndStackingTests` holds all three, with the bonded-to-carbon rule
+deleted as the control: the chloride test fails and the synthetic one still
+passes, so each direction is covered by the other.
+
+### And the fixture does not ship
+
+It lives in `fixtures/synthetic/`, not `fixtures/cif/`. The app lists every
+.cif in the latter as a sample a user picks from, and the App Store
+description states that count — `ListingClaimsTests` went red the moment the
+file landed, which is the guard doing exactly its job. Two alanines and a
+chloroethane are a test fixture; shipping one to make a test convenient
+would make the product worse.
+
+That leaves `synth-cofactors` and `synth-pred` still in the shipped menu,
+which is an inconsistency I did not resolve on my own: what the store
+advertises is the author's call, and it is question 3 on the decision page.
