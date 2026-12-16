@@ -6706,10 +6706,40 @@ struct ShellView: View {
         let chain = Set(s.chains.map(\.authAsymID)).sorted().first ?? "A"
         let accession0 = accession.normalised
         do {
-            let mapping = try await resolver.sifts(
-                accession.normalised,
-                reason: "annotate \(accession.normalised.uppercased()) "
-                      + "chain \(chain)")
+            // **SIFTS FIRST, THE FILE SECOND.** See `Structure.fileMapping`.
+            //
+            // SIFTS wins where both exist: it is the wwPDB's curated
+            // mapping, it is maintained after deposition, and it states
+            // identity and coverage, none of which is true of the
+            // depositor's alignment frozen into the coordinate file.
+            //
+            // What changed on 2026-12-15 is what happens when SIFTS is NOT
+            // there. `_struct_ref_seq` carries the same correspondence for
+            // 26 of the 30 committed fixtures — 50 segments, 18 of them
+            // with a frame offset — so a 404, a block or a timeout no
+            // longer takes the UniProt panel and the Domains button down
+            // with it. Before this the whole function ended in `.absent`
+            // and the figure lost its domains, for a mapping that was
+            // sitting in the file already parsed.
+            //
+            // The two can name DIFFERENT ENTRIES and both be right: for
+            // 1UBQ, SIFTS says P0CG48 (polyubiquitin-C, positions 609–684)
+            // and the file says P62988 (ubiquitin, 1–76). Each is internally
+            // consistent, so the domains land on the same residues either
+            // way; what a reader must not do is mix them, which is why one
+            // mapping is chosen here and carried to every source below.
+            let mapping: SiftsMapping
+            do {
+                mapping = try await resolver.sifts(
+                    accession.normalised,
+                    reason: "annotate \(accession.normalised.uppercased()) "
+                          + "chain \(chain)")
+            } catch {
+                guard let fromFile = s.fileMapping else { throw error }
+                note("SIFTS did not answer (\(error)) — using the "
+                     + "mapping in the file's own _struct_ref_seq")
+                mapping = fromFile
+            }
             guard let accession = mapping.accessions(authorChain: chain).first
             else { settle(.absent("(no UniProt mapping)")); return }
             // Kept, not just used and dropped: see `siftsMapping`.

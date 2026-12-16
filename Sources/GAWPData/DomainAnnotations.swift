@@ -17,6 +17,21 @@ import Foundation
 /// residues while looking perfectly reasonable: translating KLIFS would be a
 /// second translation of an already-translated number, and NOT translating
 /// Pfam would read a UniProt position as a residue number.
+///
+/// **"NEEDS THE SIFTS HOP" IS NOT "NEEDS A SIFTS REQUEST" — 2026-12-15.**
+/// The hop is real and unavoidable: Pfam answers in UniProt positions and a
+/// figure is drawn in residues, so something has to translate. What the
+/// table said for a fortnight, by implication, was that the translation
+/// costs a round trip to PDBe. It usually does not. An mmCIF deposited with
+/// a protein chain carries `_struct_ref` and `_struct_ref_seq` — which
+/// entry, and which of this chain's residues are which of its positions —
+/// and `MMCIFReader` now reads them into `Structure.fileMapping`.
+///
+/// Measured over the committed fixtures: **26 of 30 carry it, 50 segments,
+/// 18 of them with a frame offset.** SIFTS is still preferred where it
+/// answers, because it is curated and maintained after deposition; the
+/// file's copy is what keeps the Domains button working when it does not.
+/// See `SiftsMapping.fromStructRef` and `FileMappingTests`.
 public enum DomainAnnotations {}
 
 // MARK: - Pfam

@@ -259,6 +259,13 @@ public struct MMCIFReader {
         structure.depositedSites = DepositedSites.read(
             block, residues: structure.residues, chains: structure.chains)
 
+        // **THE UNIPROT MAPPING THE FILE ALREADY CARRIES.** Read here for
+        // the same reason as the motifs below: every mmCIF load funnels
+        // through this function, and wiring it at a caller would be this
+        // project's commonest defect by construction. See
+        // `Structure.fileMapping` and `SiftsMapping.fromStructRef`.
+        structure.fileMapping = Self.readStructRef(block, pdbID: structure.id)
+
         // **THE SEQUENCE-COMPUTED MOTIFS, AT THE ONE PLACE EVERY LOAD
         // REACHES.** `FamilyMotifs` needs no network, so it belongs on the
         // build path rather than beside a fetch: every reader funnels
@@ -298,6 +305,56 @@ public struct MMCIFReader {
     }
 
     // MARK: - categories
+
+    /// `_struct_ref` + `_struct_ref_seq` → the file's own UniProt mapping.
+    ///
+    /// **THE TWO CATEGORIES ARE A JOIN AND HAVE TO BE READ AS ONE.**
+    /// `_struct_ref` says which database and which accession; only
+    /// `_struct_ref_seq` says which residues. Reading either alone gives an
+    /// accession with no ranges or ranges with no idea which database they
+    /// are in — and `db_name` is `PDB`, `NOR` and `GB` as often as `UNP`,
+    /// so ranges taken without the join can be keyed on a PDB id.
+    ///
+    /// `ref_id` is the join column. A file with a single reference writes
+    /// both categories in the bare tag/value form rather than a `loop_`,
+    /// which `CIFDataBlock` already presents as a one-row category, so
+    /// nothing here needs to care which form it was.
+    static func readStructRef(_ b: CIFDataBlock, pdbID: String)
+        -> SiftsMapping? {
+        guard let r = b["struct_ref"], let q = b["struct_ref_seq"] else {
+            return nil
+        }
+        var refs: [(id: String, db: String?, code: String?,
+                    accession: String?, entity: String?)] = []
+        for i in 0..<r.rowCount {
+            refs.append((id: r.string("id", i) ?? "\(i + 1)",
+                         db: r.string("db_name", i),
+                         code: r.string("db_code", i),
+                         accession: r.string("pdbx_db_accession", i),
+                         entity: r.string("entity_id", i)))
+        }
+        var segs: [(refID: String?, chain: String?,
+                    labelStart: Int?, labelEnd: Int?,
+                    authorStart: Int?, authorEnd: Int?,
+                    dbStart: Int?, dbEnd: Int?)] = []
+        for i in 0..<q.rowCount {
+            segs.append((refID: q.string("ref_id", i),
+                         chain: q.string("pdbx_strand_id", i),
+                         // `seq_align_beg` is the index into the entity's own
+                         // sequence, which IS `label_seq_id`. The mapping is
+                         // held in the label frame for the reason
+                         // `SiftsSegment` gives: author numbers are absent
+                         // for unobserved residues and need not be ordered.
+                         labelStart: q.int("seq_align_beg", i),
+                         labelEnd: q.int("seq_align_end", i),
+                         authorStart: q.int("pdbx_auth_seq_align_beg", i),
+                         authorEnd: q.int("pdbx_auth_seq_align_end", i),
+                         dbStart: q.int("db_align_beg", i),
+                         dbEnd: q.int("db_align_end", i)))
+        }
+        return SiftsMapping.fromStructRef(refs: refs, segs: segs,
+                                          pdbID: pdbID)
+    }
 
     private func readEntities(_ b: CIFDataBlock) -> [String: StructureEntity] {
         var seqs: [String: String] = [:]

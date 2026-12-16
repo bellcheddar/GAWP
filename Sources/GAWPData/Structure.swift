@@ -439,6 +439,27 @@ public struct Structure: Sendable {
     /// are looking at, and InterPro, CATH and SCOP disagree about them.
     public var domainSource: String?
 
+    /// **THE PDB↔UNIPROT MAPPING THE FILE ITSELF CARRIES.**
+    ///
+    /// Built from `_struct_ref` and `_struct_ref_seq` at load, and nil for
+    /// a file that states no UniProt reference — a nucleic-acid entry, a
+    /// predicted model, a synthetic construct, or any of the four committed
+    /// fixtures that carry none.
+    ///
+    /// This is the same `SiftsMapping` a SIFTS fetch produces, with
+    /// `source == .structRef` on every segment, so everything that already
+    /// translates UniProt positions to residues works on it unchanged. It
+    /// is NOT a replacement for SIFTS, which is curated, maintained after
+    /// deposition and states identity and coverage; it is the answer that
+    /// costs no request, for the chains the depositor aligned.
+    ///
+    /// Why it is worth a field: Pfam is keyed by accession and answers in
+    /// UniProt positions, so every domain the app draws needed a SIFTS
+    /// request first — for data sitting in the coordinate file it had
+    /// already parsed. Measured over the committed fixtures, 26 of 30 carry
+    /// it.
+    public var fileMapping: SiftsMapping?
+
     /// **THE SECOND LEVEL, and only ever inside the first.** A residue with
     /// a sub-domain always has a domain: see `Subdomains` for what the two
     /// sources are and why neither repeats the motif layer. The order is
