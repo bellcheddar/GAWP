@@ -19146,6 +19146,12 @@ what a published figure carries, and `GRAMMAR.md` already has the
 precedent for this family — the ground that regenerated white was written
 down as a decision for the author instead of guessed at.
 
+**FIXED 2026-12-16, and the reason given here for not fixing it was
+wrong.** A published figure already carries its canvas: a PNG states it in
+the IHDR, an SVG in its own header. `gawp:canvas` restates what the
+container says, so nothing new leaves. See *"The shape was a literal, and
+the gate agreed with it"* below.
+
 ### And one finding that was my own tool
 
 The app's SVG was briefly read as having no `gawp:script` at all, which
@@ -24617,3 +24623,106 @@ host, and none is called `cdd`. Control: a manifest with host
 removing it turns them green. The non-vacuous half asserts the registry
 still holds its manifests and still serves Pfam, so an emptied `all`
 cannot pass the absence check by being empty.
+
+
+## 2026-12-16 — the shape was a literal, and the gate agreed with it
+
+Picking up the carried note *"the figure card should record the script as
+written so `regenerate` need not be flagged"*. The flag turned out to be
+one word in `main.swift`: `regenerate` called
+`runScript(exportPreset: "nature-single")` whatever figure it was handed.
+
+| exported at | came back as |
+|---|---|
+| `nature-double` 2161x1620 | **1051x788** |
+| `cell-double` 174 mm wide (SVG) | **89 mm** |
+
+Task 4.17 is *"a reviewer can regenerate from the figure"*. The script
+came back perfectly; the figure came back a different journal's column
+width, at under half the linear size.
+
+### The gate could not see it, by construction
+
+The `regenerate` stage exported with `--export nature-single` — the very
+preset the literal named. Original and regeneration therefore agreed
+because both had been forced to the same shape, and the stage would have
+gone on agreeing for any figure anyone ever exported at that preset. This
+is the sibling of the inverted 4.14 found yesterday: a check whose subject
+has been arranged to satisfy it.
+
+The stage exports at `nature-double` now and asserts the two files' own
+IHDR sizes are equal, with the control that makes the assertion
+falsifiable: the same script at `nature-single` is 1051x788, which
+differs, and the regeneration must not have become it. `png-size.py` reads
+the header, separate from the gate for the reason `pkg-tag.sh` is separate
+from `upload.sh` — an inline heredoc cannot be run against a known file to
+see whether it is right.
+
+### What travels now
+
+`FigureProvenance.canvas` — pixels, dpi, and the preset that chose them.
+`BENCHMARKS.md` had left this as a decision for the author on the grounds
+that recording it *"would change what a published figure carries"*. It
+does not, and that is the correction worth keeping: every figure already
+publishes its canvas in its container's own header.
+
+The app records pixels and **no preset**, which is the honest value: ⌘E
+exports at the window's aspect, so no journal preset chose the shape, and
+recording one would have `regenerate` restore a canvas the figure never
+had — the same wrong answer as the literal, arrived at more politely. A
+figure with no preset still regenerates, and now says whose choice the
+shape is.
+
+Measured end to end: PNG `nature-double` 2161x1620 → 2161x1620; SVG
+`cell-double` 174 mm → 174 mm.
+
+### The wobble, re-measured at the new size
+
+The bound in `png-exact.py` was set against a 3.3 MB payload and this
+stage now compares 14 MB, so it was sampled rather than assumed. Six
+regenerations of one figure:
+
+| bytes differing of 14,004,900 | worst delta |
+|---|---|
+| 4, 6, 6, 9, 9, 13 | 1 in every one |
+
+0.6 per million, the same rate measured at 3.3 MB — so the existing bound
+of 64 keeps about five times the headroom and the delta bound of 2 is
+untouched. Raising a budget to pass a check is forbidden; this was
+checking that a budget set elsewhere still applies here.
+
+### One spelling, not six
+
+`rawValue.lowercased().replacingOccurrences(of: " ", with: "-")` was
+written out five times across the CLI — once where a preset is resolved
+from the command line, four times where one is printed — and the canvas
+needed a sixth. The identifier a figure RECORDS and the identifier `run
+--export` ACCEPTS have to be the same string, and agreement held by
+convention is agreement until someone edits one copy. They are
+`JournalPreset.exportID` and `.matching(_:)` now, with a test that every
+preset's recorded id resolves back to itself and that the command line's
+prefix rule still takes `nature-double`.
+
+### And a finding this turned up, recorded and NOT acted on
+
+Reading the provenance back out of a figure showed the embedded script is
+not the script on disk. Written:
+
+```
+load 1ubq
+hide water
+show the protein as cartoon in deep blue
+export at 1200x900 as png
+```
+
+Embedded: the same four lines plus `colour the protein by rainbow` after
+the load, and ` with shadows` on the cartoon line.
+
+Both are defensible — §1 makes the script the state, and the EFFECTIVE
+script is what reproduces the pixels, which is what 4.17 asks for. But a
+reviewer reading `gawp:script` is told the author asked for a rainbow and
+for shadows, and they asked for neither; the rainbow is then overridden by
+`in deep blue` two lines down, so the record contains a statement that
+does nothing. Changing it is a trade against regeneration fidelity —
+drop the derived statements and the figure may not come back the same —
+so it is measured and written down here rather than decided in passing.
