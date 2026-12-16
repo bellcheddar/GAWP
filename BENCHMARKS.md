@@ -24485,3 +24485,58 @@ otherwise first exercised by the release it exists to check.
 And one line of prose was corrected in passing: `upload.sh` claimed *"the
 site and TestFlight are checked above"* when only the site was. It said
 that from the day the GitHub step was added.
+
+## 2026-12-15 — four gate runs after 1.81, and what they found
+
+The release went out on run 18 (EXIT:0, zero `NOT MEASURED` or `LOCKED`
+lines). The four runs after it, over script and document changes only,
+found two defects and one environmental limit.
+
+| run | result | what it was |
+|---|---|---|
+| 19 | EXIT:1 | the repository's privacy policy said *"version 1.79"* while 1.81 shipped. The PUBLISHED page was right — `make-site.py` substitutes it — so only the source lied. Now written by `readme-download.py` from the manifest, with the rest of the download claims |
+| 20 | EXIT:1 | `regenerate` asserted a figure and its regeneration were BYTE-identical |
+| 21 | EXIT:1 | phase 1-3 criterion 1.2, the same assertion copied |
+| 22 | **EXIT:0** | 2,995 tests, 76 and 93 audit checks, both matching the README |
+
+### The measurement that settled it
+
+Eight exports of one unchanged script, from one unchanged binary:
+
+| | |
+|---|---|
+| distinct pixel payloads | **2** of 8 runs |
+| worst pair | **2 bytes of 3,313,540**, each differing by **1** |
+| `png-diff.py` on that pair | 0.00% of sampled pixels differ |
+
+That is a Metal renderer rounding a pixel or two one value apart between
+runs. The stage exports twice, so it had two chances to wobble, and it
+failed on one run of two. It had been passing by luck.
+
+**The bound that replaced it, and why not `png-diff.py`.** That tool allows
+2% of sampled pixels at a tolerance of 12 — right for "does this look
+different", far too loose for "was this regenerated": a regeneration that
+redrew 1.9% of the figure would pass. `png-exact.py` bounds both axes at
+64 bytes and delta 2, which is four orders of magnitude clear of both
+sides:
+
+| pair | bytes differing | worst delta |
+|---|---|---|
+| the same figure, two runs | 2 of 3,313,540 | 1 |
+| the same figure in firebrick | 175,500 | 255 |
+
+### The third instance, which was weak the other way
+
+Grepping `IDAT` found three copies of the comparison, not one. Phase 4's
+4.14 asked whether two materials rendered DIFFERENTLY by asking whether
+the payloads were unequal — so two materials that rendered identically
+would have passed it on any run that wobbled. Controlled with the two
+exports above: they satisfy the old test and are refused by the new one.
+
+### What run 22 did not verify, stated rather than implied
+
+Eleven lines: nine real-mouse interaction checks, the screen stage and
+the export stage, all `NOT VERIFIED — the session is LOCKED`. The Mac
+locked after run 18. Those stages report honestly instead of passing, so
+the gate's EXIT:0 is sound, but it covers 11 fewer checks than run 18 did.
+Unlocking the screen is Marc's; nothing here can do it.
