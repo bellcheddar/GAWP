@@ -24430,3 +24430,58 @@ This is the distinction the 2026-12-13 note was written for: a VALID build
 at Apple is not a released version, and `appStoreVersions` is what says
 which. Three surfaces updated; one of them is updated as far as a build
 script is allowed to take it.
+
+## 2026-12-15 — 1.81, on the two surfaces Marc asked for
+
+Marc's instruction was *"cut new version on website and TestFlight only"*,
+so GitHub is deliberately not updated by this release and the App Store
+version record was deliberately not touched.
+
+Gate run 18 before anything was signed: **EXIT:0, 2,995 tests across 8
+bundles, zero "NOT MEASURED" or "LOCKED" lines, 1,841 s.**
+
+| surface | state |
+|---|---|
+| gawp.mdeller.com | **1.81 live**, confirmed by `site-current.sh` reading the live page, and the served zip's 26,428,489 bytes match the local file |
+| TestFlight | build 81 **installable**, `internalBuildState: IN_BETA_TESTING`, export compliance answered, notes attached |
+| GitHub | **not updated, by instruction.** 12 commits unpushed |
+| App Store | **not touched, by instruction.** `listing.sh` also refused on its own — version 1.79 is still `WAITING_FOR_REVIEW` |
+
+Notarization: submission `73047689-e384-4b3c-b289-66deb11062cc`, Accepted,
+stapled, strict, and the shipped zip round-trips. Store delivery
+`34893d3a-0671-4145-9e11-9c68739faf92`, 26,480,541 bytes in 4.8 s, VERIFY
+and UPLOAD both succeeded with no errors.
+
+### What this release found, which is the part worth keeping
+
+**"Delivered" is not "installable", and nothing checked the difference.**
+`upload.sh` printed *"delivered. The build appears in App Store Connect
+after processing"* and then — truthfully — reported success. Build 81 being
+in TestFlight was established by a throwaway script, for the third time by
+`APPSTORE.md`'s own count, and that file already says of the version
+questions: *"it was read with a throwaway script twice. It is worth a
+command."*
+
+So `asc.py testflight` is that command. Three things hold a `VALID` build
+out of TestFlight and none of them appears in `processingState`: export
+compliance unanswered (`usesNonExemptEncryption: null`, which shows as
+"Missing Compliance" and no install button), no internal group with
+`hasAccessToAllBuilds`, and expiry at ninety days. The field that answers
+it is `buildBetaDetail.internalBuildState`.
+
+Measured on this release:
+
+| build | processing | internal | compliance |
+|---|---|---|---|
+| 81 | VALID | `IN_BETA_TESTING` | answered, exempt |
+| 80 | VALID | `IN_BETA_TESTING` | answered, exempt |
+| 79 | VALID | `IN_BETA_TESTING` | answered, exempt |
+
+`upload.sh` runs it at the end of every release now, and the gate's `asc`
+stage dry-runs it with the same three checks `versions` gets — read-only,
+does not raise, asks which app it is — because a release-only command is
+otherwise first exercised by the release it exists to check.
+
+And one line of prose was corrected in passing: `upload.sh` claimed *"the
+site and TestFlight are checked above"* when only the site was. It said
+that from the day the GitHub step was added.

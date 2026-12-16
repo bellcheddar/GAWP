@@ -298,6 +298,29 @@ if [ -n "${GAWP_BUILD_NUMBER:-}" ]; then
   ./scripts/listing.sh || echo "listing   not updated; the build uploaded fine"
 fi
 
+# **AND WHETHER A TESTER CAN ACTUALLY INSTALL IT, which "delivered" is not.**
+#
+# Everything above this line proves the package left the machine and that
+# Apple accepted it. None of it proves the build reached TestFlight, and
+# three things keep a fully processed `VALID` build out of it, none of them
+# visible in `processingState`: export compliance unanswered, no group that
+# takes the build, or an expired build. The first is the common one and it
+# is silent — TestFlight shows "Missing Compliance" and the tester sees no
+# install button, while every line of this script says success.
+#
+# On 1.81, a TestFlight-only release, this was the only question that
+# mattered and it was answered by a throwaway script. `asc.py testflight`
+# is that script, kept.
+#
+# Loud and not fatal, like the listing and the website checks: the build is
+# at Apple by now and reporting a successful upload as a failure helps
+# nobody. The exit code is still read, so the line only appears when the
+# answer is no.
+if [ -n "${GAWP_BUILD_NUMBER:-}" ]; then
+  python3 ./scripts/asc.py testflight \
+    || echo "upload    the build is at Apple but NOT installable — see above"
+fi
+
 # **AND WHETHER THE WEBSITE IS THE ONE THIS BUILD BELONGS TO.**
 #
 # `ci.sh` fails if `resources/site/web` is stale, so the built page is always
@@ -324,9 +347,9 @@ python3 scripts/site-images.py --check \
 python3 scripts/site-images.py && ./scripts/deploy-site.sh"
 
 # **AND THE THIRD SURFACE, which had no script until 2026-12-11.** The site
-# and TestFlight are checked above; GitHub is the one Marc's instruction of
-# 2026-12-10 names alongside them and the one that was found 154 commits and
-# five releases behind, because it lived in nobody's script.
+# and TestFlight are both checked above now; GitHub is the one Marc's
+# instruction of 2026-12-10 names alongside them and the one that was found
+# 154 commits and five releases behind, because it lived in nobody's script.
 #
 # This is a NEXT-STEP LINE and not a `--check`, deliberately. At this point
 # in the path the release commit does not exist yet — the tree is still dirty

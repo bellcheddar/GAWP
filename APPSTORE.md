@@ -806,8 +806,34 @@ only the first:
     which build is inside it                        /appStoreVersions/<id>/build
     whether it is actually in a queue, and since    /apps/<id>/reviewSubmissions
 
-`scripts/asc.py` has no command for any of them, which is why this was
-read with a throwaway script twice. It is worth a command.
+`scripts/asc.py` had no command for any of them, which is why this was
+read with a throwaway script twice. It is worth a command — and it got
+one: **`asc.py versions`** answers all three, and the gate's `asc` stage
+runs it on a dry run so it is not first exercised by the release it checks.
+
+**AND THE SAME QUESTION ONE SURFACE OVER — `asc.py testflight`, added
+2026-12-15.** `versions` answers "is this release going anywhere". It does
+not answer "can a tester install this build", and on a TestFlight-only
+release that is the only question. `processingState: VALID` does not
+answer it either: three things hold a fully processed build out of
+TestFlight and none of them shows there.
+
+| hold | where it shows | how it reads |
+|---|---|---|
+| export compliance unanswered | `builds/<id>` attribute `usesNonExemptEncryption` | `null`; TestFlight shows "Missing Compliance" and there is no install button |
+| no group takes the build | `apps/<id>/betaGroups` — `isInternalGroup` with `hasAccessToAllBuilds` | without one, every build waits to be assigned by hand in the web UI |
+| expired | `builds/<id>` attribute `expired` | ninety days after upload, silently |
+
+The field that actually says yes is
+`builds/<id>/buildBetaDetail` → `internalBuildState`, where
+`IN_BETA_TESTING` means installable now and `PROCESSING`,
+`MISSING_EXPORT_COMPLIANCE` and `READY_FOR_BETA_TESTING` are three
+different nos. `/builds/<id>/betaGroups` is a **403** for this key — *"the
+relationship does not allow this operation"* — so the groups are read from
+the app instead.
+
+`upload.sh` runs it at the end of every release now, loud and not fatal
+for the same reason as the listing and website checks.
 
 **What this means for the build after it.** Builds 73 to 76 are VALID and
 behind 1.72. Putting a newer build in front of them means removing 1.72

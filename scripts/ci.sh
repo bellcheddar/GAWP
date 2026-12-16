@@ -944,6 +944,29 @@ case "$vers" in
      printf '%s\n' "$vers" >&2; exit 1 ;;
 esac
 refused=$((refused + 1))
+
+# **AND `testflight`, for exactly the reason above, one surface over.** It
+# answers "can a tester install this", which `processingState: VALID` does
+# not: a build with export compliance unanswered is VALID and uninstallable.
+# Added 2026-12-15 for a TestFlight-only release, and it would otherwise be
+# run for the first time by that release. Same three checks: read-only,
+# does not raise, and asks which app it is.
+tf=$(python3 ./scripts/asc.py testflight --dry-run 2>&1 || true)
+case "$tf" in
+  *"POST "*|*"PATCH "*|*"DELETE "*)
+    echo "asc       'testflight' is not read-only any more:" >&2
+    printf '%s\n' "$tf" >&2; exit 1 ;;
+esac
+case "$tf" in
+  *Traceback*) echo "asc       'testflight' raised on a dry run" >&2
+               printf '%s\n' "$tf" >&2; exit 1 ;;
+esac
+case "$tf" in
+  *"GET /apps?filter[bundleId]"*) : ;;
+  *) echo "asc       'testflight' never asked which app it is" >&2
+     printf '%s\n' "$tf" >&2; exit 1 ;;
+esac
+refused=$((refused + 1))
 # A FLAG THAT IS NOT UNDERSTOOD MUST NOT BECOME A LIVE RUN. `asc.py --help`
 # once printed nothing and performed the default command, which is `all`: the
 # flag was filtered out of argv, no words were left, and a request for the

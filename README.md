@@ -62,7 +62,7 @@ and is what lets the script sit over the structure without hiding it. The
 pre-26 approximations for both were tried and removed: a blurred rectangle is
 not Liquid Glass, and a cloud model is not an on-device one.
 
-**How it is tested.** 26 verbs, **2,993 tests green**, and acceptance checks
+**How it is tested.** 26 verbs, **2,995 tests green**, and acceptance checks
 that are not unit tests at all: they run the built binary, read what it prints,
 and compare it against what the figure actually contains:
 **76 on the language** and the data, **93 on the figures**. Sixteen of
@@ -103,7 +103,7 @@ let the structure show through the things written over it.</sup>
 
 ### Download it
 
-**[Download GAWP 1.80 for macOS](https://gawp.mdeller.com/download/GAWP-latest.zip)** — 26 MB,
+**[Download GAWP 1.81 for macOS](https://gawp.mdeller.com/download/GAWP-latest.zip)** — 26 MB,
 signed and **notarized by Apple**, no account of any kind needed. The same link
 and a per-version one live on
 **[gawp.mdeller.com](https://gawp.mdeller.com)**.
@@ -115,11 +115,11 @@ without any right-click trick.
 
 | | |
 |---|---|
-| version | 1.80 (build 80) |
-| file | `GAWP-1.80.zip` |
-| SHA-256 | `065f0433616e8d6340ed06c4f826b40dbb571fe9125c26f8d7413283070fbf42` |
+| version | 1.81 (build 81) |
+| file | `GAWP-1.81.zip` |
+| SHA-256 | `3757ab02d26d646e94c71e6d197f59c61577ce46864a338689dbcd2c6cd50df4` |
 
-Verify it before you open it if you like: `shasum -a 256 GAWP-1.80.zip`.
+Verify it before you open it if you like: `shasum -a 256 GAWP-1.81.zip`.
 
 ### Or from the App Store
 

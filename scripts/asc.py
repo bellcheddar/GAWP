@@ -452,6 +452,103 @@ def versions(auth):
     return 0
 
 
+def testflight(auth):
+    """**WHETHER THE BUILD IS INSTALLABLE, which VALID does not answer.**
+
+    `versions` was written for the lesson that a VALID build is not a
+    released version. This is the same lesson one surface over: a VALID
+    build is not a build a TESTER can install, and on a release that is
+    TestFlight-only — Marc's instruction for 1.81 — that is the only
+    question worth asking.
+
+    Three things can hold a processed build out of TestFlight, and none of
+    them shows up in `processingState`:
+
+      - **export compliance unanswered.** The build sits as "Missing
+        Compliance" in TestFlight and cannot be installed. It reads as
+        `usesNonExemptEncryption: null` here; `false` is answered-and-exempt.
+      - **no group has it.** An internal group with `hasAccessToAllBuilds`
+        receives every build automatically; without one, a build belongs to
+        nobody until someone assigns it in the web UI.
+      - **it is expired.** Ninety days after upload, silently.
+
+    `buildBetaDetail.internalBuildState` is the field that actually says
+    yes: `IN_BETA_TESTING` means installable now. `PROCESSING`,
+    `MISSING_EXPORT_COMPLIANCE` and `READY_FOR_BETA_TESTING` all mean not
+    yet, for three different reasons worth distinguishing.
+
+    **WHY IT IS A COMMAND AND NOT A SCRIPT RUN TWICE.** `APPSTORE.md` says
+    of the version questions: *"it was read with a throwaway script twice.
+    It is worth a command."* This was read with a throwaway script for the
+    third time on 2026-12-15, to answer "is 1.81 actually in TestFlight?"
+    after `upload.sh` said "delivered" — which is true and is not an
+    answer. The script is deleted and this is here instead.
+
+    Read-only: every request is a GET, and `betaGroups` is read from the
+    app rather than from the build, because `/builds/<id>/betaGroups` is a
+    403 for this key — "the relationship does not allow this operation".
+    """
+    apps = call("GET", f"/apps?filter[bundleId]={BUNDLE_ID}", auth=auth)
+    data = apps.get("data", [])
+    if not data:
+        print(f"asc       NO APP RECORD for {BUNDLE_ID}")
+        return 1
+    aid = data[0]["id"]
+    print(f"asc       {data[0]['attributes'].get('name')}  ({aid})")
+
+    groups = call("GET", f"/apps/{aid}/betaGroups?limit=50",
+                  auth=auth).get("data", [])
+    if not groups:
+        print("asc       NO BETA GROUP. A build with no group reaches no "
+              "tester, whatever its state.")
+    auto_internal = False
+    for g in groups:
+        a = g["attributes"]
+        kind = "internal" if a.get("isInternalGroup") else "external"
+        every = a.get("hasAccessToAllBuilds")
+        if a.get("isInternalGroup") and every:
+            auto_internal = True
+        print(f"asc       group {a.get('name')!r}  {kind}  "
+              f"every build={every}")
+    if groups and not auto_internal:
+        print("asc       no internal group takes every build, so each one "
+              "needs assigning by hand")
+
+    builds = call("GET", f"/apps/{aid}/builds?limit=200",
+                  auth=auth).get("data", [])
+    # Same reason as in `versions`: sort=-uploadedDate is a 400 here and the
+    # unsorted order is oldest first.
+    builds.sort(key=lambda r: r["attributes"].get("uploadedDate") or "",
+                reverse=True)
+    ok = False
+    for r in builds[:5]:
+        a = r["attributes"]
+        enc = a.get("usesNonExemptEncryption")
+        compliance = ("UNANSWERED — this alone keeps it out of TestFlight"
+                      if enc is None else
+                      "answered, exempt" if enc is False else
+                      "answered, non-exempt")
+        detail = call("GET", f"/builds/{r['id']}/buildBetaDetail",
+                      auth=auth).get("data")
+        inner = (detail or {}).get("attributes", {})
+        state = inner.get("internalBuildState") or "unknown"
+        print(f"asc       build {a.get('version')}  {a.get('processingState')}"
+              f"  internal={state}  expired={a.get('expired')}")
+        print(f"asc         export compliance: {compliance}")
+        if inner.get("autoNotifyEnabled") is False:
+            print("asc         testers were NOT notified (autoNotify off)")
+        if state == "IN_BETA_TESTING" and not a.get("expired"):
+            if not ok:
+                print(f"asc         installable now by internal testers")
+            ok = True
+    if not ok:
+        print("asc       NO build is in beta testing. Uploaded is not "
+              "installed; read the states above for which of the three "
+              "holds applies.")
+        return 1
+    return 0
+
+
 def submit(auth, want: str):
     """**PUT A NAMED VERSION IN FRONT OF THE REVIEW QUEUE.**
 
@@ -624,7 +721,7 @@ def submit(auth, want: str):
     return 0
 
 
-USAGE = ("asc       commands: all, status, versions, submit <version>,\nasc                 bundle-id, certificates, profile\n"
+USAGE = ("asc       commands: all, status, versions, testflight,\nasc                 submit <version>, bundle-id, certificates, profile\n"
          "asc       flags:    --dry-run (sends nothing), "
          "--rehearse (reads live, writes nothing)")
 
@@ -665,6 +762,8 @@ def main() -> int:
         return status(auth)
     if command == "versions":
         return versions(auth)
+    if command == "testflight":
+        return testflight(auth)
     if command in ("all", "bundle-id", "certificates", "profile"):
         bundle_ref = None
         cert_ids = {}

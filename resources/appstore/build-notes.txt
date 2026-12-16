@@ -1,76 +1,48 @@
-GAWP 1.80 (80) — recent changes
+GAWP 1.81 (81) — recent changes
 
-Build 79 (1.79).
+Build 81 (1.81).
 
-The last build you saw here was 1.77, so this one carries two releases.
+This one is the cartoon, and almost nothing else. If you only look at one
+thing, put a beta sheet on screen as cartoon and look at the arrows.
 
-ELECTRON DENSITY, FROM THE COMMAND BOX
+ARROWS THAT LOOK LIKE PYMOL'S
 
-"show electron density" works, and it defaults to the whole structure on
-screen rather than demanding a selection. Maps are fetched from RCSB
-where they exist and calculated with gemmi where they do not, so an older
-structure is not a dead end.
+The strand arrowheads were wrong in three separate ways and all three are
+fixed. They are worth knowing about separately, because each shows up on
+a different structure.
 
-The crystallographic defaults are the ones you would set by hand:
-2mFo-DFc at 1.0 sigma in blue, mFo-DFc at plus and minus 3.0 sigma in
-green and red. Sigma means the map's rms deviation from its mean. You can
-say it the long way too - "show the difference map at 3 sigma contour"
-parses, and so do fetch, display, draw and add.
+A strand that is only one residue long - an isolated beta bridge, which
+DSSP calls B rather than E - used to draw as a bare arrowhead floating in
+a loop, with no shaft behind it. There were 62 of those across the test
+structures. An arrowhead with no shaft is a spearhead, so a run that
+short now draws as a loop.
 
-Density draws as a fine mesh, the way PyMOL does it, not as a surface.
+Where the head met the loop it flared into a leaf shape, because the two
+surfaces were being joined. PyMOL does not join them: it stops the strip
+at the point and caps it. GAWP does that now, so the tip is a point.
 
-A Density button sits beside B-factor. One click gives you 2mFo-DFc, a
-second gives the difference map, a third turns it off.
+The profile itself is PyMOL's, taken from its own extruder rather than
+designed to look similar - the head is one residue, the waist is half
+width, and the taper is 1.5 per sample. The thickness no longer changes
+along the arrow, which is what was making the double-edged look.
 
-ONE CLICK TO A POCKET
+STRANDS ARE FLAT AND HELICES ARE ROUND
 
-A Pocket button frames the ligand with enough padding to show the
-residues around it, and draws the PLIP interactions as PyMOL's yellow
-dashes with the distance written beside each one. Residues that bond are
-shown by default, because an interaction you cannot see the partner for
-is not much use.
+A strand's cross-section is a true rectangle now, with four faces and
+hard edges, instead of a rounded box. A helix is a true ellipse instead
+of a near-rectangle. Those are PyMOL's cartoon_rect and cartoon_oval
+shapes with its own default dimensions, so a figure from GAWP and a
+figure from PyMOL should now read as the same drawing.
 
-SURFACES
+You may see some twist along a long strand where the ribbon rolls. That
+is the sheet's own right-handed twist, which is real geometry - PyMOL
+draws it too. It was measured before and after and it is not a bug that
+was introduced here.
 
-The surface is smooth now. Two things were wrong and both were in the
-path tracer rather than the mesh: the shadow ray left the surface along
-the shading normal instead of the facet it actually hit, which drew a
-hairline along every crease, and the bounce ray still carried an older,
-smaller offset, which speckled broad lit faces. Exports also sample four
-times as densely, which took the grain out at the cost of about a second.
+RETURN IN THE FIND BOX
 
-LIGHTING YOU CAN ASK FOR
-
-GAWP has had five lighting rigs since the start and four of them could
-only be reached from a command-line flag. All five are now sentences:
-"show the protein with rim lighting", or dramatic, flat, three point, or
-"with ambient occlusion".
-
-Ambient occlusion reads properly for the first time. The exposure assumed
-a key light was carrying the figure, and with no key the whole budget
-went to the sky - most of the surface clipped to white, and what clips
-cannot show a gradient.
-
-Rim light is new to the traced picture in a quieter way: the rig has
-always had one and the tracer never read it, so every figure lost its
-separation light the moment the camera settled and the trace replaced the
-moving frame.
-
-MENUS
-
-The menu bar is built from the grammar rather than typed beside it, so
-what it offers and what GAWP understands cannot drift apart. It carried
-no decoration at all before this: Show now has Lighting and Decoration
-submenus, there is a Bases submenu for nucleic acids, and the seven
-materials are there as fill-ins where you supply the colour.
-
-ALSO FIXED
-
-"colour the background black" was obeyed by the rasteriser and ignored by
-the tracer, so the background changed when the figure settled.
-
-"show the unit cell" is drawn rather than silently accepted.
-
-Strand arrowheads run straight into the loop that follows them. They used
-to pinch to a blade and flare back out over one segment, which read as a
-second, smaller arrowhead sitting on the tip of the first.
+Option-Command-F, type a residue, a name or a motif, press Return: it now
+selects the match and zooms to it. Before this build Return found the
+match and did nothing with it, on every path except the one place that
+was tested. Try GxGxxG, DFG, PHE-129, 129PHE and E170 - all five shapes
+parse.
