@@ -279,7 +279,7 @@ if [ -n "$up_tag" ]; then
   if git rev-parse -q --verify "refs/tags/$up_tag" >/dev/null 2>&1; then
     echo "upload    tag $up_tag exists already, left alone"
   elif git tag "$up_tag" 2>/dev/null; then
-    echo "upload    tagged $up_tag — local, not pushed (G4)"
+    echo "upload    tagged $up_tag — publish-github.sh pushes it"
   else
     echo "upload    could not write tag $up_tag; notes will range from" >&2
     echo "upload    $(git tag --list 'build-*' --sort=-creatordate | head -1)" >&2

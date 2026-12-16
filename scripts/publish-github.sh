@@ -132,28 +132,107 @@ REMOTE_SHA="$(git ls-remote "$REMOTE" "$BRANCH" 2>/dev/null | awk '{print $1}')"
   echo "          branch does not exist there yet." >&2
   exit 1; }
 
+# **A CURRENT BRANCH IS NOT A FINISHED PUBLISH, which is why this no longer
+# exits here.** It used to `exit 0` the moment the shas matched — and the
+# tag check below would then never run on precisely the repository that
+# looks healthiest: branch current, release tag missing. A check that is
+# skipped when its subject is absent is this script's own §-on-skipping,
+# one function down.
 if [ "$REMOTE_SHA" = "$HEAD_SHA" ]; then
   echo "github    $REMOTE/$BRANCH is already at $(git rev-parse --short HEAD); nothing to push"
-  exit 0
+else
+  BEHIND="$(git rev-list --count "$REMOTE_SHA..$HEAD_SHA" 2>/dev/null || echo "?")"
+  echo "github    $REMOTE/$BRANCH is at ${REMOTE_SHA:0:7}, $BEHIND commit(s) behind HEAD"
+
+  if [ "$CHECK_ONLY" = 1 ]; then
+    echo "github    --check: nothing pushed"
+    exit 1
+  fi
+
+  git push "$REMOTE" "$BRANCH"
+
+  # **THE PUSH IS VERIFIED, because delivering is not the same as arriving.**
+  # `deploy-site.sh` re-reads the server after publishing for this reason and
+  # the site had a stale copy the one time it was not checked.
+  AFTER="$(git ls-remote "$REMOTE" "$BRANCH" 2>/dev/null | awk '{print $1}')"
+  [ "$AFTER" = "$HEAD_SHA" ] || {
+    echo "github    FAILED: after the push $REMOTE/$BRANCH is ${AFTER:0:7}, not" >&2
+    echo "          $(git rev-parse --short HEAD). The push did not take." >&2
+    exit 1; }
+
+  echo "github    $REMOTE/$BRANCH now at $(git rev-parse --short HEAD), verified by ls-remote"
 fi
 
-BEHIND="$(git rev-list --count "$REMOTE_SHA..$HEAD_SHA" 2>/dev/null || echo "?")"
-echo "github    $REMOTE/$BRANCH is at ${REMOTE_SHA:0:7}, $BEHIND commit(s) behind HEAD"
+# **AND THE TAGS, which are the only thing that says WHICH COMMIT a release
+# was cut from.** `upload.sh` writes `build-<version>` after a successful
+# upload and its own message said *"local, not pushed (G4)"* — correct when
+# a push was a §6 stop, and stale once Marc asked for all three surfaces.
+# Measured on 2026-12-16, before this block existed: 28 tags on the machine,
+# 2 on the remote, both from April's naming. Twenty-six releases whose
+# commit a reader of the repository could not find.
+#
+# That is this script's own opening paragraph a second time — a step whose
+# only enforcement was a person's memory — so it gets the same treatment:
+# done by the script, verified by reading the remote back, and refused
+# rather than warned about when the release's own tag is missing.
+#
+# **ONLY `build-*`, and never `--tags`.** A blanket push publishes whatever
+# a local experiment left behind. The release tags are a known shape,
+# `pkg-tag.sh` derives it from the package Apple actually received, and the
+# gate already proves that parse — so the set is enumerable and nothing
+# outside it leaves.
+#
+# Both tag shapes are deliberately non-uniform (`build-1.42-42` before
+# 2026-12-10, `build-1.81` after, Marc: *"old ones can stay as is"*), so the
+# glob matches both and no tag is renamed to make the list tidy.
+MANIFEST_VERSION="$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$ROOT/resources/site/download.json")"
+RELEASE_TAG="build-$MANIFEST_VERSION"
 
-if [ "$CHECK_ONLY" = 1 ]; then
-  echo "github    --check: nothing pushed"
+if ! git rev-parse -q --verify "refs/tags/$RELEASE_TAG" >/dev/null 2>&1; then
+  echo "github    REFUSED: no local tag $RELEASE_TAG for the build the" >&2
+  echo "          manifest describes. upload.sh writes it; this release" >&2
+  echo "          either did not reach Apple or the tag was deleted." >&2
   exit 1
 fi
 
-git push "$REMOTE" "$BRANCH"
+REMOTE_TAGS="$(git ls-remote --tags "$REMOTE" 2>/dev/null \
+  | awk '{print $2}' | sed 's|refs/tags/||; s|\^{}$||' | sort -u)"
+MISSING=""
+for t in $(git tag --list 'build-*'); do
+  printf '%s\n' "$REMOTE_TAGS" | grep -qx "$t" || MISSING="$MISSING $t"
+done
 
-# **THE PUSH IS VERIFIED, because delivering is not the same as arriving.**
-# `deploy-site.sh` re-reads the server after publishing for this reason and
-# the site had a stale copy the one time it was not checked.
-AFTER="$(git ls-remote "$REMOTE" "$BRANCH" 2>/dev/null | awk '{print $1}')"
-[ "$AFTER" = "$HEAD_SHA" ] || {
-  echo "github    FAILED: after the push $REMOTE/$BRANCH is ${AFTER:0:7}, not" >&2
-  echo "          $(git rev-parse --short HEAD). The push did not take." >&2
+if [ -z "$MISSING" ]; then
+  echo "github    every build-* tag is already on $REMOTE"
+elif [ "$CHECK_ONLY" = 1 ]; then
+  echo "github    --check: tag(s) missing from $REMOTE:$MISSING"
+  exit 1
+else
+  # shellcheck disable=SC2086
+  echo "github    pushing$(printf '%s' "$MISSING" | wc -w | tr -d ' ') tag(s) \
+missing from $REMOTE"
+  # shellcheck disable=SC2086
+  git push "$REMOTE" $MISSING
+
+  AFTER_TAGS="$(git ls-remote --tags "$REMOTE" 2>/dev/null \
+    | awk '{print $2}' | sed 's|refs/tags/||; s|\^{}$||' | sort -u)"
+  STILL=""
+  for t in $MISSING; do
+    printf '%s\n' "$AFTER_TAGS" | grep -qx "$t" || STILL="$STILL $t"
+  done
+  [ -z "$STILL" ] || {
+    echo "github    FAILED: after the push these tags are still not on" >&2
+    echo "          $REMOTE:$STILL" >&2
+    exit 1; }
+  echo "github    tags verified by ls-remote"
+fi
+
+# The one that matters, asserted by itself whichever branch ran above: a
+# reader who wants the commit 1.81 was built from can now find it.
+git ls-remote --tags "$REMOTE" 2>/dev/null \
+  | awk '{print $2}' | sed 's|refs/tags/||; s|\^{}$||' \
+  | grep -qx "$RELEASE_TAG" || {
+  echo "github    FAILED: $RELEASE_TAG is not on $REMOTE, so the commit" >&2
+  echo "          this release was cut from is not findable there." >&2
   exit 1; }
-
-echo "github    $REMOTE/$BRANCH now at $(git rev-parse --short HEAD), verified by ls-remote"
+echo "github    $RELEASE_TAG is on $REMOTE at $(git rev-parse --short "$RELEASE_TAG")"
