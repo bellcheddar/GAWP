@@ -49,6 +49,16 @@ struct ColourBoundaryTests {
         "colour the protein in blue",
         "colour hydrophobic residues in orange",
     ]
+    /// **THE SAME TWO COLOURS ON A MOLECULAR SURFACE.** Every other script
+    /// in this suite draws a CARTOON, and the suite is titled for surfaces:
+    /// the white hairline of 2026-12-16 was on a surface, down every colour
+    /// boundary, and nothing here could see it because nothing here drew one.
+    static let twoColoursSurface = [
+        "hide water", "show the protein as surface",
+        "colour the protein in blue",
+        "colour hydrophobic residues in orange",
+    ]
+
     /// The figure the invariant was written for: grey is its legend's own
     /// third category.
     static let hydrophobicity = [
@@ -69,9 +79,26 @@ struct ColourBoundaryTests {
         /// Framed on the chain and then brought in, so that a ring of the
         /// ribbon is tens of pixels and the line across it can be seen.
         func camera(orthographic: Bool, zoom: Float = 0.3) -> Camera {
-            let pts = state.ribbonGeometry?.samples.map {
+            // **AND A SURFACE HAS NO RIBBON SAMPLES.** This framed on the
+            // CARTOON's spine, so `show the protein as surface` framed on an
+            // empty point set and both tiers rendered nothing — 0 pixels, in
+            // a suite titled for surfaces. The mesh's own vertices are the
+            // points when there is no spine.
+            var pts = state.ribbonGeometry?.samples.map {
                 SIMD4($0.position.x, $0.position.y, $0.position.z, 1)
             } ?? []
+            if pts.isEmpty, let m = state.surfaceMesh {
+                let step = InterleavedMesh.floatsPerVertex
+                let last = m.vertices.count - step
+                var i = 0
+                while i <= last {
+                    let x = m.vertices[i]
+                    let y = m.vertices[i + 1]
+                    let z = m.vertices[i + 2]
+                    pts.append(SIMD4<Float>(x, y, z, 1))
+                    i += step * 16
+                }
+            }
             var c = Camera(isOrthographic: orthographic)
             c.frame(points: pts, aspect: Float(ColourBoundaryTests.width)
                                        / Float(ColourBoundaryTests.height))
@@ -589,4 +616,56 @@ struct ColourBoundaryTests {
         #expect(Double(blended) < 0.01 * Double(figure),
                 "\(blended) of \(figure) pixels are marked")
     }
+
+    /// **A SURFACE FIGURE IN THIS SUITE DRAWS PIXELS IN BOTH TIERS.**
+    ///
+    /// Every other script here says `show the protein as cartoon`, and the
+    /// suite is titled *where two colours meet on one surface*. The white
+    /// hairline of 2026-12-16 was on a molecular surface and nothing here
+    /// could see it, because nothing here drew one.
+    ///
+    /// **AND NOTHING HERE COULD HAVE.** `Figure.camera` framed on
+    /// `ribbonGeometry.samples` — the CARTOON's spine. A surface has none,
+    /// so the point set was empty, the camera degenerate, and both tiers
+    /// rendered 0 pixels of 480,000. A surface test added to this suite
+    /// would have measured nothing and said so only through a non-vacuity
+    /// guard, if whoever wrote it thought to add one. That is what this
+    /// test holds: the camera frames the mesh's own vertices now, and the
+    /// numbers below are the control.
+    ///
+    /// **THE TIER COMPARISON ITSELF IS NOT HERE, and that is measured
+    /// rather than assumed.** It was written, run, and dropped:
+    /// traced-against-rastered on this surface scores **0.00 per thousand**
+    /// of 468,730 pixels, 0.00 with `boundaryAA` off, and **0.00 with the
+    /// seam floor deleted and the hairline back**. `sides` classifies a
+    /// pixel by red > blue, which is a test of WHICH side — and the
+    /// hairline brightens both channels without crossing it. The machinery
+    /// is blind to a brightness defect by construction, so a surface
+    /// variant of `tiersAgree` would look like coverage and hold nothing.
+    /// `SeamChannelTests` holds the mechanism instead, exactly and cheaply.
+    @Test("a surface figure draws in both tiers")
+    func aSurfaceIsDrawnAtAll() throws {
+        let f = try Self.figure(Self.twoColoursSurface)
+        let camera = f.camera(orthographic: true)
+        let traced = try Self.albedo(f, camera: camera, soft: true,
+                                     centred: true)
+        let raster = try Self.raster(f, camera: camera, soft: true)
+        let tSides = Self.sides(traced)
+        let drew = tSides.filter { $0 != nil }.count
+        let rDrew = Self.sides(raster).filter { $0 != nil }.count
+        let orange = tSides.filter { $0 == true }.count
+        let blue = tSides.filter { $0 == false }.count
+        print("boundary  SURFACE · traced \(drew), raster \(rDrew) of "
+              + "\(Self.width * Self.height); orange \(orange), blue \(blue)")
+        let nothing = "the camera is framed on nothing, which is what it did before it learned to frame a mesh"
+        #expect(drew > 100_000,
+                "the tracer drew \(drew) pixels of a surface: \(nothing)")
+        #expect(rDrew > 100_000,
+                "the rasteriser drew \(rDrew) pixels of a surface")
+        // Both colours present, or a two-colour script has produced one
+        // colour and anything measured across a boundary is measuring none.
+        #expect(min(orange, blue) > 10_000,
+                "the surface is \(orange) orange and \(blue) blue: a boundary needs both")
+    }
+
 }

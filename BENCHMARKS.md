@@ -25450,3 +25450,45 @@ So the cut inflates the MESH four to five times and the CLOCK by about a
 twenty-fifth, at both sizes. It is not a hot spot, it scales with
 everything else, and the right thing to do about it is nothing. Recorded
 so that the 5.4× is never read on its own.
+
+## 2026-12-16 — the tier-agreement suite could not have drawn a surface
+
+`ColourBoundaryTests` is titled *"where two colours meet on one surface"*.
+Every script in it says `show the protein as cartoon`. The white hairline
+was on a molecular surface, and the suite was green throughout.
+
+So a surface script was added to it. It rendered **0 pixels of 480,000, in
+both tiers**.
+
+`Figure.camera` frames on `state.ribbonGeometry?.samples` — the CARTOON's
+spine. A surface has no spine, so the point set was empty and the camera
+degenerate. **Anyone adding a surface test to this suite before today would
+have measured nothing**, and would have been told so only by a non-vacuity
+guard, if they thought to write one. The camera frames the mesh's own
+vertices now: 480,000 pixels, 90,396 orange and 389,604 blue.
+
+### And the comparison itself was dropped, which is the part worth keeping
+
+The obvious test was written: traced against rastered on a surface, the
+same `disagreement` the cartoon test uses. Three readings:
+
+| | per thousand |
+|---|---|
+| as it is | **0.00** |
+| with `boundaryAA` off — the cartoon test's own positive control | **0.00** |
+| **with the seam floor deleted and the hairline back** | **0.00** |
+
+It cannot fail. `sides` classifies a pixel by `red > blue`, which asks
+WHICH SIDE a pixel is on — and the hairline brightens both channels
+without crossing that line. The machinery is blind to a brightness defect
+by construction; it caught the cartoon's defect because that one moved the
+boundary, which is a question about sides.
+
+A surface variant of `tiersAgree` would therefore have looked exactly like
+coverage and held nothing — the shape this repository keeps finding, and it
+nearly got written into the suite whose job is to find it. What shipped is
+the smaller true thing: a test that a surface figure draws in both tiers at
+all, whose control is reverting the camera and scores 0.
+
+`SeamChannelTests` holds the mechanism, exactly, cheaply, and with a
+control that fails.
