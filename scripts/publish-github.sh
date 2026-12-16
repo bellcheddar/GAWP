@@ -208,9 +208,8 @@ elif [ "$CHECK_ONLY" = 1 ]; then
   echo "github    --check: tag(s) missing from $REMOTE:$MISSING"
   exit 1
 else
-  # shellcheck disable=SC2086
-  echo "github    pushing$(printf '%s' "$MISSING" | wc -w | tr -d ' ') tag(s) \
-missing from $REMOTE"
+  COUNT="$(printf '%s' "$MISSING" | wc -w | tr -d ' ')"
+  echo "github    pushing $COUNT tag(s) missing from $REMOTE"
   # shellcheck disable=SC2086
   git push "$REMOTE" $MISSING
 
