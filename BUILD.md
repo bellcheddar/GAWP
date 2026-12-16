@@ -999,6 +999,26 @@ stop. Marc's own option said so. It no longer changes the decision: it says
 how a Pfam figure will look, not whether a second database is needed, and
 the chains a second database could reach are enumerated above and empty.
 
+### CLOSED BY DECISION — 2026-12-16, `close`
+
+Marc answered `close` at 13:28 UTC on 2026-12-16, with no note, on the
+report above: **the domain source is Pfam, CDD is not added, and the
+InterPro fetch is not asked for.** So the source question — the only part of
+item 1 that was ever open — is shut, and shut on evidence rather than on
+preference: the chains a second database could reach were enumerated, and
+the list is seven peptides, one antibody and one chain SIFTS already keys.
+
+What this closes, precisely, so nothing is read into it:
+
+- **No CDD.** Not now and not as a deferred item. If it returns it returns
+  as a new question with new evidence, not as this one left ajar.
+- **No InterPro fetch.** Within-chain coverage stays unmeasured and is
+  recorded as unmeasured, above. It was never load-bearing.
+- **Pfam stays the source**, with `Structure.fileMapping` as the offline
+  fallback for the accession, so the button survives a SIFTS outage.
+
+Item 1 has nothing open on it.
+
 **And the half of this item that is not about domains:** *"Also fix any of
 the other buttons so their grammar also works."* Every control in the panel
 and the margin gets a sentence that does the same thing, and the audit is the

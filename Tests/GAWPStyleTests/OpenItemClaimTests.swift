@@ -1,5 +1,6 @@
 import Testing
 import Foundation
+@testable import GAWPData
 
 /// **PROSE DOES NOT NOTICE WHEN IT STOPS BEING TRUE.**
 ///
@@ -124,5 +125,55 @@ struct OpenItemClaimTests {
         // would also pass a `named` someone had edited to match disk.
         #expect(sheets.count == 5,
                 "\(sheets.count) sheets ship where §4 closed on five")
+    }
+
+    /// `BUILD.md` §1: *"CDD is not added"* — Marc's `close` of 2026-12-16.
+    ///
+    /// This is the third claim in this suite and the one most likely to be
+    /// reversed by accident, because reversing it looks like helpfulness:
+    /// the item names CDD in Marc's own words, the measurement that ruled
+    /// it out is prose, and a connector is twenty lines. So the claim is
+    /// anchored where it is falsifiable — the connector manifest, which is
+    /// what `connectors --json` publishes and what the egress audit reads.
+    /// An NCBI host appearing in it is a new egress class for a database
+    /// the evidence said would rescue zero chains.
+    ///
+    /// Note `ccd` is the Chemical Component Dictionary and is NOT CDD; the
+    /// two differ by one transposed letter and the check is on the HOST,
+    /// not on a substring of the id, so the resemblance cannot trip it.
+    @Test("no connector reaches CDD, as §1 closed on")
+    func noCDDConnector() throws {
+        let root = Self.repoRoot()
+        let build = try String(
+            contentsOf: root.appendingPathComponent("BUILD.md"),
+            encoding: .utf8)
+        guard build.contains("CDD is not added") else {
+            let gone = "BUILD.md no longer closes item 1 against CDD; "
+                + "delete this test or restate it"
+            Issue.record("\(gone)")
+            return
+        }
+
+        // Non-vacuous first: the registry is populated and still carries
+        // the source the decision chose. A later refactor that emptied
+        // `all` would otherwise make the absence check pass by vacancy.
+        let hosts = Connectors.all.map { $0.host }
+        #expect(hosts.count >= 10,
+                "the connector registry holds \(hosts.count) manifests")
+        let pfamNote = "no connector serves Pfam, which is the source item "
+            + "1 closed ON — \(hosts)"
+        #expect(Connectors.named("pfam") != nil, "\(pfamNote)")
+
+        let ncbi = Connectors.all.filter {
+            let h = $0.host.lowercased()
+            return h.contains("ncbi") || h.hasSuffix("nlm.nih.gov")
+        }
+        let why = "connector(s) \(ncbi.map { $0.id }) reach an NCBI host — "
+            + "BUILD.md §1 says \"CDD is not added\" and the measurement "
+            + "behind that enumerated the chains a second database could "
+            + "reach, which is empty; restate §1 or drop the connector"
+        #expect(ncbi.isEmpty, "\(why)")
+        #expect(Connectors.named("cdd") == nil,
+                "a connector with id 'cdd' exists where §1 closed against it")
     }
 }
