@@ -614,18 +614,16 @@ show the protein as cartoon in glossy deep blue
 export at 1200x900 as png
 S
 $G run "$T/mat2.gawp" --export nature-single --out "$T/mat2.png" >/dev/null 2>&1
-if python3 - "$T/mat.png" "$T/mat2.png" <<'PX'
-import struct, zlib, sys
-def idat(p):
-    d = open(p, "rb").read(); i = 8; out = b""
-    while i < len(d):
-        n = struct.unpack(">I", d[i:i+4])[0]; t = d[i+4:i+8]
-        if t == b"IDAT": out += d[i+8:i+8+n]
-        i += 12 + n
-        if t == b"IEND": break
-    return zlib.decompress(out)
-sys.exit(1 if idat(sys.argv[1]) == idat(sys.argv[2]) else 0)
-PX
+# **AND THIS ONE WAS WEAK IN THE OTHER DIRECTION.** It asked whether the two
+# payloads were unequal, and a GPU rounds a pixel or two between runs
+# whatever it draws — so two materials that rendered IDENTICALLY would still
+# have "rendered differently" on any run that wobbled, which is a guard that
+# passes when it should fail. `png-exact.py` has to REFUSE the pair for
+# 4.14 to pass: 64 bytes at delta 2 is still the same figure, and two
+# materials that differ move far more than that (waxy against glossy:
+# measured in the thousands).
+if ! python3 -I scripts/png-exact.py "$T/mat.png" "$T/mat2.png" \
+     >/dev/null 2>&1
 then
   printf '  %-5s ✔ %s\n' 4.14 "waxy and glossy render differently"; pass=$((pass+1))
 else

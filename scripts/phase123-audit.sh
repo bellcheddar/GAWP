@@ -109,18 +109,14 @@ show the protein as cartoon
 export at 900x700 as png
 S
 $G run "$T/plain.gawp" --export nature-single --out "$T/plain.png" >/dev/null 2>&1
-if python3 - "$T/cmp.png" "$T/plain.png" <<'PX'
-import struct, zlib, sys
-def idat(p):
-    d = open(p, "rb").read(); i = 8; out = b""
-    while i < len(d):
-        n = struct.unpack(">I", d[i:i+4])[0]; t = d[i+4:i+8]
-        if t == b"IDAT": out += d[i+8:i+8+n]
-        i += 12 + n
-        if t == b"IEND": break
-    return zlib.decompress(out)
-sys.exit(0 if idat(sys.argv[1]) == idat(sys.argv[2]) else 1)
-PX
+# **THE SAME FIGURE, NOT THE SAME BYTES — see scripts/png-exact.py.** This
+# compared the two pixel payloads for equality until 2026-12-15, when it
+# failed on a run where nothing had changed. Measured: eight exports of one
+# unchanged script from one unchanged binary gave seven identical payloads
+# and one differing by 2 bytes of 3,313,540, each by 1. The criterion is
+# that `compare` moves no coordinates, and two bytes at delta 1 is a
+# rounded pixel, not a moved structure.
+if python3 -I scripts/png-exact.py "$T/cmp.png" "$T/plain.png" >/dev/null 2>&1
 then
   printf '  %-5s ✔ %s\n' 1.2 "compare moves no coordinates"; pass=$((pass+1))
 else
@@ -207,18 +203,10 @@ $G run "$T/never.gawp" --export nature-single --out "$T/never.png" >/dev/null 2>
 # made by different scripts differ as FILES even when every pixel matches —
 # which is how I reported "with yellow carbons works" this morning and was
 # wrong. The IDAT stream is the image.
-if python3 - "$T/ua.png" "$T/never.png" <<'PX'
-import struct, zlib, sys
-def idat(p):
-    d = open(p, "rb").read(); i = 8; out = b""
-    while i < len(d):
-        n = struct.unpack(">I", d[i:i+4])[0]; t = d[i+4:i+8]
-        if t == b"IDAT": out += d[i+8:i+8+n]
-        i += 12 + n
-        if t == b"IEND": break
-    return zlib.decompress(out)
-sys.exit(0 if idat(sys.argv[1]) == idat(sys.argv[2]) else 1)
-PX
+# Bounded rather than byte-exact, for the reason given at 1.2 above: the
+# claim is that the figure is unchanged, and a GPU rounds a pixel or two
+# between runs whatever the code does.
+if python3 -I scripts/png-exact.py "$T/ua.png" "$T/never.png" >/dev/null 2>&1
 then
   printf '  %-5s ✔ %s\n' 1.11 "align+unalign is pixel-identical to never aligning"
   pass=$((pass+1))
