@@ -25434,3 +25434,19 @@ and the colour cut gives band triangles their own vertices:
 So the two rows describe a surface no user asks for. The figure that comes
 out of `show the protein as surface` is four to five times the mesh, and
 that is the one whose cost matters.
+
+### And the 5× inflation costs about 4%, which is why it stays
+
+A vertex count that quintuples invites an optimisation, so it was timed
+before anyone reached for one. Three runs each, end to end through
+`gawp-cli` — process start, parse, mesh, BVH and a 256-sample trace:
+
+| | one colour | as the default draws it | difference |
+|---|---|---|---|
+| 1UBQ | 1.81, 1.82, 1.85 s | 1.88, 1.92, 1.93 s | **~4%** |
+| 2RH1 | 4.55, 4.58, 4.82 s | 4.79, 4.86, 4.90 s | **~4%**, ranges overlapping |
+
+So the cut inflates the MESH four to five times and the CLOCK by about a
+twenty-fifth, at both sizes. It is not a hot spot, it scales with
+everything else, and the right thing to do about it is nothing. Recorded
+so that the 5.4× is never read on its own.
