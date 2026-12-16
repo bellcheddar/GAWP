@@ -25492,3 +25492,31 @@ all, whose control is reverting the camera and scores 0.
 
 `SeamChannelTests` holds the mechanism, exactly, cheaply, and with a
 control that fails.
+
+## 2026-12-16 — the resting traced frame, five runs
+
+The budget question published for Marc rested on one measurement. Five
+runs of `--open 1atp --frametest 3`, every frame path traced live:
+
+| run | median | p95 | frames |
+|---|---|---|---|
+| 1 | 5.24 ms | **16.89 ms** | 150 of 150 traced |
+| 2 | 4.97 ms | **12.43 ms** | 149 of 149 |
+| 3 | 5.22 ms | **11.83 ms** | 150 of 150 |
+| 4 | 5.36 ms | **19.36 ms** | 148 of 148 |
+| 5 | 5.27 ms | **18.02 ms** | 147 of 147 |
+
+The median is stable to a tenth and sits at **45% of the 11.7 ms budget**.
+The p95 is over budget in **five runs of five**, by 1% to 65%.
+
+**And three of those five p95 values are a vsync.** 16.89, 18.02 and 19.36
+are one 16.7 ms frame plus change; 11.83 and 12.43 are not. A tail that
+lands on multiples of the panel's own interval is a DROPPED FRAME counted
+as a slow one, which is the thing `one-reading-is-one-frame` is about —
+the number is quantised, and comparing it to a continuous budget asks a
+question the measurement cannot answer.
+
+That is the decision, and it is Marc's: the median says the frame is half
+the budget, the p95 says it misses it every run, and the p95's own values
+say it is mostly counting vsyncs. The gate does not run a frametest on
+1ATP at all — only 1UBQ and 1HHO — so nothing was watching this.
