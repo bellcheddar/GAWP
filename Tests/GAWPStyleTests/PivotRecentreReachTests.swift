@@ -88,6 +88,11 @@ struct PivotRecentreReachTests {
                 "the handler is installed at \(calls) sites, not 2")
         #expect(src.contains("engine.host.onDoubleClick = {"),
                 "nothing assigns the host's handler")
+        // **AND ⌥-SCROLL RIDES THE SAME INSTALLER**, so the two cannot
+        // fall out of step. A second pair of install sites is how a
+        // gesture ends up live on one path and dead on the other.
+        #expect(src.contains("engine.host.onSlab = {"),
+                "the slab scroll is not installed anywhere")
     }
 
     /// **THE ENGINE'S STRUCTURE, NOT A CAPTURED ONE.** This file has already

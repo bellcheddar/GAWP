@@ -482,7 +482,7 @@ struct Parser {
         // the view, then something that is not an object phrase — and for
         // the same reason: `the view 12.3` reads as an entity with a list,
         // so the numbers have to be taken here.
-        if verb == .pan || verb == .zoom {
+        if verb == .pan || verb == .zoom || verb == .clip {
             if isWord("the") { _ = advanceWord() }
             guard isWord("view") else {
                 throw GrammarError.expected("\"the view\"",
@@ -500,6 +500,12 @@ struct Parser {
             if verb == .pan {
                 st.modifiers.append(try consumePoint())
             } else {
+                // `zoom the view to N angstroms` and, since 2026-12-17,
+                // `clip the view to N angstroms`. One length in ångströms
+                // in both: a distance from the target, and a thickness about
+                // it. Sharing the clause is what makes them canonicalise
+                // the same way, so a script cannot carry two spellings of
+                // one number.
                 st.modifiers.append(try consumeViewDistance())
             }
             guard done else {

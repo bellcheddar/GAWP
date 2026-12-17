@@ -52,6 +52,16 @@ public final class MetalLayerHost {
     /// be right.
     public var onDoubleClick: ((Int, Int) -> Void)?
 
+    /// **⌥-SCROLL THICKENS THE SLAB**, as a multiplicative factor, the same
+    /// shape `onZoom` takes. Concept D gives ⌥ to depth; until
+    /// `Camera.slab` existed every depth row was `.planned` and `⌥` showed
+    /// its meaning and no gesture.
+    ///
+    /// On the host for the reason `onDoubleClick` above is: `GAWPApp`'s
+    /// canvas expression is at the type-checker's limit and a sixth
+    /// argument tips it over.
+    public var onSlab: ((Float) -> Void)?
+
     public let device: MTLDevice
     public let layer: CAMetalLayer
     public let queues: RenderQueues
@@ -489,6 +499,23 @@ public struct MetalCanvas: NSViewRepresentable {
         public override func scrollWheel(with event: NSEvent) {
             let delta = Float(event.scrollingDeltaY)
             guard delta != 0 else { super.scrollWheel(with: event); return }
+            // **⌥ MAKES THE SAME WHEEL CUT INSTEAD OF ZOOM**, which is
+            // concept D's depth column and the clipping Marc asked for.
+            //
+            // The SAME factor a plain scroll uses, from the same function:
+            // a notch that moves the camera 10% closer thins the slab by
+            // 10%, so the two gestures feel like one wheel with a modifier
+            // rather than two controls with different gearing.
+            //
+            // ⌥ alone, not ⌥⇧: the ⇧⌥ rows ("Move the slab") stay planned
+            // because moving a slab IS `pan the view to`, which has no
+            // depth gesture yet — see `Camera.Slab`.
+            if event.modifierFlags.contains(.option) {
+                host?.onSlab?(ScrollZoom.factor(
+                    deltaY: delta,
+                    precise: event.hasPreciseScrollingDeltas))
+                return
+            }
             // **THE TWO STEPS AND THE SIGN LIVE IN `ScrollZoom`**, which a
             // test can call. Marc's ruling of 2026-12-16 moved the drag
             // and click routing out of their closures for the same

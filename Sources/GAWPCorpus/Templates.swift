@@ -53,6 +53,13 @@ public enum Slot: String, Sendable, CaseIterable {
     /// sentence at both ends of its range.
     case viewDistance
     case closeDistance
+    /// A slab's thickness, for `clip the view to N angstroms`.
+    ///
+    /// Its own slot rather than `viewDistance`'s: a camera sits 25–120 Å
+    /// from a molecule and a USEFUL slab is 4–30 Å, so sampling the
+    /// camera's range would fill the corpus with clips that cut nothing
+    /// and teach the model that `clip` is a no-op.
+    case slabThickness
     /// **AN AMINO ACID TO MUTATE TO**, for `mutate residue N of chain C to
     /// <name>`, 2026-11-27.
     ///
@@ -337,6 +344,21 @@ public enum Templates {
             Template(id: "zoom.view.close",
                      pattern: "zoom the view to {closeDistance}",
                      features: ["verb:zoom", "mod:toDistance"]),
+            // **THE 27TH VERB, 2026-12-17.** `every canonical verb appears
+            // in some template` went red the moment `clip` was added, which
+            // is the diversity guard working: a verb the grammar accepts and
+            // the corpus never shows is one the model will not learn.
+            Template(id: "clip.view",
+                     pattern: "clip the view to {slabThickness}",
+                     features: ["verb:clip", "mod:toDistance"]),
+            // **TWO, because one is an orphan.** `no vocabulary item lives
+            // in only one template` is the diversity guard, and a word that
+            // appears in a single pattern teaches the model that word's one
+            // context rather than the word. `zoom` has two for the same
+            // reason, split the same way — a near slab and a far one.
+            Template(id: "clip.view.thin",
+                     pattern: "clip the view to {closeDistance}",
+                     features: ["verb:clip", "mod:toDistance"]),
             Template(id: "look.at.chain", pattern: "look at chain {chain}",
                      features: ["verb:lookAt", "filter:chain"]),
             Template(id: "label.names", pattern: "label chain {chain} with their names",

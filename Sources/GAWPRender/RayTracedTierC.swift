@@ -1560,6 +1560,27 @@ public final class RayTracedTierC {
             } else {
                 float4 s = spheres[hit.primitive_id];
                 n = normalize(p - s.xyz);
+                // **THE SPHERE BRANCH DOES NOT FLIP ITS NORMAL WHEN HIT
+                // FROM INSIDE, and the cylinder branch above does. That is
+                // a real difference, it was tried, and it made the picture
+                // worse.**
+                //
+                // `clip the view to 8 angstroms` cuts spheres open, so a
+                // camera ray lands on an interior surface for the first
+                // time. Adding the cylinder's `if (dot(n, dir) > 0) n = -n;`
+                // here is physically consistent and turned 1UBQ's clipped
+                // interiors from dark crescents into most of the figure
+                // being brown-black: a cut face sits inside a molecule where
+                // every light is occluded, so it is unlit whichever way its
+                // normal points. Both renders are in BENCHMARKS.md.
+                //
+                // What viewers actually do is NOT shade a cut face with the
+                // scene's lighting at all — PyMOL paints an interior colour.
+                // That is a decision about what GAWP's figures look like,
+                // so it is Marc's; the impostor path takes the camera-facing
+                // approximation meanwhile (`ImpostorShaders`), and the two
+                // differ until he rules. Left alone here rather than
+                // "fixed" into a darker figure.
                 // Albedo from the SAME palette index tier A uses, so a traced
                 // figure is the same colours as the one it was approved from.
                 idx = uint(colours[hit.primitive_id]);

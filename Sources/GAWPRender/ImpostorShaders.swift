@@ -230,9 +230,50 @@ public enum ImpostorShaders {
         float c = dot(oc, oc) - in.radius * in.radius;
         float disc = b * b - c;
         if (disc < 0.0) { discard_fragment(); }   // outside the silhouette
-        float t = -b - sqrt(disc);                // near root
+        float root = sqrt(disc);
+        float t = -b - root;                      // near root
         float3 hit = origin + dir * t;
         float3 normal = normalize(hit - in.centreView);
+
+        // **A CLIPPED SPHERE IS CUT OPEN, NOT FLATTENED ONTO THE PLANE.**
+        //
+        // `out.depth` below writes the sphere's TRUE surface depth, which is
+        // what lets impostors intersect ribbons and each other. It is also
+        // why depth clipping alone cannot cut one: a surface in front of the
+        // near plane projects to a negative depth, Metal CLAMPS a written
+        // depth to [0, 1], and the clamped fragment then passes a `less`
+        // test — so the front of the sphere would be painted flat onto the
+        // near plane instead of removed. The quad is clipped by the
+        // projection; the sphere is not.
+        //
+        // Taking the FAR root instead shows the INSIDE of the back half,
+        // which is what clipping into a pocket means in every viewer that
+        // has it: you see the cavity's far wall, not a hole and not a disc.
+        //
+        // **AND IT IS SHADED AS A CUT FACE, FACING THE CAMERA, which the
+        // first version got wrong and a screenshot found.** The obvious
+        // normal for the inside surface is the geometric one, flipped:
+        // `-normalize(hit - centre)`. It faces away from the light by
+        // construction, so every revealed interior came out near black, and
+        // a clipped figure was covered in dark crescents that read as grime
+        // rather than as a cut. Measured on 1UBQ as spheres clipped to 8 Å —
+        // the tests were all green and the picture was wrong, which is what
+        // screenshots are for.
+        //
+        // `-dir` instead: the cut face is lit as if square-on to the viewer,
+        // so it reads as a flat wall in the atom's own colour, which is what
+        // PyMOL's interior looks like and what a cut surface should be.
+        //
+        // Costs nothing when there is no slab: the derived near plane sits
+        // `2r` in front of the target, well clear of every atom, so no
+        // unclipped figure reaches this branch — `ByteExactRenderTests`
+        // holds that.
+        if (-hit.z < cam.depthParams.x) {
+            float3 back = origin + dir * (-b + root);
+            if (-back.z < cam.depthParams.x) { discard_fragment(); }
+            hit = back;
+            normal = -dir;
+        }
 
         // TRUE surface depth, not the quad's. This is what lets impostors
         // intersect ribbons, surfaces and each other correctly.

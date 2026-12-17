@@ -72,7 +72,14 @@ struct VerbTests {
         // language that changes coordinates — allowed to because it has a
         // statement behind it and `Mutation` is deterministic, so the atoms
         // stay a function of the script. 26.
-        #expect(Verb.allCases.count == 26, "\(Verb.allCases.count)")
+        //
+        // **AND `clip`, 2026-12-17**, which is the clipping Marc named in
+        // his first item of the day: `clip the view to 12 angstroms`, the
+        // front-to-back thickness of what is drawn. The fifth camera verb
+        // and the first that needed new camera STATE — `nearPlane` and
+        // `farPlane` are derived from the framed extent and `zoom(factor:)`
+        // rewrites both, so a slab could not live in them. 27.
+        #expect(Verb.allCases.count == 27, "\(Verb.allCases.count)")
     }
 
     /// **THE CAMERA'S OWN SHAPES**, kept beside §4's because they are the

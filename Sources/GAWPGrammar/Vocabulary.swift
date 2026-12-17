@@ -181,6 +181,20 @@ enum Vocab {
         // residue 45 of chain A to alanine`. 26 verbs now; see `Verb.mutate`
         // for why a coordinate change is allowed to have a sentence.
         ("mutate", .mutate),
+        // **THE DEPTH SLAB, 2026-12-17 — the clipping Marc asked for.**
+        // `clip the view to 12 angstroms`. 27 verbs now; the count lives in
+        // GRAMMAR.md's decision log, as it has for the last six.
+        //
+        // His first item of the day named four things — *"translation, zoom,
+        // clipping, and better navigation overall"* — and clipping was the
+        // one of the four with no state behind it, let alone a sentence.
+        //
+        // The shape is `zoom`'s exactly, down to reusing `consumeViewDistance`:
+        // a verb, `the view`, `to`, and one length in ångströms. The unit is
+        // written for `zoom`'s reason, which applies here with more force —
+        // a bare number after `to` would read as a factor, and a slab is a
+        // thickness, not a multiple of one.
+        ("clip", .clip),
     ]
 
     /// Input-only abbreviations and legacy synonyms (GRAMMAR.md §2).

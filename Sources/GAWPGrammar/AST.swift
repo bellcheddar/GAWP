@@ -56,6 +56,30 @@ public enum Verb: String, CaseIterable, Sendable, Equatable {
     /// replaying a script would land somewhere else.
     case pan
     case zoom
+    /// **THE DEPTH SLAB, 2026-12-17.** `clip the view to 12 angstroms` — the
+    /// front-to-back thickness of what is drawn, centred on the camera's
+    /// target.
+    ///
+    /// Marc's first item of the day asked for *"translation, zoom, clipping,
+    /// and better navigation overall"*. Translation and zoom already had
+    /// sentences; clipping had no state at all, because `nearPlane` and
+    /// `farPlane` are derived from the framed extent and `zoom(factor:)`
+    /// rewrites both.
+    ///
+    /// ABSOLUTE, like `pan` and `zoom` and for their reason: a relative
+    /// `clip by` would accumulate a line per scroll notch, and replaying a
+    /// script would end at a different thickness.
+    ///
+    /// **NO POSITION, because `pan the view to x y z` already is one.** The
+    /// slab is centred on the target, so moving the target along the view
+    /// axis moves the slab through the molecule. See `Camera.Slab` for why
+    /// an `offset` was written and then removed.
+    ///
+    /// **AND `look at` CLEARS IT** — Marc's ruling `slabOnLookAt: "clear"`.
+    /// That is a deletion of this line, not a second statement: §1 makes
+    /// removing a state a deletion, and a `clip` line left in the script
+    /// after a re-frame would put the new subject behind a plane.
+    case clip
     /// `save the view as closed`, recalled by `use the closed view`.
     ///
     /// Recall deliberately reuses `use`, which already names a thing the
@@ -135,7 +159,9 @@ public enum Verb: String, CaseIterable, Sendable, Equatable {
         switch self {
         case .compute, .measure, .use, .load, .align, .unalign, .compare,
              .export, .spin, .reResolve,
-             .turn, .save, .pan, .zoom,
+             // `clip` names the camera, not a selection — the fifth camera
+             // verb and the same answer as the other four.
+             .turn, .save, .pan, .zoom, .clip,
              .count:
             return true
         case .show, .hide, .colour, .select, .label, .call, .lookAt,

@@ -74,7 +74,7 @@ struct NavigationBindingsTests {
         let live = NavigationBindings.all.filter(\.status.isLive)
         let actions = Set(live.map(\.action))
         #expect(actions == ["Turn the figure", "Move the figure", "Zoom",
-                            "Centre on a residue"],
+                            "Centre on a residue", "Thicken the slab"],
                 "the live set changed: \(actions.sorted())")
         // The re-centre is live on BOTH devices: macOS reports a two-finger
         // tap as a click on the same `mouseUp`, so routing the mouse row
@@ -173,27 +173,39 @@ struct NavigationBindingsTests {
         }
     }
 
-    /// **AND HOLDING ⌥ SAYS NOTHING, which is the point of the status
-    /// field.** ⌥ means depth, every depth row is planned, and a line
-    /// reading "⌥-scroll thickens the slab" over an app with no slab would
-    /// be the exact defect this table exists to prevent.
-    @Test("holding option says nothing while there is no slab")
-    func optionHintIsSilent() {
-        for device in PointingDevice.allCases {
+    /// **HOLDING ⌥ NOW SAYS SOMETHING, and until 2026-12-17 it deliberately
+    /// did not.**
+    ///
+    /// This test used to assert the hint was `nil` on every device, under a
+    /// comment saying a line reading "⌥-scroll thickens the slab" over an
+    /// app with no slab would be the exact defect the table exists to
+    /// prevent. `Camera.Slab` and `clip the view to N angstroms` were built
+    /// the same day, so the sentence is now true and the silence would be
+    /// the defect instead — a working gesture nobody is told about.
+    ///
+    /// The table is what changed, not this test's rule: a hint appears when
+    /// a row goes `.works` and not before.
+    @Test("holding option says what option does, now that it does it")
+    func optionHintSpeaks() {
+        for device in [PointingDevice.mouse, .trackpad] {
             let hint = NavigationBindings.hint(holding: .option, on: device)
-            let lied = "⌥ on \(device.rawValue) promises `\(hint ?? "")` and "
-                + "GAWP has no slab state at all"
-            #expect(hint == nil, "\(lied)")
+            let silent = "⌥ on \(device.rawValue) says nothing, though a "
+                + "depth row is live there"
+            let h = try? #require(hint, "\(silent)")
+            #expect(h?.contains("⌥-scroll") == true,
+                    "⌥ on \(device.rawValue) says `\(hint ?? "")`")
         }
-        // The modifier still means something, so a hint that wants to say
-        // "⌥ is depth" without naming a gesture can.
+        // **AND THE KEYBOARD STILL SAYS NOTHING**, because it has no depth
+        // row — the hint is read off the table per device, not assumed.
+        #expect(NavigationBindings.hint(holding: .option, on: .keyboard)
+                == nil, "the keyboard claims a depth gesture")
         #expect(HeldModifier.option.meaning == "depth")
     }
 
     @Test("the help section lists each live action once")
     func helpRowsAreOnePerAction() {
         let rows = NavigationBindings.helpRows()
-        #expect(rows.count == 4, "\(rows.count) sections, expected 4")
+        #expect(rows.count == 5, "\(rows.count) sections, expected 5")
         #expect(Set(rows.map(\.action)).count == rows.count,
                 "an action is listed twice")
         for row in rows {

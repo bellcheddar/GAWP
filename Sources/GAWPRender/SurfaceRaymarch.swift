@@ -308,7 +308,8 @@ public final class SurfaceRaymarch {
                               Float(voxelCounts.z), 0),
             params: SIMD4(u.isoLevel, u.carveDistance, u.opacity,
                           u.colourIndex),
-            depthParams: SIMD4(camera.nearPlane, camera.farPlane,
+            // The slab's planes; see `CameraUniforms.depthParams`.
+            depthParams: SIMD4(camera.effectiveNear, camera.effectiveFar,
                                camera.isOrthographic ? 1 : 0, 0),
             secondary: SIMD4(Float(u.occlusionRays), Float(u.sampleIndex),
                              u.isDensity ? 1 : 0, u.negate ? 1 : 0),

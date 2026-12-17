@@ -271,6 +271,13 @@ public enum MenuCatalogue {
         "turn the view 90 degrees about y",
         "pan the view to 1 2 3",
         "zoom the view to 40 Å",
+        // **THE DEPTH SLAB, 2026-12-17** — the clipping Marc asked for, and
+        // ⌥-scroll writes it. Here rather than as a View-menu command
+        // because a menu item would have to name one thickness, and 12 Å is
+        // a sensible slab through a pocket and a useless one through a
+        // ribosome: the gesture is the right way in, and this is how `help
+        // clip` has a sentence to show.
+        "clip the view to 12 Å",
         "spin about y for 10 seconds",
         // Naming and re-resolving a selection (§1.4, §6)
         "call that the open state",

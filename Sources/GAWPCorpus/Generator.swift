@@ -154,6 +154,13 @@ public struct Generator {
         case .closeDistance:
             return pick(["8 angstroms", "10.5 angstroms", "12 angstroms",
                          "15 angstroms", "18.5 angstroms"])
+        case .slabThickness:
+            // Thicknesses a crystallographer would actually ask for: a few
+            // ångströms cuts into a pocket, thirty shows a domain. The unit
+            // is spelled out for the reason above.
+            return pick(["4 angstroms", "6 angstroms", "8 angstroms",
+                         "10.5 angstroms", "15 angstroms", "20 angstroms",
+                         "30 angstroms"])
         case .measureKind: return pick(GrammarVocabulary.measureKinds)
         case .decoration: return pick(Self.decorations)
         case .material: return pick(GrammarVocabulary.materials)

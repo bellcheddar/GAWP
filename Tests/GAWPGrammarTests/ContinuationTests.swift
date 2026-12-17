@@ -34,7 +34,7 @@ struct ContinuationTests {
         // `viability` already removes the repeats, and what is left is
         // roughly 288,000 distinct parses at about a millisecond each.
         //
-        // The 120 walks are independent of each other. The only thing
+        // The walks are independent of each other. The only thing
         // chaining them was a single `rng` threaded through all of them, so
         // each walk now derives its own seed from the base. The SET of
         // statements this samples changes — a walk drawing from seed
@@ -51,11 +51,36 @@ struct ContinuationTests {
             default: nil
             }
         }
+        // **THE SAMPLE, RAISED FROM 120 TO 360 ON 2026-12-17, with the
+        // thresholds below rewritten as the same FRACTIONS of it.**
+        //
+        // Adding `clip` — the 27th verb — took this from passing to exactly
+        // 60 produced of 120, one short of its `> 60` bound, with `invalid
+        // == 0`: every sample that completed still parsed. A walk is uniform
+        // over the verbs, so each new verb thins the per-verb sample, and a
+        // bound of "more than half" measured on 120 walks sits close enough
+        // to its own noise that a verb can push it over.
+        //
+        // **CHECKED BEFORE CHANGING ANYTHING, because the other explanation
+        // is a dead end in the new verb** — a prefix the mask lets the walk
+        // enter and cannot finish, which would be a real defect and not a
+        // statistic. `gawp-cli allowed` gives `clip the view to 12` and
+        // `zoom the view to 12` the same 122 continuations and the same
+        // "may end here", at every prefix of both. They are the same shape
+        // and they behave the same.
+        //
+        // So the sample was too small, and the BOUND is unchanged: still
+        // "more than half complete", still "none may be invalid", still
+        // "abandonment does not exceed completion". Tripling the walks
+        // sharpens the estimate without weakening a single rule — lowering
+        // the bound instead would have silenced the check rather than
+        // answered it.
+        let walks = 360
         var produced = 0, invalid = 0, abandoned = 0
         let tally = await withTaskGroup(
             of: (produced: Int, invalid: Int).self
         ) { group in
-            for i in 0..<120 {
+            for i in 0..<walks {
                 group.addTask {
                     var rng = SeededRNG(seed: base &+ UInt64(i))
                     guard let words = Continuations.randomStatement(
@@ -72,8 +97,9 @@ struct ContinuationTests {
         }
         produced = tally.produced
         invalid = tally.invalid
-        abandoned = 120 - produced
-        #expect(produced > 60, "only \(produced) produced")
+        abandoned = walks - produced
+        #expect(produced > walks / 2,
+                "only \(produced) of \(walks) produced")
         #expect(invalid == 0, "\(invalid) of \(produced) samples did not parse")
         // Abandonment is the EXPLORATION cost of a permissive mask, not a
         // validity failure. It rose from 3% to 26% when the mask was made

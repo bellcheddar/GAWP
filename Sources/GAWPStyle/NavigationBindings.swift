@@ -157,30 +157,37 @@ public enum NavigationBindings {
         NavigationBinding("Zoom", .keyboard, "⌘= and ⌘-",
                           .planned("unbound; ⌘[ and ⌘] are sequence zoom")),
 
-        // ---- Depth. Every row planned, which is why ⌥ shows its meaning
-        // and no gesture: `nearPlane` and `farPlane` are DERIVED —
-        // `zoom(factor:)` recovers the molecule radius as
+        // ---- Depth. **BUILT ON 2026-12-17**, which is the clipping Marc
+        // named in his first item of the day. This comment used to say why
+        // every row here was planned: `nearPlane` and `farPlane` are DERIVED
+        // — `zoom(factor:)` recovers the molecule radius as
         // `r = (distance - nearPlane) / 2` and rewrites both — so a
-        // user-moved plane is corrupted by the next scroll notch. A slab has
-        // to be separate state layered over the automatic planes, read by
-        // `unjitteredProjection`, `CameraUniforms.depthParams`,
-        // `SurfaceRaymarch`, `Camera`'s custom `==`, and the export camera.
-        NavigationBinding("Thicken the slab", .mouse, "⌥-scroll",
-                          .planned("the clip planes are derived from the "
-                                   + "framed extent; a slab is new state"),
+        // user-moved plane is corrupted by the next scroll notch, and a slab
+        // had to be separate state layered over the automatic planes. It now
+        // is: `Camera.Slab`, read by `unjitteredProjection`,
+        // `CameraUniforms.depthParams`, `SurfaceRaymarch` and `Camera`'s
+        // custom `==`, said as `clip the view to N angstroms`, and cleared
+        // by every framing path per Marc's `slabOnLookAt: "clear"`.
+        NavigationBinding("Thicken the slab", .mouse, "⌥-scroll", .works,
                           held: .option),
-        NavigationBinding("Thicken the slab", .trackpad, "⌥-pinch",
-                          .planned("the clip planes are derived from the "
-                                   + "framed extent; a slab is new state"),
+        // The trackpad's two-finger scroll arrives as the same
+        // `scrollWheel` with `hasPreciseScrollingDeltas`, so it is the same
+        // branch and the same gearing — not a second gesture to route.
+        NavigationBinding("Thicken the slab", .trackpad, "⌥-scroll", .works,
                           held: .option),
+        // **MOVING A SLAB IS `pan the view to x y z`.** The slab is centred
+        // on the camera's target, so a pan with a component along the view
+        // axis moves it through the molecule; what is missing is a GESTURE
+        // for a depth pan, not state and not a sentence. See `Camera.Slab`
+        // for why an `offset` was written and then removed.
         NavigationBinding("Move the slab", .mouse, "⇧⌥-scroll",
-                          .planned("there is no slab to move until "
-                                   + "`Camera.slab` exists and six call "
-                                   + "sites read it"), held: .option),
+                          .planned("the sentence is `pan the view to`, "
+                                   + "which has no depth gesture yet"),
+                          held: .option),
         NavigationBinding("Move the slab", .trackpad, "⇧⌥-scroll",
-                          .planned("there is no slab to move until "
-                                   + "`Camera.slab` exists and six call "
-                                   + "sites read it"), held: .option),
+                          .planned("the sentence is `pan the view to`, "
+                                   + "which has no depth gesture yet"),
+                          held: .option),
 
         // ---- Pivot and roll.
         // Joined on 2026-12-17: `MetalLayerHost.onDoubleClick`,

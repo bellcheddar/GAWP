@@ -34,20 +34,47 @@ struct NavigationHintTests {
                 "the hint grew a button; it is a readout")
     }
 
-    /// **A HINT WITH NOTHING TO SAY IS NOT A LINE.** Holding ⌥ over an app
-    /// with no slab must leave the structure's own line standing, not blank
-    /// it — `NavigationBindings.hint` returns nil for ⌥ and this is what
-    /// that nil does once it reaches the ladder.
-    @Test("holding option leaves the line beneath it alone")
-    func optionSaysNothing() {
-        let says = NavigationBindings.hint(holding: .option, on: .mouse)
-        #expect(says == nil, "⌥ has a live binding now — add it to the hint")
+    /// **A HINT WITH NOTHING TO SAY IS NOT A LINE**, which is the rule, and
+    /// it is tested on an empty hint rather than on ⌥'s.
+    ///
+    /// Until 2026-12-17 this asked `NavigationBindings.hint(holding: .option)`
+    /// and asserted it was `nil`, because every depth row was planned; its
+    /// own failure message read *"⌥ has a live binding now — add it to the
+    /// hint"*, and that is exactly what happened the day `Camera.Slab` and
+    /// `clip the view to N angstroms` were built. The guard predicted its
+    /// own retirement and it was right.
+    ///
+    /// What it was really holding is the LADDER's rule — an empty string
+    /// must not cover the structure's line with nothing — and that rule has
+    /// nothing to do with which modifier happens to be silent today. It is
+    /// asked of an empty hint directly now, so it cannot retire again.
+    @Test("a hint with nothing to say leaves the line beneath it alone")
+    func anEmptyHintIsNotALine() {
         let line = OverlayLine.resolve(.init(
-            navigation: .init(says: says ?? "", modifier: "⌥"),
+            navigation: .init(says: "", modifier: "⌥"),
             structure: loaded))
         #expect(line?.level == .structure,
                 "an empty hint covered the structure's line with nothing")
         #expect(line?.subject == "1UBQ")
+    }
+
+    /// **AND ⌥ NOW HAS SOMETHING TO SAY**, which is the other half: the
+    /// slab is real, the gesture is live, and a modifier whose row works
+    /// must announce itself or the feature is undiscoverable.
+    @Test("holding option announces the gesture it now has")
+    func optionAnnouncesTheSlab() throws {
+        let says = try #require(
+            NavigationBindings.hint(holding: .option, on: .mouse),
+            "⌥ says nothing though a depth row is live")
+        let line = OverlayLine.resolve(.init(
+            navigation: .init(says: says, modifier: "⌥"),
+            structure: loaded))
+        #expect(line?.level == .navigation,
+                "⌥'s hint does not reach the navigation rung")
+        #expect(line?.subject == "⌥")
+        #expect(line?.detail == says)
+        #expect(line?.controls == OverlayLine.Controls.none,
+                "the hint grew a button; it is a readout")
     }
 
     /// **COVERED, NOT CANCELLED** — the ladder's own rule. The structure's

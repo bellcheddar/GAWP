@@ -11218,6 +11218,9 @@ struct CanvasWorkspace: View {
     @State private var dragPauseWork: DispatchWorkItem?
     /// The zoom's own deferred write. See `scheduleZoomSentence`.
     @State private var zoomPauseWork: DispatchWorkItem?
+    /// `zoomPauseWork`'s twin, for ⌥-scroll. Cleared by `resetSession` with
+    /// the rest; `SessionResetTests` holds that of every field here.
+    @State private var slabPauseWork: DispatchWorkItem?
     /// How long the pointer must rest before a held drag writes its
     /// sentence. A quarter of a second is longer than any gap between two
     /// events of a moving hand and shorter than the time it takes to look
@@ -13260,6 +13263,18 @@ struct CanvasWorkspace: View {
                 px: px, py: py, engine: engine) else { return }
             onStatement(line)
         }
+        // **⌥-SCROLL, INSTALLED BESIDE IT and for the same reasons.** Both
+        // are host-carried rather than passed down the view chain, both are
+        // re-installed on every load so the closure they write through is
+        // never a stale one, and both go through a sentence. Named for the
+        // double-click because that is what it was written for; the second
+        // handler joined it rather than getting a second pair of install
+        // sites that could fall out of step — the defect this file has
+        // shipped most often.
+        engine.host.onSlab = { [weak engine] factor in
+            guard let engine else { return }
+            slabBy(factor, engine)
+        }
     }
 
     /// **WHAT A DOUBLE-TAP ON AN ATOM WRITES, and `nil` for one on nothing.**
@@ -13755,6 +13770,52 @@ struct CanvasWorkspace: View {
     /// also write to the trailing camera, so zooming out, rotating, and
     /// zooming back to the same distance would find the remembered line
     /// equal and leave the script with the rotation and no zoom.
+    /// **⌥-SCROLL CUTS INTO THE FIGURE, which is Marc's "clipping".**
+    ///
+    /// The twin of `zoomBy`, down to sharing `ScrollZoom.factor` and the
+    /// same debounce: one wheel, one gearing, one pause before the sentence
+    /// is written.
+    ///
+    /// **THE FIRST NOTCH HAS TO INVENT A SLAB**, and it starts from the
+    /// depth the figure already fills rather than from a constant. Starting
+    /// at, say, 10 Å would make the first ⌥-notch slice most of the molecule
+    /// away — a gesture whose first application is destructive teaches people
+    /// not to use it. Starting at the framed depth makes the first notch a
+    /// 10% cut, which is what every other wheel gesture here does.
+    func slabBy(_ factor: Float, _ engine: Engine) {
+        let current = engine.camera.slab?.thickness
+            ?? (engine.camera.farPlane - engine.camera.nearPlane)
+        let f = factor <= 0 ? 1 : factor
+        engine.camera.slab = Camera.Slab(
+            thickness: max(current * f, Camera.Slab.minimumThickness))
+        engine.beginInteraction()
+        scheduleSlabSentence(engine)
+    }
+
+    /// `scheduleZoomSentence`'s twin, and deliberately the same pause: a
+    /// hand that stops scrolling is the same hand whichever modifier it
+    /// held.
+    private func scheduleSlabSentence(_ engine: Engine) {
+        slabPauseWork?.cancel()
+        let work = DispatchWorkItem { writeSlabSentence(engine) }
+        slabPauseWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.dragPause,
+                                      execute: work)
+    }
+
+    /// Through `onCameraSentence` like every other camera gesture: §1 allows
+    /// no state change without a script line, and `applyCamera` rebuilds the
+    /// camera from the script, so a slab set without a sentence would be
+    /// undone by the next statement typed.
+    private func writeSlabSentence(_ engine: Engine) {
+        slabPauseWork = nil
+        guard let slab = engine.camera.slab else { return }
+        let line = "clip the view to "
+            + "\(Self.coordinate(slab.thickness)) angstroms"
+        if (try? Canon.parse(line)) != nil { onCameraSentence(line) }
+        engine.settle()
+    }
+
     private func writeZoomSentence(_ engine: Engine) {
         zoomPauseWork = nil
         let line = "zoom the view to "

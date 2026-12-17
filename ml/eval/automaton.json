@@ -118,6 +118,10 @@
           "to" : "afterVerb"
         },
         {
+          "symbol" : "clip",
+          "to" : "afterVerb"
+        },
+        {
           "symbol" : "call that",
           "to" : "afterVerb"
         },
@@ -3377,6 +3381,7 @@
       "zoom",
       "count",
       "mutate",
+      "clip",
       "call that",
       "call those",
       "work on"

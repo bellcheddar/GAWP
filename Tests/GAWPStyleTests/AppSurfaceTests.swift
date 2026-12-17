@@ -2110,10 +2110,18 @@ struct AppTierTests {
         // is written once when the scroll rests, and `writeZoomSentence`
         // settles the tier there. Measured by `--zoomtest`, 1UBQ went from
         // 8.6 frames a second to 59.9. See `INTERFACE.md`, 2026-12-07.
-        #expect(drops == 4,
-                "\(drops) gestures drop the tier, expected 4")
-        #expect(restores == 4,
-                "\(restores) things restore it, expected 4 — three gestures and the scroll")
+        // **AND A FIFTH SINCE 2026-12-17: ⌥-SCROLL, which cuts instead of
+        // zooming.** `Camera.Slab` and `clip the view to N angstroms` were
+        // built the day Marc asked for clipping, and `slabBy` is `zoomBy`'s
+        // twin down to sharing `ScrollZoom.factor` and the pause — so it is
+        // continuous for the same reason and has the same end to settle at.
+        // A new camera gesture that did not account for itself here would
+        // be one that left the renderer at interactive quality.
+        #expect(drops == 5,
+                "\(drops) gestures drop the tier, expected 5")
+        let short = "\(restores) things restore it, expected 5 — three "
+            + "gestures, the scroll and the slab"
+        #expect(restores == 5, "\(short)")
         #expect(restores >= drops,
                 "\(drops) gestures drop the tier and only \(restores) restore it, so one leaves the renderer at interactive quality")
     }
@@ -2135,7 +2143,10 @@ struct AppTierTests {
         // helper is named here rather than the case being waved through,
         // because a drop that belongs to nothing is still unpaired — and
         // `gesturesSwitchTiers` above is what counts the pairing.
-        let helpers = ["zoomBy"]
+        // `slabBy` joined `zoomBy` on 2026-12-17: the same wheel with ⌥
+        // held, the same `beginInteraction()`, and `writeSlabSentence`
+        // settling at the same pause.
+        let helpers = ["zoomBy", "slabBy"]
         for part in src.components(separatedBy: "engine.beginInteraction()")
             .dropLast() {
             let lastChanged = part.range(of: ".onChanged", options: .backwards)

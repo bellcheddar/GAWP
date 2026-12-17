@@ -26,6 +26,94 @@ public struct Camera: Sendable, Equatable {
     public var fieldOfView: Float
     public var nearPlane: Float
     public var farPlane: Float
+
+    /// **A DEPTH SLAB, which is the clipping Marc asked for on 2026-12-17.**
+    ///
+    /// His first item: *"simple key-mouse combinations to allow translation,
+    /// zoom, clipping, and better navigation overall"*. Concept D's depth
+    /// rows, which he chose, give ⌥ to depth; until this existed every one of
+    /// them was `.planned` and `⌥` deliberately showed its meaning and no
+    /// gesture.
+    ///
+    /// **SEPARATE STATE, LAYERED OVER THE AUTOMATIC PLANES, and that is
+    /// forced.** `nearPlane` and `farPlane` are DERIVED: `zoom(factor:)`
+    /// recovers the molecule's radius as `r = (distance - nearPlane) / 2` and
+    /// rewrites both, because a molecule does not change size when the camera
+    /// moves. A user-moved plane would therefore be wiped by the next scroll
+    /// notch — which is why `NavigationBindings` recorded this as new state
+    /// rather than a gesture bound to the planes that were already there.
+    ///
+    /// `nil` means no slab: the camera shows its whole framed extent, which
+    /// is every figure GAWP has made so far.
+    ///
+    /// **AND `look at` CLEARS IT.** Marc's ruling of 2026-12-17,
+    /// `slabOnLookAt: "clear"`: re-framing means *show me this thing*, and
+    /// keeping a slab from the previous subject would hide the new one behind
+    /// a plane nobody could see. `frame` and `frameOnScreenExtents` clear it;
+    /// `zoom`, `pan` and an orbit leave it alone.
+    public var slab: Slab?
+
+    /// A slab of the view, in Å.
+    ///
+    /// Centred on the camera's TARGET rather than on its eye, so a slab
+    /// survives a zoom: the molecule is at the target, and a slab measured
+    /// from the eye would slide off it every time the distance changed. It
+    /// is moved through the molecule by moving the target, which
+    /// `pan the view to x y z` already says.
+    public struct Slab: Sendable, Equatable, Hashable {
+        /// Front-to-back thickness in Å. Clamped to `minimumThickness` when
+        /// read, so no arithmetic here can invert the planes.
+        public var thickness: Float
+
+        // **NO OFFSET, DELIBERATELY, and it was written and then removed.**
+        //
+        // A slab needs a position as well as a thickness, and the first
+        // version of this type carried `offset` for it. GAWP already has a
+        // sentence that moves the slab: `pan the view to x y z` moves the
+        // TARGET in three dimensions, the slab is centred on the target, and
+        // a component along the view axis moves the slab through the
+        // molecule. An `offset` would be a second way to say one thing, and
+        // — since no sentence would have set it — a dead one, which is the
+        // defect this repository finds most often.
+        //
+        // `NavigationBindings`' "Move the slab" rows say so: what they are
+        // missing is a GESTURE for the depth pan, not state.
+
+        /// **A SLAB THINNER THAN THIS IS AN EMPTY PICTURE.** An atom is about
+        /// 3 Å across, so half an ångström of depth cuts through every one of
+        /// them and shows the inside of a sphere, which reads as a hole. The
+        /// floor is deliberately below one atom rather than above it: cutting
+        /// into a pocket is the point of clipping, and a user who asks for
+        /// 1 Å should get 1 Å.
+        public static let minimumThickness: Float = 0.1
+
+        public init(thickness: Float) {
+            self.thickness = thickness
+        }
+    }
+
+    /// The near plane actually used, slab included.
+    ///
+    /// **ONE ANSWER, so a consumer cannot read the raw plane by accident.**
+    /// Every reader of the projection goes through `unjitteredProjection`,
+    /// which reads these; `CameraUniforms.depthParams` and `SurfaceRaymarch`
+    /// read them directly, and `TracedFigure` sets its own planes from the
+    /// scene span and so is told about the slab separately.
+    public var effectiveNear: Float {
+        guard let slab else { return nearPlane }
+        let half = max(slab.thickness, Slab.minimumThickness) / 2
+        return max(0.01, distance - half)
+    }
+
+    /// The far plane actually used, slab included. Never closer than
+    /// `effectiveNear`: a slab wider than twice the camera's distance clamps
+    /// its near plane at 0.01 and would otherwise invert the frustum and draw
+    /// nothing at all, silently.
+    public var effectiveFar: Float {
+        guard let slab else { return farPlane }
+        let thickness = max(slab.thickness, Slab.minimumThickness)
+        return max(effectiveNear + 0.01, effectiveNear + thickness)
+    }
     /// True for an orthographic projection, which is what crystallographers
     /// expect for a figure: parallel lines stay parallel and distances are
     /// comparable across the image.
@@ -82,6 +170,10 @@ public struct Camera: Sendable, Equatable {
             && a.orientation.vector == b.orientation.vector
             && a.fieldOfView == b.fieldOfView && a.nearPlane == b.nearPlane
             && a.farPlane == b.farPlane && a.isOrthographic == b.isOrthographic
+            // Without this a slab change compares equal to no slab and the
+            // engine skips the redraw, so ⌥-scroll would move a number
+            // nothing ever drew. `CameraSlabTests.equalityNoticesTheSlab`.
+            && a.slab == b.slab
             && a.viewportShift == b.viewportShift
     }
 
@@ -145,6 +237,12 @@ public struct Camera: Sendable, Equatable {
 
     private func unjitteredProjection(aspect: Float) -> simd_float4x4 {
         let a = max(aspect, 0.0001)
+        // The SLAB's planes, not the raw ones. Both branches below read
+        // these, which is why the slab needed no second code path: a clipped
+        // orthographic figure and a clipped perspective one are the same
+        // change to the same two numbers.
+        let nearPlane = effectiveNear
+        let farPlane = effectiveFar
         let zr = max(farPlane - nearPlane, 1e-6)
         if isOrthographic {
             // Framed so an orthographic and a perspective camera at the same
@@ -331,6 +429,10 @@ public struct Camera: Sendable, Equatable {
     public mutating func frame(centre: SIMD3<Float>, radius: Float,
                                padding: Float = 0.1) {
         target = centre
+        // **MARC'S RULING OF 2026-12-17, `slabOnLookAt: "clear"`.**
+        // Re-framing means *show me this thing*; a slab kept from the last
+        // subject would hide the new one behind a plane nobody can see.
+        slab = nil
         let r = max(radius, 0.1) * (1 + padding)
         distance = r / tan(fieldOfView * .pi / 360)
         // Clip planes are set from the framed extent rather than left at
@@ -421,6 +523,15 @@ public struct Camera: Sendable, Equatable {
                                minimumHalfExtent: Float = 0,
                                fit: Fit = .thisOrientation) {
         guard !points.isEmpty else { return }
+        // **MARC'S `slabOnLookAt: "clear"`, ON THIS PATH TOO, and at the top
+        // of the function rather than beside the planes.**
+        //
+        // It was first written next to the `nearPlane`/`farPlane` assignment
+        // in the bounding-sphere branch, which is one of two fits — so a
+        // default `.thisOrientation` framing kept the slab.
+        // `framingClearsIt` caught it, because it asks of every framing path
+        // by name rather than of the one `look at` happens to call.
+        slab = nil
         let r = right, u = up, f = forward
         var lo = SIMD3<Float>(repeating: .greatestFiniteMagnitude)
         var hi = SIMD3<Float>(repeating: -.greatestFiniteMagnitude)
@@ -1028,7 +1139,12 @@ public struct CameraUniforms: Sendable, Equatable {
         eye = SIMD4(e.x, e.y, e.z, 1)
         viewport = SIMD4(Float(width), Float(height),
                          1 / Float(max(width, 1)), 1 / Float(max(height, 1)))
-        depthParams = SIMD4(camera.nearPlane, camera.farPlane,
+        // **THE SLAB'S PLANES, not the raw ones.** The shaders linearise
+        // depth against this range; fed the unclipped planes while the
+        // projection used the clipped ones, every impostor's reconstructed
+        // depth would be wrong by the slab's own ratio — a figure that
+        // clipped correctly and shaded as if it had not.
+        depthParams = SIMD4(camera.effectiveNear, camera.effectiveFar,
                             camera.isOrthographic ? 1 : 0, 0)
         instancing = SIMD4(Float(atomCount), Float(instanceCount), 0, 0)
         self.material = SIMD4(material.specularExponent,

@@ -37,7 +37,7 @@ public enum ViewStatements {
     /// this one.
     public static func isCameraStatement(_ st: Statement) -> Bool {
         switch st.verb {
-        case .lookAt, .turn, .save, .pan, .zoom: return true
+        case .lookAt, .turn, .save, .pan, .zoom, .clip: return true
         case .use: return viewName(of: st) != nil
         default: return false
         }
@@ -211,6 +211,22 @@ public enum ViewStatements {
                 // the canvas blank past 2.5× out until this morning.
                 camera.zoom(factor: d / max(camera.distance, 0.0001))
                 said.append("zoom to \(m.operands[0]) Å")
+            case .clip:
+                guard let m = st.modifiers
+                        .first(where: { $0.kind == .toDistance }),
+                      let t = m.operands.first.flatMap(Float.init),
+                      t > 0 else { continue }
+                // **AFTER ANY `look at` IN THE SAME SCRIPT, by position.**
+                //
+                // `frame` clears the slab (Marc's `slabOnLookAt: "clear"`),
+                // and these statements are applied in script order, so a
+                // `clip` line written after a `look at` survives and one
+                // written before it does not. That is the same rule as every
+                // other camera line here — a later statement wins — and it
+                // is why the app WITHDRAWS the clip line on a re-frame
+                // instead of leaving a dead one above it.
+                camera.slab = Camera.Slab(thickness: t)
+                said.append("clip to \(m.operands[0]) Å")
             case .save:
                 guard let name = savedName(of: st) else { continue }
                 saved[name] = camera
