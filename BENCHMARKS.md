@@ -25917,3 +25917,111 @@ nothing can reach:
 It is internal now. Worth recording because it is the pleasant case: a
 guard written for somebody else's mistake catching mine, in the same
 session, before the commit it would have been buried in.
+
+---
+
+### 2026-12-17 — Marc's six, and gate 41
+
+Marc, in one message: a navigation-and-legend design to choose from (1),
+three-letter residue labels on click (2), the surface button reverting
+instead of showing spheres (3), interaction bonds staying attached during
+rotation (4), the error on dropping an exported PNG back on the canvas
+(5), and the export panel's options (6).
+
+**Gate 41 — green.** 78 stages, 1,812 s, 3,090 tests across 8 bundles,
+0 failed. The four commits since gate 40 (`b3bf192`) are items 5, 3, 2, 6
+and 4. Stage costs, worst first: test 1,241 s, bundle 173 s, phase 1-3
+and 4 together 92 s, language coverage 35 s, launch 28 s. The long pole
+inside `test` is GAWPRenderTests at 1,051 s — ray-trace convergence, not
+anything added here. Cited counts agree (README 93/76, BUILD 93, actual
+93/76); language coverage agrees with the README at 83.6% understood,
+0.6% dead (2), 0 silent, 15.8% refused, of 323.
+
+**Four of the six were a value that already existed and was read by
+nobody.** Not a pattern anybody designed; the fourth instance this month
+of `built-but-not-wired`, and the reason the diffs are small.
+
+| Item | What was already there | Who read it |
+|---|---|---|
+| 5 | `PNGTextChunks.read`, `VectorExport.readSVGProvenance` | `gawp-cli regenerate`, not the app |
+| 6 | `JournalPreset.pixelWidth(dpi:)` | nothing passed a dpi — `pixelWidth()` at every call site |
+| 6 | the `at-resolution` clause, parsed and round-tripped | `gawp-cli` alone; `ExportClause` had no `dpi` field |
+| 4 | `Engine.drawnCamera`, *"the camera the last frame was drawn from"* | `cameraMovedSinceLastFrame()`, and nothing that draws |
+
+**Item 2 was two renderers of one rule, one right since the day it was
+written.** `LabelRenderer.draw` has lifted the exported label by `size *
+0.6` and drawn a halo behind it since Phase 4. The app's overlay called
+`.position(x: w * p.x, y: h * p.y)` — the filled box centred ON the alpha
+carbon, covering the atom it names. Two modules, two test suites, no
+comparison. `ViewportLabels.screenPoint` is the one answer now. The
+format was `MET1/A`, which reads as one token, and is `MET 1/A`; the
+chain is kept because chains A, E and I of 1ATP each have a residue 45,
+so `ARG 45` alone names three residues in the structure Marc opens from
+the splash screen.
+
+**Item 3 was a key collision, and the ON click is what broke it.** `show
+the protein as surface` overwrites `styles["the protein"]` — the same key
+the load default's `cartoon` wrote. `hide the surface` then left that key
+naming nothing and the renderer drew spheres. The cartoon was deleted on
+the way IN and only became visible on the way out, which is why it looked
+like a bug in `hide`. Fixed by withdrawing the line and rebuilding, which
+is §1's own distinction: adding is a statement, removing is a deletion.
+
+**Item 6 contradicted INTERFACE.md §7.3 tell 4, which banned it by name.**
+`AppSurfaceTests` asserted `!src.contains("accessoryView")` under a
+comment predicting the request almost word for word. Resolved rather than
+escalated: the tell is *a modal dialog for every parameter*, and these
+four are the parameters of the one operation that already raises a panel.
+The guard is narrowed, not dropped — one accessory view, export panel
+only, deciding nothing, and the layout and resolution submitted as
+`export as a <preset> at <N> dpi`. Recorded in `INTERFACE.md` §7.1's log.
+
+**Three defaults changed what GAWP exports**, which is worth stating
+plainly because no test would have called it a regression:
+
+| | Before | After |
+|---|---|---|
+| Scale bar | drawn on every figure with a camera (`pointsPerAngstrom > 0`) | off unless asked for |
+| Resolution | the preset's minimum, whatever the script said | the panel's choice, defaulting to the minimum |
+| Legend | drawn whenever it had entries | the same, and now refusable |
+
+**Eleven controls run across the five commits; ten failed correctly and
+one was my own fault.** The `isSurfaceStatement` text-match control
+PASSED because I replaced only the modifier test and left `guard st.verb
+== .show` doing the parsing. Found by asking why a control that should
+have failed did not, rather than by trusting it. The original seven
+decoys also contained no instance of the substring `as surface`, so the
+test was weak as well as the control; both are fixed and the strengthened
+control fails on exactly the two new decoys.
+
+**And one vacuous loop of mine**, in the item-2 tests: `for r in
+0..<min(s.residueCount, 50) where s.residues[r].authSeqID == nil` — 1UBQ
+numbers every residue, so the body never ran. Rewritten to compute the
+unnumbered set first and assert the fixture loaded when it is empty.
+
+**Item 4 is improved, not closed, and the residue is named in the
+source.** `maximumDrawableCount` is 3, so a frame drawn now reaches the
+glass up to two frames later; `drawnCamera` is the most recently DRAWN
+frame's camera, not the displayed one. What is removed is two clocks
+reading one moving value — the larger term, and the only one that grows
+with how fast the hand moves. Closing the rest means the drawable's
+`addPresentedHandler`, which fires off the main actor and needs somewhere
+race-free to put a `Camera`. **Not a change to make without a screen to
+watch it on**, and the screen has been locked since 2026-12-16.
+
+Three further things only an unlocked screen can settle, recorded here so
+they are not mistaken for done: whether the lines now track to the eye
+during a real drag, whether the lifted label clears its own atom at every
+zoom, and whether the four controls fit the save panel without clipping.
+
+**`FigureOptionsTests` holds a test designed to fail later.** The legend
+and the scale bar have no word in `Vocab.decorations`, so the two radios
+are properties of that export and a figure regenerated from its script
+gets the defaults. The test goes red the day somebody adds the word and
+forgets to put it in the sentence. Closing it needs `with a legend` to
+accept an article, which no decoration currently does.
+
+`export as Nature single column` does **not** parse — *Expected a format,
+found "Nature"* — because the parser's `as` branch reads a format unless
+an article marks a preset. All twelve presets failed the round-trip test
+before `as a` was there, which is what a round-trip test is for.
