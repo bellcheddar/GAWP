@@ -406,11 +406,14 @@ public struct MetalCanvas: NSViewRepresentable {
         public override func scrollWheel(with event: NSEvent) {
             let delta = Float(event.scrollingDeltaY)
             guard delta != 0 else { super.scrollWheel(with: event); return }
-            let step: Float = event.hasPreciseScrollingDeltas ? 0.004 : 0.08
-            // Scrolling UP (positive delta) zooms IN, which is what every
-            // other molecular viewer does and the opposite of what a naive
-            // `distance * (1 + delta)` gives.
-            onZoom(exp(-delta * step))
+            // **THE TWO STEPS AND THE SIGN LIVE IN `ScrollZoom`**, which a
+            // test can call. Marc's ruling of 2026-12-16 moved the drag
+            // and click routing out of their closures for the same
+            // reason, and this is the third pointer input: `theWheelZooms`
+            // and `--zoomtest` were the only things that ever exercised
+            // it, and both went with the locked screen.
+            onZoom(ScrollZoom.factor(
+                deltaY: delta, precise: event.hasPreciseScrollingDeltas))
         }
 
         /// A press cancels a pending dwell: a drag is not a question about

@@ -1,0 +1,42 @@
+import Foundation
+
+/// **WHAT A SCROLL IS WORTH, as a value rather than two constants inside an
+/// `NSView` override.**
+///
+/// The third pointer input, extracted for the reason Marc gave for the
+/// other two on 2026-12-16: `theWheelZooms` and `--zoomtest` were the only
+/// things that ever exercised this, and both died with the locked screen.
+/// It is the same shape as `DragRouting` — one branch and one conversion,
+/// each of which has a way of being wrong that looks fine from outside.
+///
+/// **THE BRANCH IS A 20× DIFFERENCE.** `hasPreciseScrollingDeltas`
+/// separates a trackpad's continuous stream of small deltas from a mouse
+/// wheel's discrete notches, which arrive as 1. Using the mouse step for a
+/// trackpad is a 20-fold overshoot on every one of the several deltas a
+/// trackpad sends per displayed frame.
+///
+/// **THE SIGN IS THE OPPOSITE OF THE NAIVE ONE.** Scrolling up zooms IN,
+/// which is what PyMOL, ChimeraX and Mol* all do and the opposite of what
+/// `distance * (1 + delta)` gives.
+///
+/// **AND IT IS MULTIPLICATIVE ON PURPOSE.** A notch is a few percent of
+/// whatever the distance currently is, so one notch feels the same at every
+/// scale, and a notch up undoes a notch down exactly. An additive step
+/// crawls when zoomed out and leaps through the molecule when zoomed in.
+public enum ScrollZoom {
+
+    /// A trackpad's delta is continuous and small; a wheel notch arrives
+    /// as 1. These are the two steps, and the ratio between them is the
+    /// whole of the branch.
+    public static let preciseStep: Float = 0.004
+    public static let notchStep: Float = 0.08
+
+    /// The multiplier to hand `Camera.zoom(factor:)` for one scroll event.
+    ///
+    /// Returns exactly 1 for a zero delta — no movement, no zoom — so a
+    /// caller that does not filter them cannot drift.
+    public static func factor(deltaY: Float, precise: Bool) -> Float {
+        guard deltaY != 0 else { return 1 }
+        return exp(-deltaY * (precise ? preciseStep : notchStep))
+    }
+}

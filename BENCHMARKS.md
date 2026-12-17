@@ -25859,3 +25859,43 @@ that owns the closure, and the same control fails.
 Two controls, after the fix: a duplicated conversion in the closure fails
 it; removing the router call does not compile at all, so the compiler is
 the guard on that one rather than this test.
+
+## the third pointer input, which had the worst branch of the three
+
+The wheel went the same way as the drag and the click, for the same
+reason: `theWheelZooms` and `--zoomtest` were the only things that ever
+exercised it and both died with the locked screen. `ScrollZoom.factor`
+now owns what lived inside an `NSView` override as two bare constants.
+
+It has the sharpest branch of the three. `hasPreciseScrollingDeltas`
+separates a trackpad's continuous stream of small deltas from a mouse
+wheel's notches, which arrive as 1, and **the two steps differ by 20×** —
+0.004 against 0.08. Using the wheel's step on a trackpad overshoots every
+one of the several deltas a trackpad sends per displayed frame. The sign
+is also the opposite of the naive one: scrolling up zooms *in*, which is
+what PyMOL, ChimeraX and Mol* do and the reverse of what
+`distance * (1 + delta)` gives.
+
+Eight tests, and three controls on the conversion:
+
+| control | tests that fail |
+|---|---|
+| the `precise` flag ignored, both paths on the notch step | 2 |
+| the sign inverted | 4 |
+| additive instead of multiplicative | 2 |
+
+The additive one is caught by the property that matters most and reads
+least like a test: a notch up must exactly undo a notch down. That is what
+multiplicative *means*, and it is why the step is an exponent — one notch
+is a few percent of whatever the distance currently is, so it feels the
+same at every scale. An additive step crawls when zoomed out and leaps
+through the molecule when zoomed in, and nothing about the figure looks
+wrong in a screenshot either way.
+
+Plus a wiring check, because a correct conversion reached from nowhere is
+this project's commonest defect and no behavioural test can press a real
+wheel any more. It reads the whole of `MetalLayerHost.swift` rather than a
+window above a line — the fault `OrbitSensitivityTests` was rewritten for
+the same day — and asks two things: that `ScrollZoom.factor` is called,
+and that no scroll step is named beside it. **Control: re-inlining the
+conversion fails both.**
