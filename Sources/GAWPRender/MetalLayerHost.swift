@@ -62,6 +62,17 @@ public final class MetalLayerHost {
     /// argument tips it over.
     public var onSlab: ((Float) -> Void)?
 
+    /// **A TWO-FINGER TWIST ROLLS THE FIGURE**, in radians, positive
+    /// counter-clockwise — concept D's `Roll` row, the last gesture in it
+    /// that had no hand.
+    ///
+    /// On the host for the reason `onDoubleClick` and `onSlab` above are:
+    /// `GAWPApp`'s canvas expression sits at the type-checker's limit and
+    /// another argument tips it over. Measured, not guessed — a control
+    /// build with one link removed compiled in 31 s where the chain itself
+    /// could not type-check at all.
+    public var onRoll: ((Float) -> Void)?
+
     public let device: MTLDevice
     public let layer: CAMetalLayer
     public let queues: RenderQueues
@@ -495,6 +506,25 @@ public struct MetalCanvas: NSViewRepresentable {
         /// from a mouse wheel's discrete notches, which arrive as 1 and
         /// would be a 10× jump on the trackpad's scale.
         public var onZoom: (Float) -> Void = { _ in }
+
+        /// **THE TWIST, which AppKit delivers and SwiftUI does not.**
+        ///
+        /// `NSEvent.rotation` is in DEGREES and positive counter-clockwise;
+        /// `Camera.roll(by:)` takes radians with that same sign, so this
+        /// converts and does not negate. A trackpad sends a stream of these
+        /// between `.began` and `.ended` and the app writes one sentence
+        /// when the hand stops, exactly as a drag does.
+        ///
+        /// **NO EARLY RETURN WITHOUT `super`**: a twist this view does not
+        /// use must keep travelling, or a gesture recogniser further up
+        /// stops seeing it.
+        public override func rotate(with event: NSEvent) {
+            let degrees = Float(event.rotation)
+            guard degrees != 0, let roll = host?.onRoll else {
+                super.rotate(with: event); return
+            }
+            roll(degrees * .pi / 180)
+        }
 
         public override func scrollWheel(with event: NSEvent) {
             let delta = Float(event.scrollingDeltaY)

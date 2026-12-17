@@ -198,10 +198,18 @@ public enum NavigationBindings {
                           .works),
         NavigationBinding("Centre on a residue", .trackpad,
                           "two-finger double-tap", .works),
-        NavigationBinding("Roll", .trackpad, "two-finger twist",
-                          .planned("`Camera.roll` does not exist; the "
-                                   + "sentence comes free from "
-                                   + "`writeDragSentence` once it does")),
+        // **BOTH HALVES OF THAT REASON HELD, 2026-12-17.** `Camera.roll` is
+        // three lines and no stored property — it composes into
+        // `orientation` the way `orbit` does — and the sentence did come
+        // free: `writeDragSentence` already says the net rotation as an
+        // axis and an angle, so a twist writes `turn the view N degrees
+        // about z` through the path a drag uses. No verb, no parser change,
+        // no corpus template.
+        //
+        // Trackpad only, and that is the hardware: a twist is a two-finger
+        // gesture and a Magic Mouse has one surface. The mouse column would
+        // be a row promising something no mouse can do.
+        NavigationBinding("Roll", .trackpad, "two-finger twist", .works),
     ]
 
     // ------------------------------------------------------------------

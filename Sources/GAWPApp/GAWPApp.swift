@@ -11221,6 +11221,7 @@ struct CanvasWorkspace: View {
     /// `zoomPauseWork`'s twin, for ⌥-scroll. Cleared by `resetSession` with
     /// the rest; `SessionResetTests` holds that of every field here.
     @State private var slabPauseWork: DispatchWorkItem?
+    @State private var rollPauseWork: DispatchWorkItem?
     /// How long the pointer must rest before a held drag writes its
     /// sentence. A quarter of a second is longer than any gap between two
     /// events of a moving hand and shorter than the time it takes to look
@@ -13257,24 +13258,77 @@ struct CanvasWorkspace: View {
     /// the engine most recently applied, and it is what the HOVER resolves
     /// from too, so pointing at a residue and double-tapping it cannot
     /// disagree about which one it is.
-    private func installDoubleClick(on engine: Engine) {
+    private func installHostGestures(on engine: Engine) {
         engine.host.onDoubleClick = { [weak engine] px, py in
             guard let engine, let line = Self.recentreSentence(
                 px: px, py: py, engine: engine) else { return }
             onStatement(line)
         }
-        // **⌥-SCROLL, INSTALLED BESIDE IT and for the same reasons.** Both
-        // are host-carried rather than passed down the view chain, both are
-        // re-installed on every load so the closure they write through is
-        // never a stale one, and both go through a sentence. Named for the
-        // double-click because that is what it was written for; the second
-        // handler joined it rather than getting a second pair of install
-        // sites that could fall out of step — the defect this file has
-        // shipped most often.
+        // **⌥-SCROLL AND THE TWIST, INSTALLED BESIDE IT and for the same
+        // reasons.** All three are host-carried rather than passed down the
+        // view chain, all three are re-installed on every load so the
+        // closure they write through is never a stale one, and all three go
+        // through a sentence. They share these install sites rather than
+        // getting their own pairs that could fall out of step — the defect
+        // this file has shipped most often.
         engine.host.onSlab = { [weak engine] factor in
             guard let engine else { return }
             slabBy(factor, engine)
         }
+        engine.host.onRoll = { [weak engine] radians in
+            guard let engine else { return }
+            rollBy(radians, engine)
+        }
+    }
+
+    /// **A TWIST ROLLS THE CAMERA AND THE DRAG'S OWN PATH WRITES IT.**
+    ///
+    /// `zoomBy` and `slabBy` each needed a sentence writer of their own,
+    /// because a distance and a thickness are said by `zoom the view to`
+    /// and `clip the view to` and nothing else writes those. A roll needs
+    /// none: it changes `orientation`, and `writeDragSentence` already says
+    /// the net rotation from the last scripted orientation as an axis and
+    /// an angle. So this schedules that same writer — one sentence when the
+    /// hand stops, debounced by `dragPause`, on the ruling of 2026-12-02 —
+    /// and a twist and a drag in one motion settle into ONE sentence
+    /// describing the composed turn, which is what they are.
+    ///
+    /// `beginInteraction` before the change, for the reason the orbit
+    /// closure states: the drop to the interactive tier happens on the
+    /// first change, because waiting costs a full-resolution frame at the
+    /// moment the budget is tightest.
+    func rollBy(_ radians: Float, _ engine: Engine) {
+        guard radians != 0 else { return }
+        engine.beginInteraction()
+        engine.camera.roll(by: radians)
+        scheduleRollRest(engine)
+    }
+
+    /// **AND IT HAS TO SETTLE ITSELF, which the first version did not.**
+    ///
+    /// Caught by `AppSurfaceTests`' tier guard, which counts the gestures
+    /// that drop to the interactive tier against the things that restore it.
+    /// `rollBy` called `scheduleDragSentence` and stopped there — and
+    /// `writeDragSentence` deliberately does NOT settle, because the mouse
+    /// drag's write lands while the button is still down and the tier must
+    /// stay interactive until `.onEnded` settles it. A twist has no
+    /// `.onEnded` on this side: AppKit sends `rotate(with:)` and nothing
+    /// else. So the renderer would have stayed at interactive quality after
+    /// every twist, until some other gesture happened to settle it.
+    ///
+    /// This is `zoomBy` and `slabBy`'s shape: a pause item of its own that
+    /// writes when the hand stops and then settles. The sentence is
+    /// `writeDragSentence`'s, because a roll IS a turn and the net rotation
+    /// already says it — see `Camera.roll(by:)`.
+    private func scheduleRollRest(_ engine: Engine) {
+        rollPauseWork?.cancel()
+        let work = DispatchWorkItem {
+            writeDragSentence()
+            engine.settle()
+        }
+        rollPauseWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.dragPause,
+                                      execute: work)
     }
 
     /// **WHAT A DOUBLE-TAP ON AN ATOM WRITES, and `nil` for one on nothing.**
@@ -16084,7 +16138,7 @@ struct CanvasWorkspace: View {
                 // commonest defect in this repository is a value that is
                 // right on one path and stale on the others; this costs one
                 // assignment per file opened.
-                installDoubleClick(on: engine)
+                installHostGestures(on: engine)
                 if let structure {
                     engine.show(structure)
                     engine.peers = peers
@@ -16413,7 +16467,7 @@ struct CanvasWorkspace: View {
                 // The first install, for the structure the splash screen
                 // opens: `.onChange(of: structureRevision)` has not fired
                 // yet when the app is launched with a file.
-                installDoubleClick(on: engine)
+                installHostGestures(on: engine)
                 if let n = stressAtoms {
                     engine.stress(atoms: n)
                 } else if let structure {

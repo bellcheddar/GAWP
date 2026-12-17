@@ -82,7 +82,7 @@ struct PivotRecentreReachTests {
     @Test("the app installs the handler on both lifecycle paths")
     func installedBothWays() throws {
         let src = try Self.read("Sources/GAWPApp/GAWPApp.swift")
-        let calls = src.components(separatedBy: "installDoubleClick(on: engine)")
+        let calls = src.components(separatedBy: "installHostGestures(on: engine)")
             .count - 1
         #expect(calls == 2,
                 "the handler is installed at \(calls) sites, not 2")
@@ -143,7 +143,7 @@ struct PivotRecentreReachTests {
     @Test("the handler submits through onStatement")
     func throughOnStatement() throws {
         let src = try Self.read("Sources/GAWPApp/GAWPApp.swift")
-        let i = try #require(src.range(of: "private func installDoubleClick("))
+        let i = try #require(src.range(of: "private func installHostGestures("))
         let j = try #require(src.range(of: "\n    }\n", range:
             i.upperBound..<src.endIndex))
         let body = String(src[i.upperBound..<j.lowerBound])

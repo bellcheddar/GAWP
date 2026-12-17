@@ -53,7 +53,20 @@ public struct Generator {
                                    "6 Å", "8 Å", "10 Å"]
     private static let percents = ["20%", "30%", "40%", "50%", "60%", "70%",
                                    "80%"]
-    private static let axes = ["X", "Y", "Z"]
+    // **LOWER CASE, because that is the canonical spelling and this list
+    // teaches the model what to EMIT.** It read ["X", "Y", "Z"] until
+    // 2026-12-17 and every sentence it made survived `Generator`'s
+    // `canonical == target` guard only because the parser echoed the axis
+    // token back exactly as written. The moment `about X` canonicalised to
+    // `about x` — which it should, since `Camera.axisPhrase` and every
+    // sentence GAWP writes for itself are lower case — all 19,000 multi-turn
+    // items carrying a `turn` or a `spin` were dropped on that guard.
+    //
+    // So this was a FOURTH spelling of one thing, in the file whose own
+    // comment below complains that a third list "drifted the same way as the
+    // second". The parser still accepts `about X` from a person; the corpus
+    // no longer teaches the model to write it.
+    private static let axes = ["x", "y", "z"]
     // **A THIRD LIST OF DECORATIONS, and it drifted the same way as the
     // second.** `Vocab.decorations` is what the parser accepts,
     // `Vocab.decorationHeads` is what the automaton and the completions

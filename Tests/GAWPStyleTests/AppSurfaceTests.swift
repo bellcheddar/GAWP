@@ -2117,11 +2117,18 @@ struct AppTierTests {
         // continuous for the same reason and has the same end to settle at.
         // A new camera gesture that did not account for itself here would
         // be one that left the renderer at interactive quality.
-        #expect(drops == 5,
-                "\(drops) gestures drop the tier, expected 5")
-        let short = "\(restores) things restore it, expected 5 — three "
-            + "gestures, the scroll and the slab"
-        #expect(restores == 5, "\(short)")
+        // **AND A SIXTH: THE TWO-FINGER TWIST, 2026-12-17.** `rollBy` is
+        // `zoomBy`'s shape for the same reason — AppKit sends
+        // `rotate(with:)` and no end event, so the gesture has to write and
+        // settle on its own pause. The first version of it called
+        // `scheduleDragSentence` and settled nowhere, and THIS GUARD IS WHAT
+        // CAUGHT IT: the renderer would have stayed at interactive quality
+        // after every twist.
+        #expect(drops == 6,
+                "\(drops) gestures drop the tier, expected 6")
+        let short = "\(restores) things restore it, expected 6 — three "
+            + "gestures, the scroll, the slab and the twist"
+        #expect(restores == 6, "\(short)")
         #expect(restores >= drops,
                 "\(drops) gestures drop the tier and only \(restores) restore it, so one leaves the renderer at interactive quality")
     }
@@ -2146,7 +2153,7 @@ struct AppTierTests {
         // `slabBy` joined `zoomBy` on 2026-12-17: the same wheel with ⌥
         // held, the same `beginInteraction()`, and `writeSlabSentence`
         // settling at the same pause.
-        let helpers = ["zoomBy", "slabBy"]
+        let helpers = ["zoomBy", "slabBy", "rollBy"]
         for part in src.components(separatedBy: "engine.beginInteraction()")
             .dropLast() {
             let lastChanged = part.range(of: ".onChanged", options: .backwards)

@@ -1093,7 +1093,40 @@ extension Parser {
                     continue
                 }
                 let axis = try advance().raw
-                out.append(Modifier(kind: .aboutAxis, canonical: "about \(axis)", operands: [axis]))
+                // **THE NAME IS CHECKED HERE, because nothing downstream
+                // can refuse it.** Found 2026-12-17 while building the
+                // twist: this took ANY token as an axis, so
+                // `turn the view 22.9 degrees about banana` parsed AND
+                // canonicalised to itself — GAWP said it understood the
+                // sentence — and then `Camera.axis` returned nil and
+                // `ViewStatements`' `.turn` arm hit its `continue`. The
+                // line sat in the script, spelled back as accepted, and the
+                // figure never moved.
+                //
+                // A silently dropped statement is the worst of the three
+                // outcomes. A parse error tells the writer the word is
+                // wrong; a wrong rotation at least shows itself on screen;
+                // this showed nothing and claimed everything was fine. §1
+                // asks that no state change happen without a statement, and
+                // the converse is just as load-bearing for a script you are
+                // meant to be able to read back.
+                //
+                // `x`, `y`, `z` are the named axes `Camera.axis` resolves,
+                // and the general form above covers everything else. A
+                // negative name like `-y` is refused rather than accepted,
+                // for the same reason `banana` is: `Camera.axis` returns nil
+                // for it. Whether `-y` should MEAN the negated axis is a
+                // separate question and Marc's to answer — see the sheet.
+                guard ["x", "y", "z"].contains(axis.lowercased()) else {
+                    throw GrammarError.expected(
+                        "an axis: x, y, z, or \"the axis\" and three numbers",
+                        got: axis)
+                }
+                // Lower-cased so the CANONICAL form is canonical: `about Z`
+                // came back as `about Z`, which resolved correctly and meant
+                // one rotation had two spellings in the record.
+                let named = axis.lowercased()
+                out.append(Modifier(kind: .aboutAxis, canonical: "about \(named)", operands: [named]))
             case "for":
                 i += 1
                 // STOPS AT ANOTHER CLAUSE, like `when` now does.

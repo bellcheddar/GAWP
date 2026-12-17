@@ -359,6 +359,38 @@ public struct Camera: Sendable, Equatable {
         orientation = simd_normalize(orientation * yaw * pitch)
     }
 
+    /// **ROLL: the third axis of the same turn, and NOT NEW STATE.**
+    ///
+    /// Marc's first item of 2026-12-17 asked for "better navigation
+    /// overall", and concept D's table carried a `Roll` row whose reason
+    /// read *"`Camera.roll` does not exist; the sentence comes free from
+    /// `writeDragSentence` once it does"*. Both halves were right, and the
+    /// second is why this is three lines rather than a field.
+    ///
+    /// **THERE IS NO `roll` PROPERTY, deliberately, for the reason that
+    /// deleted `Slab.offset` the same day.** `orbit` above turns the camera
+    /// by composing a rotation into `orientation`; a roll is that same
+    /// composition about the remaining axis. Storing an angle beside the
+    /// quaternion would be a second way to say one thing, and every
+    /// consumer — `viewMatrix`, the uniforms, `==`, the framing calls,
+    /// `rotation(from:to:)` — already reads `orientation` and would have
+    /// had to learn about the twin or quietly ignore it. That is the
+    /// built-but-not-wired shape, and it is cheaper not to build it.
+    ///
+    /// **AND THE SENTENCE COSTS NOTHING.** `writeDragSentence` says the NET
+    /// rotation from the last scripted orientation as an axis and an angle,
+    /// so a twist writes `turn the view 12 degrees about 0.102 -0.267 0.958`
+    /// through the path a drag already uses. No verb, no parser change, no
+    /// corpus template: §1 is satisfied by machinery that was already there,
+    /// which is what the row predicted.
+    ///
+    /// `radians`, positive counter-clockwise, matching `NSEvent.rotation`'s
+    /// sign once converted — see `MetalLayerHost`'s `rotate(with:)`.
+    public mutating func roll(by radians: Float) {
+        let r = simd_quatf(angle: radians, axis: SIMD3(0, 0, 1))
+        orientation = simd_normalize(orientation * r)
+    }
+
     /// **THE RAY THROUGH A PIXEL, for picking what no ID buffer can name.**
     ///
     /// Added 2026-11-27. The ID buffer answers for atoms and for the cartoon

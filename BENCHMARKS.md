@@ -26176,3 +26176,90 @@ help page still lists it, because it is read with the molecule in view.
 **Controls.** Ten, all failing on their own cause. The one that nearly
 escaped: bypassing `onStatement` left five of six reach tests green,
 because they measure the *route* and only one measures the *door*.
+
+## 2026-12-17 — the twist, and an axis the parser never checked
+
+Concept D's last gesture, and two defects it uncovered on the way. Gate 46:
+**3,159 tests, 1,444 s, zero failures**, and the stage added this morning
+reporting `README agrees with the app: 27 verbs, 6 live gestures`.
+
+| what | before | after | note |
+|---|---|---|---|
+| live navigation gestures | 5 | 6 | `Roll`, the last `.planned` row in concept D |
+| tests | 3,146 | 3,159 | roll, the turn-spelling pins, the axis vocabulary |
+| gate wall clock | 1,792 s | 1,444 s | same 78 stages; the test phase ran 1,042 s against 1,217 |
+| automaton transitions | 744 | 744 | **unchanged by the axis rule**, which is the proof it narrowed only what was never enumerated |
+| corpus multi-turn items | 19,000+ | 19,000+ | dropped to below the floor in between — see below |
+
+### `Camera.roll` cost three lines and no state
+
+The `Roll` row had carried its own reason since concept D was drawn:
+*"`Camera.roll` does not exist; the sentence comes free from
+`writeDragSentence` once it does"*. Both halves held. The method composes a
+rotation about local Z into `orientation` the way `orbit` composes yaw and
+pitch, with **no stored angle** — the reason that deleted `Slab.offset` the
+same day — and `writeDragSentence` already says the net rotation as an axis
+and an angle, so a twist writes `turn the view N degrees about z` through the
+path a drag uses. No verb, no parser change, no corpus template.
+
+### What it did need was its own settle, and a guard found that
+
+`rollBy` first called `scheduleDragSentence` and stopped there.
+`writeDragSentence` deliberately does **not** settle the render tier, because
+a mouse drag's write lands while the button is still down and `.onEnded`
+settles it there — and AppKit gives `rotate(with:)` no end event on this side.
+Every twist would have left the renderer at interactive quality until some
+other gesture rescued it. `AppSurfaceTests`' tier guard counts the gestures
+that drop against the things that restore, and it failed on exactly that
+count. `rollBy` now has `zoomBy`'s shape: a pause item of its own that writes
+and then settles. Control: removing the settle again fails the guard on
+`restores == 6` and on `restores >= drops`.
+
+### `turn the view 22.9 degrees about banana` was accepted
+
+The named-axis clause was `let axis = try advance().raw` — any token at all.
+`Camera.axis` returns nil for anything but `x`, `y`, `z`, and the renderer's
+`.turn` arm hits its `continue`, so the sentence parsed, `canon` echoed it
+back as typed, and the figure never moved.
+
+| spelling | before | after |
+|---|---|---|
+| `about banana` | accepted, silently dropped | refused at parse |
+| `about -y` | accepted, silently dropped | refused at parse |
+| `about 7`, `q`, `axis`, `the` | accepted, silently dropped | refused at parse |
+| `about x`, `y`, `z` | accepted | accepted |
+| `about Z` | canonicalised to `about Z` | canonicalised to `about z` |
+| `about the axis 0 -1 0` | accepted | accepted |
+
+A silently dropped statement is the worst of the three outcomes: a parse error
+tells the writer the word is wrong, a wrong rotation shows itself, and this
+showed nothing while reporting that GAWP understood the sentence.
+
+### Lower-casing the canonical form dropped 19,000 corpus items
+
+`Generator.axes` read `["X", "Y", "Z"]`, and every sentence it made survived
+`Generator`'s `canonical == target` guard **only** because the parser echoed
+the axis token back exactly as written. The moment `about X` canonicalised to
+`about x`, every multi-turn item carrying a `turn` or a `spin` failed that
+guard: `r.multiTurn >= 19_000` and `turns.count >= 45_000` both went red. It
+was a fourth list of one thing, in the file whose own comment complains that a
+third list "drifted the same way as the second". Lower case now, which is what
+`Camera.axisPhrase` and every sentence GAWP writes for itself always were.
+
+### Half of every drag has always said the long way round
+
+Not a roll defect, and the twist is only what made it visible:
+
+| gesture | sentence written |
+|---|---|
+| `orbit(dx: +0.4)` | `turn the view 22.9 degrees about y` |
+| `orbit(dx: -0.4)` | `turn the view 337.1 degrees about y` |
+| `roll(by: +25°)` | `turn the view 335 degrees about z` |
+
+`rotation(from:to:)` snaps to a *named* axis wherever it can, and the only way
+to name an anti-aligned axis positively is to go the long way round. Both
+spellings replay to the same orientation — which is exactly why no test caught
+it, since the round-trip guards ask where the camera lands and never whether
+the sentence can be read. Pinned now in both directions, so the spelling
+cannot drift unnoticed, and put to Marc as a ruling rather than changed: it
+is the text of the gesture people use most.

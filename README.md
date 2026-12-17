@@ -62,7 +62,7 @@ and is what lets the script sit over the structure without hiding it. The
 pre-26 approximations for both were tried and removed: a blurred rectangle is
 not Liquid Glass, and a cloud model is not an on-device one.
 
-**How it is tested.** 27 verbs, **3,146 tests green**, and acceptance checks
+**How it is tested.** 27 verbs, **3,159 tests green**, and acceptance checks
 that are not unit tests at all: they run the built binary, read what it prints,
 and compare it against what the figure actually contains:
 **76 on the language** and the data, **93 on the figures**. Sixteen of
@@ -247,6 +247,7 @@ meter shows.
 | **Zoom** | scroll (Magic Mouse) · pinch (trackpad) · scroll (trackpad) |
 | **Thicken the slab** | ⌥-scroll (Magic Mouse) · ⌥-scroll (trackpad) |
 | **Centre on a residue** | double-click it (Magic Mouse) · two-finger double-tap (trackpad) |
+| **Roll** | two-finger twist (trackpad) |
 
 The app's help page lists the same rows, generated from the same table — so
 neither can claim a gesture that does not work.
