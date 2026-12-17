@@ -1569,15 +1569,19 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # it is the one that showed a p95 over the interactive budget in five
   # runs out of five, which is how this budget came to be asked about.
   #
-  # **IT ASSERTS THE MEDIAN, AND ONLY REPORTS THE p95, DELIBERATELY.** A
-  # dropped frame costs a whole vsync interval, so a p95 built from 147
-  # frames moves in 16.7 ms steps: five runs gave 16.89, 12.43, 11.83,
-  # 19.36 and 18.02 ms, three of them within a millisecond of a multiple
-  # of the interval. Gating on that would fail the build on one frame in
-  # twenty at rest, which nobody sees, and the budget would then get
-  # raised to make it pass -- writing the answer onto the question. The
-  # median is the resting frame's real cost and a genuine regression
-  # detector: it has sat near 5 ms, a third of the budget.
+  # **TWO SECONDS, AND THE NUMBER IS LOAD-BEARING.** `traceBatch` sizes a
+  # resting frame by how long the camera has been still: one sample below
+  # 0.25 s, at most two below 2.0 s, and as wide as 66 ms buys after that.
+  # The third case is deliberate -- after two seconds nobody is waiting on
+  # a frame and a wide batch converges sooner -- so it is ALLOWED four
+  # display intervals and measuring it against one is a category error.
+  #
+  # This stage first ran for three seconds and read a p95 of 19 ms as a
+  # budget miss, which is the renderer doing exactly what Marc asked it
+  # to. Two seconds is the window in which a resumed drag would actually
+  # wait for the frame, which is the only window this budget is about.
+  # Five runs there gave medians of 5.40 to 6.23 ms and p95s of 6.41 to
+  # 7.54 ms, so BOTH are gated and both sit under half the budget.
   #
   # The traced count is the positive control. The app prints this line
   # only when every frame was traced, so a figure that quietly rasterised
@@ -1588,7 +1592,7 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   rest_log=/tmp/gawp-ci-resting.log
   set +e
   timeout 90 ./build/GAWP.app/Contents/MacOS/GAWP \
-    -ApplePersistenceIgnoreState YES --open 1atp --frametest 3 \
+    -ApplePersistenceIgnoreState YES --open 1atp --frametest 2 \
     > "$rest_log" 2>&1
   rest_rc=$?
   set -e
@@ -1628,13 +1632,14 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # presents the settled image and the GPU does nothing. Measured on 1ATP
   # the same afternoon this stage was written:
   #
-  #     --frametest 3    143 frames, median 5.79 ms, p95 14.48 ms
+  #     --frametest 2     87 frames, median 5.90 ms, p95  7.04 ms
+  #     --frametest 5    ---         median 0.20 ms, p95  6.25 ms
   #     --frametest 10   568 frames, median 0.05 ms, p95  5.86 ms
   #
-  # The ten-second run settles at about frame 261 and spends the rest of
-  # its window idling, so its median is the cost of PRESENTING a finished
+  # The long runs settle at about sample 261 and spend the rest of their
+  # window idling, so their median is the cost of PRESENTING a finished
   # picture -- a hundredth of the budget, and a measurement of nothing.
-  # Three seconds stays inside the accumulation the whole way.
+  # Two seconds stays inside the accumulation the whole way.
   #
   # So the duration above is load-bearing, and this floor is what says so.
   # Without it, anyone who lengthened the window to get a steadier number
@@ -1664,10 +1669,33 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   }
   echo "resting   1atp traced $rest_traced of $rest_total frames," \
        "median $rest_med ms against $rest_bud ms"
+  # **AND THE p95 IS GATED TOO, now that the window is the right one.**
+  #
+  # This said REPORTED, NOT GATED and explained the tail as occasional
+  # dropped frames quantised to a vsync. That was wrong. The tail is
+  # `traceBatch` widening the batch to 66 ms once the camera has been
+  # still for two seconds, which is deliberate and which Marc asked for,
+  # so a three-second window measured two regimes and read the second
+  # one as a fault. Inside two seconds there is no wide batch and the p95
+  # is a real latency number: five runs gave 6.41 to 7.54 ms.
   rest_p95=$(grep -E '^gpu ' "$rest_log" | awk '{print $5}')
-  echo "resting   p95 ${rest_p95:-unread} ms — REPORTED, NOT GATED: a" \
-       "dropped frame at rest costs a whole 16.7 ms interval, so this" \
-       "number moves in vsync steps. See BENCHMARKS.md."
+  [ -n "$rest_p95" ] || {
+    echo "the resting run printed no gpu line, so there is no p95 to" >&2
+    echo "check. Its output:" >&2
+    cat "$rest_log" >&2
+    exit 1
+  }
+  awk -v m="$rest_p95" -v b="$rest_bud" 'BEGIN { exit !(m <= b) }' || {
+    echo "the resting traced frame's p95 is $rest_p95 ms against a" >&2
+    echo "$rest_bud ms budget on 1atp, inside the two seconds where a" >&2
+    echo "resumed drag would wait for it. traceBatch holds the batch at" >&2
+    echo "one or two samples in this window precisely so that cannot" >&2
+    echo "happen, so this is either a batch sized wrong or a sample that" >&2
+    echo "got dearer. Do not lengthen the window to dilute it." >&2
+    exit 1
+  }
+  echo "resting   p95 $rest_p95 ms against $rest_bud ms, inside the" \
+       "two seconds where a resumed drag waits for the frame"
   # **AND A FIGURE THAT CANNOT BE TRACED MUST SAY SO, which is a
   # different check from whether it traces.**
   #

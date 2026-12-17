@@ -25607,11 +25607,16 @@ runs of five, and three of the five land within a millisecond of a
 multiple of 16.7 ms — which is what a dropped frame looks like when the
 clock can only report whole intervals.
 
-**So the gate asserts the median and only reports the p95.** Gating the
-p95 would fail the build on one frame in twenty at rest, which nobody
-sees, and the budget would then get raised to make it pass: writing the
-answer onto the question. The tail is a real occasional dropped frame at
-rest and it stays recorded here as open rather than legislated away.
+**CORRECTED THE SAME DAY — see "the p95 miss was the renderer doing what
+Marc asked it to" below.** The sentence that stood here said the gate
+asserts the median and only reports the p95, because the tail was a real
+occasional dropped frame left open rather than legislated away. It was
+not a dropped frame. It is `traceBatch` widening the batch to 66 ms once
+the camera has been still for two seconds, which is deliberate, and the
+three-second window above was measuring two regimes and reading the
+second as a fault. The stage now measures two seconds and gates the p95
+as well as the median. The table of five runs above is left as measured —
+the numbers are real, the reading of them was wrong.
 
 The new stage runs **1ATP, not 1UBQ**. The existing `frames` stage opens
 660 atoms and reads a figure whose cost is dominated by the window; 1ATP
@@ -25688,7 +25693,57 @@ is a real and separate claim — 1HHO rasters and produces no line at all —
 but it proves nothing about whether any work was timed. Two controls were
 needed and only one was written.
 
-The p95 question it set out to answer is still open. Warm-up is not the
-explanation: the tail is present in a window that is entirely
-accumulation, and shortening or lengthening the window moves which phase
-is being measured rather than isolating the slow frames.
+The p95 question it set out to answer is **answered below**, and the
+answer is that there was nothing wrong.
+
+## the p95 "miss" was the renderer doing what Marc asked it to
+
+`GAWPApp.traceBatch` sizes a resting frame by how long the camera has
+been still:
+
+| still for | batch |
+|---|---|
+| < 0.25 s | one sample, so a resumed drag waits for one |
+| < 2.0 s | at most two, sized to 33 ms |
+| longer | as wide as 66 ms buys |
+
+The third case is deliberate, and it exists because Marc said of build 69
+that the picture *"still flickers and jumps after rotation stops"*. After
+two seconds of stillness nobody is waiting on a frame, so a wide batch
+converges the image sooner. A frame there is **allowed four display
+intervals by the renderer's own reasoning.**
+
+So a three-second measurement covers two regimes and reads the second as a
+fault. Varying only the window length shows it cleanly, on 1ATP:
+
+| window | median | p95 | what is being measured |
+|---|---|---|---|
+| 2 s | 5.90 ms | **7.04 ms** | accumulation, narrow batch |
+| 3 s | 5.21 ms | **19.42 ms** | the last second runs the wide batch |
+| 5 s | 0.20 ms | 6.25 ms | mostly a settled image being presented |
+
+Three numbers, three regimes, one flag — and the tail appears exactly
+when the window crosses two seconds.
+
+**The budget's own comment said the opposite, in writing, for an
+afternoon.** It recorded the 16.89–19.36 ms p95s as "a real occasional
+dropped frame at rest" and left them open for someone to chase, and it
+reasoned that a resting frame must not exceed one interval because a frame
+in flight delays a resumed drag. That reasoning is right and it is already
+implemented: `traceBatch` holds the batch at one or two samples for
+exactly the window in which somebody might still grab the figure. The
+guarantee was being asserted from outside by a budget while being kept
+inside by the code that makes the decision.
+
+**What changed.** The stage measures two seconds, not three — the window
+in which a resumed drag would actually wait for the frame — and **gates
+the p95 as well as the median**, which the three-second version could not
+do. Five runs there: medians 5.40, 5.54, 5.44, 5.40 and 6.23 ms; p95s
+6.72, 6.41, 6.77, 6.86 and 7.54 ms. Both under half the budget, and the
+check is stricter than the one it replaces rather than looser.
+
+Found by reading the function that owns the behaviour instead of
+theorising about the number — `traceBatch` is forty lines long and says
+all of this in its own comments, including the 66 ms. The two wrong
+theories that came first, warm-up frames and GPU contention, were both
+eliminated by varying the window and watching which phase moved.

@@ -61,21 +61,46 @@ enum FrameBudget {
     /// So the resting budget is one frame of this panel, and the reason it
     /// is not MORE than one frame is the moment the user starts moving
     /// again: a frame already in flight delays the first interactive frame
-    /// by however long it has left to run, and a resting frame that
-    /// overruns the interval is a visible stutter on resume rather than a
-    /// slow still image.
+    /// by however long it has left to run.
     ///
-    /// **The number was fixed before the measurement was read, because
-    /// the measurement does not pass it.** Five runs of
-    /// `--open 1atp --frametest 3`, every frame traced live, gave a median
-    /// of 5.24, 4.97, 5.22, 5.36 and 5.27 ms — a third of the budget — and
-    /// a p95 of 16.89, 12.43, 11.83, 19.36 and 18.02 ms. **Three of the
-    /// five miss 16.7 ms at p95, and three of the five land within a
-    /// millisecond of a vsync multiple**, which is what a dropped frame
-    /// looks like when the clock can only report whole intervals. Raising
-    /// the budget to cover the tail would be writing the answer onto the
-    /// question; the tail is a real occasional dropped frame at rest, and
-    /// it is recorded in `BENCHMARKS.md` as open.
+    /// **IT APPLIES WHILE RESUMING IS STILL PLAUSIBLE, AND NOT AFTER,
+    /// BECAUSE `traceBatch` ALREADY DECIDES THAT.** This comment first
+    /// said the budget held at rest full stop, and recorded a p95 of 16.89
+    /// to 19.36 ms as a tail of "real occasional dropped frames" left open
+    /// for someone to chase. **That was wrong, and reading the code that
+    /// owns the behaviour is what said so.** `GAWPApp.traceBatch` sizes a
+    /// resting frame by how long the camera has been still:
+    ///
+    ///     < 0.25 s still   one sample, so a resumed drag waits for one
+    ///     < 2.0  s still   at most two, sized to 33 ms
+    ///     otherwise        as wide as 66 ms buys
+    ///
+    /// The third case is deliberate and Marc asked for it — *"still
+    /// flickers and jumps after rotation stops"* — because after two
+    /// seconds of stillness nobody is waiting on a frame, and a wide batch
+    /// converges the picture sooner. So a frame there is ALLOWED four
+    /// display intervals by the renderer's own reasoning, and holding it
+    /// to one is a category error, not a finding.
+    ///
+    /// That is exactly what the measurement shows. On 1ATP:
+    ///
+    ///     --frametest 2    median 5.90 ms, p95  7.04 ms
+    ///     --frametest 3    median 5.21 ms, p95 19.42 ms
+    ///     --frametest 5    median 0.20 ms, p95  6.25 ms
+    ///
+    /// The tail appears exactly when the window crosses two seconds and
+    /// the wide batch starts, and the five-second run's median collapses
+    /// to 0.20 ms because the image has SETTLED and the pass is presenting
+    /// a finished picture for nothing. Three numbers, three different
+    /// regimes, one flag.
+    ///
+    /// The resume guarantee this budget exists to state is therefore kept
+    /// by `traceBatch` holding the batch at one or two while somebody
+    /// might still grab the figure — implemented where the decision is
+    /// made rather than asserted from outside. What the gate measures is
+    /// that window: five runs of `--frametest 2` gave medians of 5.40 to
+    /// 6.23 ms and p95s of 6.41 to 7.54 ms, so both are gated, and both
+    /// sit at well under half the budget.
     static var resting: (ms: Double, hz: Int) {
         let hz = NSScreen.main?.maximumFramesPerSecond ?? 60
         return (1000 / Double(max(hz, 1)), hz)
