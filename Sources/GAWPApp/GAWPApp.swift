@@ -5984,12 +5984,66 @@ struct ShellView: View {
     /// Like every chip here it writes sentences, so the script records what
     /// the click did and §1 keeps its rule that no state changes without a
     /// statement behind it.
+    /// **THE OFF SWITCH IS A DELETION, NOT A SENTENCE.** Marc, 2026-12-17:
+    /// *"The second click of the 'surface' button displays spheres; it should
+    /// just hide the surface and revert to how the structure was."*
+    ///
+    /// It did. A style is keyed by the phrase it applies to, so `show the
+    /// protein as surface` overwrote the load default's
+    /// `styles["the protein"] = "cartoon"` — the same key — and `hide the
+    /// surface` then left that key naming nothing, which the renderer draws
+    /// as spheres. The cartoon was removed by the ON click and only became
+    /// visible on the OFF one.
+    ///
+    /// `SurfaceToggle` decides; this runs the answer. Withdrawing the line
+    /// and rebuilding replays everything before it, which is precisely "how
+    /// the structure was" — and it reaches the journal, ⌘Z and ⌘S, none of
+    /// which a scene poked directly would.
+    private func toggleSurface() {
+        let lines = script.activeStatements.map { $0.render(locale: .enGB) }
+        switch SurfaceToggle.next(styles: scene.scene.styles,
+                                  lines: lines,
+                                  subject: subjectForTools) {
+        case .show(let line):
+            submit(line)
+        case .hide:
+            submit(SurfaceToggle.hideSentence)
+        case .withdraw(let line):
+            withdrawStatement(line)
+        }
+    }
+
+    /// Removes the last enabled card carrying `line`, then rebuilds.
+    ///
+    /// The same three steps `withdrawLoad` takes, including the refusal: a
+    /// delete is refused when a following line's pronoun depends on this one,
+    /// and the reader needs to know which of the two states they are in
+    /// rather than watching a button do nothing.
+    private func withdrawStatement(_ line: String) {
+        guard let card = script.cards.last(where: {
+            $0.enabled && $0.line == line
+        }) else {
+            // The line is in the scene and not in the cards, which is the
+            // `--surface` case arriving by another route. Say the sentence
+            // instead of failing silently.
+            submit(SurfaceToggle.hideSentence)
+            return
+        }
+        do {
+            try script.delete(card.id)
+        } catch {
+            problem("`\(card.line)` cannot be removed: \(error)")
+            return
+        }
+        rebuildFromScript()
+        writeRecovery()
+    }
+
     @ViewBuilder
     private var surfaceChip: some View {
-        let on = scene.scene.styles.values.contains("surface")
+        let on = SurfaceToggle.isSurfaced(styles: scene.scene.styles)
         Button {
-            submit(on ? "hide the surface"
-                      : "show the protein as surface")
+            toggleSurface()
         } label: {
             Text("Surface")
                 .background(GeometryReader { geo in
@@ -7571,6 +7625,30 @@ struct ShellView: View {
             openTrajectory(at: url)
             return
         }
+        // **A FIGURE GAWP MADE IS A SCRIPT GAWP CAN RUN.**
+        //
+        // Marc, 2026-12-17: *"I load 1atp from the splash screen, then File
+        // —> Export, but when I drag the PNG on the canvas, I get an error
+        // '….did not load, so its line is not in the script'"*. He was
+        // dropping a GAWP figure on GAWP and being told the structure reader
+        // could not read it — because every extension that reached the bottom
+        // of this function became `load "<path>"`, picture or not.
+        //
+        // §7 says "the script travels inside the figure" and `writePNG` has
+        // put it there since Phase 4; `gawp-cli regenerate` has read it back
+        // for just as long. This is the third time a format was readable
+        // from the CLI and not from the File menu — `.gawp` and `.pml` are
+        // the other two, both repaired above — and this one is the format
+        // the provenance block was invented for.
+        //
+        // BEFORE the `load` fallthrough and after the other readers, which
+        // is where the two refusals have to live: a PDF carries the script
+        // and nothing reads it, a TIFF never carried one, and both deserve
+        // that sentence rather than a structure parser's complaint.
+        if FigureReopen.isFigure(url) {
+            reopenFigure(at: url)
+            return
+        }
         if PymolReader.readableExtensions
             .contains(url.pathExtension.lowercased()) {
             openPymolScript(at: url)
@@ -7798,6 +7876,74 @@ struct ShellView: View {
             problem("\(url.lastPathComponent) could not be read.")
             return
         }
+        replayScript(text, named: url.lastPathComponent)
+    }
+
+    /// **REBUILDS THE SESSION FROM A FIGURE'S OWN PROVENANCE BLOCK.**
+    ///
+    /// The four outcomes are each said out loud, because three of them are
+    /// the kind of thing a user hits once and gives up on:
+    ///
+    ///   * a script → replayed through the same path a `.gawp` file takes.
+    ///   * no provenance → someone else's PNG, or one of ours from before
+    ///     the block existed. Named as such, not as a broken file.
+    ///   * a PDF or TIFF → `FigureFormat.reopenRefusal`'s own sentence,
+    ///     which says what to export instead.
+    ///   * unreadable → the error, carried through rather than replaced.
+    ///
+    /// NOT `load`. A figure has no coordinates in it; what it has is the
+    /// sentences that fetched them, and running those is what reproduces the
+    /// session — including the camera, the colouring and the measurements,
+    /// none of which a coordinate file carries.
+    private func reopenFigure(at url: URL) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        let name = url.lastPathComponent
+        switch FigureReopen.script(at: url) {
+        case .script(let text):
+            // SAID OUT LOUD, as every other open path says it: the figure
+            // is about to replace the session, and "N statements recovered
+            // from the figure" is the CLI's own wording for this.
+            let lines = text.components(separatedBy: "\n")
+                .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+            let said = "figure    \(name) · \(lines.count) statements "
+                     + "recovered from the figure\n"
+            FileHandle.standardError.write(Data(said.utf8))
+            note("\(name) carries its own script — \(lines.count) "
+                 + "statement(s) recovered from the figure.")
+            replayScript(text, named: name)
+        case .noProvenance:
+            note("\(name) carries no GAWP script. Nothing in it says how it "
+                 + "was made, so there is nothing to reopen — which is "
+                 + "exactly what GAWP's own figures embed a script to "
+                 + "prevent.")
+        case .cannotRead(let why):
+            note("\(name) is \(why)")
+        case .unreadable(let why):
+            problem("\(name) could not be read: \(why)")
+        case .notAFigure:
+            // Unreachable: the caller tested `isFigure` first. Stated rather
+            // than defaulted, so adding a fifth outcome fails the build here
+            // instead of silently doing nothing.
+            problem("\(name) is not a figure GAWP can read.")
+        }
+    }
+
+    /// **RUNS A SCRIPT'S TEXT, STATEMENT BY STATEMENT, AS IF TYPED.**
+    ///
+    /// Split out of `openScript(at:)` on 2026-12-17 so that a figure dropped
+    /// on the canvas replays through the SAME path a `.gawp` file does. The
+    /// alternative was a second replayer for the embedded script, and a
+    /// replayer written twice is a replayer that will be repaired once —
+    /// `FrozenRecords.reResolved` is a PRE-PASS over the whole file and
+    /// `replayStatements` is the horizon that stops a default being emitted
+    /// ahead of a line the file is about to state. Both are easy to leave out
+    /// of a copy, and both are silent when they are missing.
+    ///
+    /// The NAME is passed rather than the URL because the caller may have no
+    /// file: a figure's script comes out of a PNG's `iTXt` chunk, and the
+    /// thing to say in the badge is the figure's name, not a path.
+    private func replayScript(_ text: String, named name: String) {
         // **THE REASON, NOT JUST THE VERDICT.** `try?` threw away an
         // error that names the word and now names the line too, and left
         // the reader with "is not a valid GAWP script" and nothing to act
@@ -7821,7 +7967,7 @@ struct ShellView: View {
             // the sentence over two lines failed a check about what the
             // app SAYS by measuring how the source is wrapped. Kept whole
             // rather than fighting it; the test's own weakness is logged.
-            let head = "\(url.lastPathComponent) is not a valid GAWP script."
+            let head = "\(name) is not a valid GAWP script."
             note(head + why)
             return
         }
@@ -7832,7 +7978,7 @@ struct ShellView: View {
         // sits AFTER the statement it refers to, so gathering these as we go
         // would leave the earlier line's stale binding in the figure.
         reResolved = FrozenRecords.reResolved(in: parsed.statements)
-        let note = "script    \(url.lastPathComponent) · "
+        let note = "script    \(name) · "
                  + "\(parsed.statements.count) statements\n"
         FileHandle.standardError.write(Data(note.utf8))
         // **THE RECORDS FIRST**, before a single statement runs: `run()`

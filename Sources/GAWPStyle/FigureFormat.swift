@@ -100,3 +100,61 @@ public enum FigureFormat: String, Sendable, CaseIterable {
         return "`\(f)` is a format GAWP accepts in a script but cannot write."
     }
 }
+
+public extension FigureFormat {
+
+    /// **WHETHER A FIGURE IN THIS FORMAT CAN BE READ BACK INTO A SESSION.**
+    ///
+    /// Task 4.17's acceptance is "a reviewer can regenerate from the figure",
+    /// and `gawp-cli regenerate` has met it since Phase 4. The APP could not:
+    /// `open(_:)` had no figure branch at all, so dropping GAWP's own PNG on
+    /// its own canvas fell through to `load "<path>"`, the structure reader
+    /// refused it, and `withdrawLoad` reported *"`load "…png"` did not load,
+    /// so its line is not in the script"* — a true sentence about the wrong
+    /// question. Marc, 2026-12-17.
+    ///
+    /// The four answers are not a preference list. They are what each writer
+    /// actually does:
+    ///
+    ///   * **png** — `PNGTextChunks` writes `iTXt` and reads it back.
+    ///   * **svg** — `VectorExport` writes the script as a comment and
+    ///     `readSVGProvenance` parses it.
+    ///   * **pdf** — `writePDF` DOES embed the script, in the document
+    ///     information dictionary, and nothing in GAWP reads that back. A
+    ///     PDF is therefore refused with the reason rather than with a PNG
+    ///     parser's complaint about a file that is not a PNG; the CLI's
+    ///     `regenerate` says the same thing in the same words.
+    ///   * **tiff** — `Container.carriesProvenance` is false for TIFF: it has
+    ///     no `iTXt`, so the script was never written into it. There is
+    ///     nothing to read, and saying "no provenance" would blame the figure
+    ///     for a limit of the container.
+    static func carriesReadableScript(_ format: String) -> Bool {
+        switch named(format) {
+        case .png, .svg: true
+        case .pdf, .tiff, nil: false
+        }
+    }
+
+    /// Why a figure in this format cannot be reopened, or nil if it can be.
+    ///
+    /// Separate sentences for the two refusals, because they are different
+    /// situations and a reader can act on only one of them: a PDF holds the
+    /// script and GAWP cannot reach it, so exporting the same script again
+    /// as `.png` recovers it. A TIFF never held it, so nothing recovers it
+    /// and the honest advice is different.
+    static func reopenRefusal(for format: String) -> String? {
+        switch named(format) {
+        case .png, .svg: nil
+        case .pdf:
+            "a PDF, and GAWP reads a script back from .png and .svg. The "
+            + "script IS inside it — `writePDF` puts it in the document "
+            + "information dictionary — and nothing here reads that back "
+            + "yet. Export the same script as .png or .svg to reopen it."
+        case .tiff:
+            "a TIFF, which has no text chunk to carry a script, so GAWP "
+            + "never wrote one into it. Export as .png or .svg for a "
+            + "figure that can be reopened."
+        case nil: nil
+        }
+    }
+}
