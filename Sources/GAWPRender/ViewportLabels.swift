@@ -86,6 +86,20 @@ public enum ViewportLabels {
     /// figure states a residue identity in words. A label-sequence number put
     /// where a reader expects an author one is a caption citing the wrong
     /// residue, silently.
+    /// **A SPACE BETWEEN THE CODE AND THE NUMBER.** Marc, 2026-12-17:
+    /// *"Label the residue in three-letter code format with a number, eg.,
+    /// 'ARG 45'"*. It read `ARG45/A`, which is the PDB's own column layout
+    /// and not how anyone writes a residue in a sentence.
+    ///
+    /// **THE CHAIN STAYS.** Marc's example names no chain, and on 1ATP —
+    /// his own example structure — chains A, E and I each have a residue 45,
+    /// so a bare `ARG 45` would be three labels claiming to be the same
+    /// residue. §9.1 makes the author frame load-bearing and a label is the
+    /// one place a figure states a residue identity in words, so dropping
+    /// the only part that disambiguates it is the kind of confident wrong
+    /// answer R2 forbids. If the chain is unwanted on single-chain figures
+    /// that is a rule about when to show it, not about the format, and it
+    /// belongs here as one.
     public static func label(of r: Int, in s: Structure) -> String {
         let res = s.residues[r]
         let chain = s.chains[Int(res.chainIndex)].authAsymID
@@ -94,7 +108,54 @@ public enum ViewportLabels {
             // the chain says exactly what is known.
             return "\(res.compID)/\(chain)"
         }
-        return "\(res.compID)\(n)/\(chain)"
+        return "\(res.compID) \(n)/\(chain)"
+    }
+
+    /// **HOW FAR A LABEL SITS FROM THE ATOM IT NAMES**, in points.
+    ///
+    /// Marc, 2026-12-17: *"place the label next to the C-alpha with suitable
+    /// padding"*. The app's overlay called `.position(x:y:)` with the anchor
+    /// itself, which centres the label's filled box ON the Cα — so the label
+    /// covered the atom it was pointing at, and over a cartoon it covered the
+    /// ribbon too.
+    ///
+    /// **THE EXPORT HAD ALWAYS DONE IT RIGHT**, which is how the two could
+    /// disagree for as long as they did: `LabelRenderer.draw` has lifted its
+    /// text by `size * 0.6` and drawn a halo rather than a box since the file
+    /// was written. Two renderers of one thing, one of them correct — the
+    /// repository's standing defect, and the reason the arithmetic now lives
+    /// here where both can ask.
+    ///
+    /// Half the box clears the anchor and the gap is what is left over, so a
+    /// label's near edge is exactly `gap` points from the Cα whatever the
+    /// type size is. A constant offset would overlap at 15 pt and float away
+    /// at 7.
+    public static let labelGap: Double = 4
+
+    /// The lift that puts a box of this height `gap` points clear of its
+    /// anchor.
+    public static func lift(labelHeight: Double,
+                            gap: Double = labelGap) -> Double {
+        labelHeight / 2 + gap
+    }
+
+    /// Where a label's CENTRE goes, in view points.
+    ///
+    /// Horizontally centred on the anchor and lifted above it — the same
+    /// placement `LabelRenderer` uses for the exported figure, so the screen
+    /// and the file name the residue in the same place.
+    ///
+    /// Takes the viewport in points rather than a `Placed` fraction times a
+    /// size at the call site, because that multiplication plus an offset IS
+    /// the thing that was wrong, and arithmetic in a SwiftUI body is
+    /// arithmetic no test can reach.
+    public static func screenPoint(_ p: Placed,
+                                   width: Double, height: Double,
+                                   labelHeight: Double,
+                                   gap: Double = labelGap)
+        -> (x: Double, y: Double) {
+        (x: width * p.x,
+         y: height * p.y - lift(labelHeight: labelHeight, gap: gap))
     }
 
     /// The point a label points at: the Cα, or the residue's centroid.

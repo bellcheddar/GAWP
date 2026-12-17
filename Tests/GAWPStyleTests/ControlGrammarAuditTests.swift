@@ -204,6 +204,25 @@ struct ControlGrammarAuditTests {
         var lines = SequenceColouring.allCases
             .compactMap(\.structureStatement)
         lines += Self.submitted()
+        // **AND THE SENTENCES A CONTROL RETURNS RATHER THAN SUBMITS.**
+        //
+        // `submitted()` greps `Sources/GAWPApp` for `submit("…")` literals,
+        // so a control whose sentence moved into a decidable type vanishes
+        // from the census while the control itself still writes it. That
+        // happened on 2026-12-17: the surface chip's two literals went into
+        // `SurfaceToggle` when its second click became a withdrawal, and
+        // this audit went red on its own `>= 14` floor — a count over source
+        // text, which is the failure mode `tests-that-measure-the-source`
+        // records four of.
+        //
+        // Asked as VALUES, like `SequenceColouring` above, which is strictly
+        // better than the grep: a sentence a type can produce is in the
+        // census whether or not any view spells it out.
+        lines.append(SurfaceToggle.hideSentence)
+        if case .show(let line) = SurfaceToggle.next(
+            styles: [:], lines: [], subject: "the protein") {
+            lines.append(line)
+        }
         let thin = "the audit found almost no controls, which means "
                  + "it stopped reading them"
         #expect(lines.count >= 14, "\(thin)")
@@ -220,6 +239,25 @@ struct ControlGrammarAuditTests {
         var lines = SequenceColouring.allCases
             .compactMap(\.structureStatement)
         lines += Self.submitted()
+        // **AND THE SENTENCES A CONTROL RETURNS RATHER THAN SUBMITS.**
+        //
+        // `submitted()` greps `Sources/GAWPApp` for `submit("…")` literals,
+        // so a control whose sentence moved into a decidable type vanishes
+        // from the census while the control itself still writes it. That
+        // happened on 2026-12-17: the surface chip's two literals went into
+        // `SurfaceToggle` when its second click became a withdrawal, and
+        // this audit went red on its own `>= 14` floor — a count over source
+        // text, which is the failure mode `tests-that-measure-the-source`
+        // records four of.
+        //
+        // Asked as VALUES, like `SequenceColouring` above, which is strictly
+        // better than the grep: a sentence a type can produce is in the
+        // census whether or not any view spells it out.
+        lines.append(SurfaceToggle.hideSentence)
+        if case .show(let line) = SurfaceToggle.next(
+            styles: [:], lines: [], subject: "the protein") {
+            lines.append(line)
+        }
         for line in lines {
             guard let st = try? Canon.parse(line) else { continue }
             let refusal = UnknownClause.refusal(for: st)

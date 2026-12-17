@@ -475,21 +475,53 @@ struct ReplayBindingTests {
         try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
     }
 
+    /// **THE WINDOW WAS `openScript` AND A 2,000-CHARACTER PREFIX**, and on
+    /// 2026-12-17 it went red because the replay was split out of
+    /// `openScript` into `replayScript` so that a figure dropped on the
+    /// canvas runs through the same path a `.gawp` file does. Nothing the
+    /// test is about had changed; the function it was reading had been
+    /// renamed out from under it and the prefix now ran into a doc comment.
+    ///
+    /// Two corrections. The window is the function that actually does the
+    /// collecting, FOUND BY NAME rather than assumed — and it ends where the
+    /// next declaration begins instead of at a magic character count, so
+    /// adding a paragraph of comment above the loop cannot break it again.
+    /// `tests-that-measure-the-source` has four of these; this is the fifth.
     @Test("the records are collected before any statement runs")
     func collectedFirst() throws {
         let src = try app()
-        guard let r = src.range(of: "private func openScript") else {
-            Issue.record("openScript is gone")
+        guard let body = Self.functionBody(named: "replayScript", in: src)
+        else {
+            Issue.record("replayScript is gone — the replay moved again")
             return
         }
-        let body = String(src[r.upperBound...].prefix(2000))
         guard let fill = body.range(of: "replayBindings["),
               let run = body.range(of: "compile()") else {
-            Issue.record("openScript no longer collects the bindings")
+            Issue.record("the replay no longer collects the bindings")
             return
         }
         #expect(fill.lowerBound < run.lowerBound,
                 "the bindings are collected after the statements have run")
+    }
+
+    /// The text of a function's body: from its `{` to the matching `}`.
+    ///
+    /// Braces are counted rather than a fixed prefix taken, so the window is
+    /// the function and nothing else — not the comment of whatever is
+    /// declared after it, which is what broke the version above.
+    static func functionBody(named name: String, in src: String) -> String? {
+        guard let decl = src.range(of: "func \(name)(") else { return nil }
+        let chars = Array(src[decl.lowerBound...])
+        guard let open = chars.firstIndex(of: "{") else { return nil }
+        var depth = 0
+        for i in open..<chars.count {
+            if chars[i] == "{" { depth += 1 }
+            if chars[i] == "}" {
+                depth -= 1
+                if depth == 0 { return String(chars[open...i]) }
+            }
+        }
+        return nil
     }
 
     /// **AND THE RESOLVER CONSULTS THEM FIRST.** After the text guard would
@@ -516,11 +548,19 @@ struct ReplayBindingTests {
     /// that arrived, not to the session: a statement typed later must
     /// resolve freshly, or the figure would be frozen to a file the user
     /// opened an hour ago.
+    /// Same window fault as `collectedFirst`, and the same repair — plus one
+    /// of its own: the guard was a bare `return`, so if `openScript` were
+    /// ever renamed this test would PASS by checking nothing. A guard that
+    /// cannot fail, in the test beside the one that just failed for a
+    /// reason it could not report.
     @Test("the records are cleared when the script has run")
     func clearedAfter() throws {
         let src = try app()
-        guard let r = src.range(of: "private func openScript") else { return }
-        let body = String(src[r.upperBound...].prefix(2000))
+        guard let body = Self.functionBody(named: "replayScript", in: src)
+        else {
+            Issue.record("replayScript is gone — the replay moved again")
+            return
+        }
         #expect(body.contains("replayBindings = [:]"),
                 "the carried records outlive the script that brought them")
     }

@@ -13987,9 +13987,25 @@ struct CanvasWorkspace: View {
     /// labels can never disagree about what the selection meant.
     static func labelledResidues(_ scene: SceneState,
                                  _ structure: Structure?) -> [Int] {
-        guard let s = structure, !scene.labelled.isEmpty else { return [] }
+        guard let s = structure else { return [] }
+        // **AND THE RESIDUES A CLICK HAS OPENED.** Marc, 2026-12-17: *"Label
+        // the residue in three-letter code format with a number … when a
+        // residue is clicked on"*. A click wrote `show residue 45 of chain A
+        // as sticks` and drew the atoms, and nothing named them on the
+        // figure — so the only surface that said which residue you had just
+        // clicked was the sequence row, beside the molecule rather than on
+        // it.
+        //
+        // Derived from the scene's own styles rather than held in a second
+        // list, so a card disabled or undone takes its label with it.
+        // `ResidueOpening.isClickedResidue` owns the rule; this resolves it.
+        let clicked = scene.styles.filter {
+            ResidueOpening.isClickedResidue(key: $0.key, style: $0.value)
+        }.keys
+        let keys = Array(scene.labelled) + Array(clicked)
+        guard !keys.isEmpty else { return [] }
         var out: Set<Int> = []
-        for key in scene.labelled {
+        for key in keys {
             guard let sel = resolveKey(key, scene, s) else { continue }
             for i in 0..<s.atomCount where sel.contains(i) {
                 let r = Int(s.atoms.residueIndex[i])
@@ -17337,14 +17353,37 @@ struct ViewportLabelOverlay: View {
                                     CGFloat(IconMetrics.gridUnit / 4))
                                 .fill(swiftUIColour(theme.chromeGround)
                                         .opacity(0.85)))
-                        .position(x: geo.size.width * p.x,
-                                  y: geo.size.height * p.y)
+                        // **BESIDE THE Cα, NOT ON IT.** Marc, 2026-12-17.
+                        // This was `.position(x: w * p.x, y: h * p.y)`,
+                        // which centres the filled box on the anchor — so
+                        // the label covered the atom it was naming, and
+                        // over a cartoon it covered the ribbon as well.
+                        // `LabelRenderer` has lifted the exported label
+                        // clear since the day it was written; the two
+                        // renderers disagreed, and the arithmetic now lives
+                        // in `ViewportLabels` where a test can reach it.
+                        .position(Self.at(p, in: geo.size))
                 }
             }
         }
         // The labels name things; they must never swallow a click meant for
         // the molecule underneath them.
         .allowsHitTesting(false)
+    }
+
+    /// The box's centre, from the model.
+    ///
+    /// The HEIGHT is what decides the lift, so it is computed from the same
+    /// two numbers the view lays out with — the caption size and the vertical
+    /// padding above. A constant would overlap the atom at 15 pt type and
+    /// float away from it at 7.
+    static func at(_ p: ViewportLabels.Placed, in size: CGSize) -> CGPoint {
+        let boxHeight = Double(TypeScale.size(.caption))
+            + 2 * Double(IconMetrics.gridUnit / 4)
+        let at = ViewportLabels.screenPoint(
+            p, width: Double(size.width), height: Double(size.height),
+            labelHeight: boxHeight)
+        return CGPoint(x: at.x, y: at.y)
     }
 }
 

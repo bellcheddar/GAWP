@@ -139,3 +139,35 @@ public enum ResidueOpening {
         open.isEmpty ? nil : "look at " + ResiduePhrase.listed(open)
     }
 }
+
+public extension ResidueOpening {
+
+    /// **WHETHER A STYLED SELECTION IS A RESIDUE A CLICK OPENED.**
+    ///
+    /// Marc, 2026-12-17: *"Label the residue in three-letter code format with
+    /// a number … when a residue is clicked on"*. Clicking already wrote
+    /// `show residue 45 of chain A as sticks` and drew the atoms; nothing put
+    /// the residue's NAME on the figure, so the one surface where a reader
+    /// finds out which residue they just clicked was the sequence row, beside
+    /// the molecule rather than on it.
+    ///
+    /// **DERIVED, NOT A SECOND SET.** The scene's styles are keyed by the
+    /// phrase they apply to (`CommandLayer`: `styles[key] = style`), so the
+    /// open set is exactly the sticks keys that name a single residue. A list
+    /// of labelled residues kept alongside would disagree with the figure the
+    /// first time a card was disabled or undone — which is the same reasoning
+    /// `openResiduePhrases` already gives for reading the open set out of the
+    /// script rather than holding it.
+    ///
+    /// **A SINGLE RESIDUE, which is what the click is about.** `show the
+    /// sidechains within 4.5 Å of ATP as sticks` is a hundred residues and a
+    /// hundred labels is the Christmas tree `ANNOTATION.md` §9 opens by
+    /// warning about. The pocket button's sticks are therefore NOT labelled,
+    /// and that is a limit of this rule rather than an oversight: a set has
+    /// one label in `placeAnnotations`, and this is not that.
+    static func isClickedResidue(key: String, style: String) -> Bool {
+        style == "sticks" && key.hasPrefix("residue ")
+            && !key.contains(" to ")
+            && !key.contains(" and ")
+    }
+}
