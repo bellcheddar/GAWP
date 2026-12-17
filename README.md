@@ -62,7 +62,7 @@ and is what lets the script sit over the structure without hiding it. The
 pre-26 approximations for both were tried and removed: a blurred rectangle is
 not Liquid Glass, and a cloud model is not an on-device one.
 
-**How it is tested.** 26 verbs, **3,146 tests green**, and acceptance checks
+**How it is tested.** 27 verbs, **3,146 tests green**, and acceptance checks
 that are not unit tests at all: they run the built binary, read what it prints,
 and compare it against what the figure actually contains:
 **76 on the language** and the data, **93 on the figures**. Sixteen of
@@ -138,7 +138,7 @@ Building it from source instead needs neither, and is described further down.
 | Stage | What happens | Where |
 |---|---|---|
 | **You type a sentence** | Or click, or drag: all three produce the same sentence | the app |
-| **The parser reads it** | 26 verbs, a closed vocabulary, no model involved | `GAWPGrammar` |
+| **The parser reads it** | 27 verbs, a closed vocabulary, no model involved | `GAWPGrammar` |
 | **The script holds the state** | One statement a line, nothing changes without one | `GAWPStyle` |
 | **The data is read** | mmCIF, BinaryCIF, PDB, maps, trajectories | `GAWPData` |
 | **The figure is drawn** | Metal: impostors, surfaces, path tracing on demand | `GAWPRender` |
@@ -163,7 +163,7 @@ decides what a word means, and never sees a structure.
 | | |
 |---|---|
 | **1. The parser tries first** | Canonical English parses with no model at all. 81% of a 323-sentence corpus takes this path, in microseconds |
-| **2. If it does not parse** | The sentence goes to the on-device model with GAWP's own vocabulary in the prompt — the 26 verbs, the nouns, the styles |
+| **2. If it does not parse** | The sentence goes to the on-device model with GAWP's own vocabulary in the prompt — the 27 verbs, the nouns, the styles |
 | **3. The model proposes** | One line of canonical English. Nothing else; it is not asked to explain or to chat |
 | **4. The real parser checks it** | The same parser from step 1. A proposal that does not parse is discarded, not shown |
 | **5. You are offered it** | It appears as a suggestion you accept or ignore. **It is never applied for you** |
@@ -224,12 +224,32 @@ meter shows.
 | **Select by meaning** | `the hydrophobic residues`, `residues in contact with the ATP`, `the cofactor`, `the disulfides`, `waters within 4 Å of chain B` |
 | **Ask questions** | `how many waters are near the ligand`, `measure the distance between the ATP and Lys72` |
 | **Click a residue** | Its atoms appear, element-coloured, and the view frames it; click again and they go. ⌘-click for several |
+| **Move it with your hands** | See the table below. Every gesture writes its own line, so a figure you arrived at by hand is still a script you can replay |
+| **Clip into a pocket** | `clip the view to 12 Å` — a slab through the molecule, centred on whatever you are looking at. Framing anything clears it |
 | **Mutate** | `mutate residue 45 of chain A to alanine`, built at measured geometry |
 | **Write coordinates out** | `export the ligand as pdb` (or `cif`), to send to somebody |
-| **Export a figure** | At a journal's preset: 300 dpi, vector where it can be, with the script inside the file |
+| **Export a figure** | At a journal's preset, with resolution, legend and scale bar on the panel: vector where it can be, with the script inside the file |
 | **Save the session** | ⌘S writes the script. Opening it brings the session back |
 | **Undo** | ⌘Z removes the last line and replays the rest, which is exactly what undo means here |
-| **Tells you what it understands** | The blue `help` link opens one page: all 26 verbs with a worked example of each, the chat tab explained, and the six margin panels. The list is generated from the grammar — it enumerates the verbs and finds each example by parsing, so it cannot drift from what the parser accepts |
+| **Tells you what it understands** | The blue `help` link opens one page: all 27 verbs with a worked example of each, the chat tab explained, and the six margin panels. The list is generated from the grammar — it enumerates the verbs and finds each example by parsing, so it cannot drift from what the parser accepts |
+
+### Moving the figure
+
+<!-- BINDINGS: these rows ARE `NavigationBindings.helpRows()`, checked by
+     scripts/ci.sh against `gawp-cli grammar`. A gesture is listed here by
+     being BUILT; edit the table in Sources/GAWPStyle/NavigationBindings.swift,
+     not this list. -->
+
+| | |
+|---|---|
+| **Turn the figure** | drag (Magic Mouse) · click-drag (trackpad) |
+| **Move the figure** | ⇧-drag (Magic Mouse) · ⇧-drag (trackpad) |
+| **Zoom** | scroll (Magic Mouse) · pinch (trackpad) · scroll (trackpad) |
+| **Thicken the slab** | ⌥-scroll (Magic Mouse) · ⌥-scroll (trackpad) |
+| **Centre on a residue** | double-click it (Magic Mouse) · two-finger double-tap (trackpad) |
+
+The app's help page lists the same rows, generated from the same table — so
+neither can claim a gesture that does not work.
 
 ---
 
@@ -255,7 +275,7 @@ Ask `how many chains are there`, `who deposited this`, `what is the molecular
 weight`, `is the DFG in or out`. **Every answer names the source it came
 from**, and a question nothing can answer says so rather than guessing. The
 same box still takes statements, so it drives the figure as the command bar
-does — a line beginning with one of the 26 verbs is a statement, anything
+does — a line beginning with one of the 27 verbs is a statement, anything
 else is a question, and a trailing `?` settles the ambiguity.
 
 *How it works.* An index of citable facts is built from the coordinates, the
@@ -585,10 +605,13 @@ Three rules make it predictable:
    and the script records `water within 4 Å of the ligand`. The script is the
    figure, so it is kept in one spelling.
 
-### The 26 verbs
+### The 27 verbs
 
-Every verb GAWP has. The list is **closed**: new abilities become new nouns or
-new qualifiers, never a twenty-seventh verb.
+Every verb GAWP has. The list is **closed in the sense that matters**: new
+abilities become new nouns or new qualifiers, not new verbs. It has grown six
+times since Phase 1 — each on a ruling, each recorded in `GRAMMAR.md`'s
+decision log — and `clip` on 2026-12-17 is the latest, because a clipping
+plane is a property of the camera and no noun could carry it.
 
 | Verb | What it does | Example |
 |---|---|---|
@@ -596,6 +619,7 @@ new qualifiers, never a twenty-seventh verb.
 | **`load smiles`** | Reads a molecule you type, through RDKit | `load smiles CC(=O)Oc1ccccc1C(=O)O` |
 | **`show`** | Draws something, in a style | `show the ligand as sticks` |
 | **`hide`** | Stops drawing it | `hide water` |
+| **`clip`** | A slab of depth, centred on what you are looking at | `clip the view to 12 Å` |
 | **`colour`** | Colours a selection, flat or by a property | `colour the protein by B-factor` |
 | **`select`** | Marks atoms without changing how they look | `select residues within 5 Å of the ATP` |
 | **`call`** | Names a selection so you can reuse it | `call that the active site` |

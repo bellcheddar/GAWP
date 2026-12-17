@@ -3638,6 +3638,47 @@ if { [ "$rmP4" -ne "$a4" ] || [ "$rmP13" -ne "$a123" ]; }; then
   exit 1
 fi
 
+# ---- the README's gesture table and verb count, against the shipping app.
+G=$(./.build/release/gawp-cli grammar)
+nav_actual=$(printf '%s' "$G" | python3 -I -c '
+import json, sys
+for r in json.load(sys.stdin)["bindings"]:
+    print(r["action"] + "\t" + r["gestures"])')
+nav_readme=$(sed -n "/^| \*\*Turn the figure\*\*/,/^$/p" README.md \
+  | sed -n "s/^| \*\*\(.*\)\*\* | \(.*\) |$/\1\t\2/p")
+if [ -z "$nav_readme" ]; then
+  echo "error: README has no gesture table; the app ships these:" >&2
+  printf '%s\n' "$nav_actual" >&2
+  echo "       this stage exists to compare them, and it has nothing to" >&2
+  echo "       compare against." >&2
+  exit 1
+fi
+if [ "$nav_readme" != "$nav_actual" ]; then
+  echo "error: README's gesture table is not what the app ships." >&2
+  echo "       README:" >&2; printf '%s\n' "$nav_readme" | sed "s/^/         /" >&2
+  echo "       app:" >&2;    printf '%s\n' "$nav_actual" | sed "s/^/         /" >&2
+  echo "       Edit NavigationBindings.swift, then this table." >&2
+  exit 1
+fi
+nav_n=$(printf '%s\n' "$nav_actual" | wc -l | tr -d " ")
+# **AND THE VERB COUNT, in every place the README cites it.** It said 26 in
+# six places after the 27th verb shipped, and the gate was green.
+vb=$(printf '%s' "$G" | python3 -I -c '
+import json, sys
+print(len(json.load(sys.stdin)["verbs"]))')
+rm_vb=$(grep -oE "\b[0-9]+ verbs\b" README.md | grep -oE "[0-9]+" | sort -u)
+if [ -z "$rm_vb" ]; then
+  echo "error: README cites no verb count; the grammar ships $vb" >&2
+  exit 1
+fi
+if [ "$(printf '%s' "$rm_vb" | wc -l | tr -d ' ')" -ne 0 ] \
+   || [ "$rm_vb" -ne "$vb" ]; then
+  echo "error: README cites verb counts [$(printf '%s' "$rm_vb" | tr '\n' ' ')];" >&2
+  echo "       the grammar ships $vb, and every mention must agree." >&2
+  exit 1
+fi
+echo "      README agrees with the app: $vb verbs, $nav_n live gestures"
+
 bd=$(grep -oE "\*\*[0-9]+ checks, 0 failures\*\*" BUILD.md \
      | grep -oE "[0-9]+" | head -1 || true)
 if [ -z "$bd" ]; then

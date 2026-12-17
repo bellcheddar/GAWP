@@ -1276,6 +1276,18 @@ do {
             "panels": HelpContent.panels.map {
                 ["title": $0.title, "says": $0.says]
             },
+            // **THE GESTURES, for the same reason as the verbs above.**
+            //
+            // `NavigationBindings.helpRows()` is the one table the app's
+            // help page renders, and it lists only rows whose status is
+            // `.works` — so a gesture reaches this output by being BUILT,
+            // never by being written down. The site generates its table
+            // from this and `ci.sh` holds the README's against it, which
+            // is what lets both say what the gestures are without either
+            // becoming a copy that goes stale the next time one lands.
+            "bindings": NavigationBindings.helpRows().map {
+                ["action": $0.action, "gestures": $0.gestures]
+            },
         ]
         let json = try JSONSerialization.data(
             withJSONObject: payload,

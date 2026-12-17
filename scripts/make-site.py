@@ -735,7 +735,7 @@ def download_button() -> str:
             f'</span></a>')
 
 
-def tab_start(bundled: int) -> str:
+def tab_start(bundled: int, bindings: list[dict]) -> str:
     return f"""<div class="panel" id="start">
   <div class="wrap hero">
     <div class="hero-grid">
@@ -808,8 +808,38 @@ def tab_start(bundled: int) -> str:
               "Every colouring carries a key, because a coloured figure "
               "without one cannot be read.", eager=True)}
     </div>
+    <section style="margin-top:34px">
+      <h2>And you can move it with your hands</h2>
+      <p class="lede" style="margin-top:10px">Every one of these writes its
+        own line, so a figure you arrived at by hand is still a script you
+        can replay.</p>
+      <table class="grammar" style="margin-top:18px">
+        <tbody>
+{binding_rows(bindings)}
+        </tbody>
+      </table>
+      <p style="margin-top:14px;color:var(--ink-2);font-size:15px">Generated
+        from the same table the app&rsquo;s help page reads, which lists a
+        gesture only once it works &mdash; so this page cannot advertise one
+        that does not.</p>
+    </section>
   </section>
 </div>"""
+
+
+def binding_rows(bindings: list[dict]) -> str:
+    """One row per action, the gestures beside it.
+
+    **GENERATED, LIKE `verb_rows` BELOW AND FOR ITS REASON.** The source is
+    `NavigationBindings.helpRows()` through `gawp-cli grammar`, and it yields
+    only rows whose status is `.works` — a gesture appears here by being
+    built, never by being written down.
+    """
+    out = []
+    for row in bindings:
+        out.append(f'<tr><td class="verb">{esc(row["action"])}</td>'
+                   f'<td class="ex">{esc(row["gestures"])}</td></tr>')
+    return "\n".join(out)
 
 
 def verb_rows(verbs: list[dict]) -> str:
@@ -1313,7 +1343,7 @@ document.documentElement.setAttribute('data-theme','light');}}}}catch(e){{}}
 <a class="skip" href="#start">Skip to content</a>
 {masthead()}
 <main>
-{tab_start(bundled)}
+{tab_start(bundled, g["bindings"])}
 {tab_grammar(g)}
 {tab_annotation(g, sources)}
 {tab_ondevice(g, bundled)}
