@@ -25636,3 +25636,18 @@ test target and `ListingClaimsTests` reads the count from the directory
 itself, so the store copy and the shipped menu cannot drift: the three
 `Thirty structures` claims are now `Twenty-eight`, and the guard agrees
 without being told the number.
+
+### the site and the store still say Thirty, correctly
+
+`resources/site/web/index.html` and `resources/appstore/description.txt`
+now say twenty-eight, and **neither has been published, deliberately.**
+The build on the App Store is 1.82 and it bundles thirty structures, so
+the live site and the live listing describe what a user can actually open
+today. They are republished when a build carrying twenty-eight ships, not
+before — App Store releases have been PAUSED by Marc since 2026-12-11, so
+that is not today.
+
+This is the one direction the gate cannot check. `ci.sh` compares the
+generated site against the repository, never the repository against the
+server, so a green gate says the site was BUILT and never that it was
+published — and here the right state is deliberately behind.
