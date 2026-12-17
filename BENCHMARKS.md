@@ -26107,6 +26107,14 @@ sees. The day they diverge, that test says so.
 Concept D's second bullet, in Marc's chosen order. 3,136 tests across 8
 bundles; `GAWPRenderTests` 1,032 s is still the long pole.
 
+**Gate 43: GREEN.** 78 stages, 1,782 s, 3,136 tests, 0 failed, 0 matches
+for `FAIL|✘`. Parity 171 + 15 statements agree; 76/0 and 93/0; cited
+counts agree README 93/76, BUILD 93, actual 93/76; coverage unchanged at
+83.6% understood, 0.6% dead (2), 0 silent, 15.8% refused, of 323.
+Timings: test 1,217 s, bundle 169, phase1-3+4 94, coverage 35, launch 28,
+shot 18, parity 15, appstore 15, interaction 1atp 13, 1ubq 12, versions 9,
+framing 8.
+
 **The finding this item paid for.** `PivotRecentreTests.itParses` asked
 whether the new sentence canonicalises to itself. It did not, and the
 reason was not in the new code:
