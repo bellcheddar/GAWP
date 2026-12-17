@@ -338,7 +338,7 @@ struct EnsembleMutationTests {
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
         return try MMCIFReader().read(contentsOf: root
-            .appendingPathComponent("fixtures/cif/\(name).cif"))
+            .appendingPathComponent("fixtures/\(fixtureSubdirectory(name))/\(name).cif"))
     }
 
     private func residue45(_ s: Structure) throws -> Int {

@@ -7,7 +7,7 @@ private func mf(_ name: String) throws -> Structure {
     var dir = URL(fileURLWithPath: #filePath)
     dir.deleteLastPathComponent(); dir.deleteLastPathComponent(); dir.deleteLastPathComponent()
     return try MMCIFReader().read(
-        contentsOf: dir.appendingPathComponent("fixtures/cif/\(name)"))
+        contentsOf: dir.appendingPathComponent("fixtures/\(fixtureSubdirectory(name))/\(name)"))
 }
 
 private func choose(_ phrase: String, _ s: Structure) throws -> Selection {

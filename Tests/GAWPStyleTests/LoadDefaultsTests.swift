@@ -143,7 +143,7 @@ struct LoadDefaultsTests {
             .deletingLastPathComponent()
         func method(_ name: String) throws -> ExperimentalMethod {
             try MMCIFReader().read(contentsOf: root
-                .appendingPathComponent("fixtures/cif/\(name).cif")).method
+                .appendingPathComponent("fixtures/\(fixtureSubdirectory(name))/\(name).cif")).method
         }
         #expect(try method("1hho") == .xray, "haemoglobin is not X-ray")
         #expect(try method("6vxx") == .electronMicroscopy,
@@ -228,7 +228,7 @@ struct PredictedDefaultTests {
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
         let s = try MMCIFReader().read(contentsOf: root
-            .appendingPathComponent("fixtures/cif/synth-pred.cif"))
+            .appendingPathComponent("fixtures/synthetic/synth-pred.cif"))
         #expect(s.method == .predicted,
                 "the predicted fixture reads as \(s.method), so predictions no longer open by pLDDT")
         #expect(s.method.isPredicted, "isPredicted disagrees with the method")
@@ -327,7 +327,7 @@ struct DefaultSubjectTests {
         for (name, expected) in [("1ubq", "the protein"),
                                  ("1bna", "the nucleic acid")] {
             let s = try MMCIFReader().read(contentsOf: root
-                .appendingPathComponent("fixtures/cif/\(name).cif"))
+                .appendingPathComponent("fixtures/\(fixtureSubdirectory(name))/\(name).cif"))
             var protein = false, nucleic = false
             for r in s.residues where r.isObserved {
                 guard let e = s.entities[r.entityID], e.type == .polymer,

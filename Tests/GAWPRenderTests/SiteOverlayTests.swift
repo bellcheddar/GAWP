@@ -32,7 +32,7 @@ struct SiteOverlayTests {
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
-            .appendingPathComponent("fixtures/cif/\(name).cif")
+            .appendingPathComponent("fixtures/\(fixtureSubdirectory(name))/\(name).cif")
         return try StructureFile.read(contentsOf: url)
     }
 

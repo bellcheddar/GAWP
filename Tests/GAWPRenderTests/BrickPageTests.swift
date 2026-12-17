@@ -42,7 +42,7 @@ struct BrickPageTests {
 
         for name in ["1ubq", "193l", "4hhb"] {
             let url = root.appendingPathComponent("fixtures/pdb/\(name).cif")
-            let fallback = root.appendingPathComponent("fixtures/cif/\(name).cif")
+            let fallback = root.appendingPathComponent("fixtures/\(fixtureSubdirectory(name))/\(name).cif")
             guard let s = (try? reader.read(contentsOf: url))
                        ?? (try? reader.read(contentsOf: fallback)) else {
                 continue

@@ -28,7 +28,7 @@ struct ControlGrammarAuditTests {
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
-            .appendingPathComponent("fixtures/cif/\(name)")
+            .appendingPathComponent("fixtures/\(fixtureSubdirectory(name))/\(name)")
         return try MMCIFReader().read(contentsOf: url)
     }
 

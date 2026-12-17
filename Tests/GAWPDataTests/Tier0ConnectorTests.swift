@@ -319,11 +319,11 @@ struct RecordedFixtureHonestyTests {
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
         let s = try MMCIFReader().read(contentsOf: root
-            .appendingPathComponent("fixtures/cif/synth-pred.cif"))
+            .appendingPathComponent("fixtures/synthetic/synth-pred.cif"))
         #expect(s.method.isPredicted, "\(s.method)")
         // And it says what it is, in the file, where a reader will see it.
         let text = try String(contentsOf: root
-            .appendingPathComponent("fixtures/cif/synth-pred.cif"),
+            .appendingPathComponent("fixtures/synthetic/synth-pred.cif"),
             encoding: .utf8)
         #expect(text.contains("SYNTHETIC PREDICTED MODEL"),
                 "the fixture no longer declares itself synthetic")

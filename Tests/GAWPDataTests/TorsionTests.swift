@@ -18,7 +18,7 @@ struct TorsionTests {
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
         return try MMCIFReader().read(contentsOf: root
-            .appendingPathComponent("fixtures/cif/\(name).cif"))
+            .appendingPathComponent("fixtures/\(fixtureSubdirectory(name))/\(name).cif"))
     }
 
     /// Ubiquitin's α-helix runs 23–34. Every residue inside it must have φ

@@ -11,7 +11,7 @@ struct ArrowRunTests {
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
         return try MMCIFReader().read(contentsOf: root
-            .appendingPathComponent("fixtures/cif/\(name).cif"))
+            .appendingPathComponent("fixtures/\(fixtureSubdirectory(name))/\(name).cif"))
     }
 
     /// An arrowhead starts wherever `arrowTail` crosses below 1 going

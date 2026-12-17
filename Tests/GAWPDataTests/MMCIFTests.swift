@@ -8,7 +8,7 @@ private func fixture(_ name: String) throws -> Data {
     dir.deleteLastPathComponent()           // GAWPDataTests
     dir.deleteLastPathComponent()           // Tests
     dir.deleteLastPathComponent()           // repo root
-    let url = dir.appendingPathComponent("fixtures/cif/\(name)")
+    let url = dir.appendingPathComponent("fixtures/\(fixtureSubdirectory(name))/\(name)")
     return try Data(contentsOf: url)
 }
 

@@ -159,6 +159,6 @@ struct AttributeTests {
         var dir = URL(fileURLWithPath: #filePath)
         dir.deleteLastPathComponent(); dir.deleteLastPathComponent()
         dir.deleteLastPathComponent()
-        return dir.appendingPathComponent("fixtures/cif/\(name)")
+        return dir.appendingPathComponent("fixtures/\(fixtureSubdirectory(name))/\(name)")
     }
 }

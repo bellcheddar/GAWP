@@ -15,13 +15,11 @@ struct HalogenAndStackingTests {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
-        // `synth-halogen` lives in `fixtures/synthetic/`, not `fixtures/cif/`:
-        // the app lists everything in the latter as a sample a user picks
-        // from, and the App Store description states that count. A two-residue
-        // test fixture does not belong in a shipped menu.
-        let dir = name.hasPrefix("synth-halogen") ? "synthetic" : "cif"
+        // See `fixtureSubdirectory`: the directory a fixture lives in is
+        // what says whether it is a sample the app offers or test geometry.
         return try MMCIFReader().read(contentsOf: root
-            .appendingPathComponent("fixtures/\(dir)/\(name).cif"))
+            .appendingPathComponent(
+                "fixtures/\(fixtureSubdirectory(name))/\(name).cif"))
     }
 
     /// Everything in a structure, as one selection.
@@ -114,7 +112,7 @@ struct HalogenAndStackingTests {
     }
 
     /// The positive control the correction needed, and the reason
-    /// `fixtures/cif/synth-halogen.cif` exists: no committed structure can
+    /// `fixtures/synthetic/synth-halogen.cif` exists: no committed structure can
     /// produce a halogen bond, and R7 forbids fetching one. A rule that
     /// only ever removes results is as untested as one that only ever
     /// returns zero.

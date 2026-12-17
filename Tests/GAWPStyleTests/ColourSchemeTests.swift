@@ -129,7 +129,7 @@ struct ColourSchemeTests {
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
         return try MMCIFReader().read(contentsOf: root
-            .appendingPathComponent("fixtures/cif/\(name).cif"))
+            .appendingPathComponent("fixtures/\(fixtureSubdirectory(name))/\(name).cif"))
     }
 }
 
@@ -582,7 +582,7 @@ struct FlatColumnReasonTests {
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
         return try MMCIFReader().read(contentsOf: root
-            .appendingPathComponent("fixtures/cif/\(name).cif"))
+            .appendingPathComponent("fixtures/\(fixtureSubdirectory(name))/\(name).cif"))
     }
 
     @Test("a uniform occupancy column says so, and does not blame v1")

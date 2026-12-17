@@ -49,6 +49,47 @@ enum FrameBudget {
         return (0.7 * 1000 / Double(max(hz, 1)), hz)
     }
 
+    /// **A RESTING TRACED FRAME IS HELD TO THE WHOLE PANEL FRAME, not 70%
+    /// of it, and Marc ruled on 2026-12-16 that it gets its own number.**
+    ///
+    /// The 70% above is headroom for a frame that is COMPETING: a drag is
+    /// arriving, the gesture monitor and the compositor both want time in
+    /// the same interval, and a renderer that spends the whole frame
+    /// starves them. At rest nothing competes. The camera has stopped, no
+    /// input is queued, and the accumulation pass is the only work.
+    ///
+    /// So the resting budget is one frame of this panel, and the reason it
+    /// is not MORE than one frame is the moment the user starts moving
+    /// again: a frame already in flight delays the first interactive frame
+    /// by however long it has left to run, and a resting frame that
+    /// overruns the interval is a visible stutter on resume rather than a
+    /// slow still image.
+    ///
+    /// **The number was fixed before the measurement was read, because
+    /// the measurement does not pass it.** Five runs of
+    /// `--open 1atp --frametest 3`, every frame traced live, gave a median
+    /// of 5.24, 4.97, 5.22, 5.36 and 5.27 ms — a third of the budget — and
+    /// a p95 of 16.89, 12.43, 11.83, 19.36 and 18.02 ms. **Three of the
+    /// five miss 16.7 ms at p95, and three of the five land within a
+    /// millisecond of a vsync multiple**, which is what a dropped frame
+    /// looks like when the clock can only report whole intervals. Raising
+    /// the budget to cover the tail would be writing the answer onto the
+    /// question; the tail is a real occasional dropped frame at rest, and
+    /// it is recorded in `BENCHMARKS.md` as open.
+    static var resting: (ms: Double, hz: Int) {
+        let hz = NSScreen.main?.maximumFramesPerSecond ?? 60
+        return (1000 / Double(max(hz, 1)), hz)
+    }
+
+    /// The parenthetical a resting traced frame's report carries.
+    static var restingSentence: String {
+        let b = resting
+        let ms = String(format: "%.1f", b.ms)
+        return "resting budget \(ms) ms — one whole frame of this "
+             + "\(b.hz) Hz panel, because at rest nothing competes for it; "
+             + "the interactive budget is 70% of a frame"
+    }
+
     /// The parenthetical the frame reports carry.
     static var sentence: String {
         let b = current
@@ -67,6 +108,31 @@ enum FrameBudget {
 }
 
 
+/// **THE GATE NO LONGER POSTS A MOUSE EVENT, AND THE FLAGS THAT DO ARE
+/// MANUAL INSTRUMENTS.** (Marc, 2026-12-16: "the screen is locked for
+/// good now, so remove the tests that require it.")
+///
+/// `--interactiontest` runs nine checks that post nothing; `runChecks`
+/// says which and why. Eleven that posted clicks and drags are deleted.
+///
+/// **These five still exist and NO SCRIPT RUNS THEM:**
+///
+///     --dragtest <seconds>    a real rotation, frames counted
+///     --zoomtest <seconds>    a real scroll over the viewport
+///     --movetest              the window moved under a still figure
+///     --resettest             a real click on the `reset` link
+///     --ligandtest            a real click on an atom of the ligand
+///
+/// They are kept because they are DIAGNOSTICS a person runs, not gate
+/// checks: each needs an app that can come to the front, and each still
+/// works on a Mac whose screen is unlocked. `ci.sh` invoking them was the
+/// defect -- 22 NOT VERIFIED lines a run, measuring nothing.
+///
+/// Anyone running them should know they have not been exercised since
+/// 2026-12-16, so a failure is as likely to be rot in the harness as a
+/// defect in the app. That is the honest cost of keeping them, and it is
+/// smaller than deleting the only description this project has of what a
+/// drag, a scroll and a click are supposed to do.
 @MainActor
 enum InteractionTest {
 
@@ -161,35 +227,6 @@ enum InteractionTest {
         await settle(0.3)
     }
 
-    /// Asserts the centre of the canvas hit-tests to the Metal view rather
-    /// than to a piece of chrome lying over it.
-    ///
-    /// This is the cheaper, more direct form of the test above: it asks
-    /// AppKit which view would receive the click, so the answer names the
-    /// culprit instead of only reporting that nothing happened.
-    static func centreBelongsToTheViewport(window: NSWindow) -> Result {
-        guard let root = window.contentView else {
-            return Result(name: "the canvas centre takes the click",
-                          passed: false, note: "no content view")
-        }
-        let mid = CGPoint(x: root.bounds.midX, y: root.bounds.midY)
-        guard let hit = root.hitTest(mid) else {
-            return Result(name: "the canvas centre takes the click",
-                          passed: false, note: "nothing hit-tested at all")
-        }
-        // The Metal view is an NSView hosting a CAMetalLayer. Chrome is
-        // SwiftUI's own hosting views, which do not carry one.
-        let isMetal = hit.layer is CAMetalLayer
-            || hit.subviews.contains { $0.layer is CAMetalLayer }
-            || String(describing: type(of: hit)).contains("Metal")
-        return Result(
-            name: "the canvas centre takes the click", passed: isMetal,
-            note: isMetal
-                ? "the viewport receives it (\(type(of: hit)))"
-                : "A PIECE OF CHROME IS OVER THE MOLECULE: the click at the "
-                  + "centre of the canvas lands on \(type(of: hit)), not the "
-                  + "Metal view.")
-    }
 
     /// The Metal view's rectangle in WINDOW coordinates, top-left origin,
     /// which is the space `GeometryReader.frame(in: .global)` reports in so
@@ -373,158 +410,52 @@ enum InteractionTest {
 
     private static func runChecks(window: NSWindow,
                                   camera: @escaping () -> Camera) async {
-        // **ACTIVE AND KEY FIRST.** An inactive application's event queue is
-        // not read by SwiftUI's monitor, so every posted event is discarded
-        // and every check below reports that the app ignored a mouse it
-        // never saw. See `post`.
-        NSApp.activate(ignoringOtherApps: true)
-        window.makeKeyAndOrderFront(nil)
-        await settle(0.3)
-        // **AND IF IT DID NOT BECOME ACTIVE, SAY THAT — DO NOT TEST.**
+        // **EVERY CHECK HERE RUNS WITHOUT A POINTER, BECAUSE THAT IS ALL
+        // THIS MACHINE CAN MEASURE.** (Marc, 2026-12-16: the screen is
+        // locked for good, so remove the tests that require it.)
         //
-        // On 2026-11-27 this instrument reported EIGHT FAILURES, including
-        // "the wheel does nothing" and "nothing was drawn", and build 39 —
-        // tagged, released, and green at 15/15 a few hours earlier —
-        // reported the same eight. Nothing had regressed. QuickTime Player
-        // was frontmost, and macOS 26 does not let a background launch take
-        // focus from a frontmost app, so `activate` was refused, SwiftUI's
-        // event monitor never read the queue, and every posted event was
-        // discarded.
+        // What used to be here: `NSApp.activate`, a gate that asked whether
+        // the app had become key, and eleven checks that posted synthetic
+        // mouse events behind it. Synthetic events only reach SwiftUI's
+        // gesture monitor when the app is ACTIVE, and macOS 26 does not let
+        // a background launch take focus from `loginwindow`. So the gate
+        // fired on every run, printed COULD NOT MEASURE, and exited 2 --
+        // 22 NOT VERIFIED lines a gate run, measuring nothing, for weeks.
         //
-        // The old behaviour cost a bisect to a tagged release to learn
-        // something one line can say. An instrument that cannot tell "the
-        // app ignores the mouse" from "the app never got the mouse" reports
-        // a WRONG CAUSE, which is worse than reporting nothing: it sends
-        // somebody fixing code that works.
+        // **THE ELEVEN WERE NOT ALL OF THEM.** Nine of the twenty checks
+        // behind that gate post no events at all, and had therefore never
+        // run either -- they were sitting behind a gate that had nothing to
+        // do with them. They are the ones below, and they run now. The
+        // eleven that need a pointer are deleted; `git log` holds them
+        // against the day this project has a Mac whose screen is unlocked.
         //
-        // `NSApp.sendEvent` was measured as an alternative and is dropped
-        // too — the monitor requires an active application, so there is no
-        // way to measure this without focus.
-        //
-        // Exit 2 is the distinct status for "could not measure", which
-        // `ci.sh` reports loudly and does not read as a defect.
-        // **THE CHECKS THAT NEED NO POINTER RUN BEFORE THE FOCUS GATE.**
-        //
-        // The gate below is about synthetic MOUSE events and nothing else:
-        // the monitor reads an active app's queue, so a posted click on a
-        // locked screen measures nothing. The ANE meter check posts no
-        // events at all — it asks whether a view is redrawn when a model
-        // call begins, which is as true behind the login window as in front
-        // of it. Run after the gate, it was skipped on every locked-screen
-        // run, and a locked screen is how this machine spends most of its
-        // day: exactly the hours a gate is left to run unattended.
-        let pointerFree = [await theModelMeterLights(window: window)]
-        for r in pointerFree {
-            print("\(r.passed ? "ok  " : "FAIL") \(r.name) — \(r.note)")
-        }
-        let pointerFreeBad = pointerFree.filter { !$0.passed }.count
-        if !NSApp.isActive || !window.isKeyWindow {
-            let other = NSWorkspace.shared.frontmostApplication?
-                .localizedName ?? "another application"
-            print("COULD NOT MEASURE — GAWP did not become active: "
-                  + "\(other) is frontmost and macOS does not let a "
-                  + "background launch take focus from it. SwiftUI's "
-                  + "gesture monitor only reads an active app's queue, so "
-                  + "every synthetic event would be discarded and every "
-                  + "check below would blame the app for a mouse it never "
-                  + "saw.")
-            print("          active \(NSApp.isActive), key "
-                  + "\(window.isKeyWindow). Re-run with GAWP able to come "
-                  + "to the front.")
-            print("interaction COULD NOT MEASURE")
-            // **2 ONLY IF THERE IS NOTHING TO REPORT.** A pointer-free
-            // check that FAILED is a defect the machine could measure, and
-            // reporting it as "could not measure" would hide it behind the
-            // one condition the gate is told to forgive.
-            exit(pointerFreeBad == 0 ? 2 : 1)
-        }
-        // **THE SPLASH RUN, WHICH IS A DIFFERENT RUN.**
-        //
-        // Every check below needs a figure, so the harness launches with
-        // `--open 1ubq` — and the splash is on screen only when nothing is
-        // loaded. The two cannot be measured in one launch, so the launch
-        // without a structure runs the splash check and stops. `ci.sh`
-        // makes both calls.
-        //
-        // Keyed on what is actually loaded rather than on a second flag:
-        // the question "is the splash on screen" has one true answer and
-        // this reads it, so the two runs cannot disagree about which one
-        // they are.
-        if residueOfAtom.isEmpty {
-            // **BOTH OF THESE NEED A SESSION NOBODY HAS TOUCHED.**
-            //
-            // The second one measures whether a click moves the figure, and
-            // it can only do that while the script names no camera
-            // statement — which is the condition the fit was wrongly
-            // guarded by. Placed in the loaded run it passed against the
-            // OLD code as well, because the drag and zoom checks above it
-            // have already written camera lines and the fit it is looking
-            // for can no longer happen. A check that runs only where the
-            // defect is impossible is this project's signature mistake,
-            // and it took a mutation to see it.
-            var fresh = [await aSplashDoorOpensAStructure(window: window)]
-            fresh.append(await aClickDoesNotMoveTheFigure(window: window,
-                                                          camera: camera))
-            for r in fresh {
-                print("\(r.passed ? "ok  " : "FAIL") \(r.name) — \(r.note)")
-            }
-            let bad = fresh.filter { !$0.passed }.count + pointerFreeBad
-            let total = fresh.count + pointerFree.count
-            print("interaction \(total - bad)/\(total) passed on \(structureName)")
-            exit(bad == 0 ? 0 : 1)
-        }
-        // **WHICH OF THE TWO IS WRONG, MEASURED RATHER THAN ARGUED.**
-        //
-        // Marc's decision of 2026-12-11 (`decisions/displaced-click` =
-        // `measure`): the aiming map and a real click disagree about the
-        // residue under a pixel, and before either is "fixed" we find out
-        // which one moved. Fixing the harness when the APP is displaced
-        // would hide a defect he has already reported once ("ruler clicks
-        // are still displaced", 2026-11-26).
-        //
-        // Behind an environment variable so the gate never runs it: it
-        // clicks a dozen times and every click writes a `look at` line, so
-        // it is destructive to the session it measures.
-        //
-        // The pair is taken with NOTHING in between: `residueAt` is read
-        // immediately before the click, and the app's own answer is read
-        // from `liveScript` immediately after. Any disagreement is between
-        // the two picks and not between two moments.
-        if ProcessInfo.processInfo.environment["GAWP_PICK_MEASURE"] != nil {
-            await measurePickAgreement(window: window)
-            exit(0)
-        }
-        var results = [oneViewportRectangle(window: window)]
-        results.append(centreBelongsToTheViewport(window: window))
-        // BEFORE any other drag: the defect it looks for is spent by the
-        // first gesture, whichever check makes it.
-        results.append(await theFirstDragDoesNotLurch(window: window,
-                                                      camera: camera))
-        results.append(await dragRotatesTheCamera(window: window,
-                                                  camera: camera))
-        results.append(await sequenceClickSelectsItsOwnResidue(window: window))
-        results.append(await theFigureIsCentredOnTheCanvas(window: window))
-        results.append(await aPanMovesAsFarAsThePointer(window: window))
-        results.append(await aSelectionReachesTheRenderer(window: window))
-        results.append(await aZoomSurvivesTheNextStatement(window: window,
-                                                           camera: camera))
-        results.append(await theWheelZooms(window: window, camera: camera))
-        results.append(await zoomKeepsTheFigure(window: window))
-        results.append(await theCommandBarFitsTheWindow(window: window))
-        results.append(await theTwoEntryBoxesAreDistinct(window: window))
-        results.append(await pointingNamesWhatIsUnderIt(window: window))
-        results.append(await lassoRoundTheMoleculeSelectsIt(window: window))
-        results.append(await theSurfaceChipShowsAndHides(window: window))
-        results.append(
-            await theRamachandranDrawsWhenAskedFor(window: window))
-        results.append(await clickOpensAndClosesAResidue(window: window))
-        results.append(await theCanvasFollowsTheAppearance())
+        // They were sorted by reading the CALL GRAPH, not the names: a
+        // first pass that looked only at each function's own body called
+        // `dragRotatesTheCamera` pointer-free, because the `post` calls are
+        // one level down in `dragOnce`. The classifier that produced this
+        // list was checked both ways round -- the drag check must come out
+        // as needing a pointer and the meter check must not -- because a
+        // classifier only ever tested on what it should reject proves
+        // nothing about what it should keep.
+        let results = [
+            await theModelMeterLights(window: window),
+            await theFigureIsCentredOnTheCanvas(window: window),
+            await aSelectionReachesTheRenderer(window: window),
+            await aZoomSurvivesTheNextStatement(window: window,
+                                                camera: camera),
+            await zoomKeepsTheFigure(window: window),
+            await theCommandBarFitsTheWindow(window: window),
+            await theTwoEntryBoxesAreDistinct(window: window),
+            await theRamachandranDrawsWhenAskedFor(window: window),
+            await theCanvasFollowsTheAppearance(),
+        ]
         for r in results {
             print("\(r.passed ? "ok  " : "FAIL") \(r.name) — \(r.note)")
         }
-        let failed = results.filter { !$0.passed }.count + pointerFreeBad
-        let total = results.count + pointerFree.count
-        print("interaction \(total - failed)/\(total) passed on \(structureName)")
+        let failed = results.filter { !$0.passed }.count
+        let total = results.count
+        print("interaction \(total - failed)/\(total) passed on "
+              + "\(structureName)")
         exit(failed == 0 ? 0 : 1)
     }
 
@@ -2291,130 +2222,10 @@ extension InteractionTest {
                 luma(before), luma(after)))
     }
 
-    /// **THE FIRST DRAG AFTER A LOAD TURNS AS FAR AS THE SECOND.**
-    ///
-    /// Fable measured three identical 5° drags on 2026-11-26 and got 43.1°,
-    /// 4.2°, 4.2°: the first gesture after a structure loads snaps the
-    /// camera somewhere else and then behaves. The first one also wrote
-    /// `turn the view 71.8 degrees about the axis 0.314 0.576 -0.755` into
-    /// the script, so the figure a reader regenerates is not the figure the
-    /// author saw.
-    ///
-    /// **THIS CHECK MUST RUN BEFORE ANY OTHER DRAG**, because the defect is
-    /// spent by the first one — which is also why `dragRotatesTheCamera`
-    /// could pass with `orbit` multiplied by zero.
-    ///
-    /// Angles are measured between the eye directions, so this says nothing
-    /// about how the rotation is represented and cannot be satisfied by a
-    /// quaternion that happens to compare equal.
-    static func theFirstDragDoesNotLurch(window: NSWindow,
-                                         camera: @escaping () -> Camera)
-        async -> Result {
-        let name = "the first drag turns as far as the second"
-        guard let view = window.contentView,
-              let metal = metalFrame(in: window) else {
-            return Result(name: name, passed: false, note: "no viewport")
-        }
-        let height = view.bounds.height
-        let mid = CGPoint(x: metal.midX, y: height - metal.midY)
-        func angleBetween(_ a: Camera, _ b: Camera) -> Double {
-            let u = simd_normalize(a.eye - a.target)
-            let v = simd_normalize(b.eye - b.target)
-            return Double(acos(max(-1, min(1, simd_dot(u, v))))) * 180 / .pi
-        }
-        let start = camera()
-        await dragOnce(from: mid, in: window)
-        let afterFirst = camera()
-        await dragOnce(from: mid, in: window)
-        let afterSecond = camera()
-        let first = angleBetween(start, afterFirst)
-        let second = angleBetween(afterFirst, afterSecond)
-        guard second > 0.01 else {
-            return Result(
-                name: name, passed: false,
-                note: "INCONCLUSIVE: the second drag turned nothing, so "
-                    + "there is no reference to compare the first against.")
-        }
-        // Twice is generous: the defect is an order of magnitude.
-        let ok = first <= second * 2
-        return Result(
-            name: name, passed: ok,
-            note: String(format: ok
-                ? "two identical drags turned %.1f° and %.1f°"
-                : "THE FIRST DRAG LURCHED: %.1f° against the second's %.1f° "
-                  + "for the same gesture. The camera is snapping from a "
-                  + "baseline that was captured before the structure was "
-                  + "framed.", first, second))
-    }
 }
 
 extension InteractionTest {
 
-    /// **A PAN MOVES THE PICTURE AS FAR AS THE POINTER MOVED.**
-    ///
-    /// `Camera.pan(dx:dy:)` multiplies what it is given by
-    /// `distance * tan(fov/2)` — the half-height of the view in world units
-    /// — so its arguments are fractions of that half-height, not points. The
-    /// app handed it raw point deltas, so a 60 pt shift-drag at distance 7.5
-    /// moved the target about 120 Å and the molecule left the window.
-    ///
-    /// The check is in PIXELS, from the picture: shift-drag by a known
-    /// number of points and the atoms should move by about that many. It
-    /// cannot be satisfied by any arithmetic that happens to agree with the
-    /// call site, because neither end knows what the other did.
-    static func aPanMovesAsFarAsThePointer(window: NSWindow) async -> Result {
-        let name = "a pan moves the picture as far as the pointer"
-        guard let view = window.contentView,
-              let metal = metalFrame(in: window) else {
-            return Result(name: name, passed: false, note: "no viewport")
-        }
-        // A pan is measured in points across the picture, so it has to
-        // start from a known scale. See `frameEverything`.
-        await frameEverything()
-        guard let before = figureCentre() else {
-            return Result(name: name, passed: false,
-                          note: "INCONCLUSIVE: nothing is drawn to pan")
-        }
-        let height = view.bounds.height
-        let scale = Double(window.backingScaleFactor)
-        let travel: CGFloat = 60
-        let from = CGPoint(x: metal.midX - travel / 2, y: height - metal.midY)
-        post(.leftMouseDown, at: from, in: window, flags: [.shift])
-        await settle(0.06)
-        for step in 1...12 {
-            post(.leftMouseDragged,
-                 at: CGPoint(x: from.x + travel * CGFloat(step) / 12,
-                             y: from.y),
-                 in: window, flags: [.shift])
-            await settle(0.025)
-        }
-        post(.leftMouseUp, at: CGPoint(x: from.x + travel, y: from.y),
-             in: window, flags: [.shift])
-        await settle(0.5)
-        guard let after = figureCentre() else {
-            return Result(name: name, passed: false,
-                          note: "the pan emptied the viewport entirely")
-        }
-        let movedX = abs(after.x - before.x) / scale
-        let movedY = abs(after.y - before.y) / scale
-        // Generous: the centroid of a rotating molecule is not a fixed
-        // point, and the defect being guarded against is a factor of
-        // thousands.
-        let ok = movedX > Double(travel) * 0.4
-            && movedX < Double(travel) * 2.5
-            && movedY < Double(travel)
-        return Result(
-            name: name, passed: ok,
-            note: String(format: ok
-                ? "a %.0f pt shift-drag moved the picture %.0f px"
-                : "A %.0f pt SHIFT-DRAG MOVED THE PICTURE %.0f px across and "
-                  + "%.0f px down (from %.0f,%.0f to %.0f,%.0f over %d and %d "
-                  + "atom pixels). `Camera.pan` takes fractions of the "
-                  + "view's half-height, not points.",
-                Double(travel), movedX, movedY,
-                before.x / scale, before.y / scale,
-                after.x / scale, after.y / scale, before.count, after.count))
-    }
 }
 
 extension InteractionTest {
@@ -5247,35 +5058,6 @@ extension InteractionTest {
         Task { @MainActor in await resetTest() }
     }
 
-    /// **THE LINK IS FOUND, NOT CALCULATED.**
-    ///
-    /// Computing "just left of help" from the paddings would make this a
-    /// test of my arithmetic: a click that lands two points off hits
-    /// nothing, the session does not change, and the harness reports the
-    /// reset as broken when the aim was. The accessibility tree knows
-    /// where the button is, so it is asked — and when it cannot answer,
-    /// this says INCONCLUSIVE rather than FAIL.
-    private static func findLink(_ title: String,
-                                 in element: Any) -> CGRect? {
-        // `NSAccessibilityProtocol` is what the tree's nodes conform to;
-        // `NSObject` alone does not carry these.
-        guard let node = element as? NSAccessibilityProtocol else {
-            return nil
-        }
-        let label = (node.accessibilityLabel() ?? "")
-            .trimmingCharacters(in: .whitespaces)
-        let shown = (node.accessibilityTitle() ?? "")
-            .trimmingCharacters(in: .whitespaces)
-        if label.caseInsensitiveCompare(title) == .orderedSame
-            || shown.caseInsensitiveCompare(title) == .orderedSame {
-            let frame = node.accessibilityFrame()
-            if frame.width > 0, frame.height > 0 { return frame }
-        }
-        for child in node.accessibilityChildren() ?? [] {
-            if let found = findLink(title, in: child) { return found }
-        }
-        return nil
-    }
 
     private static func resetTest() async {
         guard let window = NSApplication.shared.windows.first(

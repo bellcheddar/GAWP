@@ -33,7 +33,7 @@ struct TracedCartoonTests {
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
-            .appendingPathComponent("fixtures/cif/\(name)")
+            .appendingPathComponent("fixtures/\(fixtureSubdirectory(name))/\(name)")
     }
 
     /// Builds a cartoon scene and traces it.

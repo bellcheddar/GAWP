@@ -25,7 +25,7 @@ struct SurfaceNormalTests {
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
         return try MMCIFReader().read(contentsOf: root
-            .appendingPathComponent("fixtures/cif/\(name).cif"))
+            .appendingPathComponent("fixtures/\(fixtureSubdirectory(name))/\(name).cif"))
     }
 
     /// The atoms a surface is built over, with the radii the builder uses.

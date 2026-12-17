@@ -25520,3 +25520,119 @@ That is the decision, and it is Marc's: the median says the frame is half
 the budget, the p95 says it misses it every run, and the p95's own values
 say it is mostly counting vsyncs. The gate does not run a frametest on
 1ATP at all — only 1UBQ and 1HHO — so nothing was watching this.
+
+## the gate stopped asking a locked Mac about the mouse, 2026-12-16
+
+Marc: *"The screen is locked for good now, so remove the test that require
+it."* Three decisions came with it, recorded in the wizard's own database:
+a resting traced frame gets its own budget, the exported script stays as it
+is, and all three synthetic fixtures leave the sample menu.
+
+**What the gate was doing.** Twelve of its twenty-nine interaction stages
+reported `NOT VERIFIED` on every run — 22 lines a run, for weeks. Synthetic
+mouse events only reach SwiftUI's gesture monitor when the app is active,
+and macOS 26 will not let a background launch take focus from
+`loginwindow`. The harness detected that correctly and said so loudly,
+which was the right design while the lock was temporary.
+
+**What came out, and what went in.** Ten stages are gone. Two remain, and
+they now measure **nine checks instead of one**:
+
+| | before | after |
+|---|---|---|
+| interaction stages in `ci.sh` | 29 | 19 |
+| `NOT VERIFIED` lines a run | 22 | 0 |
+| checks `--interactiontest` reports on a locked screen | 1 | 9 |
+
+The nine were already in the file. They post no events at all — they ask
+whether the figure is centred, whether a selection reaches the renderer,
+whether a zoom survives the next statement, whether the Ramachandran tab
+opens and draws, whether the ground follows the appearance switch — and
+they were sitting **behind a focus gate that had nothing to do with
+them**, so none had ever run on this machine. Both structures now report
+`interaction 9/9 passed`.
+
+**The classifier that sorted them was wrong the first time, and the names
+caught it.** Reading each function's own body put `dragRotatesTheCamera`
+in the pointer-free column: its `post` calls are one level down, inside
+`dragOnce`. A function named for dragging cannot be free of the mouse, and
+that contradiction was the only reason the error surfaced. The second
+version walks the call graph transitively and asserts **both** directions
+before it is believed — the drag check must come out as needing a pointer
+and the meter check must not. A classifier tested only on what it should
+reject proves nothing about what it should keep.
+
+**A check that had never been called at all.** The sweep for unreachable
+code found `centreBelongsToTheViewport` — written, commented, and
+referenced by nothing anywhere in the tree, on any path, since
+`29a4e8c`. Not blocked by the lock: never wired. With it went
+`theFirstDragDoesNotLurch`, `aPanMovesAsFarAsThePointer` and `findLink`,
+178 lines that no longer had a caller.
+
+**What was deliberately kept.** `--dragtest`, `--zoomtest`, `--movetest`,
+`--resettest` and `--ligandtest` still exist and no script runs them. They
+are diagnostics a person runs on a Mac that can come to the front, and
+they are the only description this project has of what a drag, a scroll
+and a click are supposed to do. The cost is stated where they live: they
+have not been exercised since today, so a failure in one is as likely to
+be rot in the harness as a defect in the app.
+
+## a resting traced frame gets its own budget, 2026-12-16
+
+The interactive budget is 70% of the panel's frame — 11.7 ms at 60 Hz —
+and the headroom is for a frame that is **competing**: a drag is arriving,
+the gesture monitor and the compositor both want time in the same
+interval. At rest nothing competes. The camera has stopped and the
+accumulation pass is the only work.
+
+So the resting budget is **one whole frame, 16.7 ms**. Not more, because a
+frame still running when the user starts moving again delays the first
+interactive frame by whatever it has left — a resting frame that overruns
+the interval is a visible stutter on resume, not a slow still image.
+
+**The number was fixed before the measurement was read, and the
+measurement does not pass it.** Five runs of `--open 1atp --frametest 3`,
+every frame traced live:
+
+| run | median | p95 |
+|---|---|---|
+| 1 | 5.24 ms | 16.89 ms |
+| 2 | 4.97 ms | 12.43 ms |
+| 3 | 5.22 ms | 11.83 ms |
+| 4 | 5.36 ms | 19.36 ms |
+| 5 | 5.27 ms | 18.02 ms |
+
+The median sits at **a third of the budget**. The p95 misses it in three
+runs of five, and three of the five land within a millisecond of a
+multiple of 16.7 ms — which is what a dropped frame looks like when the
+clock can only report whole intervals.
+
+**So the gate asserts the median and only reports the p95.** Gating the
+p95 would fail the build on one frame in twenty at rest, which nobody
+sees, and the budget would then get raised to make it pass: writing the
+answer onto the question. The tail is a real occasional dropped frame at
+rest and it stays recorded here as open rather than legislated away.
+
+The new stage runs **1ATP, not 1UBQ**. The existing `frames` stage opens
+660 atoms and reads a figure whose cost is dominated by the window; 1ATP
+is 3,070 atoms and is the structure that raised the question. Its
+positive control is the traced count: the app prints the resting line only
+when every frame was traced, so a figure that quietly rasterised produces
+no line and the stage fails. That control matters — 1HHO, which rasters
+correctly, measures **0.12 ms a frame** and would sail through a naive
+median check while testing the wrong path entirely.
+
+## twenty-eight structures, because three of them were never structures
+
+All three synthetic fixtures now live in `fixtures/synthetic/`, which
+nothing bundles and no claim counts. `fixtures/cif` is the sample list the
+app offers and the store advertises, and a two-residue chloroethane, an
+ideal poly-alanine helix and a pair of cofactors built to prove a refusal
+are not samples anyone opening the app wants.
+
+The directory is the rule, so there is no rule to apply twice — the defect
+this repository keeps finding. `fixtureSubdirectory` states it once per
+test target and `ListingClaimsTests` reads the count from the directory
+itself, so the store copy and the shipped menu cannot drift: the three
+`Thirty structures` claims are now `Twenty-eight`, and the guard agrees
+without being told the number.

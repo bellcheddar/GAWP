@@ -1,4 +1,4 @@
-"""Writes fixtures/cif/synth-halogen.cif — the only positive control for a
+"""Writes fixtures/synthetic/synth-halogen.cif — the only positive control for a
 halogen bond that this repository can have.
 
 WHY A SYNTHETIC FILE AT ALL. `Interactions` has measured halogen bonds since

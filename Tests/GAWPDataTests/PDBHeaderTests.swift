@@ -20,7 +20,7 @@ struct PDBHeaderTests {
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
-            .appendingPathComponent("fixtures/cif/\(name).cif")
+            .appendingPathComponent("fixtures/\(fixtureSubdirectory(name))/\(name).cif")
         return try MMCIFReader().read(contentsOf: url)
     }
 

@@ -72,10 +72,18 @@ struct FileMappingTests {
 
         // **AND THE ONES WITHOUT, NAMED.** A count alone would hide a
         // regression that lost a protein entry and gained a nucleic one.
-        // These four state no UniProt reference at all: two nucleic-acid
-        // entries, a predicted model, and one entry whose references are
-        // not UniProt.
-        for name in ["1bna", "1ehz", "synth-pred"] {
+        // Both state no UniProt reference at all, and both are
+        // nucleic-acid entries.
+        //
+        // `synth-pred` was a third until 2026-12-16, when Marc ruled the
+        // synthetic fixtures out of the sample menu and they moved to
+        // `fixtures/synthetic/`. This suite reads `fixtures/cif`, which is
+        // the shipped corpus, so a fixture that is no longer shipped is no
+        // longer one of its entries -- and the predicted model was the
+        // only reason this list ever mentioned one. The comment above it
+        // said "these four" while the list held three, which is how long
+        // prose survives a change to the thing it describes.
+        for name in ["1bna", "1ehz"] {
             let missing = "\(name) is expected to carry no UniProt "
                 + "reference; the ones without are \(without)"
             #expect(without.contains(name), "\(missing)")
@@ -108,7 +116,7 @@ struct FileMappingTests {
         ]
         for (name, want) in known.sorted(by: { $0.key < $1.key }) {
             let url = Self.root()
-                .appendingPathComponent("fixtures/cif/\(name).cif")
+                .appendingPathComponent("fixtures/\(fixtureSubdirectory(name))/\(name).cif")
             let s = try Self.load(url)
             guard let m = s.fileMapping else {
                 Issue.record("\(name) has no file mapping at all")

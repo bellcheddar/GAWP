@@ -20,7 +20,7 @@ struct RingsTests {
         dir.deleteLastPathComponent(); dir.deleteLastPathComponent()
         dir.deleteLastPathComponent()
         return try MMCIFReader().read(
-            contentsOf: dir.appendingPathComponent("fixtures/cif/\(name)"))
+            contentsOf: dir.appendingPathComponent("fixtures/\(fixtureSubdirectory(name))/\(name)"))
     }
 
     static func everything(_ s: Structure) -> Selection {

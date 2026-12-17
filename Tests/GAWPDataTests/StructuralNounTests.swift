@@ -16,7 +16,7 @@ struct StructuralNounTests {
 
     private func cif(_ name: String) throws -> Structure {
         try StructureFile.read(contentsOf: URL(fileURLWithPath:
-            FileManager.default.currentDirectoryPath + "/fixtures/cif/" + name))
+            FileManager.default.currentDirectoryPath + "/fixtures/" + fixtureSubdirectory(name) + "/" + name))
     }
 
     private func select(_ sentence: String, _ s: Structure) throws -> Selection {

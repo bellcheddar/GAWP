@@ -103,7 +103,7 @@ struct RankingTests {
 
     static func structure(_ name: String) throws -> Structure {
         try MMCIFReader().read(contentsOf: root
-            .appendingPathComponent("fixtures/cif/\(name).cif"))
+            .appendingPathComponent("fixtures/\(fixtureSubdirectory(name))/\(name).cif"))
     }
 
     static func code(_ path: String) throws -> String {

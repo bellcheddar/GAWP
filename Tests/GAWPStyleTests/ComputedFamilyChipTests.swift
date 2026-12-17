@@ -25,7 +25,7 @@ struct ComputedFamilyChipTests {
 
     static func fixture(_ name: String) throws -> Structure {
         try StructureFile.read(contentsOf:
-            root().appendingPathComponent("fixtures/cif/\(name)"))
+            root().appendingPathComponent("fixtures/\(fixtureSubdirectory(name))/\(name)"))
     }
 
     /// The trastuzumab Fab. Four CDR chips, each carrying the phrases that

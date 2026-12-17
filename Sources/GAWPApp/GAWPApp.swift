@@ -2512,9 +2512,31 @@ struct ShellView: View {
                 // format string: it contains a literal `%` and
                 // `String(format:)` read it as a conversion, eating an
                 // argument and printing `7012335450167f this 60 Hz`.
+                // **WHICH BUDGET, decided by what was actually drawn.**
+                // `--frametest` posts no input, so a figure that traces
+                // every frame here is a RESTING traced frame and is held
+                // to `FrameBudget.resting` — the whole panel frame — per
+                // Marc's ruling of 2026-12-16. A figure that rasterised,
+                // or that traced only some frames, is held to the 70%
+                // interactive number as before. Reporting a resting frame
+                // against the interactive budget is what made
+                // RELEASE_REVIEW claim 60.0-60.5 fps for 24 days.
+                let traced = FrameCounter.shared.tracedFrames
+                let atRest = traced > 0 && traced >= n
+                let budget = atRest ? FrameBudget.restingSentence
+                                    : FrameBudget.sentence
                 print(String(format: "gpu       %.2f ms median, %.2f ms p95 ",
                              median, p95)
-                      + "(\(FrameBudget.sentence))")
+                      + "(\(budget))")
+                if atRest {
+                    // The gate reads this line. It is deliberately NOT the
+                    // p95: see `FrameBudget.resting` for why a p95 that
+                    // moves in whole vsync intervals is not a budget.
+                    let m = String(format: "%.2f", median)
+                    let b = String(format: "%.1f", FrameBudget.resting.ms)
+                    print("resting   \(traced) of \(n) frames traced, "
+                          + "median \(m) ms against \(b) ms")
+                }
             }
             print(String(format: "frames %d in %.1fs  (%.1f fps), %d atoms",
                          n, seconds, rate, atoms))

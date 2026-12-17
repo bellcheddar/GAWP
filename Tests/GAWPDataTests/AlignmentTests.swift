@@ -7,7 +7,7 @@ private func st(_ name: String) throws -> Structure {
     var dir = URL(fileURLWithPath: #filePath)
     dir.deleteLastPathComponent(); dir.deleteLastPathComponent(); dir.deleteLastPathComponent()
     return try MMCIFReader().read(
-        contentsOf: dir.appendingPathComponent("fixtures/cif/\(name)"))
+        contentsOf: dir.appendingPathComponent("fixtures/\(fixtureSubdirectory(name))/\(name)"))
 }
 
 @Suite("Sequence correspondence")
@@ -415,6 +415,6 @@ struct SuperpositionRotationTests {
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
         return try MMCIFReader().read(contentsOf: root
-            .appendingPathComponent("fixtures/cif/\(name)"))
+            .appendingPathComponent("fixtures/\(fixtureSubdirectory(name))/\(name)"))
     }
 }

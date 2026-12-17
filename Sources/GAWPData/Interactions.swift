@@ -218,7 +218,7 @@ public enum Interactions {
         // Measured 2026-12-16, after scanning every fixture for a halogen:
         // 3ERD's ion and 6OIM's two fluorines were all there was, and
         // fluorine is excluded by `halogens` already. So the correction had
-        // no positive control until `fixtures/cif/synth-halogen.cif` was
+        // no positive control until `fixtures/synthetic/synth-halogen.cif` was
         // authored for it — see `scripts/make-halogen-fixture.py`. A rule
         // that only ever removes results is as untested as one that only
         // ever returns zero.

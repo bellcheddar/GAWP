@@ -17,7 +17,7 @@ struct RayPickTests {
 
     static func structure(_ name: String) throws -> Structure {
         try StructureFile.read(contentsOf: URL(fileURLWithPath:
-            FileManager.default.currentDirectoryPath + "/fixtures/cif/" + name))
+            FileManager.default.currentDirectoryPath + "/fixtures/" + fixtureSubdirectory(name) + "/" + name))
     }
 
     static func position(_ a: Int, in s: Structure) -> SIMD3<Float> {

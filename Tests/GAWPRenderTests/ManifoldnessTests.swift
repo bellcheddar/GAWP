@@ -107,7 +107,7 @@ struct SurfaceManifoldnessTests {
         url.deleteLastPathComponent(); url.deleteLastPathComponent()
         url.deleteLastPathComponent()
         let s = try MMCIFReader().read(
-            contentsOf: url.appendingPathComponent("fixtures/cif/\(name).cif"))
+            contentsOf: url.appendingPathComponent("fixtures/\(fixtureSubdirectory(name))/\(name).cif"))
         // **`measuring`, and the measurement is of the mesher's output,
         // not of the mesh that gets drawn.** The colour cut puts two
         // vertices at every colour boundary on purpose, so the drawn mesh

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate fixtures/cif/synth-pred.cif.
+"""Regenerate fixtures/synthetic/synth-pred.cif.
 
 The fixture's own header names this script, and for one commit the script did
 not exist — a committed file claiming a provenance that was not there. Naming a
@@ -124,7 +124,7 @@ _atom_site.pdbx_PDB_model_num
 
 if __name__ == "__main__":
     rows = list(atoms())
-    out = pathlib.Path(__file__).parent.parent / "fixtures/cif/synth-pred.cif"
+    out = pathlib.Path(__file__).parent.parent / "fixtures/synthetic/synth-pred.cif"
     out.write_text(HEADER + "\n".join(rows) + "\n#\n")
     print(f"{out}: {len(rows)} atoms, "
           f"pLDDT {plddt(N // 2)} core to {plddt(0)} ends")

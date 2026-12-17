@@ -10,7 +10,7 @@ private func pf(_ name: String) throws -> Structure {
     dir.deleteLastPathComponent(); dir.deleteLastPathComponent()
     dir.deleteLastPathComponent()
     return try MMCIFReader().read(
-        contentsOf: dir.appendingPathComponent("fixtures/cif/\(name)"))
+        contentsOf: dir.appendingPathComponent("fixtures/\(fixtureSubdirectory(name))/\(name)"))
 }
 
 /// A row of well-separated spheres, so the expected pick at each screen

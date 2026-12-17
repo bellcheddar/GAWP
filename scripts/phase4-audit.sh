@@ -899,7 +899,7 @@ check 4c.1 "the mate names its operator" "(y,x,-z)" \
 # "no residue is at a crystal contact", which is a claim about a crystal
 # this file does not describe.
 check 4c.1 "a predicted model is refused by name" "states no unit cell" \
-  $G select fixtures/cif/synth-pred.cif "residues a crystal contact"
+  $G select fixtures/synthetic/synth-pred.cif "residues a crystal contact"
 
 # **THE THIRD DEAD TERM.** `touching a symmetry mate` is in §5.1's own EBNF
 # and answered *"nothing in this structure is called 'a symmetry mate'"* —
@@ -912,7 +912,7 @@ check 4c.1 "touching a symmetry mate is the union of the two" "residues       44
 # And it is refused on the same ground, by the same sentence: a term that
 # needs the lattice says so whichever of the three spellings asks.
 check 4c.1 "the mate filter is refused without a cell" "states no unit cell" \
-  $G select fixtures/cif/synth-pred.cif "residues touching a symmetry mate"
+  $G select fixtures/synthetic/synth-pred.cif "residues touching a symmetry mate"
 
 echo
 echo "  $pass passed, $fail failed"

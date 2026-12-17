@@ -20,7 +20,7 @@ struct SmallMoleculeDefaultTests {
         dir.deleteLastPathComponent(); dir.deleteLastPathComponent()
         dir.deleteLastPathComponent()
         return try MMCIFReader().read(
-            contentsOf: dir.appendingPathComponent("fixtures/cif/\(name)"))
+            contentsOf: dir.appendingPathComponent("fixtures/\(fixtureSubdirectory(name))/\(name)"))
     }
 
     /// Resolves a phrase the way the app will.

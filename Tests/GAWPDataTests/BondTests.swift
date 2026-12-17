@@ -7,7 +7,7 @@ private func bf(_ name: String) throws -> Structure {
     dir.deleteLastPathComponent(); dir.deleteLastPathComponent()
     dir.deleteLastPathComponent()
     return try MMCIFReader().read(
-        contentsOf: dir.appendingPathComponent("fixtures/cif/\(name)"))
+        contentsOf: dir.appendingPathComponent("fixtures/\(fixtureSubdirectory(name))/\(name)"))
 }
 
 @Suite("Bond inference")

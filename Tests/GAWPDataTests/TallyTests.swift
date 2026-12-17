@@ -15,7 +15,7 @@ struct TallyTests {
 
     private func cif(_ name: String) throws -> Structure {
         try StructureFile.read(contentsOf: URL(fileURLWithPath:
-            FileManager.default.currentDirectoryPath + "/fixtures/cif/" + name))
+            FileManager.default.currentDirectoryPath + "/fixtures/" + fixtureSubdirectory(name) + "/" + name))
     }
 
     private func count(_ sentence: String, _ s: Structure)

@@ -20,7 +20,7 @@ struct LigandChoiceTests {
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
-            .appendingPathComponent("fixtures/cif/\(name)")
+            .appendingPathComponent("fixtures/\(fixtureSubdirectory(name))/\(name)")
         return try StructureFile.read(contentsOf: url)
     }
 

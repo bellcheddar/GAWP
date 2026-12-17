@@ -29,7 +29,7 @@ struct RestrictedCartoonTests {
         url.deleteLastPathComponent(); url.deleteLastPathComponent()
         url.deleteLastPathComponent()
         return try MMCIFReader().read(
-            contentsOf: url.appendingPathComponent("fixtures/cif/\(name).cif"))
+            contentsOf: url.appendingPathComponent("fixtures/\(fixtureSubdirectory(name))/\(name).cif"))
     }
 
     private func samples(_ lines: [String], restrict: String?) throws -> Int? {

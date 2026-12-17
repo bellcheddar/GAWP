@@ -27,7 +27,7 @@ struct SurfaceNormalsTests {
         url.deleteLastPathComponent(); url.deleteLastPathComponent()
         url.deleteLastPathComponent()
         let s = try MMCIFReader().read(
-            contentsOf: url.appendingPathComponent("fixtures/cif/\(name).cif"))
+            contentsOf: url.appendingPathComponent("fixtures/\(fixtureSubdirectory(name))/\(name).cif"))
         return SurfaceBuilder.mesh(for: s, atoms: Array(0..<s.atoms.count))
     }
 
