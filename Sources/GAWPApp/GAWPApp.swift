@@ -3688,6 +3688,32 @@ struct ShellView: View {
     /// nil does.
     @State private var pointed: OverlayLine.Pointed?
 
+    /// **WHAT THE ONE LINE SAYS ABOUT MOVING THE FIGURE**, which is legend
+    /// option 2 — Marc, 2026-12-17: *"The one line on modifier-hold, plus a
+    /// generated help section"*.
+    ///
+    /// Held rather than derived because it has a LIFETIME: a modifier is
+    /// pressed for a moment at the start of most chords, so a hint on the
+    /// first `flagsChanged` would flash on every ⇧-drag the user already
+    /// knows how to do. `NavigationBindings.holdBeforeHint` is the wait, and
+    /// `modifierHeldSince` is what the wait is measured from.
+    ///
+    /// The text itself is never composed here — `NavigationBindings` is the
+    /// one place a gesture is spelled, and `NavigationHintTests` fails if
+    /// this file or `OverlayLine` starts spelling one too.
+    @State private var navigationHint: OverlayLine.Moving?
+    /// Which modifier went down, and when, so the delay can be told from a
+    /// release. Nil the moment the key is up or the pointer leaves.
+    @State private var modifierHeld: HeldModifier?
+    @State private var modifierGeneration = 0
+    /// **SHOWN ONCE, ON THE FIRST STRUCTURE.** The smallest thing worth
+    /// shipping from the decision sheet: *drag turns · scroll zooms*. It
+    /// outstays its welcome if it comes back on every load, and a hint
+    /// nobody has had a chance to read is no hint at all — so it is armed
+    /// by the first `adopt` and retired by the first gesture or the first
+    /// modifier, whichever the user does first.
+    @State private var firstLoadHintSpent = false
+
     /// Attaches what the renderer said to the line that caused it.
     ///
     /// A method, not a closure in the body: a dictionary subscript with a
@@ -5570,6 +5596,41 @@ struct ShellView: View {
         // Every failure now goes to `note`, which is a card, which is the
         // surface the app already uses for everything else it has to say.
         structureName = name
+        // **AND THE FIRST STRUCTURE VOLUNTEERS THE BINDINGS, ONCE.**
+        //
+        // Marc, 2026-12-17, chose legend 2+4; this is the "plus once at first
+        // load" half. Here rather than on appearance because before a
+        // structure there is nothing to turn — the splash is on screen and
+        // the hint has no referent.
+        //
+        // Translation is the thing Marc's message opened by asking for and
+        // the thing GAWP has had since the camera was built. `⇧-drag` is not
+        // in this hint on purpose: the first-load form names the gestures
+        // that need no modifier, and ⇧ answers for itself the moment it is
+        // held. Generated either way — `NavigationBindings` is the only place
+        // a gesture is spelled.
+        if !firstLoadHintSpent {
+            firstLoadHintSpent = true
+            let says = NavigationBindings.firstLoadHint(
+                on: Self.pointingDevice)
+            if !says.isEmpty {
+                navigationHint = .init(says: says)
+                // **IT LEAVES BY ITSELF.** A hint that waits to be dismissed
+                // is the banner `OverlayLine` forbids a problem from
+                // becoming, and this one has no control to dismiss it with.
+                // Six seconds is long enough to read eight words and short
+                // enough that the structure's own line is back before the
+                // user has done anything with it.
+                let generation = modifierGeneration
+                DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
+                    // Not if a modifier has spoken since: that hint is the
+                    // more specific answer and must not be cleared by this
+                    // one's timer.
+                    guard generation == modifierGeneration else { return }
+                    if navigationHint?.modifier == nil { navigationHint = nil }
+                }
+            }
+        }
         // INTO THE SET AS WELL AS THE SLOT. A second `load` used to replace
         // the first outright; both are kept now, and the latest is current.
         structures.add(structure, as: name)
@@ -5738,6 +5799,66 @@ struct ShellView: View {
         return nil
     }
 
+    /// **A MODIFIER WENT DOWN OR CAME UP OVER THE VIEWPORT.**
+    ///
+    /// ⇧ wins over ⌥ when both are held, because ⇧ is the one with a live
+    /// binding: concept D gives ⌥ to depth and GAWP has no slab, so a hint
+    /// for ⌥ would name a gesture that does nothing. The table decides that,
+    /// not this — `NavigationBindings.hint` returns nil and the line keeps
+    /// whatever was beneath it.
+    ///
+    /// **THE GENERATION COUNTER IS WHAT MAKES THE DELAY HONEST.** Without it
+    /// a key pressed and released inside 300 ms still posts its hint when the
+    /// timer lands, so a fast ⇧-drag ends with the line explaining ⇧-drag.
+    /// Each event takes the next number and the timer only writes if its own
+    /// number is still current — the same shape as the staleness stamp in
+    /// `adopt`, which is where I last got this wrong by capturing a number no
+    /// load would ever carry.
+    private func modifiersChanged(shift: Bool, option: Bool) {
+        // Any deliberate modifier retires the first-load hint: the user has
+        // started looking for bindings, so the line should answer what they
+        // are asking rather than repeat what it volunteered.
+        if shift || option { firstLoadHintSpent = true }
+        let held: HeldModifier? = shift ? .shift : (option ? .option : nil)
+        modifierGeneration &+= 1
+        let generation = modifierGeneration
+        guard let held else {
+            modifierHeld = nil
+            navigationHint = nil
+            return
+        }
+        guard held != modifierHeld else { return }
+        modifierHeld = held
+        navigationHint = nil
+        DispatchQueue.main.asyncAfter(
+            deadline: .now() + NavigationBindings.holdBeforeHint
+        ) {
+            // Still the same press, and still down.
+            guard generation == modifierGeneration,
+                  modifierHeld == held else { return }
+            guard let says = NavigationBindings.hint(
+                holding: held, on: Self.pointingDevice) else { return }
+            navigationHint = .init(says: says, modifier: held.rawValue)
+        }
+    }
+
+    /// **WHICH DEVICE THE HINT IS WORDED FOR, and it is a guess GAWP cannot
+    /// yet make.**
+    ///
+    /// Concept D's two columns differ, and the decision sheet named the
+    /// reason GAWP cannot tell which column applies: *"a trackpad delivers
+    /// `NSTouch` and `magnify` events to the view and a Magic Mouse does
+    /// not — but that needs testing on your actual hardware before anything
+    /// is built on it"*. The screen has been locked since 2026-12-16, so it
+    /// has not been tested and nothing is built on it.
+    ///
+    /// `.mouse` is the safe answer today because the two LIVE ⇧ rows are
+    /// identical on both devices — `⇧-drag moves` either way — so the guess
+    /// cannot currently be wrong in anything a user sees.
+    /// `NavigationBindingsTests` holds that identity, so the day the rows
+    /// diverge, this comment stops being true and a test says so.
+    static let pointingDevice: PointingDevice = .mouse
+
     private var overlayLine: OverlayLine.Line? {
         OverlayLine.resolve(.init(
             problem: liveProblem?.text,
@@ -5762,6 +5883,10 @@ struct ShellView: View {
             // than dropping them: a count without its cutoffs is the
             // fourth unattributed opinion that decision objects to.
             pointer: pointed,
+            // **ABOVE THE POINTER, BELOW AN ARMED TOOL.** The ladder and the
+            // reasons are in `OverlayLine.Level.navigation`; this only hands
+            // over what is live.
+            navigation: navigationHint,
             // **THE LAST ANSWER, WHICH CLEARS.** This read
             // `measurements.last`, which is permanent state: one measurement
             // and the line showed that number for the rest of the session,
@@ -6410,6 +6535,9 @@ struct ShellView: View {
                         onPointed: { p in
                             pointed = p.map { .init(label: $0.label,
                                                     evidence: $0.evidence) }
+                        },
+                        onModifiers: { shift, option in
+                            modifiersChanged(shift: shift, option: option)
                         },
                         colourVision: requests.colourVision)
     }
@@ -10368,6 +10496,23 @@ struct ShellView: View {
     func resetSession() {
         // An in-flight completion would otherwise land in the new session.
         completionTask?.cancel()
+        // **AND THE NAVIGATION HINT GOES BACK TO UNSEEN.** `SessionResetTests`
+        // named all four within the hour of their being added — *"a fresh
+        // session would inherit them from the old one"* — which is exactly
+        // right for `firstLoadHintSpent`: a new session's first structure is
+        // a first load, and someone who reset because they were lost is the
+        // reader the hint exists for. The generation counter is bumped rather
+        // than zeroed, so a timer from the old session cannot land in the new
+        // one and post a hint nobody asked for.
+        navigationHint = nil
+        modifierHeld = nil
+        // A plain assignment, not `&+=`: `SessionResetTests` reads the
+        // shell's field list and looks for each one being ASSIGNED, and it
+        // is right to — a compound operator leaves the old value in play,
+        // which is the whole class of thing it is checking for. Written the
+        // long way so it is both an assignment and still a bump.
+        modifierGeneration = modifierGeneration &+ 1
+        firstLoadHintSpent = false
         workspace = .canvas
         contents = SessionContents()
         measurements = []
@@ -11007,6 +11152,9 @@ struct CanvasWorkspace: View {
     var onMeasurePending: (String?) -> Void = { _ in }
     /// What the pointer is resting on in the figure, for the one line.
     var onPointed: ((label: String, evidence: String?)?) -> Void = { _ in }
+    /// Which modifiers are held over the viewport, as (shift, option), for
+    /// the same line one level up. See `Shell.modifiersChanged`.
+    var onModifiers: (Bool, Bool) -> Void = { _, _ in }
     /// The first pick of a measurement, waiting for its partner.
     @State private var measureFrom: Int?
     /// The lasso's path, in view coordinates, while the drag is in progress.
@@ -15102,7 +15250,17 @@ struct CanvasWorkspace: View {
                     // once when it rests, and the tier settles there. See
                     // `zoomBy` and `--zoomtest`, which measured 1UBQ at
                     // 8.6 frames a second before this.
-                    onZoom: { factor in zoomBy(factor, engine) })
+                    onZoom: { factor in zoomBy(factor, engine) },
+                    // **WHAT A HELD MODIFIER SAYS ON THE ONE LINE**, which is
+                    // legend option 2 — Marc, 2026-12-17. A monitor rather
+                    // than a `flagsChanged` override because the viewport is
+                    // never first responder; see
+                    // `LayerBackedView.onModifiers`, and
+                    // `modifiersChanged` for the 300 ms hold and why a
+                    // generation counter is what makes it honest.
+                    onModifiers: { shift, option in
+                        onModifiers(shift, option)
+                    })
                 }
             }
             // **`.ignoresSafeArea` USED TO BE HERE, AND THAT WAS THE BUG.**

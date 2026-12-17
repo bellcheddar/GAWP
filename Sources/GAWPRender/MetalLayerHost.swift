@@ -223,6 +223,25 @@ public struct MetalCanvas: NSViewRepresentable {
         public var draw: ((FrameToken, CAMetalDrawable) -> Void)?
         private var link: CADisplayLink?
 
+        /// **WHAT MODIFIERS ARE HELD OVER THE VIEWPORT**, as (shift, option).
+        ///
+        /// Marc chose legend option 2 on 2026-12-17 — *"The one line on
+        /// modifier-hold"* — and the first fact the decision sheet read out
+        /// of the source is why this is a monitor rather than an override:
+        /// **there is no `keyDown` anywhere in `Sources/` and the viewport is
+        /// never first responder**, because the command field holds focus.
+        /// `flagsChanged(with:)` goes to the first responder, so overriding
+        /// it here would never fire.
+        ///
+        /// A LOCAL monitor, so it sees only this app's events, and gated on
+        /// the pointer being inside these bounds — a hint about turning the
+        /// figure is wrong while the hand is in the script column. Leaving
+        /// the viewport reports `(false, false)` rather than going silent,
+        /// so the line gives its own level back instead of holding a hint
+        /// the user can no longer act on.
+        public var onModifiers: ((Bool, Bool) -> Void)?
+        private var flagsMonitor: Any?
+
         /// Whether any Metal view has ever been placed in a window.
         ///
         /// A GUI session can exist while a process still cannot obtain a
@@ -237,7 +256,30 @@ public struct MetalCanvas: NSViewRepresentable {
             super.viewDidMoveToWindow()
             if window != nil { Self.everHadWindow = true }
             link?.invalidate()
+            // Torn down with the display link and for the same reason: a
+            // monitor on a view that has left its window reports modifiers
+            // over a viewport that is not on screen.
+            if let m = flagsMonitor { NSEvent.removeMonitor(m) }
+            flagsMonitor = nil
             guard window != nil else { link = nil; return }
+            flagsMonitor = NSEvent.addLocalMonitorForEvents(
+                matching: .flagsChanged
+            ) { [weak self] event in
+                // Returned unchanged, always: a monitor that swallows
+                // `flagsChanged` would break ⌘-click's additive select and
+                // every menu key equivalent in the app.
+                guard let self, let w = self.window, event.window === w else {
+                    return event
+                }
+                let p = self.convert(event.locationInWindow, from: nil)
+                guard self.bounds.contains(p) else {
+                    self.onModifiers?(false, false)
+                    return event
+                }
+                self.onModifiers?(event.modifierFlags.contains(.shift),
+                                  event.modifierFlags.contains(.option))
+                return event
+            }
             let l = displayLink(target: self, selector: #selector(tick))
             l.add(to: .main, forMode: .common)
             link = l
@@ -464,17 +506,22 @@ public struct MetalCanvas: NSViewRepresentable {
     /// A scroll notch, as a multiplicative zoom factor. See
     /// `LayerBackedView.scrollWheel`.
     public var onZoom: (Float) -> Void = { _ in }
+    /// Which modifiers are held over the viewport, as (shift, option). See
+    /// `LayerBackedView.onModifiers` for why it is a monitor.
+    public var onModifiers: (Bool, Bool) -> Void = { _, _ in }
 
     public init(host: MetalLayerHost,
                 draw: @escaping (FrameToken, CAMetalDrawable) -> Void,
                 onClick: ((Int, Int, Bool) -> Void)? = nil,
                 onPointerRest: @escaping ((Int, Int)?) -> Void = { _ in },
-                onZoom: @escaping (Float) -> Void = { _ in }) {
+                onZoom: @escaping (Float) -> Void = { _ in },
+                onModifiers: @escaping (Bool, Bool) -> Void = { _, _ in }) {
         self.host = host
         self.draw = draw
         self.onClick = onClick
         self.onPointerRest = onPointerRest
         self.onZoom = onZoom
+        self.onModifiers = onModifiers
     }
 
     public func makeNSView(context: Context) -> LayerBackedView {
@@ -484,6 +531,7 @@ public struct MetalCanvas: NSViewRepresentable {
         view.onClick = onClick
         view.onPointerRest = onPointerRest
         view.onZoom = onZoom
+        view.onModifiers = onModifiers
         view.wantsLayer = true
         return view
     }
@@ -500,6 +548,12 @@ public struct MetalCanvas: NSViewRepresentable {
         // Same reason again: it captures the structure it names.
         view.onPointerRest = onPointerRest
         view.onZoom = onZoom
+        // **AND THIS ONE.** It captures the device the hint is worded for and
+        // the state it sets; a stale copy would write into a view that is no
+        // longer the one on screen. `onZoom` above is the precedent and
+        // `onClick`'s comment is the reason — refreshing four of five is how
+        // the fifth goes quiet after the first reload.
+        view.onModifiers = onModifiers
     }
 }
 

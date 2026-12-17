@@ -40,6 +40,7 @@ struct HelpPage: View {
                     section("start here", "The script is the figure",
                             HelpContent.introduction)
                     grammarSection
+                    movingSection
                     section("a molecule you type", "SMILES, read on "
                             + "this Mac", HelpContent.molecules)
                     section("the chat tab", "Asking, as opposed to telling",
@@ -157,6 +158,60 @@ struct HelpPage: View {
             Spacer(minLength: 0)
         }
         .padding(.vertical, unit / 2)
+    }
+
+    /// **"MOVING THE FIGURE" — THE OTHER HALF OF LEGEND 2+4.**
+    ///
+    /// Marc, 2026-12-17: *"The one line on modifier-hold, plus a generated
+    /// help section"*. This is the generated section, and the word matters:
+    /// every row comes from `NavigationBindings.helpRows()`, the same table
+    /// the hint reads and the router tests check. Nothing here spells a
+    /// gesture, exactly as nothing in `grammarSection` spells a verb — and
+    /// for the same reason, which that section's own comment gives: a
+    /// hand-written list is complete on the day it is written and wrong
+    /// quietly by the next one.
+    ///
+    /// **THE PLANNED BINDINGS ARE NOT HERE**, because `helpRows()` filters
+    /// on `.works`. A page listing ⌥-scroll for a slab GAWP has no state for
+    /// would teach a gesture that does nothing, which is worse than a short
+    /// page. The planned rows are in `NavigationBindings.all` with their
+    /// reasons, where the next one gets added.
+    private var movingSection: some View {
+        VStack(alignment: .leading, spacing: unit) {
+            Text("MOVING THE FIGURE")
+                .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                              weight: .semibold))
+                .tracking(0.6)
+                .foregroundStyle(swiftUIColour(theme.secondaryText))
+            Text("The hand, not the script")
+                .font(.system(size: CGFloat(TypeScale.size(.title)),
+                              weight: .semibold))
+                .foregroundStyle(swiftUIColour(theme.text))
+            // **THE ONE SENTENCE THAT IS NOT A BINDING.** Every gesture here
+            // writes a line — `pan the view to x y z`, `look at …` — so the
+            // figure a reader moves by hand is still a figure they can
+            // reproduce by typing. Said once, here, rather than on each row.
+            Text("Every movement writes its sentence, so a figure you "
+                 + "turned by hand is one you can type again.")
+                .font(.system(size: CGFloat(TypeScale.size(.body))))
+                .foregroundStyle(swiftUIColour(theme.secondaryText))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: unit * 90, alignment: .leading)
+            ForEach(NavigationBindings.helpRows(), id: \.action) { row in
+                VStack(alignment: .leading, spacing: unit / 2) {
+                    Text(row.action)
+                        .font(.system(size: CGFloat(TypeScale.size(.body)),
+                                      weight: .semibold))
+                        .foregroundStyle(swiftUIColour(theme.text))
+                    Text(row.gestures)
+                        .font(.system(size: CGFloat(TypeScale.size(.body))))
+                        .foregroundStyle(swiftUIColour(theme.secondaryText))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: unit * 90, alignment: .leading)
+                }
+                .padding(.top, unit / 2)
+            }
+        }
     }
 
     private var panelsSection: some View {

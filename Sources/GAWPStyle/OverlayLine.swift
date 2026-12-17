@@ -38,6 +38,18 @@ public enum OverlayLine {
         case result
         /// What the pointer is over.
         case pointer
+        /// **WHAT A HELD MODIFIER DOES**, which is legend option 2 — Marc,
+        /// 2026-12-17: *"The one line on modifier-hold, plus a generated
+        /// help section"*.
+        ///
+        /// **ABOVE `pointer`, BELOW `tool`.** Holding ⇧ is a question the
+        /// user asked and a hovered residue is something they merely did, so
+        /// the question wins; an armed tool is a MODE, and a line that
+        /// stopped saying "Measure from ARG 45" because a modifier was held
+        /// would leave the user in a mode with nothing on screen to say so.
+        /// A problem still outranks both: a failure is never covered by a
+        /// hint about how to turn the figure.
+        case navigation
         /// A tool is armed and the next click means something unusual.
         case tool
         /// Something did not run.
@@ -252,6 +264,22 @@ public enum OverlayLine {
         }
     }
 
+    /// **A HELD MODIFIER, OR THE FIRST LOAD.** Both say the same kind of
+    /// thing on the same level, and both read their text off
+    /// `NavigationBindings` — this carries the answer rather than deciding
+    /// it, so the one table stays the only place a gesture is spelled.
+    public struct Moving: Sendable, Equatable {
+        /// What the modifier does, as `NavigationBindings` worded it.
+        public let says: String
+        /// The modifier being held, or nil for the once-at-first-load form.
+        public let modifier: String?
+
+        public init(says: String, modifier: String? = nil) {
+            self.says = says
+            self.modifier = modifier
+        }
+    }
+
     public struct Input: Sendable, Equatable {
         public var problem: String?
         /// **WHAT KIND OF PROBLEM IT IS**, in two or three words: `Not run`,
@@ -270,14 +298,17 @@ public enum OverlayLine {
         public var problemHead: String?
         public var tool: ArmedTool?
         public var pointer: Pointed?
+        public var navigation: Moving?
         public var result: Answered?
         public var selection: Selected?
         public var structure: Loaded?
 
         public init(problem: String? = nil, problemHead: String? = nil,
                     tool: ArmedTool? = nil,
-                    pointer: Pointed? = nil, result: Answered? = nil,
+                    pointer: Pointed? = nil, navigation: Moving? = nil,
+                    result: Answered? = nil,
                     selection: Selected? = nil, structure: Loaded? = nil) {
+            self.navigation = navigation
             self.problem = problem
             self.problemHead = problemHead
             self.tool = tool
@@ -340,6 +371,18 @@ public enum OverlayLine {
                         subject: "\(tool.name.capitalized) from \(first)",
                         detail: "click the second residue",
                         controls: .cancel)
+        }
+        if let m = i.navigation, !m.says.isEmpty {
+            // **THE SUBJECT IS THE MODIFIER AND THE DETAIL IS WHAT IT DOES**,
+            // which is the line's own shape: the subject is the thing, the
+            // detail is what is true of it. At first load there is no
+            // modifier to name, so the hint itself is the subject.
+            guard let key = m.modifier else {
+                return Line(level: .navigation, subject: m.says,
+                            detail: "", controls: .none)
+            }
+            return Line(level: .navigation, subject: key,
+                        detail: m.says, controls: .none)
         }
         if let p = i.pointer {
             return Line(level: .pointer, subject: p.label,
