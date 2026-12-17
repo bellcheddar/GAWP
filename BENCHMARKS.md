@@ -25899,3 +25899,21 @@ window above a line — the fault `OrbitSensitivityTests` was rewritten for
 the same day — and asks two things: that `ScrollZoom.factor` is called,
 and that no scroll step is named beside it. **Control: re-inlining the
 conversion fails both.**
+
+### and the gate named the over-exposed type within the hour
+
+`ScrollZoom` went in `public`, by habit, alongside `DragRouting` — which
+genuinely is public, because `GAWPApp` dispatches through it. Nothing
+outside `GAWPRender` mentions `ScrollZoom`: `MetalLayerHost.scrollWheel`
+is in the same module. `ReachabilityTests`, whose suite is called *"A type
+is not a feature"*, failed the gate with one line:
+
+```
+public types no other module mentions — each is either dead or a feature
+nothing can reach:
+  GAWPRender.ScrollZoom
+```
+
+It is internal now. Worth recording because it is the pleasant case: a
+guard written for somebody else's mistake catching mine, in the same
+session, before the commit it would have been buried in.

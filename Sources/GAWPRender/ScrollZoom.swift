@@ -23,19 +23,27 @@ import Foundation
 /// whatever the distance currently is, so one notch feels the same at every
 /// scale, and a notch up undoes a notch down exactly. An additive step
 /// crawls when zoomed out and leaps through the molecule when zoomed in.
-public enum ScrollZoom {
+///
+/// **INTERNAL, NOT PUBLIC, and `ReachabilityTests` is why.** It was
+/// written `public` by habit alongside `DragRouting`, which genuinely is
+/// public because `GAWPApp` dispatches through it. Nothing outside
+/// `GAWPRender` mentions this one — `MetalLayerHost.scrollWheel` is in
+/// the same module — and the gate's "a type is not a feature" check named
+/// it within the hour: a public type no other module mentions is either
+/// dead or a feature nothing can reach.
+enum ScrollZoom {
 
     /// A trackpad's delta is continuous and small; a wheel notch arrives
     /// as 1. These are the two steps, and the ratio between them is the
     /// whole of the branch.
-    public static let preciseStep: Float = 0.004
-    public static let notchStep: Float = 0.08
+    static let preciseStep: Float = 0.004
+    static let notchStep: Float = 0.08
 
     /// The multiplier to hand `Camera.zoom(factor:)` for one scroll event.
     ///
     /// Returns exactly 1 for a zero delta — no movement, no zoom — so a
     /// caller that does not filter them cannot drift.
-    public static func factor(deltaY: Float, precise: Bool) -> Float {
+    static func factor(deltaY: Float, precise: Bool) -> Float {
         guard deltaY != 0 else { return 1 }
         return exp(-deltaY * (precise ? preciseStep : notchStep))
     }
