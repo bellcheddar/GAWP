@@ -462,6 +462,29 @@ enum InteractionTest {
         // as needing a pointer and the meter check must not -- because a
         // classifier only ever tested on what it should reject proves
         // nothing about what it should keep.
+        // **EVERY CHECK BELOW BUT ONE NEEDS A FIGURE, so say that rather
+        // than failing five of them.**
+        //
+        // Run without `--open`, this reported FAIL on the framing, the
+        // selection, the zoom, the ramachandran and the appearance — each
+        // with an honest INCONCLUSIVE note saying there was nothing drawn,
+        // and all five reading as defects in a summary line of 4/9. The
+        // splash branch that used to catch this launch was deleted with
+        // the pointer checks it belonged to, which left the bare flag
+        // falling through to checks that cannot answer.
+        //
+        // That is the same fault this harness was built to avoid, stated
+        // in its own words one gate above: an instrument that cannot tell
+        // "the app ignores the mouse" from "the app never got the mouse"
+        // reports a WRONG CAUSE, which is worse than reporting nothing. An
+        // instrument that cannot tell "the framing is broken" from "there
+        // is no figure" is the same instrument.
+        guard structureName != "no structure" else {
+            print("interaction NOT RUN — these checks read a drawn figure "
+                  + "and no structure was opened. Re-run with "
+                  + "`--open <id> --interactiontest`.")
+            exit(3)
+        }
         let results = [
             await theModelMeterLights(window: window),
             await theFigureIsCentredOnTheCanvas(window: window),
