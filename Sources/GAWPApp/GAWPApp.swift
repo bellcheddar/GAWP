@@ -13539,7 +13539,70 @@ struct CanvasWorkspace: View {
                     "The script asks for \(size); \(asked.preset.rawValue) "
                     + "wins, because it is what the journal requires.")
             }
-            let width = asked.preset.pixelWidth()
+            // **THE PANEL COMES FIRST NOW, because two of its controls
+            // decide what is rendered.** Marc, 2026-12-17: *"On the export
+            // figure popup, let's build out the options: pulldown for
+            // resolutions, pulldown for common layouts, radio buttons to
+            // show legend, and scale bar (off by default)."*
+            //
+            // It used to sit two hundred lines below, AFTER the frame had
+            // been rendered — which is why a resolution pulldown could not
+            // have existed there: the pixels were already chosen. Moving it
+            // up is most of this change.
+            //
+            // `--exportto <path>` skips the panel and nothing else. A
+            // sandboxed app can write where the user picked or inside its
+            // own container, so the harness passes a container path; the
+            // panel is still what makes any other destination writable,
+            // which is why this is a destination and not a mode. An
+            // unattended run therefore gets the SCRIPT's options, which is
+            // the right answer: the harness has nobody to ask.
+            let url: URL
+            var options = FigureOptions.read(sceneState.script)
+            if let given = HarnessExport.destination() {
+                url = given
+            } else {
+                let panel = NSSavePanel()
+                // THE PANEL OFFERS THE FORMAT THE SCRIPT ASKED FOR.
+                // Hard-coded to PDF for everything that was not a raster,
+                // which was right while PDF was the only vector container
+                // and would have saved an SVG figure under a `.pdf` name.
+                panel.allowedContentTypes = container.map {
+                    $0 == .png ? [UTType.png] : [UTType.tiff]
+                } ?? [vector == .svg ? UTType.svg : UTType.pdf]
+                panel.nameFieldStringValue =
+                    (structure?.id ?? "figure") + "."
+                    + (container?.rawValue ?? vector?.rawValue ?? "pdf")
+                // **THE SIZE IS ON THE ACCESSORY VIEW, which recomputes it.**
+                // This message read "Export at N px, N dpi — <preset>" and
+                // was the only place either number appeared; now both
+                // pulldowns can change them, so the view that owns them
+                // states them and the message says what the panel is for.
+                panel.message = "Choose the layout and resolution the figure "
+                    + "is written at."
+                let accessory = ExportOptionsView(options: options)
+                panel.accessoryView = accessory
+                guard panel.runModal() == .OK, let picked = panel.url else {
+                    return
+                }
+                options = accessory.options
+                // The SAVE PANEL is what makes the destination writable: a
+                // sandboxed app has no path of its own, and the entitlement
+                // covers only what the user picked here.
+                url = picked
+            }
+            // **AND THE SCRIPT SAYS WHAT WAS CHOSEN.** §1 allows no change to
+            // the figure without a line behind it, and both of these clauses
+            // already parse — `export as <preset>` was read here already and
+            // `at <N> dpi` has parsed since the `at-resolution` clause was
+            // written, read by `gawp-cli` and by nothing in this app.
+            //
+            // Only when it differs, so exporting twice at the same settings
+            // does not add a line each time.
+            if options != FigureOptions.read(sceneState.script) {
+                onStatement(options.sentence)
+            }
+            let width = options.pixelWidth
             let (vw, vh) = engine.host.drawableSize
             guard vw > 0, vh > 0 else { return }
             let height = Int((Double(width) * Double(vh)
@@ -13733,37 +13796,6 @@ struct CanvasWorkspace: View {
             // card stack nothing renders. Fable counted the absence of a
             // test as its own finding, and it was the right call.
             //
-            // `--exportto <path>` skips the panel and nothing else. A
-            // sandboxed app can write where the user picked or inside its
-            // own container, so the harness passes a container path; the
-            // panel is still what makes any other destination writable,
-            // which is why this is a destination and not a mode.
-            let url: URL
-            if let given = HarnessExport.destination() {
-                url = given
-            } else {
-                let panel = NSSavePanel()
-                // THE PANEL OFFERS THE FORMAT THE SCRIPT ASKED FOR.
-                // Hard-coded to PDF for everything that was not a raster,
-                // which was right while PDF was the only vector container
-                // and would have saved an SVG figure under a `.pdf` name.
-                panel.allowedContentTypes = container.map {
-                    $0 == .png ? [UTType.png] : [UTType.tiff]
-                } ?? [vector == .svg ? UTType.svg : UTType.pdf]
-                panel.nameFieldStringValue =
-                    (structure?.id ?? "figure") + "."
-                    + (container?.rawValue ?? vector?.rawValue ?? "pdf")
-                panel.message = "Export at \(width) px, "
-                    + "\(asked.preset.minimumDPI) dpi — "
-                    + asked.preset.rawValue
-                guard panel.runModal() == .OK, let picked = panel.url else {
-                    return
-                }
-                // The SAVE PANEL is what makes the destination writable: a
-                // sandboxed app has no path of its own, and the entitlement
-                // covers only what the user picked here.
-                url = picked
-            }
             // PLACED ONCE, for whichever path runs: the same projection
             // the viewport overlay uses, so the file and the screen agree
             // about where a measurement is.
@@ -13781,13 +13813,21 @@ struct CanvasWorkspace: View {
                 let pen: (inked: Int, screened: Int, flattened: Int,
                           softened: Int, edged: Int, illegiblePoints: Double?)
                 do {
-                    pen = try Self.write(frame, legend: engine.legend,
-                                         script: sceneState.script,
-                                         preset: asked.preset,
-                                         container: container,
-                                         measurements: placed,
-                                         pointsPerAngstrom: perAngstrom,
-                                         ground: g, to: url)
+                    pen = try Self.write(
+                        frame,
+                        // **THE RADIO BUTTON, AS A NIL.** `write` already
+                        // draws the legend only when it has one, so "hide
+                        // the legend" is "there is no legend to draw" and
+                        // needs no second branch inside it.
+                        legend: options.legend ? engine.legend : nil,
+                        script: sceneState.script,
+                        preset: asked.preset,
+                        dpi: options.effectiveDPI,
+                        scaleBar: options.scaleBar,
+                        container: container,
+                        measurements: placed,
+                        pointsPerAngstrom: perAngstrom,
+                        ground: g, to: url)
                 } catch {
                     // The write failed and the user is told, rather than
                     // being told the opposite. See the `writePNG` call.
@@ -13849,6 +13889,8 @@ struct CanvasWorkspace: View {
                                  preset: asked.preset, ground: g,
                                  pixelWidth: width, pixelHeight: height,
                                  measurements: placed,
+                                 legend: options.legend,
+                                 scaleBar: options.scaleBar,
                                  container: vector ?? .pdf,
                                  to: url, say: onExportRefused)
             }
@@ -14122,6 +14164,13 @@ struct CanvasWorkspace: View {
                             preset: JournalPreset, ground: Colour,
                             pixelWidth: Int, pixelHeight: Int,
                             measurements: [MeasurementLines.Placed],
+                            /// The same two radio buttons the raster path
+                            /// honours. No defaults, for the reason
+                            /// `VectorFigure.write`'s own `measurements`
+                            /// parameter gives: a figure's furniture is
+                            /// exactly the shape of argument that reaches
+                            /// one writer and not the other.
+                            legend: Bool, scaleBar: Bool,
                             container: FigureContainer,
                             to url: URL,
                             say: (String) -> Void) {
@@ -14162,6 +14211,7 @@ struct CanvasWorkspace: View {
                 ground: ground,
                 samples: ExportSampling.settle, provenance: record,
                 measurements: measurements,
+                legend: legend, scaleBar: scaleBar,
                 container: container, to: url.path)
             // WHAT THE FIGURE IS MADE OF, said out loud, because "vector" is
             // the claim a journal is being given and the honest answer is
@@ -14211,6 +14261,21 @@ struct CanvasWorkspace: View {
                       // `throws`, because the write can fail. See the call
                       // to `RasterExport.writePNG` at the end of this body.
                       script: [String], preset: JournalPreset,
+                      /// **THE RESOLUTION THE USER CHOSE**, which this
+                      /// computed for itself as `preset.minimumDPI` — so
+                      /// `export at 600 dpi` was written at 300 and
+                      /// reported as written. No default: the clause has
+                      /// parsed for months and reached this writer through
+                      /// nobody, and a default here is how that happens
+                      /// again.
+                      dpi: Int,
+                      /// **OFF UNLESS ASKED FOR.** Marc, 2026-12-17:
+                      /// *"scale bar (off by default)"*. It was drawn on
+                      /// every figure with a camera — `if pointsPerAngstrom
+                      /// > 0`, which is all of them — so GAWP put a
+                      /// statement about distance on pictures nobody had
+                      /// asked to measure.
+                      scaleBar: Bool,
                       container: RasterExport.Container,
                       // **THE FIGURE'S OWN FURNITURE, and no default on
                       // either.** `FigureFurniture` was written for the
@@ -14227,7 +14292,6 @@ struct CanvasWorkspace: View {
                    edged: Int, illegiblePoints: Double?) {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        let dpi = preset.minimumDPI
         var pixels = frame.colour
         // **§3'S PEN PASSES, which the app never ran.**
         //
@@ -14304,7 +14368,7 @@ struct CanvasWorkspace: View {
         MeasurementRenderer.draw(measurements, into: &pixels,
                                  width: frame.width, height: frame.height,
                                  points: 7, dpi: dpi, ground: ground)
-        if pointsPerAngstrom > 0 {
+        if scaleBar, pointsPerAngstrom > 0 {
             ScaleBarRenderer.draw(into: &pixels, width: frame.width,
                                   height: frame.height,
                                   pointsPerAngstrom: pointsPerAngstrom,

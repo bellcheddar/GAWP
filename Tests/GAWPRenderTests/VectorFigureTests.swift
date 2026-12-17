@@ -34,7 +34,14 @@ struct VectorFigureTests {
     /// Builds a scene the way a script does and writes it as a PDF, returning
     /// what the figure turned out to be made of.
     static func figure(_ script: [String], _ name: String = "1ubq.cif",
-                       container: FigureContainer = .pdf)
+                       container: FigureContainer = .pdf,
+                       // **THE DEFAULTS ARE WHAT THESE TESTS MEASURED
+                       // BEFORE.** The export panel can now turn either off
+                       // (Marc, 2026-12-17) and `VectorFigure.write` takes
+                       // them with no default, deliberately — but a test
+                       // written to count facets should keep counting the
+                       // same facets, so the two live here instead.
+                       legend: Bool = true, scaleBar: Bool = true)
         throws -> (layers: VectorFigure.Layers, bytes: Data)? {
         guard let device = MTLCreateSystemDefaultDevice() else { return nil }
         let s = try structure(name)
@@ -61,6 +68,7 @@ struct VectorFigureTests {
             pixelWidth: 600, pixelHeight: 450,
             widthMillimetres: 89, ground: Palette.white,
             samples: 1, provenance: nil, measurements: [],
+            legend: legend, scaleBar: scaleBar,
             container: container, to: path)
         guard let bytes = FileManager.default.contents(atPath: path) else {
             Issue.record("no file at \(path)")
@@ -319,5 +327,83 @@ struct MissingMapTests {
                                     surfaces: .mesh, notify: { said.append($0) })
         #expect(!said.contains { $0.contains("none is open") },
                 "a figure with no map statement was told a map is missing")
+    }
+
+}
+
+/// **THE EXPORT PANEL'S TWO RADIO BUTTONS, in the vector path.**
+///
+/// A suite of its own rather than three more tests in
+/// `VectorFigureTests`: these are about the figure's FURNITURE, which
+/// is a different claim from the facets the suite above counts, and the
+/// builder they share is `static` precisely so a second suite can use
+/// it.
+@Suite("what the export panel's furniture buttons do to a vector figure")
+struct VectorFurnitureTests {
+    // Marc, 2026-12-17: *"radio buttons to show legend, and scale bar (off
+    // by default)"*. Both reach `VectorFigure.write` as arguments with no
+    // default, for the reason this file's own `measurements` parameter
+    // carries in a comment: a figure's furniture is exactly the shape of
+    // argument that reaches one writer and not the other, and the vector
+    // path is the one it did not reach last time.
+    //
+    // **TESTED AS A DIFFERENCE IN THE FILE, not as a flag going in.** A
+    // test that asserts `layers.legendText == false` would pass on a build
+    // that reported the flag and drew the legend anyway, which is this
+    // repository's signature defect and the one the flag is fixing.
+
+    @Test("hiding the legend takes its text out of the figure")
+    func legendOff() throws {
+        let script = ["load 1ubq", "hide water",
+                      "show the protein as cartoon",
+                      "colour the protein by chain"]
+        guard let on = try VectorFigureTests.figure(script, legend: true),
+              let off = try VectorFigureTests.figure(script, legend: false)
+        else { return }
+        #expect(on.layers.legendText,
+                "a figure coloured by chain has no legend to hide")
+        #expect(!off.layers.legendText)
+        // The facets are the molecule and must be untouched: hiding the
+        // legend is not a different figure.
+        #expect(on.layers.cartoonFacets == off.layers.cartoonFacets,
+                "hiding the legend changed the molecule")
+        let shrank = "the PDF did not get smaller: "
+            + "\(on.bytes.count) bytes with the legend, "
+            + "\(off.bytes.count) without"
+        #expect(off.bytes.count < on.bytes.count, "\(shrank)")
+    }
+
+    @Test("hiding the scale bar takes it out of the figure")
+    func scaleBarOff() throws {
+        let script = ["load 1ubq", "hide water",
+                      "show the protein as cartoon"]
+        guard let on = try VectorFigureTests.figure(script, scaleBar: true),
+              let off = try VectorFigureTests.figure(script, scaleBar: false)
+        else { return }
+        #expect(on.layers.cartoonFacets == off.layers.cartoonFacets,
+                "hiding the scale bar changed the molecule")
+        let shrank = "the PDF did not get smaller: "
+            + "\(on.bytes.count) bytes with the bar, "
+            + "\(off.bytes.count) without"
+        #expect(off.bytes.count < on.bytes.count, "\(shrank)")
+    }
+
+    /// **AND THE SVG AGREES WITH THE PDF**, which is what putting the gate
+    /// in `pointsPerAngstrom` rather than in each serialiser buys: the two
+    /// containers cannot disagree about whether the bar is there.
+    @Test("the SVG honours the same two buttons")
+    func svgHonoursTheButtons() throws {
+        let script = ["load 1ubq", "hide water",
+                      "show the protein as cartoon",
+                      "colour the protein by chain"]
+        guard let both = try VectorFigureTests.figure(script, container: .svg,
+                                         legend: true, scaleBar: true),
+              let neither = try VectorFigureTests.figure(script, container: .svg,
+                                            legend: false, scaleBar: false)
+        else { return }
+        #expect(both.layers.legendText)
+        #expect(!neither.layers.legendText)
+        #expect(neither.bytes.count < both.bytes.count,
+                "the SVG is the same size with the furniture and without")
     }
 }

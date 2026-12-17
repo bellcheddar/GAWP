@@ -174,6 +174,20 @@ struct SourceAssertionReachTests {
         // every file in this directory, and caught a `shadow(` here before
         // this list did.
         "AboutCard.swift",
+        // **THE EXPORT PANEL'S FOUR CONTROLS.** Marc, 2026-12-17. Two
+        // assertions DO reach it, and they are named here so the next
+        // reader does not have to go looking: `AppSurfaceTests` reads every
+        // file in this directory (which is how `AboutCard` was caught), and
+        // its `filePanelsCarryNoParameters` opens this one BY NAME to check
+        // that the view does none of its own arithmetic — §7.3 tell 4 is
+        // narrowed rather than dropped and that is the narrowing.
+        //
+        // Everything the panel decides is `FigureOptions` in GAWPStyle,
+        // where `FigureOptionsTests` measures it: the defaults, the
+        // resolutions offered, the pixel width the two pulldowns compose
+        // to, and the sentence the choice writes. What is left here is
+        // `NSGridView` and `NSPopUpButton`, which only a panel can answer.
+        "ExportOptionsView.swift",
     ]
 
     @Test("the app target has not gained a file the assertions cannot see")

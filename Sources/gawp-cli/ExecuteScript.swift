@@ -2446,6 +2446,13 @@ func executeScript(_ script: Script, to outPath: String,
             widthMillimetres: Double(preset.widthMillimetres),
             ground: ground, samples: samples,
             provenance: record, measurements: placedMeasurements,
+            // **THE CLI'S ANSWER IS THE OLD BEHAVIOUR, STATED.** It has no
+            // panel to ask on, and a script is the only thing it has to go
+            // by — so until `with a legend` and `without a scale bar` are
+            // words the grammar knows, this is where the previous defaults
+            // live: both on, which is what every figure `gawp-cli` has ever
+            // written carried. The app's panel is what changes them.
+            legend: true, scaleBar: true,
             container: vectorContainer, to: outPath)
         print("layers    vector: \(layers.cartoonFacets) cartoon facets"
               + (layers.surfaceFacets == 0 ? ""

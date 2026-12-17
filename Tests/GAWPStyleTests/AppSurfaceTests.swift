@@ -121,22 +121,66 @@ struct AppSurfaceTests {
         #expect(src.contains("TextField"))
     }
 
-    /// AND THE FILE PANELS STAY FILE PANELS.
+    /// AND THE FILE PANELS STAY FILE PANELS — WITH ONE EXCEPTION, NAMED.
     ///
-    /// Allowing them re-opens the door tell 4 closed: `accessoryView` lets a
-    /// save panel carry arbitrary controls, and a "while you're here, set the
-    /// DPI and the preset and the background" panel is precisely the modal
-    /// parameter dialog §7.1 refuses — wearing the one costume this suite now
-    /// lets through.
+    /// This read `!src.contains("accessoryView")`, under a comment predicting
+    /// the exact request that arrived: *"a 'while you're here, set the DPI
+    /// and the preset and the background' panel is precisely the modal
+    /// parameter dialog §7.1 refuses"*. On 2026-12-17 Marc asked for it:
+    /// *"On the export figure popup, let's build out the options: pulldown
+    /// for resolutions, pulldown for common layouts, radio buttons to show
+    /// legend, and scale bar (off by default)."*
     ///
-    /// So the exception is narrow and checked: the panels may choose a file
-    /// and nothing else. Parameters stay in the grammar, where a figure's
-    /// settings are a script line a reader can see.
+    /// **THE TELL IS "A MODAL DIALOG FOR EVERY PARAMETER", and this is not
+    /// that.** §7.3's objection is a parameter getting a dialog of its OWN —
+    /// a route into the scene that opens a window to ask a question. These
+    /// four are the parameters of the one operation that already raises a
+    /// panel, on that panel, where the user is already standing. No new
+    /// dialog exists and no parameter gained a route.
+    ///
+    /// So the guard is narrowed rather than dropped, and what it now checks
+    /// is the part that would actually hurt:
+    ///
+    /// 1. **ONE accessory view, on the EXPORT panel.** Open Structure… and
+    ///    Save Session… stay file panels, which is what the comment above
+    ///    was protecting.
+    /// 2. **IT DECIDES NOTHING.** Every rule — the defaults, the
+    ///    resolutions offered, the pixel width the two pulldowns compose to
+    ///    — is `FigureOptions`', in a module a test bundle can import. A
+    ///    view that worked out its own widths would be the second source
+    ///    this repository keeps finding.
+    /// 3. **THE CHOICE BECOMES A SCRIPT LINE.** §1 is the part of §7.1 that
+    ///    matters here: *"parameters stay in the grammar, where a figure's
+    ///    settings are a script line a reader can see."* The layout and the
+    ///    resolution do. The legend and the scale bar cannot yet — the
+    ///    grammar has no word for either — and `FigureOptionsTests` holds
+    ///    the test that goes red when one is added.
     @Test("the file panels choose a file and nothing else")
     func filePanelsCarryNoParameters() throws {
         let src = try Self.appSource()
-        #expect(!src.contains("accessoryView"),
-                "a file panel carries parameter controls — tell 4 in disguise")
+        let views = src.components(separatedBy: "accessoryView").count - 1
+        #expect(views <= 1,
+                "\(views) file panels carry controls — tell 4 in disguise")
+        if views == 1 {
+            // On the export panel, and nowhere near the other two. The
+            // export branch is the only one that builds an options view.
+            #expect(src.contains("panel.accessoryView = accessory"),
+                    "an accessory view is attached somewhere unnamed")
+            #expect(src.contains("ExportOptionsView(options:"),
+                    "the accessory view is not the export options view")
+            // AND THE CHOICE IS A SENTENCE. Without this the panel would be
+            // the parameter dialog the tell refuses: a way to change the
+            // figure that leaves no line behind it.
+            #expect(src.contains("onStatement(options.sentence)"),
+                    "the panel's choice never reaches the script — §1")
+        }
+        // IT DECIDES NOTHING. `FigureOptions` owns every rule; the view may
+        // read it and must not do the arithmetic itself.
+        let view = try Self.code(at: "Sources/GAWPApp/ExportOptionsView.swift")
+        for own in ["25.4", "minimumDPI *", "/ 25.4", "* 25.4"] {
+            #expect(!view.contains(own),
+                    "the options view works out its own sizes — \(own)")
+        }
         // And they are raised only from the two commands that mean "pick a
         // file", never as a response to loading or rendering something.
         let opens = src.components(separatedBy: "NSOpenPanel(").count - 1

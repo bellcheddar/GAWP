@@ -58,6 +58,16 @@ public enum VectorFigure {
                              // furniture is exactly that shape of argument,
                              // and it reached the PDF path through nobody.
                              measurements: [MeasurementLines.Placed],
+                             /// **THE EXPORT PANEL'S TWO RADIO BUTTONS.**
+                             /// Marc, 2026-12-17. No defaults, for the
+                             /// reason the comment above `measurements`
+                             /// gives in full: a figure's furniture is
+                             /// exactly the shape of argument that reaches
+                             /// one writer and not the other, and this
+                             /// writer is the one it did not reach last
+                             /// time.
+                             legend: Bool,
+                             scaleBar: Bool,
                              // **WHICH VECTOR CONTAINER, WITH NO DEFAULT.**
                              // Task 4b.6 added SVG beside the PDF, and a
                              // default here would have let one of the two
@@ -163,7 +173,11 @@ public enum VectorFigure {
         let halfHeight = Double(camera.distance)
             * tan(Double(camera.fieldOfView) * .pi / 360)
         let pointsPerMillimetre = 72.0 / 25.4
-        let pointsPerAngstrom = halfHeight > 0
+        // **ZERO MEANS NO BAR**, which is the test both serialisers already
+        // make — `if pointsPerAngstrom > 0`. So "hide the scale bar" is
+        // said in the scale rather than in a second branch inside each
+        // writer, and the two containers cannot disagree about it.
+        let pointsPerAngstrom = (halfHeight > 0 && scaleBar)
             ? heightMillimetres * pointsPerMillimetre / (2 * halfHeight) : 0
 
         // ONE FIGURE, TWO SERIALISERS. Everything above — the facets, the
@@ -176,7 +190,8 @@ public enum VectorFigure {
                 raster: needsRaster ? rasterPixels : nil,
                 rasterWidth: needsRaster ? pixelWidth : 0,
                 rasterHeight: needsRaster ? pixelHeight : 0,
-                facets: surfaceFacets + facets, legend: state.legend,
+                facets: surfaceFacets + facets,
+                legend: legend ? state.legend : nil,
                 widthMillimetres: widthMillimetres,
                 heightMillimetres: heightMillimetres,
                 measurements: measurements,
@@ -188,7 +203,8 @@ public enum VectorFigure {
                 raster: needsRaster ? rasterPixels : nil,
                 rasterWidth: needsRaster ? pixelWidth : 0,
                 rasterHeight: needsRaster ? pixelHeight : 0,
-                facets: surfaceFacets + facets, legend: state.legend,
+                facets: surfaceFacets + facets,
+                legend: legend ? state.legend : nil,
                 widthMillimetres: widthMillimetres,
                 heightMillimetres: heightMillimetres,
                 measurements: measurements,
@@ -206,7 +222,7 @@ public enum VectorFigure {
 
         return Layers(cartoonFacets: facets.count,
                       surfaceFacets: surfaceFacets.count,
-                      legendText: state.legend != nil,
+                      legendText: legend && state.legend != nil,
                       rasterAtoms: needsRaster ? visibleAtoms : nil,
                       rasterIncludesSurface: state.surfaceField != nil)
     }

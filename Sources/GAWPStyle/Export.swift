@@ -388,11 +388,29 @@ public struct ExportClause: Sendable, Equatable {
     /// writable. Who can write what is answered by the caller, loudly.
     public let format: String
 
+    /// **`export at 600 dpi`, WHICH THIS NEVER READ.**
+    ///
+    /// The clause has parsed since `at-resolution` was added — `ParserClauses`
+    /// discriminates it from `at 1200x900` one word along, under a comment
+    /// saying *"without it the `at` branch took `300` as a SIZE … which is how
+    /// this looked built"* — and `gawp-cli` reads it. `ExportClause` did not,
+    /// and the app called `preset.pixelWidth()` with no argument, so **every
+    /// figure ⌘E ever wrote came out at the preset's minimum dpi whatever the
+    /// script asked for**. A clause that parses, round-trips, writes a card
+    /// and changes nothing, whose entire content is a number the exporter is
+    /// supposed to use.
+    ///
+    /// Nil when the script says nothing, which is the common case and means
+    /// the preset's own minimum — unchanged for every script that never
+    /// mentions dpi.
+    public let dpi: Int?
+
     public init(preset: JournalPreset = .natureSingle, format: String = "png",
-                askedSize: String? = nil) {
+                askedSize: String? = nil, dpi: Int? = nil) {
         self.preset = preset
         self.format = format
         self.askedSize = askedSize
+        self.dpi = dpi
     }
 
     /// Whether the figure will come out at a different size from the one the
@@ -431,6 +449,7 @@ public struct ExportClause: Sendable, Equatable {
         var preset = JournalPreset.natureSingle
         var format = "png"
         var askedSize: String?
+        var dpi: Int?
         // **ONE LIST, which this had its own copy of.** A format added to
         // the grammar and not to this set was read as the default `png`, so
         // `export the ligand as pdb` would have written a picture. See
@@ -448,6 +467,15 @@ public struct ExportClause: Sendable, Equatable {
                 .operands.first {
                 askedSize = size
             }
+            // **AND THE RESOLUTION, which is a different `at`.** The parser
+            // already tells the two apart — a number followed by `dpi` is a
+            // print resolution and one followed by nothing is a pixel count —
+            // and reading one as the other would write a 300-pixel-wide figure
+            // and report success.
+            if let n = st.modifiers.first(where: { $0.kind == .atResolution })?
+                .operands.first, let v = Int(n) {
+                dpi = v
+            }
             for m in st.modifiers where m.kind == .asName {
                 guard let operand = m.operands.first else { continue }
                 if let p = JournalPreset(rawValue: operand) {
@@ -458,6 +486,6 @@ public struct ExportClause: Sendable, Equatable {
             }
         }
         return ExportClause(preset: preset, format: format,
-                            askedSize: askedSize)
+                            askedSize: askedSize, dpi: dpi)
     }
 }
