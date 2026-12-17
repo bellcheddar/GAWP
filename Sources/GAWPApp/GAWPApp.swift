@@ -11407,7 +11407,45 @@ struct CanvasWorkspace: View {
         }
 
         /// The camera the last frame was drawn from.
-        private var drawnCamera: Camera?
+        ///
+        /// **AND THE OVERLAYS READ IT, which is what they never did.** Marc,
+        /// 2026-12-17: *"Pocket interaction bonds do not drag smoothly with
+        /// the atoms they connect to when the structure is rotated; they
+        /// should always stay connected to the atoms they connect to."*
+        ///
+        /// This was `private` and read by `cameraMovedSinceLastFrame` alone —
+        /// a value named "the camera the last frame was drawn from", holding
+        /// exactly what every overlay needs, reachable from one line of the
+        /// engine and from nothing that draws. The four overlays were each
+        /// handed `camera: { engine.camera }`: the camera as it is NOW, on
+        /// SwiftUI's own tick, while the pixels under them were built on the
+        /// display link's tick from whatever the camera was then. A drag
+        /// delivers several events per displayed frame, so between the two
+        /// reads the molecule's camera has moved and the lines' has not
+        /// caught up — or has run ahead. The lines detach from the atoms in
+        /// the direction of the drag, which is the complaint.
+        ///
+        /// **THIS DOES NOT CLOSE THE WHOLE GAP, and the part left is named.**
+        /// `maximumDrawableCount` is 3, so a frame drawn now reaches the
+        /// glass up to two frames later; `drawnCamera` is the most recently
+        /// DRAWN frame's camera, not the one being displayed. What is removed
+        /// is the mismatch between two different clocks reading one moving
+        /// value, which is the larger term and the only one that grows with
+        /// how fast the hand moves. Closing the rest means recording the
+        /// camera in the drawable's own `addPresentedHandler`, which fires
+        /// off the main actor and so needs somewhere race-free to put a
+        /// `Camera` — not a change to make without a screen to watch it on.
+        ///
+        /// Read-only on purpose: the draw closure is the only writer, through
+        /// `cameraMovedSinceLastFrame()`, and a second writer would be the
+        /// two-sources defect this value exists to remove.
+        private(set) var drawnCamera: Camera?
+
+        /// **WHAT AN OVERLAY SHOULD PROJECT FROM.** The camera the pixels
+        /// beneath it were drawn with, or the live one before any frame has
+        /// been drawn — on the first frame there is nothing on the glass to
+        /// disagree with.
+        var overlayCamera: Camera { drawnCamera ?? camera }
 
         /// **A MOVED CAMERA DISCARDS WHAT WAS ACCUMULATED, once per FRAME.**
         ///
@@ -15205,7 +15243,7 @@ struct CanvasWorkspace: View {
                 if let structure, !labelled.isEmpty {
                     ViewportLabelOverlay(structure: structure,
                                          residues: labelled,
-                                         camera: { engine.camera },
+                                         camera: { engine.overlayCamera },
                                          theme: theme)
                 }
             }
@@ -15230,7 +15268,7 @@ struct CanvasWorkspace: View {
                     MeasurementOverlay(
                         structure: structure,
                         results: measurements,
-                        camera: { engine.camera },
+                        camera: { engine.overlayCamera },
                         theme: theme)
                 }
             }
@@ -15239,7 +15277,7 @@ struct CanvasWorkspace: View {
                     ViewportAnnotationOverlay(
                         structure: structure,
                         annotations: assertions,
-                        camera: { engine.camera },
+                        camera: { engine.overlayCamera },
                         theme: theme)
                 }
             }
@@ -15252,7 +15290,7 @@ struct CanvasWorkspace: View {
                 if let structure, !sites.isEmpty, siteMarkersVisible {
                     ViewportSiteOverlay(
                         structure: structure, sites: sites,
-                        camera: { engine.camera }, theme: theme,
+                        camera: { engine.overlayCamera }, theme: theme,
                         onStatement: onStatement)
                 }
             }
@@ -15773,6 +15811,15 @@ struct CanvasWorkspace: View {
                         }
                         InteractionTest.run(
                             window: w,
+                            // **THE LIVE CAMERA, NOT `overlayCamera`.** The four
+                            // overlays read the camera the last frame was drawn
+                            // with, so the lines sit where the pixels are. A
+                            // harness that MEASURES camera movement must not:
+                            // reading the drawn value would have `--dragtest` and
+                            // `--zoomtest` measuring a lagged copy of the thing
+                            // they exist to measure, and every budget in
+                            // `BENCHMARKS.md` would move under them for no reason
+                            // anybody could see.
                             camera: { engine.camera },
                             // In DRAWABLE PIXELS, the space `pickLive`
                             // takes. The hover check needs somewhere the
