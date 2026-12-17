@@ -122,6 +122,26 @@ public enum MenuCatalogue {
         MenuCommand("Look at Everything", "look at atoms", key: "0"),
         MenuCommand("Look at the Ligand", "look at the ligand",
                     key: "0", shift: true),
+        // **⌘J, THE THIRD BULLET OF THE SMALLEST THING WORTH SHIPPING.**
+        //
+        // Marc chose concept D on 2026-12-17, whose keyboard column gives
+        // ⌘J to the centre of rotation on every device, and the decision
+        // sheet's own order put this third: *"⌘J in the View menu as 'Look
+        // at Selection'"*.
+        //
+        // **IT IS A RE-FRAME, NOT A PIVOT MOVE, and the title says so.**
+        // Concept D's row is headed "Centre of rotation", and `look at` does
+        // more than that: it frames. Calling the item "Centre on Selection"
+        // would promise a pivot that moves while the view stays put, which
+        // is a gesture GAWP does not have — the pivot rows are still
+        // `.planned` in `NavigationBindings`. So the item says what the
+        // sentence does.
+        //
+        // `the selection` is a pronoun the resolver binds, so this writes
+        // nothing new into the grammar — `look at the selection`
+        // canonicalises unchanged, which `MenuCatalogueTests` checks for
+        // every item here by parsing it.
+        MenuCommand("Look at Selection", "look at the selection", key: "j"),
     ]
 
     /// **THE STYLES AND RAMPS, IN ONE PLACE.**

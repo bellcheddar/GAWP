@@ -163,8 +163,15 @@ public enum ViewportLabels {
     /// The Cα rather than the centroid wherever there is one, because that is
     /// where the cartoon actually runs — a label anchored to the centroid of a
     /// long sidechain floats off the ribbon it is naming.
-    static func anchor(of r: Int, in s: Structure,
-                       caID: Int32?) -> SIMD3<Float>? {
+    /// **PUBLIC SINCE 2026-12-17, so the pivot centres where the label
+    /// points.** Concept D's double-tap re-centres the view on a residue,
+    /// and "the residue" has to mean the same point to both — a pivot on the
+    /// centroid under a label on the Cα would put the swing centre visibly
+    /// off the thing it is named for on any long sidechain. One answer, two
+    /// readers, which is the rule this file's own `screenPoint` was made
+    /// public for a week earlier.
+    public static func anchor(of r: Int, in s: Structure,
+                              caID: Int32?) -> SIMD3<Float>? {
         let res = s.residues[r]
         guard !res.atoms.isEmpty else { return nil }
         if let caID {
@@ -177,6 +184,16 @@ public enum ViewportLabels {
             sum += SIMD3(s.atoms.x[i], s.atoms.y[i], s.atoms.z[i])
         }
         return sum / Float(res.atoms.count)
+    }
+
+    /// The `CA` name id for this structure, or nil when it has none.
+    ///
+    /// Exposed with `anchor` so a caller cannot look it up differently:
+    /// `s.atomNames.firstIndex(of: "CA")` appears twice in this file already
+    /// and a third copy in the app would be the two-sources defect in its
+    /// purest form.
+    public static func alphaCarbonID(in s: Structure) -> Int32? {
+        s.atomNames.firstIndex(of: "CA").map { Int32($0) }
     }
 }
 

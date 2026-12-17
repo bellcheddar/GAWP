@@ -57,16 +57,36 @@ struct NavigationBindingsTests {
         }
     }
 
-    /// **THE THREE THAT ALREADY WORKED.** Marc's message opened by asking for
-    /// translation; translation has been there since the camera was built.
-    /// If any of these three ever stops being `.works`, the hint goes quiet
-    /// and the help page loses a row — so they are named rather than counted.
-    @Test("the three bindings that already worked are the live ones")
+    /// **THE THREE THAT ALREADY WORKED, AND THE ONE THAT WAS BUILT.**
+    ///
+    /// Marc's message opened by asking for translation; translation has been
+    /// there since the camera was built, and the first three rows went live
+    /// on 2026-12-17 by being written down rather than by being built.
+    /// `Centre on a residue` is the first row of this table that went live
+    /// because the gesture was wired — `MetalLayerHost.onDoubleClick` and
+    /// `CanvasWorkspace.recentreSentence`, the same day.
+    ///
+    /// Named rather than counted: if any of these stops being `.works` the
+    /// hint goes quiet and the help page loses a row, and a count would not
+    /// say which.
+    @Test("the live bindings are the three that worked and the one built")
     func theLiveOnes() {
         let live = NavigationBindings.all.filter(\.status.isLive)
         let actions = Set(live.map(\.action))
-        #expect(actions == ["Turn the figure", "Move the figure", "Zoom"],
+        #expect(actions == ["Turn the figure", "Move the figure", "Zoom",
+                            "Centre on a residue"],
                 "the live set changed: \(actions.sorted())")
+        // The re-centre is live on BOTH devices: macOS reports a two-finger
+        // tap as a click on the same `mouseUp`, so routing the mouse row
+        // routed the trackpad row too, and claiming one without the other
+        // would be a row the table cannot back up.
+        for d in [PointingDevice.mouse, .trackpad] {
+            let missing = "`Centre on a residue` is not live on \(d.rawValue)"
+            #expect(NavigationBindings.all.contains {
+                $0.action == "Centre on a residue" && $0.device == d
+                    && $0.status.isLive
+            }, "\(missing)")
+        }
         #expect(NavigationBindings.all.contains {
             $0.gesture == "⇧-drag" && $0.status.isLive
         }, "⇧-drag is no longer live — the translation Marc asked for")
@@ -97,14 +117,48 @@ struct NavigationBindingsTests {
     func firstLoadHintReadsOffTheTable() {
         let hint = NavigationBindings.firstLoadHint(on: .mouse)
         #expect(hint == "drag turns · scroll zooms", "the hint is `\(hint)`")
-        // **AND IT IS GENERATED.** Every word of it must be a gesture the
-        // table carries, or the hint is a fourth copy of the bindings.
+        // **AND IT IS GENERATED.** Every clause must be a live row's own
+        // gesture and verb, or the hint is a fourth copy of the bindings.
+        //
+        // Matched against whole gestures rather than first words: the table
+        // carries `double-click it` and `two-finger double-tap`, and
+        // splitting a clause on spaces checked `double-click`, which no row
+        // carries. The check passed only because every live gesture
+        // happened to be one word.
         for piece in hint.components(separatedBy: " · ") {
-            let gesture = piece.components(separatedBy: " ").first ?? ""
-            #expect(NavigationBindings.all.contains {
-                $0.gesture == gesture && $0.status.isLive
-            }, "the hint says `\(gesture)`, which no live row carries")
+            let row = NavigationBindings.all.first {
+                $0.status.isLive && piece.hasPrefix("\($0.gesture) ")
+            }
+            let unknown = "the hint says `\(piece)`, whose gesture no live "
+                + "row carries"
+            #expect(row != nil, "\(unknown)")
         }
+    }
+
+    /// **AND THE HINT LEAVES OUT WHAT NEEDS AN ATOM UNDER THE POINTER.**
+    ///
+    /// It is read once, before the user has pointed at anything. A double-
+    /// click on background writes nothing by design, so a hint promising it
+    /// would be wrong wherever the pointer happened to be and would teach a
+    /// new user that GAWP ignores them.
+    @Test("the hint offers only gestures that work anywhere on the canvas")
+    func hintSkipsTargetedGestures() {
+        let hint = NavigationBindings.firstLoadHint(on: .mouse)
+        for b in NavigationBindings.all where b.status.isLive
+            && b.needsATarget {
+            let promised = "the hint promises `\(b.gesture)`, which does "
+                + "nothing unless an atom is under the pointer"
+            #expect(!hint.contains(b.gesture), "\(promised)")
+        }
+        // And the rule is not vacuous: something IS live and targeted.
+        #expect(NavigationBindings.all.contains {
+            $0.status.isLive && $0.needsATarget
+        }, "no live row needs a target, so this test proves nothing")
+        // While the help section, read with the molecule in front of you,
+        // still lists it.
+        #expect(NavigationBindings.helpRows().contains {
+            $0.action.hasPrefix("Centre on")
+        }, "the help page does not mention the re-centre at all")
     }
 
     /// Holding ⇧ is the whole of legend option 2 today: it is the one
@@ -139,7 +193,7 @@ struct NavigationBindingsTests {
     @Test("the help section lists each live action once")
     func helpRowsAreOnePerAction() {
         let rows = NavigationBindings.helpRows()
-        #expect(rows.count == 3, "\(rows.count) sections, expected 3")
+        #expect(rows.count == 4, "\(rows.count) sections, expected 4")
         #expect(Set(rows.map(\.action)).count == rows.count,
                 "an action is listed twice")
         for row in rows {

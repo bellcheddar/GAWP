@@ -1,7 +1,9 @@
 import Testing
 import Foundation
+import simd
 @testable import GAWPStyle
 @testable import GAWPRender
+@testable import GAWPGrammar
 
 /// **A BINDING CANNOT BE DOCUMENTED AND NOT EXIST.**
 ///
@@ -111,5 +113,111 @@ struct NavigationBindingsReachTests {
             location: CGPoint(x: 7, y: 9),
             translation: CGSize(width: 10, height: 10), lastDrag: .zero)
         #expect(lasso == .lasso(CGPoint(x: 7, y: 9)))
+    }
+}
+
+/// **A RE-CENTRE MOVES THE PIVOT AND NOT THE ZOOM.**
+///
+/// `PivotRecentreTests` in `GAWPStyleTests` holds the sentence — that it
+/// parses, canonicalises to itself, uses `pan` rather than `lookAt`, and
+/// writes its numbers the way the drag does. It cannot hold this one:
+/// `Camera` is in `GAWPRender` and `GAWPStyle` does not depend on it.
+///
+/// The claim is the one the menu item's title rests on. Concept D's row is
+/// headed "Centre of rotation", and a sentence that parsed, read back
+/// correctly and quietly changed the distance would pass every test in the
+/// other file.
+@Suite("a re-centre moves the pivot and leaves the zoom alone")
+struct PivotRecentreCameraTests {
+
+    @Test("moving the target does not move the distance")
+    func targetMovesAlone() {
+        var camera = Camera(isOrthographic: false)
+        camera.target = SIMD3<Float>(0, 0, 0)
+        let distance = camera.distance
+        let eye = camera.eye
+        camera.target = SIMD3<Float>(5, -3, 2)
+        #expect(camera.distance == distance,
+                "the pivot moved and took the zoom with it")
+        let stuck = "the target moved and the eye did not, so the camera "
+            + "is looking somewhere else from the same place"
+        #expect(camera.eye != eye, "\(stuck)")
+    }
+
+    /// **AND `lookAt` IS THE ONE THAT DOES BOTH**, which is why the
+    /// re-centre is not written as one. If framing ever stopped changing
+    /// the distance, `pan` and `look at` would be the same verb and this
+    /// distinction — and the menu item's title — would be arbitrary.
+    @Test("framing is the verb that does move the distance")
+    func framingMovesIt() throws {
+        var camera = Camera(isOrthographic: false)
+        let s = try VectorFigureTests.structure("1ubq.cif")
+        let before = camera.distance
+        _ = camera.frame(on: Array(0..<s.atomCount), in: s)
+        let same = "framing left the distance alone, so `pan` and `look "
+            + "at` are the same gesture and the item's title is arbitrary"
+        #expect(camera.distance != before, "\(same)")
+    }
+}
+
+/// **THE RE-CENTRE'S POINT, ON A REAL STRUCTURE.**
+///
+/// The reach tests in `GAWPStyleTests` say the app calls
+/// `ViewportLabels.anchor` and `PivotRecentre.sentence`; neither says the
+/// pair produces a usable point on a real molecule. The app target is not
+/// testable and the pick needs a window, so this exercises the half that
+/// does not: residue → anchor → sentence, which is every line of
+/// `recentreSentence` after the pick.
+@Suite("where a double-tap puts the pivot on a real structure")
+struct PivotAnchorTests {
+
+    @Test("every residue of 1UBQ yields a sentence the grammar accepts")
+    func everyResidue() throws {
+        let s = try VectorFigureTests.structure("1ubq.cif")
+        let caID = ViewportLabels.alphaCarbonID(in: s)
+        #expect(caID != nil, "1UBQ has no atom named CA")
+        var written = 0
+        for r in 0..<s.residueCount {
+            guard let p = ViewportLabels.anchor(of: r, in: s, caID: caID)
+            else { continue }
+            let line = PivotRecentre.sentence(x: p.x, y: p.y, z: p.z)
+            let refused = "residue \(r) anchors at \(p) and writes "
+                + "`\(line)`, which the grammar refuses"
+            #expect((try? Canon.parse(line)) != nil, "\(refused)")
+            written += 1
+        }
+        #expect(written == s.residueCount,
+                "\(written) of \(s.residueCount) residues anchor anywhere")
+    }
+
+    /// **THE Cα, NOT THE CENTROID, where there is one** — the claim the
+    /// anchor was made public on. An arginine's centroid is over a Å from
+    /// its Cα, which is a pivot visibly off the ribbon it is named for.
+    @Test("it centres on the alpha carbon, not the sidechain's middle")
+    func notTheCentroid() throws {
+        let s = try VectorFigureTests.structure("1ubq.cif")
+        let caID = try #require(ViewportLabels.alphaCarbonID(in: s))
+        var differed = 0
+        for r in 0..<s.residueCount {
+            let res = s.residues[r]
+            guard res.atoms.count > 4 else { continue }
+            guard let onCA = ViewportLabels.anchor(of: r, in: s, caID: caID),
+                  let centroid = ViewportLabels.anchor(of: r, in: s,
+                                                       caID: nil)
+            else { continue }
+            if simd_length(onCA - centroid) > 0.5 { differed += 1 }
+            // And the point IS an atom of the residue, which a centroid
+            // need not be — the pivot has to sit on the molecule.
+            let sits = res.atoms.contains {
+                simd_length(SIMD3(s.atoms.x[$0], s.atoms.y[$0],
+                                  s.atoms.z[$0]) - onCA) < 0.001
+            }
+            let adrift = "residue \(r) anchors at \(onCA), which is not "
+                + "any of its atoms"
+            #expect(sits, "\(adrift)")
+        }
+        let blind = "no residue's Cα differs from its centroid by 0.5 Å, "
+            + "so this test cannot tell the two apart and proves nothing"
+        #expect(differed > 20, "\(blind)")
     }
 }

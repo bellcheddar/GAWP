@@ -12646,6 +12646,659 @@ struct CanvasWorkspace: View {
     /// the ⌘ flag to `onClick` made that expression unsolvable in reasonable
     /// time, and this file's comments have twice recorded where its
     /// type-checker budget runs out.
+    /// **A DOUBLE-TAP RE-CENTRES THE VIEW ON THE RESIDUE UNDER IT.**
+    ///
+    /// Concept D's "Centre of rotation" row, which Marc chose on 2026-12-17,
+    /// and the decision sheet's answer to his own ⌃-drag example: *"A drag
+    /// should be free XY, not a re-centre … A click or double-tap with no
+    /// drag should re-centre the pivot on that residue."* Snapping the pivot
+    /// at drag START is a jump at the moment the hand expects continuity —
+    /// the same shape as the lurch already fixed in the orbit path — so the
+    /// re-centre goes on the gesture with no continuity to break.
+    ///
+    /// **THE SAME POINT THE LABEL POINTS AT.** `ViewportLabels.anchor` is the
+    /// Cα where there is one and the centroid where there is not, and it was
+    /// made public for this: a pivot on the centroid under a label on the Cα
+    /// would put the swing centre visibly off the residue it is named for on
+    /// any long sidechain.
+    ///
+    /// **AND IT WRITES A SENTENCE, like every other route into the camera.**
+    /// §1 allows none that does not, and the camera is rebuilt from the
+    /// script after every statement — a target set directly here would be
+    /// undone by the next line typed.
+
+    /// **THE FRAME, EXTRACTED FOR THE TYPE-CHECKER — this file's third
+    /// time, and the comments above predicted it twice.**
+    ///
+    /// This was the `draw:` closure literal inside `MetalCanvas(...)`, about
+    /// 480 lines of it, which made the whole call ONE expression. Adding
+    /// `onDoubleClick` — concept D's centre of rotation, which Marc chose on
+    /// 2026-12-17 — pushed it over: *"unable to type-check this expression in
+    /// reasonable time"*, reported first 900 lines below the change and then,
+    /// after two smaller fixes, 300 lines above it. Neither line had anything
+    /// to do with the change, which is exactly what `handleViewportClick`'s
+    /// own comment says happens here.
+    ///
+    /// **NOTHING ABOUT THE FRAME CHANGED.** Every statement below is the
+    /// closure's, in its order, with its comments — the ordering of
+    /// `beginInteraction`, the orbit, `lastDrag` and `scheduleDragSentence`
+    /// is load-bearing for the frame budget and is measured by `--dragtest`,
+    /// so a reordering here would be invisible to every test and visible in
+    /// the viewport. It reads the same view state it captured, because a
+    /// method on this view reads it at call time rather than at construction
+    /// — which is strictly better: `MetalCanvas.updateNSView` exists to
+    /// refresh these closures precisely because a captured one goes stale.
+    /// **THE PINCH, EXTRACTED FOR THE TYPE-CHECKER.** Same cause as
+    /// `drawFrame` above: the canvas, its two gestures and its overlays are
+    /// one chain, and `onDoubleClick` put the chain over budget. A gesture
+    /// built in a method is a `some Gesture` the chain does not have to
+    /// solve.
+    ///
+    /// **IT IS WHAT MAKES CONCEPT D's ZOOM ROW TRUE ON A TRACKPAD.** The
+    /// scroll path is `ScrollZoom` and this is the pinch; both reach
+    /// `Camera.zoom(factor:)`, which is why `NavigationBindings` lists them
+    /// as one action with two gestures rather than two actions.
+    ///
+    /// `engine` is passed rather than unwrapped here because the caller has
+    /// already done it, and a second optional check inside a gesture body
+    /// would be a branch no test could reach.
+    private func pinchGesture(_ engine: Engine) -> some Gesture {
+        MagnifyGesture()
+            .onChanged { v in
+                engine.beginInteraction()
+                let f = Float(v.magnification / lastMagnification)
+                engine.camera.zoom(factor: f)
+                lastMagnification = v.magnification
+            }
+            .onEnded { _ in
+                lastMagnification = 1
+                engine.settle()
+                onCameraSentence(
+                    "zoom the view to "
+                    + "\(Self.coordinate(engine.camera.distance)) angstroms")
+            }
+    }
+
+    private func drawFrame(into drawable: CAMetalDrawable) {
+        // The closure this came out of was built inside `if let engine`, so
+        // every `engine.` below was already unwrapped. No engine means no
+        // canvas and therefore no frame, which is the answer it gave before —
+        // the same guard, and the same wording, as `handleViewportClick`.
+        guard let engine else { return }
+        // The figure owns its background (`STYLE.md` §7). This
+        // read `theme.viewportGround` under a comment claiming it
+        // showed "the figure's ground, not the app's" — and the
+        // theme's viewport ground IS the app's. Once there is a
+        // figure, the viewport shows what will be exported; before
+        // there is one, the chrome colour is all there is to show.
+        // **DARK MODE KEEPS A DARK CANVAS UNTIL THE SCRIPT ASKS
+        // FOR A GROUND.** Marc, 2026-11-28: "the dark mode has a
+        // white canvas background; make it black."
+        //
+        // The rule above — the viewport shows what will be exported
+        // — is right, and the white it was showing is a DEFAULT
+        // nobody asked for: §4 wants a white ground for journals, so
+        // a figure with no `colour the background` line exports
+        // white. Showing that default over a dark app is the
+        // complaint.
+        //
+        // So the default yields to the appearance and a STATED
+        // ground does not: `colour the background in white` is a
+        // decision about the figure and the viewport shows it, in
+        // either appearance. WYSIWYG therefore holds for every
+        // figure that says what its ground is, and the export is
+        // untouched either way — `figureGround` still decides what
+        // leaves the app.
+        let g = engine.statedGround
+            ?? (structure == nil || theme.appearance == .dark
+                ? theme.viewportGround
+                : Self.figureGround(figureAppearance))
+        // **A NEW GROUND IS A NEW PICTURE.** See
+        // `Engine.tracedGround`: the samples carry the ground they
+        // were traced against, so changing it has to throw them
+        // away or the canvas keeps showing the old one.
+        if engine.tracedGround != g {
+            engine.tracedGround = g
+            engine.accumulation?.reset()
+        }
+        // FRAME COUNTING, so "the viewport draws" is a measurement
+        // rather than a claim. `--frametest <seconds>` reports how
+        // many frames the display link actually produced and what the
+        // triple-buffer scheduler saw, then exits.
+        //
+        // This exists because the previous two commits asserted that
+        // the structure "reaches the viewport" when it reached a
+        // callback nobody called. A source-level test cannot tell
+        // those apart; a frame count can.
+        FrameCounter.shared.tick()
+        // The drawable wait, read off the host that measured it.
+        // Assignment rather than accumulation: the host holds the
+        // worst since its last reset, so the last frame's copy is
+        // the whole gesture's answer.
+        FrameCounter.shared.drawableWaitWorst =
+            engine.host.worstDrawableWaitMs
+        FrameCounter.shared.drawableWaitSlow =
+            engine.host.slowDrawableWaits
+        FrameCounter.shared.drawableWaits =
+            engine.host.drawableWaitCount
+        FrameCounter.shared.drawableWaitTotal =
+            engine.host.totalDrawableWaitMs
+        // **ON EVERY EXIT, which is the whole point of `defer`
+        // here.** The first version of this sat at the bottom of
+        // the closure, and the traced path returns before it: so
+        // "the worst single draw" read 0.0 ms through a drag in
+        // which every one of 179 frames was traced. A reading of
+        // zero from an instrument that was never reached looks
+        // exactly like a frame that cost nothing.
+        defer { FrameCounter.shared.tock() }
+        // TIER B, only while settled and only until it has.
+        //
+        // Carrying on past the sample target spends GPU time on an
+        // image that has stopped changing — §2 budgets ~250 ms for
+        // this, not the rest of the session.
+        // HOISTED out of the draw call below: inlined, the
+        // expression put the body past what the Swift type checker
+        // will attempt, which is the same limit this file already
+        // hit when the export was inlined into the view.
+        // **THE SPIN, ADVANCED BY ELAPSED TIME.**
+        //
+        // Not a fixed step per frame: that turns at whatever rate
+        // the renderer happens to achieve, so the same script spins
+        // at one speed on a cartoon and another on a capsid, and a
+        // caption describing the rotation would be unreproducible.
+        //
+        // Orbiting RESETS the accumulator, which is correct and also
+        // the reason a spinning figure stays on tier A: it is never
+        // still, so there is nothing to settle.
+        if let axis = spinAxis {
+            let now = Date().timeIntervalSinceReferenceDate
+            let dt = min(now - lastSpinTick, 0.25)
+            lastSpinTick = now
+            if dt > 0 {
+                let r = Spin.radians(forFrameOf: dt)
+                engine.camera.orbit(dx: axis.y * r + axis.z * r,
+                                    dy: axis.x * r)
+                engine.accumulation?.reset()
+                FrameCounter.shared.degreesTurned +=
+                    Double(r) * 180 / .pi
+            }
+        }
+        // Where the centre of the picture is. See
+        // `ChromeInsets.apply(to:)` for why it is asked every frame.
+        ChromeInsets.apply(to: engine)
+        let liveMaterial = Self.figureMaterial(sceneState)
+        // See `FrameCounter.cameraDistance`: the command bar needs
+        // this to resolve `zoom in` into an absolute sentence.
+        FrameCounter.shared.cameraDistance =
+            Double(engine.camera.distance)
+        // See `FrameCounter.cameraTarget`: `pan left` resolves into
+        // an absolute sentence and needs the basis to do it.
+        FrameCounter.shared.cameraTarget = engine.camera.target
+        // **AND WHERE THE EYE IS**, for `--movetest`: telling a
+        // window that moved under a still camera from a camera that
+        // turned needs the camera, and this block already carries
+        // the rest of it. It goes here rather than into
+        // `CentreProbe` because that probe is built inside the view
+        // body, and one more closure there put the type checker
+        // over its budget three statements away.
+        // **THE SOFT COLOUR BOUNDARY, IN THE APP TOO.**
+        //
+        // `SurfaceBuilder.seamBand` packs a blend into `normal.w`
+        // and `gawp-cli` switched it on around its surface layer.
+        // Nothing in the app ever did, so the fix Marc asked for —
+        // *"smoother transitions between colors, and not straight
+        // line edge transitions"*, 2026-12-14 — was in exported
+        // figures and NOT in the window he looked at. The repo's
+        // commonest defect: wired into one path of four.
+        //
+        // Set for the WHOLE frame rather than around the raster
+        // draw, because a settled viewport shows the TRACED frame
+        // and that is the one he stops on. The first version wrapped
+        // only the raster call and the boundary went hard the moment
+        // the camera came to rest.
+        //
+        // Only when the surface is alone in the ribbon buffer: the
+        // cartoon packs its pick id into that same channel, so a
+        // surface over a cartoon is one draw, one uniform, and
+        // cannot have both. The pick pass above zeroes it outright.
+        engine.renderer.seamBand =
+            engine.scene?.surfaceInRibbon == true
+                ? InterleavedMesh.seamBand : 0
+        FrameCounter.shared.cameraEye = engine.camera.eye
+        FrameCounter.shared.canvasAtoms = engine.geometry.atomCount
+        FrameCounter.shared.cameraRight = engine.camera.right
+        FrameCounter.shared.cameraUp = engine.camera.up
+        // Spelled out rather than inferred: with one more closure
+        // in this function the type checker gave up on the one-line
+        // form ("unable to type-check this expression in reasonable
+        // time"), and an expression that compiles only while nothing
+        // near it grows is a trap for the next edit.
+        let halfAngle: Float = engine.camera.fieldOfView
+            * Float.pi / 360
+        FrameCounter.shared.cameraHalfHeight =
+            engine.camera.distance * tan(halfAngle)
+        // A traced figure needs far more samples than a rastered
+        // one to stop being speckled: see `ExportSampling.liveTraced`.
+        // **WHETHER IT WILL TRACE, not whether it was asked to.**
+        //
+        // A figure that asks for shadows and cannot have them — a
+        // surface, or a GPU with no ray tracing — still rasters, and
+        // a jittered raster is converged at 20. Keying the target
+        // off the REQUEST alone sent those figures chasing 256
+        // raster samples for an image that stopped improving at 20,
+        // which is twelve times the GPU for nothing.
+        // **ONE RULE, ASKED — NOT RE-IMPLEMENTED.** This was a
+        // six-term conjunction repeating every check
+        // `prepareTracer` makes, and because it GATED the call to
+        // `prepareTracer`, a figure that could not be traced
+        // silenced the only function that would have said so. 1HHO
+        // opened with `with shadows` in its script and rastered
+        // without a word. See `Engine.whyNotTraced`.
+        let askedForShadows = TracedFigure.wanted(sceneState)
+        let cannotTrace = askedForShadows
+            ? engine.whyNotTraced(scene: sceneState,
+                                  state: engine.scene)
+            : nil
+        let wantsTracing = askedForShadows && cannotTrace == nil
+        FrameCounter.shared.wantsTracing = wantsTracing
+        FrameCounter.shared.askedForShadows = askedForShadows
+        // Before `settling` is read, which asks the accumulator.
+        let cameraMoved = engine.cameraMovedSinceLastFrame()
+        FrameCounter.shared.drawableWidth = drawable.texture.width
+        let settleTarget = wantsTracing
+            ? ExportSampling.liveTraced : ExportSampling.settle
+        let settling = engine.tier == .settled
+            && engine.accumulation?
+                .hasSettled(target: settleTarget) == false
+        // **AND A TRACED FIGURE STAYS ON SCREEN ONCE IT IS DRAWN.**
+        //
+        // The traced branch below used to be gated on `settling`,
+        // which is false the moment accumulation reaches its twenty
+        // samples. So the figure traced, finished, and the very next
+        // frame fell through to the rasteriser and painted over it —
+        // for exactly twenty frames of every settle, which the gate
+        // reported all along as "20 of 174 frames path traced live"
+        // without anyone reading it as 154 frames of overwriting.
+        //
+        // Harmless while `with shadows` was something you asked for.
+        // From the day it became the default it was EVERY load, and
+        // from outside it looked like ray tracing not working at all:
+        // a flash of the good figure, then the plain one.
+        //
+        // `.settled` is the whole condition now. Settling traces a
+        // new sample; settled re-presents what is already there, so
+        // holding the picture costs no sample a frame.
+        // **A DRAG TRACES TOO, which it used not to.**
+        //
+        // The refusal here read "§2 budgets 8.3 ms for an
+        // interactive frame and a traced sample does not fit in it",
+        // and that was written when tier C drew only spheres. It is
+        // no longer true: a scripted spin of 1ubq traces every frame
+        // at 59.6 fps, 121° turned, because a spin leaves the tier
+        // `.settled` and so was never subject to this test. A drag
+        // calls `beginInteraction`, dropped to `.interactive`, and
+        // got the rasteriser — which is why Marc could watch a
+        // figure ray-trace while a script turned it and not while he
+        // turned it himself.
+        //
+        // A moving frame cannot accumulate, so it is one sample and
+        // therefore noise; `drawTraced` filters anything under
+        // `denoiseBelow` through the à-trous denoiser the export
+        // already uses. The budget is measured, not assumed: if a
+        // traced drag misses it on a real figure, the number says so
+        // rather than a comment.
+        let tracingNow = engine.tier == .settled
+            || engine.tier == .interactive
+        FrameCounter.shared.settledSamples =
+            engine.accumulation?.samples ?? 0
+        // **LIVE TIER C.** When the script asks for shadows and the
+        // camera has stopped, the settled tier refines by TRACING
+        // rather than by jittered raster. Dragging stays raster:
+        // §2 budgets 8.3 ms for an interactive frame and a traced
+        // sample does not fit in it.
+        if tracingNow, wantsTracing,
+           let st = engine.scene,
+           let acc = engine.accumulation,
+           engine.prepareTracer(scene: sceneState, state: st) {
+            if let tracer = engine.tracer {
+                // **THE ID BUFFER, REFRESHED ON THE FIRST STILL
+                // FRAME AND NEVER SHOWN.**
+                //
+                // Picking reads ids only the rasteriser writes, so
+                // a traced viewport rasters once per view. That
+                // frame used to be PRESENTED, on the argument that
+                // it "presents the same image the drag was already
+                // showing" — true while a drag rastered, and a
+                // one-frame flash of the plain figure between
+                // traced ones now that a drag traces.
+                //
+                // So it is drawn unpresented and the traced frame
+                // below covers the same drawable before it is
+                // shown. And only once the camera is STILL: ids for
+                // a view that will be gone next frame answer no
+                // click, and a raster pass per moving frame is cost
+                // a drag should not pay.
+                if engine.pickIDsStale, !cameraMoved {
+                    engine.pickIDsStale = false
+                    // **NEVER ON THIS PASS.** The band is read out
+                    // of `normal.w`, which is also where the pick
+                    // id lives; a pick frame drawn with it on
+                    // answers no click. See the visible draw below.
+                    let was = engine.renderer.seamBand
+                    engine.renderer.seamBand = 0
+                    defer { engine.renderer.seamBand = was }
+                    try? engine.renderer.draw(
+                        into: drawable, geometry: engine.geometry,
+                        bonds: engine.bonds, ribbon: engine.ribbon,
+                        instances: engine.selfInstances
+                            ?? engine.instances,
+                        camera: engine.camera,
+                        clear: MTLClearColorMake(Double(g.r),
+                                                 Double(g.g),
+                                                 Double(g.b), 1),
+                        // NOT into the accumulator: a raster sample
+                        // averaged into a traced mean is a different
+                        // image blended with the one being refined.
+                        accumulation: nil,
+                        sampleIndex: 0,
+                        surface: engine.surface?.field == nil
+                            ? nil : engine.surface,
+                        surfaceUniforms: engine.surfaceUniforms,
+                        colourVision: colourVision,
+                        material: liveMaterial,
+                        // The viewport's own copy of what the
+                        // exports draw. Leaving it out here is how
+                        // a 50% surface came to be solid on screen
+                        // and correct in the file written from it.
+                        transparent: engine.scene?.transparentSurface
+                            .map {
+                                ($0, engine.scene?.surfaceAlpha ?? 1)
+                            },
+                        peers: engine.composed.map {
+                            ($0.state.geometry, $0.state.bonds,
+                             $0.state.ribbon, $0.instances)
+                        },
+                        present: false)
+                }
+                // **TRACE UNTIL IT HAS CONVERGED, ON EITHER TIER.**
+                //
+                // A moving camera resets the accumulator every
+                // frame (`cameraMovedSinceLastFrame`), so a drag is
+                // never converged and traces a new sample each
+                // frame; a hand that pauses mid-drag refines the
+                // view it paused on, and stops at the target like
+                // any settled figure rather than tracing for as
+                // long as the button is held.
+                let traceNewSample =
+                    !acc.hasSettled(target: settleTarget)
+                if traceNewSample {
+                    // **A STILL CAMERA TAKES SEVERAL SAMPLES A
+                    // FRAME; A MOVING ONE TAKES ONE.**
+                    //
+                    // Measured on 1ATP: release to convergence
+                    // was 3.70 s at one sample a frame, and the
+                    // denoiser stops at eight — so about three
+                    // and a half seconds of raw Monte Carlo
+                    // refining in full view after the hand comes
+                    // off. That is Marc's "shimmers/speckles
+                    // after movement is stopped", and the
+                    // constant's own comment called it "visibly
+                    // improving throughout" as though that were
+                    // the point.
+                    //
+                    // A dragged frame must still land inside a
+                    // display interval, so it keeps one sample;
+                    // a moving camera resets the accumulator
+                    // every frame anyway, making a batch pure
+                    // waste. Idle, nothing is waiting on the
+                    // frame rate.
+                    // **"DID THE CAMERA MOVE THIS FRAME", not
+                    // "which tier".**
+                    //
+                    // The tier was the first test and it cost 83
+                    // ms on a dragged frame: a drag does not hold
+                    // `.interactive` between gesture events, so
+                    // batched frames landed in the middle of one
+                    // and the worst interval went from 17.7 ms to
+                    // 83.3 ms. `cameraMoved` is read a few lines
+                    // above from `cameraMovedSinceLastFrame`,
+                    // which is the exact question — and it is the
+                    // same call that resets the accumulator, so a
+                    // frame that moved has nothing to batch into
+                    // anyway.
+                    let batch = engine.traceBatch(
+                        limit: Self.idleTraceBatch)
+                    // **SHOWN AT DOUBLINGS, NOT EVERY FRAME.**
+                    // See `RefinementSteps`: the samples are taken
+                    // at the same rate, and only the showing is
+                    // thinned, which is what turns a second and a
+                    // half of crawl into nine steps.
+                    // **IS THE SCREEN SHOWING THIS VIEW?**
+                    //
+                    // Build 66 withheld every frame of a drag,
+                    // because a moving camera resets the
+                    // accumulator and 0 → 1 samples is under the
+                    // grain floor. Marc: "structure is not
+                    // rotating at all". The floor is right for a
+                    // settling picture and wrong for a moving one,
+                    // and the sample count cannot tell them apart:
+                    // both arrive at 0 → 1.
+                    //
+                    // The camera of the last PRESENTED frame can.
+                    // If it is not this camera, the screen holds a
+                    // picture of somewhere the camera has left.
+                    let viewChanged =
+                        engine.lastShownCamera != engine.camera
+                    // **AND WHILE A FADE IS RUNNING, every
+                    // frame is presented.**
+                    //
+                    // `RefinementSteps` answers "is there a
+                    // visibly better picture", which is the right
+                    // question for starting a change and the
+                    // wrong one for finishing it: a fade that
+                    // advanced only at the next doubling would
+                    // take its steps seconds apart and be the
+                    // swap it exists to replace. See
+                    // `ImpostorRenderer.fadeSeconds`.
+    let refines = RefinementSteps.shows(
+                        from: acc.samples,
+                        to: acc.samples + batch,
+                        viewChanged: viewChanged)
+                    let shows = refines || engine.renderer.isFading
+                    try? engine.renderer.drawTraced(
+                        into: drawable, tracer: tracer,
+                        camera: engine.camera, accumulation: acc,
+                        sampleIndex: acc.samples,
+                        background: SIMD3(g.r, g.g, g.b),
+                        // **THE VIEWPORT IS THE THIRD PATH.**
+                        // It never passed a lighting at all, so
+                        // it was always three-point — and a
+                        // figure that says `with ambient
+                        // occlusion` would have been lit one way
+                        // on screen and another in the file. See
+                        // `TracedFigure.lighting`.
+                        lighting: TracedFigure.lighting(sceneState),
+                        // The outline is drawn from the raster's
+                        // ids, which describe this view only once
+                        // the pass above has refreshed them.
+                        outline: !engine.pickIDsStale,
+                        colourVision: colourVision,
+                        samplesThisFrame: batch,
+                        present: shows,
+                        newPicture: refines)
+                    FrameCounter.shared.tracedFrames += 1
+                    FrameCounter.shared.tracedNewFrames += 1
+                    // **A FADE FRAME IS NOT A REFINEMENT.**
+                    //
+                    // `refinementsShown` is what `--dragtest`
+                    // counts to tell steps from a frame-by-frame
+                    // crawl, and the first version of the fade
+                    // made it count presents: 91 of them on 1UBQ,
+                    // reported as a crawl. It was right to — by
+                    // that number the two are identical. They are
+                    // not the same thing, and the number has to
+                    // say which it is looking at: how many
+                    // different pictures were put up, not how many
+                    // frames carried them.
+                    if refines {
+                        FrameCounter.shared.refinementsShown += 1
+                        // What is on screen now, so the next frame
+                        // can ask the same question.
+                        engine.lastShownCamera = engine.camera
+                    }
+                    return
+                }
+                // Settled: show it again, trace nothing. If there is
+                // nothing accumulated to show, fall through and
+                // raster rather than present an empty drawable.
+                if (try? engine.renderer.presentTraced(
+                        into: drawable, accumulation: acc,
+                        outline: !engine.pickIDsStale,
+                        colourVision: colourVision)) == true {
+                    FrameCounter.shared.tracedFrames += 1
+                    return
+                }
+            }
+        }
+        FrameCounter.shared.rasterFrames += 1
+        // **THE SOFT COLOUR BOUNDARY, IN THE APP TOO.**
+        //
+        // `InterleavedMesh.seamBand` packs a blend into `normal.w`
+        // and `gawp-cli` switched it on around the surface layer.
+        // Nothing in the app ever did, so the fix Marc asked for —
+        // *"smoother transitions between colors, and not straight
+        // line edge transitions"*, 2026-12-14 — was in exported
+        // figures and NOT in the window he looked at. The repo's
+        // own commonest defect: wired into one path of four.
+        //
+        // Only when the surface is ALONE in the ribbon buffer. The
+        // cartoon packs its pick ID into that same channel, so a
+        // surface drawn over a cartoon shares one draw and one
+        // uniform and cannot have both — and the pick pass above
+        // never gets it at all, or a click would answer nothing.
+        try? engine.renderer.draw(
+            into: drawable, geometry: engine.geometry,
+            bonds: engine.bonds, ribbon: engine.ribbon,
+            // The current member's own alignment, when it is the
+            // one that moved.
+            instances: engine.selfInstances ?? engine.instances,
+            camera: engine.camera,
+            clear: MTLClearColorMake(Double(g.r), Double(g.g),
+                                     Double(g.b), 1),
+            accumulation: settling ? engine.accumulation : nil,
+            sampleIndex: engine.accumulation?.samples ?? 0,
+            surface: engine.surface?.field == nil ? nil
+                                                  : engine.surface,
+            surfaceUniforms: engine.surfaceUniforms,
+            colourVision: colourVision,
+            material: liveMaterial,
+            transparent: engine.scene?.transparentSurface.map {
+                ($0, engine.scene?.surfaceAlpha ?? 1)
+            },
+            peers: engine.composed.map {
+                ($0.state.geometry, $0.state.bonds,
+                 $0.state.ribbon, $0.instances)
+            })
+        FrameCounter.shared.composedPeers = engine.composed.count
+        FrameCounter.shared.composedAtoms = engine.composed
+            .reduce(0) { $0 + $1.state.geometry.atomCount }
+        FrameCounter.shared.composedAligned = engine.composed
+            .filter { $0.instances != nil }.count
+            + (engine.selfInstances != nil ? 1 : 0)
+    }
+
+    /// **EXTRACTED FOR THE TYPE-CHECKER, which is this file's third time.**
+    ///
+    /// Adding `onDoubleClick:` to the `MetalCanvas(...)` call put the
+    /// `.onAppear` chain below it over budget — *"unable to type-check this
+    /// expression in reasonable time"*, reported 900 lines from the change,
+    /// exactly as `handleViewportClick`'s own comment predicts. Lifting the
+    /// largest nested closure out of that `.onAppear` is what brings it back.
+    ///
+    /// **THE MAP, NOT A CAPTURED STRUCTURE.** See
+    /// `InteractionTest.residueOfAtom`: a closure made in `.onAppear`
+    /// captures `structure` as it is at launch, which is before the file has
+    /// loaded. A method reads it now.
+    ///
+    /// **AND IT ANSWERS IN THE NUMBER A SENTENCE NAMES**, not the index
+    /// behind it. `residueIndex` is 0-based; a click writes a select naming
+    /// the residue's `authSeqID`, and every comparison the harness makes is
+    /// against that line. Returning the index made the two differ by one on
+    /// 1UBQ — enough for the ⌘-click check to aim at the residue it was
+    /// trying to avoid.
+    private func harnessResidueAt(_ x: Int, _ y: Int) -> Int? {
+        guard let engine,
+              let a = engine.renderer.pickLive(x: x, y: y),
+              a < InteractionTest.residueOfAtom.count else { return nil }
+        let index = Int(InteractionTest.residueOfAtom[a])
+        guard index >= 0, index < InteractionTest.residueNumber.count
+        else { return nil }
+        let number = InteractionTest.residueNumber[index]
+        return number < 0 ? nil : Int(number)
+    }
+
+    /// **INSTALLED ON THE HOST, not passed down the view chain.**
+    ///
+    /// See `MetalLayerHost.onDoubleClick` for why: this view's canvas, its
+    /// gestures and its overlays are one SwiftUI expression at the
+    /// type-checker's limit, and three different ways of adding the handler
+    /// to it each produced *"unable to type-check this expression in
+    /// reasonable time"*. Assigning to a class the chain already holds costs
+    /// it nothing.
+    ///
+    /// **AND IT RESOLVES THE STRUCTURE FROM THE ENGINE**, which is the
+    /// stale-capture defect this file has already been bitten by — see
+    /// `InteractionTest.residueOfAtom`: a closure stored once captures
+    /// `structure` as it was when it was stored, which on first launch is
+    /// before any file has loaded. `Engine.lastStructure` is the structure
+    /// the engine most recently applied, and it is what the HOVER resolves
+    /// from too, so pointing at a residue and double-tapping it cannot
+    /// disagree about which one it is.
+    private func installDoubleClick(on engine: Engine) {
+        engine.host.onDoubleClick = { [weak engine] px, py in
+            guard let engine, let line = Self.recentreSentence(
+                px: px, py: py, engine: engine) else { return }
+            onStatement(line)
+        }
+    }
+
+    /// **WHAT A DOUBLE-TAP ON AN ATOM WRITES, and `nil` for one on nothing.**
+    ///
+    /// Concept D's "Centre of rotation" row, which Marc chose on 2026-12-17,
+    /// and the decision sheet's answer to his own ⌃-drag example: *"A drag
+    /// should be free XY, not a re-centre … A click or double-tap with no
+    /// drag should re-centre the pivot on that residue."* Snapping the pivot
+    /// at drag START is a jump at the moment the hand expects continuity —
+    /// the same shape as the lurch already fixed in the orbit path — so the
+    /// re-centre goes on the gesture with no continuity to break.
+    ///
+    /// **THE POINT THE LABEL POINTS AT.** `ViewportLabels.anchor` is the Cα
+    /// where there is one and the centroid where there is not, and it was
+    /// made public for this: a pivot on the centroid under a label on the Cα
+    /// would put the swing centre visibly off the residue it names on any
+    /// long sidechain.
+    ///
+    /// **AND IT WRITES A SENTENCE, like every route into the camera.** §1
+    /// allows none that does not, and the camera is rebuilt from the script
+    /// after every statement — a target set directly here would be undone by
+    /// the next line typed.
+    ///
+    /// `static`, so it captures nothing at all and `PivotRecentreReachTests`
+    /// can say what it does without a window.
+    static func recentreSentence(px: Int, py: Int,
+                                 engine: Engine) -> String? {
+        guard let s = engine.lastStructure,
+              let atom = engine.renderer.pickLive(x: px, y: py),
+              atom >= 0, atom < s.atomCount else { return nil }
+        let r = Int(s.atoms.residueIndex[atom])
+        guard r >= 0, r < s.residueCount,
+              let p = ViewportLabels.anchor(
+                of: r, in: s,
+                caID: ViewportLabels.alphaCarbonID(in: s))
+        else { return nil }
+        return PivotRecentre.sentence(x: p.x, y: p.y, z: p.z)
+    }
+
     private func handleViewportClick(_ px: Int, _ py: Int, adding: Bool) {
         InteractionTest.clickWhyNot = "ran, reached no statement"
         // The closure this came out of ran where `engine` was already
@@ -14687,488 +15340,10 @@ struct CanvasWorkspace: View {
                     }
                     .clipped()
                 } else {
-                    MetalCanvas(host: engine.host, draw: { _, drawable in
-                // The figure owns its background (`STYLE.md` §7). This
-                // read `theme.viewportGround` under a comment claiming it
-                // showed "the figure's ground, not the app's" — and the
-                // theme's viewport ground IS the app's. Once there is a
-                // figure, the viewport shows what will be exported; before
-                // there is one, the chrome colour is all there is to show.
-                // **DARK MODE KEEPS A DARK CANVAS UNTIL THE SCRIPT ASKS
-                // FOR A GROUND.** Marc, 2026-11-28: "the dark mode has a
-                // white canvas background; make it black."
-                //
-                // The rule above — the viewport shows what will be exported
-                // — is right, and the white it was showing is a DEFAULT
-                // nobody asked for: §4 wants a white ground for journals, so
-                // a figure with no `colour the background` line exports
-                // white. Showing that default over a dark app is the
-                // complaint.
-                //
-                // So the default yields to the appearance and a STATED
-                // ground does not: `colour the background in white` is a
-                // decision about the figure and the viewport shows it, in
-                // either appearance. WYSIWYG therefore holds for every
-                // figure that says what its ground is, and the export is
-                // untouched either way — `figureGround` still decides what
-                // leaves the app.
-                let g = engine.statedGround
-                    ?? (structure == nil || theme.appearance == .dark
-                        ? theme.viewportGround
-                        : Self.figureGround(figureAppearance))
-                // **A NEW GROUND IS A NEW PICTURE.** See
-                // `Engine.tracedGround`: the samples carry the ground they
-                // were traced against, so changing it has to throw them
-                // away or the canvas keeps showing the old one.
-                if engine.tracedGround != g {
-                    engine.tracedGround = g
-                    engine.accumulation?.reset()
-                }
-                // FRAME COUNTING, so "the viewport draws" is a measurement
-                // rather than a claim. `--frametest <seconds>` reports how
-                // many frames the display link actually produced and what the
-                // triple-buffer scheduler saw, then exits.
-                //
-                // This exists because the previous two commits asserted that
-                // the structure "reaches the viewport" when it reached a
-                // callback nobody called. A source-level test cannot tell
-                // those apart; a frame count can.
-                FrameCounter.shared.tick()
-                // The drawable wait, read off the host that measured it.
-                // Assignment rather than accumulation: the host holds the
-                // worst since its last reset, so the last frame's copy is
-                // the whole gesture's answer.
-                FrameCounter.shared.drawableWaitWorst =
-                    engine.host.worstDrawableWaitMs
-                FrameCounter.shared.drawableWaitSlow =
-                    engine.host.slowDrawableWaits
-                FrameCounter.shared.drawableWaits =
-                    engine.host.drawableWaitCount
-                FrameCounter.shared.drawableWaitTotal =
-                    engine.host.totalDrawableWaitMs
-                // **ON EVERY EXIT, which is the whole point of `defer`
-                // here.** The first version of this sat at the bottom of
-                // the closure, and the traced path returns before it: so
-                // "the worst single draw" read 0.0 ms through a drag in
-                // which every one of 179 frames was traced. A reading of
-                // zero from an instrument that was never reached looks
-                // exactly like a frame that cost nothing.
-                defer { FrameCounter.shared.tock() }
-                // TIER B, only while settled and only until it has.
-                //
-                // Carrying on past the sample target spends GPU time on an
-                // image that has stopped changing — §2 budgets ~250 ms for
-                // this, not the rest of the session.
-                // HOISTED out of the draw call below: inlined, the
-                // expression put the body past what the Swift type checker
-                // will attempt, which is the same limit this file already
-                // hit when the export was inlined into the view.
-                // **THE SPIN, ADVANCED BY ELAPSED TIME.**
-                //
-                // Not a fixed step per frame: that turns at whatever rate
-                // the renderer happens to achieve, so the same script spins
-                // at one speed on a cartoon and another on a capsid, and a
-                // caption describing the rotation would be unreproducible.
-                //
-                // Orbiting RESETS the accumulator, which is correct and also
-                // the reason a spinning figure stays on tier A: it is never
-                // still, so there is nothing to settle.
-                if let axis = spinAxis {
-                    let now = Date().timeIntervalSinceReferenceDate
-                    let dt = min(now - lastSpinTick, 0.25)
-                    lastSpinTick = now
-                    if dt > 0 {
-                        let r = Spin.radians(forFrameOf: dt)
-                        engine.camera.orbit(dx: axis.y * r + axis.z * r,
-                                            dy: axis.x * r)
-                        engine.accumulation?.reset()
-                        FrameCounter.shared.degreesTurned +=
-                            Double(r) * 180 / .pi
-                    }
-                }
-                // Where the centre of the picture is. See
-                // `ChromeInsets.apply(to:)` for why it is asked every frame.
-                ChromeInsets.apply(to: engine)
-                let liveMaterial = Self.figureMaterial(sceneState)
-                // See `FrameCounter.cameraDistance`: the command bar needs
-                // this to resolve `zoom in` into an absolute sentence.
-                FrameCounter.shared.cameraDistance =
-                    Double(engine.camera.distance)
-                // See `FrameCounter.cameraTarget`: `pan left` resolves into
-                // an absolute sentence and needs the basis to do it.
-                FrameCounter.shared.cameraTarget = engine.camera.target
-                // **AND WHERE THE EYE IS**, for `--movetest`: telling a
-                // window that moved under a still camera from a camera that
-                // turned needs the camera, and this block already carries
-                // the rest of it. It goes here rather than into
-                // `CentreProbe` because that probe is built inside the view
-                // body, and one more closure there put the type checker
-                // over its budget three statements away.
-                // **THE SOFT COLOUR BOUNDARY, IN THE APP TOO.**
-                //
-                // `SurfaceBuilder.seamBand` packs a blend into `normal.w`
-                // and `gawp-cli` switched it on around its surface layer.
-                // Nothing in the app ever did, so the fix Marc asked for —
-                // *"smoother transitions between colors, and not straight
-                // line edge transitions"*, 2026-12-14 — was in exported
-                // figures and NOT in the window he looked at. The repo's
-                // commonest defect: wired into one path of four.
-                //
-                // Set for the WHOLE frame rather than around the raster
-                // draw, because a settled viewport shows the TRACED frame
-                // and that is the one he stops on. The first version wrapped
-                // only the raster call and the boundary went hard the moment
-                // the camera came to rest.
-                //
-                // Only when the surface is alone in the ribbon buffer: the
-                // cartoon packs its pick id into that same channel, so a
-                // surface over a cartoon is one draw, one uniform, and
-                // cannot have both. The pick pass above zeroes it outright.
-                engine.renderer.seamBand =
-                    engine.scene?.surfaceInRibbon == true
-                        ? InterleavedMesh.seamBand : 0
-                FrameCounter.shared.cameraEye = engine.camera.eye
-                FrameCounter.shared.canvasAtoms = engine.geometry.atomCount
-                FrameCounter.shared.cameraRight = engine.camera.right
-                FrameCounter.shared.cameraUp = engine.camera.up
-                // Spelled out rather than inferred: with one more closure
-                // in this function the type checker gave up on the one-line
-                // form ("unable to type-check this expression in reasonable
-                // time"), and an expression that compiles only while nothing
-                // near it grows is a trap for the next edit.
-                let halfAngle: Float = engine.camera.fieldOfView
-                    * Float.pi / 360
-                FrameCounter.shared.cameraHalfHeight =
-                    engine.camera.distance * tan(halfAngle)
-                // A traced figure needs far more samples than a rastered
-                // one to stop being speckled: see `ExportSampling.liveTraced`.
-                // **WHETHER IT WILL TRACE, not whether it was asked to.**
-                //
-                // A figure that asks for shadows and cannot have them — a
-                // surface, or a GPU with no ray tracing — still rasters, and
-                // a jittered raster is converged at 20. Keying the target
-                // off the REQUEST alone sent those figures chasing 256
-                // raster samples for an image that stopped improving at 20,
-                // which is twelve times the GPU for nothing.
-                // **ONE RULE, ASKED — NOT RE-IMPLEMENTED.** This was a
-                // six-term conjunction repeating every check
-                // `prepareTracer` makes, and because it GATED the call to
-                // `prepareTracer`, a figure that could not be traced
-                // silenced the only function that would have said so. 1HHO
-                // opened with `with shadows` in its script and rastered
-                // without a word. See `Engine.whyNotTraced`.
-                let askedForShadows = TracedFigure.wanted(sceneState)
-                let cannotTrace = askedForShadows
-                    ? engine.whyNotTraced(scene: sceneState,
-                                          state: engine.scene)
-                    : nil
-                let wantsTracing = askedForShadows && cannotTrace == nil
-                FrameCounter.shared.wantsTracing = wantsTracing
-                FrameCounter.shared.askedForShadows = askedForShadows
-                // Before `settling` is read, which asks the accumulator.
-                let cameraMoved = engine.cameraMovedSinceLastFrame()
-                FrameCounter.shared.drawableWidth = drawable.texture.width
-                let settleTarget = wantsTracing
-                    ? ExportSampling.liveTraced : ExportSampling.settle
-                let settling = engine.tier == .settled
-                    && engine.accumulation?
-                        .hasSettled(target: settleTarget) == false
-                // **AND A TRACED FIGURE STAYS ON SCREEN ONCE IT IS DRAWN.**
-                //
-                // The traced branch below used to be gated on `settling`,
-                // which is false the moment accumulation reaches its twenty
-                // samples. So the figure traced, finished, and the very next
-                // frame fell through to the rasteriser and painted over it —
-                // for exactly twenty frames of every settle, which the gate
-                // reported all along as "20 of 174 frames path traced live"
-                // without anyone reading it as 154 frames of overwriting.
-                //
-                // Harmless while `with shadows` was something you asked for.
-                // From the day it became the default it was EVERY load, and
-                // from outside it looked like ray tracing not working at all:
-                // a flash of the good figure, then the plain one.
-                //
-                // `.settled` is the whole condition now. Settling traces a
-                // new sample; settled re-presents what is already there, so
-                // holding the picture costs no sample a frame.
-                // **A DRAG TRACES TOO, which it used not to.**
-                //
-                // The refusal here read "§2 budgets 8.3 ms for an
-                // interactive frame and a traced sample does not fit in it",
-                // and that was written when tier C drew only spheres. It is
-                // no longer true: a scripted spin of 1ubq traces every frame
-                // at 59.6 fps, 121° turned, because a spin leaves the tier
-                // `.settled` and so was never subject to this test. A drag
-                // calls `beginInteraction`, dropped to `.interactive`, and
-                // got the rasteriser — which is why Marc could watch a
-                // figure ray-trace while a script turned it and not while he
-                // turned it himself.
-                //
-                // A moving frame cannot accumulate, so it is one sample and
-                // therefore noise; `drawTraced` filters anything under
-                // `denoiseBelow` through the à-trous denoiser the export
-                // already uses. The budget is measured, not assumed: if a
-                // traced drag misses it on a real figure, the number says so
-                // rather than a comment.
-                let tracingNow = engine.tier == .settled
-                    || engine.tier == .interactive
-                FrameCounter.shared.settledSamples =
-                    engine.accumulation?.samples ?? 0
-                // **LIVE TIER C.** When the script asks for shadows and the
-                // camera has stopped, the settled tier refines by TRACING
-                // rather than by jittered raster. Dragging stays raster:
-                // §2 budgets 8.3 ms for an interactive frame and a traced
-                // sample does not fit in it.
-                if tracingNow, wantsTracing,
-                   let st = engine.scene,
-                   let acc = engine.accumulation,
-                   engine.prepareTracer(scene: sceneState, state: st) {
-                    if let tracer = engine.tracer {
-                        // **THE ID BUFFER, REFRESHED ON THE FIRST STILL
-                        // FRAME AND NEVER SHOWN.**
-                        //
-                        // Picking reads ids only the rasteriser writes, so
-                        // a traced viewport rasters once per view. That
-                        // frame used to be PRESENTED, on the argument that
-                        // it "presents the same image the drag was already
-                        // showing" — true while a drag rastered, and a
-                        // one-frame flash of the plain figure between
-                        // traced ones now that a drag traces.
-                        //
-                        // So it is drawn unpresented and the traced frame
-                        // below covers the same drawable before it is
-                        // shown. And only once the camera is STILL: ids for
-                        // a view that will be gone next frame answer no
-                        // click, and a raster pass per moving frame is cost
-                        // a drag should not pay.
-                        if engine.pickIDsStale, !cameraMoved {
-                            engine.pickIDsStale = false
-                            // **NEVER ON THIS PASS.** The band is read out
-                            // of `normal.w`, which is also where the pick
-                            // id lives; a pick frame drawn with it on
-                            // answers no click. See the visible draw below.
-                            let was = engine.renderer.seamBand
-                            engine.renderer.seamBand = 0
-                            defer { engine.renderer.seamBand = was }
-                            try? engine.renderer.draw(
-                                into: drawable, geometry: engine.geometry,
-                                bonds: engine.bonds, ribbon: engine.ribbon,
-                                instances: engine.selfInstances
-                                    ?? engine.instances,
-                                camera: engine.camera,
-                                clear: MTLClearColorMake(Double(g.r),
-                                                         Double(g.g),
-                                                         Double(g.b), 1),
-                                // NOT into the accumulator: a raster sample
-                                // averaged into a traced mean is a different
-                                // image blended with the one being refined.
-                                accumulation: nil,
-                                sampleIndex: 0,
-                                surface: engine.surface?.field == nil
-                                    ? nil : engine.surface,
-                                surfaceUniforms: engine.surfaceUniforms,
-                                colourVision: colourVision,
-                                material: liveMaterial,
-                                // The viewport's own copy of what the
-                                // exports draw. Leaving it out here is how
-                                // a 50% surface came to be solid on screen
-                                // and correct in the file written from it.
-                                transparent: engine.scene?.transparentSurface
-                                    .map {
-                                        ($0, engine.scene?.surfaceAlpha ?? 1)
-                                    },
-                                peers: engine.composed.map {
-                                    ($0.state.geometry, $0.state.bonds,
-                                     $0.state.ribbon, $0.instances)
-                                },
-                                present: false)
-                        }
-                        // **TRACE UNTIL IT HAS CONVERGED, ON EITHER TIER.**
-                        //
-                        // A moving camera resets the accumulator every
-                        // frame (`cameraMovedSinceLastFrame`), so a drag is
-                        // never converged and traces a new sample each
-                        // frame; a hand that pauses mid-drag refines the
-                        // view it paused on, and stops at the target like
-                        // any settled figure rather than tracing for as
-                        // long as the button is held.
-                        let traceNewSample =
-                            !acc.hasSettled(target: settleTarget)
-                        if traceNewSample {
-                            // **A STILL CAMERA TAKES SEVERAL SAMPLES A
-                            // FRAME; A MOVING ONE TAKES ONE.**
-                            //
-                            // Measured on 1ATP: release to convergence
-                            // was 3.70 s at one sample a frame, and the
-                            // denoiser stops at eight — so about three
-                            // and a half seconds of raw Monte Carlo
-                            // refining in full view after the hand comes
-                            // off. That is Marc's "shimmers/speckles
-                            // after movement is stopped", and the
-                            // constant's own comment called it "visibly
-                            // improving throughout" as though that were
-                            // the point.
-                            //
-                            // A dragged frame must still land inside a
-                            // display interval, so it keeps one sample;
-                            // a moving camera resets the accumulator
-                            // every frame anyway, making a batch pure
-                            // waste. Idle, nothing is waiting on the
-                            // frame rate.
-                            // **"DID THE CAMERA MOVE THIS FRAME", not
-                            // "which tier".**
-                            //
-                            // The tier was the first test and it cost 83
-                            // ms on a dragged frame: a drag does not hold
-                            // `.interactive` between gesture events, so
-                            // batched frames landed in the middle of one
-                            // and the worst interval went from 17.7 ms to
-                            // 83.3 ms. `cameraMoved` is read a few lines
-                            // above from `cameraMovedSinceLastFrame`,
-                            // which is the exact question — and it is the
-                            // same call that resets the accumulator, so a
-                            // frame that moved has nothing to batch into
-                            // anyway.
-                            let batch = engine.traceBatch(
-                                limit: Self.idleTraceBatch)
-                            // **SHOWN AT DOUBLINGS, NOT EVERY FRAME.**
-                            // See `RefinementSteps`: the samples are taken
-                            // at the same rate, and only the showing is
-                            // thinned, which is what turns a second and a
-                            // half of crawl into nine steps.
-                            // **IS THE SCREEN SHOWING THIS VIEW?**
-                            //
-                            // Build 66 withheld every frame of a drag,
-                            // because a moving camera resets the
-                            // accumulator and 0 → 1 samples is under the
-                            // grain floor. Marc: "structure is not
-                            // rotating at all". The floor is right for a
-                            // settling picture and wrong for a moving one,
-                            // and the sample count cannot tell them apart:
-                            // both arrive at 0 → 1.
-                            //
-                            // The camera of the last PRESENTED frame can.
-                            // If it is not this camera, the screen holds a
-                            // picture of somewhere the camera has left.
-                            let viewChanged =
-                                engine.lastShownCamera != engine.camera
-                            // **AND WHILE A FADE IS RUNNING, every
-                            // frame is presented.**
-                            //
-                            // `RefinementSteps` answers "is there a
-                            // visibly better picture", which is the right
-                            // question for starting a change and the
-                            // wrong one for finishing it: a fade that
-                            // advanced only at the next doubling would
-                            // take its steps seconds apart and be the
-                            // swap it exists to replace. See
-                            // `ImpostorRenderer.fadeSeconds`.
-            let refines = RefinementSteps.shows(
-                                from: acc.samples,
-                                to: acc.samples + batch,
-                                viewChanged: viewChanged)
-                            let shows = refines || engine.renderer.isFading
-                            try? engine.renderer.drawTraced(
-                                into: drawable, tracer: tracer,
-                                camera: engine.camera, accumulation: acc,
-                                sampleIndex: acc.samples,
-                                background: SIMD3(g.r, g.g, g.b),
-                                // **THE VIEWPORT IS THE THIRD PATH.**
-                                // It never passed a lighting at all, so
-                                // it was always three-point — and a
-                                // figure that says `with ambient
-                                // occlusion` would have been lit one way
-                                // on screen and another in the file. See
-                                // `TracedFigure.lighting`.
-                                lighting: TracedFigure.lighting(sceneState),
-                                // The outline is drawn from the raster's
-                                // ids, which describe this view only once
-                                // the pass above has refreshed them.
-                                outline: !engine.pickIDsStale,
-                                colourVision: colourVision,
-                                samplesThisFrame: batch,
-                                present: shows,
-                                newPicture: refines)
-                            FrameCounter.shared.tracedFrames += 1
-                            FrameCounter.shared.tracedNewFrames += 1
-                            // **A FADE FRAME IS NOT A REFINEMENT.**
-                            //
-                            // `refinementsShown` is what `--dragtest`
-                            // counts to tell steps from a frame-by-frame
-                            // crawl, and the first version of the fade
-                            // made it count presents: 91 of them on 1UBQ,
-                            // reported as a crawl. It was right to — by
-                            // that number the two are identical. They are
-                            // not the same thing, and the number has to
-                            // say which it is looking at: how many
-                            // different pictures were put up, not how many
-                            // frames carried them.
-                            if refines {
-                                FrameCounter.shared.refinementsShown += 1
-                                // What is on screen now, so the next frame
-                                // can ask the same question.
-                                engine.lastShownCamera = engine.camera
-                            }
-                            return
-                        }
-                        // Settled: show it again, trace nothing. If there is
-                        // nothing accumulated to show, fall through and
-                        // raster rather than present an empty drawable.
-                        if (try? engine.renderer.presentTraced(
-                                into: drawable, accumulation: acc,
-                                outline: !engine.pickIDsStale,
-                                colourVision: colourVision)) == true {
-                            FrameCounter.shared.tracedFrames += 1
-                            return
-                        }
-                    }
-                }
-                FrameCounter.shared.rasterFrames += 1
-                // **THE SOFT COLOUR BOUNDARY, IN THE APP TOO.**
-                //
-                // `InterleavedMesh.seamBand` packs a blend into `normal.w`
-                // and `gawp-cli` switched it on around the surface layer.
-                // Nothing in the app ever did, so the fix Marc asked for —
-                // *"smoother transitions between colors, and not straight
-                // line edge transitions"*, 2026-12-14 — was in exported
-                // figures and NOT in the window he looked at. The repo's
-                // own commonest defect: wired into one path of four.
-                //
-                // Only when the surface is ALONE in the ribbon buffer. The
-                // cartoon packs its pick ID into that same channel, so a
-                // surface drawn over a cartoon shares one draw and one
-                // uniform and cannot have both — and the pick pass above
-                // never gets it at all, or a click would answer nothing.
-                try? engine.renderer.draw(
-                    into: drawable, geometry: engine.geometry,
-                    bonds: engine.bonds, ribbon: engine.ribbon,
-                    // The current member's own alignment, when it is the
-                    // one that moved.
-                    instances: engine.selfInstances ?? engine.instances,
-                    camera: engine.camera,
-                    clear: MTLClearColorMake(Double(g.r), Double(g.g),
-                                             Double(g.b), 1),
-                    accumulation: settling ? engine.accumulation : nil,
-                    sampleIndex: engine.accumulation?.samples ?? 0,
-                    surface: engine.surface?.field == nil ? nil
-                                                          : engine.surface,
-                    surfaceUniforms: engine.surfaceUniforms,
-                    colourVision: colourVision,
-                    material: liveMaterial,
-                    transparent: engine.scene?.transparentSurface.map {
-                        ($0, engine.scene?.surfaceAlpha ?? 1)
-                    },
-                    peers: engine.composed.map {
-                        ($0.state.geometry, $0.state.bonds,
-                         $0.state.ribbon, $0.instances)
-                    })
-                FrameCounter.shared.composedPeers = engine.composed.count
-                FrameCounter.shared.composedAtoms = engine.composed
-                    .reduce(0) { $0 + $1.state.geometry.atomCount }
-                FrameCounter.shared.composedAligned = engine.composed
-                    .filter { $0.instances != nil }.count
-                    + (engine.selfInstances != nil ? 1 : 0)
-            }, onClick: { px, py, adding in
+                    MetalCanvas(
+                        host: engine.host,
+                        draw: { _, drawable in drawFrame(into: drawable) },
+                        onClick: { px, py, adding in
                 // **EXTRACTED, because this expression is where
                 // the type checker gives up.** Adding one parameter
                 // to `onClick` made the whole `MetalCanvas(...)`
@@ -15261,6 +15436,13 @@ struct CanvasWorkspace: View {
                     onModifiers: { shift, option in
                         onModifiers(shift, option)
                     })
+                    // **CHAINED, NOT AN ARGUMENT.** A sixth parameter on the
+                    // initialiser above put this expression over the
+                    // type-checker's budget twice, each time reported
+                    // several hundred lines away — the failure this call's
+                    // own `onClick` comment predicts. See
+                    // `MetalCanvas.reportingDoubleClicks(to:)`.
+                    
                 }
             }
             // **`.ignoresSafeArea` USED TO BE HERE, AND THAT WAS THE BUG.**
@@ -15744,22 +15926,7 @@ struct CanvasWorkspace: View {
                         }
                     }
             )
-            .simultaneousGesture(
-                MagnifyGesture()
-                    .onChanged { v in
-                        engine.beginInteraction()
-                        let f = Float(v.magnification / lastMagnification)
-                        engine.camera.zoom(factor: f)
-                        lastMagnification = v.magnification
-                    }
-                    .onEnded { _ in
-                        lastMagnification = 1
-                        engine.settle()
-                        onCameraSentence(
-                            "zoom the view to "
-                            + "\(Self.coordinate(engine.camera.distance)) angstroms")
-                    }
-            )
+            .simultaneousGesture(pinchGesture(engine))
             // **THE LASSO YOU CAN SEE.**
             //
             // The points have been accumulated into `lasso` and consumed by
@@ -15848,6 +16015,15 @@ struct CanvasWorkspace: View {
                 onRibbonColours(engine.scene?.ribbonResidueColours ?? [])
             }
             .onChange(of: structureRevision) { _, _ in
+                // **RE-INSTALLED ON EVERY LOAD.** `Engine.shared()` is one
+                // object for the process, so once would do for the engine —
+                // but `onStatement` is a closure this view is handed afresh
+                // on every render, and a handler stored at launch would go
+                // on writing through the one it was handed then. The
+                // commonest defect in this repository is a value that is
+                // right on one path and stale on the others; this costs one
+                // assignment per file opened.
+                installDoubleClick(on: engine)
                 if let structure {
                     engine.show(structure)
                     engine.peers = peers
@@ -16030,19 +16206,7 @@ struct CanvasWorkspace: View {
                                 // the ⌘-click check to aim at the residue
                                 // it was trying to avoid. See
                                 // `InteractionTest.residueNumber`.
-                                guard let a = engine.renderer.pickLive(
-                                        x: x, y: y),
-                                      a < InteractionTest.residueOfAtom.count
-                                else { return nil }
-                                let index =
-                                    Int(InteractionTest.residueOfAtom[a])
-                                guard index >= 0,
-                                      index < InteractionTest.residueNumber
-                                          .count
-                                else { return nil }
-                                let number =
-                                    InteractionTest.residueNumber[index]
-                                return number < 0 ? nil : Int(number)
+                                harnessResidueAt(x, y)
                             })
                         InteractionTest.figureCentre = {
                             engine.renderer.liveAtomCentroid()
@@ -16185,6 +16349,10 @@ struct CanvasWorkspace: View {
                             seconds: seconds, camera: { engine.camera })
                     }
                 }
+                // The first install, for the structure the splash screen
+                // opens: `.onChange(of: structureRevision)` has not fired
+                // yet when the app is launched with a file.
+                installDoubleClick(on: engine)
                 if let n = stressAtoms {
                     engine.stress(atoms: n)
                 } else if let structure {

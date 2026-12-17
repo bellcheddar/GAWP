@@ -28,6 +28,30 @@ import SwiftUI
 #endif
 
 public final class MetalLayerHost {
+
+    /// **A DOUBLE-TAP ON THE VIEWPORT, in PIXELS.** Concept D's centre of
+    /// rotation, which Marc chose on 2026-12-17.
+    ///
+    /// **ON THE HOST RATHER THAN ON `MetalCanvas`, and that is forced.**
+    /// `GAWPApp`'s canvas, its two gestures, its overlays and its `onChange`
+    /// handlers are ONE SwiftUI expression, and it is at the type-checker's
+    /// limit: a sixth initialiser argument, a `.reportingDoubleClicks(…)`
+    /// link in the chain, and a bare method reference each produced *"unable
+    /// to type-check this expression in reasonable time"*, reported hundreds
+    /// of lines from the change — the failure that call's own `onClick`
+    /// comment warns about, and which cost the extraction of `drawFrame` and
+    /// `pinchGesture` before this route was taken. The host is a class
+    /// already passed in; assigning to it is a statement, not an expression
+    /// the chain has to solve.
+    ///
+    /// **THE HANDLER MUST NOT CAPTURE A STRUCTURE.** See
+    /// `InteractionTest.residueOfAtom` and `Engine.lastStructure`: a closure
+    /// set in `.onAppear` captures `structure` as it is at launch, which is
+    /// before the file has loaded. `GAWPApp` sets this again on every load
+    /// AND resolves the structure from the engine, so neither alone has to
+    /// be right.
+    public var onDoubleClick: ((Int, Int) -> Void)?
+
     public let device: MTLDevice
     public let layer: CAMetalLayer
     public let queues: RenderQueues
@@ -242,7 +266,7 @@ public struct MetalCanvas: NSViewRepresentable {
         public var onModifiers: ((Bool, Bool) -> Void)?
         private var flagsMonitor: Any?
 
-        /// Whether any Metal view has ever been placed in a window.
+            /// Whether any Metal view has ever been placed in a window.
         ///
         /// A GUI session can exist while a process still cannot obtain a
         /// window — a locked screen, a detached session, a remote shell. The
@@ -369,9 +393,26 @@ public struct MetalCanvas: NSViewRepresentable {
             guard moved <= Self.dragThreshold,
                   travelled <= Self.dragThreshold else { return }
             let scale = window?.backingScaleFactor ?? 1
-            onClick(Int((p.x * scale).rounded()),
-                    Int((p.y * scale).rounded()),
-                    event.modifierFlags.contains(.command))
+            let px = Int((p.x * scale).rounded())
+            let py = Int((p.y * scale).rounded())
+            // **THE SECOND CLICK RE-CENTRES, and the first one still
+            // selects.** Concept D, which Marc chose on 2026-12-17: *Centre
+            // of rotation — double-tap a residue*.
+            //
+            // Reported as well as, not instead of: AppKit sends `mouseUp`
+            // with `clickCount == 1` and then again with `clickCount == 2`,
+            // so suppressing the select would mean waiting out the
+            // double-click interval on EVERY click to find out whether a
+            // second one is coming — which makes selecting a residue feel
+            // broken on the one gesture users make most. Selecting the thing
+            // you then centre on is also what you wanted.
+            //
+            // A SEPARATE CALLBACK rather than a fourth argument to
+            // `onClick`: this file's own comment records that adding one
+            // parameter to `onClick` made the whole `MetalCanvas(...)` call
+            // unsolvable to the type-checker in reasonable time.
+            onClick(px, py, event.modifierFlags.contains(.command))
+            if event.clickCount == 2 { host?.onDoubleClick?(px, py) }
         }
 
         /// **WHERE THE POINTER IS, WHEN IT HAS STOPPED MOVING.**

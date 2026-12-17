@@ -86,6 +86,20 @@ struct NavigationBinding: Sendable, Hashable {
     /// drag has none and is shown at first load instead.
     let held: HeldModifier?
 
+    /// **WHETHER THE GESTURE NEEDS SOMETHING UNDER THE POINTER.**
+    ///
+    /// A drag and a scroll work anywhere on the canvas, including over empty
+    /// background. A double-click needs an atom: on background it writes
+    /// nothing, by design — see `PivotRecentre.sentence(atom:x:y:z:)`.
+    ///
+    /// The first-load hint shows only the gestures that always work, because
+    /// a hint is read once, before the user has pointed at anything, and one
+    /// that promised a gesture which silently does nothing would teach them
+    /// that GAWP ignores them. The help section lists every live row,
+    /// targeted or not, because it is read with the molecule in front of
+    /// you.
+    var needsATarget: Bool { action.hasPrefix("Centre on") }
+
     init(_ action: String, _ device: PointingDevice, _ gesture: String,
          _ status: BindingStatus, held: HeldModifier? = nil) {
         self.action = action
@@ -169,16 +183,14 @@ public enum NavigationBindings {
                                    + "sites read it"), held: .option),
 
         // ---- Pivot and roll.
+        // Joined on 2026-12-17: `MetalLayerHost.onDoubleClick`,
+        // `CanvasWorkspace.recentreSentence` and `PivotRecentre.sentence`.
+        // The trackpad row comes free — macOS reports a two-finger tap as a
+        // click on the same `mouseUp`, so one gesture routed both.
         NavigationBinding("Centre on a residue", .mouse, "double-click it",
-                          .planned("the pick exists; the sentence `pan the "
-                                   + "view to x y z` exists; nothing joins "
-                                   + "them")),
+                          .works),
         NavigationBinding("Centre on a residue", .trackpad,
-                          "two-finger double-tap",
-                          .planned("the pick exists and so does the "
-                                   + "sentence; nothing joins them, and a "
-                                   + "two-finger tap is a third gesture to "
-                                   + "route")),
+                          "two-finger double-tap", .works),
         NavigationBinding("Roll", .trackpad, "two-finger twist",
                           .planned("`Camera.roll` does not exist; the "
                                    + "sentence comes free from "
@@ -227,7 +239,8 @@ public enum NavigationBindings {
     /// out of it, not the whole table.
     public static func firstLoadHint(on device: PointingDevice = .mouse)
         -> String {
-        let rows = live(on: device).filter { $0.held == nil }
+        let rows = live(on: device)
+            .filter { $0.held == nil && !$0.needsATarget }
         guard !rows.isEmpty else { return "" }
         return rows.map { "\($0.gesture) \(verb(for: $0.action))" }
             .joined(separator: " · ")
