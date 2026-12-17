@@ -26025,3 +26025,79 @@ accept an article, which no decoration currently does.
 found "Nature"* — because the parser's `as` branch reads a format unless
 an article marks a preset. All twelve presets failed the round-trip test
 before `as a` was there, which is what a round-trip test is for.
+
+### 2026-12-17 — item 1, and the table that answers it
+
+**Gate 42 — green.** 78 stages, 1,781 s, 3,118 tests across 8 bundles,
+0 failed. One commit since gate 41, and it touched all three layers —
+`GAWPStyle` gained the table and the one line's new level, `GAWPRender`
+the modifier monitor, `GAWPApp` the hint state and the help section.
+Stage costs unchanged within noise: test 1,224 s against 1,241, bundle
+168 against 173, ALL STAGES 1,781 against 1,812. Twenty-eight tests more
+than gate 41 and thirty-one seconds less, so the new suites cost nothing
+measurable — they are all pure values and source reads.
+
+Marc ruled on the navigation sheet at 13:43: concept **D · Surface**,
+legend **2+4**, `look at` clears a slab, **keep the context menu**.
+
+**THE HEADLINE IS THAT NOTHING NEEDED BUILDING.** His message opened by
+asking for translation. ⇧-drag has panned since the camera was built and
+writes `pan the view to x y z` on release; pinch zooms through a SwiftUI
+`MagnifyGesture`. Both worked, neither was written down anywhere a user
+would look. So item 1 shipped as a table and two readers of it, and added
+no gesture at all.
+
+| | |
+|---|---|
+| Rows in `NavigationBindings` | 20 |
+| Live today | 3 — turn, move, zoom |
+| Planned, each with its own reason | 17 |
+| Readers of the table | 3 — the one line, the help page, the tests |
+| Places a gesture is spelled | 1, and two tests fail if that becomes 2 |
+
+**A ROW CARRIES WHETHER IT WORKS, because a gesture has no parser.**
+`MenuCatalogue` can put every item through `Canon.parse`, which makes a
+dead menu item impossible. There is no equivalent for a drag. The
+substitute is `status`: only `.works` rows reach a user, and
+`NavigationBindingsReachTests` puts each one to the code — a bare drag
+routes to `.orbit` with the right sign and scale, a scroll zooms in on
+both devices and a notch undoes itself, and the two device branches are
+20× apart. That last one is a positive control in disguise: if the
+`hasPreciseScrollingDeltas` branch ever collapsed, concept D's two
+columns would be describing one device and nothing else would notice.
+
+**HOLDING ⌥ SAYS NOTHING, which is the status field earning its keep.**
+⌥ means depth and GAWP has no slab — `nearPlane` and `farPlane` are
+derived, so `zoom(factor:)` rewrites any plane a user moved. A line
+reading "⌥-scroll thickens the slab" is the defect the table exists to
+prevent, so the hint returns nil and the structure's line stays up.
+
+**Two gate guards fired within the hour of the code being written, and
+both were right.** `ReachabilityTests` named `NavigationBinding` and
+`BindingStatus` as public types no other module mentions — true, because
+the app reads the derived strings and never a row, which is the better
+boundary; both are internal now. `SessionResetTests` named all four new
+`@State` fields: a fresh session's first structure is a first load, and
+someone who reset because they were lost is the reader the hint is for.
+Neither was found by me.
+
+**And one of those guards rejected the form of my fix, correctly.** I
+wrote `modifierGeneration &+= 1` in `resetSession` and the test still
+reported the field uncleared: it looks for an ASSIGNMENT, because a
+compound operator leaves the old value in play, which is the class of
+thing it checks for. Written `= modifierGeneration &+ 1` it is both an
+assignment and still a bump, and the guard was not weakened.
+
+**The `#expect` comment rule broke twice more** — seventh and eighth
+recurrences, with the memory loaded both times. The habit that was
+failing is writing a test file and building it in one command, which
+leaves the grep nowhere to go; it is chained onto the heredoc now.
+
+**What is deliberately absent.** The trackpad's two-finger pan needs a
+hand on the hardware — a trackpad and a Magic Mouse both report
+`hasPreciseScrollingDeltas`, and the candidate signal (indirect touches)
+was marked verify-on-hardware in the sheet and has not been verified.
+The screen has been locked since 2026-12-16, so nothing is built on that
+guess: `pointingDevice` is a stated constant, and a test holds the two ⇧
+rows identical so the guess cannot currently be wrong in anything a user
+sees. The day they diverge, that test says so.
