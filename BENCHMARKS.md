@@ -25775,3 +25775,60 @@ commit. It said `mouse` while printing nine checks that post no events —
 the same stale-prose fault as the frame report that named a superseded
 budget, and in the only word a reader scanning the gate has in front of
 them.
+
+## the routing the mouse suite was really asking about, 2026-12-16
+
+Marc's fourth ruling: extract the drag and click routing into a testable
+type, so the checks deleted with the locked screen are replaced by tests
+of what they were actually asking.
+
+**The click half needed no refactor and did need a test.**
+`handleViewportClick` already hands its hit to
+`ResidueOpening.after(click:open:adding:)` — a shared value type the
+sequence ruler uses too, written when clicking a residue in the ruler
+wrote a bare `select` and drew no atoms while clicking the same residue on
+the molecule opened it. So the type the ruling asks for already existed.
+**What did not exist was any test of `adding: true` anywhere in the
+tree.** Every call in the test suite passed `false` or nothing; the only
+thing that had ever exercised the ⌘ path was the deleted
+`clickOpensAndClosesAResidue`.
+
+That path deserves cover on its own history. On 2026-12-11 the check
+covering it reported *"⌘-click left 0 residues open"* while the app had
+done exactly the right thing twice: `residueOfAtom` holds indices, every
+comparison the harness made was against an `authSeqID`, and on 1UBQ those
+differ by one — so it aimed at the one residue it meant to avoid and
+closed it. Seven tests now state the rule without a pointer, including
+that a plain click on an open residue closes everything while a ⌘-click on
+the same residue closes only that one. **Control: with `adding` forced to
+`false` inside the rule, three of the seven fail.**
+
+**The drag half is a new type.** `DragRouting` answers which of three
+things a drag is, and each of the three has been wrong in a shipped build:
+
+| branch | the defect it exists for |
+|---|---|
+| the title strip owns the drag | 2026-12-07: one hand moved the window and orbited the figure inside it |
+| lasso mode draws a path | for a release, no drag did anything different — the rail's only use of the tool was the button's highlight |
+| otherwise orbit, in RADIANS | the points went in raw, so one point was one radian |
+
+Nine tests, and **four controls, one per defect**: pass the points
+through unconverted (2 fail), hand `orbit` the cumulative translation
+instead of the step (2 fail), ignore the title strip (2 fail), ignore
+lasso mode (1 fails). The incremental-delta one is the lurch: `translation`
+is cumulative from the gesture's start, so re-applying it every frame
+accelerates the figure for as long as the button is held.
+
+The closure keeps `beginInteraction`, the `orbit` itself, `lastDrag` and
+`scheduleDragSentence`, whose ORDER is load-bearing for the frame budget
+and is measured by `--dragtest` rather than asserted here. The switch is a
+one-for-one translation of the three branches, and `scheduleDragSentence`
+is still reached only by the orbit case because the other two return.
+
+**What this does not replace, said plainly.** `--dragtest` held a real
+rotation for six seconds and failed on a p95 over two display intervals, a
+traced share under 95%, or any scene rebuild. That is a frame-rate
+measurement; no in-process test stands in for it, and it needs a hand on a
+mouse and a screen that can take focus. These tests cover the routing,
+which is where the three shipped defects actually were — the frame-rate
+regression it also caught would still get through.

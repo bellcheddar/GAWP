@@ -15233,35 +15233,44 @@ struct CanvasWorkspace: View {
                         // failing interaction test can be told apart from an
                         // instrument that cannot deliver events.
                         InteractionTest.dragArrivals += 1
-                        // The window's own strip drags the window. See
-                        // `TitleStrip`: measured, one hand was doing both.
-                        if TitleStrip.owns(v.startLocation) { return }
-                        // **THE LASSO, which until now did nothing at all.**
+                        // **WHICH OF THE THREE THIS DRAG IS, DECIDED IN
+                        // `DragRouting`.** The window's own strip drags the
+                        // window (measured 2026-12-07: one hand was doing
+                        // both); in lasso mode the drag draws a path rather
+                        // than orbiting, which §2 asks for and which no
+                        // drag did at all for a release; otherwise the
+                        // camera turns, by an angle rather than by the
+                        // points the gesture reports.
                         //
-                        // §2 groups it with select and measure as a mode that
-                        // "changes what a drag DOES", and no drag did anything
-                        // different: the rail's only use of the active tool
-                        // was the button's own highlight. In lasso mode the
-                        // drag draws a path instead of orbiting the camera.
-                        if tool == .lasso {
-                            lasso.append(CGPoint(
-                                x: v.location.x, y: v.location.y))
+                        // Marc's ruling of 2026-12-16: the routing moves to
+                        // a type a test can call, and this closure keeps
+                        // the work whose ORDER is load-bearing for the
+                        // frame budget. See `DragRouting`.
+                        switch DragRouting.change(
+                            tool: tool,
+                            titleStripOwnsStart:
+                                TitleStrip.owns(v.startLocation),
+                            location: CGPoint(x: v.location.x,
+                                              y: v.location.y),
+                            translation: v.translation,
+                            lastDrag: lastDrag
+                        ) {
+                        case .titleStrip:
                             return
+                        case .lasso(let p):
+                            lasso.append(p)
+                            return
+                        case .orbit(let dx, let dy):
+                            // Drop to the interactive tier on the FIRST
+                            // change, not on a separate began event:
+                            // SwiftUI drags have no began, and waiting for
+                            // the second frame is one frame of
+                            // full-resolution work at exactly the moment
+                            // the budget is tightest.
+                            engine.beginInteraction()
+                            engine.camera.orbit(dx: dx, dy: dy)
+                            lastDrag = v.translation
                         }
-                        // Drop to the interactive tier on the FIRST change,
-                        // not on a separate began event: SwiftUI drags have no
-                        // began, and waiting for the second frame is one frame
-                        // of full-resolution work at exactly the moment the
-                        // budget is tightest.
-                        engine.beginInteraction()
-                        // **POINTS, CONVERTED TO RADIANS.** These went in
-                        // raw, and `orbit` takes angles — one point was one
-                        // radian. See `Camera.radiansPerPoint`.
-                        let k = Camera.radiansPerPoint
-                        let dx = Float(v.translation.width - lastDrag.width) * k
-                        let dy = Float(v.translation.height - lastDrag.height) * k
-                        engine.camera.orbit(dx: dx, dy: dy)
-                        lastDrag = v.translation
                         // **THE SENTENCE IS WRITTEN WHEN THE HAND STOPS, not
                         // while it moves.** Marc's ruling of 2026-12-02,
                         // which reverses the one of 2026-11-25 ("replaced as
@@ -15282,7 +15291,7 @@ struct CanvasWorkspace: View {
                         scheduleDragSentence()
                     }
                     .onEnded { _ in
-                        if tool == .lasso {
+                        if DragRouting.ended(tool: tool) == .finishLasso {
                             finishLasso()
                             // One loop, then the pointer is a pointer
                             // again. `finishLasso` returns without a
