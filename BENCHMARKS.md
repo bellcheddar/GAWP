@@ -26101,3 +26101,70 @@ The screen has been locked since 2026-12-16, so nothing is built on that
 guess: `pointingDevice` is a stated constant, and a test holds the two ⇧
 rows identical so the guess cannot currently be wrong in anything a user
 sees. The day they diverge, that test says so.
+
+## 2026-12-17 — the double-tap, and the drag that was never saying where the camera went
+
+Concept D's second bullet, in Marc's chosen order. 3,136 tests across 8
+bundles; `GAWPRenderTests` 1,032 s is still the long pole.
+
+**The finding this item paid for.** `PivotRecentreTests.itParses` asked
+whether the new sentence canonicalises to itself. It did not, and the
+reason was not in the new code:
+
+| writer | text | reader |
+|---|---|---|
+| `CommandLayer.coordinate` (2 dp) | `pan the view to 12.5 3 -4.25` | — |
+| the grammar (1 dp) | `pan the view to 12.5 3 -4.3` | what the camera uses |
+| `submit` (`utterance = statement`) | `pan the view to 12.5 3 -4.25` | what the card shows |
+
+So every dragged pan GAWP has ever written says something up to 0.05 Å
+from where the camera went, on the gesture people use most, in the one
+place §1 says the script *is* the state. `coordinate`'s own comment calls
+two decimals "the same two-decimal form the drag's own sentence uses";
+`angstroms`, three lines below it, is one decimal and says "the same
+shape the camera's own sentences use". Not fixed — it feeds the frozen
+records — and pinned in both directions. Sheet published for Marc.
+
+**Found by a round-trip, not by a reading.** The habit that keeps
+working: ask whether the thing you generated reads back as itself. Four
+of the last six findings came from that question, not from a count and
+not from a screenshot.
+
+**Built but not wired, two more times.** `ViewportLabels.anchor` had
+answered "where is this residue" for labels since the overlay was
+written and was internal to `GAWPRender`; `Engine.lastStructure` was
+documented as existing so "the hover can resolve a residue" and nothing
+else read it. The re-centre needed both and invented neither. Running
+tally of values that were right on one path and dead on the others,
+since 2026-12-16: nine.
+
+**The type-checker, three times in one item.** Adding one handler to the
+`MetalCanvas(...)` chain gave "unable to type-check this expression in
+reasonable time" as an init argument, as a bare method reference, and as
+a chained modifier — each reported hundreds of lines from the edit, which
+is what makes it expensive to diagnose. The file had warned about this
+twice in its own comments and the warnings were right. Cost: `drawFrame`
+(480 lines) and `pinchGesture` lifted out of the view body before the
+handler could go anywhere, and in the end it went on `MetalLayerHost`,
+which the chain already holds, so assigning it is a statement. **Rule for
+next time: a handler for this canvas goes on the host, not down the view
+chain.**
+
+**A guard that read its own explanation.** `selectSurvives` asserted the
+source contains no `clickCount == 1`; `mouseUp`'s comment says exactly
+that, in the sentence explaining why the test passes. Fifth prose-match
+defect here. The reach tests now strip comment lines before matching, and
+the stripper carries the story so it is not quietly removed.
+
+**Promotion is a red test.** `Centre on a residue` went from `.planned`
+to `.works` and four `NavigationBindings` tests went red — the live-action
+set, the help row count, and the first-load hint twice. That is the table
+doing its job: nothing becomes visible to a user without a test noticing.
+The hint's new rule is `needsATarget`, not a cap: a double-click on
+background writes nothing by design, and a hint read before the user has
+pointed at anything must not promise a gesture that does nothing. The
+help page still lists it, because it is read with the molecule in view.
+
+**Controls.** Ten, all failing on their own cause. The one that nearly
+escaped: bypassing `onStatement` left five of six reach tests green,
+because they measure the *route* and only one measures the *door*.
