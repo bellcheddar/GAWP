@@ -25832,3 +25832,30 @@ measurement; no in-process test stands in for it, and it needs a hand on a
 mouse and a screen that can take focus. These tests cover the routing,
 which is where the three shipped defects actually were — the frame-rate
 regression it also caught would still get through.
+
+### and the test written to escape a character window had one of its own
+
+`OrbitSensitivityTests.callSiteConverts` read **420 characters above**
+`engine.camera.orbit(dx: dx, dy: dy)` and required the text
+`Camera.radiansPerPoint` inside that window. It had been green for months,
+and it **broke on the edit that made the thing it cares about more true**:
+the conversion moved into `DragRouting`, where it is now exercised against
+real numbers, and the character window stopped containing the words.
+
+Rewritten, its job is the one thing no behavioural test can do with the
+pointer checks gone — show that the app's own gesture actually calls the
+router, because a correct router reached from nowhere is this project's
+commonest defect and would leave all nine routing tests green while a drag
+threw the camera across the molecule.
+
+**Then the rewrite committed the same fault inside itself.** Its second
+expectation — that the closure does not convert points to radians itself,
+one rule in one place — took its window from `DragRouting.change(` to the
+orbit call, so it could not see anything ABOVE the router call. The
+control for it was a `Camera.radiansPerPoint` inserted one line before the
+switch, and **it passed**. The window now starts at the `DragGesture()`
+that owns the closure, and the same control fails.
+
+Two controls, after the fix: a duplicated conversion in the closure fails
+it; removing the router call does not compile at all, so the compiler is
+the guard on that one rather than this test.
