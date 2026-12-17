@@ -202,12 +202,21 @@ public final class AccumulationPass {
 
     /// **THE SETTLED IMAGE, so it can be shown again without redrawing it.**
     ///
-    /// A traced figure costs a path-traced sample per frame. Once it has
-    /// settled there is nothing left to add, and the live view's only way to
-    /// keep showing it was to trace another sample at 60 fps forever — so it
-    /// stopped tracing instead and fell through to the rasteriser, which
-    /// replaced the finished picture with a plainer one. Marc saw it as a
-    /// flash of the good figure that reverted.
+    /// A traced figure costs path-traced samples, and **how many of them a
+    /// frame carries is `GAWPApp.traceBatch`'s decision, not one each** —
+    /// one sample while a drag could still be resumed, up to two for the
+    /// next couple of seconds, and as wide as 66 ms buys after that. This
+    /// comment said "a sample per frame", which was true before the batch
+    /// existed, and a reader taking it at face value would conclude a frame
+    /// at rest should cost what one sample costs. It does not, and that
+    /// reading is exactly what sent an afternoon of 2026-12-16 looking for
+    /// a dropped frame that was a deliberate wide batch.
+    ///
+    /// Once it has settled there is nothing left to add, and the live
+    /// view's only way to keep showing it was to trace another sample at 60
+    /// fps forever — so it stopped tracing instead and fell through to the
+    /// rasteriser, which replaced the finished picture with a plainer one.
+    /// Marc saw it as a flash of the good figure that reverted.
     ///
     /// Handing back the texture lets the view present what it already has.
     /// `nil` before the first sample, when there is nothing to present.
