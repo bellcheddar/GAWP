@@ -25747,3 +25747,31 @@ theorising about the number — `traceBatch` is forty lines long and says
 all of this in its own comments, including the 66 ms. The two wrong
 theories that came first, warm-up frames and GPU contention, were both
 eliminated by varying the window and watching which phase moved.
+
+### the locked-screen note the gate used to carry
+
+`ci.sh` had a branch for the interaction harness exiting 2 — COULD NOT
+MEASURE — with the reasoning in full beside it, and that branch cannot
+fire now the focus gate is gone. The note is kept here because the
+episode it records is worth keeping:
+
+On 2026-11-27 the stage reported **eight failures**, including "the wheel
+does nothing" and "nothing was drawn", and build 39 — tagged, released
+and green at 15/15 a few hours earlier — reported the same eight. Nothing
+had regressed. QuickTime Player was frontmost, macOS 26 would not let a
+background launch take focus from it, and every posted event was
+discarded. The old behaviour cost a bisect to a tagged release to learn
+something one line can say.
+
+That is why the harness exited 2 rather than failing, and why the gate
+reported it loudly instead of passing: blocking a release on a
+measurement the machine cannot take makes the gate unpassable, and
+reporting it as a pass is the plausible wrong answer. Both readings are
+still right. There is simply nothing left that can produce the status,
+because the checks that needed focus are gone.
+
+The stage's output label went from `mouse` to `checks` in the same
+commit. It said `mouse` while printing nine checks that post no events —
+the same stale-prose fault as the frame report that named a superseded
+budget, and in the only word a reader scanning the gate has in front of
+them.

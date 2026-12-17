@@ -1854,30 +1854,32 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
        > "$it_log" 2>&1
   it_status=$?
   set -e
+  # **THE LABEL IS `checks`, NOT `mouse`, BECAUSE NONE OF THEM TOUCH ONE.**
+  #
+  # It read `mouse` while printing nine checks that post no events at all,
+  # which is the same stale-prose fault as the budget sentence that named
+  # a superseded figure: a reader scanning the gate's output for what was
+  # measured would be told the wrong thing by the only word in front of
+  # it.
+  #
+  # **AND THE `exit 2` BRANCH IS GONE BECAUSE IT CANNOT FIRE.** It existed
+  # for COULD NOT MEASURE -- the harness declining because the app could
+  # not come to the front -- and carried a long note about 2026-11-27,
+  # when a locked screen reported eight failures that a tagged release
+  # reported too. That note is now in `BENCHMARKS.md` where a reader will
+  # find it; the branch itself had no way of running once the focus gate
+  # was removed, and a branch that cannot run is the thing this gate was
+  # written to find in other people's code.
   if [ "$it_status" -eq 0 ]; then
-    grep -E '^(ok|FAIL) ' "$it_log" | sed "s/^/mouse     $it_structure · /"
-  elif [ "$it_status" -eq 2 ]; then
-    # **COULD NOT MEASURE IS NOT A DEFECT, AND MUST NOT BE SILENT EITHER.**
-    #
-    # Synthetic mouse events only reach SwiftUI's gesture monitor when the
-    # app is ACTIVE, and macOS 26 does not let a background launch take
-    # focus from a frontmost app — or from `loginwindow`, which is what is
-    # frontmost when the screen is locked. On 2026-11-27 this stage
-    # reported eight failures with the screen locked, and build 39 —
-    # tagged and green at 15/15 hours earlier — reported the same eight.
-    # Nothing had regressed.
-    #
-    # So exit 2 means the instrument declined to measure, and the gate says
-    # so loudly and carries on. Blocking a release on a measurement the
-    # machine cannot take would make the gate unpassable on a locked
-    # screen; reporting it as a pass would be the plausible wrong answer.
-    # The release reviewer is told, in the one place they read.
-    # The pointer-free checks run before the focus gate and ARE measured
-    # on a locked screen, so their lines are shown here too — otherwise a
-    # real failure would be printed by the harness and dropped by the gate.
-    grep -E '^(COULD NOT MEASURE|          active|interaction|ok  |FAIL )' \
-      "$it_log" | sed "s/^/mouse     $it_structure · /"
-    echo "mouse     $it_structure · NOT VERIFIED THIS RUN — re-run with GAWP able to come to the front" >&2
+    grep -E '^(ok|FAIL) ' "$it_log" | sed "s/^/checks    $it_structure · /"
+  elif [ "$it_status" -eq 3 ]; then
+    # The harness refuses when no structure was opened. The loop above
+    # always passes `--open`, so this is a mistake in THIS file rather
+    # than anything about the app, and it says so.
+    echo "the interaction harness was invoked without --open, which it" >&2
+    echo "refuses: every check it runs reads a drawn figure. The stage" >&2
+    echo "in ci.sh is built wrong, not the app." >&2
+    exit 1
   else
     echo "the interaction harness failed on $it_structure. Its output:" >&2
     grep -vE 'ApplePersistenceIgnoreState' "$it_log" >&2
