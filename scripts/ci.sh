@@ -1621,6 +1621,40 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
     echo "measuring two paths at once." >&2
     exit 1
   }
+  # **AND IT HAS TO HAVE MEASURED A FRAME THAT WAS DOING THE WORK.**
+  #
+  # A traced figure costs one path-traced sample a frame and then STOPS:
+  # `hasSettled` is reached at a few hundred samples, after which the pass
+  # presents the settled image and the GPU does nothing. Measured on 1ATP
+  # the same afternoon this stage was written:
+  #
+  #     --frametest 3    143 frames, median 5.79 ms, p95 14.48 ms
+  #     --frametest 10   568 frames, median 0.05 ms, p95  5.86 ms
+  #
+  # The ten-second run settles at about frame 261 and spends the rest of
+  # its window idling, so its median is the cost of PRESENTING a finished
+  # picture -- a hundredth of the budget, and a measurement of nothing.
+  # Three seconds stays inside the accumulation the whole way.
+  #
+  # So the duration above is load-bearing, and this floor is what says so.
+  # Without it, anyone who lengthened the window to get a steadier number
+  # would get a stage that passes at 0.05 ms while measuring an idle
+  # present -- the `--storeshot --script` shape again, a harness reporting
+  # on a journey nobody takes.
+  #
+  # **THE TRACED COUNT IS NOT THAT GUARD.** It reads 568 of 568 on the run
+  # whose median is 0.05 ms, because a frame that presents the traced
+  # image counts as traced whether or not it added a sample to it. It
+  # proves the figure is not rastering, which is a different claim and
+  # also worth making; it does not prove any work was timed.
+  awk -v m="$rest_med" 'BEGIN { exit !(m >= 1.0) }' || {
+    echo "the resting median is $rest_med ms on 1atp, which is too fast to" >&2
+    echo "be a frame that traced anything: a settled figure presents at" >&2
+    echo "about 0.05 ms. The window has probably grown long enough for the" >&2
+    echo "image to settle, so this measured idling rather than tracing." >&2
+    echo "Shorten --frametest, do not raise the floor." >&2
+    exit 1
+  }
   awk -v m="$rest_med" -v b="$rest_bud" 'BEGIN { exit !(m <= b) }' || {
     echo "the resting traced frame is over its own budget: median" >&2
     echo "$rest_med ms against $rest_bud ms on 1atp. This is the budget" >&2

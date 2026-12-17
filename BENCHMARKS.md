@@ -25651,3 +25651,44 @@ This is the one direction the gate cannot check. `ci.sh` compares the
 generated site against the repository, never the repository against the
 server, so a green gate says the site was BUILT and never that it was
 published — and here the right state is deliberately behind.
+
+## the budget stage I wrote an hour earlier could be made vacuous by one digit
+
+Chasing the resting p95 — why a frame at rest occasionally takes 19 ms —
+started with the obvious hypothesis that the tail was warm-up frames
+inside a short window, and the way to test it was to lengthen the window.
+That is not what it found.
+
+| run | frames | median | p95 |
+|---|---|---|---|
+| `--frametest 3` | 143 | **5.79 ms** | 14.48 ms |
+| `--frametest 10` | 568 | **0.05 ms** | 5.86 ms |
+
+A traced figure costs one path-traced sample a frame and then **stops**.
+`hasSettled` arrives around 261 samples, which at ~50 fps is about 5.2
+seconds; after that the pass presents the finished picture and the GPU
+does nothing. Three seconds is inside the accumulation the whole way. Ten
+seconds settles at about frame 261 and idles for the remaining 307, so its
+median is the cost of PRESENTING a settled image — a hundredth of the
+budget, and a measurement of nothing at all.
+
+**So the stage added this morning asserts a median that is load-bearing on
+the duration, and nothing said so.** Anyone who lengthened the window to
+get a steadier number — the obvious thing to try — would have got a check
+that passes at 0.05 ms against 16.7 and measures an idle present. It now
+carries a floor: a median under 1.0 ms fails, and says to shorten the
+window rather than lower the floor.
+
+**The traced count is not that guard, and I claimed it was.** This
+morning's commit message says the traced count is the stage's positive
+control. It reads **568 of 568 on the run whose median is 0.05 ms**,
+because a frame that presents the traced image counts as traced whether or
+not it added a sample to it. It proves the figure is not rastering, which
+is a real and separate claim — 1HHO rasters and produces no line at all —
+but it proves nothing about whether any work was timed. Two controls were
+needed and only one was written.
+
+The p95 question it set out to answer is still open. Warm-up is not the
+explanation: the tail is present in a window that is entirely
+accumulation, and shortening or lengthening the window moves which phase
+is being measured rather than isolating the slow frames.
