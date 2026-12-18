@@ -27271,3 +27271,9 @@ like a pass. Re-extracted with `awk`, 101 lines, the fixed README prints
 *coverage agrees with the README* and the stale one fails naming the
 figure. **Three minutes of work found that a test I had just written could
 not fail** — which is the only reason to run the inverted case at all.
+
+**Gate 52 green on the third attempt: 3,230 tests, 0 failures; Phase 1-3
+76/76; Phase 4 93/93; citations agreeing; 1,797 s all stages.** The two
+re-runs were bought by two stale citations the first run found and one the
+first run could not find, and every one of the three was a measurement with
+more than one place to write it down.
