@@ -30,6 +30,14 @@ struct PymolTests {
     /// execution time, not by translation, so it is not expected here.
     static let figure3Canonical = [
         "load 1abc",
+        // **THE BLANKET HIDE, which this list pinned the ABSENCE of.**
+        // The PyMOL original's second line is `hide everything`, and it was
+        // dropped on the premise that "GAWP opens on an empty scene". It
+        // does not: `load` applies a default presentation including the
+        // water, so the translation drew a figure the source asked not to
+        // draw. Rendered both ways 2026-12-17 — the waters are a scatter of
+        // grey spheres in one and absent in the other.
+        "hide atoms",
         "show the protein as cartoon in light grey, 60% transparent",
         "show ATP as sticks with yellow carbons",
         "show sidechains within 4.5 Å of ATP as sticks with cyan carbons",
@@ -45,10 +53,10 @@ struct PymolTests {
         #expect(statements == Self.figure3Canonical)
     }
 
-    @Test("13 PyMOL lines collapse to 7 canonical statements")
+    @Test("13 PyMOL lines collapse to 8 canonical statements")
     func collapses() throws {
         let r = try GAWPMigrate.fromPymol(Self.figure3Pml)
-        #expect(r.statementCount == 7)
+        #expect(r.statementCount == 8)
     }
 
     @Test("every emitted statement parses as canonical GAWP")

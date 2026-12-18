@@ -80,8 +80,35 @@ public struct PymolReader {
                 out.append(Emitted(verb: "load", noun: args.first ?? ""))
 
             case "hide":
-                // GAWP opens on an empty scene, so a blanket hide is a no-op.
-                if let a = args.first?.lowercased(), a == "everything" || a == "all" { continue }
+                // **THE BLANKET HIDE IS EMITTED, and dropping it was wrong on
+                // a premise this file stated and GRAMMAR.md contradicted.**
+                //
+                // The line here read *"GAWP opens on an empty scene, so a
+                // blanket hide is a no-op"* and skipped `hide everything`
+                // entirely. `load` applies a DEFAULT PRESENTATION — the
+                // protein, the small molecules as sticks, and the water — so
+                // a script whose second line clears the scene was translated
+                // into one that keeps every water the author asked to remove.
+                // The translation parsed, read plausibly and drew a different
+                // figure: R2's wrong answer, arriving silently.
+                //
+                // GRAMMAR.md's row of 2026-11-24 found this, said the premise
+                // was false, verified that emitting `hide atoms` produces the
+                // clean figure, and left it because it adds an eighth
+                // statement to §12.1's canonical seven. The machinery it
+                // needs was built in that same row: `SceneRenderer` walks the
+                // script IN ORDER and visibility is last-one-wins per atom,
+                // so `hide atoms` followed by `show the protein as cartoon`
+                // shows the protein. Before that, it showed nothing.
+                //
+                // `fixtures/figure3.gawp` — the runnable demo of this very
+                // section — has carried `hide water` since it was written, so
+                // the figure was already agreed to need a hide. §12.1's prose
+                // and this reader were the two copies that never caught up.
+                //
+                // `PymolSelection` already maps `everything` and `all` to the
+                // noun `atoms`, so the faithful translation needs no special
+                // case at all — only the deletion of the one that was here.
                 guard let a = args.last else { continue }
                 let t = try PymolSelection.translate(a, names: names)
                 out.append(Emitted(verb: "hide", noun: t.resolvedNoun))

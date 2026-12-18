@@ -26322,3 +26322,54 @@ entry did this morning. Replaced with a real sentence. The entry also quoted
 `turn the view 22.9 degrees about banana`, which must NOT parse; that is a
 **declared exception** now, and `exceptionsStillFail` asserts it still fails
 — so if the axis check is ever removed, the exception goes red and says so.
+
+## 2026-12-17 — the statement the PyMOL reader threw away
+
+Gate 48: **3,172 tests, 1,453 s, zero failures.** Found by rendering figures
+to look at them for v1.1 item 4 ("improved quality rendering"), and it was
+not the defect I went looking for.
+
+### What I thought I had found, and did not
+
+The first suspicion was an under-tessellated cartoon: a zoomed path-traced
+ribbon showed broad flat facets and hard creases. **That evidence was no
+good.** `RibbonBuilder.subdivisions` is 8 per residue, more than PyMOL's
+default sampling of 7; the tracer's flat-shading bug was found and fixed
+earlier (`triangle_data`, interpolated vertex normals); and the render in
+question had a **1 Å scale bar**, a magnification at which any polygonal
+mesh facets. Recorded because an abandoned hypothesis is cheaper to read
+than to re-derive.
+
+### What the figures actually showed
+
+Every figure carried a scatter of grey waters — `show the protein as
+cartoon` on 1UBQ draws 58 of them — because `load` applies a default
+presentation. Chasing that found a documented, unfixed defect.
+
+| | before | after |
+|---|---|---|
+| `hide everything` → | *(dropped)* | `hide atoms` |
+| `hide all` → | *(dropped)* | `hide atoms` |
+| reported in `skipped` | no | n/a — supported now |
+| §12.1 canonical statements | 7 | 8 |
+| waters in the translated figure | 58 | 0 |
+
+### Three copies of one example
+
+| where | hides? |
+|---|---|
+| §12.1's PyMOL original | `hide everything` |
+| §12.1's "equivalent" GAWP | **nothing** |
+| `fixtures/figure3.gawp` | `hide water`, since it was written |
+
+The runnable demo already had a hide, so the figure was agreed to need one
+long ago. The spec's prose and the reader are the two copies that never
+caught up.
+
+### Both guards were pinning the defect
+
+`PymolTests` pinned the absence of the statement in its canonical list and
+the count at 7. `PymolIdiomCoverageTests` went further and asserted it in
+words — *"a blanket hide emits nothing and is not reported as unsupported"*
+— repeating the same false premise the reader's comment carried. Written
+twice, believed twice. Control: restoring the drop fails all three.

@@ -91,13 +91,34 @@ struct PymolIdiomCoverageTests {
         #expect(try Self.statements(pml).last == expected)
     }
 
-    /// `hide everything` is the one command that is CLAIMED and emits nothing:
-    /// GAWP opens on an empty scene, so a blanket hide has nothing to hide.
-    @Test("a blanket hide emits nothing and is not reported as unsupported")
+    /// **THIS TEST PINNED A DEFECT, and its own sentence was the evidence.**
+    ///
+    /// It read: *"`hide everything` is the one command that is CLAIMED and
+    /// emits nothing: GAWP opens on an empty scene, so a blanket hide has
+    /// nothing to hide."* GAWP does NOT open on an empty scene — `load`
+    /// applies a default presentation, including the water — so a PyMOL
+    /// script whose second line clears the scene was translated into one
+    /// that keeps every water the author asked to remove. The translation
+    /// parsed, read plausibly, and drew a different figure.
+    ///
+    /// A command that is claimed and emits nothing is the worst of the
+    /// three outcomes, which is the same thing the axis clause was doing on
+    /// the same day: `skipped.isEmpty` means the reader did not even report
+    /// it as unsupported, so nothing anywhere said the line had been lost.
+    ///
+    /// Rendered both ways on 1UBQ, 2026-12-17: a scatter of grey water
+    /// spheres over the whole figure in one, and absent in the other.
+    @Test("a blanket hide is emitted, because load is not an empty scene")
     func blanketHide() throws {
         let r = try GAWPMigrate.fromPymol("hide everything\nhide all")
-        #expect(r.statementCount == 0)
-        #expect(r.skipped.isEmpty)
+        #expect(r.statementCount == 2,
+                "both spellings must emit, not \(r.statementCount)")
+        let lines = r.script.components(separatedBy: "\n")
+            .filter { !$0.hasPrefix("#") }
+        #expect(lines == ["hide atoms", "hide atoms"],
+                "both must translate to the whole-universe hide: \(lines)")
+        #expect(r.skipped.isEmpty,
+                "and neither is unsupported — they are supported now")
     }
 
     // MARK: representations
