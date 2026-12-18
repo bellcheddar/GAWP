@@ -1948,14 +1948,15 @@ public enum SceneRenderer {
             // colour: the SARS-CoV-2 spike trimer came out monochrome under
             // `colour by chain`, because every residue index landed inside
             // chain A.
-            var residueColour = [UInt8](repeating: 0,
-                                        count: structure.residues.count)
-            for i in 0..<total {
-                let r = Int(structure.atoms.residueIndex[i])
-                guard r >= 0, r < residueColour.count else { continue }
-                // First atom of the residue wins; a residue is one colour.
-                if residueColour[r] == 0 { residueColour[r] = colours[i] }
-            }
+            // `RibbonResidueColour` carries the whole explanation: the
+            // ribbon used to take the FIRST atom's colour, which is the
+            // backbone nitrogen, which `show … as sticks` paints CPK blue.
+            let residueColour = RibbonResidueColour.table(
+                residueCount: structure.residues.count,
+                residueIndex: structure.atoms.residueIndex,
+                nameID: structure.atoms.nameID,
+                atomNames: structure.atomNames,
+                colours: colours)
             if let m = try? RibbonMesh(device: device),
                (try? m.build(geo, style: polymerStyle,
                              options: polymerOptions,

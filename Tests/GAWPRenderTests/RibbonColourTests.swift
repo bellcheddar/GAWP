@@ -21,16 +21,77 @@ struct RibbonColourTests {
     /// colour. The SARS-CoV-2 spike trimer came out **monochrome** under
     /// `colour by chain` — three protomers, one colour — because every
     /// residue index landed inside chain A.
-    @Test("the colour lookup is indexed by residue")
+    /// **THIS TEST USED TO READ THE SOURCE, AND BROKE ON A RENAME.**
+    ///
+    /// It asserted `src.contains("var residueColour")`. Moving the lookup
+    /// into `RibbonResidueColour` changed `var` to a `let` binding and the
+    /// test failed, with the behaviour it names working perfectly. It was
+    /// measuring a spelling. What follows measures the defect instead, on
+    /// the structure the defect was found on.
+    @Test("a residue takes its own chain's colour, not an atom's")
     func colourIsByResidue() throws {
-        let src = try RibbonColourTests.code(
-            "Sources/GAWPRender/SceneRenderer.swift")
-        #expect(src.contains("var residueColour"),
-                "the ribbon still colours from an atom-indexed array")
-        #expect(src.contains("colourFor: { residue in"),
-                "the closure parameter is still named for an atom")
-        #expect(!src.contains("colourFor: { atom in"),
-                "an atom-indexed lookup remains")
+        let s = try RibbonColourTests.structure("6vxx")
+        let perAtom = try #require(ColourScheme.indices(for: "chain", in: s))
+        let table = RibbonResidueColour.table(
+            residueCount: s.residues.count,
+            residueIndex: s.atoms.residueIndex,
+            nameID: s.atoms.nameID,
+            atomNames: s.atomNames,
+            colours: perAtom)
+
+        // What colour each author chain should have, from the per-ATOM
+        // scheme, and which residues belong to it.
+        var wanted: [String: UInt8] = [:]
+        var residuesOf: [String: [Int]] = [:]
+        for i in 0..<s.atomCount {
+            let r = Int(s.atoms.residueIndex[i])
+            guard r >= 0, r < s.residues.count else { continue }
+            let c = s.residues[r].chainIndex
+            guard c >= 0, c < s.chains.count else { continue }
+            let id = s.chains[c].authAsymID
+            wanted[id] = perAtom[i]
+            if residuesOf[id]?.last != r {
+                residuesOf[id, default: []].append(r)
+            }
+        }
+
+        // **THE ASSERTION THE OLD ONE COULD NOT MAKE.** Indexing an
+        // atom-array by a residue index puts every residue inside the first
+        // chain, so B and C would come back carrying A's colour. Checking a
+        // LATE residue of each protomer is what makes that visible: residue
+        // 0 of chain A is right under either rule.
+        for id in ["A", "B", "C"] {
+            let rs = try #require(residuesOf[id], "no residues for chain \(id)")
+            let want = try #require(wanted[id])
+            let late = try #require(rs.last)
+            #expect(table[late] == want,
+                    "chain \(id) residue \(late) carries slot \(table[late]), not its chain's \(want) — an atom-indexed lookup puts it in chain A")
+        }
+
+        // And the three protomers still differ from one another.
+        let got = ["A", "B", "C"].compactMap { residuesOf[$0]?.last }
+            .map { table[$0] }
+        #expect(Set(got).count == 3,
+                "the three protomers share a colour: \(got)")
+    }
+
+    /// **BOTH PATHS THAT DRAW A CARTOON, not just the one that was fixed.**
+    ///
+    /// `SceneRenderer` is the script path and `gawp-cli`'s one-shot `render`
+    /// is the other. The residue/atom fix went into the first and sat there;
+    /// the second still passed `colours[atom]` months later. A negative match
+    /// on the atom-named closure is cheap and catches a reintroduction in
+    /// either file.
+    @Test("neither cartoon path colours from an atom-indexed array")
+    func bothPathsColourByResidue() throws {
+        for path in ["Sources/GAWPRender/SceneRenderer.swift",
+                     "Sources/gawp-cli/main.swift"] {
+            let src = try RibbonColourTests.code(path)
+            #expect(!src.contains("colourFor: { atom in"),
+                    "\(path) colours a ribbon by atom index")
+            #expect(src.contains("RibbonResidueColour.table"),
+                    "\(path) does not use the shared residue-colour table")
+        }
     }
 
     /// The trimer, end to end: three author chains must receive three

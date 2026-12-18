@@ -26438,3 +26438,107 @@ style has `group == .polymer`. If `sticks` is in that group, then
 built with the sticks style over exactly the residues where the blue
 appears, which matches the evidence precisely. That is the next thing to
 check, and it is a hypothesis, not a finding.
+
+## 2026-12-17 — the ribbon was taking the backbone nitrogen's colour
+
+The open item recorded above is **closed, and the cause was one atom's
+index.** What found it was not a test but the renderer's own scene report,
+which had been printing the answer all along:
+
+```
+colour    the protein yellow → palette index 27, 1844 atoms
+element   residues within 5 Å of the ligand as sticks
+          → 140 non-carbon atom(s) by element, carbons unchanged
+```
+
+`show X as sticks` **element-colours X implicitly**. The ribbon then took
+each residue's colour under the rule *"first atom of the residue wins; a
+residue is one colour"* — and the first atom of an amino acid is the
+backbone **N**, which element colouring paints CPK blue.
+
+### Why every symptom followed
+
+| symptom | because |
+|---|---|
+| blue, specifically | nitrogen's CPK colour |
+| only on residues a `show … as sticks` names | only they are element-coloured |
+| `colour the protein in yellow` ignored | the element pass runs *after* the colour pass and overwrites non-carbons |
+| the sticks stayed yellow | sticks are mostly carbon, and carbons are what that pass leaves alone |
+| survived `hide atoms` | `show` puts those atoms back in the figure |
+| no legend explained it | no colour *statement* produced it |
+
+So a figure could not be made to obey `colour`, and a cartoon outlived
+`hide` — three of GAWP's own rules broken by a one-line convenience.
+
+### The fix
+
+`RibbonResidueColour` takes the colour of **the atom the ribbon actually
+follows**. `Ribbon` traces Cα for a peptide and P — or C4' at a terminal
+residue with no phosphate — for a nucleotide, so those are the atoms the
+curve is drawing. Rank order is Cα > P > C4' > file order, and slot 0 still
+means "keep looking", so a residue whose first atoms carry no colour is no
+longer stuck at the style default.
+
+Extracted to a pure function precisely so the control is a test and not a
+source match: nine tests, and restoring "first atom wins" fails six of them.
+
+### Verified by rendering, not only by tests
+
+1HVR, `colour the protein in yellow` then `show residues within 5 Å of the
+ligand as sticks`: blue β-strand arrows before, yellow ones after, sticks
+unchanged in both.
+
+### Three wrong explanations, recorded because they were expensive
+
+1. **The impostor colour array.** `residueColour` falls back to slot 0 and
+   slot 0 means "the style's default" — which looked exactly right. But
+   `colours[]` is written by the colour statements for every atom.
+2. **The selection highlight.** The ribbon build takes a `selectedResidue:`
+   closure under a comment reading "THE CARTOON SHOWS WHAT IS SELECTED" — but
+   `selectedResidues` is filled only from an explicit `select`.
+3. **`sticks` being a polymer-group style**, so the statement would set the
+   polymer style itself. `Style.group` puts `sticks` in `.atomic`.
+
+All three were plausible, and reading the scene report would have beaten any
+of them. **The instrument was already printing the cause.**
+
+### And the same bug, still live in the sibling path
+
+Chasing the above opened `gawp-cli`'s one-shot `render`, which is the other
+path that draws a cartoon. It passed `colours[atom]` to a closure
+`RibbonMesh` documents as *"maps a RESIDUE index to a palette index"* and
+calls with `sample.residueIndex`. `colours` is `attrs.colourIndex`, one
+entry **per atom**.
+
+`SceneRenderer` carries a paragraph about its own copy of that exact
+confusion, with the symptom that found it — the SARS-CoV-2 spike trimer
+monochrome under `colour by chain`, because every residue index landed
+inside chain A. **The fix went into the script path and never reached
+here**, and the comment ten lines above it calls this *"THE SECOND PATH THAT
+DRAWS A CARTOON, and it had to be told"*.
+
+Reproduced and controlled on 1ATP (chains E and I) through `gawp-cli
+render`, one statement, `show the protein as cartoon by chain`:
+
+| | chains drawn |
+|---|---|
+| fixed | E red, I cyan — two colours |
+| atom-indexed lookup restored | **all red; chain I gone** |
+
+Both paths now call `RibbonResidueColour.table`, so they choose a residue's
+colour the same way.
+
+### Two guards, and what each was worth
+
+`ReachabilityTests` — "every public type is reachable from outside its
+module" — **failed on `RibbonResidueColour` before the CLI fix landed**,
+because only `SceneRenderer` referenced it. The repo's own instrument for
+"built but not wired" fired on this change, unprompted, and was right.
+
+`RibbonColourTests.colourIsByResidue` **failed for no reason at all**. It
+asserted `src.contains("var residueColour")`; moving the lookup into a
+function made it a `let`, and a test named for behaviour broke on a
+spelling. It now builds the colour table from 6VXX and asserts a **late**
+residue of each protomer carries its own chain's slot — the assertion an
+atom-indexed lookup cannot survive, and the one the source match never made.
+A second test holds both paths at once.

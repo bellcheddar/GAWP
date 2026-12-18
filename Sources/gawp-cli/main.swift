@@ -2896,11 +2896,39 @@ do {
             let options = RibbonOptions(decorations: statement.modifiers
                 .filter { $0.kind == .withDecoration }
                 .compactMap { Decoration(decorationWord: $0.canonical) })
+            // **A RESIDUE INDEX, NOT AN ATOM INDEX — THE SECOND TIME.**
+            //
+            // `RibbonMesh.build` documents its closure as "maps a RESIDUE
+            // index to a palette index" and calls it with
+            // `sample.residueIndex`. This read `colours[atom]`, and
+            // `colours` is `attrs.colourIndex`, one entry PER ATOM. So
+            // residue 0..n took the colour of ATOMS 0..n — the first few
+            // hundred atoms, all in the first chain.
+            //
+            // `SceneRenderer` carries that same paragraph, about its own
+            // copy of this closure, with the symptom that found it: the
+            // SARS-CoV-2 spike trimer came out monochrome under `colour by
+            // chain`, because every residue index landed inside chain A.
+            // The fix went into the script path and never reached here —
+            // and the comment ten lines up calls this "THE SECOND PATH THAT
+            // DRAWS A CARTOON, and it had to be told", which is the defect
+            // this file already knew it was prone to.
+            //
+            // `RibbonResidueColour` is the shared answer, so both paths now
+            // choose a residue's colour the same way: by the atom the
+            // ribbon actually follows.
+            let residueColour = RibbonResidueColour.table(
+                residueCount: structure.residues.count,
+                residueIndex: structure.atoms.residueIndex,
+                nameID: structure.atoms.nameID,
+                atomNames: structure.atomNames,
+                colours: colours)
             if let m = try? RibbonMesh(device: renderer.device),
                (try? m.build(geo, style: polymerStyle, options: options,
-                             colourFor: { atom in
-                   let i = Int(atom)
-                   return i >= 0 && i < colours.count ? colours[i] : 0
+                             colourFor: { residue in
+                   let r = Int(residue)
+                   return r >= 0 && r < residueColour.count
+                       ? residueColour[r] : 0
                })) == true {
                 ribbonMesh = m
                 // A CARTOON REPLACES THE SPHERES; it does not sit behind them.
