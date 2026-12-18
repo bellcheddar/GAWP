@@ -183,7 +183,7 @@ struct PlannerTests {
     /// be noise — every plan would look like it had drifted.
     @Test("a canonical step records no normalisation")
     func canonicalRecordsNothing() {
-        let plan = Self.planner("hide water").plan("tidy it up")
+        let plan = Self.planner("hide the water").plan("tidy it up")
         #expect(plan.isReviewable)
         #expect(plan.normalised.isEmpty,
                 "\(plan.normalised) recorded for a canonical step")

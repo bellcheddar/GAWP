@@ -686,7 +686,24 @@ struct Parser {
             return try conjoin(.noun(np))
         }
         i = save
-        return try conjoin(.literal(try consumeName()))
+        // **A NAME, AND THEN ITS FILTERS — Marc, 2026-12-18
+        // (`scope: literal-filters`).**
+        //
+        // `show CAU of 2rh1 as sticks` was *Expected end of statement, found
+        // "of"*: `consumeName` stops at a filter head, so the name came back
+        // as `CAU` and the rest of the sentence had nowhere to go. Every
+        // noun-phrase spelling of the same scope worked, which is the
+        // asymmetry the ruling removes.
+        //
+        // `parseFilters` is the SAME function the noun phrase uses, so the
+        // two cannot drift into reading `of 2rh1` differently — and it is
+        // what keeps `colour my pocket in red` safe: `filterHead` declines
+        // `in` when a colour follows it, and declines `from` when a
+        // direction does. Reimplementing a narrower version here is how
+        // those two discriminations would have been lost on this path.
+        let name = try consumeName()
+        let filters = try parseFilters()
+        return try conjoin(.literal(name, filters: filters))
     }
 
     /// **`<noun phrase> and <noun phrase>`, GRAMMAR.md §5 as amended.**
@@ -1218,19 +1235,27 @@ struct Parser {
         // So a target is a head: adjectives and a noun, `hydrophobic
         // residues`, `cysteines`. Anything further belongs to the phrase
         // the filter is attached to.
-        // **AND NEITHER DOES A DERIVED ENTITY, under any of its names.**
+        // **A DERIVED ENTITY NOW DOES TAKE ONE — Marc, 2026-12-18
+        // (`derived: compute-then-filter`).**
         //
-        // `the pocket` and `the interface` take no scope — the row of
-        // 2026-11-18 records it, and `select the pocket in chain E` is
-        // refused. Their SYNONYMS were not: `select the active site in
-        // chain E` parsed, ran, and wrote `select the pocket in chain E`
-        // into the script, a line the parser then refuses to read back. A
-        // session that cannot reload what it saved, from nine spellings of
-        // one noun. The synonym is now refused where the canonical word is,
-        // with the same message, until §6 says what a frozen pocket means
-        // under a filter.
-        let derived = entity == .pocket || entity == .interface
-        np.postFilters = stopAtFilters || derived
+        // `the pocket` and `the interface` accepted NO scope from
+        // 2026-11-18 until today: `colour the pocket of 1ubq in red` and
+        // `show the interface in chain A as surface` both came back
+        // *Expected end of statement*. What blocked it was §6 — a frozen
+        // pocket under a filter had no defined meaning — and the ruling
+        // settles it the way that needs no new freeze semantics: **the
+        // scope narrows the computed result**. `resolve(_ np:)` already
+        // works in that order, `baseSet` then the filters, so the pocket
+        // is detected exactly as it was and the filter intersects what
+        // came back; §6 records the ATOMS it resolved to, which replay
+        // scope and all.
+        //
+        // The other reading — restrict the input the detector runs on —
+        // is arguably the truer answer and was rejected as the much larger
+        // change: each detector would need a restricted mode, and the two
+        // readings differ on real structures, so choosing by hand here
+        // would have been the app writing grammar.
+        np.postFilters = stopAtFilters
             ? (bareNumber.map { [$0] } ?? [])
             : (bareNumber.map { [$0] } ?? []) + (try parseFilters())
         if !np.postFilters.isEmpty || !np.adjectives.isEmpty {

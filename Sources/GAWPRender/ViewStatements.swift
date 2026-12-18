@@ -49,7 +49,7 @@ public enum ViewStatements {
     /// the same literal object, so the two are told apart by the noun the
     /// phrase ends in — which is also how a reader tells them apart.
     public static func viewName(of st: Statement) -> String? {
-        guard st.verb == .use, case .literal(let text)? = st.object else {
+        guard st.verb == .use, case .literal(let text, _)? = st.object else {
             return nil
         }
         var words = text.split(separator: " ").map(String.init)

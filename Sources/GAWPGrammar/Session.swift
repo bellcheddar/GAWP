@@ -36,7 +36,7 @@ public struct Session: Sendable {
         // `load X as the mutant` registers a structure name.
         if st.verb == .load, let m = st.modifiers.first(where: { $0.kind == .asName }) {
             structures.append(m.operands[0])
-        } else if st.verb == .load, case .literal(let lit)? = st.object {
+        } else if st.verb == .load, case .literal(let lit, _)? = st.object {
             structures.append(lit)
         } else if st.verb == .load, case .smiles(let text)? = st.object {
             // **A TYPED MOLECULE IS A STRUCTURE TOO**, so `colour CCO by

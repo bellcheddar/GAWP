@@ -1232,7 +1232,7 @@ public enum CommandLayer {
     /// always resolves, and a pronoun is resolved by the parser's register
     /// rather than here.
     public static func resolves(_ s: Statement, known: Set<String>) -> Bool {
-        guard case .literal(let name)? = s.object else { return true }
+        guard case .literal(let name, _)? = s.object else { return true }
         // `load` introduces a name rather than referring to one, and the
         // argument is a path or accession, not a selection.
         if s.verb == .load { return true }

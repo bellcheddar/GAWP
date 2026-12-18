@@ -260,7 +260,7 @@ struct BareRadiusTests {
     @Test("the targeted form is unchanged")
     func targetedUnchanged() throws {
         let st = try Canon.parse("show water within 5 Å of the ligand")
-        #expect(st.render() == "show water within 5 Å of the ligand",
+        #expect(st.render() == "show the water within 5 Å of the ligand",
                 "\(st.render())")
     }
 

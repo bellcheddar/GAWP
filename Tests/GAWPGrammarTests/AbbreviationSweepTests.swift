@@ -99,7 +99,7 @@ struct AbbreviationSweepTests {
 
         // In verb position it is `hide`.
         let asVerb = try Canon.parse("h water").render()
-        #expect(asVerb == "hide water", "\(asVerb)")
+        #expect(asVerb == "hide the water", "\(asVerb)")
 
         // In entity position it is `hydrogens`.
         let asEntity = try Canon.parse("hide h").render()
@@ -115,7 +115,7 @@ struct AbbreviationSweepTests {
     @Test("the §2 worked example round-trips")
     func specExample() throws {
         let out = try Canon.parse("h wat >5 of lig").render()
-        #expect(out == "hide water more than 5 Å from the ligand", "\(out)")
+        #expect(out == "hide the water more than 5 Å from the ligand", "\(out)")
     }
 
     /// Legacy PyMOL verbs are in the verb table so a migrating user's muscle

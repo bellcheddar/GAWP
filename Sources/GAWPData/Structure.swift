@@ -439,6 +439,45 @@ public struct Structure: Sendable {
     /// are looking at, and InterPro, CATH and SCOP disagree about them.
     public var domainSource: String?
 
+    /// **REAL-SPACE CORRELATION PER RESIDUE, where a map has been loaded.**
+    ///
+    /// Marc's ruling of 2026-12-18, `props: build-four-drop-two`: RSCC is one
+    /// of the four. It rides on the structure for the same reason `motifs`
+    /// and `domains` do — `ColourScheme.indices(for:in:range:)` is handed a
+    /// `Structure` and nothing else, and a colouring that needs the observed
+    /// map cannot reach one from there. Computed ONCE, where the map lands,
+    /// by `CalculatedDensity.rsccByResidue`, which both front ends call.
+    ///
+    /// Keyed by RESIDUE INDEX. **A residue the sampling could not judge is
+    /// ABSENT rather than zero**: too few points inside the envelope, or a
+    /// map flat over it, is "no evidence" and not "badly supported", and a
+    /// figure that paints the first as the second is making the accusation
+    /// the validation report exists to avoid.
+    public var rsccByResidue: [Int: Float]?
+
+    /// Which map it was correlated against, for the legend and because an
+    /// RSCC against a 2mFo-DFc map and one against an unsharpened EM map
+    /// are not the same number.
+    public var rsccSource: String?
+
+    /// **PER-RESIDUE DEVIATION AFTER AN ALIGNMENT, in ångströms.**
+    ///
+    /// The other half of the same ruling. Set where `align` finishes, from
+    /// the frozen correspondence it produced — §9's rule that cross-structure
+    /// equivalence only ever goes through a frozen alignment is exactly why
+    /// this is recorded rather than recomputed: a colouring that re-derived
+    /// its own pairing could disagree with the alignment the figure was
+    /// drawn from.
+    ///
+    /// Keyed by RESIDUE INDEX in THIS structure. A residue with no partner
+    /// in the other structure is ABSENT, not zero — an insertion that
+    /// matches nothing has no deviation, and painting it as a perfect match
+    /// would be the most misleading colour available.
+    public var rmsdByResidue: [Int: Float]?
+
+    /// What it was aligned to, so the legend can say so.
+    public var rmsdSource: String?
+
     /// **THE PDB↔UNIPROT MAPPING THE FILE ITSELF CARRIES.**
     ///
     /// Built from `_struct_ref` and `_struct_ref_seq` at load, and nil for

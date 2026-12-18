@@ -86,8 +86,18 @@ struct SessionResetTests {
         let end = after.firstIndex(where: { $0 == "    }" }) ?? shell.endIndex
         let body = shell[(start + 1)..<end].joined(separator: "\n")
 
+        // **`+=` IS AN ASSIGNMENT, added 2026-12-18.** This read only `= `
+        // and `?.`, and reported `densityGeneration` — a monotonic counter
+        // the detached RSCC task compares itself against before applying —
+        // as unreset when `resetSession` does assign it, by incrementing.
+        // Writing `densityGeneration = densityGeneration + 1` to satisfy the
+        // string match would have been changing the SPELLING to pass a test
+        // that reads source text, and zeroing it would be wrong: a task from
+        // generation 0 of the old session would then match the new one.
+        // Recognising the operator is the honest fix.
         let missing = declared.filter { name in
             !body.contains("\n        \(name) = ")
+                && !body.contains("\n        \(name) += ")
                 && !body.contains("\n        \(name)?.")
         }
         #expect(missing.isEmpty,

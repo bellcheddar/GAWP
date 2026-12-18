@@ -62,7 +62,7 @@ and is what lets the script sit over the structure without hiding it. The
 pre-26 approximations for both were tried and removed: a blurred rectangle is
 not Liquid Glass, and a cloud model is not an on-device one.
 
-**How it is tested.** 27 verbs, **3,195 tests green**, and acceptance checks
+**How it is tested.** 27 verbs, **3,230 tests green**, and acceptance checks
 that are not unit tests at all: they run the built binary, read what it prints,
 and compare it against what the figure actually contains:
 **76 on the language** and the data, **93 on the figures**. Sixteen of
@@ -162,7 +162,7 @@ decides what a word means, and never sees a structure.
 
 | | |
 |---|---|
-| **1. The parser tries first** | Canonical English parses with no model at all. 81% of a 323-sentence corpus takes this path, in microseconds |
+| **1. The parser tries first** | Canonical English parses with no model at all. 84% of a 323-sentence corpus takes this path, in microseconds |
 | **2. If it does not parse** | The sentence goes to the on-device model with GAWP's own vocabulary in the prompt — the 27 verbs, the nouns, the styles |
 | **3. The model proposes** | One line of canonical English. Nothing else; it is not asked to explain or to chat |
 | **4. The real parser checks it** | The same parser from step 1. A proposal that does not parse is discarded, not shown |
@@ -220,7 +220,7 @@ meter shows.
 | **Open a structure** | From the PDB, from AlphaFold DB, or a local file. Drop it on the window, press ⌘O, or type `load 1ubq` |
 | **Type a molecule** | A SMILES string becomes a molecule you can draw, measure and export, read on this machine by the vendored RDKit: `load smiles CC(=O)Oc1ccccc1C(=O)O` |
 | **Opens it the right way up** | A kinase loads with its N-lobe at the top and its KLIFS motifs coloured; a GPCR with its transmembrane helices vertical and the extracellular side up, coloured by GPCRdb segment. Both from the database's own assignment, so a structure neither knows about keeps the deposited frame rather than being turned on a guess |
-| **Say what you want to see** | `show the ligand as sticks`, `colour the protein by B-factor`, `hide water`, `show only the binding site` |
+| **Say what you want to see** | `show the ligand as sticks`, `colour the protein by B-factor`, `hide the water`, `show only the binding site` |
 | **Select by meaning** | `the hydrophobic residues`, `residues in contact with the ATP`, `the cofactor`, `the disulfides`, `waters within 4 Å of chain B` |
 | **Ask questions** | `how many waters are near the ligand`, `measure the distance between the ATP and Lys72` |
 | **Click a residue** | Its atoms appear, element-coloured, and the view frames it; click again and they go. ⌘-click for several |
@@ -620,7 +620,7 @@ plane is a property of the camera and no noun could carry it.
 | **`load`** | Opens a structure, by accession or path | `load 1ubq` |
 | **`load smiles`** | Reads a molecule you type, through RDKit | `load smiles CC(=O)Oc1ccccc1C(=O)O` |
 | **`show`** | Draws something, in a style | `show the ligand as sticks` |
-| **`hide`** | Stops drawing it | `hide water` |
+| **`hide`** | Stops drawing it | `hide the water` |
 | **`clip`** | A slab of depth, centred on what you are looking at | `clip the view to 12 Å` |
 | **`colour`** | Colours a selection, flat or by a property | `colour the protein by B-factor` |
 | **`select`** | Marks atoms without changing how they look | `select residues within 5 Å of the ATP` |
@@ -651,9 +651,10 @@ plane is a property of the camera and no noun could carry it.
 | Group | Words | Example |
 |---|---|---|
 | **Polymer** | `the protein`, `the nucleic acid`, `the DNA`, `the RNA` | `colour the protein by chain` |
-| **Parts** | `atoms`, `residues`, `chains`, `sidechains`, `backbone` | `show sidechains as sticks` |
+| **Parts** | `atoms`, `residues`, `chains`, `sidechains`, `the backbone` | `show sidechains as sticks` |
 | **Structure** | `helices`, `sheets`, `strands`, `loops` | `colour helices in red` |
-| **Not polymer** | `the ligand`, `water`, `the solvent`, `metals`, `the ions`, `hydrogens`, `heteroatoms` | `hide heteroatoms` |
+| **Not polymer** | `the ligand`, `the water`, `the solvent`, `metals`, `the ions`, `hydrogens`, `heteroatoms` | `hide heteroatoms` |
+| **Chemistry of the parts** | `the bases`, `the sugars`, `the glycans`, `the lipids` | `show the bases as sticks` |
 | **Resolved for you** | `the cofactor`, `the pocket`, `the active site`, `the binding site`, `the interface` | `show the binding site as sticks` |
 | **Found by geometry** | `the disulfides`, `the N terminus`, `the C terminus` | `show the disulfides as sticks` |
 | **Crystal** | `the symmetry mates`, `the crystal contacts` | `show the symmetry mates within 5 Å` |
@@ -675,7 +676,7 @@ structure that has that instead.
 |---|---|---|
 | **Styles** | `cartoon`, `ribbon`, `tube`, `worm`, `trace`, `spheres`, `sticks`, `lines`, `ball and stick`, `dots`, `surface`, `mesh`, `volume`, `slice` | `show the protein as cartoon` |
 | **Filters** | `in`, `of`, `named`, `within … of`, `within … Å`, `touching`, `more than … from`, `with`, `not`, `at frame`, `at model`, `present in`, `missing from`, `that moved` | `select residues within 4 Å of the ATP` |
-| **Properties** | `B-factor`, `occupancy`, `pLDDT`, `PAE`, `conservation`, `charge`, `element`, `chain`, `secondary structure`, `depth`, `hydrophobicity`, `RMSF`, `local resolution`, `RSCC` | `colour the protein by pLDDT` |
+| **Properties** | `B-factor`, `occupancy`, `pLDDT`, `PAE`, `conservation`, `charge`, `element`, `chain`, `secondary structure`, `depth`, `flexibility`, `hydrophobicity`, `RMSF`, `RMSD`, `local resolution`, `RSCC` | `colour the protein by pLDDT` |
 | **Residue flags** | `hydrophobic`, `polar`, `charged`, `acidic`, `basic`, `aromatic`, `aliphatic`, `small`, `tiny`, `buried`, `exposed`, `flexible`, `rigid`, `conserved`, `variable`, `mutated`, `moved`, `clashing`, `observed`, `engineered`, `phosphorylated`, `glycosylated` | `colour the hydrophobic residues in orange` |
 | **Colours** | 12 hues — `red` `orange` `yellow` `lime` `green` `teal` `cyan` `blue` `indigo` `violet` `magenta` `pink` — each with `pale`, `light`, `deep`, `dark`, plus `white`, `black`, `grey` | `colour chain A in deep blue` |
 | **Decorations** | `with shadows`, `with outlines`, `with labels`, `with hydrogens`, `with sidechains`, `with ambient occlusion`, `with hatching`, `with arrows`, `with contacts`, `with clashes` | `show the protein as cartoon with shadows` |
@@ -689,8 +690,8 @@ grammar — the sentences a structural biologist would actually type:
 
 | | | |
 |---|---|---|
-| **understood** | **83.6%** | the parser accepts it and it does what it says |
-| **refused** | 15.8% | not understood, so it goes to the model and comes back as a suggestion |
+| **understood** | **84.2%** | the parser accepts it and it does what it says |
+| **refused** | 15.2% | not understood, so it goes to the model and comes back as a suggestion |
 | **dead** | **0.6%** | parses but selects nothing in any structure |
 | **silently wrong** | **0** | — |
 
@@ -750,7 +751,7 @@ screen's, because a screen is about 110 dpi and a journal wants 300.
 swift build -c release
 
 .build/release/gawp-cli canon "h wat >5 of lig"
-#   → hide water more than 5 Å from the ligand
+#   → hide the water more than 5 Å from the ligand
 
 .build/release/gawp-cli count 1atp.cif "the waters near the ligand"
 #   → 8 waters in 2 chains (8 atoms)
@@ -906,6 +907,17 @@ on the hue wheel rather than walked around it, and they take the saturated
 step of the palette rather than the palest. Both were bugs this project
 shipped and fixed — pale pink beside pale mint on a white page is two chains
 nobody can tell apart.
+
+**And the validation figure does not use red against green.** Real-space
+correlation — `colour the protein by RSCC`, the figure a reviewer asks for —
+is conventionally drawn red through yellow to green, which is exactly the
+pairing one man in twelve cannot separate, on the one figure whose entire
+purpose is to show *where* the questionable residues are. GAWP draws it as a
+sequential ramp that is monotonic in lightness, with a hard mark on the key
+at the 0.8 line the field reads it against, so it survives colour-blind
+vision and a greyscale print and still says where the line falls. The
+threshold on the key and the one `select residues well supported by density`
+uses are the same number, read from the same place.
 
 ## 🔒 Network, privacy and the ledger
 

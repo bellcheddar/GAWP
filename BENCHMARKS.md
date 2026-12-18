@@ -26765,3 +26765,509 @@ confirmation unconditionally while its replacement matched nothing, and the
 second mutated the advice to a phrase that parses. A control that does not
 assert its own mutation is a control that cannot fail, which is the thing
 being hunted, one level up.
+
+---
+
+### 2026-12-18 — five rulings, and what each one cost
+
+Marc answered the decision sheet of 2026-12-18 in full. All five were
+language or AST decisions, which is why they were his: each changes what
+GAWP writes, what it accepts, or what an `ObjectPhrase` is.
+
+| Question | Ruling | What it touched |
+|---|---|---|
+| Derived entity + scope | compute, then filter | one parser line, one freeze |
+| Bare name + scope | give a literal its filters | the AST, §5's own production |
+| Bare entity spelling | write the article always | 25 assertions, the corpus |
+| Six properties that draw nothing | build four, drop two | two built today |
+| bases / sugars / glycans / lipids | add all four | four entities, four resolvers |
+
+**THE ARTICLE RULING FIXED A DEFECT NOBODY HAD REPORTED, and the fix is
+where nobody would have looked for it.** `CommandLayer` keys the scene on
+the object's CANONICAL TEXT. While `select water` and `select the water`
+were each written back as typed, `hide water` stored the key `water` and a
+later `show the water` removed the key `the water` — so the water stayed
+hidden while the script said to show it, silently. One spelling is one key.
+The ruling was argued as a tidiness question about diffs and training data,
+and it was also a correctness one.
+
+**AND THE CORPUS GENERATOR REFUSED TO WRITE A CORPUS, which is the guard
+working.** `template show.entity produced an invalid target — not canonical
+— parses as "show the water as slice"`. A slot fills a LABEL, and a label
+the canonicaliser would rewrite teaches the model a form it should never
+emit. Four templates, one entity pool, one grounded pair and one ambiguity
+table had to agree before anything would generate.
+
+**Scope: `the pocket` is now computed whole and narrowed, and the freeze
+had to be told.** `frozenPocket` read `baseSet(.pocket)` — the whole lining,
+every time — which was exactly right while the pocket could take no filter.
+The moment it could, a scoped statement would have been recorded as the
+unscoped set: a figure drawn on chain E and a frozen binding naming both
+chains, so replay would change the picture. Measured on 1ATP: 196 atoms in
+chain E, and the two freeze differently.
+
+| Sentence | Before | After |
+|---|---|---|
+| `colour the pocket of 1ubq in red` | error: found "of" | parses |
+| `show the interface in chain A as surface` | error: found "in" | parses |
+| `show CAU of 2rh1 as sticks` | error: found "of" | 22 atoms of 2RH1 |
+| `select the active site in chain E` | error: found "in" | `select the pocket in chain E` |
+
+**The four nouns, measured.**
+
+| Noun | Fixture | Atoms | How it resolves |
+|---|---|---|---|
+| `the bases` | 1BNA | 228 / 566 | atom name, no prime, not phosphate |
+| `the sugars` | 1BNA | 192 / 566 | atom name, primed |
+| `the glycans` | 1N8Z | 28 / 7,890 | `_chem_comp.type` says saccharide |
+| `the lipids` | 2RH1 | 101 / 3,804 | CLR and PLM, by list and by name |
+| `the glycans` | 1UBQ | 0 / 660 | ubiquitin is not glycosylated |
+
+`the bases` and `the sugars` are asserted as a PARTITION rather than as a
+count: bases, sugars and the phosphate together are exactly the nucleic
+acid, and no atom is in two of them. A count passes on a function that
+returns a plausible number for the wrong reason; a partition does not.
+
+**`the sugars` is the ambiguous one, and it answers rather than guessing.**
+It means the ribose to a crystallographer and the glycan to a
+glycobiologist, so on a structure with no nucleic acid it refuses by name:
+
+```
+error: `the sugars` is the sugar half of a NUCLEOTIDE, split from the
+other by atom name. This structure has no nucleic acid in it — the sugars
+in it are NAG, which this grammar calls `the glycans`.
+```
+
+An empty selection there would have been a true statement about the ribose
+and the wrong answer to the question that was asked.
+
+**`the lipids` is the one of the four with no marking in the file.** The PDB
+classes CLR and PLM as `non-polymer`, exactly as it classes a drug, so any
+answer here is a claim GAWP is making rather than one the depositor made.
+Two tests, and the union is the answer: a named list of nine ids, and the
+component's own `_chem_comp.name` against a lexicon. The limit is stated
+where the list is — a lipid that is neither listed nor named as one is not
+matched — and detergents are deliberately out, because a figure captioned
+"lipids" with LDAO in it would be wrong in the way that matters.
+
+**Two colourings built, and one of them nearly shipped under the wrong
+key.** `Ramps.default(for: "flexibility")` returned the RMSF ramp — titled
+`RMSF`, measured in ångströms — and the day flexibility started drawing it
+would have claimed an ensemble measurement over a single structure. It has
+its own ramp now, and a test asserts it is not RMSF's.
+
+| Property | 1UBQ | Positive control |
+|---|---|---|
+| depth | 39 distinct slots over 602 atoms, 0–5.705 Å | >80% of the deepest tenth are residues SASA calls buried |
+| flexibility | 26 distinct slots over 602 atoms | r > 0.3 against the B-factor column; the C-terminal tail scores above the core |
+
+Depth is the distance to the nearest solvent-EXPOSED ATOM, not Chakravarty
+& Varadarajan's distance to the nearest bulk WATER — the same ranking, about
+a water radius apart in absolute value. Flexibility is PREDICTED from
+contact number, not measured from motion. Both legends carry the method for
+that reason: `depth to surface` and `flexibility (predicted)`.
+
+**AND LOOKING AT THE FIGURE FOUND WHAT THREE GREEN CHECKS COULD NOT.** The
+colouring was right, the five legend entries were right, the test passed,
+and the caption under the key read:
+
+```
+range 0–5.70519 Å
+```
+
+`%g` defaults to six significant figures, which was invisible while every
+ramp's domain was a declared round number — `0–100 Å²`, `0–5 Å` — and showed
+itself the first time an auto-scaled domain reached a figure. Five decimals
+of a quantity measured to about one is false precision, and a caption is a
+claim like any other. Four significant figures now.
+
+**ipTM and pTM were withdrawn rather than invented.** They are one number
+for a whole prediction, so there is nothing per-atom to ramp; drawing them
+would mean a flat fill with the score in the key, which is a figure that
+looks like a colouring and is not one. They left `Vocab.properties`, the
+`colour.by.iptm` corpus template and the ambiguity table's property list —
+the template mattered most, because a template is TRAINING DATA and that one
+taught the translator to produce a sentence GAWP answers with a refusal.
+`show the top 5 predictions by ipTM` is a RANKING and still parses, which is
+what a whole-model score is for.
+
+**Still outstanding from this ruling: RSCC and RMSD.** Both are real and
+both need wiring rather than arithmetic — RSCC needs a calculated map to
+correlate the observed one against, and RMSD needs the per-residue
+deviation after a frozen alignment. Recorded here rather than quietly
+dropped: `build-four` means four.
+
+### 2026-12-18 — RSCC and RMSD, the half that needed wiring
+
+Depth and flexibility needed only coordinates. These two need a second
+INPUT, and `ColourScheme.indices(for:in:range:)` is handed a `Structure` and
+nothing else — no map, no alignment. So each is computed ONCE where its
+input lands and rides on the structure, the way `motifs` and `domains` do.
+
+**THE CALCULATED HALF OF RSCC DID NOT EXIST ANYWHERE.**
+`DensitySupport.perResidue` takes `calculated:` as a parameter and its own
+header says why: scattering factors and an FFT belong with the MTZ path. So
+the function had been correct and uncallable since task 4.6.
+`CalculatedDensity` is a real-space sum of Gaussians, one per atom, weighted
+by ELECTRON COUNT and widened by the atom's B-factor. It is not a
+structure-factor calculation and the header says so — RSCC is a Pearson
+correlation, so what it needs is the right SHAPE over an envelope, not the
+right absolute density.
+
+**AND IT UNCOVERED A FEATURE THAT HAD NEVER RUN ONCE.**
+`select residues not well supported by density` is `SYMMETRY_MAPS.md` §2.4's
+worked example and task 4.6's acceptance criterion. It had a resolver, a
+refusal, frozen criteria, a three-state answer and a test — and
+`SelectionEngine.densitySupport`, the property carrying the data, was
+assigned in `DensitySupportWiringTests` and in NO line of `Sources/`. The
+sentence refused in both binaries, every time, with a message about loading
+a map that loading a map did not change. Built, tested, wired to nothing, in
+a feature with its own spec section.
+
+**AND THE FREEZE DEFECT WAS MINE, IN THE EDIT THAT FIXED IT.**
+`frozenPocket` asked `statement.object?.nounPhrase`, which is nil for `the
+active site` and `the binding site` — those spellings reach the engine as
+LITERALS. So they silently froze the unscoped lining while `the pocket`
+froze the scoped one: two parse shapes, one handled. Caught on 1ATP by the
+control written in the same edit, which is the only reason it is in this
+entry rather than in a figure.
+
+**AND THE RAMP I WROTE FOR RSCC WAS WRONG TWICE OVER.**
+`STYLE.md` §4's table reads *density support (RSCC) | sequential with a hard
+threshold marker*. My first version was red → yellow → green, the colouring
+validation reports use. `sequentialRampsAreMonotonic` failed it on the first
+run, and reading the row it pointed at showed the ramp was ALSO missing the
+second half of its own specification: `Ramp` had no way to express a
+threshold, so no test could have caught that. The spec's choice is the
+better one anyway, for a reason this project has a feature about — red
+against green is the one pairing eight per cent of men cannot separate, and
+a validation figure is read for WHERE the bad residues are.
+
+**AND LOOKING AT THE FIGURE FOUND THE LEGEND, AGAIN.**
+The RSCC figure was right, the colouring was right, the threshold marker was
+there — and the key read:
+
+```
+RSCC
+  0
+  1
+  well supported
+```
+
+Two ticks and a marker at the bottom. `legend()` computed its decimal places
+as `Int(-log10(step)).magnitude`, which TRUNCATES: a step of 0.25 gives
+0.602, `Int` makes that 0, and every tick of a 0…1 ramp rounded to a whole
+number. RSCC is the first ramp with a 0…1 domain, so the bug could not
+appear until today. The marker then sorted to the end because the two
+surviving tick values were 0 and 0.75 and neither is above 0.8.
+
+**And the report line claimed a scale that does not happen.**
+`colour by RSCC → 9 distinct over 327 atoms auto-scaled` — RSCC runs 0…1
+because that is a correlation's range, not because this file happened to.
+Telling a reader the figure was scaled to its own data tells them not to
+compare it with the next one, which is the opposite of the truth and the
+same false claim the pLDDT case was added to stop.
+
+**The old scripts still load, and the gate is what says so.**
+`fixtures/figure3.gawp` carries `hide water`, written before the article
+ruling, and `scripts/ci.sh` runs it twice — `--dry-run` and a real PDF
+export — as §7's own demo. A promise that scripts on disk are untouched is
+worth exactly what checks it, and this one is checked by a fixture nobody
+edited.
+
+**Measured, end to end.**
+
+| What | 1CRN against its own calculated map |
+|---|---|
+| residues scored reliable | 46 / 46 |
+| distinct ramp slots over 327 atoms | 9 |
+| whole run — load, map, correlate, path-trace, write PNG | 1.5 s |
+| median RSCC | > 0.8 |
+| the same map sampled 6 Å away | median falls by more than 0.3 |
+
+The 6 Å translation is the negative control, and it replaced a worse one.
+The first version correlated **1UBQ against 1CRN's map** and expected
+nothing to score — but the two coordinate boxes OVERLAP by about ten
+ångströms in every axis, so "a map for another entry" would have sampled
+real density by accident. A negative control that can pass for the wrong
+reason is not a control. Moving the cause is: the correlation has to fall
+when the agreement is broken on purpose, or it is measuring something else.
+
+**And the app does not compute it on the main actor.** RSCC walks a 0.5 Å
+lattice over every residue's envelope — of the order of a million sample
+points for a few thousand atoms. `StructureSet.rsccSnapshot` mutates
+nothing and `StructureSet` is `Sendable`, so the work goes to a detached
+task and only the dictionaries come back; a generation counter drops a
+result whose map has been replaced, and `applyRSCC` skips a member whose
+structure was replaced, because residue indices from one structure applied
+to another colour the wrong residues. The CLI computes it inline, where
+blocking is what a batch tool is for, and caches the volume so a script
+with three structures and one map reads the file once.
+
+**The decimals fix had its own off-by-one, caught before it shipped.**
+The first version clamped to zero BEFORE adding the extra place that a
+2.5-step needs, which is right for a step of 0.25 and wrong for a step of
+25 — the B-factor key would have read `0.0 Å²` … `100.0 Å²`. Simulating
+every declared domain through the tick arithmetic found it in one pass:
+
+| ramp domain | key |
+|---|---|
+| 0…100 (B-factor, Å²) | 0 · 25 · 50 · 75 · 100 |
+| 0…30 (PAE, Å) | 0 · 10 · 20 · 30 |
+| 0…1 (RSCC, flexibility) | 0.00 · 0.25 · 0.50 · 0.75 · 1.00 |
+| 1…9 (conservation) | 0 · 2 · 4 · 6 · 8 |
+| −1…1 (charge, e) | −1.0 · −0.5 · 0.0 · 0.5 · 1.0 |
+| 0…5 (RMSD, Å) | 0 · 1 · 2 · 3 · 4 |
+| 0…15 (depth, Å) | 0 · 5 · 10 · 15 |
+
+Two guards went in with it, because `legends()` asked only that the entries
+were not EMPTY — which is the assertion that let a two-entry key through in
+the first place. Every continuous key must now have at least four entries
+and no repeated label, and the RSCC key must carry its threshold marker
+BETWEEN the ticks it falls between, reading the value from
+`DensitySupportCriteria` rather than from a second copy of 0.8.
+
+**The eight negative controls are batched, and the batch is validated.**
+Reverting each cause on its own is eight builds at ~150 s, which is how a
+negative control gets skipped — so `negcontrols.py` reverts all eight at
+once and names the test each one must then turn red:
+
+| cause reverted | must fail |
+|---|---|
+| `Entity.water` back to `"water"` | `StyleArticleTests`, `LexerTests`, `CountTests`, both Migrate suites |
+| `postFilters` stopped at `.pocket`/`.interface` again | `VocabularyMatrixTests.derivedNounsAgreeAboutScope` |
+| the literal path's `parseFilters()` removed | `ScopedSelectionTests.aNameTakesAScope` |
+| `frozenPocket` back to `statement.object?.nounPhrase` | `ScopedSelectionTests.freezeFollowsTheScope` |
+| `filterHead() == nil` guard restored on `without` | `MenuCatalogueTests` ×2, `CartoonOptionMenuTests`, `MaterialVocabularyTests` |
+| `Flexibility.perAtom` back to the raw contact count | `RampTests.legendTicksAreDistinct` |
+| `decimals` back to `Int(-log10(step)).magnitude` | `RampTests.legendTicksAreDistinct` |
+| `effectiveDensitySupport` back to `densitySupport` | `ValidationColouringTests.theSelectionIsWired` |
+
+Writing it found three of its own anchors wrong — `case water` is in
+`AST.swift` and not `Vocabulary.swift`, the `without` guard had been
+*removed* rather than reworded so there was no comment to anchor to, and
+the density binding is named `support` and not `s`. A control script with
+a stale anchor reports "reverted" and changes nothing, so the apply and the
+restore were both run end to end against the live tree before the first
+build: eight reverted, eight restored, `git diff --stat` back to the same
+58 files. **That round trip is the control on the controls**, and it cost
+no build at all.
+
+**The gate found five things, and two of them were mine.**
+
+| red test | what it was |
+|---|---|
+| `ValidationColouringTests` "a map for another entry" | the invalid negative control, already replaced in source before the run finished |
+| `ValidationColouringTests.twoStructures` | **a control that could not fail** — see below |
+| `VocabularyMatrixTests.fullNames` | `select water molecules` still expected `select water` |
+| `ReachabilityTests` | **two newly public types no other module names** — see below |
+| `StoreShotTests.hidesWaterByTyping` | the second of two `hide water` strings in that file; I had fixed line 72 and not line 58 |
+
+**1UBI AND 1UBQ CANNOT SERVE AS A MOVE-THE-CAUSE CONTROL.** The §9 examples
+use them as the two crystal forms of ubiquitin, so they were the obvious
+pair — and they are deposited in the SAME FRAME: centroids 0.2 Å apart,
+superposing at 0.09 Å RMSD over all 76 CAs. The worst transformed pair came
+out at 0.205 Å and the worst UNTRANSFORMED pair at 0.196 Å, so the control
+that was supposed to show the transform mattering showed it not mattering,
+and the spread assertion sitting above it had been reading noise at the
+second decimal place. **1D3Z is 115 Å away** and superposes at 0.52 Å; the
+alignment pairs its first model only (76 residues, not 760, which `align`
+reports), so the ensemble hazard of the 2026-11-27 rows does not arise. The
+control now asks for an order of magnitude and gets it. This is the second
+invalid control in one tranche from the same assumption — that two entries
+of the same molecule are in different places — and both were caught by
+measuring the coordinates rather than reasoning about them.
+
+**`ReachabilityTests` WAS RIGHT, AND THE FIRST READING WAS THAT IT WAS NOT.**
+It reported `CalculatedDensity` and `AlignmentDeviation` as public types no
+other module mentions — "each is either dead or a feature nothing can
+reach". Both are reached, from the app and from the CLI. What it had
+actually found is that they are reached through `Structure.annotateRSCC`
+and `StructureSet.annotateRSCC`, which is deliberate (the two front ends
+must not be able to compute RSCC two different ways), and that publishing
+the calculators beside those entry points offers a second door to the same
+room. Nothing outside `GAWPData` names either type, so both are internal
+now and the module's surface is the four `annotate*` methods.
+
+**And `SessionResetTests` asked for a field this tranche added.**
+`densityGeneration` is the counter the detached RSCC task checks itself
+against before applying, and `resetSession` did not touch it. Two wrong
+fixes were available: writing `densityGeneration = densityGeneration + 1`
+to satisfy a test that matches source text on `= `, and zeroing it — which
+would let a task from generation 0 of the OLD session land in the new one.
+It increments, and the test learned that `+=` is an assignment.
+
+**The four nouns, resolved on committed fixtures.** Each number was read
+from `gawp-cli select`, not predicted:
+
+| fixture | phrase | atoms |
+|---|---|---|
+| 1BNA (B-DNA dodecamer) | `the bases` | 228 of 566 |
+| 1BNA | `the sugars` | 192 of 566 |
+| 1N8Z (trastuzumab Fab + HER2) | `the glycans` | 28 of 7,890 |
+| 2RH1 (β2 adrenergic receptor) | `the lipids` | 101 of 3,804 |
+| 1UBQ | `the glycans` | 0 of 660 |
+
+1BNA is 24 nucleotides, so 228 base atoms is 9.5 per base — right for a
+mix of purines and pyrimidines — and 228 + 192 + the phosphates accounts
+for all 566. **1UBQ returning zero is an ANSWER**, the same exception
+`count` has carried since 2026-11-27: a protein has no glycans, and
+reporting "nothing is called 'the glycans'" would be a different and false
+statement. **1N8Z's `the sugars` THROWS** rather than returning its NAG
+residues, and the refusal names both `the glycans` and the component it
+found — the two words mean different things and a figure drawn from the
+wrong one is wrong quietly.
+
+And the scopes the first two rulings opened, on the same fixtures:
+
+| phrase | atoms |
+|---|---|
+| `the pocket of 1atp` (whole) | 231 |
+| `the pocket in chain E` | 196 |
+| `the pocket in chain I` | 35 |
+| `the pocket of 1hvr` (whole) | 289 |
+| `the pocket in chain A` | 147 |
+| `CAU of 2rh1` | 22 of 3,804 |
+| `residues within 5 Å of the glycans` (1N8Z) | 116 of 7,890 |
+
+196 + 35 = 231, so the scope partitions the lining rather than recomputing
+it — which is what `compute-then-filter` means, measured rather than
+asserted.
+
+**And a comment that stated the opposite of what had just been measured.**
+`ExecuteScript.annotateDensity` offers the map to every loaded member,
+because the executor cannot know which entry a map belongs to, and the
+comment justifying that read: *"a map over a different entry correlates
+with nothing and scores no residues reliably, so it annotates nothing."*
+The invalid negative control above disproves it in the same session — 1UBQ
+and 1CRN's boxes overlap by about ten ångströms in every axis, so residues
+ARE scored against the wrong map.
+
+The behaviour is right and the justification was wrong, which is the more
+dangerous combination: they score LOW, which is the true answer to the
+question asked — this model is not supported by THIS map — the printed line
+names the map it correlated against, and the key's threshold marker shows
+nothing cleared 0.8. What needed fixing was the sentence, and it was found
+only because the control that failed and the comment that explained it away
+were read on the same afternoon.
+
+**Seven of the eight controls turned red. The eighth is the finding, and
+running them found two more.**
+
+| cause reverted | what went red |
+|---|---|
+| the article dropped from `the water` | `CountTests` ×4 on the exact canonical text, `LexerTests` ×2 |
+| `postFilters` stopped at the derived nouns | `the interface takes a chain scope`, `the pocket is computed whole and then narrowed`, `the sentences that were syntax errors now canonicalise` |
+| the literal path's filters removed | `a bare name takes a scope`, `the targeted form is unchanged` |
+| `frozenPocket` back to the noun phrase | `a scoped pocket freezes the atoms it actually selected` |
+| the `without` precedence guard restored | all four, with `Expected end of statement, found "without"` |
+| **`Flexibility.perAtom` unnormalised** | **nothing** |
+| the legend decimals back to HEAD's line | `legendTicksAreDistinct` on four ramps, `thresholdMarkerIsInOrder` |
+| `effectiveDensitySupport` back to `densitySupport` | `residues well supported by density works from the structure` |
+
+**THE FLEXIBILITY NORMALISATION HAD NO GUARD, and I believed it did.** The
+control reverted `perAtom` to the raw contact number — the defect that made
+a 1UBQ figure read `range 0–26` — and `theyDraw` still saw nine distinct
+slots and a spanning range, because `indices` and `effectiveRange` both
+auto-scale to whatever the data happens to be. What `theyDraw` had been
+covering is the OTHER half of that edit, `Ramps.flexibility`'s declared
+domain, which shipped in the same commit. The normalisation itself was
+unguarded.
+
+The invariant that was missing: a property whose ramp declares a domain now
+has **two sources for one scale** — the domain, which `legend()` draws, and
+the data span, which `effectiveRange` writes into the caption. A key reading
+0–1 over a picture spanning 0–26 is a key that lies, and nothing compared
+them. `theKeyAgreesWithThePicture` does, and it fails for its own cause.
+
+**And two defects in the control script itself, each of which would have
+reported a false pass.**
+
+*The wrong `without`.* `ParserClauses` has two `case "without":` blocks —
+one in `filterHead`, matching entity names, one in `modifierHead`, matching
+decorations. The control patched the first. `filterHead`'s own case then
+called `filterHead()`, which is unbounded recursion: the Style bundle died
+with **SIGBUS** after 638 lines and no trap message, and `swift test`
+reported it as "Some test targets reported failures" with zero issues
+recorded. **A control that crashes the bundle is not a control that fails a
+test** — it looks like success from a distance, and it hides every other
+control in the same batch. Retargeted to `modifierHead`, all four named
+tests fail with the right message.
+
+*A revert to a line that never existed.* The control restored
+`Int(-log10(step)).magnitude`, which is what the fix's own comment quoted.
+`git show HEAD` has `step < 1 ? max(0, Int(-log10(step)).magnitude) : 0` —
+the guard is why `legends` was green on a step of 25 and why the bug only
+ever showed on a fractional step. The first version reproduced a DIFFERENT
+bug, one that also broke the B-factor key, so it failed a test the real
+history does not. Corrected against `git show`, not against the comment.
+
+**Gate 52, first attempt: 3,230 tests green, Phase 4 93/93, Phase 1-3
+74/76.** The two that failed were both stale expectations in
+`scripts/phase123-audit.sh` — check 1.2 wanted `hide water more than 5 Å
+from the ligand` and check 3.4 wanted `show water as spheres`.
+
+**That is `gawp-two-script-sources` with a THIRD source.** `h wat >5 of lig`
+is written down in `LexerTests`, in GRAMMAR.md §2 and in the audit script,
+each independently; fixing two of the three left the gate red. The audit
+scripts are not in `Tests/`, so neither the test sweep nor `speccheck.sh`
+reaches them, and nothing enumerates the places a canonical sentence is
+quoted. Both were found by reading the audit log and then by grepping both
+audit scripts for every `"(hide|show|select|count|colour)[^"]*\b(water|
+backbone)\b"` — which also showed what NOT to touch: the eval JSONL rows at
+lines 348 and 367 and the style fixture at 941 are self-consistent fixture
+strings rather than canonical-form assertions, and line 73's expectation is
+a refusal message. Two edits, not six.
+
+**And the 22 `hide water` lines in `ci.sh` itself are inputs, not
+assertions** — they exercise the parser's tolerance of the bare spelling,
+every one of their stages was green, and changing them would have removed
+coverage to no purpose.
+
+**TASK 4.6'S ACCEPTANCE TEST HAD ITS OWN COPY OF THE CALCULATED DENSITY.**
+`DensitySupportWiringTests.calculated(at:in:)` was a second implementation
+of the model-density maths, written when there was no other, and a worse
+one: a flat weight of `6.0` for every atom where the shipping code uses
+`elementZ × occupancy`, a flat variance where it adds `B/8π²`, and a
+`return sum` that is never nil — so a point no atom is near scored as
+density rather than as nothing, which is the exact failure mode
+`CalculatedDensity.value(at:)` returns nil to avoid. Two copies of one
+calculation is a test that can pass while the product is wrong, and the
+asymmetry ran the other way too: the product's electron weighting had no
+test until `itIsNotFlat` was written today. The helper is now one line
+calling the shipping calculator, and all 22 density tests pass unchanged —
+`fraction > 0.9` on 1CRN against its own map included, which was the risk,
+since the fixture's Gaussian form and the shipping weighting are not the
+same formula and did not have to agree.
+
+**Gate 52, second attempt: both audits green at 76/76 and 93/93, and one
+failure left — a figure the gate itself had never checked.**
+
+`language-coverage.sh` measured **84.2% understood, 15.2% refused** against
+the 323-sentence corpus, up from the README's cited 83.6/15.8, because the
+vocabulary grew today. Those two cells are gate-checked and were corrected.
+
+**AND THE SAME MEASUREMENT IS CITED A SECOND TIME, four screens above the
+table, where nothing was checking it.** The README's three-stage
+description reads "N% of a 323-sentence corpus takes this path". `git log
+-S` settles what happened: when the section was written, the table said
+**81.1%** and the prose said **81%** — one measurement, rounded. The gate
+has kept the table current ever since. The prose sat at 81% for weeks while
+the measurement climbed to 84.2%, because the check compared the corpus
+size, the understood row, the refused row, the dead row, the
+silently-wrong row and even the spelled-out dead-case count — and not that
+sentence. **The block written to stop one measurement having two citations
+had the hole inside itself.**
+
+The prose now reads 84%, and the check compares it, rounded, on every run.
+
+**The guard for the guard was itself empty, and the positive control caught
+it.** To test the new claim I extracted the embedded Python from `ci.sh`
+with a `sed` range, ran it against the fixed README (rc=0) and against a
+README with the figure put back to 81% — and got **rc=0 again**. The `sed`
+range had matched nothing, so the extracted file was zero lines and an
+empty Python script exits 0: both runs were vacuous and the second looked
+like a pass. Re-extracted with `awk`, 101 lines, the fixed README prints
+*coverage agrees with the README* and the stale one fails naming the
+figure. **Three minutes of work found that a test I had just written could
+not fail** — which is the only reason to run the inverted case at all.

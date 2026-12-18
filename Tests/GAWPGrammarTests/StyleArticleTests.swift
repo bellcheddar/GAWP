@@ -35,7 +35,7 @@ struct StyleArticleTests {
         ("show the protein as a ribbon", "show the protein as ribbon"),
         ("show the ligand as a surface", "show the ligand as surface"),
         ("show the ligand as a mesh", "show the ligand as mesh"),
-        ("show water as a dots", "show water as dots"),
+        ("show water as a dots", "show the water as dots"),
     ]
 
     @Test("an article before a style is skipped")

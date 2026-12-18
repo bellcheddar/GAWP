@@ -298,8 +298,35 @@ extension Parser {
         // PARSE — a typo quietly becoming a modifier, which is the defect
         // `isKnownDecoration` was written to stop on `show` and which `select`
         // has no `with` clause to catch at all.
+        // **AND THE PRECEDENCE RULE ABOVE HAD NEVER ONCE FIRED, until a word
+        // was both — 2026-12-18.**
+        //
+        // The guard read `filterHead() == nil`: the filter claims `without`
+        // first, the decoration takes it only when no filter wants it. That
+        // was a rule about a collision that did not exist, because no
+        // decoration name was also an entity name. Marc's ruling of
+        // 2026-12-18 added `the bases`, whose bare spelling `bases` is a
+        // nucleic-acid cartoon decoration listed in `STYLE.md` §3 — and
+        // `show the nucleic acid as cartoon without bases`, a sentence in
+        // GAWP'S OWN MENU, came back *Expected end of statement, found
+        // "without"*.
+        //
+        // **PRECEDENCE BETWEEN TWO READINGS IS ONLY MEANINGFUL WHERE BOTH
+        // ARE AVAILABLE.** This function is consulted in MODIFIER position,
+        // after the noun phrase's own `parseFilters` has run and declined —
+        // `as cartoon` stopped it. A filter cannot attach here at all, so
+        // "the filter wins" did not hand the sentence to the filter; it
+        // threw the sentence away. The decoration takes the word when a
+        // filter cannot have it.
+        //
+        // Both readings stay reachable, each in its own position:
+        // `show the nucleic acid without bases` excludes the base ATOMS,
+        // because `parseFilters` runs first and claims it; the same words
+        // after a style name the cartoon OPTION. A word that is not a
+        // decoration is still declined here, which is what keeps
+        // `select sidechains without bananas` a syntax error.
         case "without":
-            guard filterHead() == nil, let n = peek(1) else { return nil }
+            guard let n = peek(1) else { return nil }
             return Vocab.decorations.contains(where: {
                 $0 == n.lower || $0.hasPrefix(n.lower + " ")
             }) ? "without-decoration" : nil

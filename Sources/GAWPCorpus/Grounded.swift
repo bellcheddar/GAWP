@@ -354,14 +354,23 @@ public struct GroundedGenerator {
             guard let c = pickChain(s) else { return nil }
             return "show chain " + c + " of " + s.accession + " as " + pickStyle()
         case .waterOfAccession:
-            // `show CAU of 2rh1 as sticks` does NOT parse, and that is correct:
-            // the `of <structure>` scope attaches to a noun phrase (`chain A`,
-            // `residues`, `water`, `the ligand`), never to a bare literal
-            // ligand code, which `consumeName` handles and which takes no
-            // tail. GRAMMAR.md specifies only the noun-phrase form, so the
-            // shape was changed rather than the grammar invented.
+            // **THE NOTE THIS COMMENT CARRIED IS NO LONGER TRUE, 2026-12-18.**
+            // It read: "`show CAU of 2rh1 as sticks` does NOT parse, and that
+            // is correct: the `of <structure>` scope attaches to a noun
+            // phrase, never to a bare literal ligand code". Marc's ruling
+            // `scope: literal-filters` gives a literal its filters, so the
+            // bare code takes the scope too and `ObjectPhrase.literal`
+            // carries a filter list. The shape here is unchanged — a noun
+            // phrase was always the specified form — but a comment that
+            // states a limit the grammar no longer has would send the next
+            // reader to work around something that works.
+            //
+            // The ARTICLE is what changed for this line: `the water` is the
+            // canonical spelling as of the same day, and a grounded target
+            // that is not canonical is a bad label. The generator refused
+            // the whole corpus until it was, which is the guard working.
             guard s.hasWater else { return nil }
-            return "show water of " + s.accession + " as spheres"
+            return "show the water of " + s.accession + " as spheres"
         case .chainOfAccession:
             guard let c = pickChain(s) else { return nil }
             return "colour chain " + c + " of " + s.accession + " in " + pickHue()
@@ -428,10 +437,14 @@ public struct GroundedGenerator {
             return "select residues within " + pickDistance() + " of " + l
         case .beyondLigand:
             guard let l = pickLigand(s), s.hasWater else { return nil }
-            return "hide water more than " + pickDistance() + " from " + l
+            // `the water` since 2026-12-18 (Marc, `article: articled`): a
+            // grounded label is a TARGET and must be what the canonicaliser
+            // writes, or the corpus teaches a form GAWP rewrites.
+            return "hide the water more than " + pickDistance() + " from " + l
         case .waterNearLigand:
             guard let l = pickLigand(s), s.hasWater else { return nil }
-            return "show water within " + pickDistance() + " of " + l + " as spheres"
+            return "show the water within " + pickDistance() + " of " + l
+                 + " as spheres"
         case .chainInterface:
             guard s.chains.count >= 2 else { return nil }
             let cs = s.chains.shuffled(using: &rng)

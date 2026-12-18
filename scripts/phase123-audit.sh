@@ -49,7 +49,7 @@ echo "Phase 1–3 acceptance, exercised:"
 
 # 1.2 — BUILD.md's own worked example, verbatim.
 check 1.2 "h wat >5 of lig expands" \
-  "hide water more than 5 Å from the ligand" \
+  "hide the water more than 5 Å from the ligand" \
   $G canon "h wat >5 of lig"
 
 # 1.6 — canon(canon(x)) == canon(x). Checked on a statement that CHANGES
@@ -389,7 +389,7 @@ check 3.4 "generator ③ states its provenance beside its rate" \
 # back. Both were CLAIMS reachable from nowhere.
 printf 'show spheres, resn HOH\n' > "$T/water.pml"
 check 3.4 "resn HOH is water, not a residue called hoh" \
-  "show water as spheres" $G convert "$T/water.pml"
+  "show the water as spheres" $G convert "$T/water.pml"
 printf 'show sticks, polymer and not name C+N+O\n' > "$T/sidechains.pml"
 check 3.4 "a backbone exclusion is not silently dropped" \
   "show sidechains as sticks" $G convert "$T/sidechains.pml"

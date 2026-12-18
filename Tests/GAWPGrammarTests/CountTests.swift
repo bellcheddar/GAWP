@@ -16,7 +16,7 @@ struct CountTests {
         // `select the waters` — a count is the same noun phrase as a
         // selection, and the two must not render it differently.
         ("count the waters", "count the water"),
-        ("count waters", "count water"),
+        ("count waters", "count the water"),
         ("count the chains", "count the chains"),
         ("count the atoms", "count the atoms"),
         ("count the protein", "count the protein"),
@@ -36,11 +36,11 @@ struct CountTests {
     /// **THE QUESTION PEOPLE ACTUALLY ASK.** Nobody walks up to a viewer and
     /// says "count the waters" first; they say "how many".
     @Test("`how many X` is `count X`", arguments: [
-        ("how many waters are there", "count water"),
-        ("how many waters", "count water"),
+        ("how many waters are there", "count the water"),
+        ("how many waters", "count the water"),
         ("how many chains are there", "count chains"),
         ("how many waters are near the ligand",
-         "count water within 5 Å of the ligand"),
+         "count the water within 5 Å of the ligand"),
         ("how many residues are in chain E", "count residues in chain E"),
         ("how many atoms are in the ligand", "count atoms in the ligand"),
     ])
@@ -71,7 +71,7 @@ struct CountTests {
     @Test("the copula goes before a filter and nowhere else")
     func theCopula() throws {
         let st = try Canon.parse("how many waters are within 4 Å of the ATP")
-        #expect(st.render() == "count water within 4 Å of the ATP",
+        #expect(st.render() == "count the water within 4 Å of the ATP",
                 "got \(st.render())")
         // Not a filter word after `are`, so nothing is removed and the
         // sentence is refused rather than silently reshaped.
@@ -87,7 +87,7 @@ struct CountTests {
     func itRoundTrips() throws {
         let text = """
         load 1atp
-        count water
+        count the water
         show the protein as cartoon
         """
         let script = try Script.parse(text)

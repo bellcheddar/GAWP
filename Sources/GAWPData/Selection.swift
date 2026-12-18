@@ -124,7 +124,11 @@ public extension Structure {
 /// queries a session actually makes, because the grid is rebuilt once per
 /// structure and then answers every distance filter in O(1) cells. Cell size is
 /// the query cutoff, so a query visits 27 cells.
-public struct NeighbourGrid {
+// `Sendable`: every stored property is a value type of `Float`, `Int` or an
+// array of them, so the grid is immutable once built and safe to read from
+// any thread. Stated in 2026-12-18 because `CalculatedDensity` holds one and
+// is itself `Sendable` — the app computes RSCC off the main actor.
+public struct NeighbourGrid: Sendable {
     private let cell: Float
     private let origin: (x: Float, y: Float, z: Float)
     private let dims: (x: Int, y: Int, z: Int)
@@ -189,6 +193,61 @@ public struct NeighbourGrid {
             }
         }
         return out
+    }
+
+    /// **THE SAME WALK WITHOUT THE ARRAY**, for callers that query millions
+    /// of points.
+    ///
+    /// `neighbours(ofX:…)` allocates a fresh `[Int]` per call, which is
+    /// invisible at a few thousand queries and is the entire cost at a few
+    /// million. `CalculatedDensity` samples a 0.5 Å lattice over every
+    /// residue's envelope: a 3,000-atom entry is about two million queries,
+    /// so two million allocations, for a number the app computes while the
+    /// user waits.
+    ///
+    /// Same geometry, same cell walk, same radius test — the body below is
+    /// the one above with `out.append` replaced by the closure, deliberately
+    /// kept adjacent so the two cannot drift.
+    @inlinable
+    public func forEachNeighbour(ofX px: Float, _ py: Float, _ pz: Float,
+                                 radius: Float,
+                                 _ body: (Int, Float) -> Void) {
+        let ci = Self.clampIndexPublic(px, originX, cellSize, dimX)
+        let cj = Self.clampIndexPublic(py, originY, cellSize, dimY)
+        let ck = Self.clampIndexPublic(pz, originZ, cellSize, dimZ)
+        let r2 = radius * radius
+        for k in max(0, ck - 1)...min(dimZ - 1, ck + 1) {
+            for j in max(0, cj - 1)...min(dimY - 1, cj + 1) {
+                for i in max(0, ci - 1)...min(dimX - 1, ci + 1) {
+                    for a in bucketsPublic[(k * dimY + j) * dimX + i] {
+                        let ia = Int(a)
+                        let dx = xs[ia] - px, dy = ys[ia] - py, dz = zs[ia] - pz
+                        let d2 = dx * dx + dy * dy + dz * dz
+                        if d2 <= r2 { body(ia, d2) }
+                    }
+                }
+            }
+        }
+    }
+
+    // Internal mirrors of the private storage, so `forEachNeighbour` can be
+    // `@inlinable` — which is what removes the closure call from the inner
+    // loop — without making the layout itself public API.
+    @usableFromInline var cellSize: Float { cell }
+    @usableFromInline var originX: Float { origin.x }
+    @usableFromInline var originY: Float { origin.y }
+    @usableFromInline var originZ: Float { origin.z }
+    @usableFromInline var dimX: Int { dims.x }
+    @usableFromInline var dimY: Int { dims.y }
+    @usableFromInline var dimZ: Int { dims.z }
+    @usableFromInline var bucketsPublic: [[Int32]] { buckets }
+    @usableFromInline var xs: [Float] { x }
+    @usableFromInline var ys: [Float] { y }
+    @usableFromInline var zs: [Float] { z }
+    @usableFromInline
+    static func clampIndexPublic(_ v: Float, _ o: Float,
+                                 _ c: Float, _ n: Int) -> Int {
+        clampIndex(v, o, c, n)
     }
 }
 

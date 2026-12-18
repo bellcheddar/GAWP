@@ -40,7 +40,7 @@ public enum VisionStatements {
     /// answers and a caller that conflated them would turn every style sheet
     /// into a lens reset.
     public static func lens(of st: Statement) -> ColourVision?? {
-        guard st.verb == .use, case .literal(let text)? = st.object else {
+        guard st.verb == .use, case .literal(let text, _)? = st.object else {
             return nil
         }
         var words = text.split(separator: " ").map(String.init)
@@ -61,7 +61,7 @@ public enum VisionStatements {
     /// which is the plausible-wrong-answer shape §0 forbids. The executor
     /// uses this to name the real fault.
     public static func namesAVision(_ st: Statement) -> Bool {
-        guard st.verb == .use, case .literal(let text)? = st.object else {
+        guard st.verb == .use, case .literal(let text, _)? = st.object else {
             return false
         }
         return text.split(separator: " ").last?.lowercased() == "vision"

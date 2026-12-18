@@ -241,6 +241,41 @@ public enum Entity: String, Sendable, Equatable, CaseIterable {
     /// is a large share of structural biology. Added to §5 and recorded in
     /// §14, the way `FORMAT` was.
     case nucleicAcid = "the nucleic acid"
+    /// **THE FOUR NOUNS OF 2026-12-18** — Marc's ruling `nouns: all-four`,
+    /// on the gap the vocabulary matrix found: a structural biologist had
+    /// no word for the bases, the sugars, the glycans or the lipids, and
+    /// each phrase parsed as a NAME (the way `call that the rim` makes one)
+    /// and then refused at resolution with *nothing in this structure is
+    /// called 'the bases'*. Loud, and in the right place — which is why
+    /// this was a language decision rather than a defect.
+    ///
+    /// **EACH RESOLVES MECHANICALLY**, which is the condition the ruling
+    /// was chosen on: none of the four needs a judgement call at
+    /// resolution, so none of them is a §6 vague term and none needs a
+    /// freeze.
+    ///
+    ///   * `the bases` and `the sugars` split a nucleotide by ATOM NAME.
+    ///     The sugar's atoms are the primed ones (`C1'`…`O4'`), the
+    ///     phosphate's are `P` and `OP1`/`OP2`, and the base is what is
+    ///     left. That partition is the nucleotide's own chemistry and is
+    ///     exact, not a heuristic.
+    ///   * `the glycans` reads the PDB's own per-component marking:
+    ///     `_chem_comp.type` says `D-saccharide, beta linking` for NAG and
+    ///     `D-saccharide, alpha linking` for GLC, in the file. Branched
+    ///     entities and saccharide polymers count too, so a glycan reaches
+    ///     this noun however the depositor modelled it.
+    ///   * `the lipids` is the one with no marking in the file at all —
+    ///     the PDB classes CLR and PLM as `non-polymer`, exactly like a
+    ///     drug — so it is a NAMED LIST, and its limit is stated where the
+    ///     list is.
+    ///
+    /// Articled, like `the disulfides` and `the small molecules`: a named
+    /// set of a kind of thing carries the article in this grammar, and the
+    /// bare hierarchy words (`atoms`, `residues`, `chains`) do not.
+    case bases = "the bases"
+    case sugars = "the sugars"
+    case glycans = "the glycans"
+    case lipids = "the lipids"
     case helices, sheets, loops, interface, pocket
     /// **THE CRYSTAL COPIES AROUND THIS ONE** — `SYMMETRY_MAPS.md` §1.3.
     ///
@@ -382,6 +417,29 @@ public enum Entity: String, Sendable, Equatable, CaseIterable {
     public var canonical: String {
         switch self {
         case .protein: return "the protein"
+        /// **THE TWO SINGULAR ENTITIES GAWP WROTE WITHOUT AN ARTICLE**, until
+        /// Marc's ruling of 2026-12-18 (`article: articled`).
+        ///
+        /// `select water` and `select the water` both parsed and each was
+        /// written back AS TYPED, so one meaning had two spellings in every
+        /// script, every diff and the corpus the model trains on. The rule
+        /// that decides which is canonical is not new: the row of
+        /// 2026-11-26 settled it for `measure`, where the article "is now
+        /// part of the canonical form for the singular-noun kinds … and
+        /// absent for the plural and acronym ones, matching §3's own
+        /// examples". `water` and `backbone` are the only singular entities
+        /// that were on the wrong side of it — every other one (`the
+        /// protein`, `the ligand`, `the cofactor`, `the nucleic acid`)
+        /// already carried it, which is what made these two look like an
+        /// exception rather than a rule.
+        ///
+        /// **THE PLURALS ARE DELIBERATELY UNTOUCHED.** `hide atoms` is
+        /// §12.1's second canonical line as of 2026-12-17, `PymolReader`
+        /// emits it, and `show the atoms` is not a sentence anybody writes.
+        /// Both spellings still PARSE either way; only what GAWP writes
+        /// changed, so scripts already on disk load exactly as before.
+        case .water: return "the water"
+        case .backbone: return "the backbone"
         case .ligand: return "the ligand"
         case .heteroatoms: return "heteroatoms"
         case .disulfides: return "the disulfides"
@@ -516,7 +574,28 @@ public struct NounPhrase: Equatable, Sendable {
 public indirect enum ObjectPhrase: Equatable, Sendable {
     case noun(NounPhrase)
     case reference(String)
-    case literal(String)
+    /// **A NAME, AND SINCE 2026-12-18 ITS FILTERS** — Marc's ruling
+    /// `scope: literal-filters`.
+    ///
+    /// Every noun-phrase form of the scope worked and a bare component code
+    /// did not: `show the ligand of 2rh1 as sticks` was fine and `show CAU
+    /// of 2rh1 as sticks` came back *Expected end of statement, found "of"*.
+    /// That refusal FOLLOWED THE SPEC — §5 reads `noun-phrase := [count]
+    /// entity list? filter*`, so filters attach to noun phrases and a named
+    /// selection is not one — which is why it took a ruling rather than a
+    /// repair, and why I filed it as a repair first and was wrong.
+    ///
+    /// The filters ride on the name instead of the name being promoted to
+    /// an entity, because the alternative was to let the PARSER decide from
+    /// a word's SHAPE what kind of thing it is: a three-letter code would
+    /// have become a component noun, and a selection a user had named `CAU`
+    /// with `call that CAU` would have stopped being findable.
+    ///
+    /// Defaulted, so the hundreds of existing `.literal(name)` constructions
+    /// are unchanged — but every PATTERN MATCH had to be told, which is the
+    /// point of making it an associated value rather than a side table: a
+    /// consumer that ignores the filters cannot compile.
+    case literal(String, filters: [Filter] = [])
     /// **A MOLECULE TYPED OUT RATHER THAN NAMED.**
     ///
     ///     load smiles CC(=O)Oc1ccccc1C(=O)O
@@ -572,7 +651,12 @@ public indirect enum ObjectPhrase: Equatable, Sendable {
     public var text: String {
         switch self {
         case .noun(let n): return Renderer.noun(n)
-        case .reference(let r), .literal(let r): return r
+        case .reference(let r): return r
+        case .literal(let r, let filters):
+            // The name, then its filters in reading order — the same shape
+            // `Renderer.noun` writes, so `CAU of 2rh1` round-trips through
+            // the parser that made it.
+            return ([r] + filters.map { $0.render() }).joined(separator: " ")
         // Renders back as it was typed, so the journal's line reloads the
         // same molecule. See `Session.apply`.
         case .smiles(let s): return "smiles \(s)"

@@ -852,6 +852,14 @@ def tab_start(bundled: int, bindings: list[dict],
         crystallisation additive dotted. One texture per flag, and no colours
         &mdash; so it survives any colour vision, and it survives a greyscale
         print.</p>
+      <p style="margin-top:14px">It reaches the figures a reviewer asks for.
+        Real-space correlation is conventionally drawn red through yellow to
+        green &mdash; exactly the pairing one man in twelve cannot separate,
+        on the one figure whose whole purpose is to show <em>where</em> the
+        questionable residues are. GAWP draws it as a sequential ramp that is
+        monotonic in lightness, with a hard mark on the key at the line the
+        field reads it against, so it survives colour-blind vision and a
+        greyscale print and still says where the line falls.</p>
       <p style="margin-top:14px;color:var(--ink-2);font-size:15px">Generated
         from the same list the app reads, so this page cannot name a lens the
         viewer does not have.</p>

@@ -426,10 +426,12 @@ struct ResidueCodeAndNumberTests {
                 == "select atoms not in the protein")
         #expect(try render("select nonprotein atoms")
                 == "select atoms not in the protein")
-        // The article follows the table: `water` is an entity spelling and
-        // `the water` is not, so `atoms not in water` is the canonical form.
+        // The article follows the table, and the table changed on
+        // 2026-12-18: `the water` is what GAWP writes for the entity, so the
+        // filter's target is written with it too. The spelling TYPED is
+        // untouched — `non-water` still works, as does `nonwater`.
         #expect(try render("hide non-water atoms")
-                == "hide atoms not in water")
+                == "hide atoms not in the water")
         // **AND `byres` IS NOT IN THE LIST.** In PyMOL it expands a
         // selection to whole residues and colours nothing, so reading it as
         // `by residue` would answer a different question with a figure that
@@ -455,8 +457,8 @@ struct ResidueCodeAndNumberTests {
     @Test("a noun with atoms after it is still that noun")
     func nounsWithAtoms() throws {
         #expect(try render("select sidechain atoms") == "select sidechains")
-        #expect(try render("select backbone atoms") == "select backbone")
-        #expect(try render("select main chain atoms") == "select backbone")
+        #expect(try render("select backbone atoms") == "select the backbone")
+        #expect(try render("select main chain atoms") == "select the backbone")
     }
 
     /// PyMOL's own spellings of the ground, which three of fable's 323 use.

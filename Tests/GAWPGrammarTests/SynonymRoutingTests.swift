@@ -208,7 +208,7 @@ struct AbbreviationRoutingTests {
         ("symmetry mates", "the symmetry mates"),
         ("crystal contact", "the symmetry mates"),
         ("crystal contacts", "the symmetry mates"),
-        ("wat", "water"), ("h2o", "water"), ("hoh", "water"),
+        ("wat", "the water"), ("h2o", "the water"), ("hoh", "the water"),
         ("hydro", "hydrogens"), ("hydrogen", "hydrogens"),
         ("lig", "the ligand"), ("ligand", "the ligand"),
         // **THE CO-FACTOR IS ITS OWN TERM AS OF 2026-11-26**, and meant
@@ -228,7 +228,7 @@ struct AbbreviationRoutingTests {
         ("polymer", "the protein"),
         ("dna", "the nucleic acid"), ("rna", "the nucleic acid"),
         ("nucleic", "the nucleic acid"),
-        ("sc", "sidechains"), ("bb", "backbone"),
+        ("sc", "sidechains"), ("bb", "the backbone"),
         ("res", "residues"), ("resi", "residues"), ("resn", "residues"),
     ]
 

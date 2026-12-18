@@ -31,6 +31,19 @@ public enum ColourProperty {
         // word after `by` is taken as the property and written down —
         // and then answered "is not a colouring GAWP knows".
         "domain",
+        // **AND TWO OF MARC'S FOUR, 2026-12-18.** `props:
+        // build-four-drop-two`. Both were accepted after `by` and in
+        // neither this list nor `ColourScheme.indices`, which is the exact
+        // shape of the three entries above: a word the grammar takes, the
+        // renderer cannot draw, and the refusal then denies knowing.
+        "depth", "flexibility",
+        // **AND THE OTHER TWO, the same day.** RSCC and RMSD complete
+        // `build-four`. They differ from the pair above in needing a
+        // SECOND INPUT — an observed map, an alignment — which is why
+        // `MissingInput.reason` has an entry for each: a figure with no
+        // map loaded should be told to load one, not told the word is
+        // unknown.
+        "RSCC", "RMSD",
     ]
 
     /// Longest first, so `secondary structure` is matched before any single
@@ -490,7 +503,32 @@ enum Vocab {
         ("residues", .residues), ("residue", .residues),
         ("atoms", .atoms), ("atom", .atoms),
         ("chains", .chains), ("chain", .chains),
-        ("water", .water), ("waters", .water),
+        // **THE ARTICLED FORMS ARE PUBLISHED, 2026-12-18.** `SynonymRouting`
+        // asserts that every entity's CANONICAL spelling appears in the
+        // published list, because that list is what the model is shown — and
+        // the day `water` became `the water`, the canonical form was a
+        // spelling the automaton could not suggest. The bare form is what
+        // MATCHES here (the article is stripped before this table is read);
+        // these entries exist so the published vocabulary names what GAWP
+        // writes.
+        ("water", .water), ("waters", .water), ("the water", .water),
+        ("the backbone", .backbone),
+        // **THE FOUR NOUNS OF 2026-12-18.** Listed in the BARE form, not as
+        // `the bases`: `skipArticles()` has already run by the time this
+        // table is matched, and the article is re-stripped only for names
+        // with a space or a hyphen in them — deliberately, so that `call
+        // that the pocket` stays a user-defined name. A single-word entity
+        // listed with its article is unreachable, which is the shape of the
+        // `the active-site` defect of 2026-11-27.
+        ("the bases", .bases), ("the sugars", .sugars),
+        ("the glycans", .glycans), ("the lipids", .lipids),
+        ("bases", .bases), ("base", .bases),
+        ("nucleobases", .bases), ("nucleobase", .bases),
+        ("sugars", .sugars), ("sugar", .sugars),
+        ("riboses", .sugars), ("ribose", .sugars),
+        ("glycans", .glycans), ("glycan", .glycans),
+        ("carbohydrates", .glycans), ("carbohydrate", .glycans),
+        ("lipids", .lipids), ("lipid", .lipids),
         ("metals", .metals), ("metal", .metals),
         ("helices", .helices), ("helix", .helices),
         ("sheets", .sheets), ("sheet", .sheets),
@@ -975,8 +1013,24 @@ enum Vocab {
 
     // MARK: Properties for `colour by` / `with <property>`
 
+    /// **`iptm` AND `ptm` LEFT THIS LIST ON 2026-12-18**, on Marc's ruling
+    /// `props: build-four-drop-two`.
+    ///
+    /// They parsed after `by`, were written into the script, and then
+    /// answered *"is not a colouring GAWP knows"* — and unlike the other
+    /// four that did the same, no amount of work would change that. **They
+    /// are whole-model scores.** ipTM and pTM are one number for an entire
+    /// prediction, so there is nothing per-atom to ramp: drawing them would
+    /// mean a flat fill with the score in the key, which is a figure that
+    /// looks like a colouring and is not one. The promise is the thing
+    /// worth withdrawing.
+    ///
+    /// They remain REAL and remain reported — the prediction panel shows
+    /// them — and `the top 5 predictions by ipTM` is §12.3's own example,
+    /// which is a RANKING and not a colouring. This list is the one the
+    /// colour clause reads.
     static let properties: [String] = [
-        "b-factor", "bfactor", "occupancy", "plddt", "pae", "iptm", "ptm",
+        "b-factor", "bfactor", "occupancy", "plddt", "pae",
         "conservation", "charge", "electrostatics", "rmsf", "rmsd",
         "chain", "element", "secondary structure", "depth", "rscc",
         "local resolution", "flexibility", "hydrophobicity",
@@ -985,7 +1039,7 @@ enum Vocab {
     /// Canonical capitalisation for properties that are acronyms or hyphenated.
     static let propertyDisplay: [String: String] = [
         "b-factor": "B-factor", "bfactor": "B-factor", "plddt": "pLDDT",
-        "pae": "PAE", "iptm": "ipTM", "ptm": "pTM", "rmsf": "RMSF",
+        "pae": "PAE", "rmsf": "RMSF",
         "rmsd": "RMSD", "rscc": "RSCC",
     ]
 

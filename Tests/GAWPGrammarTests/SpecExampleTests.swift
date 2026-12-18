@@ -199,10 +199,14 @@ struct SpecExampleTests {
             "GRAMMAR.md log 2026-11-27: two statements, expanded in CommandLayer and refused by the parser with both lines named",
         "turn on shadows":
             "GRAMMAR.md log 2026-11-27: a decoration switch has no object to attach to, so it is refused and reaches the model",
-        "colour the pocket of 1ubq in red":
-            "GRAMMAR.md log: `the interface` and `the pocket` accept no scope",
-        "show the interface in chain A as surface":
-            "GRAMMAR.md log: `the interface` and `the pocket` accept no scope",
+        // **TWO ENTRIES REMOVED ON 2026-12-18**, when Marc ruled
+        // `compute-then-filter`: `colour the pocket of 1ubq in red` and
+        // `show the interface in chain A as surface` were declared here
+        // because a derived entity took no scope, and both parse now. An
+        // entry left behind would be this list claiming the grammar cannot
+        // read a sentence it reads — which is the same stale claim
+        // `StaleClaimsTests` exists for, in the one file whose job is to
+        // say what does not parse.
         // **A DELIBERATELY WRONG SPELLING, QUOTED IN A DECISION-LOG ENTRY
         // THAT IS ABOUT ITS BEING WRONG.**
         //

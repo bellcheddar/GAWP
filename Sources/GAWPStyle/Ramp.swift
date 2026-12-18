@@ -18,6 +18,11 @@
 // error this design exists to prevent.
 
 import Foundation
+// For `DensitySupportCriteria.wellSupportedThreshold`, so the hard line the
+// RSCC key draws and the line `select residues well supported by density`
+// draws are ONE number. Two copies of 0.8 is a figure and a selection that
+// can disagree about which residues are good.
+import GAWPData
 
 public enum RampKind: String, Sendable, Equatable {
     /// Magnitude: one direction, perceptually monotonic.
@@ -71,11 +76,27 @@ public struct Ramp: Sendable, Equatable {
     /// sequential ramp to the monotonicity rule.
     public let convention: String?
 
+    /// **A HARD LINE ON THE SCALE, where the field draws one.**
+    ///
+    /// `STYLE.md` §4's table specifies the RSCC default as *"sequential with
+    /// a hard threshold marker"*, and until 2026-12-18 nothing here could
+    /// express the second half. The marker matters because RSCC is read
+    /// against a convention rather than by eye: 0.8 is the line a validation
+    /// report draws, and a continuous ramp with no mark on it asks a reader
+    /// to estimate where 0.8 fell — which is the question the figure was
+    /// made to answer.
+    ///
+    /// A `var` with a default, so the ramps that have no threshold are
+    /// unchanged and the memberwise initialiser still takes them.
+    public var threshold: (value: Float, label: String)?
+
     public static func == (a: Ramp, b: Ramp) -> Bool {
         a.name == b.name && a.kind == b.kind && a.stops == b.stops
             && a.bands == b.bands && a.domain?.min == b.domain?.min
             && a.domain?.max == b.domain?.max && a.centre == b.centre
             && a.units == b.units && a.convention == b.convention
+            && a.threshold?.value == b.threshold?.value
+            && a.threshold?.label == b.threshold?.label
     }
 
     /// Colour for a value. Values outside the domain clamp to the end stops
@@ -145,7 +166,16 @@ public struct Ramp: Sendable, Equatable {
     public var frozenRange: String {
         guard let d = domain else { return "categorical, no range" }
         let u = units.map { " \($0)" } ?? ""
-        return String(format: "range %g–%g%@", d.min, d.max, u)
+        // **FOUR SIGNIFICANT FIGURES, since 2026-12-18.** `%g` defaults to
+        // six, which was invisible while every domain was a declared round
+        // number and showed itself the moment an auto-scaled one reached a
+        // figure: `colour the protein by depth` on 1UBQ printed *range
+        // 0–5.70519 Å* under the key. A caption carrying five decimals of a
+        // quantity measured to about one is false precision, which is a
+        // claim like any other. Found by LOOKING at the figure — the
+        // colouring, the legend entries and the test all agreed, and the
+        // caption was still wrong.
+        return String(format: "range %.4g–%.4g%@", d.min, d.max, u)
     }
 
     /// Rebinds the domain, which is how `colour by PAE from 0 to 30` works and
@@ -153,7 +183,7 @@ public struct Ramp: Sendable, Equatable {
     public func withDomain(min lo: Float, max hi: Float) -> Ramp {
         Ramp(name: name, kind: kind, stops: stops, bands: bands,
              domain: (lo, hi), centre: centre, units: units,
-             convention: convention)
+             convention: convention, threshold: threshold)
     }
 
     /// Whether perceived lightness rises or falls monotonically along the ramp.
@@ -256,11 +286,33 @@ public extension Ramp {
             }
             let step = max(nice * magnitude, 1e-6)
             var entries: [Legend.Entry] = []
+            var values: [Float] = []
             var seen = Set<String>()
             for k in 0..<n {
                 let v = (d.min / step).rounded(.down) * step + step * Float(k)
                 guard v <= d.max + step * 0.5 else { break }
-                let decimals = step < 1 ? max(0, Int(-log10(step)).magnitude) : 0
+                // **DECIMALS FROM THE STEP'S EXPONENT, not from `Int()` of
+                // a logarithm — 2026-12-18.**
+                //
+                // It read `Int(-log10(step)).magnitude`, which TRUNCATES: a
+                // step of 0.25 gives -log10 = 0.602, `Int` makes that 0, and
+                // every tick of a 0…1 ramp was rounded to a whole number.
+                // The first ramp with a 0…1 domain was RSCC, and its key came
+                // out as two entries reading "0" and "1" under a figure with
+                // nine distinct colours in it — a legend that cannot be used
+                // to read the picture it sits beside, which is §4 rule ②'s
+                // whole subject.
+                //
+                // The step is always `nice × 10ⁿ` with nice ∈ {1, 2, 2.5, 5,
+                // 10}, so the places needed are `-n`, plus one more for the
+                // only member of that set with a fraction in it.
+                // The places are `-n`, plus one for the only member of
+                // {1, 2, 2.5, 5, 10} with a fraction in it — and the clamp
+                // to zero comes LAST. Clamping first gave `0.0 Å²` and
+                // `100.0 Å²` on the B-factor key, where the step is 25 and
+                // no decimal is wanted: 2.5 × 10¹ is an integer.
+                let exponent = Int(log10(magnitude).rounded())
+                let decimals = max(0, -exponent + (nice == 2.5 ? 1 : 0))
                 let label = String(format: "%.\(decimals)f%@", v,
                                    units.map { " \($0)" } ?? "")
                 // A rounded step can repeat a label at the ends; one entry
@@ -268,6 +320,26 @@ public extension Ramp {
                 // there are.
                 guard seen.insert(label).inserted else { continue }
                 entries.append(.init(label: label, colour: colour(for: v)))
+                values.append(v)
+            }
+            // **THE HARD LINE, INSERTED IN ORDER**, for the ramps that have
+            // one. `STYLE.md` §4 specifies RSCC as "sequential with a hard
+            // threshold marker": the number means nothing to a reader
+            // without the line the field draws at it, and a continuous bar
+            // with no mark asks them to estimate where 0.8 fell.
+            //
+            // It carries the ramp's own colour AT that value, so the key
+            // shows which side of the line each colour is on rather than
+            // introducing a colour the figure does not contain.
+            if let t = threshold, t.value >= d.min, t.value <= d.max {
+                // **THE NUMBER IS PART OF THE LABEL.** "well supported" on
+                // its own tells a reader there is a line and not where it
+                // is, which is the question the marker exists to answer.
+                let at = Legend.Entry(
+                    label: String(format: "%g — %@", t.value, t.label),
+                    colour: colour(for: t.value))
+                let here = values.firstIndex { $0 > t.value } ?? entries.count
+                entries.insert(at, at: here)
             }
             return Legend(title: name, entries: entries, note: frozenRange)
         }
@@ -437,6 +509,97 @@ public enum Ramps {
         bands: [], domain: (0, 5), centre: nil, units: "Å",
         convention: nil)
 
+    /// **BURIAL DEPTH, IN ÅNGSTRÖMS — 2026-12-18.**
+    ///
+    /// The same stops as RMSF, because it is the same KIND of quantity: a
+    /// distance, sequential, with a meaningful zero at the surface. The
+    /// domain is 0…15 Å, which covers the core of anything short of a
+    /// capsid, and `ColourScheme.effectiveRange` replaces it with the
+    /// figure's own span so the key never claims a range the picture does
+    /// not have.
+    ///
+    /// **THE NAME CARRIES THE METHOD.** A legend reading `depth (Å)` would
+    /// invite a reader to compare it against a published residue-depth
+    /// table, and GAWP measures to the nearest exposed ATOM rather than to
+    /// the nearest bulk WATER — the same quantity ranked the same way, about
+    /// a water radius apart in absolute value. See `BurialDepth`.
+    public static let depth = Ramp(
+        name: "depth to surface",
+        kind: .sequential,
+        stops: rmsf.stops,
+        bands: [], domain: (0, 15), centre: nil, units: "Å",
+        convention: "distance to the nearest solvent-exposed atom")
+
+    /// **FLEXIBILITY, AND ITS OWN RAMP — 2026-12-18.**
+    ///
+    /// `Ramps.default(for: "flexibility")` returned `rmsf` before today,
+    /// which was harmless while nothing drew flexibility and would not have
+    /// been afterwards: that ramp is named `RMSF` and carries Å, and this
+    /// quantity is neither. A figure coloured by a packing prediction under
+    /// a key titled RMSF in ångströms is §4 rule ②'s own complaint — a
+    /// legend lying about its own figure — and the lie would have been
+    /// about PROVENANCE, which is the worst kind here: it would claim an
+    /// ensemble measurement where there is a single structure.
+    /// **AND ITS DOMAIN IS 0…1, because it has no units and no absolute
+    /// scale.**
+    ///
+    /// It carried `domain: nil`, on the argument that contact number has no
+    /// natural range and the figure should auto-scale. `legends()` caught
+    /// what that costs: a sequential ramp with no domain produces a legend
+    /// with NO ENTRIES and the note "no range" — a colour bar a reader
+    /// cannot read. And the figure it did draw was worse than empty: the
+    /// caption said *range 0–26*, which is a contact count, a number no
+    /// reader of a flexibility figure has any use for.
+    ///
+    /// `Flexibility.perAtom` normalises into 0…1 now, so the quantity is
+    /// reported as what it actually is — a RELATIVE ranking within this one
+    /// structure — and the legend says so.
+    public static let flexibility = Ramp(
+        name: "flexibility (predicted)",
+        kind: .sequential,
+        stops: rmsf.stops,
+        bands: [], domain: (0, 1), centre: nil, units: nil,
+        convention: "relative within one structure, from contact number")
+
+    /// **RSCC, 0 TO 1, SEQUENTIAL, WITH THE HARD LINE AT 0.8 — because
+    /// `STYLE.md` §4's table says exactly that.**
+    ///
+    /// Its row reads *"density support (RSCC) | sequential with a hard
+    /// threshold marker"*, and my first version was red → yellow → green:
+    /// the convention validation reports use, and NOT what the spec
+    /// specifies for this one. It failed `sequentialRampsAreMonotonic` on
+    /// the first run, which is the guard working — and reading the row it
+    /// pointed at showed the ramp was also MISSING a feature the spec names,
+    /// which no test would have caught because nothing could express it.
+    ///
+    /// The spec's choice is the better one here anyway, and for a reason
+    /// this project cares about: red-against-green is the one pairing eight
+    /// per cent of men cannot separate, and GAWP has a colour-vision lens
+    /// precisely because a figure that fails for them is a figure that
+    /// fails. A validation figure is read for WHERE the bad residues are.
+    ///
+    /// Domain is the correlation's own 0…1 rather than the figure's span:
+    /// a structure whose worst residue is 0.91 must not be painted as
+    /// though 0.91 were bad.
+    public static let rscc = Ramp(
+        name: "RSCC",
+        kind: .sequential,
+        stops: rmsf.stops,
+        bands: [], domain: (0, 1), centre: nil, units: nil,
+        convention: "real-space correlation, 1 is perfect agreement",
+        threshold: (DensitySupportCriteria().wellSupportedThreshold,
+                    "well supported"))
+
+    /// **PER-RESIDUE RMSD AFTER AN ALIGNMENT, IN ÅNGSTRÖMS.** The same
+    /// stops as RMSF for the same reason as `depth`: a sequential distance
+    /// with a meaningful zero.
+    public static let rmsd = Ramp(
+        name: "RMSD",
+        kind: .sequential,
+        stops: rmsf.stops,
+        bands: [], domain: (0, 5), centre: nil, units: "Å",
+        convention: "deviation from the aligned structure")
+
     /// Categorical, for chains and secondary structure: identity rather than
     /// magnitude. Drawn from the base step so no member dominates — which is
     /// the property the OKLCH palette was built to provide.
@@ -482,7 +645,14 @@ public enum Ramps {
         case "b-factor", "bfactor": bFactor
         case "conservation": conservation
         case "charge", "electrostatics": charge()
-        case "rmsf", "flexibility": rmsf
+        case "rmsf": rmsf
+        // **ITS OWN RAMP SINCE 2026-12-18**, and this line is the reason:
+        // `flexibility` shared `rmsf` here, so the day it started drawing it
+        // would have drawn under a key titled RMSF in ångströms.
+        case "flexibility": flexibility
+        case "depth": depth
+        case "rscc": rscc
+        case "rmsd": rmsd
         case "occupancy": occupancy
         case "chain", "secondary structure": categorical
         case "rainbow", "spectrum": rainbow
@@ -492,5 +662,5 @@ public enum Ramps {
 
     public static let all: [Ramp] = [pLDDT, PAE, bFactor, conservation,
                                      charge(), rmsf, occupancy, categorical,
-                                     rainbow]
+                                     rainbow, depth, flexibility, rscc, rmsd]
 }

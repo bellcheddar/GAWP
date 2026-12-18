@@ -1906,7 +1906,12 @@ struct ScriptDrivesRenderTests {
     func sceneStateRecordsAssertions() throws {
         var scene = SceneState()
         _ = scene.apply(try Canon.parse("hide water"))
-        #expect(scene.hidden.contains("water"),
+        // `the water` — the KEY is the object's canonical text, and Marc's
+        // ruling of 2026-12-18 made the articled form canonical. That the key
+        // changed here is the ruling doing its work: both spellings now land
+        // on one key, so `hide water` followed by `show the water` un-hides
+        // it, which it did not before.
+        #expect(scene.hidden.contains("the water"),
                 "hiding was not recorded: \(scene.hidden)")
 
         _ = scene.apply(try Canon.parse("colour the protein in red"))

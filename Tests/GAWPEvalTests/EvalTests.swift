@@ -455,13 +455,18 @@ struct GateFunctionTests {
     /// write". Conflating them would make the stricter gate unmeasurable.
     @Test("canonicality is stricter than validity")
     func canonicalityIsStricter() {
+        // `hide water` JOINED THIS LIST ON 2026-12-18. It parses and is no
+        // longer what GAWP writes, which is exactly what this test means by
+        // "valid but not canonical" — and it is the clearest demonstration
+        // of Marc's ruling there is, stated by the eval's own checker.
         for s in ["hide waters", "colour the protein in gray",
+                  "hide water",
                   "select residues within 5 angstroms of ATP"] {
             #expect(Eval.Case.isValidScript(s), "\(s) should parse")
             #expect(!Eval.Case.isCanonicalScript(s),
                     "\(s) is not canonical but passed")
         }
-        #expect(Eval.Case.isCanonicalScript("hide water"))
+        #expect(Eval.Case.isCanonicalScript("hide the water"))
     }
 }
 
@@ -512,7 +517,7 @@ struct StylingAndMaskTests {
     func differentAtomsIsNotStyling() throws {
         let bench = try Self.bench()
         let case1 = Self.c("show the protein as cartoon",
-                           "show water as cartoon")
+                           "show the water as cartoon")
         #expect(!Eval.isStylingOnlyError(case1, on: bench),
                 "a different selection was excused as styling")
         #expect(Eval.isSilentWrongResidue(case1, on: bench),

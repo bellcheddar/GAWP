@@ -55,7 +55,7 @@ struct ViewDirectionTests {
     /// and an entity does not. Half a discrimination looks built.
     @Test("distance filters still take from")
     func distanceFiltersSurvive() throws {
-        for line in ["hide water more than 6 Å from the ligand",
+        for line in ["hide the water more than 6 Å from the ligand",
                      "select residues more than 6 Å from ATP",
                      "select residues from 1 to 40",
                      "show sidechains within 4.5 Å of ATP as sticks"] {

@@ -32,6 +32,83 @@ public struct StructureSet: Sendable {
 
     public var names: [String] { displayNames.values.sorted() }
 
+    /// **RSCC ONTO EVERY MEMBER, as one call on the collection.**
+    ///
+    /// The app sets `volumeMap` in three places — an opened file, a fetched
+    /// map, a re-sharpened one — and loads structures in a fourth. Four
+    /// sites each walking the members and each able to walk them slightly
+    /// differently is this project's commonest defect written out in
+    /// advance, so the walk lives with the collection and the sites call it.
+    ///
+    /// Idempotent: a member already scored against this map name is left
+    /// alone, so calling it on every load costs nothing after the first.
+    /// Returns the members it scored, for the caller's own report.
+    @discardableResult
+    public mutating func annotateRSCC(from map: VolumeMap,
+                                      named mapName: String) -> [String] {
+        let computed = rsccSnapshot(from: map, named: mapName)
+        return applyRSCC(computed, named: mapName)
+    }
+
+    /// **THE EXPENSIVE HALF, WITH NOTHING MUTATED — so it can run off the
+    /// main actor.**
+    ///
+    /// RSCC samples a 0.5 Å lattice over every residue's envelope, which is
+    /// of the order of a million points for a few thousand atoms. The app
+    /// loads a map on the main actor, and a correlation computed there is a
+    /// frozen window for as long as it takes. `StructureSet` is `Sendable`
+    /// and this method mutates nothing, so the work goes to a detached task
+    /// and only the DICTIONARIES come back.
+    ///
+    /// Skips a member already scored against this map name, so calling it
+    /// on every load costs nothing after the first.
+    public func rsccSnapshot(from map: VolumeMap,
+                             named mapName: String) -> [String: [Int: Float]] {
+        var out: [String: [Int: Float]] = [:]
+        for (k, m) in members where m.structure.rsccSource != mapName {
+            let r = CalculatedDensity.rsccByResidue(structure: m.structure,
+                                                    observed: map)
+            if !r.isEmpty { out[k] = r }
+        }
+        return out
+    }
+
+    /// **AND THE CHEAP HALF, which is the only part that touches state.**
+    ///
+    /// A member whose residue count no longer matches the dictionary is
+    /// SKIPPED: the structure under that name was replaced while the
+    /// correlation was being computed, and applying residue indices from
+    /// one structure to another would colour the wrong residues — a figure
+    /// that is wrong and looks right, which is the whole class of defect R2
+    /// is about.
+    @discardableResult
+    public mutating func applyRSCC(_ byMember: [String: [Int: Float]],
+                                   named mapName: String) -> [String] {
+        var scored: [String] = []
+        for (k, r) in byMember {
+            guard var m = members[k] else { continue }
+            guard r.keys.allSatisfy({ $0 >= 0
+                                      && $0 < m.structure.residues.count })
+            else { continue }
+            m.structure.rsccByResidue = r
+            m.structure.rsccSource = mapName
+            members[k] = m
+            scored.append(displayNames[k] ?? k)
+        }
+        return scored
+    }
+
+    /// **AND DROPS IT WHEN THE MAP GOES.** A figure coloured by RSCC after
+    /// the map was closed would be showing a correlation against something
+    /// no longer loaded — a stale measurement that still looks like one,
+    /// which is what `re-resolve` exists to prevent for frozen terms.
+    public mutating func clearRSCC() {
+        for k in members.keys {
+            members[k]?.structure.rsccByResidue = nil
+            members[k]?.structure.rsccSource = nil
+        }
+    }
+
     /// Looks a member up by the name a script used for it.
     ///
     /// **TOLERANT OF THE ARTICLE AND OF CASE**, because `wild type`, `the
@@ -86,6 +163,21 @@ public struct StructureSet: Sendable {
         let mk = mobile.lowercased()
         alignments["\(mk)|\(reference.lowercased())"] = a
         members[mk]?.align(to: a)
+        // **AND THE PER-RESIDUE DEVIATION, 2026-12-18.** `colour the mutant
+        // by RMSD` reads it off the structure, because `ColourScheme` is
+        // handed a `Structure` and never an alignment. Computed HERE rather
+        // than in `align(_:to:)` above, because `record` is what both the
+        // alignment path and a replayed script go through — putting it one
+        // level up would have left a reloaded session with a transform and
+        // no deviation, which is this project's usual defect exactly.
+        // Copied out and put back, because `members[mk]?.structure.annotate…`
+        // reads `members` while `structure(reference)` also reads it — two
+        // overlapping accesses to one dictionary, which Swift refuses.
+        if let r = structure(reference), var m = members[mk] {
+            m.structure.annotateRMSD(from: a, against: r.structure,
+                                     named: displayName(reference))
+            members[mk] = m
+        }
     }
 
     @discardableResult

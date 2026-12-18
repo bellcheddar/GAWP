@@ -204,9 +204,9 @@ public enum Templates {
 
     private static func group1() -> [Template] {
         [
-            Template(id: "hide.beyond.ligand", pattern: "hide water more than {distance} from the ligand",
+            Template(id: "hide.beyond.ligand", pattern: "hide the water more than {distance} from the ligand",
                      features: ["verb:hide", "filter:beyond", "entity:ligand"]),
-            Template(id: "hide.beyond.named", pattern: "hide water more than {distance} from {ligand}",
+            Template(id: "hide.beyond.named", pattern: "hide the water more than {distance} from {ligand}",
                      features: ["verb:hide", "filter:beyond"]),
             Template(id: "hide.beyond.chain", pattern: "hide {entity} more than {distance} from chain {chain}",
                      features: ["verb:hide", "filter:beyond", "filter:chain"]),
@@ -238,9 +238,9 @@ public enum Templates {
                      features: ["verb:select", "filter:thatMoved"]),
             Template(id: "select.mutated", pattern: "select residues mutated from {structureName}",
                      features: ["verb:select", "filter:mutatedFrom"]),
-            Template(id: "select.present", pattern: "select water present in {structureName}",
+            Template(id: "select.present", pattern: "select the water present in {structureName}",
                      features: ["verb:select", "filter:presentIn"]),
-            Template(id: "select.missing", pattern: "select water missing from {structureName}",
+            Template(id: "select.missing", pattern: "select the water missing from {structureName}",
                      features: ["verb:select", "filter:missingFrom"]),
             Template(id: "colour.entity", pattern: "colour {entity} in {colour}",
                      features: ["verb:colour"]),
@@ -462,7 +462,39 @@ public enum Templates {
                      features: ["verb:show", "mod:transparency"]),
             Template(id: "show.chains.alt", pattern: "show chains {chain} and {chain} as {style} in {colour}",
                      features: ["verb:show", "list"]),
-            Template(id: "colour.by.iptm", pattern: "colour the predictions by ipTM",
+            // **`colour.by.iptm` WAS HERE AND IS GONE, 2026-12-18.**
+            //
+            // ipTM is one number for a whole prediction, so there is
+            // nothing per-atom to ramp, and Marc's ruling of that day
+            // withdrew the promise rather than inventing a flat fill to
+            // keep it. A template is TRAINING DATA: leaving this one would
+            // have taught the translator to produce a sentence GAWP
+            // answers with a refusal, which is the worst thing a corpus
+            // can teach. `show the top {count} predictions by ipTM` and
+            // `hide predictions with ipTM below 0.{count}` stay — a
+            // ranking and a filter over a whole-model score are exactly
+            // what such a score is for.
+            //
+            // **FOUR TEMPLATES, NOT ONE, AND THE G1 GUARD SAID SO.** The
+            // first version was a single `colour the protein by depth`, and
+            // the generator refused the corpus: *G1 GUARD FAIL — only one
+            // template uses: depth*. A word that lives in one template is a
+            // word a held-out fold removes from training entirely, which is
+            // the gap that produced all twelve failures of the sealed
+            // evaluation. Each of the two new colourings gets a scoped form
+            // and a bare one, so neither depends on a single template, and
+            // `flexibility` reaches the corpus at all — it was in the
+            // grammar, in the ramps and in no training sentence.
+            Template(id: "colour.by.depth", pattern: "colour the protein by depth",
+                     features: ["verb:colour", "mod:byProperty"]),
+            Template(id: "colour.chain.by.depth",
+                     pattern: "colour chain {chain} by depth",
+                     features: ["verb:colour", "mod:byProperty", "entity:chain"]),
+            Template(id: "colour.by.flexibility",
+                     pattern: "colour the protein by flexibility",
+                     features: ["verb:colour", "mod:byProperty"]),
+            Template(id: "colour.sidechains.by.flexibility",
+                     pattern: "colour sidechains by flexibility",
                      features: ["verb:colour", "mod:byProperty"]),
             // The three other constructions added on 2026-11-25. In the
             // corpus because a sentence the grammar accepts and the training

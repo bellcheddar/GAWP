@@ -905,7 +905,7 @@ struct GAWPApp: App {
     static let storeShotScript = [
         "show the protein as cartoon",
         "colour the protein by rainbow",
-        "hide water",
+        "hide the water",
     ]
 
     enum StoreShotFailure: Error, CustomStringConvertible {
@@ -4807,6 +4807,10 @@ struct ShellView: View {
     /// the other one's contour, which would be a difference map's colours
     /// over a 2mFo-DFc map's data.
     @State private var fetchedMapKind: MapKind?
+    /// Bumped every time an RSCC computation is started, so a result that
+    /// comes back after its map has been replaced is dropped rather than
+    /// applied to a figure it does not describe.
+    @State private var densityGeneration = 0
     @State private var mapFetchInFlight = false
     /// Where the open map came from, and the sharpening it was built with.
     ///
@@ -5634,6 +5638,7 @@ struct ShellView: View {
         // INTO THE SET AS WELL AS THE SLOT. A second `load` used to replace
         // the first outright; both are kept now, and the latest is current.
         structures.add(structure, as: name)
+        annotateDensity()
         if !memberOrder.contains(where: { $0.lowercased() == name.lowercased() }) {
             memberOrder.append(name)
         }
@@ -7805,6 +7810,57 @@ struct ShellView: View {
     /// then submitted one at a time so each becomes a card: §3's panel is
     /// the script, and a file that arrived without passing through the
     /// command layer would be state with no lines behind it.
+    /// **RSCC ONTO THE LOADED STRUCTURES, whenever both halves are here.**
+    ///
+    /// `colour the protein by RSCC` reads the correlation off the structure,
+    /// because `ColourScheme.indices` is handed a `Structure` and never a
+    /// map. The app has FOUR places where one half can arrive — an opened
+    /// map file, a fetched map, a re-sharpened map, and a structure load —
+    /// so this is called from all four and is idempotent. The walk itself
+    /// is `StructureSet.annotateRSCC`, shared with nothing else only
+    /// because the CLI keeps its own dictionary; the CALCULATION is shared
+    /// with it, through `Structure.annotateRSCC`.
+    private func annotateDensity() {
+        guard let v = volumeMap else {
+            structures.clearRSCC()
+            return
+        }
+        let name = mapURL?.lastPathComponent
+            ?? (fetchedMapKind.map { "\($0) map" } ?? "the map")
+        // **OFF THE MAIN ACTOR, because this is a million sample points.**
+        //
+        // RSCC walks a 0.5 Å lattice over every residue's envelope: of the
+        // order of a million `value(at:)` calls for a few thousand atoms.
+        // Computed here, the window would freeze for as long as it took,
+        // and on a large entry that is seconds — the app would look hung
+        // for doing exactly what it was asked.
+        //
+        // `rsccSnapshot` mutates nothing and `StructureSet` is `Sendable`,
+        // so only the DICTIONARIES come back. The generation check drops a
+        // result whose map has been replaced since, and `applyRSCC` skips
+        // any member whose structure was replaced — residue indices from
+        // one structure applied to another would colour the wrong residues.
+        let snapshot = structures
+        densityGeneration += 1
+        let generation = densityGeneration
+        Task.detached(priority: .userInitiated) {
+            let computed = snapshot.rsccSnapshot(from: v, named: name)
+            guard !computed.isEmpty else { return }
+            await MainActor.run {
+                guard generation == densityGeneration else { return }
+                let scored = structures.applyRSCC(computed, named: name)
+                guard !scored.isEmpty else { return }
+                note("RSCC computed for \(scored.sorted().joined(separator: ", ")) "
+                     + "against \(name) — `colour the protein by RSCC` draws it")
+                // The figure was drawn before the correlation existed, so
+                // nothing shows it until something runs again — the same
+                // reason the map fetch replays the script.
+                rebuildFromScript()
+                structureRevision += 1
+            }
+        }
+    }
+
     /// Opens a density map and rebuilds the scene with it.
     private func openMap(at url: URL) {
         let scoped = url.startAccessingSecurityScopedResource()
@@ -7816,6 +7872,7 @@ struct ShellView: View {
             volumeMap = map
             mapURL = url
             mapSharpenB = sharpen
+            annotateDensity()
             note("Map: \(how)")
             // §1: the figure says what it is showing. `show the map` is the
             // statement the rail's map tool already emits, and it now has
@@ -8717,6 +8774,7 @@ struct ShellView: View {
                 }.value
                 volumeMap = v
                 fetchedMapKind = kind
+                annotateDensity()
                 // **AND THE SCRIPT IS REPLAYED, because the picture was
                 // already drawn without it.**
                 //
@@ -9337,6 +9395,11 @@ struct ShellView: View {
                                               sharpenB: wanted)
             volumeMap = map
             mapSharpenB = wanted
+            // **RE-SHARPENING CHANGES THE MAP, so the correlation against it
+            // is a different number.** Cleared first, or the idempotence
+            // check above would see the same map name and keep the old one.
+            structures.clearRSCC()
+            annotateDensity()
             note("Re-transformed at \(wanted) Å²: \(how)")
         } catch {
             note("Could not re-transform \(url.lastPathComponent): \(error)")
@@ -10574,6 +10637,16 @@ struct ShellView: View {
         reResolved = []
         pendingMeasurement = nil
         volumeMap = nil
+        // And the correlation computed against it: see `clearRSCC`.
+        structures.clearRSCC()
+        // **THE GENERATION GOES UP, NOT BACK TO ZERO.** `SessionResetTests`
+        // asked for this field and it was right to — but zeroing it is the
+        // wrong assignment: a detached RSCC task started in the OLD session
+        // compares its captured generation against this one before applying,
+        // so resetting to 0 would let a task from generation 0 of the old
+        // session land in the new one. Incrementing invalidates every task
+        // in flight, which is what a reset means.
+        densityGeneration += 1
         // The fetched map's KIND and the in-flight flag go with it: a new
         // session that kept `fetchedMapKind` would decide it already had
         // the map the next `show the map` asks for, and show nothing.

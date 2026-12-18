@@ -82,6 +82,24 @@ func member(_ name: String, in members: [String: Structure]) -> Structure? {
     return nil
 }
 
+/// The KEY `member(_:in:)` matched, for callers that must write back.
+///
+/// `StructureSet.canonicalName` is the same rule for the app's store, and
+/// says why it exists there: `align`, `record` and `unalign` all key on it
+/// and would otherwise re-derive the rule and get it subtly different. The
+/// first caller here is the per-residue RMSD annotation, which has to put
+/// the result back on the member it came from — and `members[mobileName]`
+/// is nil whenever the script wrote `align the mutant to wild type`.
+func memberKey(_ name: String, in members: [String: Structure]) -> String? {
+    let n = name.lowercased()
+    if members[n] != nil { return n }
+    if n.hasPrefix("the "), members[String(n.dropFirst(4))] != nil {
+        return String(n.dropFirst(4))
+    }
+    if members["the " + n] != nil { return "the " + n }
+    return nil
+}
+
 @MainActor
 func executeScript(_ script: Script, to outPath: String,
                    plan: ExportPlan, preset: JournalPreset,
@@ -160,6 +178,64 @@ func executeScript(_ script: Script, to outPath: String,
     /// Decorations the opening default was carrying when the author's own
     /// line replaced it, keyed by `verb object`. See `OpeningLook.graft`.
     var grafts: [String: [String]] = [:]
+
+    /// **RSCC, THE MOMENT BOTH HALVES ARE PRESENT.**
+    ///
+    /// `colour the protein by RSCC` needs the correlation already on the
+    /// structure when that statement runs, and a script may load the map
+    /// before the coordinates or after. So this is called from BOTH loads
+    /// and is idempotent: a member already scored against this map is left
+    /// alone.
+    ///
+    /// **AN MTZ IS NOT SKIPPED.** It would be the easy omission — reflections
+    /// are not a map until the FFT runs — and `load refine.mtz as the map`
+    /// is `SYMMETRY_MAPS.md` §2.1's own example. The transform is the one
+    /// `mapFromMTZ` already does for the exporter.
+    // Read ONCE and kept. This is called from both loads, so a script with
+    // three structures and a map would otherwise re-read the file three
+    // times — and for an MTZ, re-run the FFT three times.
+    var densityVolume: (name: String, map: VolumeMap)?
+    func annotateDensity() {
+        guard !mapsLoaded.isEmpty, !members.isEmpty else { return }
+        guard let (mapName, url) = mapsLoaded
+            .sorted(by: { $0.value.path < $1.value.path }).first else { return }
+        if densityVolume?.name != mapName {
+            let v: VolumeMap?
+            if url.pathExtension.lowercased() == "mtz" {
+                v = try? mapFromMTZ(at: url, sharpenB: scene.mapSharpenB).0
+            } else {
+                v = try? MapReader().read(contentsOf: url)
+            }
+            densityVolume = v.map { (mapName, $0) }
+        }
+        guard let volume = densityVolume?.map else { return }
+        for key in members.keys {
+            guard members[key]?.rsccByResidue == nil else { continue }
+            // **EVERY MEMBER, because a map belongs to an entry and this
+            // executor does not know which.** Rather than guess which
+            // structure the author meant, offer the correlation to each and
+            // let the geometry answer: a structure OUTSIDE the map's box
+            // samples nil everywhere, scores no reliable residue, and is
+            // annotated with nothing.
+            //
+            // **A STRUCTURE INSIDE THE WRONG MAP'S BOX IS A DIFFERENT CASE,
+            // and the first version of this comment got it wrong.** It
+            // claimed a map over another entry "correlates with nothing",
+            // and 1UBQ against 1CRN's calculated map disproves it —
+            // measured today, their coordinate boxes overlap by about ten
+            // ångströms in every axis, so residues ARE scored. They score
+            // LOW, which is the true answer to the question asked: this
+            // model is not supported by THIS map. The line below names the
+            // map it correlated against for exactly that reason, and the
+            // key's threshold marker shows that nothing cleared it.
+            let scored = members[key]?.annotateRSCC(from: volume,
+                                                    named: mapName) ?? 0
+            if scored > 0 {
+                print("density   \(key): RSCC over \(scored) residues "
+                      + "against \(mapName)")
+            }
+        }
+    }
 
     for statement in script.statements {
         var statement = statement
@@ -320,6 +396,7 @@ func executeScript(_ script: Script, to outPath: String,
                     let line = try describeMap(at: url, ext: ext)
                     print("load      \(name) · \(line)")
                     mapsLoaded[name] = url
+                    annotateDensity()
                 } catch {
                     // LOUD, and about the map rather than about CIF syntax.
                     print("load      \(name) is a map GAWP could not read: "
@@ -372,6 +449,7 @@ func executeScript(_ script: Script, to outPath: String,
                 .first { $0.kind == .asName }?.operands.first
             members[asName ?? name.lowercased()] = read
             memberOrder.append(asName ?? name.lowercased())
+            annotateDensity()
             // A MULTI-MODEL FILE DRAWS EVERY MODEL, AND MUST SAY SO.
             //
             // `load 1d3z` reported "12310 atoms" and nothing else, then drew
@@ -566,6 +644,18 @@ func executeScript(_ script: Script, to outPath: String,
                 let a = try Aligner.align(mobile: mobile, named: mobileName,
                                           to: reference, named: refName)
                 alignments[mobileName] = a
+                // **AND THE PER-RESIDUE DEVIATION ONTO THE MEMBER**, so
+                // `colour the mutant by RMSD` draws from the CLI as well as
+                // from the app. The app gets it through
+                // `StructureSet.record`; this executor keeps its own
+                // `members` dictionary, which is exactly the two-paths shape
+                // that leaves a feature working in one binary — so the
+                // calculation is shared (`annotateRMSD`) and only the
+                // storage differs.
+                if let key = memberKey(mobileName, in: members) {
+                    members[key]?.annotateRMSD(from: a, against: reference,
+                                               named: refName)
+                }
                 var frozen = statement
                 let chains = a.chainPairs
                     .map { "\($0.mobile)→\($0.reference)" }
@@ -1091,6 +1181,16 @@ func executeScript(_ script: Script, to outPath: String,
             }
             if let key {
                 alignments.removeValue(forKey: key)
+                // **AND THE PER-RESIDUE DEVIATION GOES WITH IT**, 2026-12-18.
+                // It was measured against a superposition that no longer
+                // exists, so `colour the mutant by RMSD` after `unalign`
+                // would paint distances to a structure this one is no longer
+                // on top of — a stale number that still looks measured.
+                // `PlacedStructure.unalign` does the same for the app.
+                if let mk = memberKey(key, in: members) {
+                    members[mk]?.rmsdByResidue = nil
+                    members[mk]?.rmsdSource = nil
+                }
                 print("unalign   \(key) — superposition dropped, original "
                       + "coordinates restored (task 1.11: bitwise reversible)")
             } else if alignments.isEmpty {

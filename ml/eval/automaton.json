@@ -588,6 +588,86 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "the water",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the backbone",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the bases",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the sugars",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the glycans",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the lipids",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "bases",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "base",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "nucleobases",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "nucleobase",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "sugars",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "sugar",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "riboses",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "ribose",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "glycans",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "glycan",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "carbohydrates",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "carbohydrate",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "lipids",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "lipid",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "metals",
           "to" : "afterEntity"
         },
@@ -1459,6 +1539,86 @@
         },
         {
           "symbol" : "waters",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the water",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the backbone",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the bases",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the sugars",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the glycans",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the lipids",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "bases",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "base",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "nucleobases",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "nucleobase",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "sugars",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "sugar",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "riboses",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "ribose",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "glycans",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "glycan",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "carbohydrates",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "carbohydrate",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "lipids",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "lipid",
           "to" : "afterEntity"
         },
         {
@@ -2550,14 +2710,6 @@
           "to" : "afterEntity"
         },
         {
-          "symbol" : "ipTM",
-          "to" : "afterEntity"
-        },
-        {
-          "symbol" : "pTM",
-          "to" : "afterEntity"
-        },
-        {
           "symbol" : "conservation",
           "to" : "afterEntity"
         },
@@ -2936,14 +3088,6 @@
           "to" : "afterEntity"
         },
         {
-          "symbol" : "ipTM",
-          "to" : "afterEntity"
-        },
-        {
-          "symbol" : "pTM",
-          "to" : "afterEntity"
-        },
-        {
           "symbol" : "conservation",
           "to" : "afterEntity"
         },
@@ -3160,6 +3304,26 @@
       "chain",
       "water",
       "waters",
+      "the water",
+      "the backbone",
+      "the bases",
+      "the sugars",
+      "the glycans",
+      "the lipids",
+      "bases",
+      "base",
+      "nucleobases",
+      "nucleobase",
+      "sugars",
+      "sugar",
+      "riboses",
+      "ribose",
+      "glycans",
+      "glycan",
+      "carbohydrates",
+      "carbohydrate",
+      "lipids",
+      "lipid",
       "metals",
       "metal",
       "helices",
@@ -3314,8 +3478,6 @@
       "occupancy",
       "pLDDT",
       "PAE",
-      "ipTM",
-      "pTM",
       "conservation",
       "charge",
       "electrostatics",

@@ -44,6 +44,25 @@ public enum ColourScheme {
         case "b-factor":  column = structure.atoms.bFactor
         case "occupancy": column = structure.atoms.occupancy
         case "plddt":     column = structure.atoms.bFactor
+        // **THE NEW COLOURINGS AUTO-SCALE, SO THEIR KEYS MUST TOO**, which
+        // is the whole argument this function's own header makes: `indices`
+        // ramps across the figure's own span, so a key built from the
+        // declared domain would state a range the picture does not have.
+        // Added in the same edit as the colourings, because a key added
+        // later is a key that was wrong in between.
+        //
+        // **BOTH DECLARE A DOMAIN NOW** — depth 0…15 Å, flexibility 0…1 —
+        // which `legend()` draws and this function does not read. That is
+        // two sources for one scale, and the invariant holding them
+        // together is that the auto range must lie INSIDE the domain;
+        // `ComputedColouringTests.theKeyAgreesWithThePicture` checks it,
+        // after a negative control showed nothing else did.
+        case "depth":
+            guard let d = BurialDepth.perAtom(structure) else { return nil }
+            column = d
+        case "flexibility":
+            guard let f = Flexibility.perAtom(structure) else { return nil }
+            column = f
         default:          return nil
         }
         let n = structure.atomCount
@@ -118,6 +137,49 @@ public enum ColourScheme {
             return ramp(perAtom, count: n, range: range)
         case "plddt":       return banded(structure.atoms.bFactor, count: n,
                                           ramp: Ramps.pLDDT)
+        // **THE TWO OF MARC'S FOUR THAT NEED ONLY COORDINATES**, 2026-12-18
+        // (`props: build-four-drop-two`). Both were in `Vocab.properties`
+        // and in neither this switch nor `ColourProperty.names`, so both
+        // parsed, wrote themselves into the script, and answered *"is not a
+        // colouring GAWP knows"* — a promise the grammar made and the
+        // renderer did not keep.
+        //
+        // `BurialDepth` and `Flexibility` say what each one measures and,
+        // more to the point, what it does NOT: depth here is a distance to
+        // the nearest exposed atom rather than to bulk water, and
+        // flexibility is predicted from packing rather than measured from
+        // motion. Both legends carry the method for that reason.
+        case "depth":
+            guard let d = BurialDepth.perAtom(structure) else { return nil }
+            return ramp(d, count: n, range: range)
+        case "flexibility":
+            guard let f = Flexibility.perAtom(structure) else { return nil }
+            return ramp(f, count: n, range: range)
+        // **THE OTHER TWO OF MARC'S FOUR, and these two need a second
+        // INPUT rather than a second calculation.**
+        //
+        // RSCC needs the observed map and RMSD needs an alignment, neither
+        // of which this function is handed: it gets a `Structure`. So both
+        // are computed ONCE where their input lands — the map load, the
+        // `align` statement — and ride on the structure the way `motifs`
+        // and `domains` do. Returning nil here when the annotation is
+        // absent is what routes the sentence to `MissingInput.reason`,
+        // which names the missing input rather than calling the property
+        // unknown.
+        //
+        // **A RESIDUE WITH NO VALUE IS SKIPPED, NOT ZEROED.** Zero RSCC
+        // reads as "the model disagrees with the map" and zero RMSD as "a
+        // perfect match"; both are accusations about residues nobody
+        // measured. `unscored` paints them in the ramp's own grey, which
+        // is the colour `byMotif` already uses for a residue in no motif.
+        case "rscc":
+            guard let r = structure.rsccByResidue, !r.isEmpty else { return nil }
+            return byResidueValue(r, structure: structure, range: range,
+                                  ramp: Ramps.rscc)
+        case "rmsd":
+            guard let r = structure.rmsdByResidue, !r.isEmpty else { return nil }
+            return byResidueValue(r, structure: structure, range: range,
+                                  ramp: Ramps.rmsd)
         // BOTH OF THESE ARE IN THE COORDINATE FILE.
         //
         // They refused with *"needs data a coordinate file does not carry"*,
@@ -157,7 +219,16 @@ public enum ColourScheme {
     public static let supported = ["chain", "element", "b-factor", "occupancy", "rmsf",
                                    "charge", "plddt", "hydrophobicity",
                                    "secondary structure", "rainbow",
-                                   "chemistry", "motif", "domain"]
+                                   "chemistry", "motif", "domain",
+                                   "depth", "flexibility",
+                                   // Supported CONDITIONALLY: both need a
+                                   // second input, and `indices` returns nil
+                                   // without it. They belong here because
+                                   // this list answers "is this a colouring
+                                   // GAWP has", not "can it draw it on this
+                                   // file" — which is `MissingInput`'s
+                                   // question and has a different answer.
+                                   "rscc", "rmsd"]
 
     /// Kyte–Doolittle, the scale every reader of a hydrophobicity figure
     /// already knows.
@@ -1111,6 +1182,45 @@ public enum ColourScheme {
         return out
     }
 
+    /// **A RAMP OVER A SPARSE PER-RESIDUE ANNOTATION.**
+    ///
+    /// `ramp` needs a value for every atom. RSCC and RMSD have a value for
+    /// SOME residues: one the density sampling could not judge, one with no
+    /// partner in the alignment. The distinction is the whole point of the
+    /// two colourings — a validation figure exists to show where the
+    /// evidence is thin — so this cannot fall back on `ramp` with zeroes.
+    ///
+    /// **UNSCORED ATOMS KEEP SLOT 0**, the same grey `byMotif` leaves a
+    /// residue in no motif, and the legend says what it means. The scale is
+    /// taken from the SCORED values only: letting absent residues read as
+    /// zero would drag an auto-scaled lower bound down to a number nothing
+    /// measured.
+    static func byResidueValue(_ byResidue: [Int: Float],
+                               structure s: Structure,
+                               range: ClosedRange<Float>?,
+                               ramp r: Ramp) -> [UInt8]? {
+        guard !byResidue.isEmpty else { return nil }
+        var lo = Float.greatestFiniteMagnitude
+        var hi = -Float.greatestFiniteMagnitude
+        for v in byResidue.values { lo = min(lo, v); hi = max(hi, v) }
+        // An explicit range wins, then the ramp's declared domain, then the
+        // data — §4 rule ③'s order, and the reason RSCC does not auto-scale
+        // to the span of one structure: 0…1 is what the number MEANS, and a
+        // figure whose worst residue is 0.82 should not paint it red.
+        if let range { lo = range.lowerBound; hi = range.upperBound }
+        else if let d = r.domain { lo = d.min; hi = d.max }
+        guard hi > lo else { return nil }
+
+        var out = [UInt8](repeating: 0, count: s.atomCount)
+        for i in 0..<s.atomCount {
+            let ri = Int(s.atoms.residueIndex[i])
+            guard ri >= 0, let v = byResidue[ri] else { continue }
+            let t = max(0, min((v - lo) / (hi - lo), 1))
+            out[i] = PaletteSlots.scaleSlot(t) ?? 0
+        }
+        return out
+    }
+
     /// THE RAMPS THAT ALREADY EXISTED.
     ///
     /// `Ramp.swift` has carried `Ramp.bFactor` — real viridis stops, #440154
@@ -1313,6 +1423,24 @@ public enum MissingInput {
         case "conservation":
             return "needs a multiple sequence alignment; a single structure "
                  + "cannot say what is conserved across a family"
+        // **THE TWO THAT NEED A SECOND INPUT, 2026-12-18.** Both draw;
+        // neither draws from coordinates alone. These messages name the
+        // INPUT and the statement that supplies it, because the whole
+        // lesson of the `rmsf` comment above is that a refusal which
+        // misnames the obstacle sends somebody to fix the wrong thing.
+        case "rscc":
+            return "real-space correlation needs the OBSERVED MAP to "
+                 + "correlate the model against, and none is loaded. "
+                 + "`show the map` or `load 1ubq with its map` fetches "
+                 + "one; an MTZ works too, through the transform. The "
+                 + "calculated half GAWP makes itself"
+        case "rmsd":
+            return "per-residue RMSD is a deviation BETWEEN two "
+                 + "structures, and this figure has one. `align the "
+                 + "mutant to wild type` first — the colouring reads the "
+                 + "frozen correspondence that alignment produced, which "
+                 + "is §9's rule that cross-structure equivalence only "
+                 + "ever goes through a frozen alignment"
         case "rmsf":
             // THE MESSAGE WENT STALE THE MOMENT RMSF WORKED. It still said
             // "v1 computes no per-residue fluctuation", which was true when

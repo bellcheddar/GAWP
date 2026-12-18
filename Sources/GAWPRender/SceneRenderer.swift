@@ -693,6 +693,25 @@ public enum SceneRenderer {
                 scale = " in AlphaFold's fixed bands (<50, 50–70, 70–90, >90)"
             case "rainbow":
                 scale = " N→C per chain (a position, not a scale)"
+            // **A FIFTH KIND: FIXED BY WHAT THE NUMBER MEANS — 2026-12-18.**
+            //
+            // RSCC runs 0…1 because that is a correlation's range, not
+            // because this file happened to. `ColourScheme.byResidueValue`
+            // uses the ramp's declared domain unless a statement overrides
+            // it, so reporting "auto-scaled" described a normalisation that
+            // does not happen and told a reader not to compare this figure
+            // with the next one — the opposite of the truth, and the same
+            // false claim the pLDDT case above was added to stop.
+            case "rscc" where scene.colourRanges[key] == nil:
+                scale = " over 0…1, the correlation's own range"
+            // RMSD's 0…5 Å is a DEFAULT and not a meaning, so the line says
+            // which it is and how to change it. A reader comparing two
+            // figures needs to know the scale was chosen for them rather
+            // than measured from their data — and needs to know they can
+            // override it, which `colour … by RMSD from 0 to 15` does.
+            case "rmsd" where scene.colourRanges[key] == nil:
+                scale = " over 0…5 Å, the default range — "
+                      + "`from 0 to N` sets another"
             default:
                 scale = scene.colourRanges[key].map {
                     " over \($0.lowerBound)…\($0.upperBound) [frozen]"

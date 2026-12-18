@@ -45,7 +45,12 @@ public struct ChimeraXReader {
     /// ChimeraX built-in target words → GAWP nouns.
     static let nouns: [String: String] = [
         "protein": "the protein", "polymer": "the protein",
-        "ligand": "the ligand", "solvent": "water", "water": "water",
+        // `the water`, not `water`, since 2026-12-18: a reader EMITS canonical
+        // GAWP, and the canonical spelling of this noun gained its article
+        // on Marc's ruling. A reader that emits the other spelling writes a
+        // line the canonicaliser rewrites, which `ChimeraXReaderTests` holds
+        // it to.
+        "ligand": "the ligand", "solvent": "the water", "water": "the water",
         "ions": "metals", "nucleic": "the nucleic acid",
         "nucleic-acid": "the nucleic acid", "all": "everything",
     ]

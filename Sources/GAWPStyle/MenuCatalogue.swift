@@ -396,7 +396,7 @@ public enum MenuCatalogue {
             // figure actually wants.
             .command(MenuCommand("Ligand", "select the ligand")),
             .command(MenuCommand("All Ligands", "select the ligands")),
-            .command(MenuCommand("Water", "select water")),
+            .command(MenuCommand("Water", "select the water")),
             .command(MenuCommand("Metals", "select the metals")),
             .command(MenuCommand("Hydrogens", "select hydrogens")),
         ]),
@@ -416,7 +416,7 @@ public enum MenuCatalogue {
             .command(MenuCommand("Residues within 4 Å of the Ligand",
                                  "select residues within 4 Å of the ligand")),
             .command(MenuCommand("Water within 3.5 Å of the Ligand",
-                                 "select water within 3.5 Å of the ligand")),
+                                 "select the water within 3.5 Å of the ligand")),
         ]),
         .fillIn("Residues with B-factor above…",
                 "select residues with B-factor above ____"),
@@ -525,10 +525,10 @@ public enum MenuCatalogue {
             .command(MenuCommand("Spheres", "show the ligands as spheres")),
         ]),
         .submenu("Solvent", [
-            .command(MenuCommand("Water as Spheres", "show water as spheres")),
+            .command(MenuCommand("Water as Spheres", "show the water as spheres")),
         ]),
         .submenu("Hide", [
-            .command(MenuCommand("Water", "hide water")),
+            .command(MenuCommand("Water", "hide the water")),
             .command(MenuCommand("Ligand", "hide the ligand")),
             .command(MenuCommand("All Ligands", "hide the ligands")),
             .command(MenuCommand("Protein", "hide the protein")),
@@ -644,7 +644,7 @@ public enum MenuCatalogue {
         // grammar accepts — which means a unit nothing here names is a
         // unit help will not teach.
         .submenu("Count", [
-            .command(MenuCommand("Waters", "count water")),
+            .command(MenuCommand("Waters", "count the water")),
             .command(MenuCommand("Chains", "count chains")),
             .command(MenuCommand("Atoms", "count atoms")),
         ]),

@@ -141,7 +141,7 @@ struct ScriptWorkspaceTests {
         #expect(w.activeStatements.count == 1)
         #expect(w.header.disabled == 1)
         let text = w.text()
-        #expect(text.contains("# off: hide water"), "\(text)")
+        #expect(text.contains("# off: hide the water"), "\(text)")
         // The file still parses, and the disabled line is a comment in it.
         let parsed = try Script.parse(text)
         #expect(parsed.statements.count == 1)

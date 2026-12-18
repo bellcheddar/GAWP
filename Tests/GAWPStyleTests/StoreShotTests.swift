@@ -32,7 +32,7 @@ struct StoreShotTests {
     static let script = [
         "show the protein as cartoon",
         "colour the protein by rainbow",
-        "hide water",
+        "hide the water",
     ]
 
     @Test("every line of it parses")
@@ -55,7 +55,7 @@ struct StoreShotTests {
     /// shows a user doing it in the open.
     @Test("it hides water explicitly rather than relying on a default")
     func hidesWaterByTyping() {
-        #expect(Self.script.contains("hide water"),
+        #expect(Self.script.contains("hide the water"),
                 "the screenshot no longer shows water being hidden by a typed line")
     }
 

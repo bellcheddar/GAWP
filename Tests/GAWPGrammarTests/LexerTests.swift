@@ -8,7 +8,7 @@ struct LexerTests {
     @Test("the headline abbreviation case from GRAMMAR.md §2")
     func headline() throws {
         #expect(try Canon.statement("h wat >5 of lig")
-                == "hide water more than 5 Å from the ligand")
+                == "hide the water more than 5 Å from the ligand")
     }
 
     @Test("unit canonicalisation", arguments: [
@@ -22,8 +22,9 @@ struct LexerTests {
     }
 
     @Test("verb abbreviations", arguments: [
-        ("h water", "hide water"), ("s water", "show water"),
-        ("sel water", "select water"), ("col water in red", "colour water in red"),
+        ("h water", "hide the water"), ("s water", "show the water"),
+        ("sel water", "select the water"),
+        ("col water in red", "colour the water in red"),
     ])
     func verbAbbrev(_ input: String, _ expected: String) throws {
         #expect(try Canon.statement(input).hasPrefix(expected))
@@ -41,13 +42,13 @@ struct LexerTests {
     @Test("en-GB is the default canonical spelling")
     func localeGB() throws {
         #expect(try Canon.statement("color water in gray 80%", locale: .enGB)
-                == "colour water in grey 80%")
+                == "colour the water in grey 80%")
     }
 
     @Test("en-US canonicalises the other way")
     func localeUS() throws {
         #expect(try Canon.statement("colour water in grey 80%", locale: .enUS)
-                == "color water in gray 80%")
+                == "color the water in gray 80%")
     }
 
     @Test("both spellings always parse")

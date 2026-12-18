@@ -34,7 +34,7 @@ struct CommandLayerTests {
         // And the script really is the state.
         #expect(scene.scene.styles["the protein"] == "cartoon")
         #expect(scene.scene.colours["the protein"] == "light grey")
-        #expect(scene.scene.hidden.contains("water"))
+        #expect(scene.scene.hidden.contains("the water"))
     }
 
     /// §6: "the compiled canonical script echoed BEFORE anything runs".

@@ -3972,7 +3972,7 @@ extension InteractionTest {
             if step == 9 {
                 await settle(0.05)
                 let was = camera().orientation
-                FileRequests.shared.statementRequested = "hide water"
+                FileRequests.shared.statementRequested = "hide the water"
                 await settle(0.45)
                 statementMoved = changed(was, camera().orientation)
             }

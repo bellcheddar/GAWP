@@ -123,7 +123,9 @@ enum PymolSelection {
         // find, where `water` is a noun it has. PyMOL's own water residue names
         // are HOH, WAT, H2O and DOD; `firstMatch` is case-insensitive.
         if s.firstMatch(#"^resn\s+(hoh|wat|h2o|dod)$"#) != nil {
-            out.noun = "water"; return out
+            // `the water` since 2026-12-18: the reader emits CANONICAL GAWP,
+            // and this noun's canonical spelling gained its article.
+            out.noun = "the water"; return out
         }
         if let m = s.firstMatch(#"^resn\s+(\S+)$"#) { out.noun = m[1]; return out }
         if let m = s.firstMatch(#"^resi\s+([0-9]+)-([0-9]+)$"#) {
@@ -154,11 +156,11 @@ enum PymolSelection {
         case "organic":                    out.noun = "the ligand"; return out
         // `resn hoh` was listed here and could not be reached; it is handled
         // with the other `resn` forms above, where the matching happens.
-        case "solvent":                    out.noun = "water"; return out
+        case "solvent":                    out.noun = "the water"; return out
         case "hydro", "elem h":            out.noun = "hydrogens"; return out
         case "metals":                     out.noun = "metals"; return out
         case "sidechain":                  out.noun = "sidechains"; return out
-        case "backbone":                   out.noun = "backbone"; return out
+        case "backbone":                   out.noun = "the backbone"; return out
         case "all", "everything":          out.noun = "atoms"; return out
         default: break
         }

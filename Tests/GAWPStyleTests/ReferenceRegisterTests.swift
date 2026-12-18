@@ -129,7 +129,7 @@ struct PronounTests {
         #expect(scene.styles["the protein"] == "cartoon", "\(scene.styles)")
         #expect(scene.colours["the protein"] == "deep blue",
                 "\(scene.colours)")
-        #expect(scene.hidden.contains("water"), "\(scene.hidden)")
+        #expect(scene.hidden.contains("the water"), "\(scene.hidden)")
         // And nothing was bound as a name, which is what the fallthrough did.
         #expect(scene.names.isEmpty, "\(scene.names)")
     }

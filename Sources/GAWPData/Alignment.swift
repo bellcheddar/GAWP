@@ -320,7 +320,12 @@ public enum Aligner {
 /// back are the ones that were read from the file — bit for bit, not to within
 /// rounding.
 public struct PlacedStructure: Sendable {
-    public let structure: Structure
+    /// **VAR SINCE 2026-12-18, so an alignment can write per-residue RMSD
+    /// back onto the member it belongs to.** It was `let`, which was right
+    /// while a structure was only ever read — and `colour the mutant by
+    /// RMSD` needs the deviation to travel with the structure, because
+    /// `ColourScheme.indices` is handed a `Structure` and nothing else.
+    public var structure: Structure
     public private(set) var alignment: Alignment?
 
     public init(_ structure: Structure, alignment: Alignment? = nil) {
@@ -332,7 +337,16 @@ public struct PlacedStructure: Sendable {
     public var isAligned: Bool { alignment != nil }
 
     public mutating func align(to alignment: Alignment) { self.alignment = alignment }
-    public mutating func unalign() { alignment = nil }
+    /// **UNALIGNING DROPS THE DEVIATION TOO.** It was measured against a
+    /// superposition that no longer exists, and a figure coloured by RMSD
+    /// after `unalign` would be showing distances to a structure it is no
+    /// longer superposed on — a stale number that still looks like a
+    /// measurement. The same reasoning as `re-resolve`'s.
+    public mutating func unalign() {
+        alignment = nil
+        structure.rmsdByResidue = nil
+        structure.rmsdSource = nil
+    }
 
     /// Coordinates as the renderer should draw them. With no alignment this
     /// returns the file's own values untouched.

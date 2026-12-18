@@ -83,7 +83,7 @@ struct SMILESGrammarTests {
     @Test("an accession still loads as an accession")
     func accessionUnaffected() throws {
         let st = try Canon.parse("load 1ubq")
-        guard case .literal(let id)? = st.object else {
+        guard case .literal(let id, _)? = st.object else {
             Issue.record("""
                 `load 1ubq` stopped being a literal, which would send every \
                 structure down the SMILES path

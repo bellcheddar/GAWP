@@ -70,7 +70,7 @@ struct PymolTests {
     @Test("selection idioms translate", arguments: [
         ("show cartoon, polymer", "show the protein as cartoon"),
         ("show sticks, organic", "show the ligand as sticks"),
-        ("show spheres, solvent", "show water as spheres"),
+        ("show spheres, solvent", "show the water as spheres"),
         ("show lines, chain A", "show chain A as lines"),
         ("show sticks, resi 45-67", "show residues from 45 to 67 as sticks"),
         ("show sticks, resn ATP", "show ATP as sticks"),

@@ -73,15 +73,22 @@ struct DensitySupportWiringTests {
 
     /// Calculated density from the structure itself, the same Gaussian form
     /// the fixture was generated with.
+    /// **THE SHIPPING CALCULATOR, since 2026-12-18.**
+    ///
+    /// This was a second implementation of the model-density maths, written
+    /// here when there was no other: a flat weight of 6.0 for every atom
+    /// where `CalculatedDensity` uses `elementZ x occupancy`, a flat
+    /// variance where it adds `B / 8pi^2`, and -- the one that matters -- a
+    /// `return sum` that is never nil, so a point no atom is near scored as
+    /// density rather than as nothing. That is the exact failure mode the
+    /// shipping function returns nil to avoid, and it means a point in the
+    /// solvent counted as agreement.
+    ///
+    /// Two copies of one calculation is a test that can pass while the
+    /// product is wrong, and the asymmetry ran the other way too: the
+    /// product's weighting had no test at all. It asks the real thing now.
     static func calculated(at p: SIMD3<Float>, in s: Structure) -> Float? {
-        var sum: Float = 0
-        for i in 0..<s.atomCount {
-            let d = SIMD3<Float>(s.atoms.x[i], s.atoms.y[i], s.atoms.z[i]) - p
-            let d2 = simd_length_squared(d)
-            guard d2 < 12.25 else { continue }
-            sum += 6.0 * exp(-d2 / 2.42)
-        }
-        return sum
+        CalculatedDensity(s).value(at: p)
     }
 
     static func map() throws -> VolumeMap {
@@ -113,6 +120,15 @@ struct DensitySelectionTests {
     /// as a closure and nothing could supply it, so a correlation function, a
     /// criteria struct and a map reader sat in the repository with no way to
     /// connect them.
+    ///
+    /// **AND THIS TEST ASSIGNS `densitySupport` ITSELF, which is why nothing
+    /// noticed for seven weeks that no OTHER caller ever did.** It proves the
+    /// filter works GIVEN the input; it cannot prove anything supplies it,
+    /// and at HEAD the one assignment in the whole repository was the line
+    /// below. `SelectionEngine.effectiveDensitySupport` reads the
+    /// structure's own annotation now, which both front ends fill, and
+    /// `ValidationColouringTests.theSelectionIsWired` resolves the sentence
+    /// through a structure rather than through an engine it set up by hand.
     @Test("the filter selects against a real map")
     func filterSelects() throws {
         let s = try DensitySupportWiringTests.structure("1crn")

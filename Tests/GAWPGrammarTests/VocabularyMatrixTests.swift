@@ -407,21 +407,38 @@ struct VocabularyMatrixTests {
         #expect(try render("select all residues") == "select residues")
     }
 
-    /// A synonym of a derived noun was scoped where the noun itself is not,
-    /// and wrote a line the parser refuses.
-    @Test("a pocket by another name takes no more scope than the pocket does")
-    func derivedNounsAgreeAboutScope() {
+    /// **THE SAME TEST, INVERTED, AFTER MARC'S RULING OF 2026-12-18.**
+    ///
+    /// It asserted that every spelling of a derived noun REFUSES a scope,
+    /// which was the right assertion for the state it was written in: the
+    /// synonyms accepted one, the canonical nouns did not, and a synonym
+    /// that wrote a line the parser then rejects is a script that cannot be
+    /// reloaded. The fix made them agree by refusing.
+    ///
+    /// `derived: compute-then-filter` makes them agree the other way. What
+    /// the test is FOR has not changed — nine spellings of one noun must
+    /// behave identically, and whatever they produce must parse back — so
+    /// the loop is kept and the expectation turned over. An entry deleted
+    /// here would have left the agreement unguarded in exactly the edit
+    /// that changed it.
+    @Test("a pocket by another name takes the same scope the pocket does")
+    func derivedNounsAgreeAboutScope() throws {
         for noun in ["the pocket", "the active site", "the binding site",
                      "binding pocket", "the interface"] {
-            #expect(throws: GrammarError.self, "\(noun) in chain E") {
-                try Canon.parse("select \(noun) in chain E")
-            }
-            #expect(throws: GrammarError.self, "\(noun) of 1atp") {
-                try Canon.parse("show \(noun) of 1atp as sticks")
-            }
+            let scoped = try Canon.parse("select \(noun) in chain E")
+            #expect(try Canon.parse(scoped.render()).render()
+                    == scoped.render(),
+                    "`select \(noun) in chain E` wrote \(scoped.render()), which does not parse back as itself")
+            let of = try Canon.parse("show \(noun) of 1atp as sticks")
+            #expect(try Canon.parse(of.render()).render() == of.render(),
+                    "`show \(noun) of 1atp as sticks` wrote \(of.render()), which does not parse back as itself")
         }
+        // And every spelling of the pocket still writes the ONE canonical
+        // noun, scope or no scope.
         #expect((try? Canon.parse("show the active site as sticks"))?.render()
                 == "show the pocket as sticks")
+        #expect((try? Canon.parse("select the binding site in chain E"))?
+                    .render() == "select the pocket in chain E")
     }
 
     // MARK: Numbers and names
@@ -447,7 +464,7 @@ struct VocabularyMatrixTests {
         #expect(try render("select lysine 72") == render("select lys72"))
         #expect(try render("select magnesium ions") == render("select magnesium"))
         #expect(try render("select the zinc ion") == render("select the zinc"))
-        #expect(try render("select water molecules") == "select water")
+        #expect(try render("select water molecules") == "select the water")
         // `ions` with no element before it is still the entity it was.
         #expect(try render("select ions") == "select metal")
         #expect(try render("select residues that are charged") == "select residues charged")

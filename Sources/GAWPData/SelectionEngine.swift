@@ -187,6 +187,37 @@ public struct SelectionEngine {
     /// what R2 forbids.
     public var densitySupport: [ResidueDensitySupport]?
     public var densityCriteria = DensitySupportCriteria()
+
+    /// **THE DEFECT THIS EXISTS TO FIX: `densitySupport` WAS ASSIGNED IN A
+    /// TEST AND NOWHERE ELSE.**
+    ///
+    /// Found on 2026-12-18 while surveying for RSCC. `select residues not
+    /// well supported by density` is `SYMMETRY_MAPS.md` §2.4's worked
+    /// example and task 4.6's acceptance criterion; it had a resolver, a
+    /// refusal, criteria, a three-state answer and a test — and the only
+    /// line in the repository that ever put data in the property was in
+    /// `DensitySupportWiringTests`. So the sentence refused in the CLI and
+    /// in the app, every time, with a message about loading a map that
+    /// loading a map did not change. Built, tested and wired to nothing:
+    /// this project's commonest defect, in a feature with its own spec
+    /// section.
+    ///
+    /// It reads `structure.rsccByResidue` now, which both front ends fill
+    /// where their map lands — so the selection and `colour by RSCC` are
+    /// two views of ONE correlation rather than two that could disagree.
+    /// An explicitly assigned `densitySupport` still wins, because a caller
+    /// that computed its own with different criteria meant them.
+    var effectiveDensitySupport: [ResidueDensitySupport]? {
+        if let d = densitySupport { return d }
+        guard let r = structure.rsccByResidue, !r.isEmpty else { return nil }
+        // Every residue in that dictionary passed `isReliable` on the way
+        // in — `rsccByResidue` keeps only those — so the sample count is
+        // recorded as the threshold it is known to have met rather than
+        // invented. `wellSupported` reads both.
+        return r.map { ResidueDensitySupport(
+            residueIndex: $0.key, rscc: $0.value,
+            sampleCount: densityCriteria.minimumSamples, isReliable: true) }
+    }
     /// Solvent accessibility, likewise computed once. Costlier than DSSP, so a
     /// session should hold it rather than let each query rebuild it.
     public var sasa: SASA?
@@ -426,9 +457,29 @@ public struct SelectionEngine {
     public func resolve(_ object: ObjectPhrase) throws -> Selection {
         switch object {
         case .noun(let n): return try resolve(n)
-        case .reference(let r), .literal(let r):
+        case .reference(let r):
             if let s = named[r.lowercased()] { return s }
             return try reference(r, hint: nil)
+        // **A NAME AND ITS FILTERS, since 2026-12-18.** `show CAU of 2rh1`,
+        // `colour my pocket in chain A`.
+        //
+        // Resolved in the SAME ORDER a noun phrase is — the set first, the
+        // filters narrowing it — because `resolve(_ np:)` is the behaviour
+        // every other selection in the language already has, and two orders
+        // for one word would be the divergence this engine exists to
+        // prevent. `granular: true` for the same reason the entity default
+        // is: a named selection is residues unless it is atoms, and `byres`
+        // is what GAWP does not make the user say.
+        case .literal(let r, let filters):
+            var base: Selection
+            if let s = named[r.lowercased()] { base = s }
+            else { base = try reference(r, hint: nil) }
+            for f in filters {
+                let pass = try apply(f, to: base, granular: true, of: nil)
+                base = f.negated ? base.subtracting(pass)
+                                 : base.intersection(pass)
+            }
+            return base
         // **A SMILES IS SOMETHING TO LOAD, NEVER SOMETHING TO SELECT.**
         //
         // `select smiles CCO` does not mean anything: the string names a
@@ -592,6 +643,63 @@ public struct SelectionEngine {
 
         case .nucleicAcid:
             return s.selection { isPolymerNucleicAcid(s.residue(ofAtom: $0)) }
+
+        // **A NUCLEOTIDE, SPLIT BY ATOM NAME.** Marc's ruling of 2026-12-18.
+        //
+        // The partition is the nucleotide's own chemistry and needs no
+        // judgement: the phosphate is `P` with its oxygens, the sugar is
+        // the PRIMED atoms (`C1'`…`O4'` — and `C1*` in a file written in
+        // the old PDB convention), and the base is everything else. So the
+        // three sets are disjoint and cover the residue, which is what
+        // makes `show the bases as sticks` and `hide the sugars` compose.
+        //
+        // **AND THE AMBIGUOUS WORD IS ANSWERED, NOT GUESSED AT.** `the
+        // sugars` means the ribose here and the glycan to a
+        // glycobiologist. On a structure with no nucleic acid in it at all,
+        // an empty selection would be a true statement about the ribose and
+        // a wrong answer to the question — so it says which word this
+        // grammar gives the carbohydrate, and names the components it can
+        // see.
+        case .bases, .sugars:
+            guard s.residues.contains(where: { isPolymerNucleicAcid($0) }) else {
+                let sugars = glycanCompIDs().sorted()
+                let hint = sugars.isEmpty
+                    ? "This structure has no nucleic acid in it."
+                    : "This structure has no nucleic acid in it — the "
+                        + "sugars in it are \(sugars.joined(separator: ", "))"
+                        + ", which this grammar calls `the glycans`."
+                let half = entity == .bases ? "base" : "sugar"
+                throw SelectionError.couldNotResolveHere(
+                    "`\(entity.canonical)` is the \(half) half of a "
+                    + "NUCLEOTIDE, split from the other by atom name. \(hint)")
+            }
+            return s.selection { a in
+                let r = s.residue(ofAtom: a)
+                guard isPolymerNucleicAcid(r) else { return false }
+                let n = s.atomName(a)
+                guard !Self.nucleotidePhosphate.contains(n) else { return false }
+                let sugar = n.contains("'") || n.contains("*")
+                return entity == .sugars ? sugar : !sugar
+            }
+
+        // **THE PDB'S OWN MARKING, READ OUT OF THE FILE.** `_chem_comp.type`
+        // says `D-saccharide, beta linking` for NAG and `D-saccharide, alpha
+        // linking` for GLC, in the entry itself — so a glycan is not
+        // guessed from a list of three-letter codes that would go stale.
+        //
+        // Three markings, because a depositor may model one sugar three
+        // ways: a BRANCHED entity (6VXX's and 2RH1's `_pdbx_entity_branch`),
+        // a saccharide POLYMER, or a lone non-polymer component whose
+        // `_chem_comp.type` still says saccharide. Reading only the first
+        // would miss the lone NAG that half the glycoproteins in the PDB
+        // carry.
+        case .glycans:
+            return s.selection { a in isGlycan(s.residue(ofAtom: a)) }
+
+        // **THE ONE OF THE FOUR WITH NO MARKING IN THE FILE** — see
+        // `lipidComponents` for the list and for what it cannot do.
+        case .lipids:
+            return s.selection { a in isLipid(s.residue(ofAtom: a)) }
 
         case .water:
             return s.selection { ["HOH", "DOD", "WAT"].contains(s.residue(ofAtom: $0).compID) }
@@ -980,6 +1088,12 @@ public struct SelectionEngine {
         .loops, .smallMolecules, .heteroatoms, .disulfides, .nTerminus,
         .cTerminus, .nucleicAcid, .sidechains, .backbone, .hydrogens,
         .pocket, .interface,
+        // The four nouns of 2026-12-18. All four ARE atoms, so all four can
+        // be what a distance is measured from — `within 4 Å of the glycans`
+        // is the question a glycosylation figure is made to answer. The
+        // table was the half that `the cofactor` and `the metal` were each
+        // missing when they were added, so it is filled in the same edit.
+        .bases, .sugars, .glycans, .lipids,
     ]
 
     /// Entity phrases that may appear as the target of a distance filter.
@@ -1008,6 +1122,12 @@ public struct SelectionEngine {
         "the n terminus": .nTerminus, "the c terminus": .cTerminus,
         "sidechains": .sidechains, "backbone": .backbone,
         "the interface": .interface, "the pocket": .pocket,
+        "the bases": .bases, "bases": .bases,
+        "the nucleobases": .bases, "nucleobases": .bases,
+        "the sugars": .sugars, "sugars": .sugars,
+        "the glycans": .glycans, "glycans": .glycans,
+        "the carbohydrates": .glycans, "carbohydrates": .glycans,
+        "the lipids": .lipids, "lipids": .lipids,
         // **THE CO-FACTOR, AS A TARGET.** `select the cofactor` already
         // worked — the grammar maps the word to `the ligand` — but a filter
         // operand arrives here as a NAME, so `touching the co-factor` came
@@ -1045,6 +1165,114 @@ public struct SelectionEngine {
     /// Cholesterol (CLR) and glycans (GLC/NAG) stay on the ligand side: they are
     /// part of the biology of a membrane receptor, not bench chemistry. This is
     /// a convention, and a user who disagrees can name the component directly.
+    /// The phosphate's atoms in a nucleotide, in both naming conventions the
+    /// PDB has used. Everything else divides by the prime: the sugar carries
+    /// it, the base does not.
+    static let nucleotidePhosphate: Set<String> = [
+        "P", "OP1", "OP2", "OP3", "O1P", "O2P", "O3P", "OP4",
+    ]
+
+    /// Whether a residue is a carbohydrate, by **the file's own marking**.
+    ///
+    /// Four ways a depositor may model one sugar, and a reader of only the
+    /// first would miss the commonest:
+    ///
+    ///   1. a BRANCHED entity — `_pdbx_entity_branch.type oligosaccharide`,
+    ///      which is how 6VXX's and 2RH1's glycans are deposited;
+    ///   2. a polymer whose `entity_poly.type` is a saccharide;
+    ///   3. `_chem_comp.type` saying so for the component itself — `NAG
+    ///      'D-saccharide, beta linking'`, which is in the entry even when
+    ///      the sugar is a lone non-polymer;
+    ///   4. the component ID, for a file that carries NO component
+    ///      dictionary at all.
+    ///
+    /// (4) is a backstop rather than a definition, and it exists because
+    /// `PDBReader` builds every `ComponentRef` with `type: nil` — so
+    /// without it, `show the glycans` on a glycoprotein in PDB format would
+    /// have selected nothing and said nothing, which is the silent wrong
+    /// answer R2 exists to refuse. The ids are the standard set the PDB
+    /// itself uses for the common monosaccharides.
+    func isGlycan(_ r: Residue) -> Bool {
+        if let e = structure.entities[r.entityID] {
+            if e.type == .branched { return true }
+            if e.polymerKind == .saccharide { return true }
+        }
+        if let t = structure.components[r.compID]?.type?.lowercased(),
+           t.contains("saccharide") {
+            return true
+        }
+        return Self.saccharideComponents.contains(r.compID)
+    }
+
+    /// The saccharide components present, for the message `the sugars`
+    /// prints when the structure has no nucleic acid to take a ribose from.
+    func glycanCompIDs() -> Set<String> {
+        var out: Set<String> = []
+        for r in structure.residues where isGlycan(r) { out.insert(r.compID) }
+        return out
+    }
+
+    /// The common monosaccharide ids — the backstop in `isGlycan`, for files
+    /// with no component dictionary. Not a closed set and not meant as one.
+    static let saccharideComponents: Set<String> = [
+        "NAG", "NDG", "A2G", "NGA", "BMA", "MAN", "GAL", "GLA", "GLC",
+        "BGC", "FUC", "FUL", "SIA", "XYP", "XYS", "RAM", "GCU", "BDP",
+    ]
+
+    /// **WHAT GAWP CALLS A LIPID, AND WHAT THAT CANNOT DO.**
+    ///
+    /// The other three nouns of 2026-12-18 read a marking out of the file.
+    /// This one has none to read: the PDB classes `CLR` (cholesterol) and
+    /// `PLM` (palmitic acid) as `non-polymer`, exactly as it classes a drug,
+    /// so **any answer here is a claim GAWP is making** rather than one the
+    /// depositor made. Two tests, and the union is the answer:
+    ///
+    ///   * this list of ids, each of which is named beside it; and
+    ///   * the component's own `_chem_comp.name` in the file, against
+    ///     `lipidNameStems` — so a lipid nobody listed still matches if the
+    ///     entry names it as one.
+    ///
+    /// **THE LIMIT, STATED:** a lipid that is neither listed here nor named
+    /// as one in the file is not matched. `the lipids` does not promise to
+    /// be every lipid in the entry, and a figure's script records which
+    /// atoms it resolved to — which is what makes the claim checkable by
+    /// the reader rather than merely made.
+    ///
+    /// **DETERGENTS ARE DELIBERATELY OUT.** LDAO, DDM, β-OG and the rest
+    /// stand in for lipids in a membrane-protein prep and are not lipids;
+    /// calling them one would put a detergent in a figure captioned
+    /// "lipids". They stay selectable by their component code.
+    static let lipidComponents: Set<String> = [
+        "CLR",   // cholesterol — named CHOLESTEROL in 2RH1's own file
+        "PLM",   // palmitic acid — PALMITIC ACID, likewise
+        "MYR",   // myristic acid
+        "STE",   // stearic acid
+        "OLA",   // oleic acid
+        "OLC",   // monoolein, the lipidic cubic phase host
+        "3PE",   // phosphatidylethanolamine
+        "PEE",   // DOPE
+        "CDL",   // cardiolipin
+    ]
+
+    /// Stems matched against `_chem_comp.name`, so the file can name a lipid
+    /// GAWP has not listed. Specific on purpose: `acid` alone would take
+    /// citrate and acetate, which are crystallisation additives.
+    static let lipidNameStems: [String] = [
+        "cholesterol", "phosphatidyl", "glycerophospho", "monoolein",
+        "cardiolipin", "sphingomyelin", "ceramide", "phosphocholine",
+        "palmitic acid", "myristic acid", "stearic acid", "oleic acid",
+        "arachidonic acid", "lauric acid", "linoleic acid",
+    ]
+
+    /// Whether a residue is a lipid, by the list or by the file's own name
+    /// for it. See `lipidComponents` for what this cannot do.
+    func isLipid(_ r: Residue) -> Bool {
+        if Self.lipidComponents.contains(r.compID) { return true }
+        guard let n = structure.components[r.compID]?.name?.lowercased()
+        else { return false }
+        return Self.lipidNameStems.contains { n.contains($0) }
+    }
+
     static let additives: Set<String> = [
         "GOL","EDO","PEG","PG4","PGE","SO4","PO4","ACT","ACY","DMS","MPD","TRS",
         "EPE","IMD","CIT","MES","FMT","NO3","BU1","BU2","ACM","MOH","IPA","TLA",
@@ -1464,7 +1692,43 @@ public struct SelectionEngine {
                 || text.contains("binding site") else { return nil }
         let ids = ligandCompIDs().sorted()
         guard ids.count == 1 else { return nil }
-        guard let lining = try? baseSet(.pocket) else { return nil }
+        // **THE SCOPE IS PART OF WHAT WAS FROZEN, since 2026-12-18.**
+        //
+        // This read `baseSet(.pocket)` — the whole lining, every time — and
+        // that was exactly right while `the pocket` could take no filter.
+        // The moment it could (Marc's `compute-then-filter`), freezing the
+        // unscoped set would have written residues into the script that the
+        // statement never selected: `colour the pocket in chain E` drawn on
+        // one chain and recorded as both. A frozen binding that disagrees
+        // with the figure it was taken from is worse than no freeze, because
+        // replay would then change the picture.
+        //
+        // `resolve` is `baseSet` followed by the filters, so asking it is
+        // asking for what the statement actually selected.
+        // **IT ASKS THE OBJECT, NOT THE NOUN PHRASE — and the first version
+        // asked the noun phrase and was silently wrong.**
+        //
+        // `the pocket` has TWO parse shapes. The canonical noun is
+        // `ObjectPhrase.noun`; `the active site`, `the binding site` and
+        // `binding pocket` reach the engine as `ObjectPhrase.literal` and
+        // are resolved through the engine's own table. A test on 1ATP
+        // caught it: the scoped and unscoped freezes came back IDENTICAL,
+        // because `statement.object?.nounPhrase` was nil for the literal
+        // shape and the code fell through to the whole lining — the exact
+        // defect this edit exists to prevent, reintroduced by the edit
+        // preventing it, down the other of two paths. The project's
+        // commonest defect, caught by its own control.
+        //
+        // `resolve(_ object:)` handles both shapes and applies the filters
+        // either way, so there is one path now.
+        let lining: Selection
+        if let object = statement.object, let scoped = try? resolve(object) {
+            lining = scoped
+        } else if let whole = try? baseSet(.pocket) {
+            lining = whole
+        } else {
+            return nil
+        }
         return Self.residueRanges(of: lining, in: structure)
     }
 
@@ -1938,7 +2202,7 @@ public struct SelectionEngine {
         // SYMMETRY_MAPS.md §2.4's worked example, and task 4.6's acceptance:
         // `select residues not well supported by density`.
         case "well supported by density", "not well supported by density":
-            guard let support = densitySupport else {
+            guard let support = effectiveDensitySupport else {
                 // LOUD. The alternative is an empty selection, which reads as
                 // "every residue is well supported" — a reassuring wrong
                 // answer about the one thing a reviewer is checking.

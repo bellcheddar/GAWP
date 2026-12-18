@@ -169,7 +169,7 @@ public struct Scene: Sendable {
 
     private mutating func name(_ statement: Statement) throws {
         guard let object = statement.object,
-              case .literal(let label) = object else {
+              case .literal(let label, _) = object else {
             // `call that X` names the previous result; without a resolved
             // previous selection there is nothing to name.
             return

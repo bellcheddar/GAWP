@@ -47,7 +47,7 @@ struct ChimeraXReaderTests {
     func commonCommands() throws {
         let r = try Self.convert("open 1ubq\nhide solvent\ncartoon protein")
         #expect(r.script.contains("load 1ubq"), "\(r.script)")
-        #expect(r.script.contains("hide water"), "\(r.script)")
+        #expect(r.script.contains("hide the water"), "\(r.script)")
         #expect(r.script.contains("show the protein as cartoon"), "\(r.script)")
     }
 

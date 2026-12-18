@@ -1,5 +1,8 @@
 import Testing
 import Foundation
+// For `DensitySupportCriteria`, so the key's threshold and the selection's
+// can be compared rather than both written out as 0.8.
+import GAWPData
 @testable import GAWPStyle
 
 @Suite("Ramps")
@@ -144,6 +147,59 @@ struct RampTests {
         #expect(b.entries.count == 5)
         #expect(b.entries.first?.label == "0 Å²")
         #expect(b.entries.last?.label == "100 Å²")
+    }
+
+    /// **A KEY WITH TWO ENTRIES ON A NINE-COLOUR FIGURE, 2026-12-18.**
+    ///
+    /// `legends()` above asks only that the entries are not EMPTY, which is
+    /// the assertion that lets this through: RSCC's key came out as "0" and
+    /// "1" under a figure with nine distinct colours in it, because the
+    /// decimal places were computed with `Int(-log10(step))` — truncation —
+    /// and every tick of a 0…1 ramp rounded to a whole number. Not empty,
+    /// and useless.
+    ///
+    /// A ramp with a FRACTIONAL step must label its ticks with enough
+    /// places to tell them apart. That is the property, and it is checked
+    /// on every ramp rather than on RSCC, because the next 0…1 quantity
+    /// would otherwise repeat it.
+    @Test("a continuous legend's ticks are distinguishable, whatever the domain")
+    func legendTicksAreDistinct() {
+        for ramp in Ramps.all
+        where ramp.kind == .sequential || ramp.kind == .diverging {
+            guard ramp.domain != nil else { continue }
+            let l = ramp.legend(ticks: 5)
+            let labels = l.entries.map(\.label)
+            #expect(Set(labels).count == labels.count,
+                    "\(ramp.name)'s key repeats a label: \(labels)")
+            #expect(labels.count >= 4,
+                    "\(ramp.name)'s key has \(labels.count) entries — \(labels) — which is not enough to read a continuous ramp by")
+        }
+    }
+
+    /// **THE HARD LINE `STYLE.md` §4 SPECIFIES, in the right place.**
+    ///
+    /// The table's RSCC row reads "sequential with a hard threshold
+    /// marker", and nothing could express the second half until today. The
+    /// marker must appear, must carry its own value, and must sit BETWEEN
+    /// the ticks it falls between — it sorted to the bottom of the key on
+    /// the first figure, because the two surviving tick values were 0 and
+    /// 0.75 and neither is above 0.8.
+    @Test("the RSCC key marks the 0.8 line, in order")
+    func thresholdMarkerIsInOrder() throws {
+        let l = Ramps.rscc.legend(ticks: 5)
+        let labels = l.entries.map(\.label)
+        let at = try #require(labels.firstIndex { $0.contains("well supported") },
+                              "the RSCC key carries no threshold marker: \(labels)")
+        #expect(labels[at].contains("0.8"),
+                "the marker reads `\(labels[at])` and does not say where the line is")
+        #expect(at > 0 && at < labels.count - 1,
+                "the marker is at position \(at) of \(labels.count) in \(labels), so it is not between the ticks it falls between")
+        // And it is the same number the selection uses. Two copies of 0.8 is
+        // a figure and a selection that can disagree about which residues
+        // are good.
+        #expect(Ramps.rscc.threshold?.value
+                == DensitySupportCriteria().wellSupportedThreshold,
+                "the key's line and `select residues well supported by density` are different numbers")
     }
 
     /// Interpolating in sRGB passes through a desaturated middle — the classic

@@ -135,7 +135,14 @@ public struct Generator {
         case .property: return pick(GrammarVocabulary.properties)
         case .distance: return pick(Self.distances)
         case .entity:
-            return pick(["residues", "atoms", "sidechains", "water",
+            // **`the water`, NOT `water`, SINCE 2026-12-18.** A slot fills a
+            // TARGET, and the target must be canonical or the corpus teaches
+            // a spelling the canonicaliser rewrites. Marc's `article:
+            // articled` ruling made the articled form the canonical one, and
+            // the generator refused to write the corpus until this pool
+            // agreed — which is the guard working: a label that parses to
+            // something other than itself is a bad label.
+            return pick(["residues", "atoms", "sidechains", "the water",
                          "hydrogens", "metals", "the protein", "the ligand"])
         case .flag: return pick(GrammarVocabulary.flags)
         case .percent: return pick(Self.percents)
@@ -265,7 +272,8 @@ public struct Generator {
             ("the protein", ["prot", "protein", "polymer", "the protein"]),
             ("sidechains", ["sc", "side chains", "sidechains", "sidechain"]),
             ("residues", ["res", "resi", "residues"]),
-            ("water", ["wat", "waters", "h2o", "water", "solvent"]),
+            ("the water", ["wat", "waters", "h2o", "water", "solvent",
+                           "the waters", "the solvent"]),
             ("hydrogens", ["h", "hydro", "hydrogens", "elem h"]),
         ]
         for (canon, variants) in swaps where s.contains(canon) {

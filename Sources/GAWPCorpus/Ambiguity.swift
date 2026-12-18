@@ -170,11 +170,11 @@ public struct AmbiguityGenerator {
         ("select the exposed residues", "select residues exposed"),
         ("show the ligand", "show the ligand"),
         ("show the protein", "show the protein"),
-        ("hide the water", "hide water"),
+        ("hide the water", "hide the water"),
         ("show the sidechains", "show sidechains"),
         ("colour the protein by confidence", "colour the protein by pLDDT"),
         ("colour the protein by b factor", "colour the protein by B-factor"),
-        ("show the backbone", "show backbone"),
+        ("show the backbone", "show the backbone"),
         ("select the metals", "select metals"),
         ("show the hydrogens", "show hydrogens"),
         ("colour the chains separately", "colour chains by chain"),
@@ -350,9 +350,9 @@ public struct AmbiguityGenerator {
         ("the pocket", "show the pocket"),
         ("the ligand", "show the ligand"),
         ("the protein", "show the protein"),
-        ("water", "hide water"),
+        ("water", "hide the water"),
         ("sidechains", "show sidechains"),
-        ("backbone", "show backbone"),
+        ("backbone", "show the backbone"),
         ("metals", "select metals"),
         ("hydrogens", "show hydrogens"),
     ]
@@ -366,30 +366,39 @@ public struct AmbiguityGenerator {
     static let answerEntities: [(phrase: String, canonical: String)] = [
         ("the interface", "the interface"), ("the pocket", "the pocket"),
         ("the ligand", "the ligand"), ("the protein", "the protein"),
-        ("the sidechains", "sidechains"), ("the backbone", "backbone"),
-        ("the waters", "water"), ("the metals", "metals"),
+        ("the sidechains", "sidechains"), ("the backbone", "the backbone"),
+        ("the waters", "the water"), ("the metals", "metals"),
         ("the hydrogens", "hydrogens"), ("the residues", "residues"),
         ("the atoms", "atoms"), ("the chains", "chains"),
     ]
 
-    /// `the interface` and `the pocket` take NO scope: `show the interface in
-    /// chain A as surface` and `colour the pocket of 1ubq in red` both fail,
-    /// while every other entity accepts both forms. They are the two DERIVED
-    /// entities — computed from the structure rather than read out of it — so
-    /// the asymmetry is at least coherent, and GRAMMAR.md does not specify a
-    /// scoped form for either. The generator's own canonicality check caught
-    /// this as ten distinct failures; recorded as an open item for the author
-    /// rather than invented here.
+    /// **THE OPEN ITEM THIS COMMENT RECORDED WAS ANSWERED ON 2026-12-18, AND
+    /// THE FILTER IS GONE.**
+    ///
+    /// It read: `the interface` and `the pocket` take NO scope, so `show the
+    /// interface in chain A as surface` and `colour the pocket of 1ubq in
+    /// red` both fail while every other entity accepts both forms — found
+    /// here as ten distinct canonicality failures, and recorded as an open
+    /// item for the author rather than invented. Marc ruled
+    /// `compute-then-filter`: the scope narrows the computed result, both
+    /// sentences parse, and every entity in the list is scopable.
+    ///
+    /// Kept as a name rather than replaced by `answerEntities` at the call
+    /// sites, because the two lists ARE different questions and a future
+    /// entity that takes no scope belongs here.
     static let scopableEntities: [(phrase: String, canonical: String)] =
-        answerEntities.filter {
-            $0.canonical != "the interface" && $0.canonical != "the pocket"
-        }
+        answerEntities
     static let answerStyles = ["cartoon", "sticks", "spheres", "surface",
                                "lines", "mesh", "dots", "ribbon"]
     static let politeOpeners = ["show", "display", "give me", "let me see",
                                 "can you show", "please show", "I want to see",
                                 "put up"]
-    static let answerProperties = ["B-factor", "pLDDT", "ipTM", "occupancy",
+    /// **`ipTM` LEFT THIS LIST ON 2026-12-18**, with Marc's ruling that it
+    /// is not a colouring: it is one number for a whole prediction, so
+    /// `colour the water by ipTM` — which this table composed — taught the
+    /// model a sentence GAWP answers with a refusal. `depth` replaces it,
+    /// and `depth` draws.
+    static let answerProperties = ["B-factor", "pLDDT", "depth", "occupancy",
                                    "chain", "element", "hydrophobicity"]
 
     // MARK: generation

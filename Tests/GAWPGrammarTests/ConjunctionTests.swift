@@ -36,7 +36,7 @@ struct ConjunctionTests {
 
     @Test("two plain noun phrases join")
     func plainPair() {
-        #expect(Self.canon("show water and the ligand") == "show water and the ligand",
+        #expect(Self.canon("show water and the ligand") == "show the water and the ligand",
                 "canon: \(String(describing: Self.canon("show water and the ligand")))")
     }
 

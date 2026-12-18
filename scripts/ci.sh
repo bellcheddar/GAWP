@@ -3821,6 +3821,22 @@ claims = [
               one(r"in (?:all |)(\w+) cases GAWP says", readme,
                   "dead-case sentence", "the README")),
      WORDS.get(int(dead), str(dead))),
+    # **AND THE PROSE FIGURE, which went stale for weeks under this very
+    # check.** The README's three-stage description says "N% of a
+    # 323-sentence corpus takes this path" — the SAME measurement as the
+    # understood row, rounded. They were written together at 81.1% and
+    # 81%, and the row was kept current by the lines above while the prose
+    # was never compared to anything: by 2026-12-18 the row read 84.2% and
+    # the sentence four screens above it still read 81%. One measurement
+    # with two citations and one of them checked is the shape this whole
+    # block exists to prevent, and it had the hole inside itself.
+    #
+    # Rounded to a whole number, because the prose is prose. `round()` and
+    # not `int()`: 84.2 is 84 either way, but 83.6 is 84 and not 83.
+    ("the understood figure in the three-stage description",
+     one(r"(\d+)% of a \d+-sentence corpus takes this path", readme,
+         "the three-stage prose figure", "the README"),
+     str(round(float(understood)))),
 ]
 
 bad = [(w, g, e) for w, g, e in claims if g != e]
