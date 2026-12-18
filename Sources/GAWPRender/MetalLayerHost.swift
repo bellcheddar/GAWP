@@ -73,6 +73,15 @@ public final class MetalLayerHost {
     /// could not type-check at all.
     public var onRoll: ((Float) -> Void)?
 
+    /// **⇧⌥-SCROLL MOVES THE SLAB THROUGH THE MOLECULE**, in notches —
+    /// concept D's second depth row, and the last one whose sentence
+    /// already existed.
+    ///
+    /// Signed, not a factor: the slab's POSITION is the camera's target and
+    /// a target moves by addition, where a thickness scales. `onSlab` above
+    /// takes a factor for the same reason in reverse.
+    public var onSlabMove: ((Float) -> Void)?
+
     public let device: MTLDevice
     public let layer: CAMetalLayer
     public let queues: RenderQueues
@@ -537,9 +546,25 @@ public struct MetalCanvas: NSViewRepresentable {
             // 10%, so the two gestures feel like one wheel with a modifier
             // rather than two controls with different gearing.
             //
-            // ⌥ alone, not ⌥⇧: the ⇧⌥ rows ("Move the slab") stay planned
-            // because moving a slab IS `pan the view to`, which has no
-            // depth gesture yet — see `Camera.Slab`.
+            // **⇧⌥ IS TESTED FIRST, and the order is load-bearing.** ⇧⌥
+            // contains ⌥, so asking about ⌥ first would send every
+            // slab-MOVE to the slab-THICKEN branch and the move would never
+            // arrive. Written 2026-12-17, when the move was built; until
+            // that day this comment said the ⇧⌥ rows stayed planned because
+            // moving a slab is `pan the view to` and no gesture wrote one.
+            //
+            // Moving the slab IS panning: the slab is centred on the
+            // camera's target, so carrying the target along the view
+            // direction carries the slab through the molecule, and
+            // `pan the view to x y z` says exactly that. No new state and
+            // no new verb — the same shape the twist turned out to have.
+            if event.modifierFlags.contains(.shift),
+               event.modifierFlags.contains(.option) {
+                host?.onSlabMove?(ScrollZoom.steps(
+                    deltaY: delta,
+                    precise: event.hasPreciseScrollingDeltas))
+                return
+            }
             if event.modifierFlags.contains(.option) {
                 host?.onSlab?(ScrollZoom.factor(
                     deltaY: delta,

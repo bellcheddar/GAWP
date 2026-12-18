@@ -92,6 +92,18 @@ struct SpecExampleTests {
         // The row is about saying WHICH line and WHY, so the phrase has
         // to be one that does not parse, and `exceptionsStillFail` holds
         // it to that.
+        // Quoted in GRAMMAR.md's row of 2026-12-17 **as the statement that
+        // was accepted and then silently dropped**: the named-axis clause
+        // took any token at all, so this parsed, canonicalised to itself,
+        // and then moved nothing because `Camera.axis` returns nil for it.
+        // The row is about closing that, so the phrase has to be one that
+        // does NOT parse, and `exceptionsStillFail` is what holds the fix
+        // in place — if the axis ever stops being checked, this goes red.
+        "turn the view 22.9 degrees about banana":
+            "the axis is part of the closed vocabulary: only `x`, `y`, `z` "
+            + "and the general `about the axis a b c` form are read, and "
+            + "anything else is refused at parse rather than accepted and "
+            + "dropped by the renderer",
         "show residue K 403 as spheres":
             "`K` here is the residue's three-letter code, not a chain, "
             + "and the grammar takes no code before the number; "

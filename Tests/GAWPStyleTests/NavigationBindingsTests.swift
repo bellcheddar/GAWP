@@ -75,7 +75,7 @@ struct NavigationBindingsTests {
         let actions = Set(live.map(\.action))
         #expect(actions == ["Turn the figure", "Move the figure", "Zoom",
                             "Centre on a residue", "Thicken the slab",
-                            "Roll"],
+                            "Roll", "Move the slab"],
                 "the live set changed: \(actions.sorted())")
         // The re-centre is live on BOTH devices: macOS reports a two-finger
         // tap as a click on the same `mouseUp`, so routing the mouse row
@@ -206,7 +206,7 @@ struct NavigationBindingsTests {
     @Test("the help section lists each live action once")
     func helpRowsAreOnePerAction() {
         let rows = NavigationBindings.helpRows()
-        #expect(rows.count == 6, "\(rows.count) sections, expected 6")
+        #expect(rows.count == 7, "\(rows.count) sections, expected 7")
         #expect(Set(rows.map(\.action)).count == rows.count,
                 "an action is listed twice")
         for row in rows {

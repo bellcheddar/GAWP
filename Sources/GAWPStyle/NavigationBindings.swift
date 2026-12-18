@@ -180,13 +180,15 @@ public enum NavigationBindings {
         // axis moves it through the molecule; what is missing is a GESTURE
         // for a depth pan, not state and not a sentence. See `Camera.Slab`
         // for why an `offset` was written and then removed.
-        NavigationBinding("Move the slab", .mouse, "⇧⌥-scroll",
-                          .planned("the sentence is `pan the view to`, "
-                                   + "which has no depth gesture yet"),
+        // **BUILT 2026-12-17, and the reason above was the whole spec.** The
+        // gesture carries `camera.target` along `camera.forward`, which
+        // carries the slab with it, and writes `pan the view to x y z` —
+        // through `PivotRecentre.sentence`, the one pan formatter that
+        // round-trips. ⇧⌥ is tested before ⌥ in `scrollWheel`, since ⇧⌥
+        // contains ⌥ and the thickness branch would otherwise swallow it.
+        NavigationBinding("Move the slab", .mouse, "⇧⌥-scroll", .works,
                           held: .option),
-        NavigationBinding("Move the slab", .trackpad, "⇧⌥-scroll",
-                          .planned("the sentence is `pan the view to`, "
-                                   + "which has no depth gesture yet"),
+        NavigationBinding("Move the slab", .trackpad, "⇧⌥-scroll", .works,
                           held: .option),
 
         // ---- Pivot and roll.

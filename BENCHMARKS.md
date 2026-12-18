@@ -26263,3 +26263,62 @@ it, since the round-trip guards ask where the camera lands and never whether
 the sentence can be read. Pinned now in both directions, so the spelling
 cannot drift unnoticed, and put to Marc as a ruling rather than changed: it
 is the text of the gesture people use most.
+
+## 2026-12-17 — the depth pan, and the last row that was not hardware
+
+Gate 47: **3,172 tests, 1,788 s, zero failures**, `README agrees with the
+app: 27 verbs, 7 live gestures`. Every navigation row in concept D is now
+live except one, and that one is genuinely blocked: macOS sends a Magic Mouse
+and a trackpad the same precise scroll, so telling them apart needs a hand on
+both.
+
+| what | before | after |
+|---|---|---|
+| live navigation gestures | 6 | 7 |
+| `.planned` rows remaining | 6 | 4 — three keyboard, one hardware |
+| tests | 3,159 | 3,172 |
+
+### It needed no new state either
+
+The two "Move the slab" rows carried the reason *"the sentence is
+`pan the view to`, which has no depth gesture yet"* from the day
+`Camera.Slab` was built, and that reason was the entire specification. The
+slab is centred on the camera's target, so carrying the target along
+`camera.forward` carries the slab through the structure, and
+`pan the view to x y z` already says where a target is. No verb, no state,
+no parser change — the third gesture today to come out that way.
+
+### The branch order is the whole bug risk
+
+⇧⌥ contains ⌥. A `scrollWheel` that asks about ⌥ first routes every
+slab-MOVE into the slab-THICKEN branch, and the move never arrives: built,
+wired and dead, which is this repository's most-shipped defect. Tested first,
+and `SlabMoveReachTests.shiftOptionIsTestedBeforeOptionAlone` asserts the
+order in the source. Control: swapping the two branches fails that test and
+nothing else, which is also the point — no unit test could see it.
+
+### The first measure was the wrong one
+
+`theSlabFollowsTheTarget` first asked whether `effectiveNear` moved, and it
+does not. The slab is defined relative to the CAMERA (`distance - half`), and
+moving the target carries the eye with it at a fixed `distance` — so the
+slab's depth in front of the camera never changes while its position in the
+molecule does. The molecule is what stands still, so the plane is now
+measured in the molecule's frame: `dot(eye, forward) + effectiveNear`. A 5 Å
+depth pan moves it 5 Å; the sideways control moves it by less than 0.01.
+
+### And the sentence goes through the formatter that round-trips
+
+`PivotRecentre.sentence`, one decimal, which canonicalises to itself — not
+`CommandLayer.coordinate`, which writes two and is the 0.05 Å disagreement
+still open for Marc. A new gesture does not get to inherit a known defect.
+Control: swapping in the two-decimal formatter fails the reach test.
+
+### R1 caught the same mistake twice in one day
+
+The decision-log entry for this work wrote `turn the view N degrees about z`
+in backticks — a schema, not a sentence, which is exactly what the `clip`
+entry did this morning. Replaced with a real sentence. The entry also quoted
+`turn the view 22.9 degrees about banana`, which must NOT parse; that is a
+**declared exception** now, and `exceptionsStillFail` asserts it still fails
+— so if the axis check is ever removed, the exception goes red and says so.

@@ -11222,6 +11222,7 @@ struct CanvasWorkspace: View {
     /// the rest; `SessionResetTests` holds that of every field here.
     @State private var slabPauseWork: DispatchWorkItem?
     @State private var rollPauseWork: DispatchWorkItem?
+    @State private var slabMovePauseWork: DispatchWorkItem?
     /// How long the pointer must rest before a held drag writes its
     /// sentence. A quarter of a second is longer than any gap between two
     /// events of a moving hand and shorter than the time it takes to look
@@ -13279,6 +13280,60 @@ struct CanvasWorkspace: View {
             guard let engine else { return }
             rollBy(radians, engine)
         }
+        engine.host.onSlabMove = { [weak engine] fraction in
+            guard let engine else { return }
+            slabMoveBy(fraction, engine)
+        }
+    }
+
+    /// **⇧⌥-SCROLL CARRIES THE SLAB THROUGH THE MOLECULE, and it is a pan.**
+    ///
+    /// `NavigationBindings`' two "Move the slab" rows carried the reason
+    /// *"the sentence is `pan the view to`, which has no depth gesture
+    /// yet"* from the day `Camera.Slab` was built. The sentence was right
+    /// and so was the gap: the slab is centred on the camera's TARGET, so
+    /// carrying the target along the view direction carries the slab
+    /// through the structure, and `pan the view to x y z` already says
+    /// where a target is. No new state, no new verb — the shape the twist
+    /// turned out to have as well.
+    ///
+    /// **THE STEP IS A SHARE OF THE SLAB'S OWN THICKNESS**, from
+    /// `ScrollZoom.steps`, so one notch is the same fraction of the slab
+    /// whatever is loaded — see that function for why a fraction and not
+    /// ångströms. With no slab set there is nothing to move: a plain
+    /// ⇧⌥-scroll on an unclipped figure would otherwise dolly the camera
+    /// with no visible cause and write a pan nobody asked for.
+    func slabMoveBy(_ fraction: Float, _ engine: Engine) {
+        guard fraction != 0, let slab = engine.camera.slab else { return }
+        let step = slab.thickness * fraction
+        engine.camera.target += engine.camera.forward * step
+        engine.beginInteraction()
+        scheduleSlabMoveSentence(engine)
+    }
+
+    private func scheduleSlabMoveSentence(_ engine: Engine) {
+        slabMovePauseWork?.cancel()
+        let work = DispatchWorkItem { writeSlabMoveSentence(engine) }
+        slabMovePauseWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.dragPause,
+                                      execute: work)
+    }
+
+    /// **THROUGH `PivotRecentre.sentence`, which is the ONE formatter whose
+    /// pan round-trips.**
+    ///
+    /// `CommandLayer.coordinate` writes two decimals and the grammar keeps
+    /// one, so a dragged pan's card and the camera disagree by up to
+    /// 0.05 Å — the defect of 2026-12-17 that is Marc's to rule on, and
+    /// that is pinned in both directions rather than papered over. A new
+    /// gesture does not get to inherit it: this writes the same one-decimal
+    /// form the double-tap re-centre does, which canonicalises to itself.
+    private func writeSlabMoveSentence(_ engine: Engine) {
+        slabMovePauseWork = nil
+        let t = engine.camera.target
+        let line = PivotRecentre.sentence(x: t.x, y: t.y, z: t.z)
+        if (try? Canon.parse(line)) != nil { onCameraSentence(line) }
+        engine.settle()
     }
 
     /// **A TWIST ROLLS THE CAMERA AND THE DRAG'S OWN PATH WRITES IT.**

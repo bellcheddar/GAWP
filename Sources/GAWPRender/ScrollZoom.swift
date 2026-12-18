@@ -47,4 +47,27 @@ enum ScrollZoom {
         guard deltaY != 0 else { return 1 }
         return exp(-deltaY * (precise ? preciseStep : notchStep))
     }
+
+    /// **THE SIGNED FRACTION A SLAB MOVES BY, where `factor` is the
+    /// multiplier a distance scales by.**
+    ///
+    /// A thickness scales and a POSITION adds, so ⇧⌥-scroll cannot use
+    /// `factor`: multiplying a target's coordinate by 1.08 moves it away
+    /// from the origin, which is nothing to do with where the camera is
+    /// looking.
+    ///
+    /// **A FRACTION RATHER THAN ÅNGSTRÖMS, for `factor`'s own reason.** An
+    /// absolute step crawls through a ribosome and leaps through a ligand;
+    /// the caller multiplies this by the slab's own thickness, so one notch
+    /// is the same share of the slab whatever is loaded and walking a
+    /// structure slab by slab takes the same number of notches.
+    ///
+    /// The two constants are `factor`'s, so the three wheel gestures are
+    /// geared alike: a notch that moves the camera 8% closer thins the slab
+    /// by 8% and slides it 8% of its own depth. Returns 0 for a zero delta,
+    /// so a caller that does not filter them cannot drift.
+    static func steps(deltaY: Float, precise: Bool) -> Float {
+        guard deltaY != 0 else { return 0 }
+        return -deltaY * (precise ? preciseStep : notchStep)
+    }
 }

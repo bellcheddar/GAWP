@@ -62,7 +62,7 @@ and is what lets the script sit over the structure without hiding it. The
 pre-26 approximations for both were tried and removed: a blurred rectangle is
 not Liquid Glass, and a cloud model is not an on-device one.
 
-**How it is tested.** 27 verbs, **3,159 tests green**, and acceptance checks
+**How it is tested.** 27 verbs, **3,172 tests green**, and acceptance checks
 that are not unit tests at all: they run the built binary, read what it prints,
 and compare it against what the figure actually contains:
 **76 on the language** and the data, **93 on the figures**. Sixteen of
@@ -225,7 +225,7 @@ meter shows.
 | **Ask questions** | `how many waters are near the ligand`, `measure the distance between the ATP and Lys72` |
 | **Click a residue** | Its atoms appear, element-coloured, and the view frames it; click again and they go. ⌘-click for several |
 | **Move it with your hands** | See the table below. Every gesture writes its own line, so a figure you arrived at by hand is still a script you can replay |
-| **Clip into a pocket** | `clip the view to 12 Å` — a slab through the molecule, centred on whatever you are looking at. Framing anything clears it |
+| **Clip into a pocket** | `clip the view to 12 Å` — a slab through the molecule, centred on whatever you are looking at. ⌥-scroll thickens it, ⇧⌥-scroll walks it through the structure, and framing anything clears it |
 | **Mutate** | `mutate residue 45 of chain A to alanine`, built at measured geometry |
 | **Write coordinates out** | `export the ligand as pdb` (or `cif`), to send to somebody |
 | **Export a figure** | At a journal's preset, with resolution, legend and scale bar on the panel: vector where it can be, with the script inside the file |
@@ -246,6 +246,7 @@ meter shows.
 | **Move the figure** | ⇧-drag (Magic Mouse) · ⇧-drag (trackpad) |
 | **Zoom** | scroll (Magic Mouse) · pinch (trackpad) · scroll (trackpad) |
 | **Thicken the slab** | ⌥-scroll (Magic Mouse) · ⌥-scroll (trackpad) |
+| **Move the slab** | ⇧⌥-scroll (Magic Mouse) · ⇧⌥-scroll (trackpad) |
 | **Centre on a residue** | double-click it (Magic Mouse) · two-finger double-tap (trackpad) |
 | **Roll** | two-finger twist (trackpad) |
 
