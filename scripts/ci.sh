@@ -3791,6 +3791,16 @@ silent = one(r"^\s+of those\s+(\d+)\s+silently", log, "silent count",
              "the harness output")
 refused = one(r"^refused\s+\d+\s+([\d.]+)%", log, "refused row",
               "the harness output")
+# **THE UNCHECKED BAND, 2026-12-18.** The resolve check only runs on the
+# five verbs whose object is a selection, so a quarter of the understood
+# band was being counted on the parser's word alone. The README says so
+# now, and these hold it to the measurement — a claim about how much is
+# VERIFIED is the last claim that should be allowed to drift.
+unchecked = one(r"^\s+(\d+)\s+UNCHECKED:", log, "unchecked count",
+                "the coverage log")
+understood_n = one(r"^understood\s+(\d+)\s", log, "understood count",
+                   "the coverage log")
+checked = str(int(understood_n) - int(unchecked))
 
 # What the README publishes. `\*{0,2}` so re-bolding a cell does not silence
 # the check — the lesson of the acceptance-count grep, which matched the
@@ -3804,6 +3814,12 @@ claims = [
                     readme, "refused row", "the README"), refused),
     ("dead", one(r"\|\s*\*{0,2}dead\*{0,2}\s*\|\s*\*{0,2}([\d.]+)%",
                  readme, "dead row", "the README"), dead_pct),
+    ("the checked half of the understood band",
+     one(r"of those, checked \|\s*(\d+)\s*\|", readme,
+         "checked row", "the README"), checked),
+    ("the unchecked half of the understood band",
+     one(r"of those, unchecked \|\s*(\d+)\s*\|", readme,
+         "unchecked row", "the README"), unchecked),
     ("silently wrong",
      one(r"\|\s*\*{0,2}silently wrong\*{0,2}\s*\|\s*\*{0,2}(\d+)",
          readme, "silently-wrong row", "the README"), silent),

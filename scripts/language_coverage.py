@@ -231,6 +231,7 @@ def main() -> int:
     png = os.path.join(out_dir, "frame.png")
     understood, dead, refused, elsewhere = [], [], [], []
     absent, silent, scene_level = [], [], []
+    parse_only = []
 
     for said in rows:
         parsed, lines = render_of(cli, said)
@@ -250,7 +251,29 @@ def main() -> int:
         # selecting nothing would not make the sentence dead.
         selecting = [l for l in lines if l.startswith(SELECTION_VERBS)]
         if not selecting:
+            # **COUNTED UNDERSTOOD ON THE PARSER'S WORD ALONE.**
+            #
+            # Nothing below this point can run: the resolve check asks how
+            # many ATOMS a line selected, and a `measure`, camera, map or
+            # session sentence selects none by its nature. So the sentence
+            # is understood because it PARSED, and nothing here has asked
+            # whether GAWP then did it.
+            #
+            # That is the shape of the hole `colour the protein by
+            # bananas` fell through for months: it parsed, it was written
+            # into the script, it coloured nothing, and this harness
+            # called it understood. That one was reachable by the resolve
+            # check only because `colour` is a selection verb and the
+            # OBJECT resolved — the property was never examined at all.
+            #
+            # Reported rather than quietly folded into the total, because
+            # a figure that is 84.2% understood reads very differently
+            # when part of it means "it parsed". Closing this means a
+            # per-verb behavioural check — a measurement that returns a
+            # number, a camera that moves, a map that loads — and that is
+            # real work. Naming the size of it is the first step.
             understood.append(said)
+            parse_only.append(said)
             continue
         # **THE SENTENCE IS ALIVE IF ANY OF ITS LINES RESOLVES HERE.**
         alive = False
@@ -319,7 +342,26 @@ def main() -> int:
           "elsewhere" % (len(absent), os.path.basename(structure)))
     print("            %4d          understood, not made of atoms (a "
           "decoration, an overlay, the ground)" % len(scene_level))
+    print("            %4d          UNCHECKED: parsed, and nothing here "
+          "asked whether GAWP did it" % len(parse_only))
     print()
+    if parse_only:
+        # Grouped by the canonical verb, because the work of checking them
+        # is per-verb: a measurement has to return a number, a camera has
+        # to move, a map has to arrive.
+        by_verb = {}
+        for said in parse_only:
+            _, lines = render_of(cli, said)
+            head = (lines[0].split(" ")[0] if lines else "?")
+            by_verb.setdefault(head, []).append(said)
+        print("unchecked by this harness, grouped by the verb that would "
+              "have to be checked:")
+        for head in sorted(by_verb, key=lambda k: -len(by_verb[k])):
+            group = by_verb[head]
+            print("  %4d  %s" % (len(group), head))
+            for said in group[:3]:
+                print("          e.g. %s" % said)
+        print()
     if absent:
         print("absent from this structure, satisfied by another fixture:")
         for said, where in absent:

@@ -690,10 +690,30 @@ grammar — the sentences a structural biologist would actually type:
 
 | | | |
 |---|---|---|
-| **understood** | **84.2%** | the parser accepts it and it does what it says |
+| **understood** | **84.2%** | the parser accepts it |
+| &nbsp;&nbsp;· of those, checked | 202 | a selection was resolved against a real structure and found atoms |
+| &nbsp;&nbsp;· of those, unchecked | 70 | it parsed, and this harness did not ask whether GAWP then did it |
 | **refused** | 15.2% | not understood, so it goes to the model and comes back as a suggestion |
 | **dead** | **0.6%** | parses but selects nothing in any structure |
 | **silently wrong** | **0** | — |
+
+**THE SECOND ROW IS THE HONEST ONE, and it used to be missing.** The
+harness resolves a selection against a real structure and counts the atoms
+— so it can tell `select the disulfides` from a line that quietly matches
+nothing. That check only works on the five verbs whose object IS a
+selection: `select`, `show`, `hide`, `colour` and `label`. A `measure`, a
+camera move, a map load or a session command selects no atoms by its
+nature, so for 70 of the 272 the harness asked whether the sentence PARSED
+and nothing more. Those 70 are mostly camera (26), export (16), measure
+(8), compute (5) and load (4).
+
+This row says so because the alternative is a figure that reads as more
+than it is. The table used to describe the understood band as "the parser
+accepts it and it does what it says", and for a quarter of it that second
+clause was not being tested. Closing the gap means a behavioural check per
+verb — a measurement that returns a number, a camera that moves, a file
+that arrives — which is real work; naming its size is the first step, and
+it is the reason this project reports a band for "silently wrong" at all.
 
 **One sentence moved out and back on 2026-12-18, which is worth a line.**
 `color by heteroatom` used to parse and colour nothing — `heteroatom` was

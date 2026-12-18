@@ -27612,3 +27612,54 @@ canonicalised at all.
 too:** removing `sharpen` from the automaton's verb list made the test fail
 naming `sharpen` and nothing else, and restoring it turned the suite green
 again.
+
+### 2026-12-18 — a quarter of "understood" had never been checked
+
+Marc asked for ways to push language coverage past 84.2% toward 95%, with
+the figure explicitly NOT a gate. Fable was asked to brainstorm against the
+49 refusals; the most valuable thing it returned was not about the language
+at all, and it is confirmed in the source.
+
+**`language_coverage.py` only checks five verbs.**
+`SELECTION_VERBS = ("select ", "show ", "hide ", "colour ", "label ")`, and
+the branch under it reads `if not selecting: understood.append(said);
+continue`. A `measure`, a camera move, a map load or a session command
+selects no atoms by its nature, so for those the harness asks whether the
+sentence PARSED and nothing more. **70 of the 272 understood sentences —
+25.7% — were counted on the parser's word alone**, and nothing said so.
+
+That is `colour the protein by bananas` generalised to whole verb classes.
+That one was catchable only because `colour` is a selection verb and its
+OBJECT resolved; the property was never examined either. A sentence that
+parses and does nothing is the silent band this report exists to keep at
+zero, and a quarter of the headline was outside the only check that could
+find it.
+
+Grouped by the verb that would have to be checked: camera 26 (look 15, turn
+5, spin 4, zoom 2), export 16, measure 8, compute 5, load 4, and a tail.
+
+**The README was overclaiming, in those words.** Its table described the
+understood band as *"the parser accepts it and it does what it says"*, and
+for a quarter of it the second clause was not being tested. It now reports
+the split — 202 checked, 70 unchecked — with a paragraph saying which
+verbs and why. `ci.sh` holds BOTH new figures to the harness, because a
+claim about how much is verified is the last claim that should be allowed
+to drift.
+
+**The check was tested in isolation and inverted, after this morning.**
+Extracting it with `sed` produced an empty file that exited 0 both ways on
+2026-12-18; this one was extracted with `awk` from `corpus = one(`, run
+against the real log and README (passes), and then run twice more with the
+figures altered by one — 70→69 and 202→201 — each of which failed naming
+the claim. A citation check that has not been run inverted has not been
+run.
+
+**What this means for the 95% aim.** It is reachable, but the first work is
+not in the language. Until the camera, export, measure, compute and load
+sentences get a behavioural check — a camera that moves, a file that
+arrives, a measurement that returns a number — a gain in those groups
+cannot be told from a lie. Closing the blind spot may well LOWER 84.2%,
+and that would be the figure getting more honest rather than the language
+getting worse. Fable's two highest-ranked language groups, proximity
+spellings and one-argument hydrogen bonds, sit inside the five verbs that
+ARE checked, so they are safe to take first either way.
