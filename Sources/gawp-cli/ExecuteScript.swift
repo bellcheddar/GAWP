@@ -1101,6 +1101,18 @@ func executeScript(_ script: Script, to outPath: String,
                       + "`load 1ubi as the mutant` names one.", to: &stdErr)
                 refusedAloud = true
             }
+        case .count:
+            // **THE THIRD PATH, wired 2026-12-18.** The app answered a
+            // `count` on its card and `gawp-cli count` answered one from
+            // the shell, and this switch had no case at all — so the same
+            // sentence inside a SCRIPT printed nothing, reported nothing,
+            // and was counted "understood" by the coverage harness for
+            // having parsed. `CountDispatch` holds the answer once; see
+            // its note for why it is a move and not a third copy.
+            guard let s = loaded else { break }
+            if let r = CountDispatch.evaluate(statement, in: s) {
+                print("count     \(r.sentence)")
+            }
         case .compute:
             // THE DISPATCH IS IN `ComputeDispatch`, SHARED WITH THE APP.
             //

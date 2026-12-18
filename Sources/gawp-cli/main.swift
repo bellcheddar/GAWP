@@ -1048,16 +1048,15 @@ do {
         let phrase = rest.dropFirst().joined(separator: " ")
         let statement = try Canon.parse(
             phrase.hasPrefix("count ") ? phrase : "count " + phrase)
-        guard let object = statement.object else { usage() }
-        var engine = SelectionEngine(structure: structure)
-        engine.rankingProperty = statement.modifiers
-            .first { $0.kind == .byProperty }?
-            .canonical.replacingOccurrences(of: "by ", with: "")
-        let sel = try engine.resolve(object)
-        let entity = object.nounPhrase?.entity ?? .atoms
-        let t = structure.tally(sel, as: Tally.unit(for: entity))
+        guard statement.object != nil else { usage() }
+        // Shared with the app and the script path since 2026-12-18; see
+        // `CountDispatch`, which exists because the script path had no
+        // `count` at all while these two each had their own copy.
+        guard let r = CountDispatch.evaluate(statement, in: structure) else {
+            usage()
+        }
         print("\(statement.render())")
-        print("  \(t.sentence(noun: Tally.noun(for: entity)))")
+        print("  \(r.sentence)")
 
     // **COORDINATES OUT — `export the ligand as pdb` without a window.**
     //

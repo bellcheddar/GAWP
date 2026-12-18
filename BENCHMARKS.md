@@ -27663,3 +27663,55 @@ and that would be the figure getting more honest rather than the language
 getting worse. Fable's two highest-ranked language groups, proximity
 spellings and one-argument hydrogen bonds, sit inside the five verbs that
 ARE checked, so they are safe to take first either way.
+
+### 2026-12-18 — `count` answered on two paths of three
+
+The first thing the new unchecked band found, and it was found by asking
+the blind spot's own question: which of these verbs reports anything at
+all? Running the groups through the CLI, `count` reported nothing.
+
+**`ExecuteScript`'s switch had no `.count` case.** The app answered a count
+on its card, `gawp-cli count <file> <phrase>` answered one from the shell,
+and the same sentence inside a SCRIPT printed nothing, reported nothing and
+failed at nothing. Two corpus sentences sit on it — `count the atoms in
+chain E` and `how many residues are within 4 Å of ATP` — and both were
+counted understood for having parsed.
+
+That is the commonest defect in this repository: code called from one path
+and not the others. It is also the third time this exact extraction has
+been needed, after `ComputeDispatch` and `MeasureDispatch`, and the
+furthest it had got — `compute` reached neither the app nor the script
+path, `measure` reached neither, and `count` had reached two of three by
+being written out twice.
+
+The two working copies had NOT drifted. They were the same seven lines,
+`rankingProperty` included, which is luck rather than design — so
+`CountDispatch` is the move, not a third copy, and the app and the CLI
+subcommand now call it.
+
+Verified on the real binary: the script path prints `count 2899 atoms in 5
+chains (428 residues)` and `gawp-cli count` prints the same answer for the
+same phrase, which is the criterion — the paths agree. (That count spans
+five label chains because auth chain E carries its own waters and ligands;
+`select` reports 2899 of 3070 for the same phrase, so the decomposition is
+pre-existing and consistent.)
+
+**What the tests cover and what they do not.** `CountDispatchTests` holds
+the dispatch to answering, to answering in the unit the noun asked about,
+to nil-is-not-zero, and to applying `rankingProperty` — that last one is
+the control, because a reimplementation that dropped it would still pass
+every other test in the file. None of them would have caught the original
+defect, which was a missing switch case in an executable no test target can
+import. The guard for that is the behavioural coverage check, which is why
+it is the next piece of work rather than a note.
+
+**Timings measured for that work, rather than guessed.** A behavioural
+check must render: `executeScript` runs only when `--out` is given, and
+`--report` alone is inert without it. One batched render of ten unchecked
+sentences produced eleven evidence lines — every sentence reported,
+including all four camera statements and `measure -> 21.03 Å · centroid to
+centroid` — in 93s on the debug build, of which 90.78s was the path trace
+alone. The evidence prints BEFORE the trace, and no cheap preset exists:
+all twelve `JournalPreset` cases are publication quality. So the cost is
+per-render and not per-statement, which makes one batch for all 70 the
+shape to aim at.

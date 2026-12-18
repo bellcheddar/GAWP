@@ -9702,21 +9702,18 @@ struct ShellView: View {
     /// zero is a real answer to "how many waters" and must not also mean
     /// "there is no structure".
     private func tally(of st: Statement) -> String? {
-        guard st.verb == .count, let s = structure, let object = st.object
-        else { return nil }
-        var engine = SelectionEngine(structure: s)
-        engine.rankingProperty = st.modifiers
-            .first { $0.kind == .byProperty }?
-            .canonical.replacingOccurrences(of: "by ", with: "")
-        guard let sel = try? engine.resolve(object) else { return nil }
-        let entity = object.nounPhrase?.entity ?? .atoms
-        let t = s.tally(sel, as: Tally.unit(for: entity))
+        guard let s = structure,
+              let r = CountDispatch.evaluate(st, in: s) else { return nil }
         // **THE CARD IS THE RECORD; THE LINE IS THE SURFACE.** Kept from
         // the one resolve rather than resolved a second time for the line,
         // and kept as the two PARTS rather than split back out of the
         // formatted sentence. See `note(_:)`, which says the same thing.
-        lastTally = t.parts(noun: Tally.noun(for: entity))
-        return t.sentence(noun: Tally.noun(for: entity))
+        //
+        // The arithmetic moved to `CountDispatch` on 2026-12-18, because a
+        // `count` inside a SCRIPT reached neither this copy nor the CLI's
+        // and so answered nothing at all.
+        lastTally = (value: r.value, criteria: r.criteria)
+        return r.sentence
     }
 
 
