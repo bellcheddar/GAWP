@@ -26678,3 +26678,43 @@ A false positive is the cheaper failure here, because it argues with you
 until you look. The same guard written to skip undrawn residues by guessing
 at residue names would have passed on both the correct figure and the broken
 one.
+
+## 2026-12-18 — the open items were probed before they were asked about
+
+BUILD.md's five numbered tasks all read DONE, so the decision logs were swept
+for what is genuinely left. Seven items were recorded "for the author". Each
+was probed rather than believed, because §3's own heading went on telling the
+next reader that nothing could move hours after Marc had answered.
+
+| item | recorded | probed | verdict |
+|---|---|---|---|
+| the language cannot say a figure's ground | 2026-11-24 | `colour the background in black` → `ground black · #000000`, corner pixels differ | **CLOSED, and the refusal still denied it** |
+| `show CAU of 2rh1 as sticks` | 2026-11-17 | still `Expected end of statement, found "of"` | open |
+| `the pocket` / `the interface` take no scope | 2026-11-18 | still refused | open — needs §6 semantics |
+| `select water` vs `select the water` | 2026-12-01 | both written, differently | open — which is canonical |
+| six properties parse and are not colourings | 2026-12-01 | ipTM, pTM, RMSD, depth, RSCC, flexibility; `colour by depth` answers *NOT DRAWN in v1 … Try:* with all sixteen | open, but **loud** |
+| bases, sugars, glycans, lipids | 2026-12-01 | parse as a NAME; `select` answers *nothing in this structure is called 'the bases'* | open, but **loud** |
+
+Two of the seven turned out not to need Marc at all: the ground closed itself,
+and the two "silent" families are not silent — both refuse at resolution with
+a message naming what to do instead. **Asking him to rule on six items when
+only four are his would have spent his attention on work already done.**
+
+### A guard in the stale-claims suite could not fail, and the control said so
+
+`StaleClaimsTests` exists because three messages were honest when written and
+false later. The `--ground` claim was added to its `forbidden` list with the
+old message still in the tree — and it **PASSED**. A guard that cannot fail,
+added to the very suite that exists because nobody re-reads.
+
+The detector matched line by line, and a Swift message long enough to be
+worth checking is `"…" + "…"` across several of them. The refusal read
+`"…and the script cannot say its " + "ground. Journals want white…"`, so the
+claim a reader meets as one sentence existed in the source as two fragments
+and no phrase spanning the join could be found. Every entry that has ever
+fired did so because it happened to fit on one line.
+
+Non-comment lines are now glued back into the message the user reads, which
+is the join the compiler performs. Comments are dropped first, which is what
+still keeps the suite's own history note from reporting itself. The control:
+restore the 2026-11-24 message verbatim and the test names it.

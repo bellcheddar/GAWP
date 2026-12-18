@@ -681,12 +681,35 @@ do {
                 exit(2)
             }
             if flagValue("--ground") != nil {
-                print("ground    --ground is not available on `run`: a "
-                      + "figure must be reproducible from the script "
-                      + "embedded in it, and the script cannot say its "
-                      + "ground. Journals want white, which is what this "
-                      + "writes. `gawp-cli render` takes --ground and makes "
-                      + "no reproducibility claim.", to: &stdErr)
+                // **THIS MESSAGE SAID THE SCRIPT COULD NOT SAY ITS
+                // GROUND, AND THAT STOPPED BEING TRUE.**
+                //
+                // It was written on 2026-11-24, when the refusal was the
+                // whole answer: `colour the background in black` parsed and
+                // resolved to nothing, so the flag was refused and the
+                // language gap recorded in GRAMMAR.md as an open item for
+                // the author. The noun was given a ground some time after
+                // that, and nothing came back to this message — so for
+                // weeks the refusal has told users a falsehood about the
+                // tool they are holding, and told it in the one place they
+                // look when they want the feature.
+                //
+                // Verified before rewriting rather than assumed: the
+                // statement reports `ground black · #000000` and the
+                // exported corner pixels of a black and a white ground
+                // differ, so it reaches the figure and not just the log.
+                //
+                // Named the way `--material` above names its sentence,
+                // because a user who typed the flag wants the ground and
+                // the message should leave them able to get it.
+                print("ground    --ground is not available on `run`: the "
+                      + "ground belongs to the figure's script, so it is "
+                      + "written as a statement — `colour the background "
+                      + "in black`. That way the figure still reproduces "
+                      + "from the script embedded in it. Journals want "
+                      + "white, which is what an unset ground writes. "
+                      + "`gawp-cli render` takes --ground and makes no "
+                      + "reproducibility claim.", to: &stdErr)
                 exit(2)
             }
 
