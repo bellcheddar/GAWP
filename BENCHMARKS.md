@@ -27325,3 +27325,79 @@ because Apple named a protocol the same thing. Whether `Scene` is dead or
 is an intended renderer-facing API the app never migrated to is the next
 question, and it is a question about architecture rather than a defect to
 patch, so it is recorded here and not guessed at.
+
+### 2026-12-18 — a `show` decided which `colour` won
+
+Asking whether `GAWPRender.Scene` was reachable turned into a defect in the
+path that IS reachable. This script
+
+    show the protein as cartoon
+    colour atoms in red
+    colour the protein in blue
+
+drew a RED cartoon. The last statement names the protein and asks for blue,
+and the figure disagreed with its own script, silently — no warning, both
+statements reported as applied:
+
+    colour    atoms red → palette index 25, 660 atoms
+    colour    the protein blue → palette index 32, 602 atoms
+
+**Controls, before any theory.** Same two colours with matching subjects
+(`colour atoms in red` then `colour atoms in blue`) came out blue — so
+last-one-wins worked when the keys agreed. Reversed (`the protein` blue
+then `atoms` red) came out red, which is also correct. And putting
+`hide atoms` in FRONT of the failing script made it come out blue. One
+added line, nothing else changed, opposite answer: not a colour bug, an
+ORDERING bug, and the order was being decided by a statement that sets no
+colour at all.
+
+**The cause.** `SceneState.inOrder` sorted by `assertionOrder`, which
+records when a subject was FIRST MENTIONED BY ANY VERB. `show the protein
+as cartoon` claimed `the protein`'s number before either colour statement
+ran, so the protein's blue painted FIRST and the earlier, broader red
+painted over it. `hide atoms` fixed it only by giving `atoms` the lower
+number instead — the right answer by accident.
+
+**THE SAME TRAP WAS FOUND IN THIS FILE BEFORE, AND FIXED ON ONE PATH.**
+`SceneRenderer`'s visibility loop carries the comment: "My first two
+attempts used `assertionOrder`, which records a subject's FIRST mention —
+and `load` applies a default presentation that mentions `the protein`
+before any user statement … Both attempts compiled, ran, and restored
+nothing." That loop was changed to walk `scene.script`. The seven colour,
+style, material, transparency and carve loops twenty lines away were left
+on `assertionOrder`.
+
+**Why the existing tests did not catch it.** `RenderOrderTests` already
+asserted the right property — "the script's last statement did not win" —
+in two tests written against this exact dictionary. Every script in them is
+colour statements and nothing else, so a subject's first mention and its
+last colouring are the SAME statement and `assertionOrder` cannot be caught
+out. The assertion was correct and the fixture could not fail it.
+
+**The fix stamps on write.** `writeOrder: [SceneField: [String: Int]]`
+records the clock at each dictionary mutation, and `inOrder` now takes the
+field whose order it wants. `assertionOrder` is gone rather than left
+beside it: a first-mention clock that still compiles is what the next
+person reaches for. Ordering by a subject's LAST mention would have been
+the obvious repair and is also wrong — a trailing `show atoms as spheres`
+brings the red back — so there is a test for that direction too, and it
+passed BEFORE the fix, which is what makes it a guard rather than a
+restatement.
+
+Measured after: the figure draws a blue cartoon with red waters. Both
+statements are honoured over their own atoms, which is what the script
+says.
+
+**And the ordering fix broke a test that was watching the spelling.**
+`AppSurfaceTests.appDerivesMaterial` matched the app's source for the whole
+call expression `scene.inOrder(scene.materials).last`. Giving `inOrder` the
+field whose order it wants changed nothing about which material wins, and
+failed a test named for the material rule. That is the FIFTH time this
+project has been caught by a test measuring a file's spelling rather than
+its meaning — after a count, a character window, a prose match and an
+earlier whole call expression. It matches on the call now, with the
+arguments left open, and the four cases it must still reject (taking the
+first, naming another dictionary, reading the dictionary unordered, and the
+old spelling, which must keep passing) were each run against the pattern.
+It stays a source test only because `GAWPApp` is an executable target the
+tests cannot import.

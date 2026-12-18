@@ -90,7 +90,7 @@ public enum TransparentFigure {
         selfName: String? = nil,
         peers: StructureSet? = nil
     ) -> (frame: ImpostorRenderer.Frame, layers: [Layer]) {
-        let asked = scene.inOrder(scene.transparency).filter { $0.value > 0 }
+        let asked = scene.inOrder(scene.transparency, .transparency).filter { $0.value > 0 }
         guard !asked.isEmpty else { return (frame, []) }
         var out = frame
         var layers: [Layer] = []

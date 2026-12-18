@@ -609,7 +609,7 @@ public enum SceneRenderer {
         /// followed by `show the pocket as sticks` means the B-factors, not
         /// CPK, whatever order the two lines are in.
         var schemePainted: Set<Int> = []
-        for (key, property) in scene.inOrder(scene.colourSchemes) {
+        for (key, property) in scene.inOrder(scene.colourSchemes, .colourSchemes) {
             // LOUD, LIKE THE PLAIN-COLOUR LOOP TWENTY LINES BELOW.
             //
             // This was `guard let sel = atoms(of: key) else { continue }` —
@@ -841,7 +841,7 @@ public enum SceneRenderer {
                    + "\(painted) atoms\(scale)")
         }
         var namedMotifColours: [(label: String, colour: Colour)] = []
-        for (key, name) in scene.inOrder(scene.colours) {
+        for (key, name) in scene.inOrder(scene.colours, .colours) {
             guard let sel = atoms(of: key) else {
                 // LOUD. A colour statement that cannot resolve its selection
                 // is a line in the script the figure does not reflect.
@@ -903,7 +903,7 @@ public enum SceneRenderer {
         // oxygen red, sulfur yellow. Recolouring everything would throw away
         // the element information the convention exists to carry, and two
         // ligands distinguished by their carbons is the whole point.
-        for (key, hue) in scene.inOrder(scene.carbonColour) {
+        for (key, hue) in scene.inOrder(scene.carbonColour, .carbonColour) {
             guard let sel = atoms(of: key) else {
                 notify("carbons   \(key): "
                        + (failure(of: key) ?? "selects nothing"))
@@ -971,7 +971,7 @@ public enum SceneRenderer {
         let bondStyles: Set<String> = [Style.sticks.rawValue,
                                        Style.ballAndStick.rawValue,
                                        Style.lines.rawValue]
-        for (key, name) in scene.inOrder(scene.styles)
+        for (key, name) in scene.inOrder(scene.styles, .styles)
         where bondStyles.contains(name) {
             // Said by the author for this very selection: leave it alone.
             guard scene.carbonColour[key] == nil else { continue }
@@ -1021,7 +1021,7 @@ public enum SceneRenderer {
         // A log line that names the wrong style is worse than a missing one:
         // a user checking why their figure looks like sticks reads
         // "sticks 608 bonds" and concludes the style never took.
-        for (key, name) in scene.inOrder(scene.styles) {
+        for (key, name) in scene.inOrder(scene.styles, .styles) {
             guard let st = Style(rawValue: name), st.group == .atomic
             else { continue }
             let radius = st.sphereRadiusScale
@@ -1413,7 +1413,7 @@ public enum SceneRenderer {
                 SIMD3<Float>(xs[$0], ys[$0], zs[$0])
             }
             var carveRadius: Float = 2.0
-            if let c = scene.inOrder(scene.carve).first(where: {
+            if let c = scene.inOrder(scene.carve, .carve).first(where: {
                 $0.key.lowercased().contains("map")
             }) {
                 carveRadius = c.value.radius
@@ -1503,7 +1503,7 @@ public enum SceneRenderer {
             // `show the map as mesh` was dropped in SILENCE. The map had
             // loaded, its columns were detected and reported, and then
             // nothing was said about it at all.
-            for (key, _) in scene.inOrder(surfaceKeys) {
+            for (key, _) in scene.inOrder(surfaceKeys, .styles) {
                 guard let sel = atoms(of: key) else {
                     if key.lowercased().contains("map") {
                         // TASK 4.3 — AN ISOSURFACE FROM THE VOLUME.
@@ -1659,7 +1659,7 @@ public enum SceneRenderer {
                 // carving the field would round the cut edge into a new
                 // surface that does not exist, and a med-chem figure is read
                 // for exactly that edge.
-                for (key, c) in scene.inOrder(scene.carve) where surfaceKeys[key] != nil {
+                for (key, c) in scene.inOrder(scene.carve, .carve) where surfaceKeys[key] != nil {
                     guard !c.around.isEmpty else {
                         notify("carve     \(key): `with \(c.radius) Å carve` "
                                + "names nothing to carve around — say "
@@ -1736,7 +1736,7 @@ public enum SceneRenderer {
                         // accumulate against the opaque depth buffer. The
                         // CPU mesh stays in `surfaceOverModel` for the
                         // vector exporter, which does not care.
-                        let asked = scene.inOrder(scene.transparency)
+                        let asked = scene.inOrder(scene.transparency, .transparency)
                             .first { surfaceKeys[$0.key] != nil }?.value
                         if let asked, asked > 0, asked < 1 {
                             transparentSurface = mesh
@@ -1749,7 +1749,7 @@ public enum SceneRenderer {
                                + "\(SurfaceBuilder.distinctColours(in: mesh)) "
                                + "colours — drawn over the polymer style "
                                + "rather than replacing it (task 2.13)")
-                    } else if let asked = scene.inOrder(scene.transparency)
+                    } else if let asked = scene.inOrder(scene.transparency, .transparency)
                         .first(where: { surfaceKeys[$0.key] != nil })?.value,
                         asked > 0, asked < 1 {
                         // **A SURFACE WITH NOTHING UNDER IT IS STILL
@@ -2299,14 +2299,14 @@ public enum SceneRenderer {
         // is to name the one case where "identical" means "to within a
         // rasterisation tie".
         var polymerCovered = Set<Int>()
-        for (key, style) in scene.inOrder(scene.styles)
+        for (key, style) in scene.inOrder(scene.styles, .styles)
         where Style(rawValue: style)?.group == .polymer {
             if let sel = atoms(of: key) {
                 polymerCovered.formUnion((0..<total).filter(sel.contains))
             }
         }
         if !polymerCovered.isEmpty {
-            for (key, style) in scene.inOrder(scene.styles)
+            for (key, style) in scene.inOrder(scene.styles, .styles)
             where Style(rawValue: style)?.group == .atomic {
                 guard let sel = atoms(of: key) else { continue }
                 let both = polymerCovered.filter(sel.contains).count

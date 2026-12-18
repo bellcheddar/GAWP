@@ -25,7 +25,7 @@ struct RenderOrderTests {
             var scene = SceneState()
             scene.apply(try Canon.parse("colour the protein by chain"))
             scene.apply(try Canon.parse("colour everything by charge"))
-            let order = scene.inOrder(scene.colourSchemes)
+            let order = scene.inOrder(scene.colourSchemes, .colourSchemes)
                 .map { "\($0.key)=\($0.value)" }.joined(separator: ",")
             seen.insert(order)
         }
@@ -40,7 +40,7 @@ struct RenderOrderTests {
         var scene = SceneState()
         scene.apply(try Canon.parse("colour the protein by chain"))
         scene.apply(try Canon.parse("colour everything by charge"))
-        let last = scene.inOrder(scene.colourSchemes).last
+        let last = scene.inOrder(scene.colourSchemes, .colourSchemes).last
         #expect(last?.key == "atoms",
                 "the script's last statement did not win: \(last?.key ?? "nil")")
     }
@@ -53,12 +53,69 @@ struct RenderOrderTests {
         var a = SceneState()
         a.apply(try Canon.parse("colour everything by charge"))
         a.apply(try Canon.parse("colour the protein by chain"))
-        #expect(a.inOrder(a.colourSchemes).last?.key == "the protein")
+        #expect(a.inOrder(a.colourSchemes, .colourSchemes).last?.key == "the protein")
 
         var b = SceneState()
         b.apply(try Canon.parse("colour the protein by chain"))
         b.apply(try Canon.parse("colour everything by charge"))
-        #expect(b.inOrder(b.colourSchemes).last?.key == "atoms")
+        #expect(b.inOrder(b.colourSchemes, .colourSchemes).last?.key == "atoms")
+    }
+
+    /// **A `show` BEFORE A `colour` DECIDED WHICH COLOUR WON.**
+    ///
+    /// Every script the two tests above use is colour statements and
+    /// nothing else, so a subject's first mention and its last colouring
+    /// are the same statement and `assertionOrder` cannot be caught out.
+    /// Real scripts say `show the protein as cartoon` first, and that
+    /// claims `the protein`'s number for the whole session: a later
+    /// `colour the protein in blue` then paints BEFORE an earlier
+    /// `colour atoms in red`, and the figure comes out red.
+    ///
+    /// Measured in the app, not argued: `gawp-cli run` on this very script
+    /// drew a red cartoon, and the same script with `hide atoms` in front
+    /// drew a blue one — because the hide gave `atoms` the lower number and
+    /// the accident fell the other way.
+    ///
+    /// SceneRenderer already learned this for visibility and says so in a
+    /// comment: "My first two attempts used `assertionOrder`, which records
+    /// a subject's FIRST mention". The visibility loop was changed to walk
+    /// the script; the colour loops were left on `assertionOrder`.
+    @Test("a show before a colour does not decide which colour wins")
+    func aShowDoesNotClaimTheColourOrder() throws {
+        var s = SceneState()
+        s.apply(try Canon.parse("show the protein as cartoon"))
+        s.apply(try Canon.parse("colour atoms in red"))
+        s.apply(try Canon.parse("colour the protein in blue"))
+        let last = s.inOrder(s.colours, .colours).last
+        #expect(last?.key == "the protein",
+                "the last colour statement did not win: \(last?.key ?? "nil")")
+
+        // The reverse, so this fails for its own reason rather than for a
+        // fixed answer: red is written last and red must win.
+        var t = SceneState()
+        t.apply(try Canon.parse("show the protein as cartoon"))
+        t.apply(try Canon.parse("colour the protein in blue"))
+        t.apply(try Canon.parse("colour atoms in red"))
+        #expect(t.inOrder(t.colours, .colours).last?.key == "atoms",
+                "reversed, the last colour statement did not win")
+    }
+
+    /// A LATER MENTION BY ANOTHER VERB MUST NOT MOVE A COLOUR EITHER.
+    ///
+    /// Ordering by a subject's LAST mention instead of its first is the
+    /// obvious repair and is also wrong: `show atoms as spheres` after both
+    /// colours would push `atoms` past `the protein` and bring the red back.
+    /// What decides a colour's position is the last statement that SET THAT
+    /// COLOUR, which is why the fix stamps each dictionary on write.
+    @Test("a show after a colour does not move it either")
+    func aLaterShowDoesNotMoveAColour() throws {
+        var s = SceneState()
+        s.apply(try Canon.parse("colour atoms in red"))
+        s.apply(try Canon.parse("colour the protein in blue"))
+        s.apply(try Canon.parse("show atoms as spheres"))
+        let last = s.inOrder(s.colours, .colours).last
+        #expect(last?.key == "the protein",
+                "a later show moved the colour order: \(last?.key ?? "nil")")
     }
 
     /// Every dictionary the renderer walks has to go through `inOrder`, or

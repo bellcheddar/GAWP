@@ -2580,7 +2580,21 @@ struct RenderPassWiringTests {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
         #expect(src.contains("static func figureMaterial(_ scene: SceneState)"),
                 "the app has no material rule")
-        #expect(src.contains("scene.inOrder(scene.materials).last"),
+        // **THE CALL, NOT ITS PUNCTUATION.** This matched the whole
+        // expression `scene.inOrder(scene.materials).last`, so giving
+        // `inOrder` the field whose order it wants — an edit that changed
+        // nothing about which material wins — failed a test named for the
+        // material rule. A whole call expression is the same fault as the
+        // character window twenty lines above: it watches the file's
+        // spelling rather than its meaning, and it is the fifth time this
+        // project has been caught by it.
+        //
+        // This stays a source test only because `GAWPApp` is an executable
+        // target that the tests cannot import; the property it is standing
+        // in for is that the app and `gawp-cli` pick the same material from
+        // the same script, which no test here can assert directly.
+        #expect(src.range(of: #"inOrder\(\s*scene\.materials\b[^)]*\)\s*\.last"#,
+                          options: .regularExpression) != nil,
                 "the app does not take the last material, as the CLI does")
         #expect(src.contains("material: liveMaterial"),
                 "the viewport is drawn without the script's material")

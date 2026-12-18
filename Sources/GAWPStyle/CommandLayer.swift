@@ -228,13 +228,52 @@ public struct SceneState: Sendable {
     /// and has no statement in hand by then.
     public private(set) var rankingBy: [String: String] = [:]
 
-    public private(set) var assertionOrder: [String: Int] = [:]
-    private var assertionClock = 0
+    /// **WHICH OF THE SCENE'S DICTIONARIES A STAMP BELONGS TO.**
+    ///
+    /// One clock across all of them would be enough to order any single
+    /// dictionary, but naming the field is what stops a caller pairing
+    /// `scene.colours` with another field's order by mistake — and keeps
+    /// `surfaceKeys`, which the renderer builds locally out of `styles`,
+    /// honestly ordered by the stamps that actually decided it.
+    public enum SceneField: String, Sendable, CaseIterable {
+        case colours, colourSchemes, carbonColour, styles
+        case materials, transparency, carve
+    }
 
-    /// A dictionary's pairs in the order their subjects were first asserted.
-    public func inOrder<V>(_ d: [String: V]) -> [(key: String, value: V)] {
-        d.sorted { (assertionOrder[$0.key] ?? .max)
-                     < (assertionOrder[$1.key] ?? .max) }
+    /// **THE STATEMENT THAT LAST WROTE EACH ENTRY**, per dictionary.
+    ///
+    /// Not a subject's first mention. The difference is the whole of the
+    /// 2026-12-18 defect: `show the protein as cartoon` claimed `the
+    /// protein`'s number before either colour statement ran, so
+    /// `colour the protein in blue` painted BEFORE an earlier
+    /// `colour atoms in red` and the figure came out red. What decides
+    /// where a colour paints is the last statement that SET THAT COLOUR,
+    /// so the clock is read at the write and nowhere else.
+    ///
+    /// Ordering by a subject's LAST mention by any verb is the obvious
+    /// repair and is also wrong — a trailing `show atoms as spheres` would
+    /// bring the red back. `RenderOrderTests` pins both directions.
+    public private(set) var writeOrder: [SceneField: [String: Int]] = [:]
+    private var writeClock = 0
+
+    /// Records that `key` was just written in `field`. Called at every
+    /// mutation of a dictionary that `inOrder` walks; a write that forgets
+    /// to stamp sorts last and silently wins.
+    private mutating func stamp(_ field: SceneField, _ key: String) {
+        writeOrder[field, default: [:]][key] = writeClock
+        writeClock += 1
+    }
+
+    /// A dictionary's pairs in the order the statements that set them were
+    /// written. `field` says which dictionary `d` is, because the order
+    /// lives with the field and not with the values.
+    public func inOrder<V>(_ d: [String: V],
+                           _ field: SceneField) -> [(key: String, value: V)] {
+        let o = writeOrder[field] ?? [:]
+        // An entry with no stamp cannot arise from `apply`, which stamps
+        // every write. Sorting it last rather than first keeps a dictionary
+        // assembled some other way behaving as it did before.
+        return d.sorted { (o[$0.key] ?? .max) < (o[$1.key] ?? .max) }
             .map { (key: $0.key, value: $0.value) }
     }
 
@@ -565,12 +604,6 @@ public struct SceneState: Sendable {
         let line = s.render(locale: locale)
         revision &+= 1
         script.append(line)
-        // Recorded before the switch, for every statement with a subject, so
-        // the render loops can replay the script's own order.
-        if let subject = s.object?.text, assertionOrder[subject] == nil {
-            assertionOrder[subject] = assertionClock
-            assertionClock += 1
-        }
         // THE FROZEN BINDINGS TRAVEL WITH THE STATEMENT.
         //
         // `script` held rendered statement lines and dropped their bindings,
@@ -756,7 +789,7 @@ public struct SceneState: Sendable {
                     if around.hasPrefix("around ") {
                         around = String(around.dropFirst(7))
                     }
-                    if radius > 0 { carve[key] = (radius, around) }
+                    if radius > 0 { carve[key] = (radius, around); stamp(.carve, key) }
                 }
             }
             if let m = s.modifiers.first(where: { $0.kind == .withDecoration }),
@@ -764,18 +797,21 @@ public struct SceneState: Sendable {
                 let words = m.canonical
                     .replacingOccurrences(of: "with ", with: "")
                     .replacingOccurrences(of: " carbons", with: "")
-                if !words.isEmpty { carbonColour[key] = words }
+                if !words.isEmpty { carbonColour[key] = words
+                                       stamp(.carbonColour, key) }
             }
             if let m = s.modifiers.first(where: { $0.kind == .transparency }),
                let pc = m.operands.first?
                    .replacingOccurrences(of: "%", with: ""),
                let v = Float(pc) {
                 transparency[key] = min(max(v / 100, 0), 1)
+                stamp(.transparency, key)
             }
             hidden.remove(key)
             if let style = s.modifiers.first(where: { $0.kind == .asStyle })?
                 .operands.first {
                 styles[key] = style
+                stamp(.styles, key)
             }
             if let m = s.modifiers.first(where: { $0.kind == .inColour }) {
                 // The material prefixes the colour: "waxy deep blue" is the
@@ -783,8 +819,10 @@ public struct SceneState: Sendable {
                 // stored whole, so a renderer asking for either gets one
                 // answer and not a string to re-parse.
                 let (material, colour) = Self.splitMaterial(m.operands)
-                if let colour { colours[key] = colour }
-                if let material { materials[key] = material }
+                if let colour { colours[key] = colour; stamp(.colours, key) }
+                if let material {
+                    materials[key] = material; stamp(.materials, key)
+                }
             }
         case .hide:
             // The other half: `hide the symmetry mates` clears the request,
@@ -897,8 +935,10 @@ public struct SceneState: Sendable {
             }
             if let m = s.modifiers.first(where: { $0.kind == .inColour }) {
                 let (material, colour) = Self.splitMaterial(m.operands)
-                if let colour { colours[key] = colour }
-                if let material { materials[key] = material }
+                if let colour { colours[key] = colour; stamp(.colours, key) }
+                if let material {
+                    materials[key] = material; stamp(.materials, key)
+                }
                 // The two forms are mutually exclusive: colouring a selection
                 // flat replaces whatever scheme was on it, or the renderer
                 // would have to choose and the script would not say which.
@@ -909,6 +949,7 @@ public struct SceneState: Sendable {
                     ? String(m.canonical.dropFirst(3)) : m.canonical
                 let parts = word.components(separatedBy: " from ")
                 colourSchemes[key] = parts[0]
+                stamp(.colourSchemes, key)
                 colours.removeValue(forKey: key)
                 // The range, which used to be discarded with the rest of the
                 // string after " from ".

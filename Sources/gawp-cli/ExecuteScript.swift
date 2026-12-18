@@ -1663,7 +1663,7 @@ func executeScript(_ script: Script, to outPath: String,
     // per-selection material needs a per-draw uniform. Said out loud when a
     // script asks for two, rather than letting whichever comes first win.
     let materialsAsked = Set(scene.materials.values)
-    let figureMaterial = scene.inOrder(scene.materials).last
+    let figureMaterial = scene.inOrder(scene.materials, .materials).last
         .flatMap { Material(rawValue: $0.value) } ?? .matte
     if materialsAsked.count > 1 {
         let names = materialsAsked.sorted().joined(separator: ", ")
@@ -1894,7 +1894,7 @@ func executeScript(_ script: Script, to outPath: String,
        let over = state.surfaceOverModel, over.vertexCount > 0,
        let surfRibbon = try? RibbonMesh(device: renderer.device),
        surfRibbon.upload(vertices: over.vertices, indices: over.indices) {
-        let asked = scene.inOrder(scene.transparency)
+        let asked = scene.inOrder(scene.transparency, .transparency)
             .first { Style(rawValue: scene.styles[$0.key] ?? "")?.group
                         == .surface }?.value
         let alpha = 1 - (asked ?? 0)

@@ -15192,7 +15192,7 @@ struct CanvasWorkspace: View {
         // `GAWPStyle.Material` in full: SwiftUI has a `Material`
         // of its own (the blur effects), and the bare name is
         // ambiguous in any file that imports both.
-        scene.inOrder(scene.materials).last
+        scene.inOrder(scene.materials, .materials).last
             .flatMap { GAWPStyle.Material(rawValue: $0.value) } ?? .matte
     }
 
