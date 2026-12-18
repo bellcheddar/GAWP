@@ -27497,3 +27497,118 @@ reads as a regression unless the reason is written next to it, and the
 reason here is that a lie stopped being counted as a success. The
 three-stage prose figure still reads 84%, which 83.9 rounds to, and
 `make-site.py` carries no copy of either number.
+
+### 2026-12-18 — heteroatom, and both numbers of every noun
+
+Two rulings from Marc, an hour apart. *"Color by heteroatom should work, so
+include it"*, then *"Use synonyms, so hetatom works too"*, then *"Also make
+sure plurals work for this and all other grammar objects, eg hetatom,
+carbons, ligands, chains, waters etc"*.
+
+**What `by heteroatom` means was checked, not assumed.** ChimeraX's own
+`color.py` filters the set it recolours with `atoms.element_numbers != 6`,
+so carbons keep the colour they had; PyMOL's `util.cnc` and the idiom
+`color atomic, not elem C` are the same rule said twice more. GAWP already
+has the mirror image in `with yellow carbons`, which paints the carbons and
+leaves the rest CPK — so the new colouring composes with what was there
+rather than duplicating it. A ligand over a chain-coloured protein keeps
+its carbons in the chain's hue and gains red oxygens and blue nitrogens,
+which is the figure the idiom exists to make.
+
+**And it found a stale mapping on the way in.** `ChimeraXReader` turned
+`byhetero` into `element`, which repaints the carbons — not what ChimeraX
+does. An imported session was quietly getting a different figure. It says
+`heteroatom` now, and `byhet` is read as well.
+
+**The first version announced a scale that does not exist.** The figure
+reported *"4 distinct over 26 atoms auto-scaled"* because `heteroatom` was
+not added to the categorical list beside `element` and `chain`. Caught by
+reading the CLI's own output on a real figure, which is the fourth time
+today that looking at what GAWP SAYS has found something green tests did
+not.
+
+**THE TEST FOR THE CARBON HALF FAILED TWICE, AND BOTH FAILURES WERE THE
+TEST.** `ColourScheme.indices(for: "heteroatom")` returns exactly the
+element indices by design — it hands back one index per atom with no way
+to say "leave this one" — so nothing in `GAWPStyle` can tell the two
+schemes apart, and the claim had to be made against a built scene.
+
+  · Version one painted `colour atoms in red` and expected carbons to stay
+    red. They did not: `SceneState.apply` treats a flat colour and a scheme
+    on the same key as MUTUALLY EXCLUSIVE and drops the loser, and the flat
+    colour pass runs after the scheme pass whatever order the script used.
+  · Version two used `colour atoms by chain` instead, on the same key as
+    the heteroatom statement. `colourSchemes` holds one scheme per
+    selection text, so the chain colouring was replaced outright.
+  · Version three uses two different selections — `colour the protein by
+    chain`, then `colour atoms by heteroatom` — which is the shape of the
+    figure that worked in the first place. It asserts both halves, requires
+    the two schemes to DIFFER on more than fifty non-carbons so "unchanged"
+    cannot satisfy it, and has a control proving `by element` DOES repaint
+    the carbons.
+
+**A QUESTION THIS RAISED AND DID NOT ANSWER.** `colour atoms in red`
+followed by `colour atoms by heteroatom` discards the red, by the
+documented mutual-exclusion rule whose stated reason is that otherwise
+"the renderer would have to choose and the script would not say which".
+That reason does not hold for this colouring — heteroatom speaks only for
+the non-carbons, so the two partition cleanly — and `color grey, all` then
+`util.cnc` is the canonical PyMOL workflow. Exempting it would also need
+the flat pass to stop overwriting scheme-painted atoms, which is a change
+to pass ordering and not to one rule. Recorded rather than taken.
+
+**BOTH NUMBERS OF EVERY NOUN.** The table had been grown a spelling at a
+time and whoever added one rarely added its other number, so the gap was
+invisible: each noun worked in the sentence its author tried. Measured
+before anything was written — of 133 counterparts implied by the spellings
+already there, **101 did not resolve**, `ligands` among them while `the
+ligand` had worked all along.
+
+They are CURATED, not generated. A mechanical `s` toggle proposes
+`densitys`, `2fo-fcs`, `boths`, `helixs` and `c-terminu`, and it misses
+`termini` entirely — the one plural no `s` rule reaches. So the toggle is
+used to PROPOSE and two lists decide: the additions, and `pluralExempt`
+naming every spelling whose other number is not a word, with the reason.
+`PluralCoverageTests` pairs them — every spelling must either have a
+counterpart resolving to the same entity or be named as having none — so a
+noun added in one number from now on fails rather than joining a backlog.
+A second test holds the exemptions themselves to being still needed, so a
+reason cannot rot in place.
+
+Running that guard found twelve more the reading had missed, including
+`pockets` and `metal ion`. A sweep finds what a reading does not.
+
+One correction inside this: `carbons` is not an entity at all. It resolves
+through the ELEMENT path — `count carbons` answers `count atoms of element
+C` — so the noun table returns nothing for it, correctly. Marc named it
+among the plurals that must work, so it is checked as a sentence instead of
+dropped.
+
+**Coverage went 84.2 → 83.9 → 84.2.** The same figure as this morning, now
+meaning what it says: `color by heteroatom` is understood because it draws,
+not because it parsed and was ignored.
+
+**The plural nouns went stale against the automaton, and the guard caught
+it.** `ml/eval/automaton.json` is a committed export and the new spellings
+moved it from 780 transitions to 884, so `AutomatonSyncTests` failed
+exactly as it is meant to. Regenerating fixed that half.
+
+The other half took longer and was not a bug. `openingsAreASuperset`
+reported `c termini` as an opening the automaton could not produce — and it
+looks like a defect twice over, because `c termini` is a noun phrase added
+that very hour. **`c` is the abbreviation for `colour`.** The mask finds
+the phrase viable by reading it as `colour termini`, a different sentence
+entirely; the automaton opens with `colour` and walks on from there, and
+`select the c termini` works perfectly. The automaton's 45 openings are the
+canonical VERBS — it describes what GAWP writes, not every spelling it
+accepts — so the honest comparison is against what a phrase CANONICALISES
+to, which the test now does. That replaces a hard-coded `word != "centre of
+mass"`, the first instance of the same granularity mismatch; a second
+hard-coded name would have hidden that the rule was general. `centre of
+mass` keeps its own line because it does not parse alone and so cannot be
+canonicalised at all.
+
+**Negative control run, because a filter that excludes everything passes
+too:** removing `sharpen` from the automaton's verb list made the test fail
+naming `sharpen` and nothing else, and restoring it turned the suite green
+again.

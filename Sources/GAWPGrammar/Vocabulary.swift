@@ -44,6 +44,7 @@ public enum ColourProperty {
         // map loaded should be told to load one, not told the word is
         // unknown.
         "RSCC", "RMSD",
+            "heteroatom",
     ]
 
     /// Longest first, so `secondary structure` is matched before any single
@@ -87,6 +88,17 @@ public enum ColourProperty {
         // CATH or SCOP claim about shape and Pfam's domains are a claim
         // about sequence family, so answering one with the other would
         // put a different database's boundaries under the same word.
+        // **`colour by heteroatom`**, Marc's ruling of 2026-12-18. It is a real
+        // PyMOL and ChimeraX idiom that GAWP parsed and then ignored, which
+        // is why it showed up as a coverage LIE rather than a gap.
+        "heteroatoms": "heteroatom", "hetatm": "heteroatom",
+        "hetatms": "heteroatom", "hetatom": "heteroatom",
+        "hetatoms": "heteroatom", "het": "heteroatom",
+        "hets": "heteroatom", "hetero": "heteroatom",
+        "het atom": "heteroatom", "het atoms": "heteroatom",
+        "hetero atom": "heteroatom", "hetero atoms": "heteroatom",
+        // ChimeraX spells the scheme itself this way.
+        "byhet": "heteroatom", "byhetero": "heteroatom",
         "domains": "domain", "pfam": "domain", "family": "domain",
         "families": "domain", "pfam domain": "domain",
         "pfam domains": "domain",
@@ -627,6 +639,105 @@ enum Vocab {
         // because `turn view 90 degrees` is how the camera gets typed in a
         // hurry. See `Entity.session`.
         ("the session", .session),
+
+        // **BOTH NUMBERS OF EVERY NOUN, Marc's ruling of 2026-12-18:**
+        // *"make sure plurals work for this and all other grammar objects,
+        // eg hetatom, carbons, ligands, chains, waters etc"*.
+        //
+        // The table had been grown a spelling at a time, and whoever added
+        // one rarely added its other number. Measured before anything was
+        // written: of 133 counterparts implied by the spellings already
+        // here, 101 did not resolve — including `ligands`, which is a word
+        // people type constantly while `the ligand` worked.
+        //
+        // **THESE ARE CURATED, NOT GENERATED.** Toggling a trailing `s`
+        // mechanically would have produced `densitys`, `2fo-fcs`, `boths`,
+        // `helixs` and `c-terminu`, so each entry below was read. What
+        // keeps the list honest is `pluralExempt` beside it and the test
+        // that pairs the two: every spelling must either have a resolving
+        // counterpart or be named as having none, so the next noun added
+        // one-sided fails rather than joining the backlog.
+        //
+        // `GrammarVocabulary.entity(named:)` already tries a phrase with and
+        // without `the`, so only the bare form is needed here.
+        ("ligands", .ligand), ("ligs", .ligand),
+        ("proteins", .protein), ("polymers", .protein), ("prots", .protein),
+        ("disulfide", .disulfides), ("disulphide", .disulfides),
+        ("disulfide bond", .disulfides), ("disulfide bridge", .disulfides),
+        ("disulphide bridge", .disulfides), ("ss bond", .disulfides),
+        // Marc named `hetatom` specifically. `hetatm` is the PDB record and
+        // was already here; the spelling with the vowel was not, nor were
+        // the short forms PyMOL takes.
+        ("hetatom", .heteroatoms), ("hetatoms", .heteroatoms),
+        ("het atom", .heteroatoms), ("hetero atom", .heteroatoms),
+        ("het", .heteroatoms), ("hets", .heteroatoms),
+        ("hetero", .heteroatoms),
+        ("binding pockets", .pocket), ("binding sites", .pocket),
+        ("active sites", .pocket),
+        ("difference maps", .differenceMap), ("omit maps", .differenceMap),
+        ("polder maps", .differenceMap),
+        ("sidechain", .sidechains), ("side chain", .sidechains),
+        ("sidechain atom", .sidechains), ("side chain atom", .sidechains),
+        ("backbones", .backbone), ("backbone atom", .backbone),
+        ("main chain atom", .backbone), ("mainchain atom", .backbone),
+        ("\u{03B2} sheet", .sheets), ("\u{03B2} strand", .sheets),
+        ("unit cells", .unitCell), ("cells", .unitCell),
+        ("views", .view), ("interfaces", .interface),
+        ("sessions", .session), ("seed", .seeds),
+        // **THE IRREGULAR ONE.** A chain has two ends and a complex has
+        // many, so `termini` is said at least as often as `terminus` — and
+        // it is the plural no `s` rule reaches, which is why a generated
+        // table would have missed it and produced `terminu` instead.
+        ("n termini", .nTerminus), ("amino termini", .nTerminus),
+        ("c termini", .cTerminus), ("carboxy termini", .cTerminus),
+        // The second pass, found by running the guard rather than by
+        // reading the table again: a sweep finds what a reading misses.
+        ("metal ion", .metals), ("pockets", .pocket),
+        ("active-sites", .pocket), ("ligand binding sites", .pocket),
+        ("binding site residue", .pocket), ("active site residue", .pocket),
+        ("electron density maps", .map),
+        ("ramachandran plots", .ramachandran),
+    ]
+
+    /// **SPELLINGS WHOSE OTHER NUMBER IS NOT A WORD**, with the reason.
+    ///
+    /// `PluralCoverageTests` requires every entry in `entityPhrases` to
+    /// have a counterpart that resolves to the same entity, OR to be named
+    /// here. That is the whole mechanism: the exemption is the curation,
+    /// written down where it can be argued with, rather than a gap nobody
+    /// recorded.
+    static let pluralExempt: Set<String> = [
+        // Quantifiers. There is no `boths`.
+        "all", "everything", "both",
+        // Mass nouns: density is not counted.
+        "density", "electron density", "difference density",
+        // Map names carrying coefficients. `2fo-fcs` is not a spelling.
+        "2fo-fc", "2fo-fc map", "2mfo-dfc", "2mfo-dfc map",
+        "fo-fc", "fo-fc map", "mfo-dfc", "mfo-dfc map",
+        // Latin plural, handled explicitly above as `termini`; the `s`
+        // forms would be `terminu`, which is nothing.
+        "c-terminus", "n-terminus", "c terminus", "n terminus",
+        "amino terminus", "carboxy terminus",
+        "n termini", "amino termini", "c termini", "carboxy termini",
+        // Latin plural again: `helices` is already here beside `helix`,
+        // and the toggles would be `helixs` and `helice`.
+        "helix", "helices",
+        // Already plural; `classe` is nothing.
+        "classes",
+        // The figure's background, of which there is one.
+        "background", "bg", "bgcolor", "bg_color",
+        // A Ramachandran plot, one per figure.
+        "ramachandran",
+        // Abbreviations nobody pluralises.
+        "nucleic", "dna", "rna", "hydro", "wat", "hoh", "h2o",
+        "resi", "resn", "sc", "bb",
+        // A crystallographer's mass noun for the water.
+        "solvent",
+        // PyMOL's representation name, not a count of things.
+        "ball and stick",
+        // The bare prefix, taken as a spelling of the heteroatoms because
+        // people type it. `heteros` is not a word anybody writes.
+        "hetero",
     ]
 
     static let entitySynonyms: [String: String] = [

@@ -88,9 +88,38 @@ struct AutomatonSyncTests {
             .filter { word in
                 // Keep only words that genuinely head a statement: the mask
                 // may offer a token whose every continuation then dies.
-                !Continuations.allowed(after: [word]).isEmpty
-                    && Continuations.viability(of: [word]) != .dead
-                    && word != "centre of mass"
+                guard !Continuations.allowed(after: [word]).isEmpty,
+                      Continuations.viability(of: [word]) != .dead
+                else { return false }
+                // **THE AUTOMATON IS CANONICAL-ONLY BY CONSTRUCTION**, and
+                // its 45 openings are the canonical verbs. The parser's
+                // mask holds every SPELLING. So a phrase that is not a
+                // canonical opening is expected to be absent, and the
+                // honest question is whether what it CANONICALISES TO can
+                // be opened.
+                //
+                // Found on 2026-12-18 by the plural nouns, and it looks
+                // like a bug twice over: `c termini` is a noun phrase that
+                // was added that day, AND `c` is the abbreviation for
+                // `colour` — so the mask finds the phrase viable by
+                // reading it as `colour termini`, a different sentence
+                // entirely. That sentence opens with `colour`, which the
+                // automaton has, and `select the c termini` works. A
+                // hard-coded second name would have hidden that the rule
+                // was general.
+                if let parsed = try? Canon.parse(word) {
+                    let head = parsed.render()
+                        .components(separatedBy: " ")[0]
+                    if automatonOpenings.contains(where: {
+                        $0 == head || $0.hasPrefix(head + " ")
+                    }) { return false }
+                }
+                // `centre of mass` does not parse alone and so cannot be
+                // canonicalised: no statement starts there, the legal form
+                // being `measure the centre of mass of …`. The automaton
+                // excluding it is correct, and an earlier version of this
+                // test failed on a difference where BOTH SIDES WERE RIGHT.
+                return word != "centre of mass"
             }
         #expect(unreachable.isEmpty,
                 "the automaton cannot open with \(unreachable.sorted())")

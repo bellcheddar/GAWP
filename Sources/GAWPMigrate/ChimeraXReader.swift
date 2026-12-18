@@ -130,10 +130,20 @@ public struct ChimeraXReader {
                     skipped.append(line); continue
                 }
                 // `color bfactor` and friends are property ramps, not colours.
-                if ["bfactor", "byattribute", "byhetero",
+                if ["bfactor", "byattribute", "byhetero", "byhet",
                     "byelement", "bychain"].contains(colour) {
+                    // **`byhetero` IS NOT `byelement`, and this said it
+                    // was.** ChimeraX's own `color.py` filters the set it
+                    // recolours with `atoms.element_numbers != 6`, so
+                    // carbons keep the colour they had; mapping it to
+                    // `element` repainted them too and quietly changed an
+                    // imported figure. GAWP gained the matching colouring
+                    // on 2026-12-18, so the import can now say what the
+                    // session actually asked for.
                     let property = colour == "bfactor" ? "B-factor"
-                        : colour == "byelement" || colour == "byhetero" ? "element"
+                        : colour == "byhetero" || colour == "byhet"
+                            ? "heteroatom"
+                        : colour == "byelement" ? "element"
                         : "chain"
                     guard let t = Self.target(Array(rest.dropLast())) else {
                         skipped.append(line); continue

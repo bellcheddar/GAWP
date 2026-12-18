@@ -655,8 +655,20 @@ public enum SceneRenderer {
             // and recolouring their oxygens would be overriding an answer
             // with a convention.
             let identityScheme = property == "chain"
+            // **`by heteroatom` IS A CLAIM ABOUT THE NON-CARBONS ONLY.**
+            //
+            // ChimeraX's `byhetero` filters element 6 out of the set it
+            // recolours, and PyMOL's `util.cnc` is the same rule said
+            // another way; GAWP's own `with yellow carbons` is its mirror
+            // image, colouring the carbons and leaving the rest CPK. So a
+            // ligand drawn over a chain-coloured protein keeps its carbons
+            // in the chain's hue and gains red oxygens and blue nitrogens,
+            // which is the figure the idiom exists to make. Recolouring the
+            // carbons too would just be `by element` under a second name.
+            let nonCarbonOnly = property == "heteroatom"
             var painted = 0
             for i in 0..<total where sel.contains(i) && i < indices.count {
+                if nonCarbonOnly && structure.atoms.elementZ[i] == 6 { continue }
                 colours[i] = indices[i]
                 if !identityScheme { schemePainted.insert(i) }
                 painted += 1
@@ -687,7 +699,13 @@ public enum SceneRenderer {
             let prop = property.lowercased()
             let scale: String
             switch prop {
-            case "chain", "element", "secondary structure":
+            // `heteroatom` joined these on 2026-12-18. It is the element
+            // convention applied to the non-carbons, so it is categorical
+            // for exactly the reason `element` is — and the first version
+            // of the change left it out, so the figure reported
+            // "4 distinct over 26 atoms auto-scaled" about a colouring
+            // with no scale at all.
+            case "chain", "element", "heteroatom", "secondary structure":
                 scale = ""
             case "plddt":
                 scale = " in AlphaFold's fixed bands (<50, 50–70, 70–90, >90)"

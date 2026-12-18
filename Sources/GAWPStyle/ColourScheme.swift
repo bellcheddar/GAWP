@@ -108,6 +108,16 @@ public enum ColourScheme {
         switch normalise(property) {
         case "chain":       return byChain(structure)
         case "element":     return byElement(structure)
+        // **THE SAME CPK COLOURS, AND THE RENDERER SKIPS THE CARBONS.**
+        //
+        // `colour by heteroatom` means what ChimeraX's `byhetero` and
+        // PyMOL's `util.cnc` mean: every non-carbon takes its element
+        // colour and carbons keep whatever they already had. The carbon
+        // half is not expressed here because this function returns one
+        // index PER ATOM with no way to say "leave this one"; the
+        // renderer's scheme loop skips element 6 for this property, and
+        // `ColourBoundaryTests` holds the two halves together.
+        case "heteroatom":  return byElement(structure)
         case "b-factor":
             return ramp(structure.atoms.bFactor, count: n, range: range)
         case "occupancy":
@@ -216,7 +226,8 @@ public enum ColourScheme {
 
     /// Properties this version can draw. Anything else is reported rather than
     /// drawn wrong.
-    public static let supported = ["chain", "element", "b-factor", "occupancy", "rmsf",
+    public static let supported = ["chain", "element", "heteroatom",
+                                   "b-factor", "occupancy", "rmsf",
                                    "charge", "plddt", "hydrophobicity",
                                    "secondary structure", "rainbow",
                                    "chemistry", "motif", "domain",

@@ -912,6 +912,214 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "ligands",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "ligs",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "proteins",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "polymers",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "prots",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "disulfide",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "disulphide",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "disulfide bond",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "disulfide bridge",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "disulphide bridge",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "ss bond",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hetatom",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hetatoms",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "het atom",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hetero atom",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "het",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hets",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hetero",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "binding pockets",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "binding sites",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "active sites",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "difference maps",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "omit maps",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "polder maps",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "sidechain",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "side chain",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "sidechain atom",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "side chain atom",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "backbones",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "backbone atom",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "main chain atom",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "mainchain atom",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "β sheet",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "β strand",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "unit cells",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "cells",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "views",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "interfaces",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "sessions",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "seed",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "n termini",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "amino termini",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "c termini",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "carboxy termini",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "metal ion",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "pockets",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "active-sites",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "ligand binding sites",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "binding site residue",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "active site residue",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "electron density maps",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "ramachandran plots",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "it",
           "to" : "afterEntity"
         },
@@ -1863,6 +2071,214 @@
         },
         {
           "symbol" : "the session",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "ligands",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "ligs",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "proteins",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "polymers",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "prots",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "disulfide",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "disulphide",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "disulfide bond",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "disulfide bridge",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "disulphide bridge",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "ss bond",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hetatom",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hetatoms",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "het atom",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hetero atom",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "het",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hets",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hetero",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "binding pockets",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "binding sites",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "active sites",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "difference maps",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "omit maps",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "polder maps",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "sidechain",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "side chain",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "sidechain atom",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "side chain atom",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "backbones",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "backbone atom",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "main chain atom",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "mainchain atom",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "β sheet",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "β strand",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "unit cells",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "cells",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "views",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "interfaces",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "sessions",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "seed",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "n termini",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "amino termini",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "c termini",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "carboxy termini",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "metal ion",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "pockets",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "active-sites",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "ligand binding sites",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "binding site residue",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "active site residue",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "electron density maps",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "ramachandran plots",
           "to" : "afterEntity"
         },
         {
@@ -3384,7 +3800,59 @@
       "bg_color",
       "bg",
       "the bgcolor",
-      "the session"
+      "the session",
+      "ligands",
+      "ligs",
+      "proteins",
+      "polymers",
+      "prots",
+      "disulfide",
+      "disulphide",
+      "disulfide bond",
+      "disulfide bridge",
+      "disulphide bridge",
+      "ss bond",
+      "hetatom",
+      "hetatoms",
+      "het atom",
+      "hetero atom",
+      "het",
+      "hets",
+      "hetero",
+      "binding pockets",
+      "binding sites",
+      "active sites",
+      "difference maps",
+      "omit maps",
+      "polder maps",
+      "sidechain",
+      "side chain",
+      "sidechain atom",
+      "side chain atom",
+      "backbones",
+      "backbone atom",
+      "main chain atom",
+      "mainchain atom",
+      "β sheet",
+      "β strand",
+      "unit cells",
+      "cells",
+      "views",
+      "interfaces",
+      "sessions",
+      "seed",
+      "n termini",
+      "amino termini",
+      "c termini",
+      "carboxy termini",
+      "metal ion",
+      "pockets",
+      "active-sites",
+      "ligand binding sites",
+      "binding site residue",
+      "active site residue",
+      "electron density maps",
+      "ramachandran plots"
     ],
     "flags" : [
       "acidic",
