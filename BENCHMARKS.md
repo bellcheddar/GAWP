@@ -26718,3 +26718,50 @@ Non-comment lines are now glued back into the message the user reads, which
 is the join the compiler performs. Comments are dropped first, which is what
 still keeps the suite's own history note from reporting itself. The control:
 restore the 2026-11-24 message verbatim and the test names it.
+
+### A mechanical version of the stale-advice guard, and exactly how far it reaches
+
+`StaleClaimsTests` is a hand-written list, and the `--ground` entry only
+existed because somebody thought to add it. `RefusalAdviceTests` asks a
+question no list has to be maintained for: take every statement a
+user-facing message proposes in backticks, and parse it. It is R1's rule —
+the examples win — turned on the prose R1 does not cover, which is the
+sentences the running tool says rather than the sentences the specs print.
+
+**It found a defect in its own first run, and the defect was mine.** The
+extractor read line by line and required the backtick and the quote on one
+of them — so it found six proposals and missed the two that matter, because
+a message long enough to recommend a statement is `"…" + "…"` across several
+lines. That is the identical blindness repaired in `StaleClaimsTests` the
+same hour, reproduced in the guard written to generalise it. Joining the
+lines first brought it to eight, and the two recovered are the `--material`
+advice and the `--ground` advice written that day.
+
+**And the floor was a guess.** `>= 8` was written while the extractor found
+6, so the suite went red on the guess rather than on the code — and lowering
+it to 6 would have pinned the blindness. Eight is measured.
+
+**What it cannot catch, established by running the controls rather than by
+reasoning about them:**
+
+| the advice became | parses? | caught |
+|---|---|---|
+| `colour the backdrop in black` | yes | **no** |
+| `colour the background of in black` | yes | **no** |
+| `colour the background in` | no | yes |
+
+GAWP accepts any unknown noun as the NAME of a selection — that is what
+makes `call that the rim` work — so advice naming a noun the grammar does
+not have still parses. The second row is worse: it renders as `colour the
+background of the in in black`, absurd and legal. So the guard catches
+advice that is **truncated or malformed** and not advice that is
+**grammatical nonsense**. The first class is where `pan the view to` lives,
+and where every half-sentence written while editing a message lives, so it
+earns its place — but the limit is written into the test rather than left
+for the next person to trust past it.
+
+**Two controls reported success without applying.** The first printed its
+confirmation unconditionally while its replacement matched nothing, and the
+second mutated the advice to a phrase that parses. A control that does not
+assert its own mutation is a control that cannot fail, which is the thing
+being hunted, one level up.
