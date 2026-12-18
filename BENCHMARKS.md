@@ -26373,3 +26373,68 @@ the count at 7. `PymolIdiomCoverageTests` went further and asserted it in
 words — *"a blanket hide emits nothing and is not reported as unsupported"*
 — repeating the same false premise the reader's comment carried. Written
 twice, believed twice. Control: restoring the drop fails all three.
+
+## 2026-12-17 — OPEN: a cartoon that ignores `hide` and ignores `colour`
+
+**Found, reproduced with controls, and NOT yet explained.** Recorded here in
+full because the reproduction is five lines and the two obvious explanations
+are already eliminated — re-deriving that costs more than reading it.
+
+### The reproduction
+
+```
+load 1hvr
+hide atoms
+colour the protein in yellow
+show residues within 5 angstroms of the ligand as sticks
+look at the ligand
+```
+
+`gawp-cli run … --export slide`. The sticks come out yellow, as asked. Blue
+**cartoon** geometry is also drawn — unmistakable β-strand arrowheads and
+coil tubes — for exactly the residues the last line names.
+
+### What the controls establish
+
+| change | blue cartoon |
+|---|---|
+| as above | present |
+| drop the `within 5 Å … as sticks` line | **gone** |
+| `colour the protein in light grey` instead of yellow | present, same blue |
+| `colour the protein in yellow` | sticks yellow, **blue unchanged** |
+| 1ATP instead of 1HVR | present — so not the ATP adenine |
+
+So the geometry: appears only when a `show … as sticks` statement names the
+residues; survives `hide atoms`; ignores every `colour the protein`
+statement; and is explained by no legend. 1HVR has no nucleotide, so base
+slabs and ring fill are ruled out.
+
+Three of GAWP's own rules are broken at once — §1's "the script is the
+state", `hide`'s plain meaning, and the site's own promise that *"every
+colouring carries a key, because a coloured figure without one cannot be
+read"*.
+
+### Two explanations tried and eliminated
+
+**Not the impostor colour array.** `SceneRenderer` builds `residueColour`
+from `colours[i]` with 0 as both the initial value and the fallback, and
+slot 0 means "the style's default" — which looked exactly like the bug.
+But `colours[]` is written at five sites by the colour-statement processing
+for every atom, not only for impostor-drawn ones, so `colour the protein in
+yellow` does reach those residues. The ribbon should have been yellow.
+
+**Not the selection highlight.** The ribbon build takes a
+`selectedResidue:` closure under a comment reading "THE CARTOON SHOWS WHAT
+IS SELECTED", which would explain a colour immune to `colour`. But
+`selectedResidues` is populated only from `scene.selected`, an explicit
+`select` statement, and none of these scripts has one.
+
+### Where to look next
+
+`polymerStyle` is chosen by walking the script backwards for a `show` whose
+style has `group == .polymer`. If `sticks` is in that group, then
+`show residues within 5 Å … as sticks` SETS the polymer style, with
+`styledResidues` restricted to those residues — and the ribbon mesh would be
+built with the sticks style over exactly the residues where the blue
+appears, which matches the evidence precisely. That is the next thing to
+check, and it is a hypothesis, not a finding.
