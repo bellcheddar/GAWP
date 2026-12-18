@@ -66,7 +66,13 @@ public struct Generator {
     // comment below complains that a third list "drifted the same way as the
     // second". The parser still accepts `about X` from a person; the corpus
     // no longer teaches the model to write it.
-    private static let axes = ["x", "y", "z"]
+    // **READ FROM THE GRAMMAR, NOT SPELLED A FOURTH TIME.** The paragraph
+    // above calls this "a FOURTH spelling of one thing"; it was still a
+    // fourth spelling, just a correctly-cased one. Marc's ruling of
+    // 2026-12-18 added `-x`, `-y` and `-z` to what a turn may name, and a
+    // private copy here would have taught the model the old three while the
+    // parser accepted six — the drift this file already has a scar from.
+    private static var axes: [String] { GrammarVocabulary.turnAxes }
     // **A THIRD LIST OF DECORATIONS, and it drifted the same way as the
     // second.** `Vocab.decorations` is what the parser accepts,
     // `Vocab.decorationHeads` is what the automaton and the completions

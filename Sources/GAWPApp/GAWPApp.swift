@@ -13684,6 +13684,26 @@ struct CanvasWorkspace: View {
         // baseline would be recorded with that rotation already applied,
         // and the next drag would write an INCREMENT — the exact failure
         // the split exists to prevent, reintroduced by the two new verbs.
+        // **`use deuteranopia vision` DRIVES THE APP, NOT ONLY THE CLI.**
+        //
+        // Marc's ruling of 2026-12-18 made the lens a statement. Wiring it
+        // into `ExecuteScript` alone would have been this project's
+        // commonest defect — correct code reachable from one of the two
+        // paths that produce the same picture — and the menu toggle sitting
+        // right there would have made it look like it worked.
+        //
+        // Walked backwards, last one wins, so `use normal vision` turns it
+        // off; `.some(nil)` IS that instruction and `nil` means the script
+        // never mentioned vision, in which case the menu's own choice
+        // stands and a script does not silently clear it.
+        if let asked = sceneState.script.reversed().lazy
+            .compactMap({ line -> ColourVision?? in
+                guard let st = try? Canon.parse(line) else { return nil }
+                return VisionStatements.lens(of: st)
+            })
+            .first(where: { _ in true }) {
+            FileRequests.shared.colourVision = asked
+        }
         var lines = sceneState.script
         var trailing: [String] = []
         while let last = lines.last, let st = try? Canon.parse(last),

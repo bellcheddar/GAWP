@@ -1288,6 +1288,16 @@ do {
             "bindings": NavigationBindings.helpRows().map {
                 ["action": $0.action, "gestures": $0.gestures]
             },
+            // **THE LENSES, so the site's accessibility section is
+            // GENERATED.** Same reason as `bindings` above and as the verb
+            // list below it: a page that spells the lenses itself can
+            // advertise one the viewer does not have, and nothing would
+            // say so. `ColourVision.allCases` is the only list.
+            "vision": VisionStatements.allNames.map { name -> [String: String] in
+                let label = ColourVision(rawValue: name)?.displayLabel
+                    ?? "normal vision — the lens off"
+                return ["statement": "use \(name) vision", "label": label]
+            },
         ]
         let json = try JSONSerialization.data(
             withJSONObject: payload,

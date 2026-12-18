@@ -41,38 +41,53 @@ struct PivotRecentreTests {
         }
     }
 
-    /// **AND THE DRAG'S OWN FORMATTER DOES NOT, which is older than this
-    /// file and is pinned rather than fixed.**
+    /// **AND NOW THE DRAG'S OWN FORMATTER DOES TOO.** Marc's ruling of
+    /// 2026-12-18, `round-the-drag`.
     ///
-    /// `CommandLayer.coordinate` emits two decimals and `pan the view to`
-    /// parses to one, so every dragged pan GAWP has written says something
-    /// up to 0.05 Å away from where the camera went. `coordinate`'s own
-    /// comment calls two decimals *"the same two-decimal form the drag's own
-    /// sentence uses"*; `CommandLayer.angstroms`, three lines below it, is
-    /// one decimal and is documented as *"the same shape the camera's own
-    /// sentences use"*. One of the two disagrees with the parser.
+    /// `CommandLayer.coordinate` emitted two decimals while `pan the view
+    /// to` parses one, so every pan written through it said something up to
+    /// 0.05 Å away from where the camera went — §1's "the script is the
+    /// state", broken on the gesture people use most.
     ///
-    /// Not fixed here: changing it changes every dragged pan in every
-    /// existing script and the frozen records that carry them, which is
-    /// Marc's call about existing figures. This test fails the day somebody
-    /// changes `coordinate` — which is the right moment to decide — and
-    /// fails equally if somebody "fixes" `PivotRecentre` back to two
-    /// decimals to match it.
-    @Test("the drag's two-decimal pan does not round-trip, and is pinned")
-    func theDragsFormatterIsPinned() throws {
-        let twoDecimals = "pan the view to \(CommandLayer.coordinate(-4.25)) "
-            + "0 0"
-        let changed = "`CommandLayer.coordinate` is no longer two decimals "
-            + "— decide whether the drag should round-trip now"
-        #expect(twoDecimals == "pan the view to -4.25 0 0", "\(changed)")
-        let back = try Canon.parse(twoDecimals).render()
-        #expect(back == "pan the view to -4.3 0 0",
-                "the parser's precision for `pan the view to` changed")
-        #expect(back != twoDecimals,
-                "the drag round-trips now, so delete this test")
-        // And the gesture added today does not share the fault.
-        let mine = PivotRecentre.sentence(x: -4.25, y: 0, z: 0)
-        #expect(try Canon.parse(mine).render() == mine)
+    /// The test that stood here pinned the mismatch and was written to fail
+    /// in EITHER direction, so the formatter could not be changed quietly;
+    /// its own message read *"the drag round-trips now, so delete this
+    /// test"*. This is that deletion, replaced by the assertion the old one
+    /// was waiting for.
+    @Test("the drag's pan round-trips, at every coordinate the old one broke")
+    func theDragsFormatterRoundTrips() throws {
+        // -4.25 is the value the decision card was written around: two
+        // decimals in, `-4.3` back, and the pair that proved the gap.
+        for v in [Float(-4.25), 12.5, 0.05, -0.05, 9.95, -9.95,
+                  150.75, -150.75, 0.04, -0.04] {
+            let line = "pan the view to \(CommandLayer.coordinate(v)) 0 0"
+            let back = try Canon.parse(line).render()
+            #expect(back == line,
+                    "`\(line)` reads back as `\(back)`, so the card says something the camera did not do")
+        }
+    }
+
+    /// **THE TWO CAMERA FORMATTERS WRITE THE SAME SHAPE — one decimal at
+    /// most — which is what their comments always claimed and what only one
+    /// of them did.**
+    ///
+    /// Not the same STRING. `coordinate` takes a `Float` and `angstroms` a
+    /// `Double`, and at a tie they part company honestly: `Float(9.95) * 10`
+    /// is exactly `99.5` and rounds away from zero to `10`, while the same
+    /// value widened to `Double` is `99.4999…` and gives `9.9`. Both are one
+    /// decimal and both round-trip; asserting they agree character for
+    /// character would be testing binary floating point, not the figure.
+    @Test("both camera formatters write at most one decimal")
+    func bothFormattersWriteOneDecimal() {
+        for v in [Float(-4.25), 12.5, 0.05, 9.95, -150.75, 3, -0.04] {
+            for written in [CommandLayer.coordinate(v),
+                            CommandLayer.angstroms(Double(v))] {
+                let decimals = written.split(separator: ".").count == 2
+                    ? written.split(separator: ".")[1].count : 0
+                #expect(decimals <= 1,
+                        "`\(written)` carries \(decimals) decimals, and the grammar keeps one")
+            }
+        }
     }
 
     /// **`pan`, NEVER `look at`.** `look at` re-frames — it moves the target

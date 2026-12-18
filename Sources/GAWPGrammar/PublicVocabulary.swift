@@ -13,6 +13,16 @@ import Foundation
 
 public enum GrammarVocabulary {
 
+    /// The axes a `turn` or a `spin` may NAME, negatives included.
+    ///
+    /// Exposed for exactly the reason at the top of this file. `Generator`
+    /// kept its own `["x", "y", "z"]`, and its own comment called that list
+    /// "a FOURTH spelling of one thing" after a case mismatch dropped all
+    /// 19,000 multi-turn corpus items. Marc's ruling of 2026-12-18 added
+    /// `-x`, `-y` and `-z`; teaching the model the three the parser no
+    /// longer limits itself to would have been the same defect a third time.
+    public static var turnAxes: [String] { Vocab.turnAxes }
+
     /// Decorations the language RECOGNISES — not the ones it draws.
     ///
     /// Exposed because the executor must tell an unrecognised `with` clause

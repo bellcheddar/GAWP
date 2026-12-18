@@ -994,12 +994,19 @@ struct StructureLoadingTests {
         #expect(!rest[..<close.lowerBound].contains("colourVision"), "\(why)")
         // AND A LENS THAT IS ON SAYS SO.
         //
-        // Leave deuteranopia running, forget, and every colour judgement
-        // afterwards is made against a picture that is not the figure — the
-        // author tunes a figure they cannot see. It is marked in the same
-        // corner as the unobserved-residue and predicted-model caveats
-        // because it belongs to the same family: things that change what the
-        // picture means and would otherwise go unsaid.
+        // Leave deuteranopia running and forget, and every colour judgement
+        // afterwards is made through a lens the author did not mean to keep.
+        // It is marked in the same corner as the unobserved-residue and
+        // predicted-model notes because it belongs to the same family:
+        // things that change what the picture means and would otherwise go
+        // unsaid.
+        //
+        // **IT NAMES THE LENS AND NO LONGER DISCLAIMS THE FIGURE.** Marc,
+        // 2026-12-18: *"all of these figures are simulated, so the figure is
+        // what it is."* The sentence used to end `— not the figure`, which
+        // is a different and weaker claim: that the picture on screen was a
+        // lesser thing than some truer one. It is the figure, for the reader
+        // it simulates.
         // **ASSERTED WHERE IT IS DRAWN, NOT WHERE IT IS WRITTEN.**
         //
         // This read the app's source for the sentence and found it — inside
@@ -1014,7 +1021,7 @@ struct StructureLoadingTests {
         // the difference between a test and a comment.
         let s1 = try ProvenanceLineTests.structure("1crn.cif")
         let lit = ContextBar.provenance(s1, simulating: "deuteranopia")
-        #expect(lit.contains("simulating deuteranopia — not the figure"),
+        #expect(lit.contains("simulating deuteranopia"),
                 "an active simulation is not marked on screen")
         #expect(!ContextBar.provenance(s1).contains("simulating"),
                 "the bar claims a simulation when none is running")

@@ -12,16 +12,31 @@ import Testing
 /// with a word it has never heard rather than with the words it expects.
 @Suite struct AxisVocabularyTests {
 
-    @Test(arguments: ["x", "y", "z"])
-    func theThreeNamedAxesParse(_ axis: String) throws {
+    /// **SIX, NOT THREE.** Marc's ruling of 2026-12-18, `negative-named`:
+    /// `-x`, `-y` and `-z` mean the negated axis and resolve to one, so a
+    /// drag can say `22.9 degrees about -y` rather than going the long way
+    /// round +y at `337.1`.
+    @Test(arguments: ["x", "y", "z", "-x", "-y", "-z"])
+    func theNamedAxesParse(_ axis: String) throws {
         let line = "turn the view 22.9 degrees about \(axis)"
         let st = try Canon.parse(line)
         #expect(st.render() == line, "a named axis must round-trip: \(line)")
     }
 
+    /// A capital, or a negated capital, is the same axis and must canonicalise
+    /// to the one spelling — otherwise one rotation has two names in the record.
+    @Test(arguments: [("Z", "z"), ("-Y", "-y"), ("X", "x")])
+    func caseIsCanonicalised(_ pair: (String, String)) throws {
+        let st = try Canon.parse("turn the view 10 degrees about \(pair.0)")
+        #expect(st.render() == "turn the view 10 degrees about \(pair.1)",
+                "\(pair.0) must canonicalise to \(pair.1), not to itself")
+    }
+
     /// **THE CASE THAT WAS BROKEN.** Each of these resolves to nil in
     /// `Camera.axis`, so each would be dropped in silence if it parsed.
-    @Test(arguments: ["banana", "-y", "-x", "7", "q", "axis", "the"])
+    /// `-q` and `-7` are here because the ruling added a `-` prefix to the
+    /// vocabulary and a prefix is exactly the thing that gets over-applied.
+    @Test(arguments: ["banana", "7", "q", "axis", "the", "-q", "-7", "-", "--y"])
     func anUnknownAxisIsRefused(_ axis: String) {
         let line = "turn the view 22.9 degrees about \(axis)"
         #expect((try? Canon.parse(line)) == nil,

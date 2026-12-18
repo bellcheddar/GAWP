@@ -134,7 +134,20 @@ public extension ContextBar {
         // about the molecule, and because a reader scanning for the lens
         // should find it in the same place every time.
         if let lens {
-            parts.append("simulating \(lens) — not the figure")
+            // **NAMED, NOT DISCLAIMED.** Marc, 2026-12-18: *"remove the
+            // simulated rules, all of these figures are simulated, so the
+            // figure is what it is."* This read `simulating <lens> — not
+            // the figure`, which told a reader the picture in front of them
+            // was somehow less than the real one. Every figure GAWP draws
+            // is a simulation of a molecule, and one seen through a
+            // reader's own cones is not a lesser figure — it is the figure,
+            // for that reader, which is the whole point of having the lens.
+            //
+            // The bar still SAYS which lens is on, because that is
+            // provenance of the same family as `not modelled` beside it,
+            // and because a lens left on is exactly the thing that goes
+            // unsaid until a figure has been tuned against it.
+            parts.append("simulating \(lens)")
         }
         return parts.joined(separator: " · ")
     }

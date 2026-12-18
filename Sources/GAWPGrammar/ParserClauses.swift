@@ -1111,15 +1111,22 @@ extension Parser {
                 // the converse is just as load-bearing for a script you are
                 // meant to be able to read back.
                 //
-                // `x`, `y`, `z` are the named axes `Camera.axis` resolves,
-                // and the general form above covers everything else. A
-                // negative name like `-y` is refused rather than accepted,
-                // for the same reason `banana` is: `Camera.axis` returns nil
-                // for it. Whether `-y` should MEAN the negated axis is a
-                // separate question and Marc's to answer — see the sheet.
-                guard ["x", "y", "z"].contains(axis.lowercased()) else {
+                // **AND `-x`, `-y`, `-z` MEAN THE NEGATED AXIS.** Marc's
+                // ruling of 2026-12-18, `negative-named`. Refusing them was
+                // right while nothing resolved them — `Camera.axis` returned
+                // nil, so `about -y` would have been dropped in the same
+                // silence as `banana` — and it is wrong now that it does.
+                //
+                // **FROM THE VOCABULARY, NOT A LIST SPELLED AGAIN HERE.**
+                // This read a literal `["x", "y", "z"]` written beside
+                // `Vocab.axes`, which already held exactly those three. Two
+                // copies of one list is how a vocabulary and its parser
+                // drift, and Marc's note on the ruling — *"Grammar should be
+                // aware of x y and z"* — is a request for one list, not two.
+                guard Vocab.turnAxes.contains(axis.lowercased()) else {
                     throw GrammarError.expected(
-                        "an axis: x, y, z, or \"the axis\" and three numbers",
+                        "an axis: x, y, z, -x, -y, -z, or \"the axis\" and "
+                        + "three numbers",
                         got: axis)
                 }
                 // Lower-cased so the CANONICAL form is canonical: `about Z`

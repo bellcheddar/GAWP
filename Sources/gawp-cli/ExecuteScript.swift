@@ -916,6 +916,26 @@ func executeScript(_ script: Script, to outPath: String,
             // wrong. The view is applied by `ViewStatements.apply`, which is
             // the only place the camera is touched.
             if ViewStatements.viewName(of: statement) != nil { break }
+            // **`use deuteranopia vision` — THE THIRD NOUN `use` TAKES.**
+            //
+            // Told apart by the word it ends in, exactly as the saved view
+            // above is. Marc, 2026-12-18, asked for the lens to be sayable
+            // in the language because it is an accessibility feature and a
+            // check nobody can write down is a check nobody repeats.
+            if VisionStatements.namesAVision(statement) {
+                guard let lens = VisionStatements.lens(of: statement) else {
+                    // R2: a lens GAWP cannot read is named as one. Falling
+                    // through would have reported a MISSING STYLE SHEET —
+                    // a true sentence about the wrong thing.
+                    print("use       \(raw) NOT A LENS — vision is one of "
+                          + VisionStatements.allNames.joined(separator: ", "),
+                          to: &stdErr)
+                    refusedAloud = true
+                    break
+                }
+                print("use       \(lens.map(\.displayLabel) ?? "normal vision")")
+                break
+            }
             let wanted = StyleSheetStore.nameOf(raw)
             // The type is named rather than inferred so the sheet's shape is
             // visible at the one place it is applied — and so that
@@ -2558,12 +2578,30 @@ func executeScript(_ script: Script, to outPath: String,
     // — the colours look fine to them — so the only way to find out is to
     // look through the other eye.
     //
-    // THE SIMULATED FILE IS NOT THE FIGURE, and says so twice: in the message
-    // here and in the embedded provenance, which records the simulation as
-    // part of what produced the file. A checking artefact that could be
-    // mistaken for the figure would be worse than no check, because it would
-    // put colours in a paper that nobody chose.
-    if let name = flagValue("--simulate") {
+    // **THE LENS COMES FROM THE SCRIPT, OR FROM THE FLAG.** Marc's ruling
+    // of 2026-12-18 made `use deuteranopia vision` a statement, so the
+    // commonest way to ask for one is now a line in the figure rather than
+    // an argument on the command line. The script wins where both are
+    // given, because §1 makes the script the state.
+    //
+    // **WALKED BACKWARDS, not accumulated.** `use normal vision` has to be
+    // able to turn the lens off, and the last statement about a thing is
+    // what the figure shows — the same rule `polymerStyle` is chosen by.
+    // Keeping a running variable instead would have made a later `normal`
+    // indistinguishable from never having asked.
+    let scriptLens: ColourVision?? = scene.script.reversed()
+        .lazy
+        .compactMap { line -> ColourVision?? in
+            guard let st = try? Canon.parse(line) else { return nil }
+            return VisionStatements.lens(of: st)
+        }
+        .first { _ in true }
+    // The ruling also removed the caveat this block used to print. Every
+    // figure GAWP writes is a simulation of a molecule; one seen through a
+    // reader's cones is not a lesser figure, so it is recorded and not
+    // disclaimed.
+    if let name = flagValue("--simulate")
+        ?? scriptLens.flatMap({ $0 })?.rawValue {
         guard let kind = ColourVision(rawValue: name.lowercased()) else {
             let known = ColourVision.allCases.map(\.rawValue)
                 .joined(separator: ", ")
@@ -2580,9 +2618,15 @@ func executeScript(_ script: Script, to outPath: String,
             pixels[i + 1] = UInt8(max(0, min(255, out.g * 255)).rounded())
             pixels[i] = UInt8(max(0, min(255, out.b * 255)).rounded())
         }
-        print("simulate  \(kind.displayLabel) — THIS FILE IS A CHECK, not "
-              + "the figure. The colours in it are not the ones the script "
-              + "asks for.")
+        // **NO CAVEAT.** Marc, 2026-12-18: *"remove the simulated rules,
+        // all of these figures are simulated, so the figure is what it
+        // is."* This used to add "THIS FILE IS A CHECK, not the figure",
+        // which treated a lens as something less than the picture. Every
+        // figure GAWP writes is a simulation of a molecule; a figure seen
+        // through one reader's cones is not a lesser one. The line still
+        // SAYS which lens was applied, because that is provenance and the
+        // ruling was about the caveat, not about the record.
+        print("simulate  \(kind.displayLabel)")
     }
 
     if container == .tiff {

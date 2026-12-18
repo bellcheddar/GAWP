@@ -878,6 +878,16 @@ enum Vocab {
     /// here too rather than guessed.
     static let axes: [String] = ["x", "y", "z"]
 
+    /// The axes a ROTATION may name, negatives included. Marc's ruling of
+    /// 2026-12-18, `negative-named`.
+    ///
+    /// `look along` keeps `axes` above: looking down −y and looking down y
+    /// show the same two faces in the same orientation, so a negated name
+    /// buys nothing there. A TURN is different — the sign is the direction
+    /// of the turn, and without it half of every drag wrote `337.1 degrees`
+    /// where it meant `22.9` the other way.
+    static let turnAxes: [String] = ["x", "y", "z", "-x", "-y", "-z"]
+
     /// Legacy PyMOL/ChimeraX names, canonicalised (STYLE.md §1).
     static let legacyColours: [String: String] = [
         "deepsalmon": "deep pink", "salmon": "light pink", "smudge": "pale lime",

@@ -87,10 +87,15 @@ import simd
         // see it because both spellings replay correctly, which is all they
         // ask. Pinned here in BOTH directions so a change to the spelling
         // is a decision someone makes, not a number that drifts.
-        #expect(abs(r.degrees - 335) < 0.5 || abs(r.degrees - 25) < 0.5,
-                "a 25 degree roll must be named as 25 or as its 335 equivalent, not \(r.degrees)")
-        #expect(Camera.axisPhrase(r.axis) == "about z",
-                "and about the view axis by name, not \(Camera.axisPhrase(r.axis))")
+        // **NOW THE SHORT ANGLE, ABOUT A NEGATED NAME.** Marc's ruling of
+        // 2026-12-18, `negative-named`: this used to read `335 degrees
+        // about z` because naming an anti-aligned axis positively meant
+        // going the long way round it. `-z` resolves now, so a 25 degree
+        // roll is written as 25 degrees.
+        #expect(abs(r.degrees - 25) < 0.5,
+                "a 25 degree roll is named as 25 now, not \(r.degrees) — the 335 spelling was the long way round")
+        #expect(Camera.axisPhrase(r.axis) == "about -z",
+                "and about the view axis by name, negated: \(Camera.axisPhrase(r.axis))")
         let line = "turn the view \(GAWPRenderTestSupport.degrees(r.degrees)) "
             + "degrees " + Camera.axisPhrase(r.axis)
         #expect((try? Canon.parse(line)) != nil,
@@ -127,12 +132,18 @@ enum GAWPRenderTestSupport {
     }
 }
 
-/// **THE LONG WAY ROUND, pinned in both directions for the drag too.**
+/// **BOTH DIRECTIONS NAMED THE SHORT WAY, which is the ruling.**
 ///
-/// Not a roll test: this is what `orbit` has always written. It is here
-/// because the twist is what made it visible, and because a test that only
-/// checked the direction which happens to read well would be blind to the
-/// one that does not — the shape that let this ship.
+/// Not a roll test: this is what `orbit` writes. It is here because the
+/// twist is what made it visible, and because a test that only checked the
+/// direction which happens to read well would be blind to the one that does
+/// not — the shape that let the long spelling ship.
+///
+/// Before Marc's ruling of 2026-12-18 (`negative-named`) a drag one way
+/// wrote `22.9 degrees about y` and the same drag the other way wrote
+/// `337.1 degrees about y`. Both replayed exactly, which is why every
+/// round-trip guard was blind: they ask where the camera lands, never
+/// whether the sentence can be read.
 @Suite struct TurnSentenceDirectionTests {
 
     private func cam() -> Camera {
@@ -148,17 +159,49 @@ enum GAWPRenderTestSupport {
         return (r.degrees, Camera.axisPhrase(r.axis))
     }
 
-    @Test func oneDirectionReadsWellAndTheOtherDoesNot() throws {
+    @Test func bothDirectionsAreNamedTheShortWay() throws {
         let plus = try named { $0.orbit(dx: 0.4, dy: 0) }
         let minus = try named { $0.orbit(dx: -0.4, dy: 0) }
         #expect(abs(plus.degrees - 22.9) < 0.2,
                 "a drag one way is named the short way: \(plus.degrees)")
-        #expect(abs(minus.degrees - 337.1) < 0.2,
-                "and the same drag the other way is named the long way: \(minus.degrees)")
-        #expect(plus.phrase == "about y" && minus.phrase == "about y",
-                "both about the SAME named axis, which is what forces the long angle")
-        #expect(abs((plus.degrees + minus.degrees) - 360) < 0.4,
-                "the pair must be complements, or this is measuring something else")
+        #expect(abs(minus.degrees - 22.9) < 0.2,
+                "and so is the same drag the other way, which used to read 337.1: \(minus.degrees)")
+        #expect(plus.phrase == "about y",
+                "one way turns about +y: \(plus.phrase)")
+        #expect(minus.phrase == "about -y",
+                "the other turns about -y, and says so rather than going the long way round +y: \(minus.phrase)")
+        // THE SAME SIZE OF TURN, which is what "the same drag the other
+        // way" has to mean. Complements would be the old spelling.
+        #expect(abs(plus.degrees - minus.degrees) < 0.4,
+                "a drag and its mirror are the same size of turn: \(plus.degrees) and \(minus.degrees)")
+    }
+
+    /// **AND IT STILL REPLAYS, which is the half the old spelling got right
+    /// and the thing a new spelling could quietly break.**
+    @Test func theNegatedSpellingReplaysExactly() throws {
+        var c = cam()
+        let base = c.orientation
+        c.orbit(dx: -0.4, dy: 0)
+        let landed = c.orientation
+        let r = try #require(Camera.rotation(from: base, to: landed))
+        let phrase = Camera.axisPhrase(r.axis)
+        #expect(phrase == "about -y", "\(phrase)")
+        // Replay it from the base through the vector the grammar resolves.
+        let operands = [String(phrase.dropFirst("about ".count))]
+        let axis = try #require(Camera.axis(operands),
+                                "the grammar must resolve \(operands)")
+        var replayed = cam()
+        replayed.turn(byDegrees: r.degrees, about: axis)
+        let off = Camera.deviation(replayed.orientation, landed)
+        // **0.06°, WHICH IS THE ANGLE'S OWN ROUNDING AND NOT A SLACK
+        // THRESHOLD.** The sentence carries one decimal, so up to 0.05° of
+        // the turn is thrown away before it is replayed; measured here at
+        // 0.0198°. The bound still discriminates, which is the only reason
+        // to pick a number at all: resolving `-y` to the WRONG axis was
+        // measured at 0.1997° on 2026-12-17, an order of magnitude larger,
+        // and that is the defect this test exists to catch.
+        #expect(off < 0.06,
+                "the sentence a drag writes must land where the drag landed, and this is \(off) degrees out")
     }
 
     /// **BOTH SPELLINGS REPLAY, which is exactly why no test caught this.**

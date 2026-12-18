@@ -735,7 +735,8 @@ def download_button() -> str:
             f'</span></a>')
 
 
-def tab_start(bundled: int, bindings: list[dict]) -> str:
+def tab_start(bundled: int, bindings: list[dict],
+               vision: list[dict]) -> str:
     return f"""<div class="panel" id="start">
   <div class="wrap hero">
     <div class="hero-grid">
@@ -823,8 +824,55 @@ def tab_start(bundled: int, bindings: list[dict]) -> str:
         gesture only once it works &mdash; so this page cannot advertise one
         that does not.</p>
     </section>
+    <section style="margin-top:34px">
+      <h2>One reader in twelve</h2>
+      <p class="lede" style="margin-top:10px">About one man in twelve has
+        red&ndash;green colour vision deficiency. The red/green figure is a
+        convention of the field and it is illegible to them &mdash; and the
+        author cannot tell, because the colours look right to the author.</p>
+      <p style="margin-top:14px">So GAWP lets you look through the other eye,
+        and because it is a sentence it is part of the script: it saves,
+        replays and exports like any other line, so a figure can record that
+        it was checked.</p>
+      <table class="grammar" style="margin-top:18px">
+        <tbody>
+{vision_rows(vision)}
+        </tbody>
+      </table>
+      <p style="margin-top:14px">The transform is
+        Vi&eacute;not&ndash;Brettel&ndash;Mollon, the one Coblis, Sim
+        Daltonism and Color Oracle use, so a figure checked here and a figure
+        checked by a reviewer&rsquo;s tool agree. It is applied in linear
+        light &mdash; the step most implementations skip, and skipping it
+        flatters a figure that is worse than it looks.</p>
+      <p style="margin-top:14px">The deeper rule is that meaning is never
+        carried by hue alone where it can be avoided. How far to trust a model
+        is drawn as <strong>texture</strong>: not modelled is ghosted, an
+        alternate conformation hatched, an engineered mutation outlined, a
+        crystallisation additive dotted. One texture per flag, and no colours
+        &mdash; so it survives any colour vision, and it survives a greyscale
+        print.</p>
+      <p style="margin-top:14px;color:var(--ink-2);font-size:15px">Generated
+        from the same list the app reads, so this page cannot name a lens the
+        viewer does not have.</p>
+    </section>
   </section>
 </div>"""
+
+
+def vision_rows(vision: list[dict]) -> str:
+    """The colour-vision lenses, from `gawp-cli grammar`.
+
+    **GENERATED, for `binding_rows`' reason.** The lenses are
+    `ColourVision.allCases`; a page that spelled them itself could advertise
+    one the viewer does not have, and nothing would say so.
+    """
+    out = []
+    for row in vision:
+        out.append(
+            '          <tr><td class="mono">{}</td><td>{}</td></tr>'.format(
+                esc(row["statement"]), esc(row["label"])))
+    return "\n".join(out)
 
 
 def binding_rows(bindings: list[dict]) -> str:
@@ -1343,7 +1391,7 @@ document.documentElement.setAttribute('data-theme','light');}}}}catch(e){{}}
 <a class="skip" href="#start">Skip to content</a>
 {masthead()}
 <main>
-{tab_start(bundled, g["bindings"])}
+{tab_start(bundled, g["bindings"], g["vision"])}
 {tab_grammar(g)}
 {tab_annotation(g, sources)}
 {tab_ondevice(g, bundled)}

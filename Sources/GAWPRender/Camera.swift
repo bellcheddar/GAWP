@@ -764,10 +764,17 @@ public struct Camera: Sendable, Equatable {
     /// statement that does nothing rather than a rotation about a guess.
     public static func axis(_ operands: [String]) -> SIMD3<Float>? {
         if operands.count == 1 {
+            // **THE NEGATED NAMES RESOLVE TOO.** Marc's ruling of
+            // 2026-12-18, `negative-named`: `about -y` is the shortest true
+            // sentence for half of every drag, and until this returned a
+            // vector for it the parser had to refuse the spelling.
             switch operands[0].lowercased() {
             case "x": return SIMD3(1, 0, 0)
             case "y": return SIMD3(0, 1, 0)
             case "z": return SIMD3(0, 0, 1)
+            case "-x": return SIMD3(-1, 0, 0)
+            case "-y": return SIMD3(0, -1, 0)
+            case "-z": return SIMD3(0, 0, -1)
             default: return nil
             }
         }
@@ -857,18 +864,31 @@ public struct Camera: Sendable, Equatable {
         guard length > 1e-6, degrees >= 0.1 else { return nil }
         axis /= length
         degrees = (degrees * 10).rounded() / 10
+        // **THE SHORT ANGLE ABOUT A NEGATED AXIS, NOT THE LONG WAY ROUND A
+        // POSITIVE ONE.** Marc's ruling of 2026-12-18, `negative-named`.
+        //
+        // This tried `(unit, degrees)` and `(unit, 360 - degrees)`, because
+        // the only way to name an anti-aligned axis POSITIVELY is to go the
+        // long way round it. So a drag one way wrote `22.9 degrees about y`
+        // and the same drag the other way wrote `337.1 degrees about y` —
+        // both correct, both replaying exactly, and the second looking like
+        // a mistake to anyone reading their own script. No round-trip guard
+        // could see it: those ask where the camera lands, never whether the
+        // sentence can be read.
+        //
+        // `-y` now resolves, so the honest spelling is available and the
+        // 360-complement is not needed: one angle, in [0, 180], about
+        // whichever of the six named directions it actually turns around.
         for unit in [SIMD3<Float>(1, 0, 0), SIMD3<Float>(0, 1, 0),
                      SIMD3<Float>(0, 0, 1)] {
-            for (candidateAxis, candidateAngle) in
-                [(unit, degrees), (unit, 360 - degrees)] {
+            for candidateAxis in [unit, -unit] {
                 // The cheap test first, so the quaternion is only built for
                 // an axis that is plausibly the right one.
-                let aligned = candidateAngle == degrees ? unit : -unit
-                guard simd_dot(axis, aligned) > 0.99 else { continue }
-                let snapped = simd_quatf(angle: candidateAngle * .pi / 180,
+                guard simd_dot(axis, candidateAxis) > 0.99 else { continue }
+                let snapped = simd_quatf(angle: degrees * .pi / 180,
                                          axis: candidateAxis)
                 if deviation(snapped, q) < 0.1 {
-                    return (candidateAngle, candidateAxis)
+                    return (degrees, candidateAxis)
                 }
             }
         }
@@ -902,14 +922,21 @@ public struct Camera: Sendable, Equatable {
     /// the app because the CLI's `--run` reporting wants the same string, and
     /// two formatters of one sentence drift.
     ///
-    /// A negative axis takes the general form rather than a `-y` the grammar
-    /// cannot read. `rotation(from:to:)` never produces one, since it writes
-    /// the long way round the positive axis instead; this is here so a
-    /// caller passing one still gets a sentence that parses.
+    /// **A NEGATIVE AXIS IS NAMED, NOT SPELLED OUT.** Marc's ruling of
+    /// 2026-12-18, `negative-named`.
+    ///
+    /// This used to fall through to the general form, under a comment
+    /// reading *"a `-y` the grammar cannot read"* — true when it was
+    /// written, and the thing the ruling changed. `rotation(from:to:)` now
+    /// produces negated axes rather than going the long way round a
+    /// positive one, so this is the common path for half of every drag.
     public static func axisPhrase(_ axis: SIMD3<Float>) -> String {
         for (name, unit) in [("x", SIMD3<Float>(1, 0, 0)),
                              ("y", SIMD3<Float>(0, 1, 0)),
-                             ("z", SIMD3<Float>(0, 0, 1))] {
+                             ("z", SIMD3<Float>(0, 0, 1)),
+                             ("-x", SIMD3<Float>(-1, 0, 0)),
+                             ("-y", SIMD3<Float>(0, -1, 0)),
+                             ("-z", SIMD3<Float>(0, 0, -1))] {
             // **ONLY WHEN THE NUMBERS WOULD SAY THE SAME.** This asked for
             // a dot product over 0.9999, which is anything within 0.81° of
             // the axis, and a turn of nearly 180° about an axis 0.8° out

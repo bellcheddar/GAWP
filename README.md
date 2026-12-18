@@ -62,7 +62,7 @@ and is what lets the script sit over the structure without hiding it. The
 pre-26 approximations for both were tried and removed: a blurred rectangle is
 not Liquid Glass, and a cloud model is not an on-device one.
 
-**How it is tested.** 27 verbs, **3,172 tests green**, and acceptance checks
+**How it is tested.** 27 verbs, **3,182 tests green**, and acceptance checks
 that are not unit tests at all: they run the built binary, read what it prints,
 and compare it against what the figure actually contains:
 **76 on the language** and the data, **93 on the figures**. Sixteen of
@@ -851,6 +851,61 @@ The specs are the source of truth and each carries its own decision log:
 `BENCHMARKS.md` records every measurement, including the ones that went wrong.
 
 ---
+
+## ♿ Accessibility
+
+About **one man in twelve** has red–green colour vision deficiency. The
+red/green apo-holo figure is a convention of the field, and it is illegible
+to them. The author cannot tell, because the colours look right to the
+author.
+
+GAWP treats that as a property of the figure rather than a footnote.
+
+**You can look through the other eye, and say so in the script.**
+
+| statement | what it simulates |
+|---|---|
+| `use protanopia vision` | protanopia (red-blind) |
+| `use deuteranopia vision` | deuteranopia (green-blind) |
+| `use tritanopia vision` | tritanopia (blue-blind) |
+| `use normal vision` | normal vision — the lens off |
+
+The viewport redraws as that reader sees it, and because it is a statement
+it is part of the script — it saves, replays and exports like any other
+line, so a figure can record that it was checked and a collaborator can
+re-run the check by replaying it. From the command line, `--simulate
+deuteranopia` does the same to an exported file.
+
+The transform is Viénot–Brettel–Mollon — to LMS, collapse the missing cone's
+response onto the plane the other two span, back again — which is what
+Coblis, Sim Daltonism and Color Oracle use, so a figure checked here and a
+figure checked by a reviewer's tool agree. It is applied in **linear light**,
+the step most implementations skip; doing it on gamma-encoded values gives
+colours that are too dark and too saturated, and would flatter a figure that
+is worse than it looks.
+
+**Meaning is never carried by hue alone where it can be avoided.** How far to
+trust a model is drawn as texture — *one texture per flag, and no colours*:
+
+| what it is | how it draws |
+|---|---|
+| not modelled, zero occupancy, sidechain not modelled | ghosted |
+| alternate conformation | hatched |
+| engineered mutation, fusion partner | outlined |
+| crystallisation additive, expression tag | dotted |
+
+A texture survives any colour vision, and it survives a greyscale print.
+
+**Every colouring carries a key.** A figure coloured by a property prints its
+legend and its scale, because a coloured figure without one cannot be read —
+and a flat-coloured figure under a property legend is the same fault
+inverted, so GAWP drops the legend rather than leave a false one standing.
+
+Chain colours are chosen the same way: successive chains are placed far apart
+on the hue wheel rather than walked around it, and they take the saturated
+step of the palette rather than the palest. Both were bugs this project
+shipped and fixed — pale pink beside pale mint on a white page is two chains
+nobody can tell apart.
 
 ## 🔒 Network, privacy and the ledger
 

@@ -26542,3 +26542,139 @@ spelling. It now builds the colour table from 6VXX and asserts a **late**
 residue of each protomer carries its own chain's slot — the assertion an
 atom-indexed lookup cannot survive, and the one the source match never made.
 A second test holds both paths at once.
+
+## 2026-12-18 — two rulings answered, and an accessibility feature that could not be written down
+
+Marc answered both camera sentences on the decision sheet and asked for a
+third thing in the same breath: *"lets also add colorvision grammar as this
+is a good accessibility feature, also update readme and site with an
+accesibility section."*
+
+### One · `turn` names a negative axis now
+
+`negative-named`, with the note *"Grammar should be aware of x y and z"*.
+
+| drag | before | after |
+|---|---|---|
+| `orbit(dx: +0.4)` | `22.9 degrees about y` | `22.9 degrees about y` |
+| `orbit(dx: -0.4)` | **`337.1 degrees about y`** | **`22.9 degrees about -y`** |
+| `roll(+25°)` | `335 degrees about z` | `25 degrees about -z` |
+
+`rotation(from:to:)` snapped to a NAMED axis wherever it could, and the only
+way to name an anti-aligned axis positively is to go the long way round it.
+Both spellings replay exactly, which is why no guard saw it for as long as
+it has shipped: the round-trip tests ask where the camera lands, never
+whether the sentence can be READ.
+
+**The replay bound is the angle's own rounding, not a slack threshold.** The
+sentence carries one decimal, so up to 0.05° of the turn is discarded before
+it is replayed; measured at 0.0198°. The test allows 0.06°, and it still
+discriminates — resolving `-y` to the wrong axis measured 0.1997° on
+2026-12-17, an order of magnitude larger, and that is the defect it exists
+to catch.
+
+**THE SAME LIST WAS SPELLED FOUR TIMES.** Marc's note asked for the grammar
+to know x, y and z, and finding where it did turned up `Vocab.axes`, the
+literal `["x", "y", "z"]` my own guard of 2026-12-17 had written beside it,
+and a private copy in `Generator` — under a comment calling itself *"a
+FOURTH spelling of one thing"* after a case mismatch had already dropped all
+19,000 multi-turn corpus items on it. Adding `-x`, `-y`, `-z` to one of
+those and not the others would have taught the model three axes while the
+parser took six. `GrammarVocabulary.turnAxes` is now the only list, and the
+file whose comment complains about the drift reads it.
+
+The automaton needed no regeneration: it never enumerated the axis position,
+which is the same thing that let `about banana` through in the first place.
+
+### Two · a pan says where the camera is
+
+`round-the-drag`. `CommandLayer.coordinate` wrote two decimals; `pan the
+view to` parses one; the card said `-4.25` and the camera sat at `-4.3`.
+
+**The decision card I wrote overstated the cost by about tenfold**, and it
+did so because I had not read far enough before asking. It warned that
+frozen records pinning newly generated drag lines would need regenerating.
+`GAWPApp` carries its OWN `coordinate`, already one decimal, and that is
+what writes the app's dragged pan, its zoom distance and its slab thickness
+— all three already round-tripped. The only caller of the two-decimal form
+was `CommandLayer`'s own pan-step sentence. Nothing stored changed.
+
+**And the replacement test was wrong on its first try.** It asserted the two
+camera formatters produce identical strings. They do not, and should not be
+made to: `Float(9.95) * 10` is exactly `99.5` and rounds away from zero to
+`10`, while the same value widened to `Double` is `99.4999…` and gives
+`9.9`. That is binary floating point, not a defect. The test asserts the
+property they actually share — at most one decimal — which is what their
+comments always claimed and what only one of them did.
+
+### Three · the accessibility check, sayable
+
+The simulation has existed since 2026-11-20 and had **no grammar reach at
+all**. A figure's script could not record that it had been checked.
+
+`use deuteranopia vision` needed **no new verb**, which is what §4's closed
+list requires: `use` already separates a style sheet from a saved view *"by
+the noun the phrase ends in — which is how a reader tells them apart too"*,
+and a lens is simply the third noun it takes.
+
+| | |
+|---|---|
+| lenses | protanopia, deuteranopia, tritanopia |
+| off | `use normal vision` |
+| chosen by | walking the script BACKWARDS, last one wins |
+| unknown lens | refused as a bad lens, not as a missing style sheet |
+
+The recogniser returns `ColourVision??`. `.some(nil)` means *this statement
+asks for no lens*; `nil` means *this is not about vision at all*. Flattening
+them would turn every style sheet in every script into a lens reset —
+pinned, and restoring the flattening fails the test.
+
+**Wired into the app and the CLI in the same edit.** One path plus a menu
+toggle sitting beside it is how "built but not wired" hides, and this
+project's commonest defect is a fix that reached one of the two paths that
+produce the same picture.
+
+### And the caveats came off
+
+Marc: *"remove the simulated rules, all of these figures are simulated, so
+the figure is what it is."* The CLI printed *"THIS FILE IS A CHECK, not the
+figure"* and the context bar read *"simulating <lens> — not the figure"*.
+Both are gone; both still NAME the lens, because that is provenance of the
+same family as `not modelled` beside it, and a lens left on is exactly the
+thing that goes unsaid until a figure has been tuned against it.
+
+### The README and the site, generated
+
+The lens table comes from `ColourVision.allCases` through `gawp-cli
+grammar`, the route the gesture table already uses, and a gate stage holds
+the README to the app. Controls: a renamed lens fails, a dropped lens fails,
+and a deleted table fails as *"nothing to compare"* rather than passing.
+
+### An instrument for the defect that took six figures to find
+
+The blue ribbon was found by rendering 1ATP six times and discarding three
+wrong diagnoses. Nothing measured it, and the reason is structural rather
+than bad luck: `ChainLegendTests.swatchesMatchTheFigure` compares the
+legend's swatches against `ColourScheme.indices(for:)` — the per-ATOM array —
+while the ribbon carries its own per-RESIDUE table. **A ribbon can be
+painted a colour that appears in no legend entry while every atom-level
+guard agrees the figure is correct.**
+
+`RibbonLegendTests` asserts the missing relationship: every slot the ribbon
+is drawn in is a slot the legend explains. Restoring the defect — `rank(of:
+"CA")` from 3 back to 0, so the backbone nitrogen wins again — fails it with
+`29 residues in slot 32`, the CPK blue, against a legend naming E and I.
+
+**ITS FIRST VERSION MEASURED SOMETHING THE FIGURE DOES NOT DRAW.** It read
+`ribbonResidueColours` whole and reported two residues outside the legend on
+code that was correct: 1ATP's two manganese ions. That array is sized by the
+structure's entire residue count, so it holds an entry for every ion, water
+and ligand — residues no ribbon geometry ever reads, carrying whatever
+colour their own atoms took. `RibbonSample.residueIndex` is the set actually
+drawn, and asking about that set is the difference between measuring the
+figure and measuring the buffer behind it.
+
+A false positive is the cheaper failure here, because it argues with you
+until you look. The same guard written to skip undrawn residues by guessing
+at residue names would have passed on both the correct figure and the broken
+one.

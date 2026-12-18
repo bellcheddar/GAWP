@@ -1707,11 +1707,31 @@ extension CommandLayer {
     /// ruling: Marc, 2026-11-27, *"zoom in means a fifth closer"*.
     static let panStep: Float = 0.2
 
-    /// The same two-decimal form the drag's own sentence uses, so a typed
-    /// pan and a dragged pan write numbers that look alike.
+    /// **ONE DECIMAL, BECAUSE `pan the view to` PARSES ONE.** Marc's ruling
+    /// of 2026-12-18, `round-the-drag`.
+    ///
+    /// This wrote two decimals, so the card said `pan the view to 12.5 3
+    /// -4.25` and the camera sat at `-4.3`. At most 0.05 Å — invisible in
+    /// the viewport, and a figure nobody would call wrong — but **§1 makes
+    /// the script the state**, and here it was not.
+    ///
+    /// The comments were the tell, and they asserted the opposite of the
+    /// truth: this one called two decimals *"the same two-decimal form the
+    /// drag's own sentence uses"*, while `angstroms` three lines below is
+    /// one decimal and is documented as *"the same shape the camera's own
+    /// sentences use"*. Both claimed to match the camera. One of them
+    /// disagreed with the parser.
+    ///
+    /// **The cost was a tenth of what the decision card estimated.** That
+    /// card warned about frozen records pinning newly generated drag lines.
+    /// `GAWPApp` carries its OWN one-decimal `coordinate`, and that is what
+    /// writes the app's dragged pan, its zoom distance and its slab
+    /// thickness — all three already round-tripped. The only caller of the
+    /// two-decimal form was the pan-step sentence below it. Nothing stored
+    /// changes and no record moves.
     static func coordinate(_ v: Float) -> String {
-        let r = (v * 100).rounded() / 100
-        return r == r.rounded() ? String(Int(r)) : String(format: "%.2f", r)
+        let r = (v * 10).rounded() / 10
+        return r == r.rounded() ? String(Int(r)) : String(r)
     }
 
     /// One decimal place, and no trailing `.0` — the same shape the camera's

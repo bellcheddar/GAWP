@@ -3677,7 +3677,29 @@ if [ "$(printf '%s' "$rm_vb" | wc -l | tr -d ' ')" -ne 0 ] \
   echo "       the grammar ships $vb, and every mention must agree." >&2
   exit 1
 fi
-echo "      README agrees with the app: $vb verbs, $nav_n live gestures"
+# **AND THE LENSES, for the reason the gesture table is here.** The
+# accessibility section names a statement per colour-vision lens. The lenses
+# are `ColourVision.allCases`; a README that lists one the app does not have
+# is a promise to a reader who needs it most, and "nothing to compare" is a
+# failure rather than a pass.
+vis_actual=$(printf '%s' "$G" | python3 -I -c '
+import json, sys
+for r in json.load(sys.stdin)["vision"]:
+    print(r["statement"])' | sort)
+vis_readme=$(grep -oE "use [a-z]+ vision" README.md | sort -u)
+if [ -z "$vis_readme" ]; then
+  echo "error: README names no colour-vision statement; the app ships:" >&2
+  printf '%s\n' "$vis_actual" | sed "s/^/         /" >&2
+  exit 1
+fi
+if [ "$vis_readme" != "$vis_actual" ]; then
+  echo "error: README's colour-vision statements are not what the app ships." >&2
+  echo "       README:" >&2; printf '%s\n' "$vis_readme" | sed "s/^/         /" >&2
+  echo "       app:" >&2;    printf '%s\n' "$vis_actual" | sed "s/^/         /" >&2
+  exit 1
+fi
+vis_n=$(printf '%s\n' "$vis_actual" | wc -l | tr -d " ")
+echo "      README agrees with the app: $vb verbs, $nav_n live gestures, $vis_n lenses"
 
 bd=$(grep -oE "\*\*[0-9]+ checks, 0 failures\*\*" BUILD.md \
      | grep -oE "[0-9]+" | head -1 || true)
