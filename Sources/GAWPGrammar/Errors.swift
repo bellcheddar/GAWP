@@ -75,6 +75,29 @@ public enum GrammarError: Error, Equatable, CustomStringConvertible {
     /// a preposition reads as "a clause is opening". For these refusals
     /// that guess is wrong every time, and a mask that calls a dead prefix
     /// viable lets a decoder walk into it and never get out.
+    /// **A COLOURING BY SOMETHING THAT IS NOT A COLOURING.**
+    ///
+    /// `colour the protein by bananas` parsed, canonicalised unchanged and
+    /// was written into the script. The figure then came out in whatever
+    /// the load default had chosen, with nothing said about the line — the
+    /// author asked for a colouring and got identity. §4 rule ② exists
+    /// because an uninterpretable figure is worse than no figure, and a
+    /// figure that quietly ignores a statement is the same fault earlier in
+    /// the pipeline.
+    ///
+    /// **THE SLOT STAYS OPEN FOR EVERYTHING THAT IS NOT A COLOURING.**
+    /// `compare the models by RMSD` and §12.3's `show the top 5 predictions
+    /// by ipTM as cartoon` name data `ColourProperty` does not own, and
+    /// Marc's 2026-12-18 `props: build-four-drop-two` ruling moved ipTM and
+    /// pTM out of the colouring list while leaving them sayable as
+    /// rankings. So the test is not the verb: it is whether the `by` will
+    /// decide a COLOUR, which `show` does only when the object carries no
+    /// count.
+    ///
+    /// The message offers the list, because a refusal that does not name
+    /// the answers is where a user stops — the same rule `unknownRamp` was
+    /// fixed to follow the same day after naming six of thirteen.
+    case notAColouring(String, said: String)
     case nothingMayFollow(String, got: String)
     /// **WHICH LINE, AND WHAT IT SAID.**
     ///
@@ -102,6 +125,13 @@ public enum GrammarError: Error, Equatable, CustomStringConvertible {
         case .meansTwoStatements(let said, let first, let second):
             return "\"\(said)\" is two statements, and a line is one. Write:"
                      + "\n  \(first)\n  \(second)"
+        case .notAColouring(let sentence, let said):
+            return "\"\(sentence)\" colours by \"\(said)\", which is not "
+                     + "a colouring GAWP knows, so the figure would come out "
+                     + "in whatever colour it already had. Pick one of: "
+                     + "\(ColourProperty.names.joined(separator: ", ")). To "
+                     + "RANK by \"\(said)\" rather than colour by it, give "
+                     + "the object a count — `show the top 5 … by \(said)`."
         case .measurementNeedsTwo(let said, let kind):
             return "\"\(said)\" names a measurement without the two things "
                      + "it is between, and GAWP will not choose them. Say "

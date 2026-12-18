@@ -131,6 +131,23 @@ public enum ColourProperty {
 
     /// Every spelling `canonical` accepts, longest first, as lowercase word
     /// lists — what a rewrite needs to find one at the end of a sentence.
+    /// **IS THIS THE FIRST WORDS OF A COLOURING, BUT NOT YET ALL OF THEM?**
+    ///
+    /// `local` is the start of `local resolution` and `secondary` of
+    /// `secondary structure`, and `temperature` of `temperature factor`.
+    /// The constrained decoder asks the parser whether a prefix is still
+    /// alive, so a refusal that says "not a colouring" must say
+    /// `.viablePrefix` for these and `.dead` only for a word no colouring
+    /// begins with. Marking them all dead would make every multi-word
+    /// colouring unreachable to the model — the guard would silently take
+    /// away three of the list it was written to protect.
+    public static func beginsAColouring(_ said: String) -> Bool {
+        let k = said.lowercased()
+        return spellingsByLength.contains {
+            $0.count > 1 && $0.first == k
+        }
+    }
+
     static let spellingsByLength: [[String]] = (names.map { $0.lowercased() }
         + Array(synonyms.keys))
         .map { $0.split(separator: " ").map(String.init) }

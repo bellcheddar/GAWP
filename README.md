@@ -62,7 +62,7 @@ and is what lets the script sit over the structure without hiding it. The
 pre-26 approximations for both were tried and removed: a blurred rectangle is
 not Liquid Glass, and a cloud model is not an on-device one.
 
-**How it is tested.** 27 verbs, **3,233 tests green**, and acceptance checks
+**How it is tested.** 27 verbs, **3,239 tests green**, and acceptance checks
 that are not unit tests at all: they run the built binary, read what it prints,
 and compare it against what the figure actually contains:
 **76 on the language** and the data, **93 on the figures**. Sixteen of
@@ -690,10 +690,22 @@ grammar — the sentences a structural biologist would actually type:
 
 | | | |
 |---|---|---|
-| **understood** | **84.2%** | the parser accepts it and it does what it says |
-| **refused** | 15.2% | not understood, so it goes to the model and comes back as a suggestion |
+| **understood** | **83.9%** | the parser accepts it and it does what it says |
+| **refused** | 15.5% | not understood, so it goes to the model and comes back as a suggestion |
 | **dead** | **0.6%** | parses but selects nothing in any structure |
 | **silently wrong** | **0** | — |
+
+**This number went DOWN on 2026-12-18, and the reason is the point.**
+`color by heteroatom` used to parse. It also coloured nothing — `heteroatom`
+is not one of the colourings GAWP draws, and the open `by` slot wrote the
+line into the script and moved on. That sentence was being counted
+*understood* while producing a figure that ignored it, which is the one
+thing the table above exists to rule out. It is refused now, by name, with
+the twenty-one colourings offered — so it leaves the understood band and
+joins the refused one, where it reaches the model and comes back as a
+suggestion. A figure that silently drops a line is worse than a sentence
+GAWP admits it cannot draw, and a coverage figure that counts the first as
+success is measuring the wrong thing.
 
 The last row is the one that matters. **Nothing in the dead band is silent:**
 in both cases GAWP says what it did not do, in terms that are true of the

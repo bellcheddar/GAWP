@@ -109,6 +109,23 @@ struct SpecExampleTests {
             + "and the grammar takes no code before the number; "
             + "`residue 403 of chain A` is the spelling that works, and "
             + "`the potassium` is the one a reader would write",
+        // **QUOTED IN STYLE.md'S ROW OF 2026-12-18 AS THE SENTENCE THAT
+        // SHOULD NOT HAVE PARSED, and on that day it stopped.**
+        //
+        // It is the example the whole open-property-slot change is about:
+        // it parsed, canonicalised unchanged, was written into the script
+        // and coloured nothing. The row quotes it so a reader can see what
+        // the guard prevents, which is the same argument as the three
+        // entries above — and the entry has to exist because R1 otherwise
+        // reads a backticked sentence in a spec as one that must parse.
+        //
+        // `exceptionsStillFail` is the half that matters: if the refusal is
+        // ever weakened, this goes red rather than quietly passing.
+        "colour the protein by bananas":
+            "a `by` that will decide a colour has to name a colouring; "
+            + "the slot stays open for `compare ... by RMSD` and for "
+            + "`show the top 5 ... by ipTM`, where the count makes it a "
+            + "ranking rather than a colouring",
         "select helix 12":
             "the grammar stops at the bare number; H12 is the spelling "
             + "that reaches the engine",

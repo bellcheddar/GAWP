@@ -27401,3 +27401,99 @@ first, naming another dictionary, reading the dictionary unordered, and the
 old spelling, which must keep passing) were each run against the pattern.
 It stays a source test only because `GAWPApp` is an executable target the
 tests cannot import.
+
+### 2026-12-18 — the open property slot, and the door it nearly shut
+
+`colour the protein by bananas` parsed, canonicalised unchanged, was
+written into the script, and coloured nothing. The figure came out in
+whatever the load default had chosen with nothing said about the line at
+all — the author asked for a colouring and got identity.
+
+**The discrimination is not the verb.** `colour` always colours. `show`
+colours too — `show the protein by b-factor as cartoon` is §4's own form —
+EXCEPT when the object carries a count, which makes the `by` a RANKING:
+§12.3's `show the top 5 predictions by ipTM as cartoon`, still sayable
+after Marc's `props: build-four-drop-two` ruling took ipTM out of the
+colouring list. Closing the slot by verb would have refused that sentence,
+so the rule reads `NounPhrase.count` and the accessor says why.
+
+**Checked against the specs before writing a line.** Every `colour … by X`
+in the specs and eval corpus names a known colouring; the only exceptions
+are `by bananas` and `by unicorn`, which exist to be refused. Of the four
+`show … by` forms, `by dssp` canonicalises to `secondary structure`, `by
+chain` is known, `by ipTM` carries a count, and `by default` is prose. The
+rule refuses nothing the project says.
+
+**It went in `Canon.parse`**, which the file's own comment already names as
+the only place every path shares — the CLI, the app's `submit`, and opening
+a `.gawp` file are three consumers, and that comment records what fixing
+two of them cost last time.
+
+**AND IT NEARLY REMOVED THREE COLOURINGS FROM THE LIST IT PROTECTS.**
+`Continuations.viability` is what the constrained decoder masks with, and
+its switch over `GrammarError` is exhaustive, so the new case had to be
+classified. The obvious answer is `.dead`: no continuation rescues `by
+bananas`. But three colourings are spelled in two words, and the parser
+cannot match a two-word spelling against one token — so `colour the protein
+by local` falls to the open slot and fires the new refusal on a prefix that
+is perfectly alive. Marking it dead would mean the fine-tuned model could
+never emit `local resolution` at all, with every test green. The case asks
+`ColourProperty.beginsAColouring` instead.
+
+**The first version of that guard tested the wrong thing.** It asserted
+`.viablePrefix` for `local`, `secondary` and `temperature` and failed two
+of three — because `secondary` and `temperature` are synonyms in their own
+right and canonicalise to `secondary structure` and `B-factor`, so they are
+`.complete`, a finished sentence. They failed for being better than
+expected. The property the decoder actually needs is the one all three
+share — NOT DEAD — with `local` named separately so the test still covers
+the prefix case if that ever changes, and `bananas` asserted dead so the
+check is not passing everything.
+
+**Two tests were green BECAUSE of the defect, and the gate found both.**
+`MaterialVocabularyTests` scans the app and the tester guide for backticked
+statements and checks each parses once its blank is filled. It filled every
+`…` with `ATP`, so the app's own suggestion `colour the protein by …`
+became `colour the protein by ATP` — a sentence that parsed and coloured
+nothing. One filler for every blank was only ever enough because the slot
+accepted anything; it tries the kinds the suggestions actually use now and
+requires one to work, the shape `MenuCatalogueTests.everyTemplateCompletes`
+already uses for its numeric blanks. `SceneTests.errors` asserted
+`SceneError` for `colour the protein by ipTM`; that sentence is refused at
+PARSE now, which is better on both counts that matter — it never enters the
+script, and `Canon.parse` is the one place the app, the CLI and an opened
+`.gawp` file all share. The test asserts the message still names the
+answers, which is what it was always about.
+
+**AND THE RUN THAT SAID IT WAS GREEN HAD MEASURED NOTHING.** Twice in one
+hour `test-fast.sh` was launched with a trailing `&` INSIDE a call already
+marked to run in the background. The harness then tracked the launcher,
+which exits in milliseconds; the completion notification fired against an
+almost-empty log, and `grep -c` for failures returned 0. Both logs in fact
+end "2 bundle(s) failed". Worse, the untracked run was still executing
+while the next change was being written, so it finished against a
+half-written tree — the one-thing-at-a-time rule broken without my knowing
+a run was in flight. The gate caught what the suite had not. Either
+mechanism alone is correct; together they report on the wrong process, and
+a log that does not end with its own summary line has not finished
+whatever the notification says.
+
+**The published coverage figure went DOWN, and that is the honest result.**
+The gate measured 83.9% understood against the README's 84.2%, and refused
+up from 15.2% to 15.5% — one sentence of 323. Finding WHICH one mattered
+more than fixing the number, so every corpus sentence was run through the
+new binary: `color by heteroatom`, line 96. It is a real PyMOL idiom, it
+used to parse, and it coloured nothing — `heteroatom` is not one of the
+twenty-one colourings, so the open slot wrote the line into the script and
+moved on. It was being counted UNDERSTOOD while producing a figure that
+ignored it, which is the exact thing the coverage table exists to rule out.
+The harness's own definition of the refused band is "honest, and it reaches
+the on-device model, which can ask", so the sentence moved from a
+dishonest success to an honest refusal.
+
+The README says so in the paragraph above the table rather than only
+carrying the new number: a published figure that drops between releases
+reads as a regression unless the reason is written next to it, and the
+reason here is that a lie stopped being counted as a success. The
+three-stage prose figure still reads 84%, which 83.9 rounds to, and
+`make-site.py` carries no copy of either number.

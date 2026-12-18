@@ -107,6 +107,22 @@ public enum Continuations {
             // Offering the model a prefix it would have to finish as a
             // `show` is how a masked decoder emits a sentence the parser
             // then refuses.
+            // **NOT A COLOURING IS DEAD — UNLESS IT IS THE FIRST WORD OF
+            // ONE.** `colour the protein by bananas` is dead: no
+            // continuation rescues it. But `colour the protein by local`
+            // is the start of `local resolution`, and `by secondary` of
+            // `by secondary structure`. The parser cannot match a two-word
+            // spelling against one token, so it falls to the open slot and
+            // the new refusal fires on a prefix that is perfectly alive.
+            //
+            // Calling those dead would keep the decoder from ever reaching
+            // `local resolution`, `secondary structure` or `temperature
+            // factor` — the guard would quietly remove three colourings
+            // from the list it exists to protect. This is the whole reason
+            // the case is not a plain `return .dead`.
+            case .notAColouring(_, let said):
+                return ColourProperty.beginsAColouring(said)
+                    ? .viablePrefix : .dead
             case .measurementNeedsTwo:
                 return .dead
             // **AND A SENTENCE WITH TOO MANY `and`s IS DEAD.** Adding words

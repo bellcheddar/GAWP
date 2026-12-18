@@ -27,6 +27,40 @@ public enum Canon {
                 o.text == "the difference map"
                 ? "show the difference map" : "show the map")
         }
+        // **A `by` THAT WILL DECIDE A COLOUR MUST NAME A COLOURING.**
+        //
+        // `colour the protein by bananas` parsed, canonicalised unchanged,
+        // was written into the script, and coloured nothing — the figure
+        // came out in whatever the load default had chosen with nothing
+        // said about the line at all.
+        //
+        // HERE, for the reason the rewrite above is here: this is the only
+        // place every path shares. The CLI, the app's `submit`, and opening
+        // a `.gawp` file are three consumers, and the comment above records
+        // what fixing two of them cost last time.
+        //
+        // The test is NOT the verb. `colour` always colours; `show` colours
+        // too (`show the protein by b-factor as cartoon` is §4's own form)
+        // EXCEPT when the object carries a count, which makes the `by` a
+        // ranking — §12.3's `show the top 5 predictions by ipTM as cartoon`,
+        // still sayable after Marc's `props: build-four-drop-two` ruling
+        // took ipTM out of the colouring list. Closing the slot by verb
+        // alone would refuse that sentence.
+        let willColour: Bool
+        switch st.verb {
+        case .colour: willColour = true
+        case .show:   willColour = st.object?.nounCount == nil
+        default:      willColour = false
+        }
+        if willColour,
+           let m = st.modifiers.first(where: { $0.kind == .byProperty }),
+           let said = m.operands.first,
+           // `sharpen the map by -50 Å²` carries a signed quantity in this
+           // same modifier kind, so a number is never a property name.
+           Double(said.replacingOccurrences(of: "-", with: "")) == nil,
+           ColourProperty.canonical(said) == nil {
+            throw GrammarError.notAColouring(st.render(), said: said)
+        }
         return st
     }
 

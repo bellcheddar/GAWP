@@ -220,14 +220,35 @@ struct SceneTests {
         #expect(a.script == b.script)
     }
 
+    /// **THE REFUSAL MOVED EARLIER ON 2026-12-18, AND THAT IS THE POINT.**
+    ///
+    /// `colour the protein by ipTM` used to reach `Scene.apply` and throw
+    /// `SceneError.unknownRamp`. It is now refused at PARSE, by
+    /// `Canon.parse`, because a `by` that will decide a colour has to name
+    /// a colouring — and ipTM left the colouring list the same afternoon
+    /// under Marc's `props: build-four-drop-two` ruling, while staying
+    /// sayable as a ranking.
+    ///
+    /// Earlier is better for two reasons worth writing down: the sentence
+    /// never enters the script, so a figure cannot be built carrying a line
+    /// that does nothing; and `Canon.parse` is the one place every path
+    /// shares, so the app, the CLI and an opened `.gawp` file all get the
+    /// same answer, which is what the three-consumers comment in that file
+    /// is about.
     @Test("an unknown style or an unconventional property is refused clearly")
     func errors() throws {
         var sc = try scene()
         // A property with no convention prompts a choice rather than a guess.
-        let err = #expect(throws: SceneError.self) {
+        let err = #expect(throws: (any Error).self) {
             try sc.apply(script: "colour the protein by ipTM")
         }
-        #expect(err?.description.contains("pLDDT") == true)
+        // The message still has to NAME the answers, wherever it is thrown
+        // from. That is the property this test was always about, and it is
+        // the rule `unknownRamp` itself was fixed to follow the same day
+        // after offering six of thirteen.
+        #expect("\(err!)".contains("pLDDT") == true)
+        #expect("\(err!)".contains("ipTM") == true,
+                "the refusal does not quote what was asked for")
         // Verbs that do not change the display are ignored, not rejected, so a
         // whole script can be replayed without filtering.
         #expect(try sc.apply(Canon.parse("look at the ligand")) == false)

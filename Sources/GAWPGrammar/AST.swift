@@ -648,6 +648,19 @@ public indirect enum ObjectPhrase: Equatable, Sendable {
         if case .conjunction(let list) = self { return list }
         return [self]
     }
+    /// **THE COUNT, IF THIS OBJECT IS A NOUN PHRASE THAT CARRIES ONE.**
+    ///
+    /// A count is what separates `show the top 5 predictions by ipTM` — a
+    /// RANKING — from `show the protein by b-factor`, a colouring. Only a
+    /// noun phrase can carry one: a reference (`the site`) and a literal
+    /// (`CAU of 2rh1`) name a thing already chosen, so there is nothing to
+    /// take the top of. `Canon.parse` reads this to decide whether a `by`
+    /// will decide a colour.
+    public var nounCount: CountSpec? {
+        if case .noun(let n) = self { return n.count }
+        return nil
+    }
+
     public var text: String {
         switch self {
         case .noun(let n): return Renderer.noun(n)

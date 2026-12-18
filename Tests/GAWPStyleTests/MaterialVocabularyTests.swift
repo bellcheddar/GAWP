@@ -114,13 +114,34 @@ struct SuggestedSyntaxTests {
                 // templates to: filling the blank makes a sentence. Left
                 // unhandled, this test said the app suggests a line that
                 // does not parse, which was true and not the point.
-                let filled = line
-                    .replacingOccurrences(of: "…", with: "ATP")
-                    .replacingOccurrences(of: "____", with: "30")
-                    .trimmingCharacters(in: .whitespaces)
+                // **ONE FILLER FOR EVERY BLANK WAS ONLY EVER ENOUGH
+                // BECAUSE THE PROPERTY SLOT ACCEPTED ANYTHING.**
+                //
+                // `…` stood for "whatever goes here" and was always filled
+                // with `ATP`, which made `colour the protein by …` into
+                // `colour the protein by ATP` — a sentence that parsed and
+                // coloured nothing. When the slot closed on 2026-12-18 this
+                // test went red, correctly: it had been green because of
+                // the defect, not in spite of it.
+                //
+                // A blank means different things in different templates, so
+                // try the handful of kinds the app's own suggestions use and
+                // require that ONE works — the same shape
+                // `MenuCatalogueTests.everyTemplateCompletes` uses for its
+                // numeric blanks. Requiring a PARTICULAR filler to work
+                // would be asserting which template this is, which the scan
+                // does not know.
+                let fillings = ["ATP", "chain", "30"]
                 checked += 1
                 let why = "\(file) suggests `\(line)`, which does not parse"
-                #expect((try? Canon.parse(filled)) != nil, "\(why)")
+                let ok = fillings.contains { f in
+                    let filled = line
+                        .replacingOccurrences(of: "…", with: f)
+                        .replacingOccurrences(of: "____", with: f)
+                        .trimmingCharacters(in: .whitespaces)
+                    return (try? Canon.parse(filled)) != nil
+                }
+                #expect(ok, "\(why)")
             }
         }
         #expect(checked >= 6, "\(checked) suggested statements found")
