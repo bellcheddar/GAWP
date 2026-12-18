@@ -1101,6 +1101,123 @@ func executeScript(_ script: Script, to outPath: String,
                       + "`load 1ubi as the mutant` names one.", to: &stdErr)
                 refusedAloud = true
             }
+        case .save where (statement.object?.text ?? "")
+                            .lowercased().contains("session"):
+            // **THE SESSION IS THE SCRIPT, and the script had nowhere to
+            // put it.** GRAMMAR.md §14, 2026-11-27: "the statements ARE the
+            // session", the file is a `.gawp` both binaries already read,
+            // and the app writes one through a save panel. A script has no
+            // panel, so until today `save the session` ran, wrote nothing,
+            // said nothing and exited 0.
+            //
+            // The name comes from the figure's own output path, which is
+            // the only destination a script has given. Marc's ruling of
+            // 2026-12-18: a default with a note beats a refusal.
+            //
+            // **ITS OWN LINE IS LEFT OUT, which the spec asks for in those
+            // words**: a saved session that contains `save the session`
+            // reaches it on reopening and raises a save panel at the person
+            // who just opened it.
+            let base = (outPath as NSString).deletingPathExtension
+            let named = statement.modifiers
+                .first { $0.kind == .asName }?.operands.first
+            let target = named.map { n -> String in
+                (base as NSString).deletingLastPathComponent.isEmpty
+                    ? n + ".gawp"
+                    : (base as NSString).deletingLastPathComponent
+                        + "/" + n + ".gawp"
+            } ?? base + ".gawp"
+            let body = script.statements
+                .filter { st in
+                    !(st.verb == .save
+                      && (st.object?.text ?? "").lowercased()
+                          .contains("session"))
+                }
+                .map { $0.render() }
+                .joined(separator: "\n") + "\n"
+            do {
+                try body.write(toFile: target, atomically: true,
+                               encoding: .utf8)
+                print("session   \(target)  "
+                      + "\(script.statements.count - 1) statement(s)"
+                      + (named == nil
+                         ? " · no name was given, so the figure's own path "
+                           + "named it" : ""))
+            } catch {
+                print("session   could not write \(target): \(error)",
+                      to: &stdErr)
+                refusedAloud = true
+            }
+        case .export where (statement.object?.text ?? "")
+                              .lowercased().contains("structure"):
+            // **COORDINATES, which `gawp-cli write` has written all along.**
+            // `CoordinateWriter` is in `GAWPData` and reached from the app
+            // and from that subcommand; a script asking for the same thing
+            // got silence. The format comes from the sentence, the path
+            // from the figure's own, and `CoordinateWriter.Refusal` is
+            // printed rather than swallowed — PDB's fixed columns cannot
+            // hold every structure and saying so is the point of it.
+            guard let s = loaded else { break }
+            let asked = statement.modifiers
+                .first { $0.kind == .asName }?.operands.first?.lowercased()
+            let ext = (asked == "cif" || asked == "mmcif") ? "cif" : "pdb"
+            guard let format = CoordinateWriter.Format(rawValue: ext)
+            else { break }
+            let target = (outPath as NSString)
+                .deletingPathExtension + "." + ext
+            var engine = SelectionEngine(structure: s)
+            engine.rankingProperty = nil
+            do {
+                let everything = try engine.resolve(
+                    Canon.parse("select atoms").object!)
+                let text = try CoordinateWriter.text(
+                    s, selection: everything, as: format, title: s.id)
+                try text.write(toFile: target, atomically: true,
+                               encoding: .utf8)
+                print("structure \(target)  \(everything.count) atom(s), "
+                      + "\(format.rawValue) · no path was given, so the "
+                      + "figure's own named it")
+            } catch let r as CoordinateWriter.Refusal {
+                print("structure REFUSED — \(r.reason)", to: &stdErr)
+                refusedAloud = true
+            } catch {
+                print("structure could not write \(target): \(error)",
+                      to: &stdErr)
+                refusedAloud = true
+            }
+        case .mutate:
+            // **THE FIGURE CLAIMED A MUTANT AND SHOWED WILD TYPE.**
+            //
+            // `.mutate` was in `GAWPApp.swift` three times, `runnableVerbs`
+            // included, and in this file not once — so the statement was
+            // recorded into the script, the script was embedded in the
+            // figure for `regenerate`, and the coordinates never moved.
+            // Measured: wild type rendered twice came to 433,903 bytes
+            // both times, the "mutant" to 433,932, which is +29 — exactly
+            // the length of `mutate residue 45 to alanine\n` and nothing
+            // else. `tryptophan` gave +32 for a 32-byte statement, though
+            // arginine→tryptophan would add atoms to any figure applying
+            // it. Found by the behavioural coverage check on the day it
+            // was written.
+            //
+            // **THE MEMBER, NOT JUST `loaded`.** The renderer reads
+            // `memberOrder.first` out of `members` and only falls back to
+            // `loaded` (see `primary` below), so mutating `loaded` alone
+            // would have printed a success over an unchanged figure — the
+            // same defect wearing the repair's clothes.
+            guard let s = loaded else { break }
+            let memberKey = memberOrder.first
+            let before = memberKey.flatMap { members[$0] } ?? s
+            let outcome = MutationDispatch.apply([statement], to: before)
+            for reason in outcome.refusals {
+                print("mutate    \(reason)", to: &stdErr)
+                refusedAloud = true
+            }
+            for said in outcome.applied { print("mutate    \(said)") }
+            if outcome.changed {
+                if let memberKey { members[memberKey] = outcome.structure }
+                if loaded?.id == before.id { loaded = outcome.structure }
+            }
         case .count:
             // **THE THIRD PATH, wired 2026-12-18.** The app answered a
             // `count` on its card and `gawp-cli count` answered one from

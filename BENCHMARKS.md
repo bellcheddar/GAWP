@@ -27715,3 +27715,142 @@ alone. The evidence prints BEFORE the trace, and no cheap preset exists:
 all twelve `JournalPreset` cases are publication quality. So the cost is
 per-render and not per-statement, which makes one batch for all 70 the
 shape to aim at.
+
+### 2026-12-18 — the behavioural check, and the six it found
+
+The band named that morning is now measured. Of the 70 sentences that were
+counted understood on the parser's word alone: **44 change the figure, 6
+execute and do nothing, 20 cannot be checked here** and say why.
+
+**THE METHOD IS DIFFERENTIAL, which is the only reason it means anything.**
+A list of evidence prefixes to grep for would have passed all seventy,
+because every render prints `wrote <file>`. Instead a baseline script is
+rendered once and each sentence is rendered on top of it, and the sentence
+must produce a line the baseline did not. Numbers are normalised to `#`
+first, so `settle 20 samples in 1.31s` is not mistaken for news. A sentence
+that changes nothing produces nothing new, and the method cannot pass it.
+
+**Positive control run, and it is the reason to believe the rest.** With
+that morning's `count` repair backed out and release rebuilt, the band goes
+from six to eight and names both count sentences — including `how many
+residues are within 4 Å of ATP`, which no hand-probe had tried. Restored
+and rebuilt, it returns to six.
+
+**The six, each confirmed by hand rather than inferred from the count:**
+
+- `zoom` and `orient` — both canonicalise to `look at` with nothing to look
+  at, and do nothing. `zoom on the ligand` works and prints `camera look at
+  the ligand`.
+- `rotate 180 degrees` → `turn the view 180 degrees`, silent, while `turn y
+  90` prints `camera turn 90.0° about y`. No axis, no effect, no complaint.
+- `save the session` — writes no file, prints nothing, exits 0.
+- `save the structure as a PDB file` → `export the structure as pdb` —
+  writes no coordinates, prints nothing, exits 0.
+- **`mutate residue 45 to alanine` is the worst of them.** `.mutate` appears
+  three times in `GAWPApp.swift`, including `runnableVerbs`, and **not once
+  in `ExecuteScript.swift`**. A figure records its own script so it can be
+  regenerated, so the statement is stored and never applied: the figure
+  claims a mutant and shows wild type. Proved rather than asserted —
+  wild-type rendered twice (433,903 bytes both, differing only in the known
+  two-byte wobble) against the mutant at 433,932, which is +29, exactly the
+  length of `mutate residue 45 to alanine\n`. Repeating with `tryptophan`
+  gave +32 for a 32-byte statement, though arginine→tryptophan would add
+  atoms to any figure that applied it. 1atp residue 45 is ARG; `gawp-cli
+  mutate` reports `ARG45 of chain E → ALA · 7 atom(s) out, 1 in`, so the
+  working path does change the structure.
+
+**Twenty are excluded, and two of those exclusions are the method's own
+limits rather than the language's.** Ten figure-export sentences ask for
+the render this check already forces, so the differential can never see
+them — they were in the first run's twenty and reporting them would have
+been a worse number than the one this band replaced. `call that the site`
+binds a name and shows nothing until something uses it. Four are answered
+by the command bar before the parser (`undo`, `pan left`, `show the
+sequence`, `help`) and only the app could check them. Two relative camera
+moves are not script statements. One would fetch over the network, which R7
+forbids.
+
+**And `call that` found a defect on its way out.** Run with a consumer —
+`select the ligand`, `call that the site`, `colour the site red` — the
+output carries two lines about one statement that contradict each other:
+*colour not applied — nothing in this structure is called 'the site'* and
+*colour the site red → palette index 25, 31 atoms*. The binding works and
+`UnappliedStatements` does not know about it, so the false notice sits
+beside the correct action. A message that is false in exactly the case it
+matters is worse than silence, which this repository has written down once
+already, beside `unalign`.
+
+The harness went from 35s to 2m07 for this, which is the cost of asking.
+Four new figures are cited in the README and held to the measurement by
+`ci.sh`; the check was extracted with `awk`, run against the real log, and
+then run four more times with each figure altered by one, each failing and
+naming its claim.
+
+### 2026-12-18 — all six, and Marc's ruling that kept the number
+
+Marc, asked which of the six to take first: *"Do them all"*. Then, on my
+proposal to refuse `rotate 180 degrees` for naming no axis: *"Surely
+'rotate 180 degrees' should work and not be refused? Unless an object is
+specified shouldn't it default to everything? Same for all other examples,
+a default is better than a refusal, with a note telling the user that a
+specific object was not named?"*
+
+**He was right twice over, and the second way is measurable.** My course was
+to refuse on the precedent of `about banana` (2026-12-17) and `zoom in`,
+which would have moved one sentence out of the understood band and read
+83.9%. His keeps every sentence working AND holds the figure at 84.2%. The
+precedent did not carry: `about banana` names an axis that does not exist
+and `zoom in` asks for a step size nobody chose, while `rotate 180 degrees`
+is complete but for a convention the whole field shares.
+
+**WHAT MAKES A DEFAULT SAFE IS THAT THE CANONICAL FORM RECORDS IT.** The
+default is supplied in `Canon`, not in the renderer, so `rotate 180
+degrees` canonicalises to `turn the view 180 degrees about y` and §1's
+claim that the script IS the state survives. Verified on the session file
+the fixed build writes: it contains `turn the view 180 degrees about y` and
+`look at atoms`, not the sentences as typed, so the figure replays exactly.
+A default that left the canonical form alone would have been 2026-12-17's
+silently dropped statement wearing the repair's clothes.
+
+`Statement.supplied` carries the note — one list rather than a message per
+verb — and is deliberately OUTSIDE equality, with a hand-written `==` to
+keep it there: §14 records that `CanonicalRoundTripTests` compares ASTs,
+and `turn the view 180 degrees about y` typed in full is the same
+instruction as `rotate 180 degrees` completed. A test asserts both halves —
+equal statements, differing notes.
+
+**THE MUTATION, PROVED BOTH WAYS BY THE SAME CONTROL.** Before: wild type
+rendered twice at 433,903 bytes each, the alanine "mutant" at 433,932 —
++29, exactly the statement's text and nothing else. After: wild type still
+433,903 twice, **alanine 432,735 (−1,168, the atoms are gone) and
+tryptophan 542,690 (+108,787, its ring is not)**. The figure moved because
+the coordinates did.
+
+Three independent confirmations arrived without being planned: the PDB the
+same script writes carries **3,064 atoms against 1atp's 3,070**, which is
+the 7-out-1-in the mutation reports; `grep` finds five ALA45 atoms in chain
+E; and `MutationDispatchTests` pins ARG→ARG as changed with an unchanged
+atom count, which is the same-size guard the app learned on 2026-11-29.
+
+**One trap was visible only by reading the renderer.** `ExecuteScript`
+builds its figure from `memberOrder.first` out of `members`, falling back
+to `loaded` — so wiring `loaded` alone would have printed a mutation
+success over an unchanged figure, which is worse than the silence it
+replaced. Both are updated, and the comment says why.
+
+**And the smaller wiring.** `save the session` writes the script as a
+`.gawp` named from the figure's own output path, **excluding its own line**
+— GRAMMAR.md §14 asks for that in those words, because a session
+containing `save the session` reaches it on reopening and raises a save
+panel at the person who just opened it. Verified: the file contains seven
+of the eight statements and no `save the session`. `export the structure as
+pdb` goes through `CoordinateWriter`, which the app and `gawp-cli write`
+have used all along.
+
+**The band is 0 and the checked count is 50, up from 44.** What the new
+tests cover and what they do not: `SuppliedDefaultsTests` and
+`MutationDispatchTests` are eleven tests over the canonicalisation and the
+dispatch, and NONE of them would catch the session or coordinate writers
+breaking, because those live in an executable no test target can import.
+The behavioural coverage check is their only guard, which is the same
+answer as for `count` and the reason that check exists.

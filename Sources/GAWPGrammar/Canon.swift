@@ -46,6 +46,33 @@ public enum Canon {
         // still sayable after Marc's `props: build-four-drop-two` ruling
         // took ipTM out of the colouring list. Closing the slot by verb
         // alone would refuse that sentence.
+        // **A DEFAULT WITH A NOTE, NEVER A REFUSAL.** Marc's ruling of
+        // 2026-12-18, `default-not-refusal`. Supplied HERE rather than in
+        // the renderer, which is the whole point: the canonical form has to
+        // carry the default or the script stops being the state, and
+        // `ViewStatements` already proved what the alternative looks like —
+        // a bare `look at` hits `guard let object … else { continue }` and
+        // a bare `turn` hits the same thing for its axis, so both
+        // canonicalised to themselves and moved no camera at all.
+        //
+        // The axis is `y` because that is the turntable every viewer in the
+        // field spins about, and the object is `atoms` because that is what
+        // `look at everything` already canonicalises to — neither invents a
+        // spelling this grammar did not have.
+        if st.verb == .turn,
+           !st.modifiers.contains(where: { $0.kind == .aboutAxis }) {
+            st.modifiers.append(Modifier(kind: .aboutAxis,
+                                         canonical: "about y",
+                                         operands: ["y"]))
+            st.supplied.append("no axis was named, so y was used")
+        }
+        if st.verb == .lookAt, st.object == nil,
+           !st.modifiers.contains(where: { $0.kind == .alongAxis }) {
+            st.object = .noun(NounPhrase(entity: .atoms))
+            st.supplied.append("nothing was named to look at, so the whole "
+                               + "structure was framed")
+        }
+
         let willColour: Bool
         switch st.verb {
         case .colour: willColour = true

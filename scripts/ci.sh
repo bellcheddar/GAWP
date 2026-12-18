@@ -3800,7 +3800,18 @@ unchecked = one(r"^\s+(\d+)\s+UNCHECKED:", log, "unchecked count",
                 "the coverage log")
 understood_n = one(r"^understood\s+(\d+)\s", log, "understood count",
                    "the coverage log")
-checked = str(int(understood_n) - int(unchecked))
+resolved = str(int(understood_n) - int(unchecked))
+# **THE BEHAVIOURAL BANDS, 2026-12-18.** The three the render pass splits
+# the unchecked band into. `did_nothing` is the one that matters: six
+# sentences execute, report nothing and fail at nothing, and the README
+# names every one. A number that is allowed to drift is a number nobody
+# has to fix, and this is the last one that should be.
+did = one(r"^\s+(\d+)\s+of those, DID something", log,
+          "behaviour count", "the coverage log")
+did_nothing = one(r"^\s+(\d+)\s+of those, executed and printed NOTHING",
+                  log, "silent-on-execution count", "the coverage log")
+not_checkable = one(r"^\s+(\d+)\s+of those, this harness cannot run", log,
+                    "not-checkable count", "the coverage log")
 
 # What the README publishes. `\*{0,2}` so re-bolding a cell does not silence
 # the check — the lesson of the acceptance-count grep, which matched the
@@ -3814,12 +3825,18 @@ claims = [
                     readme, "refused row", "the README"), refused),
     ("dead", one(r"\|\s*\*{0,2}dead\*{0,2}\s*\|\s*\*{0,2}([\d.]+)%",
                  readme, "dead row", "the README"), dead_pct),
-    ("the checked half of the understood band",
-     one(r"of those, checked \|\s*(\d+)\s*\|", readme,
-         "checked row", "the README"), checked),
-    ("the unchecked half of the understood band",
-     one(r"of those, unchecked \|\s*(\d+)\s*\|", readme,
-         "unchecked row", "the README"), unchecked),
+    ("the resolved half of the understood band",
+     one(r"a selection resolved \|\s*(\d+)\s*\|", readme,
+         "resolved row", "the README"), resolved),
+    ("the sentences whose figure changed",
+     one(r"the figure changed \|\s*(\d+)\s*\|", readme,
+         "figure-changed row", "the README"), did),
+    ("the sentences that executed and did nothing",
+     one(r"executed and did nothing\*{0,2} \|\s*\*{0,2}(\d+)", readme,
+         "did-nothing row", "the README"), did_nothing),
+    ("the sentences this harness cannot check",
+     one(r"not checkable here \|\s*(\d+)\s*\|", readme,
+         "not-checkable row", "the README"), not_checkable),
     ("silently wrong",
      one(r"\|\s*\*{0,2}silently wrong\*{0,2}\s*\|\s*\*{0,2}(\d+)",
          readme, "silently-wrong row", "the README"), silent),

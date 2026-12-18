@@ -1,4 +1,6 @@
 import Testing
+import Foundation
+import GAWPData
 @testable import GAWPGrammar
 @testable import GAWPStyle
 
@@ -66,10 +68,10 @@ struct MutationWiringTests {
         // From the file's own atoms, every time.
         #expect(body.contains("guard let pristine"),
                 "applyMutations does not start from the file's own atoms")
-        #expect(body.contains("var current = pristine"),
+        #expect(body.contains("to: pristine"),
                 "the mutations are not replayed from the original")
-        #expect(body.contains("verb == .mutate"),
-                "it does not read the script's mutate lines")
+        #expect(body.contains("MutationDispatch.apply"),
+                "it does not apply the script's mutate lines")
         // And a replay re-derives them: an edit or an undo must not leave a
         // mutation in the coordinates.
         guard let rebuild = src.range(of: "private func rebuildFromScript()")
@@ -80,6 +82,38 @@ struct MutationWiringTests {
         let replay = String(src[rebuild.upperBound...].prefix(1200))
         #expect(replay.contains("applyMutations()"),
                 "a script replay leaves the mutated coordinates in place")
+    }
+
+    /// **THE SAME PROPERTY, ASKED OF THE CODE RATHER THAN OF ITS
+    /// SPELLING.** The test above greps the app for `to: pristine` because
+    /// `GAWPApp` is an executable no test target can import. That is the
+    /// fifth source-text check in this repository and it broke, as they all
+    /// do, on an edit that changed nothing it cared about: the body used to
+    /// read `var current = pristine` and the mutation arithmetic moved into
+    /// `MutationDispatch` on 2026-12-18.
+    ///
+    /// **The extraction is what makes the real question askable.** Replaying
+    /// from the original means applying the same lines twice lands in the
+    /// same place, and dropping a line undoes it — neither of which a
+    /// substring can tell you, and both of which are the actual promise.
+    @Test("replaying from the original is idempotent, and dropping a line undoes it")
+    func replayIsIdempotent() throws {
+        let wild = try StructureFile.read(
+            contentsOf: URL(fileURLWithPath: "fixtures/cif/1atp.cif"))
+        let one = try Canon.parse("mutate residue 45 to alanine")
+        let two = try Canon.parse("mutate residue 46 to alanine")
+
+        let once = MutationDispatch.apply([one, two], to: wild)
+        let again = MutationDispatch.apply([one, two], to: wild)
+        #expect(once.structure.atomCount == again.structure.atomCount,
+                "replaying the same script landed somewhere else")
+
+        // Dropping the second line must undo it, not keep it.
+        let dropped = MutationDispatch.apply([one], to: wild)
+        #expect(dropped.structure.atomCount > once.structure.atomCount,
+                "removing a mutate line left its mutation in the atoms")
+        #expect(dropped.structure.atomCount < wild.atomCount,
+                "the remaining mutation stopped being applied too")
     }
 
     /// **THE VIEWPORT KEYS ON THE ATOMS, NOT ON THE FILE'S NAME.**

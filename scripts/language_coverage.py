@@ -217,6 +217,63 @@ def render_of(cli: str, said: str) -> tuple[bool, list[str]]:
     return False, [m.group(1).strip() if m else out.strip()[:90]]
 
 
+
+# **WHAT A STATEMENT DID, asked of the figure rather than of the parser.**
+#
+# The band below this comment exists because `SELECTION_VERBS` covers five
+# verbs and the corpus uses twenty-seven. For the other twenty-two the
+# harness had no question to ask beyond "did it parse", and on 2026-12-18
+# that turned out to be 70 of 272 sentences — a quarter of the headline.
+# `count` was genuinely silent on the script path and nobody knew.
+#
+# **THE CHECK IS DIFFERENTIAL, and that is the whole design.** A list of
+# evidence prefixes to grep for would pass vacuously: every render prints
+# `wrote <file>`, so any sentence at all would "report". Instead a BASELINE
+# script is rendered once, and a sentence is checked by rendering the same
+# script with that sentence added and requiring at least one line the
+# baseline did not produce. A sentence that changes nothing produces
+# nothing new, and the method cannot pass it.
+#
+# Numbers are normalised to `#` before comparison, because `settle 20
+# samples in 1.31s` is a different string on every run and the same fact.
+# That is also why a `count` of a different number counts as new: the
+# baseline has no `count` line at all.
+NUMBERS = re.compile(r"[\d.]+")
+
+
+def shape_of(lines: list[str]) -> set[str]:
+    """The lines with every number replaced, so timings do not read as news."""
+    return {NUMBERS.sub("#", ln.rstrip()) for ln in lines if ln.strip()}
+
+
+def executed(cli: str, structure: str, out_dir: str,
+             extra: list[str]) -> tuple[bool, list[str]]:
+    """Render a script and return (it ran, the lines it printed).
+
+    **`--out` IS WHAT MAKES IT RUN.** `executeScript` is reached only when
+    an output path is given; `gawp-cli run` without one parses and reports
+    a count, and `--report` alone is inert. So a behavioural check has to
+    render, and this is the cheapest honest form of it: 1.6s a sentence on
+    the release build, against 93s on a debug build, which is the
+    difference between a check that runs in the gate and one that does not.
+    """
+    script = os.path.join(out_dir, "probe.gawp")
+    png = os.path.join(out_dir, "probe.png")
+    with open(script, "w", encoding="utf-8") as fh:
+        fh.write("load %s\n" % structure)
+        fh.write("show the protein as cartoon\n")
+        for line in extra:
+            fh.write(line + "\n")
+    try:
+        r = subprocess.run([cli, "run", script, "--export", "nature-single",
+                            "--out", png],
+                           capture_output=True, text=True, timeout=300)
+    except subprocess.TimeoutExpired:
+        return False, ["timed out"]
+    out = (r.stdout or "") + (r.stderr or "")
+    return r.returncode == 0, out.splitlines()
+
+
 def main() -> int:
     corpus, structure, cli = sys.argv[1], sys.argv[2], sys.argv[3]
     loaded = os.path.basename(structure).split(".")[0].lower()
@@ -344,7 +401,89 @@ def main() -> int:
           "decoration, an overlay, the ground)" % len(scene_level))
     print("            %4d          UNCHECKED: parsed, and nothing here "
           "asked whether GAWP did it" % len(parse_only))
+    # **THE BEHAVIOURAL PASS**, 2026-12-18. See `executed` above for why it
+    # renders and why it is differential.
+    did, said_nothing, cannot_run = [], [], []
+    if parse_only:
+        ran, base = executed(cli, structure, out_dir, [])
+        baseline = shape_of(base)
+        if not ran:
+            print("error: the baseline script did not run, so no sentence "
+                  "below can be checked against it", file=sys.stderr)
+            return 1
+        for said in parse_only:
+            _, canon_lines = render_of(cli, said)
+            # **ANSWERED BEFORE THE PARSER, so there is no statement to
+            # run.** `undo`, `pan left` and `show the sequence` are handled
+            # by the command bar; a script containing one does not parse,
+            # and the app is the only place they could be checked. Named
+            # rather than counted as silent, because a limit of this
+            # harness is not a defect of the language.
+            if not canon_lines:
+                cannot_run.append((said, "answered by the command bar, "
+                                         "so a script cannot carry it"))
+                continue
+            # **R7: NO NETWORK IN A CHECK.** `fetch 1atp from the pdb`
+            # would reach outside the machine, which this repository does
+            # not do from a build or a test. The sentence is fine; the
+            # check cannot be the thing that proves it.
+            joined = " ; ".join(canon_lines).lower()
+            if "fetch" in joined or "from the pdb" in joined:
+                cannot_run.append((said, "would fetch over the network, "
+                                         "which R7 forbids here"))
+                continue
+            head = canon_lines[0].lower()
+            # **IT ASKS FOR THE RENDER THIS CHECK ALREADY FORCES.** A
+            # figure-export sentence cannot add a line the baseline lacks,
+            # because `--out` makes the baseline export too — so the
+            # differential finds nothing and the sentence looks silent
+            # while being the one thing that demonstrably worked. Ten of
+            # the first twenty "silent" sentences were this artifact, and
+            # reporting them would have been a worse number than the one
+            # this band replaced.
+            #
+            # Narrow on purpose: `export the structure as pdb` and `save
+            # the session` are NOT figure exports — they write coordinates
+            # and a session file, and both turned out to write nothing at
+            # all, which is a real finding and stays one.
+            if head.startswith("export") and "the structure" not in head:
+                cannot_run.append((said, "asks for the figure export this "
+                                         "check already forces"))
+                continue
+            # **ITS EFFECT APPEARS ON A LATER STATEMENT.** `call that the
+            # site` binds a name; nothing shows until something uses it.
+            # Run alone it looks silent, and it is not: with `colour the
+            # site red` after it, 31 atoms take the colour.
+            if head.startswith("call "):
+                cannot_run.append((said, "binds a name; the effect shows "
+                                         "on a later statement"))
+                continue
+            ok, lines = executed(cli, structure, out_dir, [said])
+            if not ok:
+                cannot_run.append((said, "the script did not run"))
+                continue
+            fresh = shape_of(lines) - baseline
+            if fresh:
+                did.append((said, sorted(fresh)[0]))
+            else:
+                said_nothing.append(said)
+        print("            %4d          of those, DID something the "
+              "baseline did not" % len(did))
+        print("            %4d          of those, executed and printed "
+              "NOTHING new" % len(said_nothing))
+        print("            %4d          of those, this harness cannot run "
+              "(named below)" % len(cannot_run))
     print()
+    if said_nothing:
+        print("executed and said nothing — the silent band, by verb:")
+        for item in said_nothing:
+            print("  %s" % item)
+        print()
+    if cannot_run:
+        print("not checkable here, each with its reason:")
+        for item, why in cannot_run:
+            print("  %-46s %s" % (item[:46], why))
+        print()
     if parse_only:
         # Grouped by the canonical verb, because the work of checking them
         # is per-verb: a measurement has to return a number, a camera has

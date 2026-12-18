@@ -738,6 +738,19 @@ public struct Modifier: Equatable, Sendable {
 }
 
 public struct Statement: Equatable, Sendable {
+    /// **`supplied` IS NOT PART OF WHAT A STATEMENT MEANS**, so it is not
+    /// part of equality. `turn the view 180 degrees about y` typed in full
+    /// and `rotate 180 degrees` completed by the rule above are the same
+    /// instruction and must compare equal — §14 records that
+    /// `CanonicalRoundTripTests` compares ASTs, and a note about HOW a
+    /// sentence was read would have made two identical instructions differ.
+    public static func == (a: Statement, b: Statement) -> Bool {
+        a.verb == b.verb && a.verbPhrase == b.verbPhrase
+            && a.object == b.object && a.modifiers == b.modifiers
+            && a.bindings == b.bindings
+            && a.trailingComment == b.trailingComment
+    }
+
     public var verb: Verb
     /// Overrides `verb.canonical` on render for the two-word `call that` /
     /// `call those` forms (GRAMMAR.md §4).
@@ -746,6 +759,23 @@ public struct Statement: Equatable, Sendable {
     public var modifiers: [Modifier] = []
     public var bindings: [FreezeBinding] = []
     public var trailingComment: String?
+
+    /// **CONVENTIONS GAWP FILLED IN, so it can say that it did.**
+    ///
+    /// Marc's ruling of 2026-12-18, `default-not-refusal`: a sentence that
+    /// leaves out something the field already agrees on should WORK and say
+    /// what was assumed, not be refused. `rotate 180 degrees` names no axis
+    /// and `zoom` names no object; both used to canonicalise to themselves
+    /// and then hit a `continue` in `ViewStatements`, which is the silently
+    /// dropped statement of 2026-12-17 in another costume.
+    ///
+    /// The default is recorded in the CANONICAL FORM — `turn the view 180
+    /// degrees about y` — so §1's claim that the script is the state holds
+    /// and the figure replays exactly. This field is the note that goes
+    /// with it, so the user learns the axis was not theirs. One list rather
+    /// than a message per verb, because "the same rule written out per call
+    /// site" is the defect this repository finds most often.
+    public var supplied: [String] = []
 
     public var isFrozen: Bool { !bindings.isEmpty }
 

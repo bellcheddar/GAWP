@@ -62,7 +62,7 @@ and is what lets the script sit over the structure without hiding it. The
 pre-26 approximations for both were tried and removed: a blurred rectangle is
 not Liquid Glass, and a cloud model is not an on-device one.
 
-**How it is tested.** 27 verbs, **3,252 tests green**, and acceptance checks
+**How it is tested.** 27 verbs, **3,264 tests green**, and acceptance checks
 that are not unit tests at all: they run the built binary, read what it prints,
 and compare it against what the figure actually contains:
 **76 on the language** and the data, **93 on the figures**. Sixteen of
@@ -691,11 +691,54 @@ grammar — the sentences a structural biologist would actually type:
 | | | |
 |---|---|---|
 | **understood** | **84.2%** | the parser accepts it |
-| &nbsp;&nbsp;· of those, checked | 202 | a selection was resolved against a real structure and found atoms |
-| &nbsp;&nbsp;· of those, unchecked | 70 | it parsed, and this harness did not ask whether GAWP then did it |
+| &nbsp;&nbsp;· of those, a selection resolved | 202 | it found atoms in a real structure |
+| &nbsp;&nbsp;· of those, the figure changed | 50 | it was rendered, and printed something the same figure without it did not |
+| &nbsp;&nbsp;· of those, **executed and did nothing** | **0** | six on the day the check was written; all six fixed |
+| &nbsp;&nbsp;· of those, not checkable here | 20 | each with its reason in the harness output |
 | **refused** | 15.2% | not understood, so it goes to the model and comes back as a suggestion |
 | **dead** | **0.6%** | parses but selects nothing in any structure |
 | **silently wrong** | **0** | — |
+
+**THE SIX WERE REAL, AND THEY WERE FIXED THE DAY THEY WERE FOUND.**
+`zoom` and `orient` (both `look at` with nothing to look at), `rotate 180
+degrees` (no axis, while `turn y 90` worked), `save the session`, `save the
+structure as a PDB file`, and `mutate residue 45 to alanine`. Each was
+confirmed by hand, not inferred from the count. The last was the worst of
+them: a figure records its own script so it can be regenerated, so a script
+saying `mutate residue 45 to tryptophan` produced a **wild-type figure
+carrying a provenance record that claimed a mutant**. Proved by rendering
+wild type twice and the mutant once — the only difference was 29 bytes for
+`alanine` and 32 for `tryptophan`, exactly the length of the statement text
+stored in the file. **The same control is how the repair was proved:** wild
+type still renders identically twice at 433,903 bytes, while alanine now
+gives 432,735 — 1,168 smaller, because the atoms are gone — and tryptophan
+542,690, because its ring is not.
+
+**Five of the six now WORK rather than refusing, which is Marc's ruling of
+2026-12-18** (`default-not-refusal`): a sentence that leaves out something
+the field already agrees on should be obeyed and told what was assumed. So
+`rotate 180 degrees` turns about y and says the axis was not named, `zoom`
+and `orient` frame the whole structure, and the two saves take their
+filename from the figure's own. What makes a default safe is that **the
+canonical form records it** — the script a figure carries says `turn the
+view 180 degrees about y`, so it replays exactly and a reader sees which
+axis turned. Refusing would have taught the user nothing and cost the
+coverage figure three tenths of a point; this kept it at 84.2% and fixed
+all six.
+
+The row above them is not a different reading of the same thing. **"Silently
+wrong: 0" is true of what it measures** — a SELECTION that reports success
+having matched no atoms — and these six are non-selection verbs that do
+nothing at all. Two bands, two definitions, and the second one existed for
+one day before it found six.
+
+**THE CHECK IS DIFFERENTIAL, which is what stops it passing vacuously.**
+Every render prints `wrote <file>`, so a list of hopeful prefixes to grep
+for would have "verified" all seventy. Instead the same script is rendered
+without the sentence and with it, and the sentence has to produce a line
+the baseline did not. Run with the `count` repair of that morning backed
+out, the band goes from six to eight and names both count sentences —
+including one no hand-probe had tried.
 
 **THE SECOND ROW IS THE HONEST ONE, and it used to be missing.** The
 harness resolves a selection against a real structure and counts the atoms
