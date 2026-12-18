@@ -33,9 +33,15 @@ public enum SceneError: Error, CustomStringConvertible, Equatable {
         case .unknownStyle(let s):
             "'\(s)' is not one of GAWP's fourteen styles"
         case .unknownRamp(let p):
+            // **THE LIST IS READ, NOT RETYPED.** This sentence named six
+            // properties when `Ramps.default` knew thirteen — every one
+            // added since it was written was missing, including the four
+            // that started drawing the same afternoon. A refusal that
+            // names half the answers reads as though the other half do not
+            // exist, and sends somebody to ask for a feature that shipped.
             "no ramp is defined for '\(p)'. Name one explicitly, or pick a "
-            + "property with a convention (pLDDT, PAE, B-factor, conservation, "
-            + "charge, RMSF)."
+            + "property with a convention ("
+            + Ramps.conventionalProperties.joined(separator: ", ") + ")."
         case .verbNotDisplay(let v):
             "'\(v)' does not change what is displayed"
         }

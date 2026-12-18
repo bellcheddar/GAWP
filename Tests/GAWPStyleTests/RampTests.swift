@@ -3,6 +3,9 @@ import Foundation
 // For `DensitySupportCriteria`, so the key's threshold and the selection's
 // can be compared rather than both written out as 0.8.
 import GAWPData
+// For `GrammarVocabulary.properties`, so the refusal's list is checked
+// against what the GRAMMAR accepts, not against a second hand-written one.
+import GAWPGrammar
 @testable import GAWPStyle
 
 @Suite("Ramps")
@@ -147,6 +150,37 @@ struct RampTests {
         #expect(b.entries.count == 5)
         #expect(b.entries.first?.label == "0 Å²")
         #expect(b.entries.last?.label == "100 Å²")
+    }
+
+    /// **THE REFUSAL NAMED SIX OF THIRTEEN, 2026-12-18.**
+    ///
+    /// `SceneError.unknownRamp` is what anyone typing `colour the protein by
+    /// bananas` is told, and it carried a hand-written list: "pick a
+    /// property with a convention (pLDDT, PAE, B-factor, conservation,
+    /// charge, RMSF)". `Ramps.default(for:)` answered thirteen. Occupancy,
+    /// chain, secondary structure and rainbow had been absent from that
+    /// sentence since the day each was added, and depth, flexibility, RSCC
+    /// and RMSD joined them within hours of starting to draw.
+    ///
+    /// **Advice that names half the answers reads as though the other half
+    /// do not exist.** The message reads `conventionalProperties` now, and
+    /// this is the test that the list and the lookup cannot part company:
+    /// every name in the list must resolve to a ramp, and every property
+    /// the lookup knows must be in the list.
+    @Test("the refusal names every ramp, and only ramps")
+    func theRefusalNamesEveryRamp() {
+        for name in Ramps.conventionalProperties {
+            #expect(Ramps.default(for: name) != nil,
+                    "the refusal offers `\(name)` and `Ramps.default` has no ramp for it, so following GAWP's own advice gives the same refusal again")
+        }
+        // The other direction, which is the one that went stale: a property
+        // the lookup knows and the sentence does not.
+        let advertised = Set(Ramps.conventionalProperties.map { $0.lowercased() })
+        for property in GrammarVocabulary.properties.map({ $0.lowercased() })
+        where Ramps.default(for: property) != nil {
+            #expect(advertised.contains(property),
+                    "`colour by \(property)` draws, and the refusal that lists what draws does not mention it")
+        }
     }
 
     /// **A KEY WITH TWO ENTRIES ON A NINE-COLOUR FIGURE, 2026-12-18.**

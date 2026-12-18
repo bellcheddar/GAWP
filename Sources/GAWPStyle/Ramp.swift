@@ -638,6 +638,27 @@ public enum Ramps {
     /// The default ramp for a property (`STYLE.md` §4 table). Returning nil
     /// rather than a fallback is deliberate: a property with no convention
     /// should prompt a choice, not get a guess.
+    /// **THE PROPERTIES THAT HAVE A CONVENTION, enumerable since
+    /// 2026-12-18 because a refusal was reading a hand-written copy of
+    /// them.** `SceneError.unknownRamp` told anyone who typed `colour the
+    /// protein by bananas` to "pick a property with a convention (pLDDT,
+    /// PAE, B-factor, conservation, charge, RMSF)" — six, when this
+    /// function knew thirteen. Occupancy, chain, secondary structure and
+    /// rainbow had been missing from that sentence since they were added,
+    /// and depth, flexibility, RSCC and RMSD joined them the same afternoon
+    /// they started drawing. **Advice that names half the answers reads as
+    /// though the other half do not exist**, which is worse than no advice:
+    /// it sends somebody to ask for a feature that shipped.
+    ///
+    /// The canonical display spelling, so the message reads as GAWP writes
+    /// it. Derived from the switch below rather than beside it, and
+    /// `RampTests.theRefusalNamesEveryRamp` holds the two together.
+    public static let conventionalProperties: [String] = [
+        "pLDDT", "PAE", "B-factor", "occupancy", "conservation", "charge",
+        "electrostatics", "RMSF", "flexibility", "depth", "RSCC", "RMSD",
+        "chain", "secondary structure", "rainbow",
+    ]
+
     public static func `default`(for property: String) -> Ramp? {
         switch property.lowercased() {
         case "plddt": pLDDT

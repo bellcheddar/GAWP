@@ -27277,3 +27277,51 @@ not fail** — which is the only reason to run the inverted case at all.
 re-runs were bought by two stale citations the first run found and one the
 first run could not find, and every one of the three was a measurement with
 more than one place to write it down.
+
+### 2026-12-18 — the refusal that named six of thirteen
+
+Chasing the open property slot found something else first. `colour the
+protein by bananas` parses and is written into the script, and the question
+was whether the parser should refuse it. **It is already refused where it
+matters**: `gawp-cli render … "colour the protein by bananas"` answers
+
+    colour    by bananas NOT DRAWN in v1 — is not a colouring GAWP knows.
+              Try: chain, element, B-factor, occupancy, charge, rainbow,
+              hydrophobicity, secondary structure, pLDDT, RMSF, PAE,
+              conservation, electrostatics, local resolution, chemistry,
+              motif, domain, depth, flexibility, RSCC, RMSD
+
+— all twenty-one, today's four included, through `ColourProperty.names`.
+So the designed mechanism works and the queued task's premise was wrong.
+
+**But a SECOND refusal for the same situation carried a hand-written list.**
+`SceneError.unknownRamp` said "pick a property with a convention (pLDDT,
+PAE, B-factor, conservation, charge, RMSF)" — six, when `Ramps.default`
+knew thirteen. Occupancy, chain, secondary structure and rainbow had been
+absent from that sentence since the day each was added; depth, flexibility,
+RSCC and RMSD joined them within hours of starting to draw. **Advice that
+names half the answers reads as though the other half do not exist**, which
+sends somebody to ask for a feature that shipped. It reads
+`Ramps.conventionalProperties` now, and `RampTests.theRefusalNamesEveryRamp`
+holds the list and the lookup together in both directions — it fails when a
+drawable property is dropped from the list, and when the list offers one
+that has no ramp. Both controls were run.
+
+**AND THE TYPE THAT CARRIES THAT MESSAGE IS REACHED BY NOTHING.**
+`GAWPRender.Scene` has a full `apply(_ statement:)` implementation — show,
+recolour, appearance, decorations — beside the `SceneState`/`CommandLayer`
+path the app and the CLI actually use. Grepping `\bScene\b` across
+`Sources/GAWPApp`, `Sources/gawp-cli` and `Sources/GAWPStyle` finds exactly
+one match that is not `SceneState`, `SceneRenderer`, `JournalledScene`,
+`SceneError` or `ResolvedScene`: `var body: some SwiftUI.Scene`. Inside
+`GAWPRender` itself: none. Only `SceneTests` exercises it.
+
+**`ReachabilityTests` exists to catch precisely this and is blind to it, by
+coincidence.** It searches other modules for `\b<name>\b`, and
+`SwiftUI.Scene` satisfies `\bScene\b` — the `.` is a word boundary. So the
+guard that found `CalculatedDensity` and `AlignmentDeviation` this morning
+reports a second implementation of statement application as reached,
+because Apple named a protocol the same thing. Whether `Scene` is dead or
+is an intended renderer-facing API the app never migrated to is the next
+question, and it is a question about architecture rather than a defect to
+patch, so it is recorded here and not guessed at.
