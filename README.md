@@ -62,7 +62,7 @@ and is what lets the script sit over the structure without hiding it. The
 pre-26 approximations for both were tried and removed: a blurred rectangle is
 not Liquid Glass, and a cloud model is not an on-device one.
 
-**How it is tested.** 27 verbs, **3,271 tests green**, and acceptance checks
+**How it is tested.** 27 verbs, **3,278 tests green**, and acceptance checks
 that are not unit tests at all: they run the built binary, read what it prints,
 and compare it against what the figure actually contains:
 **76 on the language** and the data, **93 on the figures**. Sixteen of
@@ -162,7 +162,7 @@ decides what a word means, and never sees a structure.
 
 | | |
 |---|---|
-| **1. The parser tries first** | Canonical English parses with no model at all. 84% of a 323-sentence corpus takes this path, in microseconds |
+| **1. The parser tries first** | Canonical English parses with no model at all. 85% of a 323-sentence corpus takes this path, in microseconds |
 | **2. If it does not parse** | The sentence goes to the on-device model with GAWP's own vocabulary in the prompt — the 27 verbs, the nouns, the styles |
 | **3. The model proposes** | One line of canonical English. Nothing else; it is not asked to explain or to chat |
 | **4. The real parser checks it** | The same parser from step 1. A proposal that does not parse is discarded, not shown |
@@ -690,14 +690,29 @@ grammar — the sentences a structural biologist would actually type:
 
 | | | |
 |---|---|---|
-| **understood** | **84.2%** | the parser accepts it |
-| &nbsp;&nbsp;· of those, a selection resolved | 202 | it found atoms in a real structure |
+| **understood** | **85.1%** | the parser accepts it |
+| &nbsp;&nbsp;· of those, a selection resolved | 205 | it found atoms in a real structure |
 | &nbsp;&nbsp;· of those, the figure changed | 50 | it was rendered, and printed something the same figure without it did not |
 | &nbsp;&nbsp;· of those, **executed and did nothing** | **0** | six on the day the check was written; all six fixed |
 | &nbsp;&nbsp;· of those, not checkable here | 20 | each with its reason in the harness output, and a control where the reason is "no-op" |
-| **refused** | 15.2% | not understood, so it goes to the model and comes back as a suggestion |
+| **refused** | 14.2% | not understood, so it goes to the model and comes back as a suggestion |
 | **dead** | **0.6%** | parses but selects nothing in any structure |
 | **silently wrong** | **0** | — |
+
+**Three spellings came out of the refused band on 2026-12-18**, taking
+understood from 84.2% to 85.1%: `surrounding X` and `interacting with X`,
+and the relative clause `residues that contact X`. None is a new
+capability — each reaches a filter GAWP has had since 2026-11-26, and the
+canonical form is unchanged, so a figure's script still records one
+spelling per meaning.
+
+**`around` was NOT added, and the suite is the reason it stays out.** It
+already names an axis in `spin the protein around x` and a decoration's
+operand in `with 2 Å carve around the ligand`; a table line for it turns
+the first into `spin the protein within 5 Å of x`, which parses and is
+nonsense. That attempt and its revert are recorded in the parser, and a
+test now asserts the refusal so the next person to reach for the word
+finds the reason rather than repeating the experiment.
 
 **THE SIX WERE REAL, AND THEY WERE FIXED THE DAY THEY WERE FOUND.**
 `zoom` and `orient` (both `look at` with nothing to look at), `rotate 180

@@ -142,8 +142,13 @@ extension Parser {
             return isFilterKeyword("from") ? "from" : nil
         case "of", "within", "touching", "named", "when", "that", "mutated",
              "present", "missing", "more", "near", "coordinating",
-             "coordinated":
+             "coordinated", "surrounding":
             return isFilterKeyword(c.lower) ? c.lower : nil
+        case "interacting":
+            // Only as `interacting with`; the bare participle is not a
+            // filter head and claiming it would take the word from
+            // anything else — the rule `close` follows two cases down.
+            return peek(1)?.lower == "with" ? "interacting" : nil
         case "close":
             // Only as `close to`; `close` alone is not a filter head and
             // claiming it would take the word from anything else.
@@ -167,7 +172,7 @@ extension Parser {
         ["in", "of", "within", "touching", "named", "when", "from", "that",
          "mutated", "present", "missing", "more", "with", "at",
          "without", "through", "the", "equivalent",
-         "in contact with", "contacting",
+         "in contact with", "contacting", "surrounding", "interacting",
          "near", "close", "coordinating", "coordinated"].contains(w)
     }
 
@@ -583,6 +588,35 @@ extension Parser {
             i += 1
             if isWord("to") { i += 1 }   // `close to X`
             return try proximityFilter(Self.nearDistance, negated: negated)
+        case "surrounding":
+            // **`surrounding X` IS `within 5 Å of X`**, which is not a new
+            // number: the `near` clause above cites *Mol*'s "Surrounding
+            // Residues" menu item is 5 Å* among the sources Marc ruled
+            // from on 2026-11-26. The word this spelling comes from is the
+            // one that menu uses.
+            //
+            // Unclaimed elsewhere, unlike `around` — checked before adding
+            // it, which is the lesson the `near` clause records paying for.
+            i += 1
+            if isWord("the") { i += 1 }
+            return try proximityFilter(Self.nearDistance, negated: negated)
+
+        case "interacting":
+            // **`interacting with X` IS `touching X`.** An interaction is a
+            // contact, and `touching` is the van der Waals shell the
+            // contact table already uses — so this is a spelling of an
+            // existing filter, not a new kind.
+            //
+            // `bound to X` is NOT added beside it, deliberately: for a
+            // metal it means the coordination shell, which GAWP spells
+            // `coordinating` at 2.8 Å, and for a ligand it means contact at
+            // the vdW shell. One word, two chemistries, and choosing the
+            // wrong one yields a selection that is quietly wrong rather
+            // than refused. A question for Marc.
+            i += 1
+            try expect("with")
+            return try contactFilter(negated: negated)
+
         case "close":
             guard peek(1)?.lower == "to" else {
                 throw GrammarError.expected("\"close to\"",
@@ -670,6 +704,21 @@ extension Parser {
                           operands: [prop, cmp.lower, v.raw])
 
         case "that":
+            // **A RELATIVE CLAUSE FOR THE CONTACT FILTER**, because `that`
+            // only ever meant `that moved` and the refusal said so:
+            // *Expected "moved", found "contact"*. Honest, and still a
+            // refusal for a sentence whose meaning was never in doubt —
+            // `residues that contact the ligand` is `touching the ligand`,
+            // which GAWP has spelled four ways since 2026-11-26.
+            //
+            // Both numbers of both verbs, per Marc's plural sweep: a
+            // reader writes `residues that contact` and `a residue that
+            // contacts` without thinking about which.
+            if ["contact", "contacts", "touch", "touches"]
+                .contains(peek(1)?.lower ?? "") {
+                i += 2
+                return try contactFilter(negated: negated)
+            }
             try expect("that"); try expect("moved")
             var text = "that moved"
             var ops: [String] = []
@@ -1598,8 +1647,21 @@ extension Parser {
 }
 
 extension Parser {
-    /// What `near`, `around` and `close to` mean, in one place so the three
-    /// cannot drift apart. Marc's ruling of 2026-11-26.
+    /// What `near` and `close to` mean, in one place so the two cannot
+    /// drift apart. Marc's ruling of 2026-11-26.
+    ///
+    /// **`around` IS NOT ONE OF THEM, and this comment used to say it was.**
+    /// The `near` clause above records the attempt and the revert in
+    /// detail: the word is already claimed twice, by `spin the protein
+    /// around x` for an AXIS and by `with carve 2 Å around the ligand` for
+    /// a decoration's operand, and putting it here turned the first into
+    /// `spin the protein within 5 Å of x` — which parses, and is nonsense.
+    ///
+    /// Naming it here anyway cost a reader fifteen minutes on 2026-12-18:
+    /// the constant appeared to promise a spelling the parser refuses, so
+    /// `select residues around the ligand` looked like a wiring the ruling
+    /// had already authorised. **Two comments a thousand lines apart
+    /// disagreed, and only one of them matched the code.**
     static let nearDistance = "5 Å"
 
     /// The first coordination shell. See the `coordinating` clause above for

@@ -27948,3 +27948,52 @@ That is the third vacuous check caught today by inverting one, after the
 `sed`-extracted citation check that exited 0 both ways and the twenty
 "silent" sentences that were ten method artifacts. A check nobody has run
 backwards is a check nobody has run.
+
+### 2026-12-18 — three spellings out of the refused band, and one that stays
+
+With the measurement honest, the first language work: 84.2% → **85.1%**,
+refused 15.2% → 14.2%, and the three sentences land in the SELECTION verbs,
+so they are behaviourally checked rather than taken on the parser's word —
+resolved went 202 → 205.
+
+- `surrounding X` → `within 5 Å of X`. Not a new number: the `near` clause
+  cites *Mol*'s "Surrounding Residues" menu item is 5 Å* among the sources
+  Marc ruled from on 2026-11-26, and the word is the one that menu uses.
+- `interacting with X` → `touching X`.
+- `residues that contact X` → `touching X`, in both numbers of both verbs
+  (`contact`/`contacts`, `touch`/`touches`). `that` had meant `that moved`
+  and nothing else, and refused honestly: *Expected "moved", found
+  "contact"*.
+
+The canonical form is unchanged in every case, so a figure's script still
+records one spelling per meaning.
+
+**`around` WAS NOT ADDED, AND THE PARSER ALREADY KNEW WHY.** I went looking
+to wire it, because `Parser.nearDistance`'s doc comment read *"What `near`,
+`around` and `close to` mean, in one place so the three cannot drift
+apart"* — a constant appearing to promise a spelling the parser refuses,
+which made `select residues around the ligand` look like a wiring Marc's
+ruling had already authorised. **The `near` clause a thousand lines away
+records the attempt and the revert**: the word names an axis in `spin the
+protein around x` and a decoration's operand in `with 2 Å carve around the
+ligand`, and the table line turned the first into `spin the protein within
+5 Å of x` — parses, and is nonsense.
+
+Two comments disagreed and only one matched the code. The constant's now
+says which, and at length, because the false one cost fifteen minutes and
+would have cost the next reader the same. A test asserts all three
+sentences — axis, carve, and the refusal — so the word cannot be quietly
+promoted.
+
+**`bound to the metal` is held back and asserted REFUSED**, so the decision
+is visible instead of implicit. For a metal it means the coordination
+shell, which GAWP spells `coordinating` at 2.8 Å; for a ligand it means
+contact at the van der Waals shell. One word, two chemistries, and the
+wrong choice yields a selection that is quietly wrong rather than refused.
+That one is Marc's.
+
+Still refused and needing more than a spelling: `at the interface` (GAWP has
+`at a biological interface` and `at a crystal contact`, and the bare word is
+ambiguous between them — also a ruling), and `show the ligand and nearby
+residues as sticks`, where `nearby` is an adjective whose reference is the
+other half of its own conjunction.
