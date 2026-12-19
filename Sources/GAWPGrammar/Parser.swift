@@ -359,7 +359,17 @@ struct Parser {
         // every earlier synonym was a word no rewrite consumed, so nothing
         // ever re-expanded. `CameraLeniencyTests` caught it on the first
         // run, naming all four directions.
-        if !keepsItsOwnVerb, t[i].lower == first.lower,
+        // **RE-READ, NOT THE CAPTURED FLAG.** `keepsItsOwnVerb` was
+        // computed from the tokens as typed, and `rewriteCameraLeniency`
+        // now WRITES `zoom the view by 0.8` for `zoom in` — a sentence that
+        // keeps its own verb, produced after the flag was taken. Using the
+        // stale flag expanded it to `look at the view by 0.8`, which is the
+        // same class of bug as the `first` staleness two lines down and was
+        // found the same way: by reading the rendered sentence.
+        let keepsOwnVerbNow = keepsItsOwnVerb
+            || (t[i].lower == "zoom" && i + 2 < t.count
+                && t[i + 1].lower == "the" && t[i + 2].lower == "view")
+        if !keepsOwnVerbNow, t[i].lower == first.lower,
            let syn0 = Vocab.verbSynonyms[first.lower] {
             let syn = resetNamesSomething ? "look at" : syn0
             let expanded = syn.split(separator: " ").map {
@@ -507,6 +517,23 @@ struct Parser {
             _ = advanceWord()
             st.object = .noun(NounPhrase(entity: .view, plural: false,
                                          definite: true))
+            // **`by` IS THE FACTOR, `to` IS THE PLACE**, and only `zoom`
+            // takes both. `pan the view by 0.8` means nothing — a pan has
+            // no scalar to multiply — and `clip the view by 0.8` would be a
+            // slab thickness multiplied, which nobody has asked for and
+            // which `ClipStatements` has no reading of.
+            // (`.zoom`, not `.lookAt`: `zoom the view` is in
+            // `keepsItsOwnVerb`, so the synonym table never sees it. I
+            // wrote `.lookAt` first and the branch silently never ran.)
+            if verb == .zoom, isWord("by") {
+                _ = advanceWord()
+                st.modifiers.append(try consumeViewFactor())
+                guard done else {
+                    throw GrammarError.expected("end of statement",
+                                               got: cur!.raw)
+                }
+                return st
+            }
             guard isWord("to") else {
                 throw GrammarError.expected("\"to\"", got: cur?.raw ?? "end")
             }
@@ -2441,6 +2468,80 @@ extension Parser {
             "in", "out", "closer", "further", "farther", "nearer", "back",
             "left", "right", "up", "down",
         ]
+        // **`zoom in` RESOLVES NOW; `pan left` STILL DOES NOT.** Marc's
+        // ruling of 2026-12-19, under the default-not-refusal rule: a
+        // default beats a refusal when there is a defensible default. A
+        // zoom has one — a fifth, `ZoomSteps.zoomStep` — and a pan does
+        // not, because "left" needs a number of ångströms nobody has
+        // chosen. So the two part company here rather than sharing a
+        // refusal.
+        //
+        // `a bit` and `a little` take THE SAME STEP, not a smaller one.
+        // Inventing a second step size is a decision nobody made, and two
+        // step sizes is a camera with two memories.
+        let closer = Vocab.zoomCloser
+        let further = Vocab.zoomFurther
+        // `zoom in on the ligand` NAMES WHAT TO FRAME, so both words go and
+        // the synonym table turns the rest into `look at the ligand`. Left
+        // in, it rendered `look at in on the ligand` — a sentence about a
+        // thing called "in on the ligand", which is exactly the failure
+        // `relativeCameraMove`'s comment says was worse than a refusal.
+        // **ONE DECISION, THREE OUTCOMES, AND NO EARLY `return`.**
+        //
+        // A step (`zoom in`), a framing (`zoom in chain A`), or neither —
+        // and "neither" has to reach the refusal below. Written as three
+        // separate branches first, each guard said `return`, which exits
+        // this whole rewrite: `zoom in a bit` escaped the step branch and
+        // rendered `look at in a bit`, and `zoom out chain A` escaped the
+        // refusal and rendered `look at out chain A`. Both are sentences
+        // about things called "in a bit" and "out chain A" — the failure
+        // `relativeCameraMove`'s comment calls worse than a refusal, made
+        // twice in one edit by a `return` that should have been a
+        // fall-through.
+        let softeners = ["a bit", "a little", "a touch", "slightly"]
+        let stepVerbs = Vocab.stepVerbs
+        let comparatives = Vocab.zoomCloser.union(Vocab.zoomFurther)
+            .subtracting(["in", "out"])
+        if stepVerbs.contains(first.lower), let n = peek(1),
+           closer.contains(n.lower) || further.contains(n.lower),
+           first.lower == "zoom" || comparatives.contains(n.lower) {
+            let rest = i + 2 < t.count
+                ? t[(i + 2)...].map(\.lower).joined(separator: " ") : ""
+            if rest.isEmpty || softeners.contains(rest) {
+                // **A STEP.** A tenth for `a bit`, a fifth otherwise —
+                // Marc's ruling of 2026-12-18: "`a bit` is a smaller
+                // definite factor, not a vague one". Definite is the
+                // operative word: the canonical form carries the number
+                // either way, so a reader of the script sees which step was
+                // taken.
+                let small = !rest.isEmpty
+                let factor: Double
+                switch (closer.contains(n.lower), small) {
+                case (true, false):  factor = ZoomSteps.zoomStep
+                case (true, true):   factor = ZoomSteps.zoomSmallStep
+                case (false, false): factor = ZoomSteps.zoomStepOut
+                case (false, true):  factor = ZoomSteps.zoomSmallStepOut
+                }
+                t.replaceSubrange(i..<t.count,
+                                  with: [word("zoom"), word("the"),
+                                         word("view"), word("by"),
+                                         number(factor)])
+                return
+            }
+            // **A FRAMING.** `zoom in on X` and `zoom in X` both name what
+            // to look at; the synonym table turns the remainder into `look
+            // at X`. Only the CLOSER words do this — `zoom out chain A` is
+            // not English for anything and falls through to the refusal,
+            // because you cannot zoom out onto a thing.
+            if first.lower == "zoom", closer.contains(n.lower) {
+                let onward = peek(2)?.lower == "on" ? 2 : 1
+                if i + onward < t.count {
+                    t.removeSubrange((i + 1)...(i + onward))
+                    return
+                }
+            }
+            // Neither: fall through.
+        }
         if ["zoom", "pan", "move", "shift", "translate"].contains(first.lower),
            let n = peek(1), relative.contains(n.lower) {
             let instead = ["zoom"].contains(first.lower)
@@ -2525,8 +2626,19 @@ extension Parser {
         // Already says it.
         if t[i + 1].lower == "the", i + 2 < t.count,
            t[i + 2].lower == "view" {
-            // `turn the view by 30 degrees` — the preposition is noise.
-            if i + 3 < t.count, t[i + 3].lower == "by" { t.remove(at: i + 3) }
+            // `turn the view by 30 degrees` — the preposition is noise,
+            // because an angle is the only number a rotation takes.
+            //
+            // **EXCEPT FOR `zoom`, WHERE IT IS THE WHOLE MEANING.** Since
+            // 2026-12-19 `zoom the view by 0.8` is a FACTOR and `zoom the
+            // view to 20 angstroms` is a place; stripping the preposition
+            // here left `zoom the view 0.8` and the parser then answered
+            // *Expected "to", found "0.8"* — a rewrite three hundred lines
+            // from the clause deleting the word the clause reads.
+            if i + 3 < t.count, t[i + 3].lower == "by",
+               first.lower != "zoom" {
+                t.remove(at: i + 3)
+            }
             return
         }
         // `turn y 90` — axis then angle, which is PyMOL's `turn y, 90`.

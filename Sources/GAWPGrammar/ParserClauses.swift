@@ -1583,6 +1583,58 @@ extension Parser {
                         operands: [n])
     }
 
+    /// `zoom the view by 0.8` — a factor on the camera distance.
+    ///
+    /// Bare, with no unit, which is exactly what `consumeViewDistance`'s
+    /// comment says a lone number after `to` would have looked like: "a
+    /// lone number after `to` would read as a factor and this is not one".
+    /// It is one here. The two cannot be confused because the preposition
+    /// chooses: `to` is where the camera is, `by` is how much it moved.
+    ///
+    /// A unit is REFUSED rather than ignored, because `zoom the view by 5
+    /// angstroms` is a sentence somebody will type meaning five closer, and
+    /// silently reading it as five TIMES closer would be a wrong figure
+    /// rather than an error.
+    mutating func consumeViewFactor() throws -> Modifier {
+        guard let c = cur, c.kind == .number else {
+            throw GrammarError.expected("a factor, such as 0.8",
+                                        got: cur?.raw ?? "end")
+        }
+        let value = c.value!
+        i += 1
+        if let u = cur, u.kind == .unit {
+            throw GrammarError.expected(
+                "a bare factor — `by 0.8` is a multiple, `to 20 angstroms` "
+                + "is a distance", got: u.raw)
+        }
+        if isWord("angstroms") || isWord("angstrom") {
+            throw GrammarError.expected(
+                "a bare factor — `by 0.8` is a multiple, `to 20 angstroms` "
+                + "is a distance", got: cur?.raw ?? "angstroms")
+        }
+        guard value > 0, value <= 1000 else {
+            throw GrammarError.expected("a factor between 0 and 1000",
+                                        got: c.raw)
+        }
+        let n = Parser.oneDecimal2(value)
+        return Modifier(kind: .byFactor, canonical: "by \(n)", operands: [n])
+    }
+
+    /// Up to four decimals, for a factor, with trailing zeros trimmed.
+    ///
+    /// `oneDecimal` would write 1.25 as 1.3, and 1.25 is the exact inverse
+    /// of 0.8 — rounding it is what `ZoomSteps.zoomStep`'s comment calls "a
+    /// camera that does not return". Two decimals were enough until `a bit`
+    /// arrived: 1/0.9 is 1.1111…, and at two decimals the small step would
+    /// drift by the same mechanism at a tenth of the size.
+    static func oneDecimal2(_ v: Double) -> String {
+        let r = (v * 10_000).rounded() / 10_000
+        if r == r.rounded() { return String(Int(r)) }
+        var s = String(format: "%.4f", r)
+        while s.hasSuffix("0") { s.removeLast() }
+        return s
+    }
+
     /// Whole numbers keep no point; everything else keeps one decimal.
     static func oneDecimal(_ v: Double) -> String {
         let r = (v * 10).rounded() / 10

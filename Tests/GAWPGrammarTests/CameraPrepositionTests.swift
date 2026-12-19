@@ -69,19 +69,44 @@ struct CameraPrepositionTests {
         #expect(try Canon.statement("look at to chain A") == "look at chain A")
     }
 
-    /// **AND THE REFUSALS MUST SURVIVE THE FIX.** `zoom in` and `zoom
-    /// out` are relative moves, which GAWP refuses on purpose: its
-    /// camera sentences are absolute. Adding `to` to the preposition
-    /// list must not turn a refusal into a silent reframing — that would
-    /// be the R2 failure this whole exercise is about, introduced by its
-    /// own fix.
-    @Test("a relative zoom is still refused", arguments: [
-        "zoom in", "zoom out", "zoom in on chain A", "zoom in chain A",
+    /// **NOTHING MAY BECOME A SENTENCE ABOUT A WORD.** This test asserted
+    /// refusals until Marc ruled on `zoom in` (2026-12-19); what it was
+    /// really guarding is narrower and still holds — adding a preposition to
+    /// the list must not turn a sentence into one about a thing called "in",
+    /// which is the R2 failure this suite exists for and which its own fix
+    /// introduced once.
+    ///
+    /// **IT CAUGHT THAT AGAIN, TWICE, IN THE EDIT THAT CHANGED IT.**
+    /// `zoom in chain A` rendered `look at in chain A` because only the `on`
+    /// spelling had a framing rule; then `zoom in a bit` rendered `look at
+    /// in a bit` and `zoom out chain A` rendered `look at out chain A`,
+    /// because the guards in three separate branches each said `return` —
+    /// exiting the whole rewrite rather than falling through to the next
+    /// case. Three outcomes, one decision, no early return.
+    @Test("a relative zoom resolves, and never to a word", arguments: [
+        ("zoom in", "zoom the view by 0.8"),
+        ("zoom out", "zoom the view by 1.25"),
+        ("zoom in a bit", "zoom the view by 0.9"),
+        ("zoom in on chain A", "look at chain A"),
+        ("zoom in chain A", "look at chain A"),
     ])
-    func relativeZoomStillRefused(_ phrase: String) throws {
-        #expect(throws: (any Error).self, """
-            `\(phrase)` is a relative move and must stay refused
-            """) {
+    func relativeZoomResolves(_ phrase: String, _ want: String) throws {
+        let got = try Canon.parse(phrase).render()
+        #expect(got == want, "`\(phrase)` → `\(got)`")
+        for stray in [" in ", " out ", " on ", " a bit"] {
+            #expect(!got.contains(stray),
+                    "`\(phrase)` became a sentence about a word: `\(got)`")
+        }
+    }
+
+    /// And what has no defensible step is still refused, which is the half of
+    /// the old contract that survived the ruling intact.
+    @Test("a move with no step is still refused", arguments: [
+        "zoom out chain A", "move in", "pan left", "shift up",
+    ])
+    func noStepStillRefused(_ phrase: String) {
+        #expect(throws: (any Error).self,
+                "`\(phrase)` has no defensible step and must stay refused") {
             _ = try Canon.parse(phrase)
         }
     }

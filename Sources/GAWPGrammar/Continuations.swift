@@ -332,6 +332,13 @@ public enum Continuations {
         set.formUnion(Vocab.measureKinds)
         set.formUnion(Vocab.pronouns)
         set.formUnion(Vocab.articles)
+        // **THE RELATIVE ZOOM WORDS, 2026-12-19.** Without these the mask
+        // could not emit `zoom out` even though the parser accepts it — the
+        // same defect the eight PLIP measurement kinds had on the same day,
+        // and found the same way: by asking `gawp-cli allowed zoom` what it
+        // offers rather than by asking whether the sentence parses.
+        set.formUnion(Vocab.zoomCloser)
+        set.formUnion(Vocab.zoomFurther)
         set.formUnion(Vocab.units.values)
         // Structural words the grammar needs that are not in a category table.
         set.formUnion(["and", "or", "not", "of", "from", "to", "than", "more",

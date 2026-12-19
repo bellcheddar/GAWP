@@ -39,6 +39,22 @@ struct SpecExampleTests {
     /// Every entry is asserted to still fail below, so this list cannot
     /// outlive its reason — the same guard shape as `fromDirection`'s.
     static let knownUnparsable: [String: String] = [
+        // **A ZOOM OUT ONTO A NAMED OBJECT, quoted in the row that says it
+        // stays refused.**
+        //
+        // `GRAMMAR.md`, 2026-12-19: Marc's ruling made `zoom in` resolve to
+        // `zoom the view by 0.8`, and `zoom in chain A` frame chain A. This
+        // is the case that does NEITHER — you cannot zoom out onto a thing
+        // — and the row cites it because the boundary is the point of the
+        // row. `pan left` beside it is two words and never reaches R1's
+        // three-word filter; this one does.
+        //
+        // The table is the guard: if the grammar ever gains a reading for
+        // it, `exceptionsStillFail` says so.
+        "zoom out chain A":
+            "a zoom away from a named object is not English for anything; "
+            + "the closer words frame and the further words do not",
+
         // **A SENTENCE THE ANNOTATIONS PANEL GUESSED AT, quoted in the
         // decision-log row that says it was a defect.**
         //

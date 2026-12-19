@@ -895,6 +895,44 @@ enum Vocab {
         "at seed", "at class", "at", "when", "by",
     ]
 
+    /// The words that mean "nearer" and "further" after a step verb.
+    ///
+    /// **ONE SET, READ BY THREE THINGS.** `Parser.rewriteCameraLeniency`
+    /// turns them into a factor, `Continuations.vocabulary` puts them in the
+    /// decoder's candidate universe, and `CommandLayer.relativeZoom`
+    /// resolves them against a live camera. They were a local `Set` inside
+    /// the parser for an hour, and the consequence was immediate and exactly
+    /// the PLIP-kinds defect: `zoom in` parsed, and `gawp-cli allowed zoom`
+    /// offered none of `out`, `closer` or `further`, because a word the
+    /// candidate list has never heard of cannot be proposed. Found by
+    /// asking what the published surface offers, not by a test.
+    static let zoomCloser: Set<String> = ["in", "closer", "nearer"]
+    static let zoomFurther: Set<String> = ["out", "further", "farther",
+                                           "back", "away"]
+    /// The verbs that take a bare step. `zoom` takes the direction words
+    /// outright; `move` and `get` take only the comparatives, because `move
+    /// in` is a pan nobody has given a step to.
+    static let stepVerbs: Set<String> = ["zoom", "move", "get"]
+
+    /// **HOW FAR `zoom in` GOES: a fifth closer.** Marc chose it on
+    /// 2026-11-27.
+    ///
+    /// **OUT IS THE EXACT INVERSE OF IN, NOT 20% THE OTHER WAY.** Taken
+    /// literally, out would be ×1.2, and in-then-out would leave you at
+    /// 0.96 of where you started: a figure that drifts every time somebody
+    /// changes their mind. ×1.25 is the inverse of ×0.8, so in and out
+    /// cancel exactly. The difference between 1.2 and 1.25 is invisible; a
+    /// camera that does not return is not.
+    ///
+    /// **IT LIVES HERE, NOT IN `CommandLayer`, SINCE 2026-12-19.** It was a
+    /// `GAWPStyle` constant while only the command bar resolved `zoom in`.
+    /// The parser now writes `zoom the view by 0.8` for a FILE, and
+    /// `GAWPGrammar` cannot import `GAWPStyle` — so the choice was one
+    /// constant here or the same number written in two modules, which is
+    /// the defect `gawp-two-script-sources` is about. `CommandLayer.zoomStep`
+    /// forwards to this.
+    static let zoomStep = ZoomSteps.zoomStep
+
     /// `GRAMMAR.md` §5 specifies `above` and `below`. "at least" and "at most"
     /// were in this list but the filter parser consumes a single token, so they
     /// could never match — and mapping them onto above/below would be wrong,
@@ -1498,4 +1536,42 @@ extension Vocab {
         "epsilon carbon": "CE", "epsilon carbons": "CE",
         "zeta carbon": "CZ", "zeta carbons": "CZ",
     ]
+}
+
+/// The camera constants the language itself fixes, public because
+/// `GAWPStyle` resolves `zoom in` against a live camera and must use the
+/// same number the parser writes into a file. `Vocab` is internal, so a
+/// `GAWPStyle` reference to it does not compile — which is what caught
+/// this: the alternative was the same 0.8 written in two modules.
+public enum ZoomSteps: Sendable {
+    /// A fifth closer, Marc's choice of 2026-11-27. See `Vocab.zoomStep`
+    /// for why out is ×1.25 rather than ×1.2.
+    public static let zoomStep = 0.8
+
+    /// The factor for the opposite direction: the EXACT inverse, so `zoom
+    /// in` then `zoom out` returns the camera to where it started rather
+    /// than to 0.96 of it.
+    public static let zoomStepOut = 1 / zoomStep
+
+    /// **`zoom in a bit` IS A TENTH, NOT A FIFTH.**
+    ///
+    /// Marc's ruling of 2026-12-18 says so in as many words — *"`a bit` is
+    /// a smaller definite factor, not a vague one"* — and I built it as the
+    /// SAME factor first, with a comment arguing that a second step size was
+    /// a decision nobody had made. He had made it; the row recording his
+    /// answer was already in `GRAMMAR.md` when I wrote that comment, and
+    /// reading the row is what caught it.
+    ///
+    /// A tenth is the choice, which the ruling left to me: it is the next
+    /// round number down from a fifth, and two step sizes an order apart are
+    /// distinguishable on screen where 0.8 and 0.85 would not be.
+    public static let zoomSmallStep = 0.9
+
+    /// Its exact inverse, for the same reason the fifth has one.
+    ///
+    /// **1/0.9 IS NOT A TWO-DECIMAL NUMBER**, which is why factors render to
+    /// four. 0.8 and 1.25 are an exact pair in two decimals and nothing
+    /// smaller is; rounding this to 1.11 would reintroduce the drift that
+    /// choosing 1.25 over 1.2 was about, at a tenth of the size.
+    public static let zoomSmallStepOut = 1 / zoomSmallStep
 }

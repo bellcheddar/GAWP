@@ -156,6 +156,28 @@ public enum Canon {
         // someone who typed `at a biological interface` is not guessing and
         // must not be told they were.
         let said = input.lowercased()
+        // **THE ZOOM STEP IS A SUPPLIED DEFAULT AND SAYS SO.** Marc's
+        // ruling of 2026-12-17 is that a default beats a refusal *"with a
+        // note telling the user"*, and a factor the user did not type is
+        // exactly that: they said "in", the script says 0.8.
+        let zoomWords = ["zoom in", "zoom out", "zoom closer", "zoom nearer",
+                         "zoom further", "zoom farther", "zoom back",
+                         "zoom away"]
+        if zoomWords.contains(where: { said.hasPrefix($0) }),
+           st.modifiers.contains(where: { $0.kind == .byFactor }) {
+            let direction = said.contains("out") || said.contains("further")
+                || said.contains("farther") || said.contains("back")
+                || said.contains("away") ? "further away" : "closer"
+            // **A TENTH OR A FIFTH, AND THE NOTE SAYS WHICH.** Marc's
+            // ruling makes `a bit` a smaller definite factor, so a note
+            // that said "a fifth" for both would misreport the figure the
+            // user is looking at.
+            let softened = ["a bit", "a little", "a touch", "slightly"]
+                .contains { said.hasSuffix($0) }
+            let size = softened ? "a tenth" : "a fifth"
+            st.supplied.append("no distance was given, so the camera moved "
+                               + "\(size) \(direction)")
+        }
         if said.contains("at the interface") {
             st.supplied.append("the interface was not qualified, so the "
                                + "biological assembly was used — say `at a "

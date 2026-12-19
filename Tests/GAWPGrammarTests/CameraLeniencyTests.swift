@@ -63,16 +63,25 @@ struct CameraLeniencyTests {
         #expect(try render("look down the z axis") == "look along the z axis")
     }
 
-    /// **`zoom in`, `zoom out` AND `pan left` ARE STILL REFUSED**, and this
-    /// is the check that keeps them honest. They need a RELATIVE camera move
-    /// and GAWP's camera sentences are absolute — `zoom the view to 19.8
-    /// angstroms`, `pan the view to 1 2 3`. Inventing a step size would
-    /// freeze a number nobody chose into every script that used the word, so
-    /// the question goes to Marc instead. Fable flagged the same gap.
+    /// **A PAN WITH NO STEP IS STILL REFUSED. A ZOOM IS NOT, SINCE
+    /// 2026-12-19.**
+    ///
+    /// This list held `zoom in`, `zoom out` and `move closer` until Marc
+    /// ruled on them, and the comment it carried was the reason: *"inventing
+    /// a step size would freeze a number nobody chose into every script that
+    /// used the word, so the question goes to Marc instead"*. He chose one —
+    /// a fifth — on 2026-11-27, and on 2026-12-19 ruled that the parser
+    /// should apply it rather than refuse. The number is no longer nobody's.
+    ///
+    /// **`pan left` DID NOT COME WITH IT**, and that is the distinction this
+    /// test now draws: a zoom has a defensible default and a direction does
+    /// not, because "left" needs a number of ångströms nobody has chosen.
+    /// The sentence that would freeze an unchosen number is still refused;
+    /// the one whose number Marc chose is not.
     @Test("a relative camera move is refused by name, with the form that works")
     func relativeMovesAreRefused() {
-        for line in ["zoom in", "zoom out", "pan left", "pan right",
-                     "move closer", "shift up", "translate down"] {
+        for line in ["pan left", "pan right", "pan up", "pan down",
+                     "move in", "shift up", "translate down"] {
             do {
                 let got = try Canon.parse(line).render()
                 Issue.record("`\(line)` was given a meaning: \(got)")
@@ -103,14 +112,25 @@ struct CameraLeniencyTests {
         #expect(try render("zoom the ligand") == "look at the ligand")
     }
 
-    /// A relative move must be DEAD in the continuation model, not a viable
-    /// prefix: no continuation rescues `zoom in`, and leaving the token in
+    /// A relative PAN must be DEAD in the continuation model, not a viable
+    /// prefix: no continuation rescues `pan left`, and leaving the token in
     /// the decoder's mask would let the fine-tuned model emit a sentence the
     /// parser then refuses.
-    @Test("a relative move is dead, not an unfinished sentence")
+    ///
+    /// **AND `zoom in` MUST NOT BE DEAD ANY MORE**, which is the other half
+    /// and the half that matters more. It is a complete sentence now, and a
+    /// `.dead` verdict would keep the token out of the mask — so the model
+    /// could not emit a sentence the parser accepts. That is exactly the
+    /// defect the eight PLIP measurement kinds had on the same day: the
+    /// grammar knew them and the list the decoder reads did not.
+    @Test("a relative pan is dead; a relative zoom is a sentence")
     func relativeIsDead() {
-        #expect(Continuations.viability(of: ["zoom", "in"]) == .dead)
         #expect(Continuations.viability(of: ["pan", "left"]) == .dead)
+        #expect(Continuations.viability(of: ["move", "in"]) == .dead)
+        #expect(Continuations.viability(of: ["zoom", "in"]) == .complete,
+                "`zoom in` is a sentence now and the mask must offer it")
+        #expect(Continuations.viability(of: ["zoom", "out"]) == .complete)
+        #expect(Continuations.viability(of: ["move", "closer"]) == .complete)
     }
 
     /// The absolute forms are untouched by any of the above.

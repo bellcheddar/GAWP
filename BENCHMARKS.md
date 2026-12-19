@@ -28179,3 +28179,82 @@ CODE.**
    exactly as much as a check that cannot fail**, and only asking why no
    failure appeared caught it.
 3. I told Marc `render` was free after checking it. It was not.
+
+### 2026-12-19 — the fifth ruling, and four tests that had pinned the old one
+
+88.2% → **88.9%**, refused 11.1% → 10.5%, figure-changed 55 → 59.
+
+`zoom in` works in a script file now. The principle it relaxes is stated in
+`Errors.relativeCameraMove`: camera statements are absolute *"because a
+figure's script has to reproduce the figure, and a relative step only means
+something if you know where the camera already was"*. **The first clause is
+the purpose and is kept; the second is false of a script**, where everything
+above the line runs first. So `zoom in` canonicalises to `zoom the view by
+0.8` — a definite factor a reader can check, replaying exactly.
+
+`pan left` did not come with it: a zoom has a defensible default and a
+direction does not. `zoom out chain A` stays refused too, and is declared in
+`knownUnparsable` so R1 can cite it without failing.
+
+**×1.25 IS NOW MEASURED, NOT ASSERTED.** `Vocab.zoomStep`'s comment says out
+is the exact inverse so in-then-out cancels, and that ×1.2 would leave the
+camera at 0.96 — "a figure that drifts every time somebody changes their
+mind". Setting it to 1.2 fails the new camera test with a drift of
+**3.9999876%**, which is that 0.96 exactly. On a real render one step changes
+14.9% of the image and in-then-out returns to within 0.16%.
+
+### What this cost, and every bit of it was mine
+
+**`byFactor` was read by nothing for half an hour.** It parsed, rendered,
+and moved no camera — the commonest defect in this repository, caught by
+grepping for its own readers before writing a test.
+
+**The step constant was in the wrong module.** `CommandLayer.zoomStep` while
+only the command bar resolved these words; `GAWPGrammar` cannot import
+`GAWPStyle`, so it was one constant in the grammar or the same 0.8 written
+twice. The direction WORDS were worse — a local `Set` in the parser, so
+`gawp-cli allowed zoom` offered none of `out`, `closer` or `further`. **A
+word the candidate universe has never heard of cannot be proposed**: the
+PLIP-kinds defect in a second place on the same day, found by asking what
+the published surface offers rather than whether the sentence parses.
+
+**I claimed the decoder mask was blind and it was not.** The automaton
+constrains CANONICAL output and already accepted `zoom the view by
+<number>`, ending accepting. The verbless measurements were added to it
+because `distance` is a bare OPENING WORD with no canonical equivalent at
+that position — a different case. Corrected in the same turn, before the
+"fix".
+
+**`a bit` was built against the ruling.** Marc's answer says *"`a bit` is a
+smaller definite factor, not a vague one"* and I made it the same fifth,
+with a comment arguing a second step size was a decision nobody had made —
+while the row recording that he had made it was in `GRAMMAR.md`, a file I
+cited twice in the same turn. **Reading the decision log is what caught it,
+not a test.** It is a tenth now; three tests I had written on the wrong
+premise assert the opposite, including that the softened form must DIFFER
+from its plain one. 1/0.9 is not a two-decimal number, so factors render to
+four — rounding to 1.11 would reintroduce the drift at a tenth of the size.
+
+### Four pinned contracts, and the fourth caught three live bugs
+
+`CameraLeniencyTests` (twice), `RelativeZoomTests` and `CameraPrepositionTests`
+all asserted the refusal. Three were stale contracts and now record what
+changed with the old rationale quoted. **The fourth was not stale.**
+
+`CameraPrepositionTests` exists because an earlier fix to the preposition
+list once turned a refusal into a sentence about a thing called "in". It
+caught that same shape three more times in this edit: `zoom in chain A`
+rendered `look at in chain A`, and then `zoom in a bit` rendered `look at in
+a bit` and `zoom out chain A` rendered `look at out chain A`. **One cause
+for all three** — I wrote the step, the framing and the refusal as separate
+branches and every guard said `return`, which exits the whole rewrite rather
+than falling through to the next case. One decision, three outcomes, no
+early return.
+
+`RelativeZoomTests` was also testing two claims as one: `relativeZoom` needs
+a camera, and `zoom in` has no meaning without one. The first is still true
+and is why `compile` falls through to the parser; the second is what Marc
+overturned. They are separate assertions now.
+
+And the viability check: `zoom in` had to stop being `.dead`, or the mask
+would keep out a token the parser accepts.

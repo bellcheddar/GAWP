@@ -1634,7 +1634,10 @@ extension CommandLayer {
     /// path runs — and nil when there is no camera to measure from, which is
     /// what keeps a `.gawp` FILE containing `zoom in` refused. A file has no
     /// "where the camera was".
-    static let zoomStep = 0.8
+    /// Forwards to `Vocab.zoomStep`, which is where the number and its
+    /// rationale now live — the parser needs it too, and one constant in
+    /// two modules is how two spellings of a figure get made.
+    static var zoomStep: Double { ZoomSteps.zoomStep }
 
     static func relativeZoom(_ text: String, from distance: Double?)
         -> String? {

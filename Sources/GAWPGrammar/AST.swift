@@ -695,6 +695,27 @@ public struct Modifier: Equatable, Sendable {
         /// `zoom the view to 19.8 angstroms` — the camera's distance from
         /// that target.
         case toDistance
+        /// `zoom the view by 0.8` — a camera distance MULTIPLIED, which is
+        /// the one relative camera move GAWP's sentences can say.
+        ///
+        /// **THIS RELAXES A STATED PRINCIPLE, AND THE REASON IS NARROW.**
+        /// `Errors.relativeCameraMove` says camera statements are absolute
+        /// "because a figure's script has to reproduce the figure, and a
+        /// relative step only means something if you know where the camera
+        /// already was". In a SCRIPT you do know: everything above the line
+        /// is deterministic from `load` onward, so a factor reproduces the
+        /// figure exactly. The principle's purpose is kept; its letter is
+        /// not. What stays refused is `pan left`, which has no agreed step
+        /// at all — a factor is a definite number and a direction is not.
+        ///
+        /// Marc ruled on 2026-12-19 that `zoom in` should resolve rather
+        /// than refuse, under the default-not-refusal rule of 2026-12-17.
+        /// The COMMAND BAR keeps writing the absolute `zoom the view to N
+        /// angstroms`, because where a live camera exists the absolute is
+        /// strictly the more specified statement and `BUILD.md` §6 breaks
+        /// ties that way. A file has no camera at parse time, so a file
+        /// gets the factor.
+        case byFactor
         /// `show the difference map at 3 sigma` (SYMMETRY_MAPS.md §2.2).
         case atSigma
         /// `turn the view 90 degrees about y` — the angle of one rotation.

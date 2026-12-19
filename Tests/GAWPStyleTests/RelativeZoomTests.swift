@@ -62,21 +62,47 @@ struct RelativeZoomTests {
         #expect(CommandLayer.relativeZoom("move in", from: 10) == nil)
     }
 
-    /// **WITH NO CAMERA THE WORDS STAY REFUSED**, which is what keeps a
-    /// `.gawp` FILE absolute. A file has no "where the camera was", so a
-    /// relative line in one cannot be reproduced — and the parser, which is
-    /// what reads a file, never learned the words at all.
-    @Test("no camera, no meaning — and a script file is still refused")
-    func noCameraNoMeaning() {
+    /// **WITH NO CAMERA THE PARSER ANSWERS NOW — MARC'S RULING OF
+    /// 2026-12-19.**
+    ///
+    /// This test asserted the opposite until that day, and the comment it
+    /// carried was the rationale: *"a file has no 'where the camera was', so
+    /// a relative line in one cannot be reproduced — and the parser, which
+    /// is what reads a file, never learned the words at all."* The first
+    /// half is false of a SCRIPT: everything above the line is deterministic
+    /// from `load` onward, so `zoom the view by 0.8` reproduces the figure
+    /// exactly. Marc ruled that a default beats a refusal here as elsewhere.
+    ///
+    /// `relativeZoom` ITSELF still needs a camera and still returns nil
+    /// without one — that is unchanged, and it is why `compile` now falls
+    /// through to the parser instead of answering. Two different things used
+    /// to be tested as one.
+    @Test("no camera, and the parser supplies the factor")
+    func noCameraStillResolves() throws {
         #expect(CommandLayer.relativeZoom("zoom in", from: nil) == nil)
         #expect(CommandLayer.relativeZoom("zoom in", from: 0) == nil)
         let echo = CommandLayer.compile("zoom in")
-        #expect(echo.lines.isEmpty,
+        #expect(echo.lines == ["zoom the view by 0.8"],
                 "with no camera `zoom in` produced \(echo.lines)")
-        #expect(echo.problem != nil)
-        // The parser's own refusal is untouched: this is the one that a
-        // script file hits.
-        #expect(throws: GrammarError.self) { try Canon.parse("zoom in") }
+        #expect(echo.problem == nil,
+                "`zoom in` should no longer be a problem: \(echo.problem as Any)")
+        #expect(echo.notes.contains { $0.contains("a fifth closer") },
+                "the supplied factor must be reported: \(echo.notes)")
+        // And the parser accepts it rather than throwing, which is the half
+        // of this that a `.gawp` FILE hits.
+        let st = try Canon.parse("zoom in")
+        #expect(st.render() == "zoom the view by 0.8")
+    }
+
+    /// **`pan left` DID NOT COME WITH IT.** The ruling needed a defensible
+    /// default and a zoom has one — a fifth. A pan does not: "left" needs a
+    /// number of ångströms nobody has chosen. So the two words part company,
+    /// and this is the assertion that keeps them apart.
+    @Test("a pan with no step is still refused", arguments: [
+        "pan left", "pan right", "pan up", "pan down", "move in",
+    ])
+    func panStaysRefused(_ said: String) {
+        #expect(throws: GrammarError.self) { try Canon.parse(said) }
     }
 
     @Test("the absolute form and the other zoom still mean what they did")

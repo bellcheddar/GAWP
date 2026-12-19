@@ -201,6 +201,20 @@ public enum ViewStatements {
                 camera.target = SIMD3(x, y, z)
                 said.append("pan to \(m.operands.joined(separator: " "))")
             case .zoom:
+                // **`zoom the view by 0.8` — THE RELATIVE FORM, 2026-12-19.**
+                //
+                // Same `zoom(factor:)` call as the absolute below, and the
+                // factor convention is already the right one: that line
+                // computes `new / current`, which for `by 0.8` IS the
+                // operand. So a script's `zoom in` and a wheel notch move
+                // the camera and its clip planes through one code path.
+                if let f = st.modifiers
+                    .first(where: { $0.kind == .byFactor })?
+                    .operands.first.flatMap(Float.init), f > 0 {
+                    camera.zoom(factor: f)
+                    said.append("zoom by \(f)×")
+                    continue
+                }
                 guard let m = st.modifiers
                         .first(where: { $0.kind == .toDistance }),
                       let d = m.operands.first.flatMap(Float.init),
