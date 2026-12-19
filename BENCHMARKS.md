@@ -28544,3 +28544,43 @@ when it finds the axis MISSING, so supplying it early made `flip it over`
 silent about its own default. The note is the half of Marc's ruling that
 keeps a default honest, and the figure being right is exactly why nothing
 else would have caught it. Inverting it now fails three tests.
+
+### 2026-12-19 — 95.0%, and a word the language did not have
+
+94.4% → **95.0%**, refused 5.0% → **4.3%**, silent still 0.
+
+That is the figure Marc named as the aim, and it was never allowed to act as
+a gate or a rule — it moved because sentences started working, which is the
+only way it is worth moving.
+
+**"The selection" was not a noun here.** §5.3's pronouns are `that` and
+`those`; "the selection" is what people say. Three corpus sentences failed on
+that one word, and `clear the selection` turned out to be `select nothing`,
+which `deselect` has meant all along.
+
+Measured rather than parsed: after `clear the selection`, `show it as
+spheres` draws NOTHING, where the same line without it draws the ligand. The
+pronoun is the instrument — it can only resolve to something if the selection
+survived.
+
+### The one I nearly shipped
+
+Once "the selection" became `that`, `reset the selection` read as `look at
+that` — frame the selection, when it plainly means empty it. **Before my
+change it refused honestly.** Turning an honest refusal into a plausible
+wrong answer is the one outcome worse than the refusal, so `reset` had to be
+claimed here, with the object deciding; `reset the view` is untouched.
+
+### An inconsistency underneath
+
+The binding key is the object's canonical text, so `call that site` bound
+`site` and `call that the site` bound `the site` — each internally
+consistent, and neither reachable from the other. Someone who writes `name
+the selection site` then writes `show the site` and is told nothing is called
+that: a refusal naming a thing they had just defined.
+
+All bindings normalise to the articled form now, the bare spelling included.
+Checked for dependants first — nothing in the corpus or the suites binds it.
+
+End to end: `select the ligand` → `name the selection site` → `show the site
+as spheres` draws the ligand under its new name.

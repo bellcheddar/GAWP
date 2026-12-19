@@ -276,6 +276,7 @@ struct Parser {
         dropRelativeClauseBeforeAFlag()
         rewriteTurnColour()
         rewriteTurnAxis()
+        rewriteSelectionWords()
         rewriteFlipOver()
         rewriteViewByName()
         rewriteWhatIs()
@@ -1939,6 +1940,95 @@ extension Parser {
     /// not a vague one — the same reading `rotate 180 degrees` already has,
     /// which `Canon` notes as *no axis was named, so y was used*. The axis
     /// is what gets defaulted here, so that note is the one that fires.
+    /// **"THE SELECTION" IS NOT A NOUN IN THIS LANGUAGE, AND IT IS HOW
+    /// PEOPLE REFER TO WHAT THEY JUST SELECTED.**
+    ///
+    /// GAWP says `that` and `those`; §5.3's pronouns are the way to name the
+    /// last selection. So `clear the selection`, `name the selection site`
+    /// and `reset the selection` all failed on the same missing word —
+    /// `reset the selection` worst of all, because `reset` maps to `look at`
+    /// and it became `look at the selection`, refused with *nothing in this
+    /// structure is called 'the selection'*: a true sentence about the wrong
+    /// problem.
+    ///
+    /// **`clear the selection` IS `select nothing`**, which `deselect` has
+    /// meant all along — another capability reachable by one spelling and
+    /// not the obvious one.
+    ///
+    /// **AND THE PRONOUN PARITY.** The verb is registered as the two-word
+    /// forms `call that` and `call those`, so `call it the site` answered
+    /// *"call" is not one of the 27 verbs* while `call that the site`
+    /// parsed. All four words are in `Vocab.pronouns`; only two reached this
+    /// verb.
+    mutating func rewriteSelectionWords() {
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        guard let first = cur else { return }
+        // `clear the selection`, `clear selection`, `unselect` — and
+        // **`reset the selection`, which this rule had to claim rather than
+        // leave.** `reset` is a spelling of `look at`, so once "the
+        // selection" became `that` the sentence read `look at that`: FRAME
+        // the selection, when it plainly means empty it. That turned an
+        // honest refusal into a plausible wrong answer, which is the one
+        // outcome worse than the refusal. `reset the view` is untouched,
+        // because the object is what decides.
+        if ["clear", "unselect", "reset"].contains(first.lower) {
+            let rest = t[(i + 1)...].map(\.lower).joined(separator: " ")
+            let emptyIt = first.lower == "reset"
+                ? ["the selection", "selection"]
+                : ["", "the selection", "selection"]
+            if emptyIt.contains(rest) {
+                t.replaceSubrange(i..<t.count,
+                                  with: [word("select"), word("nothing")])
+                return
+            }
+            // `reset` has its own meaning for everything else, so it falls
+            // through to the synonym table rather than stopping here.
+            if !emptyIt.isEmpty, first.lower != "reset" { return }
+        }
+        // `the selection` in the object position is `that`. Only there, so a
+        // filter that mentions it is left for a rule of its own rather than
+        // rewritten on a guess.
+        if i + 2 < t.count, t[i + 1].lower == "the",
+           t[i + 2].lower == "selection" {
+            t.replaceSubrange((i + 1)...(i + 2), with: [word("that")])
+        }
+        // `call it` is `call that`; `call them` is `call those`, because the
+        // plural referent has its own registered form.
+        if ["call", "name"].contains(t[i].lower), i + 1 < t.count {
+            if t[i + 1].lower == "it" { t[i + 1] = word("that") }
+            else if t[i + 1].lower == "them" { t[i + 1] = word("those") }
+        }
+        // **THE ARTICLE ON THE NAME IS LOAD-BEARING, and `name the selection
+        // site` has none.**
+        //
+        // The binding key is the object's canonical text, so `call that
+        // site` binds `site` and `call that the site` binds `the site`.
+        // Each is self-consistent — `show site` finds the first, `show the
+        // site` the second — but a person who writes `name the selection
+        // site` goes on to write `show the site`, which found nothing.
+        // Measured: with the article the ligand draws under its new name,
+        // without it the statement is *not applied — nothing in this
+        // structure is called 'the site'*.
+        //
+        // **SO EVERY BINDING IS NORMALISED TO THE ARTICLED FORM, including
+        // `call that site` typed directly.** That is the point rather than a
+        // side effect: two namespaces for one name is a trap, and a person
+        // who binds `site` and then writes the English `show the site` gets
+        // a refusal naming something they just defined. One spelling, which
+        // every other noun phrase in this grammar also carries.
+        //
+        // Checked before changing it: nothing in the corpus or the suites
+        // binds the bare form — line 208 is `name the selection site` and
+        // 209 is `call that the site`.
+        if ["call", "name"].contains(t[i].lower), i + 2 < t.count,
+           ["that", "those"].contains(t[i + 1].lower),
+           !Vocab.articles.contains(t[i + 2].lower) {
+            t.insert(word("the"), at: i + 2)
+        }
+    }
+
     mutating func rewriteFlipOver() {
         func word(_ s: String) -> Token {
             Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
