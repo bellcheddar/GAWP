@@ -68,11 +68,18 @@ struct AddDecorationTests {
     /// — the one representation whose own comment says the occlusion pass
     /// "applies to surfaces only". A metric blind to its own case.
     ///
-    /// **WHAT REMAINS TRUE AND IS NOT FIXED HERE**: through the CLI export
-    /// path, `with shadows` rendered 0 pixels differently from no decoration
-    /// at all, even though `TracedFigure.wanted` is true for it and false
-    /// without it. That is a real question about the export path, logged in
-    /// `BENCHMARKS.md`, and aliasing the word was never its answer.
+    /// **AND THE "DEFECT" I THEN LOGGED WAS ALSO WRONG.** I recorded the 0
+    /// pixels as an open question about the export path. It is not one: the
+    /// loader asks for shadows on EVERY structure — `ExecuteScript` says so
+    /// above its raster verdict, and the CLI printed it in the same runs I
+    /// measured (*default with shadows — kept from the opening line that
+    /// `show the protein` replaced*). Both figures trace; the explicit
+    /// decoration is redundant with the default, so 0 px is correct.
+    ///
+    /// Three readings of one number: *the word is dead*, *the export path is
+    /// broken*, and finally the true one, *it was already on*. The reading
+    /// where the measurement is right and the BASELINE is not what I assumed
+    /// came last, and its evidence was in a run I had already done.
     @Test("shadows is its own decoration, not ambient occlusion")
     func shadowsAreNotOcclusion() throws {
         #expect(try render("show the protein as surface with shadows")

@@ -28439,10 +28439,31 @@ representation whose own comment says the occlusion pass "applies to surfaces
 only". Then I read "0 pixels" as *the word does nothing* rather than *this
 measurement cannot see it*.
 
-### The finding that survives, unfixed
+### The finding that did NOT survive — answered an hour later
 
-Through the CLI export path, `with shadows` renders 0 pixels differently from
-no decoration at all, while `TracedFigure.wanted` is true for it and false
-without it. The scene asks to be traced and the exported image is identical.
-That is a real question about the export path. It is logged here rather than
-answered, and aliasing the word was never its answer.
+I logged this as "a real question about the export path": through the CLI,
+`with shadows` renders 0 pixels differently from no decoration, while
+`TracedFigure.wanted` is true for it and false without it.
+
+**There is no defect, and the tool had been printing the answer in the same
+runs I measured.** On the plain surface the CLI says:
+
+    default   with shadows — kept from the opening line that
+              `show the protein` replaced
+    tier C    `with shadows` — tracing, because shadows are what tier C is for
+
+**The loader asks for shadows on every structure.** `ExecuteScript` says so
+too, in the comment above the raster verdict. Both figures trace; the
+explicit `with shadows` is redundant with the default, so 0 pixels is the
+right answer and the decoration does exactly what it says.
+
+Which makes this the THIRD reading of one number in one afternoon. 0 px first
+meant *the word is dead*, then *the export path is broken*, and it actually
+meant *it was already on*. The reading I never tried until last was the one
+where the measurement is fine and the baseline is not what I assumed —
+and the run that settled it was a run I had already done, whose output I had
+filtered down to a file size.
+
+`add shadows` and `turn on shadows` therefore ask for something already
+present on a freshly loaded structure. That is correct behaviour rather than
+a no-op to fix: the user asks for shadows and gets shadows.
