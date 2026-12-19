@@ -102,4 +102,36 @@ struct SelectionWordsTests {
     func clearElseRefused(_ said: String) {
         #expect(throws: GrammarError.self) { try Canon.parse(said) }
     }
+
+    // MARK: closing is hiding — 2026-12-19
+
+    /// **GAWP HAS NO UNLOAD, BY DESIGN.** Marc's ruling of 2026-11-26:
+    /// nothing destroys atoms, because a figure's script has to regenerate
+    /// the figure from the file it names. So `remove` and `delete` have
+    /// meant `hide` since then, and `close` is the same request in the word
+    /// a person closing a window reaches for.
+    ///
+    /// Measured: `close 1atp` hides 3,070 atoms — the whole structure.
+    @Test("closing a structure hides it", arguments: [
+        ("close 1ubq", "hide 1ubq"),
+        ("close everything", "hide atoms"),
+        ("delete 1ubq", "hide 1ubq"),
+        ("remove everything", "hide atoms"),
+    ])
+    func closingIsHiding(_ said: String, _ want: String) throws {
+        let got = try render(said)
+        #expect(got == want, "\(said) → \(got)")
+    }
+
+    /// **`start over` IS DELIBERATELY NOT HERE**, which is the same ruling
+    /// read the other way. §14 says the statements ARE the session, so
+    /// starting over means emptying the script — an editor action, not a
+    /// statement a script can hold. A sentence that cannot be written down
+    /// is refused, and the model can say what to do instead.
+    @Test("starting over is not a statement", arguments: [
+        "start over", "start again", "begin again",
+    ])
+    func startingOverRefused(_ said: String) {
+        #expect(throws: GrammarError.self) { try Canon.parse(said) }
+    }
 }

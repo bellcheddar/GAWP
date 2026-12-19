@@ -295,7 +295,12 @@ struct AbbreviationRoutingTests {
         ("deselect", "select nothing"), ("calculate", "compute"),
         // GAWP hides; it never destroys. The script says `hide water`,
         // which is what happened.
-        ("remove", "hide"), ("delete", "hide"),
+        // **`close` JOINS THEM, 2026-12-19.** Marc's ruling of 2026-11-26
+        // settles what closing can mean: GAWP has no unload, because a
+        // script must regenerate its figure from the file it names, so
+        // hiding is the nearest true thing. `close 1atp` hides 3,070 atoms
+        // — the whole structure — and the script records `hide 1atp`.
+        ("remove", "hide"), ("delete", "hide"), ("close", "hide"),
         ("super", "align"), ("cealign", "align"),
         ("note", "annotate"), ("assert", "annotate"),
         // Added 2026-11-25 with the camera and the ground.

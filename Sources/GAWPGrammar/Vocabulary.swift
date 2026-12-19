@@ -315,7 +315,21 @@ enum Vocab {
         // hides. With the tool rail gone, `delete water` is a sentence
         // somebody types in their first minute, and a refusal that is
         // technically correct teaches them nothing.
-        "remove": "hide", "delete": "hide",
+        // **`close` JOINS THEM, 2026-12-19.** `close 1ubq` and `close
+        // everything` are what a person types to be rid of a structure, and
+        // the ruling above settles what that can mean: GAWP has no unload,
+        // because a script must regenerate its figure from the file it
+        // names. Hiding is the nearest true thing, and `hide 1ubq` is what
+        // the script records — the same answer `delete 1ubq` has given since
+        // that ruling, now reachable by the word a person closing a window
+        // reaches for.
+        //
+        // **`start over` IS NOT HERE**, and that is the same ruling read the
+        // other way: §14 says the statements ARE the session, so starting
+        // over means emptying the script, which is an editor action and not
+        // a statement a script can hold. A sentence that cannot be written
+        // down is refused, and the model can say what to do instead.
+        "remove": "hide", "delete": "hide", "close": "hide",
         "superpose": "align", "superimpose": "align", "overlay": "align",
         "pick": "select", "highlight": "select", "deselect": "select nothing",
         "calculate": "compute", "orient": "look at",

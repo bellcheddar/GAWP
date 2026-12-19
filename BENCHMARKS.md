@@ -28628,3 +28628,30 @@ constrains canonical OUTPUT and those are input spellings that rewrite into
 words earlier in this run, so this time the canonical forms were validated
 instead: `select nothing`, `use the front view`, `turn the view 180 degrees
 about y` and `call that the site` all pass `gawp-cli validate`.
+
+### 2026-12-19 — 96.0%, on a ruling that was already written down
+
+95.4% → **96.0%**, refused 4.0% → **3.4%**.
+
+This unit was decided by an existing ruling rather than by me. Marc, on
+2026-11-26: *GAWP never destroys atoms — there is no sentence that can, by
+design, because a figure's script has to regenerate the figure from the file
+it names.* `remove` and `delete` have meant `hide` ever since. `close 1ubq`
+is that same request in the word someone closing a window reaches for, and
+`close 1atp` hides 3,070 atoms.
+
+**`start over` is deliberately absent, from the same ruling read the other
+way.** §14 says the statements ARE the session, so starting over means
+emptying the script — an editor action, not a statement a script can hold. A
+sentence that cannot be written down should refuse and let the model say what
+to do instead. `start again` and `begin again` are asserted refused beside
+it, so the decision is pinned rather than implied.
+
+### A false red, three times from one cause
+
+The release binary was stale again and reported `close everything` as failing
+while the debug build was fine. That is the third time this run: `speccheck`
+twice, and the `label residues by name and number` execution check before
+this one. Each time the symptom was a feature that demonstrably worked
+reporting as broken, and each time the fix was `swift build -c release`
+before trusting the output. The memory for it exists; the habit does not yet.
