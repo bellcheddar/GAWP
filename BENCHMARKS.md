@@ -28316,3 +28316,53 @@ none.
 gyration`, a stray article. It predates today and refuses honestly at
 execution — *nothing in this structure is called 'the radius'* — so it is not
 silent, but the canonical form is malformed.
+
+### 2026-12-19 — past 90%, on sentences that needed one word each
+
+89.8% → **91.3%**, refused 9.6% → **8.0%**, resolved 209 → 214. Nineteen
+spellings, every one of which named something GAWP could already do.
+
+The pattern across all three groups is the same and worth stating plainly:
+**the capability was reachable, the sentence was not.** `Vocab` has held
+`bg`, `bgcolor` and `bg_color` as background spellings since that list was
+written and `colour the background in white` has always worked — but no
+spelling a PyMOL user types begins with a verb. `colour rainbow` has meant
+`colour atoms by rainbow` since Marc typed `color white` then `color rainbow`
+in December; the bare word was still *"rainbow" is not one of the 27 verbs*.
+`show the surface 50% transparent` has always parsed; `make the surface 50%
+transparent` was refused because the `make` rule's complement scan knew a
+style and a colour and not a transparency.
+
+**THE BACKGROUND RULE ONLY REORDERS.** `matchColour` in `ParserClauses` is
+the recogniser — hues, neutrals, the `light`/`deep` steps, run-together
+spellings like `darkred`, the materials, the synonym table — and writing a
+second list beside it is the defect this session fixed twice before lunch.
+The payoff is in the refusals as much as the code: `background shadows` now
+answers *nothing in this structure is called 'shadows'*, naming the real
+problem, where a colour guard here would have said *"background" is not one
+of the 27 verbs*.
+
+### Two choices that went against PyMOL on purpose
+
+`set the transparency to 0.5` defaults its object to `atoms`, not the
+surface. PyMOL's setting affects surfaces only; GAWP draws transparency on
+every style, so following PyMOL would have been copying a limitation, and
+Marc's ruling asks for everything when no object is named. The 0–1 scale IS
+followed, because that is a reading of what the user typed rather than a
+limitation — `0.5` and `50` both mean half, and the note says which was
+rescaled.
+
+`make the protein 50% transparent` left `StyleFirstTests`'s refusal list, and
+the test's own title is why it could: *refused, not GUESSED*. A percentage
+followed by the word `transparent` is the user saying exactly what they want.
+`make it pretty` has no complement to find and stays refused; I added two
+more vague forms so the list did not shrink, and asserted the boundary case
+beside it.
+
+**And one guard I could not justify.** I wrote `v > 0` on the transparency
+value for no reason at all. `show atoms 0% transparent` parses and means
+opaque, which is a real request from somebody undoing a line, so zero is
+allowed. The clause itself was the authority and I had not asked it.
+
+Counting discipline after this morning: 368 declarations in 52 files → 380 in
+53, which is the new suite and nothing else.

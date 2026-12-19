@@ -178,6 +178,21 @@ public enum Canon {
             st.supplied.append("no distance was given, so the camera moved "
                                + "\(size) \(direction)")
         }
+        // **THE TRANSPARENCY SETTING SUPPLIES TWO THINGS AND REPORTS BOTH.**
+        // The object, because the user named none, and the scale when they
+        // wrote PyMOL's 0–1 rather than a percentage. Marc's ruling asks for
+        // the first by name; the second is a reading of what they typed and
+        // a reader of the script sees 50% where they wrote 0.5.
+        if said.contains("transparency"),
+           st.modifiers.contains(where: { $0.kind == .transparency }) {
+            st.supplied.append("no object was named, so every atom shown was "
+                               + "made transparent")
+            let number = said.split(separator: " ").last.map(String.init) ?? ""
+            if let v = Double(number), v > 0, v <= 1 {
+                st.supplied.append("\(number) was read as a fraction, so the "
+                                   + "figure says \(Int(v * 100))%")
+            }
+        }
         if said.contains("at the interface") {
             st.supplied.append("the interface was not qualified, so the "
                                + "biological assembly was used — say `at a "

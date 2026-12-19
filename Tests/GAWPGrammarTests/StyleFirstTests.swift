@@ -98,14 +98,34 @@ struct StyleFirstTests {
 
     /// **WHAT `make` MUST STILL REFUSE.** A refusal reaches the on-device
     /// model, which can ask what was meant; a guess cannot be asked about.
+    ///
+    /// **`make the protein 50% transparent` LEFT THIS LIST ON 2026-12-19**,
+    /// when a transparency became the complement scan's third kind beside a
+    /// style and a colour. The title is the reason it could: *refused, not
+    /// GUESSED* — and a percentage followed by the word `transparent` is not
+    /// a guess, it is the user saying exactly what they want. `show the
+    /// protein, 50% transparent` has always been the way to say it; the
+    /// sentence needed its verb changed and nothing else.
+    ///
+    /// What stays here is what is genuinely vague. `make it pretty` has no
+    /// complement to find, and no default would be honest.
     @Test("make with no style and no colour is refused, not guessed")
     func makeRefusesTheRest() {
-        for line in ["make it look nice",
-                     "make the protein 50% transparent",
-                     "make it pretty"] {
+        for line in ["make it look nice", "make it pretty",
+                     "make the protein nice", "make it better"] {
             #expect((try? Canon.parse(line)) == nil,
                     "`\(line)` was given a meaning rather than refused")
         }
+    }
+
+    /// And the complement that was added, asserted beside what it replaced so
+    /// the boundary is in one place.
+    @Test("make with a transparency is the show that says it", arguments: [
+        ("make the protein 50% transparent", "show the protein, 50% transparent"),
+        ("make the surface 30% transparent", "show the surface, 30% transparent"),
+    ])
+    func makeTakesATransparency(_ said: String, _ want: String) throws {
+        #expect(try render(said) == want, "\(said)")
     }
 
     /// `show me X` is `show X`. The indirect object is addressed to the

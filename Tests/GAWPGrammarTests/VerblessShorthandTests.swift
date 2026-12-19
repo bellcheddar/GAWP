@@ -1,0 +1,167 @@
+// VerblessShorthandTests.swift — the sentences whose only missing word was the verb.
+import Testing
+@testable import GAWPGrammar
+
+/// **THREE SHORTHANDS A DECADE OF PyMOL USERS TYPE.**
+///
+/// `white background`, `rainbow` and `set the transparency to 0.5` all named
+/// things GAWP could already do, and all answered *"white"/"rainbow"/… is not
+/// one of the 27 verbs*. The noun was reachable, the colouring was reachable,
+/// the transparency clause was reachable — only the verb between them was
+/// missing.
+///
+/// Each rewrites to the form that already worked, so the script records ONE
+/// spelling whichever was typed.
+@Suite("shorthand with no verb")
+struct VerblessShorthandTests {
+
+    private func render(_ s: String) throws -> String {
+        try Canon.parse(s).render()
+    }
+
+    // MARK: the background, in either order
+
+    @Test("a background and a colour, in either order", arguments: [
+        "white background", "background white", "bg white", "white bg",
+        "bg_color white", "bgcolor white", "set the background to white",
+        "make the background white", "colour the background white",
+    ])
+    func background(_ said: String) throws {
+        let got = try render(said)
+        #expect(got == "colour the background in white", "\(said) → \(got)")
+    }
+
+    /// A two-word colour survives, which is why the rule scans from the ends
+    /// rather than by position.
+    @Test("a two-word colour survives", arguments: [
+        ("light blue background", "colour the background in light blue"),
+        ("deep red background", "colour the background in deep red"),
+        ("bg_color light blue", "colour the background in light blue"),
+    ])
+    func twoWordColour(_ said: String, _ want: String) throws {
+        let got = try render(said)
+        #expect(got == want, "\(said) → \(got)")
+    }
+
+    /// **`by` IS PASSED THROUGH, NOT REPLACED.** `bg_color by chain` is a
+    /// colouring the grammar already has, and inserting `in` would have made
+    /// it `in by chain`.
+    @Test("a property colouring of the background still works")
+    func backgroundByProperty() throws {
+        let got = try render("bg_color by chain")
+        #expect(got == "colour the background by chain", "\(got)")
+    }
+
+    /// **NOTHING IS SUPPLIED HERE, SO NOTHING IS REPORTED.** Both words are
+    /// present and only the verb between them is missing; Marc's
+    /// `default-not-refusal` ruling is about choosing something the user did
+    /// not say, and here nothing is chosen.
+    @Test("the background shorthand supplies nothing")
+    func backgroundSuppliesNothing() throws {
+        let st = try Canon.parse("white background")
+        #expect(st.supplied.isEmpty,
+                "nothing was chosen, so nothing should be reported: \(st.supplied)")
+    }
+
+    // MARK: a bare colour property
+
+    @Test("a bare property name is a colouring", arguments: [
+        ("rainbow", "colour atoms by rainbow"),
+        ("b-factor", "colour atoms by B-factor"),
+        ("hydrophobicity", "colour atoms by hydrophobicity"),
+        ("secondary structure", "colour atoms by secondary structure"),
+    ])
+    func bareProperty(_ said: String, _ want: String) throws {
+        let got = try render(said)
+        #expect(got == want, "\(said) → \(got)")
+    }
+
+    /// **ONLY WHEN IT IS THE WHOLE STATEMENT.** `rainbow the protein` is not
+    /// English, and a word that merely BEGINS a longer sentence is left to
+    /// the grammar — the test is length, not prefix.
+    @Test("a property word that starts a longer sentence is untouched",
+          arguments: ["rainbow the protein", "b-factor the ligand"])
+    func notAPrefix(_ said: String) {
+        #expect(throws: GrammarError.self) { try Canon.parse(said) }
+    }
+
+    // MARK: PyMOL's transparency setting
+
+    /// Both spellings of a half-transparent figure. PyMOL's setting runs 0–1
+    /// and GAWP's clause is a percentage, so a value at or below 1 is read as
+    /// a fraction — `0.5` and `50` mean the same thing to the person typing
+    /// them.
+    @Test("the setting takes either scale", arguments: [
+        ("set the transparency to 0.5", "show atoms, 50% transparent"),
+        ("set the transparency to 50", "show atoms, 50% transparent"),
+        ("set transparency to 0.25", "show atoms, 25% transparent"),
+        ("make the transparency 0.5", "show atoms, 50% transparent"),
+        ("set the transparency to 0", "show atoms, 0% transparent"),
+    ])
+    func theSetting(_ said: String, _ want: String) throws {
+        let got = try render(said)
+        #expect(got == want, "\(said) → \(got)")
+    }
+
+    /// **AND IT SAYS WHAT IT CHOSE.** Two things are supplied — the object,
+    /// because the user named none, and the scale when they wrote 0–1 — and
+    /// Marc's ruling asks for the first by name.
+    @Test("the setting reports both supplied values")
+    func theSettingsNotes() throws {
+        let fraction = try Canon.parse("set the transparency to 0.5")
+        #expect(fraction.supplied.contains { $0.contains("no object was named") },
+                "the object default is not reported: \(fraction.supplied)")
+        #expect(fraction.supplied.contains { $0.contains("read as a fraction") },
+                "the scale reading is not reported: \(fraction.supplied)")
+        // A percentage was written outright, so only the object was supplied.
+        let percent = try Canon.parse("set the transparency to 50")
+        #expect(percent.supplied.contains { $0.contains("no object was named") },
+                "the object default is not reported: \(percent.supplied)")
+        #expect(!percent.supplied.contains { $0.contains("read as a fraction") },
+                "nothing was rescaled, so nothing should say so: \(percent.supplied)")
+    }
+
+    /// `make X N% transparent` needed its verb changed and nothing else —
+    /// the `make` rule's complement scan knew only a style and a colour.
+    @Test("make something transparent", arguments: [
+        ("make the surface 50% transparent", "show the surface, 50% transparent"),
+        ("make the protein 30% transparent", "show the protein, 30% transparent"),
+    ])
+    func makeTransparent(_ said: String, _ want: String) throws {
+        let got = try render(said)
+        #expect(got == want, "\(said) → \(got)")
+    }
+
+    /// **AN OBJECT IS REQUIRED FOR THE `make` SPELLING.** `make 50%
+    /// transparent` names nothing, and `show atoms` there would be a figure
+    /// nobody asked for — unlike the `set` spelling, which is PyMOL's global
+    /// setting and means exactly that.
+    @Test("make with no object is refused")
+    func makeNeedsAnObject() {
+        #expect(throws: GrammarError.self) {
+            try Canon.parse("make 50% transparent")
+        }
+    }
+
+    // MARK: the sentences these rules must not touch
+
+    @Test("the neighbouring sentences are unchanged", arguments: [
+        "colour the protein in blue", "colour atoms by chain",
+        "show the surface, 50% transparent", "show atoms as surface",
+        "colour the background in white", "show the protein as cartoon",
+    ])
+    func controls(_ said: String) throws {
+        let got = try render(said)
+        #expect(got == said, "\(said) → \(got)")
+    }
+
+    @Test("make's other complements still work", arguments: [
+        ("make a surface", "show atoms as surface"),
+        ("make the protein blue", "colour the protein in blue"),
+        ("give me the ligand as sticks", "show the ligand as sticks"),
+    ])
+    func makeControls(_ said: String, _ want: String) throws {
+        let got = try render(said)
+        #expect(got == want, "\(said) → \(got)")
+    }
+}

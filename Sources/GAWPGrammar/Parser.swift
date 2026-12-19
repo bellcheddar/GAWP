@@ -276,6 +276,9 @@ struct Parser {
         dropRelativeClauseBeforeAFlag()
         rewriteTurnColour()
         rewriteTurnAxis()
+        rewriteTransparencySetting()
+        rewriteVerblessBackground()
+        rewriteBareColourProperty()
         rewriteBareColourBy()
         rewriteResidueCodeAndNumber()
         rewriteBareResidueNumber()
@@ -1509,6 +1512,20 @@ extension Parser {
                 kind = .colour(afterArticle)
                 break
             }
+            // **AND A TRANSPARENCY, 2026-12-19.** `make the surface 50%
+            // transparent` is one of the corpus's 323 lines and was
+            // *"make" is not one of the 27 verbs*, because the complement
+            // scan knew only a style and a colour. `show the surface 50%
+            // transparent` has always worked — the sentence needed its verb
+            // changed and nothing else.
+            if afterArticle + 1 < t.count,
+               t[afterArticle].kind == .percent,
+               t[afterArticle + 1].lower == "transparent",
+               afterArticle + 2 == t.count {
+                complementStart = start
+                kind = .transparency(afterArticle)
+                break
+            }
         }
         guard let cs = complementStart, let k = kind, cs > afterVerb - 1
         else { return }
@@ -1538,12 +1555,22 @@ extension Parser {
             if afterArticle != cs { t.removeSubrange(cs..<afterArticle) }
             t.insert(word("in"), at: cs)
             t[i] = word("colour")
+        case .transparency(let afterArticle):
+            // **THE OBJECT IS REQUIRED.** `make 50% transparent` names
+            // nothing to make transparent, and the whole-structure default
+            // would be a figure nobody asked for.
+            guard hasObject else { return }
+            if afterArticle != cs { t.removeSubrange(cs..<afterArticle) }
+            t[i] = word("show")
         }
     }
 
     private enum Complement {
         case style(Int)
         case colour(Int)
+        /// `make the surface 50% transparent` — a percentage and the word,
+        /// which `show` takes as a trailing clause.
+        case transparency(Int)
     }
 }
 
@@ -1835,6 +1862,154 @@ extension Parser {
         guard Vocab.decorations.contains(rest) else { return }
         t.replaceSubrange(i..<at, with: [word("show"), word("everything"),
                                          word("with")])
+    }
+
+    /// **A BACKGROUND AND A COLOUR, IN EITHER ORDER AND WITH NO VERB.**
+    ///
+    /// `white background` and `bg_color white` are what a decade of PyMOL
+    /// users type, and `Vocab` has held `bg`, `bgcolor` and `bg_color` as
+    /// spellings of the background entity since the list at line 662 was
+    /// written — the NOUN was reachable and the sentence was not, because
+    /// neither spelling begins with a verb. They answered *"white" is not
+    /// one of the 27 verbs*, which is true and useless about a sentence two
+    /// of the corpus's 323 lines are.
+    ///
+    /// Rewritten to `colour the background in <colour>`, the form that has
+    /// always worked, so the script records one spelling whichever was
+    /// typed. **No default is supplied and no note is needed**: both words
+    /// are present, only the verb between them is missing, and Marc's
+    /// `default-not-refusal` ruling is about choosing something the user did
+    /// not say. Here nothing is chosen.
+    ///
+    /// The colour may be two words (`light blue`, `deep red`), which is why
+    /// the scan is from the ends rather than by position.
+    mutating func rewriteVerblessBackground() {
+        guard let first = cur, t.count > i + 1 else { return }
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        let bgWords: Set<String> = ["background", "bg", "bgcolor", "bg_color"]
+        let tail = t[i...].map(\.lower)
+        // Where the background word sits, if the sentence is only these two
+        // things. Anything else in it is a different sentence.
+        let bgAt: Int
+        let colourWords: [String]
+        if bgWords.contains(first.lower) {
+            bgAt = i
+            colourWords = Array(tail.dropFirst())
+        } else if let last = t.last, bgWords.contains(last.lower) {
+            bgAt = t.count - 1
+            colourWords = Array(tail.dropLast())
+            // `the background` — an article before it is not a colour.
+            if colourWords.last == "the" { return }
+        } else {
+            return
+        }
+        guard !colourWords.isEmpty else { return }
+        _ = bgAt
+        // **THE COLOUR IS NOT CHECKED HERE, AND THAT IS DELIBERATE.**
+        //
+        // `matchColour` in `ParserClauses` is the recogniser — hues, the
+        // neutrals, the `light`/`deep` steps, the run-together spellings
+        // like `darkred`, the materials and the synonym table. Writing a
+        // second list here is the defect this session has now fixed twice:
+        // `Vocab.measureKinds` against the decoder's candidate universe,
+        // and the same list against `rewriteShowAMeasurement`'s seven
+        // hand-written spellings.
+        //
+        // So this rule only REORDERS, and the real clause decides. The
+        // consequence is better refusals as well as less code: `background
+        // shadows` comes back *Expected a colour, found "shadows"*, which
+        // names the actual problem, where a guard here would have answered
+        // *"background" is not one of the 27 verbs*.
+        //
+        // `by` is passed through rather than replaced, so `bg_color by
+        // chain` becomes `colour the background by chain` — a colouring the
+        // grammar already has — instead of `in by chain`.
+        let preposition = ["in", "by", "to"].contains(colourWords[0])
+            ? [] : [word("in")]
+        t.replaceSubrange(i..<t.count,
+                          with: [word("colour"), word("the"),
+                                 word("background")]
+                              + preposition + colourWords.map(word))
+    }
+
+    /// **`set the transparency to 0.5` — PyMOL'S OWN SETTING.**
+    ///
+    /// `set` is a synonym for `colour`, so the sentence became `colour the
+    /// transparency to 0.5` and answered *Expected a colour, found "0.5"* —
+    /// true, and about a word the user did not choose.
+    ///
+    /// **TWO THINGS ARE SUPPLIED AND BOTH ARE REPORTED.** Marc's
+    /// `default-not-refusal` ruling is explicit about the first: *"unless an
+    /// object is specified shouldn't it default to everything … with a note
+    /// telling the user that a specific object was not named?"* So the
+    /// object is `atoms`, which is what every other unnamed object in this
+    /// grammar becomes — `look at atoms`, `measure clashes in atoms` — and
+    /// NOT the surface, even though PyMOL's setting only affects surfaces.
+    /// Transparency applies to every style GAWP draws, so picking the
+    /// surface would be choosing for the user where the ruling says to
+    /// choose everything.
+    ///
+    /// The second is the scale. PyMOL's setting runs 0–1 and GAWP's clause
+    /// is a percentage, so a value at or below 1 is read as a FRACTION and
+    /// anything above it as a percentage already. `0.5` and `50` therefore
+    /// both mean half, which is what both spellings mean to the person
+    /// typing them.
+    mutating func rewriteTransparencySetting() {
+        guard let first = cur,
+              ["set", "make", "colour", "color"].contains(first.lower)
+        else { return }
+        var at = i + 1
+        if at < t.count, t[at].lower == "the" { at += 1 }
+        guard at < t.count, t[at].lower == "transparency" else { return }
+        at += 1
+        if at < t.count, ["to", "at"].contains(t[at].lower) { at += 1 }
+        guard at < t.count, let v = t[at].value, at + 1 == t.count else { return }
+        // **ZERO IS ALLOWED, because `show atoms 0% transparent` parses and
+        // means opaque** — a real request from somebody undoing a previous
+        // line. I guarded `v > 0` first on no reasoning at all; the clause
+        // itself accepts it, so the guard was mine to justify and I could
+        // not.
+        guard v >= 0, v <= 100 else { return }
+        let percent = v <= 1 ? v * 100 : v
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        let pct = Parser.oneDecimal(percent)
+        t.replaceSubrange(i..<t.count,
+                          with: [word("show"), word("atoms"),
+                                 Token(kind: .percent, raw: "\(pct)%",
+                                       lower: "\(pct)%", value: percent,
+                                       unit: nil),
+                                 word("transparent")])
+    }
+
+    /// **A COLOURING NAMED WITH NO VERB AT ALL: `rainbow`.**
+    ///
+    /// `colour rainbow` has meant `colour atoms by rainbow` since 2026-12-01,
+    /// when Marc typed `color white` and then `color rainbow` and the figure
+    /// stayed white. The bare word was still *"rainbow" is not one of the 27
+    /// verbs* — the shorthand's shorthand, which is what PyMOL's `spectrum`
+    /// users type and what one of the corpus's 323 lines is.
+    ///
+    /// Only when the WHOLE statement is the property name. `rainbow the
+    /// protein` is not English and `b-factor` alone is, so the test is
+    /// length rather than prefix: a word that merely begins a longer
+    /// sentence is left to the grammar.
+    ///
+    /// The names come from `ColourProperty`, the same list
+    /// `rewriteBareColourBy` reads — not a copy of it.
+    mutating func rewriteBareColourProperty() {
+        guard let first = cur else { return }
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        let said = t[i...].map(\.lower).joined(separator: " ")
+        for name in ColourProperty.byLength where name.lowercased() == said {
+            t.insert(word("colour"), at: i)
+            return
+        }
     }
 
     mutating func rewriteBareColourBy() {
