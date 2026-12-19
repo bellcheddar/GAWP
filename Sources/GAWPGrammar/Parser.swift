@@ -2270,6 +2270,36 @@ extension Parser {
         else { return }
         var at = i + 1
         if at < t.count, t[at].lower == "the" { at += 1 }
+        // **PyMOL SETS THESE PER REPRESENTATION**, and the names are its own:
+        // `cartoon_transparency`, `sphere_transparency`,
+        // `stick_transparency`, and bare `transparency` for the surface. So
+        // `set cartoon transparency to 0.5` names the thing it applies to,
+        // and that is not a defaulted object — it is a stated one, which is
+        // why it gets no note while the bare spelling does.
+        //
+        // The target spelling already existed: `show the cartoon, 50%
+        // transparent` parses today, for every one of these words.
+        let perStyle: [String: String] = [
+            "cartoon": "the cartoon", "cartoons": "the cartoon",
+            "ribbon": "the ribbon", "ribbons": "the ribbon",
+            "surface": "the surface", "surfaces": "the surface",
+            "stick": "the sticks", "sticks": "the sticks",
+            "sphere": "the spheres", "spheres": "the spheres",
+            "line": "the lines", "lines": "the lines",
+            "mesh": "the mesh", "dots": "the dots",
+        ]
+        // No flag is kept for "was the object named": `Canon` decides the
+        // note from the noun this rewrite produces, which is the right
+        // place for it. It did NOT when this was written — the note fired on
+        // the word `transparency` alone and claimed nothing was named even
+        // here, where PyMOL's setting names it. Fixed in `Canon`, the same
+        // way the decoration note beside it already was.
+        var object = "atoms"
+        if at + 1 < t.count, t[at + 1].lower == "transparency",
+           let named = perStyle[t[at].lower] {
+            object = named
+            at += 1
+        }
         guard at < t.count, t[at].lower == "transparency" else { return }
         at += 1
         if at < t.count, ["to", "at"].contains(t[at].lower) { at += 1 }
@@ -2285,12 +2315,13 @@ extension Parser {
             Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
         }
         let pct = Parser.oneDecimal(percent)
+        let head = object.split(separator: " ").map { word(String($0)) }
         t.replaceSubrange(i..<t.count,
-                          with: [word("show"), word("atoms"),
-                                 Token(kind: .percent, raw: "\(pct)%",
-                                       lower: "\(pct)%", value: percent,
-                                       unit: nil),
-                                 word("transparent")])
+                          with: [word("show")] + head
+                                + [Token(kind: .percent, raw: "\(pct)%",
+                                         lower: "\(pct)%", value: percent,
+                                         unit: nil),
+                                   word("transparent")])
     }
 
     /// **A COLOURING NAMED WITH NO VERB AT ALL: `rainbow`.**

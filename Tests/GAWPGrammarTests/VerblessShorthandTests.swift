@@ -103,6 +103,66 @@ struct VerblessShorthandTests {
         #expect(got == want, "\(said) → \(got)")
     }
 
+    /// **PyMOL SETS THESE PER REPRESENTATION**, and the names are its own:
+    /// `cartoon_transparency`, `sphere_transparency`, `stick_transparency`,
+    /// and bare `transparency` for the surface. The target spelling already
+    /// existed for every one of these words — `show the cartoon, 50%
+    /// transparent` parses today — so only the setting's own phrasing was
+    /// missing.
+    ///
+    /// Measured on 1ATP: `set cartoon transparency to 0.5` changes 19.27% of
+    /// the pixels against the opaque cartoon, and is **byte-identical** to
+    /// `show the cartoon, 50% transparent`.
+    @Test("the setting names its representation", arguments: [
+        ("set cartoon transparency to 0.5", "show the cartoon, 50% transparent"),
+        ("set surface transparency to 0.3", "show the surface, 30% transparent"),
+        ("set sphere transparency to 50%", "show the spheres, 50% transparent"),
+        ("set stick transparency to 0.25", "show the sticks, 25% transparent"),
+        ("set ribbon transparency to 0.5", "show the ribbon, 50% transparent"),
+        ("set cartoon transparency to 2", "show the cartoon, 2% transparent"),
+    ])
+    func theSettingPerStyle(_ said: String, _ want: String) throws {
+        let got = try render(said)
+        #expect(got == want, "\(said) → \(got)")
+    }
+
+    /// **A NAMED OBJECT IS NOT A DEFAULTED ONE**, so it gets no OBJECT note
+    /// — but it still gets the SCALE note, because `0.5` was rescaled either
+    /// way and a reader of the script sees 50% where the author wrote 0.5.
+    ///
+    /// Both of those were wrong when first written. The object note fired on
+    /// `said.contains("transparency")` alone and so claimed nothing was named
+    /// when PyMOL's own setting names it; the fix is the one the decoration
+    /// note three lines below already carried, keyed on the noun the rewrite
+    /// produced. Suppressing it then took the scale note with it, since both
+    /// lived in one branch. They are separate conditions now because they
+    /// answer separate questions.
+    ///
+    /// **The reading that sent me wrong was a stale release binary** — it
+    /// predated the rule, so the sentence did not parse and reported zero
+    /// notes, which I took for the right answer and wrote down as measured.
+    @Test("naming the representation supplies nothing")
+    func namedStyleSuppliesNothing() throws {
+        let named = try Canon.parse("set cartoon transparency to 0.5")
+        #expect(!named.supplied.contains { $0.contains("no object was named") },
+                "the object was named, so nothing should be supplied: \(named.supplied)")
+        // The scale note still belongs here: 0.5 was rescaled.
+        #expect(named.supplied.contains { $0.contains("read as a fraction") },
+                "the scale reading is not reported: \(named.supplied)")
+    }
+
+    /// **THE CONTROL.** `set` is a synonym for `colour`, and these two
+    /// sentences are why the rule has to find the word `transparency`
+    /// immediately after the style name rather than claiming every `set`.
+    @Test("set still colours", arguments: [
+        ("set the cartoon to red", "colour the cartoon in red"),
+        ("set the background to white", "colour the background in white"),
+    ])
+    func setStillColours(_ said: String, _ want: String) throws {
+        let got = try render(said)
+        #expect(got == want, "\(said) → \(got)")
+    }
+
     /// **AND IT SAYS WHAT IT CHOSE.** Two things are supplied — the object,
     /// because the user named none, and the scale when they wrote 0–1 — and
     /// Marc's ruling asks for the first by name.

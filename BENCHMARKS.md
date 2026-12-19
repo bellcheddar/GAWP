@@ -28699,3 +28699,48 @@ when removed instead of 0.
 stayed green and two verbs would quietly have produced a figure nobody asked
 for.** Inverting the check is what turned a plausible cleanup into a caught
 defect.
+
+### 2026-12-19 — 96.6%, and a note that claimed something untrue
+
+96.3% → **96.6%**, refused 3.1% → **2.8%**.
+
+PyMOL sets transparency per representation. GAWP's target spelling for every
+one of those words already parsed, so the unit is the setting's own phrasing
+and nothing else — an extension of the existing rule rather than a second
+one. `set cartoon transparency to 0.5` changes 19.27% of the pixels and is
+byte-identical to `show the cartoon, 50% transparent`.
+
+### The defect underneath it
+
+The supplied-object note fired on `said.contains("transparency")` alone, so
+the new sentence reported *no object was named* about a sentence whose whole
+point is naming one.
+
+**The fix was already written three lines below it.** The decoration note
+carries this in its own comment: *"keyed on the opening the rewrite consumed
+rather than the noun, so `show the surface with shadows` — where the object
+IS named — gets no note."* The same defect, in the same file, solved once and
+never applied to its neighbour.
+
+Suppressing the object note then took the scale note with it, since both
+lived in one branch. They are separate conditions now, because they answer
+separate questions: `0.5` was rescaled either way, and a reader of the script
+sees 50% where the author wrote 0.5.
+
+| spelling | notes |
+|---|---|
+| `set the transparency to 0.5` | 2 — object and scale |
+| `set cartoon transparency to 0.5` | 1 — scale only |
+| `set cartoon transparency to 50` | 0 |
+| `show the cartoon, 50% transparent` | 0 |
+
+### The stale binary, a fourth time — and the first one that lied
+
+The note reading that sent me wrong came from a release binary predating the
+rule: the sentence did not parse, so it reported ZERO notes. I took that for
+the right answer and wrote it into a test comment as *measured*.
+
+The three earlier ones this session were false REDS — a working feature
+reporting broken, which is annoying and self-correcting. This was a false
+GREEN, which is not. What caught it was having asserted the note behaviour in
+a test instead of trusting the reading.

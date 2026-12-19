@@ -195,10 +195,22 @@ public enum Canon {
         // wrote PyMOL's 0–1 rather than a percentage. Marc's ruling asks for
         // the first by name; the second is a reading of what they typed and
         // a reader of the script sees 50% where they wrote 0.5.
+        //
+        // **AND THE OBJECT NOTE ONLY FIRES WHEN THE OBJECT WAS DEFAULTED**,
+        // which is the same correction the decoration note below already
+        // carries: keyed on the noun the rewrite produced, so `set cartoon
+        // transparency to 0.5` — where PyMOL's own setting NAMES the
+        // representation — reports only the scale.
         if said.contains("transparency"),
            st.modifiers.contains(where: { $0.kind == .transparency }) {
-            st.supplied.append("no object was named, so every atom shown was "
-                               + "made transparent")
+            // The object note is the one that depends on the object.
+            if st.object?.text == "atoms" {
+                st.supplied.append("no object was named, so every atom shown "
+                                   + "was made transparent")
+            }
+            // **THE SCALE NOTE DOES NOT.** `0.5` was rescaled to 50% whether
+            // or not the representation was named, and a reader of the
+            // script sees 50% where the author wrote 0.5 either way.
             let number = said.split(separator: " ").last.map(String.init) ?? ""
             if let v = Double(number), v > 0, v <= 1 {
                 st.supplied.append("\(number) was read as a fraction, so the "
