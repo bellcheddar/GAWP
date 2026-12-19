@@ -183,4 +183,80 @@ struct ConjunctionTests {
         let twice = try #require(Self.canon(once))
         #expect(once == twice, "`\(once)` became `\(twice)`")
     }
+
+    // MARK: `with A and B` — 2026-12-19
+
+    /// **`with outlines AND labels`, WHICH NO SPELLING REACHED.**
+    ///
+    /// `show the protein with outlines with labels` is the canonical form and
+    /// has always parsed — repeating the preposition is how GAWP writes two
+    /// decorations. Nobody types it that way. `with outlines and labels`
+    /// answered *Expected end of statement, found "and"*, and so did `label
+    /// residues by name and number`, one of the corpus's 323 lines.
+    ///
+    /// Each item becomes its own `withDecoration`, so the canonical form is
+    /// the repeated-`with` spelling that already worked and already
+    /// round-tripped. Nothing downstream learns a new shape.
+    @Test("with takes a list", arguments: [
+        ("show the protein with outlines and labels",
+         "show the protein with outlines with labels"),
+        ("show the protein with shadows and outlines",
+         "show the protein with shadows with outlines"),
+        ("show the protein with outlines, labels",
+         "show the protein with outlines with labels"),
+        ("label residues by name and number",
+         "label residues with name with number"),
+    ])
+    func withTakesAList(_ said: String, _ want: String) {
+        #expect(Self.canon(said) == want,
+                "`\(said)` → `\(Self.canon(said) ?? "refused")`")
+    }
+
+    /// **THE SEPARATOR'S FOLLOWER MUST BE A WORD**, because `show the ligand,
+    /// 50% transparent` is a comma before a TRANSPARENCY and not a second
+    /// decoration. The number after it is what tells the two apart; without
+    /// that test the clause eats the transparency and refuses the sentence.
+    @Test("a comma before a transparency is still not a decoration list",
+          arguments: [
+        "show the ligand, 50% transparent",
+        "show the surface, 50% transparent",
+        "show the protein as cartoon, 30% transparent",
+    ])
+    func transparencyNotADecoration(_ said: String) {
+        #expect(Self.canon(said) == said,
+                "`\(said)` → `\(Self.canon(said) ?? "refused")`")
+    }
+
+    /// And the other `and`s in the language are untouched: `between` reads
+    /// its own, and a noun-phrase conjunction is a different clause entirely.
+    @Test("the other ands still mean what they meant", arguments: [
+        ("measure the distance between residue 45 and residue 184",
+         "measure the distance between residue 45 and residue 184"),
+        ("select the ligand and the protein", "select the ligand and the protein"),
+        ("show atoms with their names", "show atoms with their names"),
+    ])
+    func otherAndsSurvive(_ said: String, _ want: String) {
+        #expect(Self.canon(said) == want,
+                "`\(said)` → `\(Self.canon(said) ?? "refused")`")
+    }
+
+    /// **WHAT `label … by name and number` ACTUALLY DRAWS**, recorded
+    /// because I briefly read it as a defect. `ViewportLabels.label` renders
+    /// a FIXED format — `COMPID NUM/CHAIN`, as in `ARG 45/A` — under the R2
+    /// ruling that dropping the chain would be a confident wrong answer on a
+    /// structure where chains A, E and I each have a residue 45. The label
+    /// already carries the name AND the number, so this sentence asks for
+    /// exactly what the figure draws.
+    ///
+    /// Measured: on 1ATP, labels change 2,235 pixels against no label, and
+    /// `by name` differs from `by number` by **1 pixel** — two identical
+    /// labels, which is the right answer for a fixed format and not a
+    /// property being dropped.
+    @Test("the property list is a request the fixed label format satisfies")
+    func labelFormatIsFixed() throws {
+        let st = try #require(try? Canon.parse("label residues by name and number"))
+        let props = st.modifiers.filter { $0.kind == .withDecoration }
+        #expect(props.count == 2,
+                "two properties were asked for, parsed \(props.count)")
+    }
 }

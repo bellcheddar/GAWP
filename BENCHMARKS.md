@@ -28467,3 +28467,42 @@ filtered down to a file size.
 `add shadows` and `turn on shadows` therefore ask for something already
 present on a freshly loaded structure. That is correct behaviour rather than
 a no-op to fix: the user asks for shadows and gets shadows.
+
+### 2026-12-19 — the preposition nobody repeats
+
+93.5% → **93.8%**, refused 5.9% → **5.6%**, resolved 220 → 221.
+
+`show the protein with outlines with labels` has always parsed. That is how
+GAWP writes two decorations, and no user has ever typed it. `with outlines
+and labels` — the English — answered *Expected end of statement, found
+"and"*. The list now joins, each item becoming its own `withDecoration`, so
+the canonical form remains the repeated-`with` spelling and nothing
+downstream learns a new shape.
+
+The discriminator is that **the separator's follower must be a word**. `show
+the ligand, 50% transparent` is a comma before a transparency, and the number
+after it is the only thing distinguishing the two readings. Asserted in both
+directions, because without that test the clause eats the transparency and
+refuses a sentence that worked.
+
+### A defect I nearly reported, for the second time today
+
+`label residues by name` and `label residues by number` render **1 pixel
+apart** on 1ATP, and `CommandLayer`'s `.label` case reads only whether a
+decoration contains "names" — never the property. On that evidence the list
+was grammar that nothing consumes.
+
+**`ViewportLabels.label` settles it.** The format is deliberately FIXED —
+`COMPID NUM/CHAIN`, as in `ARG 45/A` — under a recorded R2 ruling: on 1ATP,
+chains A, E and I each have a residue 45, so a bare `ARG 45` would be three
+labels claiming to be the same residue. The label already carries the name
+and the number. `label residues by name and number` asks for exactly what is
+drawn, and two identical labels is the correct answer.
+
+Labels do draw: 2,235 pixels against no label at all.
+
+**Twice today a suspicious zero was resolved by reading the file named for
+the feature** rather than reasoning from the measurement —
+`AmbientOcclusionTests` for the shadows, `ViewportLabels` for these. The
+measurement said "no difference" both times and was right both times; what
+was wrong was my account of what the baseline contained.

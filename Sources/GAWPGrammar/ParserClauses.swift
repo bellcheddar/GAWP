@@ -1052,17 +1052,48 @@ extension Parser {
                 }
             case "with":
                 i += 1
-                if isWord("their") {
-                    i += 1
-                    let what = try consumeName()
-                    out.append(Modifier(kind: .withDecoration,
-                                        canonical: "with their \(what)", operands: [what]))
-                } else if let coloured = try matchColouredDecoration() {
-                    out.append(coloured)
-                } else {
-                    let dec = try consumeName()
-                    let kind: Modifier.Kind = dec.contains(".") ? .withFile : .withDecoration
-                    out.append(Modifier(kind: kind, canonical: "with \(dec)", operands: [dec]))
+                // **`with outlines AND labels`, WHICH NO SPELLING REACHED.**
+                //
+                // `show the protein with outlines with labels` is the
+                // canonical form and has always parsed — repeating the
+                // preposition is how GAWP writes two decorations. Nobody
+                // types it that way: `with outlines and labels` is the
+                // English, and it answered *Expected end of statement, found
+                // "and"*. So did `label residues by name and number`, which
+                // is one of the corpus's 323 lines, and
+                // `with shadows and outlines`.
+                //
+                // Each item becomes its own `withDecoration`, so the
+                // canonical form is the repeated-`with` spelling that
+                // already worked and already round-tripped. Nothing
+                // downstream learns a new shape.
+                var moreWith = true
+                while moreWith {
+                    moreWith = false
+                    if isWord("their") {
+                        i += 1
+                        let what = try consumeName()
+                        out.append(Modifier(kind: .withDecoration,
+                                            canonical: "with their \(what)", operands: [what]))
+                    } else if let coloured = try matchColouredDecoration() {
+                        out.append(coloured)
+                    } else {
+                        let dec = try consumeName()
+                        let kind: Modifier.Kind = dec.contains(".") ? .withFile : .withDecoration
+                        out.append(Modifier(kind: kind, canonical: "with \(dec)", operands: [dec]))
+                    }
+                    // **THE SEPARATOR'S FOLLOWER MUST BE A WORD.** `show the
+                    // ligand, 50% transparent` is a comma before a
+                    // TRANSPARENCY, not a second decoration, and the number
+                    // after it is what tells the two apart. Without this the
+                    // clause would eat the transparency and refuse the
+                    // sentence.
+                    if let c = cur, c.lower == "and" || c.kind == .comma,
+                       let next = peek(1), next.kind == .word,
+                       next.lower != "their" || peek(2) != nil {
+                        i += 1
+                        moreWith = true
+                    }
                 }
             case "without-decoration":
                 i += 1
