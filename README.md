@@ -62,7 +62,7 @@ and is what lets the script sit over the structure without hiding it. The
 pre-26 approximations for both were tried and removed: a blurred rectangle is
 not Liquid Glass, and a cloud model is not an on-device one.
 
-**How it is tested.** 27 verbs, **3,352 tests green**, and acceptance checks
+**How it is tested.** 27 verbs, **3,359 tests green**, and acceptance checks
 that are not unit tests at all: they run the built binary, read what it prints,
 and compare it against what the figure actually contains:
 **76 on the language** and the data, **93 on the figures**. Sixteen of
@@ -162,7 +162,7 @@ decides what a word means, and never sees a structure.
 
 | | |
 |---|---|
-| **1. The parser tries first** | Canonical English parses with no model at all. 92% of a 323-sentence corpus takes this path, in microseconds |
+| **1. The parser tries first** | Canonical English parses with no model at all. 94% of a 323-sentence corpus takes this path, in microseconds |
 | **2. If it does not parse** | The sentence goes to the on-device model with GAWP's own vocabulary in the prompt — the 27 verbs, the nouns, the styles |
 | **3. The model proposes** | One line of canonical English. Nothing else; it is not asked to explain or to chat |
 | **4. The real parser checks it** | The same parser from step 1. A proposal that does not parse is discarded, not shown |
@@ -690,14 +690,20 @@ grammar — the sentences a structural biologist would actually type:
 
 | | | |
 |---|---|---|
-| **understood** | **92.3%** | the parser accepts it |
-| &nbsp;&nbsp;· of those, a selection resolved | 216 | it found atoms in a real structure |
+| **understood** | **93.5%** | the parser accepts it |
+| &nbsp;&nbsp;· of those, a selection resolved | 220 | it found atoms in a real structure |
 | &nbsp;&nbsp;· of those, the figure changed | 63 | it was rendered, and printed something the same figure without it did not |
 | &nbsp;&nbsp;· of those, **executed and did nothing** | **0** | six on the day the check was written; all six fixed |
 | &nbsp;&nbsp;· of those, not checkable here | 19 | each with its reason in the harness output, and a control where the reason is "no-op" |
-| **refused** | 7.1% | not understood, so it goes to the model and comes back as a suggestion |
+| **refused** | 5.9% | not understood, so it goes to the model and comes back as a suggestion |
 | **dead** | **0.6%** | parses but selects nothing in any structure |
 | **silently wrong** | **0** | — |
+
+**`add shadows` and `turn on outlines` work**, because the rule that handles
+them had been written and never called — four corpus sentences were refused
+by code that was reached from nowhere. Under Marc's default-not-refusal
+ruling the object is everything, and the script records that a specific one
+was not named.
 
 **A comma joins noun phrases**, so `select residues named ASP, GLU and HIS`
 works — it used to answer *"Expected a transparency percentage, found GLU"*,

@@ -333,6 +333,16 @@ struct Parser {
         rewriteHideStyle()
         rewriteStopSpinning()
         rewriteAddHydrogens()
+        // **AFTER `rewriteAddHydrogens`, AND THAT ORDER IS THE RULE.**
+        // `hydrogens` is both a decoration and a computation: `with
+        // hydrogens` shows the ones a file already has, and `add hydrogens`
+        // ASKS FOR ONES THAT ARE NOT THERE — a computation GAWP performs.
+        // Called before this line, the decoration rule turned `add
+        // hydrogens` into `show atoms with hydrogens` and quietly dropped
+        // the request to compute them. A computation wins over a decoration
+        // spelled the same way, because only one of the two can invent
+        // atoms.
+        rewriteAddDecoration()
         rewriteAddDensity()
         rewriteChiNumber()
         rewriteSelectionAlgebra()
@@ -1875,6 +1885,31 @@ extension Parser {
         }
     }
 
+    /// **`add shadows` AND `turn on shadows` — A RULE THAT WAS WRITTEN AND
+    /// NEVER CALLED.**
+    ///
+    /// This function existed, complete with the silhouette mapping below,
+    /// and `grep` found exactly one occurrence of its name: this line. Four
+    /// corpus sentences — `add shadows`, `turn on shadows`, `add outlines`,
+    /// `turn on silhouettes` — were refused by a rule that handles them,
+    /// because nothing invoked it. The commonest defect in this repository
+    /// is code reached from one path and not the others; here it was reached
+    /// from none.
+    ///
+    /// **IT SUPERSEDES THE REFUSAL OF 2026-11-27.** That log entry made
+    /// `turn on shadows` the example of a switch that could NOT be
+    /// rewritten: it names a decoration and GAWP cannot guess the object —
+    /// *show WHAT with shadows?* — so attaching it to whatever happened to
+    /// be loaded was R2's plausible wrong answer. **Marc's ruling of
+    /// 2026-12-16 answers that directly**: unless an object is specified it
+    /// should default to everything, with a note saying a specific object
+    /// was not named. `show everything with shadows` is that ruling applied,
+    /// and `everything` canonicalises to `atoms`, so the output is a form
+    /// that already worked.
+    ///
+    /// The note is NOT optional — it is the half of the ruling that keeps a
+    /// default honest, and `Canon` supplies it the same way it does for the
+    /// zoom step and the transparency setting.
     mutating func rewriteAddDecoration() {
         guard let first = cur else { return }
         func word(_ s: String) -> Token {
@@ -1889,6 +1924,13 @@ extension Parser {
             return
         }
         guard at < t.count else { return }
+        // **THE ARTICLE, because `turn on silhouettes` worked and `turn on
+        // THE silhouettes` did not.** The sibling switch rule strips it; an
+        // inconsistency between the two spellings is not a decision anybody
+        // made, and the corpus line has the article.
+        if ["the", "a", "an"].contains(t[at].lower), at + 1 < t.count {
+            at += 1
+        }
         // ChimeraX's word for the same pass, which is the vocabulary a
         // crystallographer coming from it will reach for first.
         if t[at].lower == "silhouettes" || t[at].lower == "silhouette" {

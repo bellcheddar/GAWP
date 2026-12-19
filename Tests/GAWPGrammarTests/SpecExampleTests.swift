@@ -238,8 +238,16 @@ struct SpecExampleTests {
         // what to write rather than told no.
         "show only X":
             "GRAMMAR.md log 2026-11-27: two statements, expanded in CommandLayer and refused by the parser with both lines named",
-        "turn on shadows":
-            "GRAMMAR.md log 2026-11-27: a decoration switch has no object to attach to, so it is refused and reaches the model",
+        // **`turn on shadows` REMOVED ON 2026-12-19.** Its entry read: *a
+        // decoration switch has no object to attach to, so it is refused
+        // and reaches the model* — the 2026-11-27 reasoning that attaching
+        // it to whatever happened to be loaded was R2's plausible wrong
+        // answer. **Marc's ruling of 2026-12-16 answers that question
+        // directly**: unless an object is named, default to everything and
+        // say a specific object was not named. The refusal was right under
+        // the old rule and is superseded by the new one; `Canon` supplies
+        // the note, and `show atoms with ambient occlusion` is a form that
+        // already drew.
         // **TWO ENTRIES REMOVED ON 2026-12-18**, when Marc ruled
         // `compute-then-filter`: `colour the pocket of 1ubq in red` and
         // `show the interface in chain A as surface` were declared here

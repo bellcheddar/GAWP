@@ -193,6 +193,23 @@ public enum Canon {
                                    + "figure says \(Int(v * 100))%")
             }
         }
+        // **A DECORATION SWITCHED ON WITH NO OBJECT.** `add shadows` and
+        // `turn on shadows` name a pass and not a thing to draw it on, which
+        // is why the log of 2026-11-27 refused them: *show WHAT with
+        // shadows?* Marc's ruling of 2026-12-16 answers it — default to
+        // everything and SAY SO — and this is the saying so. Without the
+        // note the default is a guess the user never sees; with it the
+        // script records both what was done and that nobody asked for it to
+        // be done to everything.
+        //
+        // Keyed on the opening the rewrite consumed rather than the noun, so
+        // `show the surface with shadows` — where the object IS named —
+        // gets no note.
+        if ["add ", "turn on "].contains(where: { said.hasPrefix($0) }),
+           st.modifiers.contains(where: { $0.kind == .withDecoration }) {
+            st.supplied.append("no object was named, so the decoration was "
+                               + "applied to everything shown")
+        }
         if said.contains("at the interface") {
             st.supplied.append("the interface was not qualified, so the "
                                + "biological assembly was used — say `at a "

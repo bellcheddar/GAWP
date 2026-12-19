@@ -26,11 +26,24 @@ struct SwitchAndAlgebraTests {
     /// happened to be loaded is the plausible-wrong-answer failure. Fable
     /// said the same: this one "needs a default object". So it stays refused
     /// and reaches the model, which can ask.
+    ///
+    /// **THE THREE `turn on` CASES LEFT THIS LIST ON 2026-12-19.** The
+    /// rationale above is quoted as it stood, because it was right under the
+    /// rule it was written for — and **Marc's ruling of 2026-12-16 answers
+    /// the exact question it poses**: unless an object is named, default to
+    /// everything and say a specific object was not named. Fable's note that
+    /// it "needs a default object" is now satisfied rather than refused;
+    /// `Canon` supplies the note, and `AddDecorationTests` asserts both.
+    ///
+    /// **`turn off` STAYS HERE**, and not by oversight. Switching a
+    /// decoration OFF is not `hide atoms with shadows` — that sentence hides
+    /// the atoms, which is a different and much larger thing than removing a
+    /// pass from them. No ruling covers it and no form expresses it, so it
+    /// reaches the model, which can ask.
     @Test("a decoration switch is refused, not guessed")
     func decorationSwitchesAreRefused() {
-        for line in ["turn on shadows", "turn off depth cue",
-                     "turn on outlines", "turn off labels",
-                     "turn on the silhouettes"] {
+        for line in ["turn off depth cue", "turn off labels",
+                     "turn off shadows", "turn off outlines"] {
             #expect((try? Canon.parse(line)) == nil,
                     "`\(line)` was given a meaning rather than refused")
         }

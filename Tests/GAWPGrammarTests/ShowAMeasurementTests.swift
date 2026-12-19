@@ -153,10 +153,22 @@ struct AddHydrogensTests {
     /// the ligand` into `compute the ligand` — three sentences that mean
     /// something else, one of them a style request. They stay refused,
     /// where the model can ask.
+    ///
+    /// **`add shadows` AND `add outlines` LEFT THIS LIST ON 2026-12-19**,
+    /// when `rewriteAddDecoration` was finally wired in. The rationale above
+    /// is about `add` not becoming `compute` — and it still holds for every
+    /// case left here, because a computation can invent atoms. A decoration
+    /// routes to `show … with …` instead, which invents nothing; under
+    /// Marc's default-not-refusal ruling the object is everything and
+    /// `Canon` says so.
+    ///
+    /// **`add hydrogens` IS STILL THE COMPUTATION**, and the order of the
+    /// two rewrites is what keeps it so — see the comment at the call site.
+    /// It is asserted next door rather than here.
     @Test("add anything else is still refused")
     func onlyHydrogens() throws {
-        for said in ["add a surface", "add shadows", "add outlines",
-                     "add the ligand", "add water"] {
+        for said in ["add a surface", "add the ligand", "add water",
+                     "add a cartoon", "add the protein"] {
             let out = try? render(said)
             #expect(out == nil,
                     "`\(said)` was given a meaning: \(out ?? "")")

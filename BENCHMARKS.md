@@ -28403,3 +28403,46 @@ an empty room, and a coverage number bought rather than earned.
 
 Counting discipline: 380 → 386 → 389 declarations across the two batches, 53
 files throughout, each delta the tests actually appended.
+
+### 2026-12-19 — a rule called from nowhere, and a measurement that lied
+
+92.3% → **93.5%**, refused 7.1% → **5.9%**, resolved 216 → 220.
+
+`rewriteAddDecoration` was written in full and **called from nowhere**. Four
+corpus sentences were refused by a rule that handles them, including the
+`silhouettes → outlines` mapping for the word a ChimeraX user reaches for.
+`grep` returned one line: the declaration itself.
+
+The same 2026-11-27 ruling was pinned in TWO test files, and updating one
+left the other red. That is this repository's recurring shape, and it is the
+third time this session that a fact had to agree with itself in two places.
+
+### The mistake, in full, because the shape of it matters
+
+`SurfaceRaymarch` documents `occlusionRays` as "one or more adds ambient
+occlusion AND A SOFT SHADOW". On 1ATP at nature-single, with a renderer
+deterministic enough that the same script twice differs in 0 pixels, `show
+the protein as surface with shadows` differed from the plain surface in **0
+pixels**, while `with ambient occlusion` differed in 279,758 — 25.33%. One
+pass, two words, and one of them apparently dead. I mapped `shadows` onto
+`ambient occlusion`.
+
+**Seven tests in `AmbientOcclusionTests` said no.** They are different
+decorations: `with shadows` asks for the tracer and keeps
+`Lighting.threePoint`; `with ambient occlusion` selects
+`Lighting.ambientOnly`, which has no key light at all — a mode the app can
+reach no other way. Collapsing them would have deleted it.
+
+**The measurement was taken where the difference could not show.** Lighting is
+precisely what separates the two, and I compared them on a surface — the one
+representation whose own comment says the occlusion pass "applies to surfaces
+only". Then I read "0 pixels" as *the word does nothing* rather than *this
+measurement cannot see it*.
+
+### The finding that survives, unfixed
+
+Through the CLI export path, `with shadows` renders 0 pixels differently from
+no decoration at all, while `TracedFigure.wanted` is true for it and false
+without it. The scene asks to be traced and the exported image is identical.
+That is a real question about the export path. It is logged here rather than
+answered, and aliasing the word was never its answer.
