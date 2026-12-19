@@ -489,6 +489,14 @@ do {
             // something is selected, which is what makes the refusal for a
             // pronoun with no antecedent reachable.
             var pronoun: Selection?
+            // **AND THE NAMES, 2026-12-18.** The pronoun below carries
+            // forward and `call that <name>` did not, so `run` printed
+            // *"nothing in this structure is called 'the site'"* beside a
+            // `colour` line that had just coloured 31 atoms — a report
+            // false in exactly the case it matters, which §14 calls worse
+            // than silence beside `unalign`. `ScriptNames` is the walk
+            // `SceneState` and `Planner` were already each doing.
+            let bound = ScriptNames.bound(in: script.statements)
             for line in UnappliedStatements.lines(
                     UnappliedStatements.forEmptyResolution(
                         statements: script.statements,
@@ -510,15 +518,22 @@ do {
                                 // to zero atoms and report "selects no
                                 // atoms", hiding the one message that says
                                 // what `it` means.
-                                let bound = pronoun.map {
+                                let bound0 = pronoun.map {
                                     engine.binding(pronounsTo: $0)
                                 } ?? engine
                                 // **AND THE STATEMENT'S OWN RECORD ANSWERS
                                 // WHERE THE RESOLVER REFUSES** — §6, so this
                                 // report agrees with the figure the same
                                 // script produces.
-                                let sel = try bound.resolve(
-                                    object, honouringRecord: record)
+                                // A NAME STANDS FOR THE PHRASE IT BOUND,
+                                // so the static walk resolves what the
+                                // running script would have.
+                                let asked = ScriptNames.phrase(
+                                    for: object.text, in: bound)
+                                    .flatMap { try? Canon.parse(
+                                        "select " + $0).object } ?? object
+                                let sel = try bound0.resolve(
+                                    asked, honouringRecord: record)
                                 pronoun = sel
                                 return .count(sel.count)
                             } catch let e as SelectionError {

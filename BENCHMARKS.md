@@ -27854,3 +27854,54 @@ dispatch, and NONE of them would catch the session or coordinate writers
 breaking, because those live in an executable no test target can import.
 The behavioural coverage check is their only guard, which is the same
 answer as for `count` and the reason that check exists.
+
+### 2026-12-18 — the notice that contradicted the line beside it
+
+Logged while fixing the six and taken next, because the project's own
+standard says a false message is worse than silence. `gawp-cli run` on
+`select the ligand` / `call that the site` / `colour the site red` printed:
+
+    colour    not applied — `colour the site in red` — nothing in this
+              structure is called 'the site'
+    colour    the site red → palette index 25, 31 atoms
+
+Two lines about one statement, contradicting each other. The colouring is
+right. `SceneState` binds the name as the script runs, so execution
+resolves `the site` perfectly — while
+`UnappliedStatements.forEmptyResolution`, a STATIC walk over the same
+statements, resolved it against the structure alone.
+
+**This is the pronoun defect one name away, and the comment beside it said
+so already.** The CLI's resolve closure carries `it` forward and records
+why: *"Without it, `run` answered 'nothing in this structure is called
+'it'' for a sentence GAWP had composed."* Named bindings were never added
+beside the pronoun.
+
+`ScriptNames.bound(in:)` is that walk, once, with `SceneState`'s own rule
+for what counts as the last thing selected — four verbs, not every verb
+with an object, since `measure` names two things and selects neither.
+`phrase(for:in:)` follows a chain of names and stops on a cycle, because a
+script is a file somebody can write.
+
+**`Planner` keeps its own walk and it is NOT a third copy.** It asks
+whether a step refers to a name defined BEFORE it, so `select the site` on
+line 2 is an error when `call that the site` is on line 5. A whole-script
+map cannot answer that; unifying them would have made the planner accept a
+forward reference. Said in the source so the next reader does not simplify
+it — and said here because my first version of that comment claimed to
+replace three walks when it replaces two.
+
+**Three controls on the real binary, because a fix that silences the check
+looks identical to a fix that corrects it:**
+
+- the bound name no longer reports — the false notice is gone
+- `the widget`, a name nothing defines, STILL reports, on the new binary
+  and on HEAD's alike
+- `call that the site` with nothing selected before it still reports,
+  because nothing was bound
+
+One control was badly chosen first time and is worth recording: `colour the
+pocket red` reported nothing, which looked like a regression and is not —
+`the pocket` is a real GAWP noun for the binding pocket, so it resolves on
+its own, and HEAD's binary is silent about it too. A control over a word
+the language already knows measures nothing.
