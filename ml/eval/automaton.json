@@ -158,6 +158,18 @@
           "to" : "afterVerb"
         },
         {
+          "symbol" : "interactions",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "π-stacking",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "π-cation",
+          "to" : "afterVerb"
+        },
+        {
           "symbol" : "phi",
           "to" : "afterVerb"
         },
@@ -1329,6 +1341,38 @@
         },
         {
           "symbol" : "rmsd",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "interactions",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "salt bridges",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "metal coordination",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "halogen bonds",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "water bridges",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hydrophobic interactions",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "π-stacking",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "π-cation",
           "to" : "afterEntity"
         },
         {
@@ -3911,6 +3955,14 @@
       "angle",
       "dihedral",
       "rmsd",
+      "interactions",
+      "salt bridges",
+      "metal coordination",
+      "halogen bonds",
+      "water bridges",
+      "hydrophobic interactions",
+      "π-stacking",
+      "π-cation",
       "phi",
       "psi",
       "omega",

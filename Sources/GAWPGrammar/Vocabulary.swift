@@ -263,6 +263,24 @@ enum Vocab {
         // that means five things needs a rule, not a table line, and a
         // wrong guess is worse than a refusal.
         "display": "show", "paint": "colour",
+        // **`render` IS NOT HERE, AND THE REASON IS WORTH THE LINES.** It
+        // was, for an hour, and `SaveAndSourceTests` caught it: `render the
+        // image` is an EXPORT — `rewriteSaveAnImage` has handled that since
+        // the `draw` discrimination was written, and its own comment says
+        // *"`render NOUN` is a show … the word only becomes `export` in
+        // front of a picture word"*. A flat synonym here made `render the
+        // image` a show of a thing called "the image".
+        //
+        // So the word already had two meanings and the rule that knew both
+        // only applied one of them: its else branch converted `draw` to
+        // `show` and left `render` alone, which is why `render the ligand
+        // as sticks` reached the verb table and was refused. The fix is one
+        // word in THAT rule, not a line in this table.
+        //
+        // I checked this word for a prior claim before adding it and still
+        // missed one: the grep found it in two show-verb rules and not in
+        // the picture rewrite, which matches on a SET rather than a literal.
+        // `around` was caught by a comment, this by a test.
         // **`add` AND `contour`, Marc 2026-12-12.** *"All show synonyms
         // should work ('display', 'fetch', 'add', 'draw'), and all
         // density synonyms."* Both were refused by name as not one of the
@@ -302,6 +320,16 @@ enum Vocab {
         "pick": "select", "highlight": "select", "deselect": "select nothing",
         "calculate": "compute", "orient": "look at",
         "center": "look at", "centre": "look at", "zoom": "look at",
+        // **`view X` IS `look at X`**, which is what the word means in
+        // every other viewer and what `orient`, `center` and `zoom` already
+        // map to on the line above.
+        //
+        // The word is ALSO the camera noun — `turn the view 90 degrees`,
+        // `zoom the view to 19.8 angstroms`, `restore the view` — and this
+        // table is consulted at VERB POSITION only, so the noun is
+        // untouched. Asserted both ways rather than reasoned about, because
+        // `around` is what reasoning about a claimed word cost.
+        "view": "look at",
         "ray": "export", "png": "export", "super": "align", "cealign": "align",
         "reresolve": "re-resolve",
         // `note` is what a user reaches for first; it means annotate.
@@ -1291,6 +1319,30 @@ enum Vocab {
     static let measureKinds: [String] = [
         "hydrogen bonds", "buried area", "radius of gyration", "centre of mass",
         "contacts", "clashes", "distance", "angle", "dihedral", "rmsd",
+        // **THE EIGHT PLIP KINDS, WHICH THIS LIST DID NOT KNOW ABOUT FOR
+        // SIX DAYS.** `MeasureKind` has implemented them since Marc asked
+        // on 2026-12-12 — *"displays all PLIP interactions with the
+        // ligand"* — and `measure salt bridges between X and Y` has parsed
+        // and drawn the whole time. **This list is what the GRAMMAR tells
+        // everyone else**, and it drives three surfaces:
+        // `OnDeviceTranslator`'s prompt, `Continuations` (autocomplete) and
+        // the decoding `Automaton`.
+        //
+        // So the kinds existed and nothing could lead a user to them:
+        // `gawp-cli allowed measure` offered 440 continuations and not one
+        // of `interactions`, `salt bridges`, `water bridges`, `halogen
+        // bonds` or `metal coordination`. The model was never told they
+        // exist, the mask could not emit them, and the completion menu did
+        // not list them. Two tables that had to agree, and the one with the
+        // implementation in it was not the one anybody reads.
+        //
+        // `hydrophobic interactions` carries its noun, because the bare
+        // adjective is already a RESIDUE CLASS — `apolar`, `aromatic`,
+        // `hydrophobic` — and `measure the hydrophobic interactions` is the
+        // spelling `MeasureDispatch`'s own table comments name.
+        "interactions", "salt bridges", "metal coordination",
+        "halogen bonds", "water bridges", "hydrophobic interactions",
+        "π-stacking", "π-cation",
         // **THE TORSIONS BY NAME, 2026-11-28.** `V1_3.md` §3 left the
         // dihedral as a language decision: a dihedral needs four atoms and
         // §5's `between X and Y` names two, so the choice was a four-way

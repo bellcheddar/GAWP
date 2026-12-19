@@ -62,7 +62,7 @@ and is what lets the script sit over the structure without hiding it. The
 pre-26 approximations for both were tried and removed: a blurred rectangle is
 not Liquid Glass, and a cloud model is not an on-device one.
 
-**How it is tested.** 27 verbs, **3,296 tests green**, and acceptance checks
+**How it is tested.** 27 verbs, **3,309 tests green**, and acceptance checks
 that are not unit tests at all: they run the built binary, read what it prints,
 and compare it against what the figure actually contains:
 **76 on the language** and the data, **93 on the figures**. Sixteen of
@@ -162,7 +162,7 @@ decides what a word means, and never sees a structure.
 
 | | |
 |---|---|
-| **1. The parser tries first** | Canonical English parses with no model at all. 86% of a 323-sentence corpus takes this path, in microseconds |
+| **1. The parser tries first** | Canonical English parses with no model at all. 88% of a 323-sentence corpus takes this path, in microseconds |
 | **2. If it does not parse** | The sentence goes to the on-device model with GAWP's own vocabulary in the prompt — the 27 verbs, the nouns, the styles |
 | **3. The model proposes** | One line of canonical English. Nothing else; it is not asked to explain or to chat |
 | **4. The real parser checks it** | The same parser from step 1. A proposal that does not parse is discarded, not shown |
@@ -690,14 +690,29 @@ grammar — the sentences a structural biologist would actually type:
 
 | | | |
 |---|---|---|
-| **understood** | **86.4%** | the parser accepts it |
-| &nbsp;&nbsp;· of those, a selection resolved | 208 | it found atoms in a real structure |
-| &nbsp;&nbsp;· of those, the figure changed | 50 | it was rendered, and printed something the same figure without it did not |
+| **understood** | **88.2%** | the parser accepts it |
+| &nbsp;&nbsp;· of those, a selection resolved | 209 | it found atoms in a real structure |
+| &nbsp;&nbsp;· of those, the figure changed | 55 | it was rendered, and printed something the same figure without it did not |
 | &nbsp;&nbsp;· of those, **executed and did nothing** | **0** | six on the day the check was written; all six fixed |
 | &nbsp;&nbsp;· of those, not checkable here | 21 | each with its reason in the harness output, and a control where the reason is "no-op" |
-| **refused** | 13.0% | not understood, so it goes to the model and comes back as a suggestion |
+| **refused** | 11.1% | not understood, so it goes to the model and comes back as a suggestion |
 | **dead** | **0.6%** | parses but selects nothing in any structure |
 | **silently wrong** | **0** | — |
+
+**Three verbs the parser already half-knew went in on 2026-12-19**, taking
+understood to 88.2%: `render the ligand as sticks`, `view the ligand`, and
+`find` — which is a measurement or a selection depending on what follows,
+decided by the grammar's own list of measurement kinds rather than by a
+second list.
+
+**That list was missing the eight PLIP kinds.** `MeasureKind` has
+implemented them since 2026-12-12 and `measure salt bridges between X and
+Y` has drawn the whole time, but `Vocab.measureKinds` never listed them —
+and it feeds the on-device translator's prompt, autocomplete and the
+constrained-decoding mask. So `gawp-cli allowed measure` offered 440
+continuations and not one of `interactions`, `salt bridges`, `water
+bridges`, `halogen bonds` or `metal coordination`: the kinds existed and
+nothing could lead anyone to them.
 
 **Marc ruled on five more the same day**, taking understood to 86.4% and
 refused to 13.0%: `bound to X` is `touching X` always, the bare `at the

@@ -28086,3 +28086,96 @@ reported `measure hydrogen bonds to the ligand` as SILENT on the strength
 of a `tail -6`, which cut off the line that said otherwise — the same
 truncated-log mistake as the `tf15.log` false green earlier the same day. A
 grep for the word instead of a tail showed it refusing honestly all along.
+
+### 2026-12-19 — three verbs the parser half-knew, and the list nobody read
+
+86.4% → **88.2%**, refused 13.0% → 11.1%, and five of the six new sentences
+are behaviourally verified rather than taken on the parser's word (the
+figure-changed band went 50 → 55).
+
+`render` and `find` were both listed beside `show`, `display` and `draw` in
+two of `Parser`'s own rewrite rules and were not verbs at all, so `render
+only the ligand` was SPLIT INTO TWO STATEMENTS by a rule that had already
+decided it was a show-verb, and then `render the ligand as sticks` answered
+*"render" is not one of the 27 verbs*.
+
+**AND `render` WAS ALREADY CLAIMED, WHICH I MISSED AFTER CHECKING FOR IT.**
+`render the image` is an EXPORT: `rewriteSaveAnImage` has handled that since
+the `draw` discrimination was written, and its own comment states the rule —
+*"`render NOUN` is a show … the word only becomes `export` in front of a
+picture word"*. A flat synonym made `render the image` a show of a thing
+called "the image", and `SaveAndSourceTests` caught it. **The rule knew both
+meanings and applied one**: its else branch converted `draw` to `show` and
+left `render` alone. The fix was one word in that rule, not a line in the
+synonym table. My grep found the word in two rules and missed this one,
+because the picture rewrite matches a SET rather than a literal — `around`
+was caught by a comment, this by a test.
+
+**`view` exposed a latent staleness in the parser.** `first` is captured
+before the rewrite block, and `rewriteCameraLeniency` turns `view from the
+top` into `look along the y axis` by replacing the whole token range — so
+the stale capture still said `view` and the synonym expansion overwrote the
+`look` the rewrite had just written, for `look at along the y axis`. Latent
+because every synonym added before was a word no rewrite consumed.
+`CameraLeniencyTests` named all four directions on the first run. The
+expansion is now guarded on `t[i].lower == first.lower`.
+
+`view`'s meaning is RECORDED in `SynonymRoutingTests` rather than added to
+its exemption list beside `orient`, `center` and `zoom`. Exempting it was
+the cheap way to green, and the sentence it would have hidden is `view from
+the top` — the one that broke.
+
+### `find` needed the grammar's own list, and the list was six days stale
+
+`find` cannot map to one verb: the corpus asks for `find hydrogen bonds` and
+`find clashes`, and a user types `find the ligand`. **A parse cannot
+discriminate, and I tried it first**: `measure the ligand` PARSES, because
+the grammar takes any object and the kind check lives in `MeasureDispatch`,
+so "try measure, fall back to select" sent `find the ligand` to a statement
+that parses and refuses at execution. Reversing it is no better — `select
+clashes` and `select interactions with the ligand` both parse, as literal
+names.
+
+So it had to be a list, and reaching for `Vocab.measureKinds` is what found
+the real defect: **it was missing the eight PLIP kinds.** `MeasureKind` has
+implemented them since Marc asked on 2026-12-12 — *"displays all PLIP
+interactions with the ligand"* — and `measure salt bridges between X and Y`
+has drawn the whole time. That list is what the GRAMMAR publishes, and it
+feeds `OnDeviceTranslator`'s prompt, `Continuations` and the decoding
+`Automaton`. `gawp-cli allowed measure` offered **440 continuations and not
+one of** `interactions`, `salt bridges`, `water bridges`, `halogen bonds`
+or `metal coordination`. The model was never told they exist, the mask
+could not emit them, and the completion menu did not list them.
+
+Completing it made the automaton 884 → **895 transitions**; removing one
+kind from the committed copy fails `AutomatonSyncTests` by name. And the
+bare case takes Marc's ruling as stated — `measure clashes` becomes
+`measure clashes in atoms`, the refusal's own suggested form, which draws 54
+on 1ATP.
+
+### The audit that was passing by skipping
+
+A control writes `measure the interactions between the protein and the
+ligand`, and `ControlGrammarAuditTests` resolved that statement's OBJECT as
+a selection — asking whether anything is called "interactions". **It only
+looked correct because the sentence did not parse**: `interactions` was
+absent from the vocabulary, so `try? Canon.parse` returned nil and a `guard
+… else { continue }` skipped the line in silence. An audit whose whole
+subject is that every control's sentence works was skipping a control whose
+sentence the grammar did not know. It resolves the `between` operands now,
+which are the actual selections.
+
+**THREE PROCESS FAILURES OF MINE IN THIS STRETCH, EACH WORTH MORE THAN THE
+CODE.**
+
+1. I reported tf23 and tf24 by grepping the first FIVE lines of the failure
+   list, so `ControlGrammarAuditTests` was red for three consecutive runs
+   without my noticing — the `tail -6` mistake again, hours after writing a
+   memory about it. The suite command enumerates every failing suite and
+   test now rather than a window.
+2. My first inversion of the repaired audit PASSED and I briefly believed
+   the check was vacuous. It was not: that file has two `for line in lines`
+   loops and I had patched the parse one. **An invalid inversion misleads
+   exactly as much as a check that cannot fail**, and only asking why no
+   failure appeared caught it.
+3. I told Marc `render` was free after checking it. It was not.

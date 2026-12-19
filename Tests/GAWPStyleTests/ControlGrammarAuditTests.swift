@@ -264,6 +264,40 @@ struct ControlGrammarAuditTests {
             let no = "a control writes `\(line)`, which the app "
                    + "refuses: \(refusal ?? "")"
             #expect(refusal == nil, "\(no)")
+            // **A MEASUREMENT'S OBJECT IS A KIND, NOT A SELECTION.**
+            //
+            // `measure the interactions between the protein and the ligand`
+            // is what the interactions control writes, and resolving its
+            // object asks the engine whether anything is CALLED
+            // "interactions" — which nothing is, and should not be. The
+            // selections in that sentence are the `between` operands.
+            //
+            // **This audit only looked correct because the sentence did not
+            // parse.** `interactions` was absent from `Vocab.measureKinds`
+            // until 2026-12-19, so `try? Canon.parse` returned nil and the
+            // `continue` above skipped the line in silence — a control whose
+            // sentence the grammar did not know, passing an audit whose
+            // whole subject is that every control's sentence works. Adding
+            // the kind made it parse, and the audit failed on the first run
+            // after.
+            if st.verb == .measure {
+                for operand in st.modifiers
+                    .filter({ $0.kind == .betweenAnd })
+                    .flatMap(\.operands) {
+                    // Through a real sentence, so the operand is parsed by
+                    // the grammar rather than by a second reader of it.
+                    guard let side = (try? Canon.parse("select \(operand)"))?
+                            .object else {
+                        Issue.record("`\(line)`: operand `\(operand)` does not parse")
+                        continue
+                    }
+                    #expect(throws: Never.self,
+                            "`\(line)`: operand `\(operand)` does not resolve") {
+                        _ = try Self.resolver(for: s).resolve(side)
+                    }
+                }
+                continue
+            }
             guard let obj = st.object else { continue }
             do {
                 _ = try Self.resolver(for: s).resolve(obj)

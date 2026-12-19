@@ -346,7 +346,21 @@ struct Parser {
         var resetNamesSomething = false
         if first.lower == "reset", peek(1) != nil { resetNamesSomething = true }
         // Expand verb abbreviations and legacy synonyms in place.
-        if !keepsItsOwnVerb, let syn0 = Vocab.verbSynonyms[first.lower] {
+        //
+        // **`first` IS STALE IF A REWRITE ABOVE REPLACED THE VERB**, and
+        // this guard is what makes that safe. `first` is captured before
+        // the rewrite block; `rewriteCameraLeniency` turns `view from the
+        // top` into `look along the y axis` by replacing the whole token
+        // range, and without this test the lookup below still asked for
+        // `view` — expanding the `look` the rewrite had just written into
+        // `look at`, for `look at along the y axis`.
+        //
+        // Latent until `view` entered the synonym table on 2026-12-18:
+        // every earlier synonym was a word no rewrite consumed, so nothing
+        // ever re-expanded. `CameraLeniencyTests` caught it on the first
+        // run, naming all four directions.
+        if !keepsItsOwnVerb, t[i].lower == first.lower,
+           let syn0 = Vocab.verbSynonyms[first.lower] {
             let syn = resetNamesSomething ? "look at" : syn0
             let expanded = syn.split(separator: " ").map {
                 Token(kind: .word, raw: String($0), lower: String($0), value: nil, unit: nil)
@@ -2019,8 +2033,20 @@ extension Parser {
             guard let subject = peek(at),
                   pictureWords.contains(subject.lower),
                   i + at + 1 >= t.count else {
-                // Not a picture: `draw the protein as ribbons` is a show.
-                if first.lower == "draw" { t[i] = word("show") }
+                // Not a picture: `draw the protein as ribbons` is a show,
+                // and so is `render the ligand as sticks`.
+                //
+                // **BOTH WORDS, because the comment above already said
+                // both.** For a long time this converted `draw` alone, so
+                // `render` fell through to the verb table and answered
+                // *"render" is not one of the 27 verbs* — while two other
+                // rules in this same file listed it beside `show`,
+                // `display` and `draw`, and the two-statement split fired
+                // on `render only the ligand` before the verb was refused.
+                // The discrimination was written and half-applied.
+                if ["draw", "render"].contains(first.lower) {
+                    t[i] = word("show")
+                }
                 return
             }
             t.replaceSubrange(i..<min(i + at + 1, t.count),

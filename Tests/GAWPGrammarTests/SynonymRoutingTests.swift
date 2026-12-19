@@ -250,6 +250,14 @@ struct AbbreviationRoutingTests {
         ("unsuperpose", "unalign"), ("matrix_reset", "unalign"),
         ("rock", "spin"), ("roll", "spin"), ("wobble", "spin"),
         ("move", "pan"), ("shift", "pan"), ("translate", "pan"),
+        // **`view` IS RECORDED RATHER THAN EXEMPTED.** The other camera
+        // synonyms — `orient`, `center`, `centre`, `zoom` — sit in this
+        // suite's exemption list, and putting a fifth there would have been
+        // the cheap way to make the sweep green. It routes like any other
+        // word, so it is checked like any other word. The sentence the
+        // exemption would have hidden is `view from the top`, which broke
+        // on the day the synonym was added.
+        ("view", "look at"),
         ("focus", "look at"), ("cofr", "look at"), ("origin", "look at"),
         // `reset` frames EVERYTHING, which is what the word means in PyMOL
         // and ChimeraX; mapping it to the bare verb produced `look at`,

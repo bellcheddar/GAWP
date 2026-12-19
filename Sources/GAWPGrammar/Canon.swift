@@ -3,7 +3,79 @@ public enum Canon {
 
     /// Parse a single statement to its AST.
     public static func parse(_ input: String) throws -> Statement {
-        var st = try Parser.statement(input)
+        // **`find X` IS A MEASUREMENT OR A SELECTION, AND THE PARSER
+        // DECIDES WHICH.**
+        //
+        // `find` was already in the `show me` drop list beside `show`,
+        // `display` and `draw`, and was not a verb — so `find polar
+        // contacts to the ligand` answered *"find" is not one of the 27
+        // verbs*. It cannot simply map to one verb: the corpus asks for
+        // `find hydrogen bonds`, `find polar contacts` and `find clashes`,
+        // which are measurements, and a user types `find the ligand`, which
+        // is a selection. One word, two verbs.
+        //
+        // **A PARSE CANNOT DECIDE THIS, AND I TRIED IT FIRST.** `measure
+        // the ligand` PARSES — the grammar takes any object and the kind
+        // check lives in `MeasureDispatch` — so "try measure, fall back to
+        // select" sent `find the ligand` to `measure the ligand`, a
+        // statement that parses and then refuses at execution. Reversing it
+        // is no better: `select clashes` and `select interactions with the
+        // ligand` both parse, as literal NAMES. Neither verb refuses enough
+        // to be a discriminator.
+        //
+        // So it is the list after all — but the RIGHT list, the one the
+        // grammar already publishes to the translator, to autocomplete and
+        // to the decoding mask. It was missing the eight PLIP kinds when I
+        // reached for it, which is why a list looked like the wrong answer;
+        // completing it was the fix, and this is now its fourth consumer
+        // rather than a fifth vocabulary.
+        let words = input.split(separator: " ", maxSplits: 1)
+        if words.count == 2, words[0].lowercased() == "find" {
+            let rest = String(words[1])
+            let hay = " \(rest.lowercased()) "
+            let measures = Vocab.measureKinds.contains { kind in
+                hay.contains(" \(kind) ") || hay.contains(" \(kind)")
+                    && hay.hasSuffix("\(kind) ")
+            }
+            return try parse("\(measures ? "measure" : "select") \(rest)")
+        }
+        let first = try Parser.statement(input)
+        // **A TWO-SIDED MEASUREMENT WITH NO SIDES AT ALL MEASURES WITHIN
+        // EVERYTHING** — Marc's `default-not-refusal` ruling in its plainest
+        // form: *"Unless an object is specified shouldn't it default to
+        // everything?"*
+        //
+        // `find clashes` is the corpus sentence, and `measure clashes`
+        // reached the dispatch's catch-all. The within-one form is the
+        // refusal's own suggestion — *`measure <noun> in X` measures within
+        // one, for clashes, contacts and hydrogen bonds* — and it works:
+        // `measure clashes in atoms` draws 54 on 1ATP, van der Waals
+        // overlap > 0.4 Å, excluding bonded, 1-3 and hydrogen.
+        //
+        // Re-parsed rather than assembled, so the filter is built by the
+        // grammar and the canonical form is whatever the grammar says it
+        // is. Appending makes the sentence non-bare, so this cannot recur.
+        if first.verb == .measure,
+           twoSidedMeasure(first.object?.text),
+           let noun = first.object?.text,
+           first.render() == "measure \(noun)" {
+            var filled = try parse("\(input) in atoms")
+            filled.supplied.append("no selection was named, so \(noun) were "
+                                   + "measured within the whole structure")
+            return filled
+        }
+        return try finish(first, input: input)
+    }
+
+    /// Everything `parse` does after the statement exists.
+    ///
+    /// Split out when `find` needed to try two verbs: the rewrites below
+    /// are not optional extras, and a second entry point that skipped them
+    /// would be the two-consumer defect this file's own comments keep
+    /// recording. One body, both routes.
+    private static func finish(_ parsed: Statement,
+                               input: String) throws -> Statement {
+        var st = parsed
         // **`fetch the electron density` IS NOT A FILENAME.**
         //
         // Marc, 2026-12-12: *"All show synonyms should work ('display',
