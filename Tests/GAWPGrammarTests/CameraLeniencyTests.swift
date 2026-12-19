@@ -146,4 +146,103 @@ struct CameraLeniencyTests {
                     "`\(line)` was rewritten")
         }
     }
+
+    // MARK: the pronoun, the half turn, and a view you can get back
+
+    /// **THE PRONOUN NO CAMERA VERB WOULD TAKE.** `turn`, `rotate`, `pan`
+    /// and `clip` answered *Expected "the view", found "it"* — and the error
+    /// says why the pronoun is unambiguous: the view is the ONLY object
+    /// those verbs take, so `it` cannot mean anything else.
+    @Test("it is the view, for the verbs whose only object is the view",
+          arguments: [
+        ("rotate it 180 degrees", "turn the view 180 degrees about y"),
+        ("turn it 90 degrees about y", "turn the view 90 degrees about y"),
+        ("pan it to 1 2 3", "pan the view to 1 2 3"),
+    ])
+    func pronounIsTheView(_ said: String, _ want: String) throws {
+        let got = try render(said)
+        #expect(got == want, "\(said) → \(got)")
+    }
+
+    /// **`spin it about y` IS UNTOUCHED, and that is the whole risk.** Spin
+    /// DOES take a real object — you can spin the molecule — so there `it`
+    /// is a pronoun with a referent to resolve, not a word standing in for
+    /// the view.
+    @Test("spin keeps its own object")
+    func spinKeepsItsObject() throws {
+        #expect(try render("spin it about y") == "spin it about y")
+    }
+
+    /// **`over` IS A HALF TURN**, and `flip` is a spelling of `turn` that
+    /// only ever means the camera. Measured on 1ATP: `flip it over` changes
+    /// 198,610 pixels against the unflipped figure and is byte-identical to
+    /// `turn the view 180 degrees about y`.
+    @Test("flipping is a half turn", arguments: [
+        "flip it over", "turn it over", "flip the view over", "flip the view",
+    ])
+    func flippingIsAHalfTurn(_ said: String) throws {
+        let got = try render(said)
+        #expect(got == "turn the view 180 degrees about y",
+                "\(said) → \(got)")
+    }
+
+    /// **AND `turn the view` ALONE STAYS AN UNFINISHED SENTENCE.** A bare
+    /// `flip` is a half turn because flipping is inherently one; a bare
+    /// `turn` is a person who has not said how far yet, and guessing for
+    /// them would be the plausible wrong answer.
+    @Test("a bare turn still wants its angle")
+    func bareTurnRefused() {
+        #expect(throws: GrammarError.self) { try Canon.parse("turn the view") }
+    }
+
+    /// **THE AXIS IS LEFT TO `Canon` ON PURPOSE.** It supplies `about y` for
+    /// any `turn` without one and writes the note that says so. Emitting the
+    /// axis in the rewrite produced the same figure and LOST the note —
+    /// `flip it over` reported nothing until that was taken back out, and
+    /// the note is the half of Marc's ruling that keeps a default honest.
+    @Test("the defaulted axis is still reported")
+    func axisNoteSurvives() throws {
+        let flipped = try Canon.parse("flip it over")
+        #expect(flipped.supplied.contains { $0.contains("no axis was named") },
+                "flip it over supplied \(flipped.supplied)")
+        let explicit = try Canon.parse("turn the view 180 degrees about y")
+        #expect(explicit.supplied.isEmpty,
+                "the explicit form supplied \(explicit.supplied)")
+    }
+
+    /// **YOU COULD SAVE A VIEW AND NEVER GET IT BACK.** `save the view as
+    /// front` has recorded a named camera since `ViewStatements` was
+    /// written, and `use the front view` restores it — measured on 1ATP,
+    /// turning 90° about y moves 16.92% of the pixels and restoring returns
+    /// the figure to 0.33% of the original. But `restore` was not a word
+    /// this language knew, and it is the one most people reach for.
+    ///
+    /// `restore the view front` puts the name on the wrong side; with the
+    /// verb mapped it parsed as the ENTITY PHRASE "the view front" and
+    /// refused with *no style sheet called 'view front'* — honest, but the
+    /// wrong answer when the intent is unambiguous and the capability is
+    /// there. The two words are swapped only when a name follows `the view`
+    /// at the end of the statement.
+    @Test("a saved view can be asked for again", arguments: [
+        "restore the front view", "recall the front view",
+        "restore the view front", "apply the view front",
+        "use the front view",
+    ])
+    func savedViewComesBack(_ said: String) throws {
+        let got = try render(said)
+        #expect(got == "use the front view", "\(said) → \(got)")
+    }
+
+    /// And what must not be swallowed: a style sheet is also something you
+    /// `use`, `save the view as front` names the view on the other side of
+    /// the verb, and `use the view` alone names none.
+    @Test("use still means its other things", arguments: [
+        ("use the ink style sheet", "use the ink style sheet"),
+        ("save the view as front", "save the view as front"),
+        ("use the view", "use the view"),
+    ])
+    func useKeepsItsMeanings(_ said: String, _ want: String) throws {
+        let got = try render(said)
+        #expect(got == want, "\(said) → \(got)")
+    }
 }

@@ -276,6 +276,8 @@ struct Parser {
         dropRelativeClauseBeforeAFlag()
         rewriteTurnColour()
         rewriteTurnAxis()
+        rewriteFlipOver()
+        rewriteViewByName()
         rewriteWhatIs()
         rewriteTransparencySetting()
         rewriteVerblessBackground()
@@ -1910,6 +1912,97 @@ extension Parser {
     /// The note is NOT optional — it is the half of the ruling that keeps a
     /// default honest, and `Canon` supplies it the same way it does for the
     /// zoom step and the transparency setting.
+    /// **`restore the view front` PUTS THE NAME ON THE WRONG SIDE.**
+    ///
+    /// `use the front view` is the canonical spelling and the one that
+    /// restores a camera saved by `save the view as front`. With `restore`
+    /// mapped onto `use`, the corpus's own phrasing parsed — as `use the
+    /// view front`, whose object is the ENTITY PHRASE "the view front". It
+    /// refused honestly (*no style sheet called 'view front'*) rather than
+    /// silently, but a refusal is the wrong answer when the intent is
+    /// unambiguous and the capability is there.
+    ///
+    /// Only the two words are swapped, and only when a name follows `the
+    /// view` at the end of the statement — `use the view` alone and `save
+    /// the view as front` are untouched, the latter because its verb is not
+    /// one of these.
+    /// **`flip it over` AND THE PRONOUN NO CAMERA VERB WOULD TAKE.**
+    ///
+    /// Two gaps in one sentence. `turn`, `rotate`, `pan` and `clip` answer
+    /// *Expected "the view", found "it"* — and the error says why the
+    /// pronoun is unambiguous: **the view is the only object those verbs
+    /// take**, so `it` cannot mean anything else. `spin it about y` is
+    /// untouched, because spin DOES take a real object and there `it` is a
+    /// pronoun with a referent to resolve.
+    ///
+    /// And `over` is not an angle. `flip it over` is a definite half turn,
+    /// not a vague one — the same reading `rotate 180 degrees` already has,
+    /// which `Canon` notes as *no axis was named, so y was used*. The axis
+    /// is what gets defaulted here, so that note is the one that fires.
+    mutating func rewriteFlipOver() {
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        guard let first = cur else { return }
+        // `flip` is a spelling of `turn`, and only ever of the camera: it
+        // takes no object of its own in any tool that has it. Remembered,
+        // because a bare `flip the view` is a half turn and a bare `turn
+        // the view` is an unfinished sentence that must stay one.
+        let wasFlip = first.lower == "flip"
+        if wasFlip { t[i] = word("turn") }
+        // **THE PRONOUN, for the verbs whose only object is the view.**
+        let viewOnly: Set<String> = ["turn", "rotate", "pan", "clip"]
+        if viewOnly.contains(t[i].lower), i + 1 < t.count,
+           ["it", "that", "them", "those"].contains(t[i + 1].lower) {
+            t.replaceSubrange((i + 1)...(i + 1),
+                              with: [word("the"), word("view")])
+        }
+        guard t[i].lower == "turn", i + 2 < t.count,
+              t[i + 1].lower == "the", t[i + 2].lower == "view"
+        else { return }
+        // **THE AXIS IS WRITTEN HERE TOO.** `turn the view 180 degrees` is
+        // not a statement — the axis is required, and the rewrite that
+        // supplies a default one for `rotate 180 degrees` has already run by
+        // the time this fires. Emitting a half turn without it produced
+        // *Expected end of statement, found "degrees"*.
+        // **ONE TOKEN, WITH ITS UNIT.** `180 degrees` lexes as a single
+        // number token carrying unit "degrees"; splicing a separate
+        // `degrees` word gives *Expected end of statement, found
+        // "degrees"* — a sentence the parser's own lexer would never have
+        // produced. The rewrite for `turn y 90` records this same lesson in
+        // its own comment, which is where I should have read it.
+        // **THE AXIS IS LEFT OFF ON PURPOSE.** `Canon` supplies `about y`
+        // for any `turn` without one AND writes the note that says so — so
+        // emitting the axis here would produce the same figure and lose the
+        // note, which is the half of Marc's ruling that keeps a default
+        // honest. `flip it over` reported nothing until this was taken back
+        // out.
+        let halfTurn = [Token(kind: .number, raw: "180 degrees",
+                              lower: "180 degrees", value: 180,
+                              unit: "degrees")]
+        // **`over` IS A HALF TURN**, and only as the whole of what is left,
+        // so `turn the view over the ligand` — were it ever written — is not
+        // quietly read as a rotation.
+        if i + 3 < t.count, t[i + 3].lower == "over", i + 4 == t.count {
+            t.replaceSubrange((i + 3)...(i + 3), with: halfTurn)
+        } else if wasFlip, i + 3 == t.count {
+            // `flip the view`, with nothing after it.
+            t.append(contentsOf: halfTurn)
+        }
+    }
+
+    mutating func rewriteViewByName() {
+        guard let first = cur,
+              ["use", "apply", "restore", "recall"].contains(first.lower),
+              i + 3 < t.count,
+              t[i + 1].lower == "the", t[i + 2].lower == "view",
+              t[i + 3].kind == .word,
+              i + 4 == t.count
+        else { return }
+        // `the view front` → `the front view`.
+        t.swapAt(i + 2, i + 3)
+    }
+
     mutating func rewriteAddDecoration() {
         guard let first = cur else { return }
         func word(_ s: String) -> Token {

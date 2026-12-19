@@ -265,6 +265,13 @@ struct AbbreviationRoutingTests {
         ("reset", "look at everything"),
         ("snapshot", "export"), ("screenshot", "export"), ("mpng", "export"),
         ("apply", "use"), ("tag", "label"),
+        // **THE OTHER HALF OF A ROUND TRIP THAT ALREADY WORKED.** `save the
+        // view as front` has recorded a named camera since `ViewStatements`
+        // was written and `use the front view` restores it, but `restore`
+        // was not a word this language knew — you could save a view and, in
+        // the vocabulary most people have, never get it back. Recorded here
+        // rather than exempted, which is what this suite is for.
+        ("restore", "use"), ("recall", "use"),
         ("s", "show"), ("h", "hide"), ("sel", "select"), ("col", "colour"),
         ("c", "colour"), ("m", "measure"), ("l", "label"), ("exp", "export"),
         ("fetch", "load"), ("open", "load"),

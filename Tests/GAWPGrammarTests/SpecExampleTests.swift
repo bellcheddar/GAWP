@@ -39,6 +39,19 @@ struct SpecExampleTests {
     /// Every entry is asserted to still fail below, so this list cannot
     /// outlive its reason — the same guard shape as `fromDirection`'s.
     static let knownUnparsable: [String: String] = [
+        // **A SENTENCE THAT IS DELIBERATELY UNFINISHED**, quoted in the row
+        // that contrasts it with `flip the view`.
+        //
+        // `GRAMMAR.md`, 2026-12-19: a bare `flip the view` IS a half turn,
+        // because flipping is inherently one. A bare `turn the view` is a
+        // person who has not said how far yet, and choosing an angle for
+        // them is the plausible wrong answer — Marc's default-not-refusal
+        // ruling is about an object nobody named, not about the quantity at
+        // the heart of the request.
+        "turn the view":
+            "a turn with no angle is unfinished, not defaulted; `flip the "
+            + "view` is the half turn — GRAMMAR.md log 2026-12-19",
+
         // **A THREE-POINT ANGLE, quoted in the row that says why it was not
         // built.**
         //

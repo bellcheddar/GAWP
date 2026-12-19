@@ -62,7 +62,7 @@ and is what lets the script sit over the structure without hiding it. The
 pre-26 approximations for both were tried and removed: a blurred rectangle is
 not Liquid Glass, and a cloud model is not an on-device one.
 
-**How it is tested.** 27 verbs, **3,363 tests green**, and acceptance checks
+**How it is tested.** 27 verbs, **3,370 tests green**, and acceptance checks
 that are not unit tests at all: they run the built binary, read what it prints,
 and compare it against what the figure actually contains:
 **76 on the language** and the data, **93 on the figures**. Sixteen of
@@ -690,14 +690,22 @@ grammar — the sentences a structural biologist would actually type:
 
 | | | |
 |---|---|---|
-| **understood** | **93.8%** | the parser accepts it |
+| **understood** | **94.4%** | the parser accepts it |
 | &nbsp;&nbsp;· of those, a selection resolved | 221 | it found atoms in a real structure |
-| &nbsp;&nbsp;· of those, the figure changed | 63 | it was rendered, and printed something the same figure without it did not |
+| &nbsp;&nbsp;· of those, the figure changed | 65 | it was rendered, and printed something the same figure without it did not |
 | &nbsp;&nbsp;· of those, **executed and did nothing** | **0** | six on the day the check was written; all six fixed |
 | &nbsp;&nbsp;· of those, not checkable here | 19 | each with its reason in the harness output, and a control where the reason is "no-op" |
-| **refused** | 5.6% | not understood, so it goes to the model and comes back as a suggestion |
+| **refused** | 5.0% | not understood, so it goes to the model and comes back as a suggestion |
 | **dead** | **0.6%** | parses but selects nothing in any structure |
 | **silently wrong** | **0** | — |
+
+**You could save a view and never get it back.** `save the view as front`
+has recorded a named camera since `ViewStatements` was written and `use the
+front view` restores it — but `restore` was not a word GAWP knew, and it is
+the one most people reach for. `restore`, `recall` and the reversed `restore
+the view front` all resolve now. And `flip it over` is a half turn: `it` is
+the only object `turn`, `rotate`, `pan` and `clip` take, so the pronoun can
+mean nothing else.
 
 **`with` takes a list.** `show the protein with outlines and labels` is the
 English; only `with outlines with labels` — the repeated preposition nobody

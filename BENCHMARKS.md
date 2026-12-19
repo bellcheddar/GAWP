@@ -28506,3 +28506,41 @@ the feature** rather than reasoning from the measurement —
 `AmbientOcclusionTests` for the shadows, `ViewportLabels` for these. The
 measurement said "no difference" both times and was right both times; what
 was wrong was my account of what the baseline contained.
+
+### 2026-12-19 — a view you could save and never get back
+
+93.8% → **94.4%**, refused 5.6% → **5.0%**, figure-changed 63 → **65**.
+
+The best find here was an asymmetry rather than a phrasing gap. `save the
+view as front` has recorded a named camera since `ViewStatements` was
+written, and `use the front view` restores it: on 1ATP, turning 90° about y
+moves 16.92% of the pixels and restoring returns the figure to 0.33% of the
+original — the same residual the canonical form carries on its own, so the
+reversal is exact to the renderer's own precision. **But `restore` was not a
+word this language knew**, and it is the one most people reach for. Half a
+round trip is worse than none, because the save appears to work.
+
+`flip it over` needed two things: `flip` as a spelling of `turn`, and the
+knowledge that `over` is a definite half turn. The pronoun is the interesting
+half — `turn`, `rotate`, `pan` and `clip` all answered *Expected "the view",
+found "it"*, and the error itself says why `it` is unambiguous there: the
+view is the ONLY object those verbs take. `spin it about y` is untouched,
+because spin does take a real object.
+
+### Two self-inflicted errors, both now pinned by tests
+
+**The angle.** I spliced `180` and `degrees` as separate tokens and got
+*Expected end of statement, found "degrees"*. The exact error and its fix are
+written in the `turn y 90` rewrite's own comment four hundred lines below: an
+angle lexes as one token carrying its unit, and a rewrite that splits it
+builds a sentence the parser's own lexer would never have produced. I hit a
+documented trap because I did not grep for the feature's name first — which
+is the standing lesson from the ColourBoundary round and apparently still
+not habit.
+
+**The axis.** Emitting `about y` in the rewrite produced an identical figure
+and lost the note. `Canon` writes *no axis was named, so y was used* only
+when it finds the axis MISSING, so supplying it early made `flip it over`
+silent about its own default. The note is the half of Marc's ruling that
+keeps a default honest, and the figure being right is exactly why nothing
+else would have caught it. Inverting it now fails three tests.

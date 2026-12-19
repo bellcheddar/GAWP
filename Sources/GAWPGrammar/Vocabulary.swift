@@ -417,6 +417,20 @@ enum Vocab {
         // STYLE.md's own word for applying a sheet is `use`; `apply` is
         // what a person says.
         "apply": "use",
+        // **`restore the front view` — THE OTHER HALF OF A ROUND TRIP THAT
+        // ALREADY WORKED.** `save the view as front` has recorded a named
+        // camera since `ViewStatements` was written, and `use the front
+        // view` brings it back: measured on 1ATP, turning 90° about y moves
+        // 16.92% of the pixels and restoring returns the figure to 0.33% of
+        // the original. The capability was complete and only the word a
+        // person reaches for was missing — you could save a view and, in
+        // the vocabulary most users have, never get it back.
+        //
+        // `recall` for the same reason. Neither word was claimed by
+        // anything else in the language, which is what `near`'s log entry
+        // says to check before adding a table line rather than a rule.
+        "restore": "use",
+        "recall": "use",
         // `tag` for `label`, which PyMOL and ChimeraX both spell `label`
         // and nobody spells `tag` — it is here because a user might.
         "tag": "label",
