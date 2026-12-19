@@ -123,8 +123,6 @@ public enum Continuations {
             case .notAColouring(_, let said):
                 return ColourProperty.beginsAColouring(said)
                     ? .viablePrefix : .dead
-            case .measurementNeedsTwo:
-                return .dead
             // **AND A SENTENCE WITH TOO MANY `and`s IS DEAD.** Adding words
             // to it only adds conjuncts, so no continuation rescues it; the
             // shorter spelling is a different sentence. Keeping it out of

@@ -47,20 +47,31 @@ struct ShowAMeasurementTests {
     /// **WITHOUT `between` IT IS REFUSED BY NAME.** A hydrogen bond is
     /// between two things and GAWP will not pick them; what is new is that
     /// the refusal says the form instead of naming a token.
-    @Test("a measurement without its two things names the form")
+    /// **A MEASUREMENT WITHOUT ITS TWO THINGS TAKES THE DEFAULT —
+    /// 2026-12-19.**
+    ///
+    /// This test asserted a refusal, and the refusal it checked
+    /// (`GrammarError.measurementNeedsTwo`) has been retired: its message
+    /// said GAWP "will not choose" the two sides, and Marc's
+    /// `default-not-refusal` ruling chose them — the whole structure, with a
+    /// note. Refusing the `show` spelling while `measure hydrogen bonds`
+    /// obeyed was two answers to one question.
+    ///
+    /// What the old test really guarded is kept: the sentence must not come
+    /// back as *Expected end of statement*, and must not become a show of a
+    /// thing CALLED "hydrogen bonds".
+    @Test("a measurement without its two things takes the default")
     func withoutBetween() throws {
         for said in ["show hydrogen bonds", "show hydrogen bonds to the ligand",
                      "show contacts"] {
-            do {
-                let out = try render(said)
-                Issue.record("`\(said)` became `\(out)`")
-            } catch let e as GrammarError {
-                let text = e.description
-                #expect(text.contains("between <this> and <that>"),
-                        "the refusal does not name the form: \(text)")
-                #expect(!text.contains("Expected end of statement"),
-                        "the old message came back: \(text)")
-            }
+            let st = try Canon.parse(said)
+            #expect(st.verb == .measure, "`\(said)` is not a measurement")
+            #expect(st.supplied.contains { $0.contains("no selection was named") }
+                        || st.modifiers.contains { $0.kind == .betweenAnd },
+                    "`\(said)` supplied no subject and named none: \(st.render())")
+            let out = st.render()
+            #expect(!out.contains("as sticks"),
+                    "`\(said)` became a style again: \(out)")
         }
     }
 

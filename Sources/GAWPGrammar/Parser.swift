@@ -2880,11 +2880,25 @@ extension Parser {
     /// different H-bond counts for the same structure because their cutoffs
     /// differ" — and the canonical form shows the user which verb ran.
     ///
-    /// **WITHOUT `between`, IT IS REFUSED BY NAME.** `show hydrogen bonds`
-    /// is a real request and not a sentence: a hydrogen bond is between two
-    /// things and GAWP will not pick them. Before this it answered *Expected
-    /// end of statement, found "bonds"*, which is true and useless;
-    /// `GrammarError.measurementNeedsTwo` names the form instead.
+    /// **WITHOUT `between`, IT TAKES THE DEFAULT — 2026-12-19.**
+    ///
+    /// It was REFUSED BY NAME until then, with this rationale: *"`show
+    /// hydrogen bonds` is a real request and not a sentence: a hydrogen bond
+    /// is between two things and GAWP will not pick them."* GAWP picks them
+    /// now. Marc's `default-not-refusal` ruling gave `measure hydrogen
+    /// bonds` the whole structure as its subject — `measure hydrogen bonds
+    /// in atoms`, with a note saying no selection was named — so the thing
+    /// this refusal said could not be chosen has a chosen answer, and
+    /// refusing the `show` spelling of the same request while obeying the
+    /// `measure` one was two answers to one question.
+    ///
+    /// **AND THAT RETIRED `GrammarError.measurementNeedsTwo` ENTIRELY.**
+    /// This was its only throw site. I first wrote here that it was "still
+    /// thrown, by the `between` clause", and that was false — written
+    /// without checking. Grepping for the throw found none, which is the
+    /// `guard-that-cannot-fail` method: delete the thing and see whether
+    /// anything complains. Nothing did, so the case is gone rather than left
+    /// as an error that cannot fire.
     ///
     /// `show contacts between …` is the one that was WORSE than refused: it
     /// parsed as a show of a thing called "contacts between chain A and
@@ -2897,19 +2911,32 @@ extension Parser {
         var at = i + 1
         if at < t.count, ["the", "all", "any"].contains(t[at].lower) { at += 1 }
         guard at < t.count else { return }
-        // The measurable kinds, spelled as `MeasureKind` spells them plus
-        // the abbreviations people type. Only kinds that are BETWEEN two
-        // things: a radius of gyration is not drawn as a line and `show the
-        // radius of gyration` is a different question.
-        let kinds: [([String], String)] = [
-            (["hydrogen", "bonds"], "hydrogen bonds"),
+        // **THE KINDS COME FROM THE GRAMMAR'S OWN LIST NOW.**
+        //
+        // This was seven hand-written spellings covering three kinds, and
+        // the eight PLIP kinds added to `Vocab.measureKinds` earlier today
+        // did not reach it — so `show hydrogen bonds` was refused by name
+        // while `show salt bridges` parsed as a show of a thing CALLED "salt
+        // bridges" and failed at execution with *nothing in this structure
+        // is called 'salt bridges'*. Two lists that had to agree and did
+        // not, for the second time in one day.
+        //
+        // Filtered by `Canon.twoSidedMeasure`, which is the function that
+        // already answers this exact question for the `measure` default: a
+        // radius of gyration is not drawn as a line and `show the radius of
+        // gyration` is a different question. The abbreviations people type
+        // are kept, because no vocabulary table holds them.
+        var kinds: [([String], String)] = [
             (["hydrogen", "bond"], "hydrogen bonds"),
             (["h-bonds"], "hydrogen bonds"),
             (["hbonds"], "hydrogen bonds"),
             (["h", "bonds"], "hydrogen bonds"),
-            (["contacts"], "contacts"),
-            (["clashes"], "clashes"),
         ]
+        kinds += Vocab.measureKinds
+            .filter { Canon.twoSidedMeasure($0) }
+            .sorted { $0.split(separator: " ").count
+                        > $1.split(separator: " ").count }
+            .map { ($0.split(separator: " ").map(String.init), $0) }
         func word(_ s: String) -> Token {
             Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
         }
@@ -2918,13 +2945,8 @@ extension Parser {
             let slice = t[at..<(at + words.count)].map(\.lower)
             guard slice == words else { continue }
             let after = at + words.count
-            let hasBetween = (after..<t.count).contains {
-                t[$0].lower == "between"
-            }
-            guard hasBetween else {
-                throw GrammarError.measurementNeedsTwo(
-                    t[i...].map(\.raw).joined(separator: " "), kind: kind)
-            }
+            // No `between` is no longer a refusal: the `measure` default
+            // supplies the whole structure and says so.
             // `measure` plus the canonical kind, replacing the verb, any
             // article and however the kind was spelled.
             t.replaceSubrange(i..<after,

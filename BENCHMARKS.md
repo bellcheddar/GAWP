@@ -28258,3 +28258,61 @@ overturned. They are separate assertions now.
 
 And the viability check: `zoom in` had to stop being `.dead`, or the mask
 would keep out a token the parser accepts.
+
+### 2026-12-19 — I overwrote a 17-test suite and only the COUNT noticed
+
+88.9% → **89.8%**, refused 10.5% → **9.6%** — under ten per cent for the
+first time. Figure-changed 59 → 62, resolved 209.
+
+**THE DEFECT IN THIS ENTRY IS MINE, NOT THE CODE'S.** `Write` to an existing
+path reports *"The file … has been **updated** successfully"*, and I read
+past the word: `Tests/GAWPGrammarTests/ShowAMeasurementTests.swift` already
+existed and I replaced it, destroying **17 `@Test` declarations** covering
+`compute hydrogens` spellings, element and alpha-carbon targets, transparency
+moving to the tail, and indefinite articles. None of those are things I would
+have thought to rewrite.
+
+**Nothing failed, because the tests went with the file.** The only signal was
+the suite total dropping 3,325 → 3,314, and I nearly explained it away three
+times: two comparisons I ran were INVALID (both logs lacked the `✔ Suite`
+lines I grepped, and `test-fast.sh` formats differently from a direct `swift
+test`), and I was one step from calling it benign parameterisation. What
+found it was comparing `@Test` declarations and the FILE COUNT at HEAD
+against now, via `git stash`: 51 files both times, when I believed I had
+added one.
+
+A deleted test is invisible to every check that runs tests. Only a count or a
+file list can see it, so an unexplained change in the total is a defect until
+MEASURED rather than until rationalised. Restored; my new suite is
+`EveryMeasurementKindTests.swift`; declarations 362 → 368, the six I actually
+added. Saved as `write-says-updated-not-created`.
+
+### The unit itself
+
+`show hydrogen bonds` was refused by name while `show salt bridges` parsed as
+a show of a thing CALLED "salt bridges" — seven hand-written spellings
+covering three kinds, against a vocabulary that had gained eight more that
+morning. **The second two-lists defect of the day**, the first being the same
+vocabulary against the decoder's candidate universe. It reads
+`Vocab.measureKinds` filtered by `Canon.twoSidedMeasure` now.
+
+The sweep over that list needed its own correction twice. It first asserted an
+exact string, so `buried area` failed it while the rule worked — that kind
+canonicalises with its article, `measure the buried area in atoms`, and the
+test was measuring the spelling rather than the meaning. Then my inversion
+removed a kind from the VOCABULARY, which removes it from the sweep's own
+loop: it passed and told me nothing. **A sweep over a list cannot catch the
+list being wrong — only a consumer disagreeing with it.** Inverting the rule
+instead fails by name.
+
+`GrammarError.measurementNeedsTwo` is retired, that having been its only
+throw site. I wrote in its place that it was "still thrown, by the `between`
+clause" — false, and written without checking. Grepping for the throw found
+none.
+
+### Noted, not fixed
+
+`show the radius of gyration` canonicalises to `show the radius of **the**
+gyration`, a stray article. It predates today and refuses honestly at
+execution — *nothing in this structure is called 'the radius'* — so it is not
+silent, but the canonical form is malformed.
