@@ -68,10 +68,28 @@ struct ProximitySpellingsTests {
                 "the contact branch ate the movement clause: \(st.render())")
     }
 
-    /// **`around` IS STILL NOT A PROXIMITY WORD**, and these are the two
-    /// sentences that make it so. A future table line adding it would turn
-    /// the first into nonsense that parses, which is why this suite asserts
-    /// the refusal rather than leaving the word untested.
+    /// **`around` IS NOW A PROXIMITY WORD TOO — AND THIS TEST IS HOW THAT
+    /// ARRIVED, the same way `boundToIsContact` below did.**
+    ///
+    /// Written asserting the REFUSAL so that holding the word back was a
+    /// visible decision rather than an omission. Its original wording,
+    /// kept because it names the condition it was waiting for:
+    ///
+    /// > **`around` IS STILL NOT A PROXIMITY WORD**, and these are the two
+    /// > sentences that make it so. **A future TABLE LINE adding it** would
+    /// > turn the first into nonsense that parses, which is why this suite
+    /// > asserts the refusal rather than leaving the word untested.
+    ///
+    /// A table line is precisely what was not added. `rewriteAroundAsWithin`
+    /// is a rule with three exclusions — camera verbs, a carve's operand,
+    /// and a map — and the three assertions this test was really about all
+    /// still hold below, unchanged. What is gone is only the fourth, the
+    /// refusal itself; the behaviour now lives in `SelectionWordsTests`.
+    ///
+    /// **The exclusions are not decoration.** With the camera one removed,
+    /// `roll the protein around x` becomes `spin the protein within 5 Å of
+    /// x` — the nonsense-that-parses this comment predicted, arriving
+    /// exactly as described.
     @Test("around still means the axis and the carve")
     func aroundIsNotProximity() throws {
         let spin = try Canon.parse("spin the protein around x")
@@ -84,8 +102,6 @@ struct ProximitySpellingsTests {
             "show the surface with 2 Å carve around the ligand")
         #expect(carve.render().contains("carve around the ligand"),
                 "around stopped being the carve operand: \(carve.render())")
-        #expect((try? Canon.parse("select residues around the ligand")) == nil,
-                "around became a proximity filter again")
     }
 
     /// **HELD BACK, ASKED ABOUT, AND ANSWERED — and this test is how the

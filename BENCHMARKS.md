@@ -28655,3 +28655,47 @@ twice, and the `label residues by name and number` execution check before
 this one. Each time the symptom was a feature that demonstrably worked
 reporting as broken, and each time the fix was `swift build -c release`
 before trusting the output. The memory for it exists; the habit does not yet.
+
+### 2026-12-19 — 96.3%, and an inversion that caught a blind test
+
+96.0% → **96.3%**, refused 3.4% → **3.1%**.
+
+`around` is `within 5 Å of` now. It took a rule rather than a table line,
+because the word already names an axis and a carve's operand —
+`ProximitySpellingsTests` has asserted its refusal for a month, with the
+reason in its own comment: *"A future TABLE LINE adding it would turn the
+first into nonsense that parses."*
+
+Three exclusions: camera verbs, a carve's own operand, and a map. Measured on
+1ATP, `around the ligand` and `near the ligand` both report 12 unbonded
+atoms, where `within 8 angstroms` reports 25 — so the agreement means
+something, because the check moves when the radius moves.
+
+### The inversion worth recording
+
+Removing the camera exclusion broke **nothing**. That reads as a guard that
+cannot fail, and the next step is to delete it.
+
+It was real. `rewriteTurnAxis` runs ONE LINE EARLIER and already converts
+`around` to `about` for turn, rotate and spin — and all four of my assertions
+were about `spin`. The guard was fine; **the test was blind**, measuring the
+one verb a different rule already protected.
+
+`rewriteTurnAxis` is scoped to those three words. `roll` and `rock` reach
+`spin` by another path, and without the exclusion:
+
+| sentence | without the exclusion |
+|---|---|
+| `roll the protein around x` | `spin the protein within 5 Å of x` |
+| `rock the protein around x` | `spin the protein within 5 Å of x` |
+| `orient the protein around x` | `look at the protein within 5 Å of x` |
+| `spin the protein around x` | correct — covered a line earlier |
+
+That is the nonsense the month-old comment predicted, arriving exactly as
+described. Retargeted onto `roll` and `rock`, the exclusion now fails 6 tests
+when removed instead of 0.
+
+**Had I trusted the zero and deleted the exclusion, the suite would have
+stayed green and two verbs would quietly have produced a figure nobody asked
+for.** Inverting the check is what turned a plausible cleanup into a caught
+defect.

@@ -276,6 +276,7 @@ struct Parser {
         dropRelativeClauseBeforeAFlag()
         rewriteTurnColour()
         rewriteTurnAxis()
+        rewriteAroundAsWithin()
         rewriteSelectionWords()
         rewriteFlipOver()
         rewriteViewByName()
@@ -1960,6 +1961,52 @@ extension Parser {
     /// *"call" is not one of the 27 verbs* while `call that the site`
     /// parsed. All four words are in `Vocab.pronouns`; only two reached this
     /// verb.
+    /// **`around X` IS `within 5 Å of X` — AS A RULE, WHICH IS WHAT THE
+    /// LOG ASKED FOR.**
+    ///
+    /// `near X` has been `within 5 Å of X` since Marc's ruling of
+    /// 2026-11-26, and that clause's own comment records why `around` was
+    /// NOT added beside it: the word already means two other things.
+    /// `spin the protein around x` names an AXIS, and `with carve 2 Å around
+    /// the ligand` is a decoration's own operand — a table line turned the
+    /// first into `spin the protein within 5 Å of x`, which parses and is
+    /// nonsense, and refused the second. *"A word another part of the
+    /// language already claims needs a rule, not a table line."*
+    ///
+    /// This is that rule, and it is three exclusions rather than a guess:
+    ///
+    ///   * **not a camera verb.** Spin, turn, rotate and orient take an axis
+    ///     there, and that is the failure the log names first.
+    ///   * **not inside a carve.** The decoration's operand is a distance
+    ///     followed by `around`, so the presence of the word `carve`
+    ///     anywhere in the statement leaves it alone.
+    ///   * **not a map.** `show the density around the ligand` would become
+    ///     `show the map within 5 Å of the ligand` — a volume filtered by
+    ///     distance, which is a plausible wrong answer, and that sentence is
+    ///     declared refused until the volume renderer carves.
+    mutating func rewriteAroundAsWithin() {
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        guard let first = cur else { return }
+        let meaning = Vocab.verbSynonyms[first.lower] ?? first.lower
+        let takesAnAxis: Set<String> = ["spin", "turn", "rotate", "orient",
+                                        "roll", "rock"]
+        guard !takesAnAxis.contains(meaning), !takesAnAxis.contains(first.lower)
+        else { return }
+        guard let at = (i..<t.count).first(where: { t[$0].lower == "around" }),
+              at + 1 < t.count, at > i
+        else { return }
+        let words = t[i..<at].map(\.lower)
+        guard !words.contains("carve") else { return }
+        let mapWords: Set<String> = ["map", "maps", "density", "densities"]
+        guard !words.contains(where: { mapWords.contains($0) }) else { return }
+        let five = Token(kind: .number, raw: "5 angstroms",
+                         lower: "5 angstroms", value: 5, unit: "angstroms")
+        t.replaceSubrange(at...at,
+                          with: [word("within"), five, word("of")])
+    }
+
     mutating func rewriteSelectionWords() {
         func word(_ s: String) -> Token {
             Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)

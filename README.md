@@ -62,7 +62,7 @@ and is what lets the script sit over the structure without hiding it. The
 pre-26 approximations for both were tried and removed: a blurred rectangle is
 not Liquid Glass, and a cloud model is not an on-device one.
 
-**How it is tested.** 27 verbs, **3,383 tests green**, and acceptance checks
+**How it is tested.** 27 verbs, **3,389 tests green**, and acceptance checks
 that are not unit tests at all: they run the built binary, read what it prints,
 and compare it against what the figure actually contains:
 **76 on the language** and the data, **93 on the figures**. Sixteen of
@@ -690,14 +690,21 @@ grammar — the sentences a structural biologist would actually type:
 
 | | | |
 |---|---|---|
-| **understood** | **96.0%** | the parser accepts it |
-| &nbsp;&nbsp;· of those, a selection resolved | 225 | it found atoms in a real structure |
+| **understood** | **96.3%** | the parser accepts it |
+| &nbsp;&nbsp;· of those, a selection resolved | 226 | it found atoms in a real structure |
 | &nbsp;&nbsp;· of those, the figure changed | 65 | it was rendered, and printed something the same figure without it did not |
 | &nbsp;&nbsp;· of those, **executed and did nothing** | **0** | six on the day the check was written; all six fixed |
 | &nbsp;&nbsp;· of those, not checkable here | 20 | each with its reason in the harness output, and a control where the reason is "no-op" |
-| **refused** | 3.4% | not understood, so it goes to the model and comes back as a suggestion |
+| **refused** | 3.1% | not understood, so it goes to the model and comes back as a suggestion |
 | **dead** | **0.6%** | parses but selects nothing in any structure |
 | **silently wrong** | **0** | — |
+
+**`around` is a distance now**, which took a rule rather than a table line:
+the word already names an axis (`spin the protein around x`) and a carve's
+own operand. The rule excludes camera verbs, carves and maps — and with the
+camera exclusion removed, `roll the protein around x` becomes `spin the
+protein within 5 Å of x`, nonsense that parses, which is what the word was
+held back from for a month.
 
 **`close 1ubq` hides it**, because GAWP has no unload by design — a script
 has to regenerate its figure from the file it names, so `remove` and `delete`

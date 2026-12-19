@@ -134,4 +134,101 @@ struct SelectionWordsTests {
     func startingOverRefused(_ said: String) {
         #expect(throws: GrammarError.self) { try Canon.parse(said) }
     }
+
+    // MARK: around, as a rule rather than a table line — 2026-12-19
+
+    /// **`around X` IS `within 5 Å of X`, AND IT HAD TO BE A RULE.**
+    ///
+    /// `near X` has meant `within 5 Å of X` since Marc's ruling of
+    /// 2026-11-26 — PyMOL's ligand-site preset and Mol*'s "Surrounding
+    /// Residues" both use 5 Å. That clause's own comment records why
+    /// `around` was NOT added beside it: the word already means two other
+    /// things. A table line turned `spin the protein around x` into `spin
+    /// the protein within 5 Å of x` — which PARSES, and is nonsense — and
+    /// refused `with carve 2 Å around the ligand`. *"A word another part of
+    /// the language already claims needs a rule, not a table line."*
+    ///
+    /// Measured on 1ATP: `residues around the ligand` and `residues near the
+    /// ligand` both report 12 unbonded atoms drawn as spheres, where
+    /// `within 8 angstroms of the ligand` reports 25 — so the check moves
+    /// when the radius moves, which is what makes the agreement mean
+    /// something.
+    @Test("around is a distance in a selection", arguments: [
+        ("select residues around the ligand",
+         "select residues within 5 Å of the ligand"),
+        ("show residues around the ligand as sticks",
+         "show residues within 5 Å of the ligand as sticks"),
+        ("colour residues around the ligand red",
+         "colour residues within 5 Å of the ligand in red"),
+    ])
+    func aroundIsADistance(_ said: String, _ want: String) throws {
+        let got = try render(said)
+        #expect(got == want, "\(said) → \(got)")
+    }
+
+    /// It must agree with the word it copies, or the ruling has two readings.
+    @Test("around and near are the same request")
+    func aroundEqualsNear() throws {
+        #expect(try render("select residues around the ligand")
+                == render("select residues near the ligand"))
+    }
+
+    /// **THE FIRST EXCLUSION: a camera verb takes an axis there** — and the
+    /// cases that prove it are `roll` and `rock`, NOT `spin`.
+    ///
+    /// My first version of this test used `spin`, and inverting the
+    /// exclusion broke NOTHING: `rewriteTurnAxis` runs one line earlier and
+    /// already converts `around` to `about` for turn, rotate and spin, so no
+    /// `around` survives into this rule for those three. The test measured a
+    /// guard that could not fail.
+    ///
+    /// `rewriteTurnAxis` is scoped to those three words. `roll` and `rock`
+    /// reach `spin` by another path, and with the exclusion removed they
+    /// become `spin the protein WITHIN 5 Å OF x` — nonsense that parses,
+    /// which is the exact failure the `near` log describes. So these are the
+    /// sentences the exclusion is for.
+    @Test("a camera verb still reads around as an axis", arguments: [
+        ("roll the protein around x", "spin the protein about x"),
+        ("rock the protein around x", "spin the protein about x"),
+        ("spin the protein around x", "spin the protein about x"),
+        ("spin the protein around the y axis", "spin the protein about y"),
+    ])
+    func cameraKeepsItsAxis(_ said: String, _ want: String) throws {
+        let got = try render(said)
+        #expect(got == want, "\(said) → \(got)")
+    }
+
+    /// `orient` takes no axis clause at all, so it is refused rather than
+    /// rewritten — but WITHOUT the exclusion it became `look at the protein
+    /// within 5 Å of x`, which parses and is a plausible wrong answer. The
+    /// refusal is the thing being protected here.
+    @Test("orient around an axis is refused, not turned into a distance")
+    func orientStaysRefused() {
+        #expect(throws: GrammarError.self) {
+            try Canon.parse("orient the protein around x")
+        }
+    }
+
+    /// **THE SECOND: a carve's own operand.** The decoration is a distance
+    /// followed by `around`, so the word `carve` anywhere in the statement
+    /// leaves it alone.
+    @Test("a carve operand is untouched")
+    func carveOperandUntouched() throws {
+        let said = "show the map with carve 2 angstroms around the ligand"
+        let got = try render(said)
+        #expect(got == said, "\(said) → \(got)")
+    }
+
+    /// **THE THIRD: a map is not filtered by distance.** `show the density
+    /// around the ligand` would become `show the map within 5 Å of the
+    /// ligand` — a volume filtered as though it were atoms, which is a
+    /// plausible wrong answer. That sentence stays refused until the volume
+    /// renderer carves; see `DensityWordsTests`.
+    @Test("a map is left out of this rule", arguments: [
+        "show the density around the ligand",
+        "show the map around the ligand",
+    ])
+    func mapLeftOut(_ said: String) {
+        #expect(throws: GrammarError.self) { try Canon.parse(said) }
+    }
 }
