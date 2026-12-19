@@ -39,6 +39,25 @@ struct SpecExampleTests {
     /// Every entry is asserted to still fail below, so this list cannot
     /// outlive its reason — the same guard shape as `fromDirection`'s.
     static let knownUnparsable: [String: String] = [
+        // **A THREE-POINT ANGLE, quoted in the row that says why it was not
+        // built.**
+        //
+        // `GRAMMAR.md`, 2026-12-19: an angle needs three points and the
+        // `between` clause takes two. Adding the third operand would have
+        // moved this sentence out of the refused band and into one that
+        // parses and then answers *GAWP does not compute an angle yet* —
+        // `angle` is a grammar term with no computation behind it. The row
+        // cites the sentence because the decision not to build it is the
+        // point.
+        //
+        // **This entry should be DELETED the day an angle is computed**, and
+        // `exceptionsStillFail` is what will say so: the moment three
+        // operands parse, this table is wrong.
+        "measure the angle between residue 45, residue 72 and residue 184":
+            "an angle needs three points and the clause takes two; GAWP does "
+            + "not compute angles yet, so the grammar was left alone — "
+            + "GRAMMAR.md log 2026-12-19",
+
         // **A ZOOM OUT ONTO A NAMED OBJECT, quoted in the row that says it
         // stays refused.**
         //

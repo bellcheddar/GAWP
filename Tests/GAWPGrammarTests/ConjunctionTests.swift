@@ -115,4 +115,72 @@ struct ConjunctionTests {
         #expect(Self.canon("show the ligand and") == nil,
                 "a trailing `and` parsed")
     }
+
+    // MARK: a comma joins too — 2026-12-19
+
+    /// **`select residues named ASP, GLU and HIS` CAME BACK ABOUT A CLAUSE
+    /// THE USER HAD NOT TYPED.**
+    ///
+    /// *Expected a transparency percentage, found "GLU"* — the comma was read
+    /// as the start of `show X, 50% transparent`. The `and` spelling worked
+    /// all along, and NOTHING distributes a head: a bare residue code is
+    /// itself a noun phrase (`select GLU` is `select residues named GLU`), so
+    /// the conjunction was only ever joining phrases parsed on their own. The
+    /// comma needed to join them too.
+    @Test("a comma joins noun phrases", arguments: [
+        "select residues named ASP, GLU and HIS",
+        "select residues named ASP, GLU, HIS",
+    ])
+    func commaJoins(_ said: String) {
+        #expect(Self.canon(said)
+                    == "select residues named ASP and residues named GLU "
+                     + "and residues named HIS",
+                "`\(said)` → `\(Self.canon(said) ?? "refused")`")
+    }
+
+    /// Three parts, not two — a comma list that silently dropped its middle
+    /// would be R2's plausible wrong answer, and the count is the only thing
+    /// that can see it.
+    @Test("every part of a comma list is in the parse")
+    func commaKeepsEveryPart() throws {
+        let st = try Canon.parse("select residues named ASP, GLU and HIS")
+        let parts = try #require(st.object).parts
+        #expect(parts.count == 3, "a three-part list parsed as \(parts.count)")
+    }
+
+    /// **THE TRANSPARENCY CLAUSE IS WHAT THE RESTORE PROTECTS.** `show the
+    /// ligand, 50% transparent` is canonical GAWP and its comma is not a
+    /// conjunction; a separator whose follower is not a noun phrase must put
+    /// the parser back and leave the clause to the statement.
+    @Test("a comma before a transparency is not a conjunction", arguments: [
+        "show the ligand, 50% transparent",
+        "show the surface, 50% transparent",
+        "show the protein as cartoon, 30% transparent",
+    ])
+    func commaBeforeTransparency(_ said: String) {
+        #expect(Self.canon(said) == said,
+                "`\(said)` → `\(Self.canon(said) ?? "refused")`")
+    }
+
+    /// And the comma lists that were already inside ONE noun phrase keep
+    /// their own meaning — a chain list is a union written with commas, and
+    /// reading it as a conjunction of phrases would change what it says.
+    @Test("a list inside one noun phrase is untouched by this", arguments: [
+        ("select chains A, B", "select chains A or B"),
+        ("select chain A, B and C", "select chain A, B and C"),
+        ("select residues 10, 20 and 30", "select residues 10, 20 and 30"),
+    ])
+    func listsInsideAPhrase(_ said: String, _ want: String) {
+        #expect(Self.canon(said) == want,
+                "`\(said)` → `\(Self.canon(said) ?? "refused")`")
+    }
+
+    /// The canonical form must re-parse to itself, which is §1's whole
+    /// claim: the script IS the state.
+    @Test("a comma list round-trips through its canonical form")
+    func commaRoundTrips() throws {
+        let once = try #require(Self.canon("select residues named ASP, GLU and HIS"))
+        let twice = try #require(Self.canon(once))
+        #expect(once == twice, "`\(once)` became `\(twice)`")
+    }
 }

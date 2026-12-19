@@ -164,4 +164,53 @@ struct VerblessShorthandTests {
         let got = try render(said)
         #expect(got == want, "\(said) → \(got)")
     }
+
+    // MARK: a question is a measurement — 2026-12-19
+
+    /// **`what is the distance between A and B` IS THE MEASUREMENT.**
+    ///
+    /// `how many residues are there` has been `count residues` since
+    /// `rewriteHowMany` was written; this is the same shape with the other
+    /// question word, and it came back *"what" is not one of the 27 verbs*.
+    /// A person asking a figure for a number phrases it as a question.
+    @Test("a question about a measurement is the measurement", arguments: [
+        ("what is the distance between residue 45 and residue 184",
+         "measure the distance between residue 45 and residue 184"),
+        ("what's the distance between the ligand and the protein",
+         "measure the distance between the ligand and the protein"),
+        ("whats the distance between the ligand and the protein",
+         "measure the distance between the ligand and the protein"),
+        ("what is the radius of gyration", "measure the radius of gyration"),
+    ])
+    func aQuestionIsAMeasurement(_ said: String, _ want: String) throws {
+        let got = try render(said)
+        #expect(got == want, "\(said) → \(got)")
+    }
+
+    /// **ONLY IN FRONT OF A MEASUREMENT.** `what is the ligand` is not one,
+    /// and a guess would answer a question nobody asked — the refusal reaches
+    /// the on-device model, which can ask what was meant.
+    @Test("a question about anything else is refused", arguments: [
+        "what is the ligand", "what is the protein as cartoon",
+        "what is blue",
+    ])
+    func otherQuestionsRefused(_ said: String) {
+        #expect(throws: GrammarError.self) { try Canon.parse(said) }
+    }
+
+    /// **`generate a surface FOR the protein` HANDS OVER TO `show`.** The
+    /// complement scan looks for a style at the END of the statement, and
+    /// there is an object after it here — so this fell through to
+    /// *"generate" is not one of the 27 verbs* while `generate a surface`
+    /// worked. `show a surface for the protein` already meant the right
+    /// thing; only the verb needed changing.
+    @Test("a surface made FOR something", arguments: [
+        ("generate a surface for the protein", "show the protein as surface"),
+        ("make a surface for the protein", "show the protein as surface"),
+        ("create a surface for the ligand", "show the ligand as surface"),
+    ])
+    func aSurfaceForSomething(_ said: String, _ want: String) throws {
+        let got = try render(said)
+        #expect(got == want, "\(said) → \(got)")
+    }
 }

@@ -276,6 +276,7 @@ struct Parser {
         dropRelativeClauseBeforeAFlag()
         rewriteTurnColour()
         rewriteTurnAxis()
+        rewriteWhatIs()
         rewriteTransparencySetting()
         rewriteVerblessBackground()
         rewriteBareColourProperty()
@@ -843,11 +844,29 @@ struct Parser {
         return true
     }
 
+    /// **A COMMA JOINS AS WELL AS `and`, SINCE 2026-12-19.**
+    ///
+    /// `select residues named ASP, GLU and HIS` is one of the corpus's 323
+    /// lines and came back *Expected a transparency percentage, found
+    /// "GLU"* — the comma had been read as the start of `show X, 50%
+    /// transparent`, so the error named a clause the user had not typed.
+    /// The `and` spelling worked, and nothing distributes a head: a bare
+    /// residue code IS a noun phrase (`select GLU` is `select residues named
+    /// GLU`), so the conjunction was only ever joining phrases parsed on
+    /// their own. The comma needed to join them too.
+    ///
+    /// **THE TRANSPARENCY CLAUSE IS WHAT THE RESTORE PROTECTS.** `show the
+    /// ligand, 50% transparent` must keep working, and it does for the same
+    /// reason `and the ligand` already did — a separator whose follower is
+    /// not a noun phrase puts `i` back and leaves the clause to the
+    /// statement.
     mutating func conjoin(_ first: ObjectPhrase) throws -> ObjectPhrase {
         var parts = [first]
-        while let c = cur, c.lower == "and" {
+        while let c = cur, c.lower == "and" || c.kind == .comma {
             let save = i
             i += 1
+            // `A, B and C` — a comma may be followed by the final `and`.
+            if let a = cur, a.lower == "and", c.kind == .comma { i += 1 }
             guard let next = (try? parseNounPhrase()) ?? nil else {
                 i = save
                 break
@@ -1487,6 +1506,23 @@ extension Parser {
         // or a colour at the end of the statement.
         let afterVerb = i + 1
         guard afterVerb < t.count else { return }
+        // **`generate a surface FOR the protein` HANDS OVER TO `show`.**
+        //
+        // `show a surface for the protein` is already `show the protein as
+        // surface` — `rewriteStyleFirst` reads the `for` phrase, and it runs
+        // two lines after this one. The complement scan below looks for a
+        // style at the END of the statement and there is an object after it
+        // here, so `generate a surface for the protein` fell through to
+        // *"generate" is not one of the 27 verbs* while `generate a surface`
+        // worked. Changing the verb is the whole fix; the rule that already
+        // knows this shape does the rest.
+        if t[afterVerb...].contains(where: { $0.lower == "for" }) {
+            func word(_ s: String) -> Token {
+                Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+            }
+            t[i] = word("show")
+            return
+        }
         // The last token, and the one before it, are what decide: a style
         // phrase may be two words (`ball and stick`) and a colour may be
         // two (`light blue`).
@@ -2435,6 +2471,52 @@ extension Parser {
     /// `how` with anything but `many` after it is left alone. `how far is
     /// the ATP from the catalytic lysine` is a measurement and a different
     /// question, and guessing at it would be the plausible wrong answer.
+    /// **`what is the distance between A and B` IS THE MEASUREMENT.**
+    ///
+    /// `how many residues are there` has been `count residues` since
+    /// `rewriteHowMany` was written, and this is the same shape with the
+    /// other question word: a person asking a figure for a number phrases it
+    /// as a question, and `measure the distance between …` is the sentence
+    /// that answers it. It came back *"what" is not one of the 27 verbs*.
+    ///
+    /// **ONLY IN FRONT OF A MEASUREMENT.** `what is the ligand` is not a
+    /// measurement and stays refused — the on-device model can ask what was
+    /// meant by it, and a guess here would answer a question nobody asked.
+    /// The kinds come from `Vocab.measureKinds`, the same list the measure
+    /// default and `rewriteShowAMeasurement` read.
+    mutating func rewriteWhatIs() {
+        // `what's` keeps its apostrophe through the lexer, so all three
+        // spellings are listed rather than stripped — a contraction is one
+        // token here and `whats` is what somebody types without it.
+        let contracted = ["what's", "whats"]
+        guard let first = cur,
+              ["what"].contains(first.lower) || contracted.contains(first.lower)
+        else { return }
+        var at = i + 1
+        // `what is`, `what are`; the contraction already carries the verb.
+        if at < t.count, ["is", "are"].contains(t[at].lower) { at += 1 }
+        else if !contracted.contains(first.lower) { return }
+        var head = at
+        if head < t.count, t[head].lower == "the" { head += 1 }
+        guard head < t.count else { return }
+        // Longest kind first, so `radius of gyration` is not read as
+        // `radius`.
+        let kinds = Vocab.measureKinds
+            .sorted { $0.split(separator: " ").count
+                        > $1.split(separator: " ").count }
+        for kind in kinds {
+            let words = kind.split(separator: " ").map(String.init)
+            guard head + words.count <= t.count else { continue }
+            guard t[head..<(head + words.count)].map(\.lower) == words
+            else { continue }
+            func word(_ s: String) -> Token {
+                Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+            }
+            t.replaceSubrange(i..<head, with: [word("measure"), word("the")])
+            return
+        }
+    }
+
     mutating func rewriteHowMany() {
         guard let first = cur, first.lower == "how",
               peek(1)?.lower == "many", i + 2 < t.count else { return }

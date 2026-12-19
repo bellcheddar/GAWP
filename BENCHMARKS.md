@@ -28366,3 +28366,40 @@ allowed. The clause itself was the authority and I had not asked it.
 
 Counting discipline after this morning: 368 declarations in 52 files → 380 in
 53, which is the new suite and nothing else.
+
+### 2026-12-19 — the comma, the question, and the door to an empty room
+
+91.3% → **92.3%**, refused 8.0% → **7.1%**, resolved 214 → 216.
+
+**The comma's old refusal named a clause the user never typed.** `select
+residues named ASP, GLU and HIS` came back *Expected a transparency
+percentage, found "GLU"* — the comma read as the start of `show X, 50%
+transparent`. The fix is one token in `conjoin`'s loop condition, because
+nothing distributes a head: a bare residue code is itself a noun phrase, so
+the `and` spelling was only ever joining phrases parsed independently.
+
+Checked by COUNT, not by parse: on 1ATP, ASP draws 85 non-carbon atoms, GLU
+96, HIS 36, and the comma list draws 217 — exactly the sum. A list that
+silently dropped its middle term would look identical in the canonical form,
+which is why the suite asserts three parts and not two.
+
+`what is the distance between A and B` is the measurement, the same shape
+`how many residues are there` has had since `rewriteHowMany` was written.
+Only in front of a real measurement kind.
+
+`generate a surface for the protein` needed its verb changed and nothing else;
+the complement scan looks for a style at the END of a statement and there is
+an object after it here.
+
+### The one I did not build
+
+`measure the angle between residue 45, residue 72 and residue 184` needs three
+operands and the clause takes two. **I did not add them**, because the
+two-point form already parses and answers at execution: *GAWP does not
+compute an angle yet.* `angle` is a grammar term with no computation behind
+it. Three-operand grammar would have moved a sentence out of the refused band
+and into one that parses and then tells the user it cannot be done — a door to
+an empty room, and a coverage number bought rather than earned.
+
+Counting discipline: 380 → 386 → 389 declarations across the two batches, 53
+files throughout, each delta the tests actually appended.
