@@ -264,9 +264,22 @@ public struct Planner: Sendable {
         /// planner gets no privileged channel.
         public func approve() -> [CommandLayer.Echo] {
             guard isReviewable else { return [] }
+            // **THE PLAN IS A FOURTH CONSUMER, AND IT IS THE ONE THAT WOULD
+            // HAVE BEEN MISSED.** A step's line is canonical, but canonical
+            // is exactly what a supplied default produces — `rotate 180
+            // degrees` becomes `turn the view 180 degrees about y` and the
+            // note is the only thing that says the axis was not the user's.
+            // **AND IT READS THE STATEMENT, NOT THE LINE.** The first
+            // version of this re-parsed `$0.line` — which is
+            // `statement.render()`, already canonical, with every default
+            // ALREADY APPLIED. Parsing it back supplies nothing, so the
+            // notes were always empty: a no-op wearing a fix's comment, on
+            // the exact path this comment claims to be protecting. The
+            // statement is right here and carries them.
             return steps.map {
                 CommandLayer.Echo(utterance: request, lines: [$0.line],
-                                  problem: nil, authoredWith: authoredWith)
+                                  problem: nil, authoredWith: authoredWith,
+                                  notes: $0.statement.supplied)
             }
         }
     }

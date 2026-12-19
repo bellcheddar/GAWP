@@ -73,6 +73,85 @@ public enum Canon {
                                + "structure was framed")
         }
 
+        // **THE TWO DEFAULTS WHOSE NOTE NEEDS THE WORDS THE USER TYPED.**
+        //
+        // Both rewrite in the parser, where only tokens exist, so the note
+        // is added here — and the note is not decoration. The
+        // `default-not-refusal` ruling has three parts, and the third is
+        // that the user is TOLD, so a wrong assumption is correctable
+        // rather than invisible. Checking `input` is what distinguishes a
+        // default from a sentence that said the canonical thing outright:
+        // someone who typed `at a biological interface` is not guessing and
+        // must not be told they were.
+        let said = input.lowercased()
+        if said.contains("at the interface") {
+            st.supplied.append("the interface was not qualified, so the "
+                               + "biological assembly was used — say `at a "
+                               + "crystal contact` for the lattice")
+        }
+        if said.contains("publication quality")
+            || said.contains("publication-quality")
+            || said.contains("publication ready") {
+            st.supplied.append("`publication quality` names no size, so the "
+                               + "Nature single-column preset was used")
+        }
+
+        // **THE SECOND SIDE OF A TWO-SIDED MEASUREMENT DEFAULTS TO
+        // EVERYTHING ELSE — Marc's `default-not-refusal` ruling, applied to
+        // the sentence he asked for by name.**
+        //
+        // `Measure.swift`'s own comment quotes the request that added the
+        // PLIP kinds, 2026-12-12: *"displays all PLIP interactions with the
+        // ligand."* **That sentence did not work.** It reached
+        // `MeasureDispatch.refusal` and printed *NOT MEASURED: GAWP could
+        // not resolve two selections* — the catch-all whose doc comment
+        // already records blaming a user's phrasing when the phrasing was
+        // perfect. The capability was complete all along: `measure
+        // interactions between the ligand and the protein` draws 38 lines
+        // with the PLIP criteria per kind.
+        //
+        // So the gap was between what was asked for and what shipped, and
+        // one side of the measurement is what was missing. It defaults to
+        // the COMPLEMENT rather than to `atoms`, because `between the
+        // ligand and atoms` would count the ligand's own internal bonds:
+        // measured on 1ATP, the complement gives 49 interactions against 38
+        // for `the protein`, and the extra eleven are the waters and the
+        // metal — which is exactly what "interactions with the ligand"
+        // means to the person who typed it.
+        //
+        // **WHAT MAKES THE DEFAULT SAFE IS THAT THE CANONICAL FORM RECORDS
+        // IT**, per the ruling: the line is written back as `between X and
+        // atoms not in X`, so the figure replays and a reader of the script
+        // sees both sides. A default that left the canonical form one-sided
+        // would be the silently dropped statement of 2026-12-17 again.
+        if st.verb == .measure,
+           !st.modifiers.contains(where: { $0.kind == .betweenAnd }),
+           Self.twoSidedMeasure(st.object?.text) {
+            // `to X` is a target. `with X` parses as a DECORATION, because
+            // the decoration clause takes any name — which is why
+            // `Vocab.decorations` is public in the first place: its own
+            // comment says the executor must tell an unrecognised `with`
+            // clause from a recognised one. Here that same set tells a
+            // decoration from the thing being measured against.
+            let target = st.modifiers.first { m in
+                m.kind == .toTarget
+                    || (m.kind == .withDecoration
+                        && !(m.operands.first.map {
+                            Vocab.decorations.contains($0.lowercased())
+                        } ?? true))
+            }
+            if let m = target, let side = m.operands.first {
+                st.modifiers.removeAll { $0.kind == m.kind
+                                          && $0.operands == m.operands }
+                st.modifiers.append(
+                    Modifier(kind: .betweenAnd,
+                             canonical: "between \(side) and atoms not in \(side)",
+                             operands: [side, "atoms not in \(side)"]))
+                st.supplied.append("only one side was named, so \(side) was "
+                                   + "measured against everything else")
+            }
+        }
+
         let willColour: Bool
         switch st.verb {
         case .colour: willColour = true
@@ -96,4 +175,28 @@ public enum Canon {
                                  locale: ScriptLocale = .enGB) throws -> String {
         try parse(input).render(locale: locale)
     }
+
+    /// **THE MEASUREMENTS THAT NEED TWO SELECTIONS**, as the dispatch's own
+    /// refusal puts it. Matched on a substring, the way
+    /// `MeasureDispatch.kind(for:)` matches, so the plural, the article and
+    /// `polar contacts` all land.
+    ///
+    /// The three that are NOT here are the point measurements: a distance,
+    /// an angle and a dihedral are between named ATOMS, not between
+    /// selections, so defaulting the far side of one would be inventing
+    /// coordinates rather than widening a scope. And the one-sided kinds —
+    /// a radius of gyration, a centre of mass — need no second side at all.
+    static func twoSidedMeasure(_ noun: String?) -> Bool {
+        guard let k = noun?.lowercased() else { return false }
+        for needle in ["distance", "angle", "dihedral", "rmsd",
+                       "radius of gyration", "centre of mass",
+                       "center of mass"] where k.contains(needle) {
+            return false
+        }
+        return ["hydrogen bond", "contact", "clash", "interaction",
+                "salt bridge", "hydrophobic", "metal", "halogen",
+                "water bridge", "stacking", "cation", "buried area"]
+            .contains { k.contains($0) }
+    }
+
 }

@@ -354,7 +354,22 @@ do {
         print("gawp-cli — GAWP spec \(GAWPGrammar.specVersion)")
 
     case "canon":
-        print(try Canon.statement(rest.joined(separator: " ")))
+        // **THE NOTE IS PRINTED, NOT JUST RECORDED.** Marc's
+        // `default-not-refusal` ruling has three parts — a default, a
+        // canonical form that records it, and the user being TOLD — and for
+        // a day the third was a field on `Statement` that only
+        // `SuppliedDefaultsTests` ever read. Six defaults were supplied,
+        // the tests asserted the note existed, and NO USER COULD EVER SEE
+        // ONE: not from `canon`, not from a script run, not in the app.
+        //
+        // That is this repository's commonest defect wearing its own
+        // ruling's clothes, and it was found by asking who reads the field
+        // rather than whether the tests pass.
+        let canonical = try Canon.parse(rest.joined(separator: " "))
+        print(canonical.render())
+        for note in canonical.supplied {
+            FileHandle.standardError.write(Data("note      \(note)\n".utf8))
+        }
 
     case "parse":
         // **`--as-typed` ASKS WHAT THE COMMAND BAR WOULD DO**, which is not
@@ -428,6 +443,24 @@ do {
         if rest.contains("--dry-run") { print(script.text) }
         print("ok — \(script.statements.count) statements, locale \(script.locale.rawValue), "
               + "\(script.statements.filter(\.isFrozen).count) frozen", to: &stdErr)
+
+        // **WHAT THIS RUN ASSUMED, SAID ON EVERY RUN.**
+        //
+        // Marc's `default-not-refusal` ruling is a default, a canonical form
+        // that records it, AND the user being told. For a day the third part
+        // was a field only `SuppliedDefaultsTests` read: `rotate 180
+        // degrees` silently became a turn about y on every path, and the
+        // script — which §1 calls the state — carried the assumption with
+        // nothing said.
+        //
+        // Printed with the LINE NUMBER, because a script is read as a file:
+        // "the interface was not qualified" is useless without knowing which
+        // of nine selections it was about.
+        for (n, st) in script.statements.enumerated() where !st.supplied.isEmpty {
+            for note in st.supplied {
+                print("note      line \(n + 1): \(note)", to: &stdErr)
+            }
+        }
 
         // **WHAT THIS RUN WILL NOT APPLY, SAID ON EVERY RUN.**
         //

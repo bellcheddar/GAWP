@@ -88,13 +88,28 @@ struct ProximitySpellingsTests {
                 "around became a proximity filter again")
     }
 
-    /// Held back deliberately, and asserted refused so the decision is
-    /// visible rather than implicit: `bound to the metal` is the
-    /// coordination shell for a metal (2.8 Å, spelled `coordinating`) and
-    /// contact for a ligand. One word, two chemistries — Marc's to rule.
-    @Test("bound to is still refused, pending a ruling")
-    func boundToIsRefused() {
-        #expect((try? Canon.parse("select residues bound to the metal")) == nil,
-                "bound to was wired without the ruling it needs")
+    /// **HELD BACK, ASKED ABOUT, AND ANSWERED — and this test is how the
+    /// answer arrived.**
+    ///
+    /// It was written in the morning asserting the REFUSAL, so that holding
+    /// the word back was a visible decision rather than an omission: `bound
+    /// to the metal` is the coordination shell for a metal (2.8 Å, spelled
+    /// `coordinating`) and contact for a ligand, and the wrong choice gives
+    /// a selection that is quietly wrong rather than refused.
+    ///
+    /// Marc ruled the same day — always contact — and **this assertion
+    /// failed in the suite the moment it was wired**, which is exactly what
+    /// a test asserting a deliberate refusal is for: the decision could not
+    /// be changed quietly. The behaviour now lives in
+    /// `LanguageRulingsTests`; what is left here is the pairing with
+    /// `coordinating`, which is the distinction the refusal was protecting.
+    @Test("bound to is contact, and the tighter shell is still sayable")
+    func boundToIsContact() throws {
+        let bound = try Canon.parse("select residues bound to the metal")
+        #expect(bound.render() == "select residues touching the metal",
+                "bound to stopped meaning contact: \(bound.render())")
+        let coord = try Canon.parse("select residues coordinating the metal")
+        #expect(coord.render() == "select residues within 2.8 Å of the metal",
+                "the coordination shell was lost: \(coord.render())")
     }
 }

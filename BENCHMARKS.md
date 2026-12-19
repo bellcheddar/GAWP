@@ -27997,3 +27997,92 @@ Still refused and needing more than a spelling: `at the interface` (GAWP has
 ambiguous between them — also a ruling), and `show the ligand and nearby
 residues as sticks`, where `nearby` is an adjective whose reference is the
 other half of its own conjunction.
+
+### 2026-12-18 — five rulings, and the note that was never delivered
+
+Marc answered the language sheet at 02:54, recommended option on all five.
+Four are implemented; the zoom step size is deferred for a reason given
+below rather than half-built.
+
+- **`bound to X` is `touching X`, always.** Not the coordination shell, and
+  not a reading that varies with the target — that fourth option would make
+  ONE sentence canonicalise two ways depending on what the file turned out
+  to contain, which §1 cannot have. `coordinating` still gives the 2.8 Å
+  shell, and `select bound water` still reads `bound` as an adjective.
+- **`at the interface` is the biological one**, with a note naming `at a
+  crystal contact` for the lattice. Both readings have been built since
+  4c.1 on 2026-12-05, so this is an ambiguity between two implemented
+  answers rather than a gap. The derived ENTITY of the same name has meant
+  the biological one all along, so the filter now agrees with it.
+- **`turn the protein blue` colours it**, canonicalising to `colour the
+  protein in blue`. A positional rule on a word the language already claims
+  is exactly what the `around` revert cost, so the discriminator is a
+  CLOSED LIST — a rotation carries a number, and `matchColour` answers for
+  a fixed vocabulary. All four rotation shapes are asserted.
+- **`make it publication quality` names a preset and says which.** It was
+  the one sentence in the refused band naming no operation at all: every
+  other refusal names a thing to do and fails on spelling, while this one
+  asked the tool to have taste.
+
+**`zoom in` IS DEFERRED, NOT DONE.** `by N` on `look at` currently builds
+the `byProperty` modifier meant for `sharpen by −50 Å²`, so a factor would
+parse and do nothing — the silent-statement shape this whole band exists to
+stop. It needs a camera factor the executor does not have. Narrowing it:
+`CommandLayer` ALREADY resolves `zoom in` against a nominal 40 Å camera,
+so the app accepts the sentence today and only the file path refuses.
+
+### And the sentence Marc asked for by name did not work
+
+`Measure.swift`'s own comment quotes the 2026-12-12 request that added the
+PLIP kinds: *"displays all PLIP interactions with the ligand."* **That
+sentence reached the dispatch's catch-all and printed NOT MEASURED** —
+whose doc comment already records blaming a user's phrasing when the
+phrasing was perfect. The capability was complete the whole time: `measure
+interactions between the ligand and the protein` draws 38 lines with the
+PLIP criteria per kind.
+
+One side of the measurement was what was missing. It defaults to the
+COMPLEMENT rather than to `atoms`, because `between the ligand and atoms`
+counts the ligand's own internal bonds: on 1ATP the complement gives **49
+interactions against 38** for `the protein`, and the extra eleven are the
+waters and the metal — which is what "interactions with the ligand" means
+to the person who typed it. `measure hydrogen bonds to the ligand` draws 29.
+
+`with X` parses as a DECORATION, because the decoration clause takes any
+name. Telling it from a target uses `Vocab.decorations`, which is public
+for precisely that purpose: its own comment says the executor must tell an
+unrecognised `with` clause from a recognised one.
+
+### THE RULING'S THIRD PART WAS NOT DELIVERED, AND THE TESTS WERE GREEN
+
+`default-not-refusal` is a default, a canonical form that records it, and
+**the user being told**. The third shipped as `Statement.supplied` — a
+field read by nothing but `SuppliedDefaultsTests`. Six defaults were
+supplied on every path and NO USER COULD SEE ONE: not from `canon`, not
+from a script run, not in the app's echo, not from an approved plan.
+
+The tests asked the AST what it had recorded rather than what a person
+would be shown. That is `tests-that-measure-the-source` in its purest form,
+and it was found by asking **who reads the field** rather than whether the
+suite passes.
+
+Four consumers print it now — with the line number on the script path,
+because "the interface was not qualified" is useless without knowing which
+of nine selections it was about. `CommandLayer.Echo` gained `notes`, NOT
+defaulted, so a consumer that forgets it cannot compile; twelve
+construction sites were each made to say what they carry, the way the
+`literal-filters` ruling did that same morning.
+
+**And my first fix for the planner route was a no-op wearing a fix's
+comment.** It re-parsed the step's `line` — which is `statement.render()`,
+already canonical with every default applied — so the notes were always
+empty. The test I wrote for it asserted an empty list, and passed. `Step`
+holds the statement; it reads `statement.supplied` now, and the replacement
+test hands the planner a statement that DID take a default. Inverting the
+wiring fails all four cases by name.
+
+**One more correction worth recording, because it was mine twice over.** I
+reported `measure hydrogen bonds to the ligand` as SILENT on the strength
+of a `tail -6`, which cut off the line that said otherwise — the same
+truncated-log mistake as the `tf15.log` false green earlier the same day. A
+grep for the word instead of a tail showed it refusing honestly all along.

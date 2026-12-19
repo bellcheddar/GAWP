@@ -837,6 +837,13 @@ enum Vocab {
         // second way to say the same thing is not.
         "a crystal contact", "at a crystal contact",
         "a biological interface", "at a biological interface",
+        // **THE BARE WORD, DEFAULTED** — Marc, 2026-12-18. Unlike the two
+        // input spellings above, this one is REWRITTEN to the biological
+        // form rather than kept, because it is a default rather than a
+        // second way of saying the same thing. `the interface` on its own
+        // is still the derived ENTITY (`show the interface as surface`),
+        // which has meant the biological one all along; this is the filter.
+        "at the interface",
         // 2026-11-26: the two-word charge classes, and the sulfur one a
         // crystallographer asks for by name when they are phasing.
         "positively charged", "negatively charged",

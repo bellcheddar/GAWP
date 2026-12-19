@@ -1099,6 +1099,21 @@ public enum CommandLayer {
         /// handled it with no model, which is the common case (`GRAMMAR.md`
         /// §1: canonical English parses with no model at all).
         public let authoredWith: String?
+        /// **WHAT THE PARSER SUPPLIED THAT THE USER DID NOT SAY.**
+        ///
+        /// Marc's `default-not-refusal` ruling of 2026-12-18 has three
+        /// parts, and the third is that the user is TOLD. For a day it was
+        /// a field on `Statement` that only `SuppliedDefaultsTests` read:
+        /// six defaults were being supplied on every path and no user could
+        /// see one. The CLI prints them now, and this carries them to the
+        /// app — the third consumer, which `Canon`'s own comment warns is
+        /// the one that gets missed.
+        ///
+        /// NOT DEFAULTED, deliberately. A consumer that forgets it cannot
+        /// compile, which is the discipline the `literal-filters` ruling
+        /// used this morning when a filter list went onto a name: twelve
+        /// construction sites were each made to say what they carry.
+        public let notes: [String]
 
         public enum Problem: Sendable, Equatable {
             case notUnderstood(String)
@@ -1152,7 +1167,7 @@ public enum CommandLayer {
         guard !trimmed.isEmpty else {
             return Echo(utterance: utterance, lines: [],
                         problem: .notUnderstood("say something"),
-                        authoredWith: nil)
+                        authoredWith: nil, notes: [])
         }
         // **`show only X` IS TWO STATEMENTS, which is why it is here and
         // not in the parser.**
@@ -1178,7 +1193,7 @@ public enum CommandLayer {
         if let help = Help.lines(for: trimmed) {
             return Echo(utterance: utterance, lines: [],
                         problem: .answered(help.joined(separator: "\n")),
-                        authoredWith: nil)
+                        authoredWith: nil, notes: [])
         }
         // **`zoom in` IS RESOLVED BEFORE IT IS PARSED.** See
         // `relativeZoom`: the parser refuses the words by name, because a
@@ -1187,7 +1202,7 @@ public enum CommandLayer {
         if let absolute = Self.relativeZoom(trimmed, from: cameraDistance),
            let st = try? Canon.parse(absolute) {
             return Echo(utterance: utterance, lines: [st.render()],
-                        problem: nil, authoredWith: nil)
+                        problem: nil, authoredWith: nil, notes: [])
         }
         if let expanded = Self.showOnly(trimmed), !expanded.isEmpty {
             let allResolve = expanded.allSatisfy { line in
@@ -1199,7 +1214,7 @@ public enum CommandLayer {
                             lines: expanded.compactMap {
                                 (try? Canon.parse($0))?.render()
                             },
-                            problem: nil, authoredWith: nil)
+                            problem: nil, authoredWith: nil, notes: [])
             }
         }
         // Tier 1: canonical English, no model — but only when every name in it
@@ -1207,7 +1222,7 @@ public enum CommandLayer {
         let parsed = try? Canon.parse(trimmed)
         if let s = parsed, resolves(s, known: known) {
             return Echo(utterance: utterance, lines: [s.render()],
-                        problem: nil, authoredWith: nil)
+                        problem: nil, authoredWith: nil, notes: s.supplied)
         }
         // **A CANONICAL STATEMENT WITH NO TIER 2 TO CONSULT RUNS ANYWAY.**
         //
@@ -1233,37 +1248,46 @@ public enum CommandLayer {
         // Found by the parity sweep: 19 of 29 divergences were this.
         if let s = parsed, translate == nil {
             return Echo(utterance: utterance, lines: [s.render()],
-                        problem: nil, authoredWith: nil)
+                        problem: nil, authoredWith: nil, notes: s.supplied)
         }
         // Tier 2: the translator.
         guard let translate, let out = translate(trimmed) else {
             return Echo(utterance: utterance, lines: [],
-                        problem: .notUnderstood(trimmed), authoredWith: nil)
+                        problem: .notUnderstood(trimmed), authoredWith: nil, notes: [])
         }
         if out.hasPrefix("ask:") {
             let q = String(out.dropFirst(4)).trimmingCharacters(in: .whitespaces)
             return Echo(utterance: utterance, lines: [], problem: .question(q),
-                        authoredWith: model)
+                        authoredWith: model, notes: [])
         }
         if out.hasPrefix("refuse:") {
             let r = String(out.dropFirst(7)).trimmingCharacters(in: .whitespaces)
             return Echo(utterance: utterance, lines: [], problem: .refused(r),
-                        authoredWith: model)
+                        authoredWith: model, notes: [])
         }
         // A translation must itself be canonical, or it is not runnable. The
         // model does not get to emit something the parser merely tolerates.
         var lines: [String] = []
+        // A MODEL TRANSLATION CAN CARRY A DEFAULT TOO. The check below is
+        // `s.render() == t`, so a line the model emitted that needed a
+        // default would have been REFUSED here rather than noted — the
+        // canonical form differs from what was emitted. Collecting them
+        // anyway, because that equality is about the model's output and
+        // this is about what the user is told.
+        var notes: [String] = []
         for line in out.components(separatedBy: "\n") {
             let t = line.trimmingCharacters(in: .whitespaces)
             guard !t.isEmpty else { continue }
             guard let s = try? Canon.parse(t), s.render() == t else {
                 return Echo(utterance: utterance, lines: [],
-                            problem: .notUnderstood(t), authoredWith: model)
+                            problem: .notUnderstood(t), authoredWith: model,
+                            notes: [])
             }
             lines.append(t)
+            notes.append(contentsOf: s.supplied)
         }
         return Echo(utterance: utterance, lines: lines, problem: nil,
-                    authoredWith: model)
+                    authoredWith: model, notes: notes)
     }
 
     /// Whether every bare name in a statement refers to something that exists.

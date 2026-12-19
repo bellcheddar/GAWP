@@ -144,6 +144,10 @@ extension Parser {
              "present", "missing", "more", "near", "coordinating",
              "coordinated", "surrounding":
             return isFilterKeyword(c.lower) ? c.lower : nil
+        case "bound":
+            // Only as `bound to`; the bare participle is an adjective in
+            // `bound water` and must not be taken from it.
+            return peek(1)?.lower == "to" ? "bound" : nil
         case "interacting":
             // Only as `interacting with`; the bare participle is not a
             // filter head and claiming it would take the word from
@@ -172,7 +176,7 @@ extension Parser {
         ["in", "of", "within", "touching", "named", "when", "from", "that",
          "mutated", "present", "missing", "more", "with", "at",
          "without", "through", "the", "equivalent",
-         "in contact with", "contacting", "surrounding", "interacting",
+         "in contact with", "contacting", "surrounding", "interacting", "bound",
          "near", "close", "coordinating", "coordinated"].contains(w)
     }
 
@@ -395,8 +399,21 @@ extension Parser {
             // A phrase that spells its own negation carries it, rather than
             // being double-negated by an outer `not`.
             let spellsNegation = phrase.hasPrefix("not ")
-            let canonical = spellsNegation
+            var canonical = spellsNegation
                 ? String(phrase.dropFirst(4)) : phrase
+            // **`at the interface` IS THE BIOLOGICAL ONE — Marc's ruling of
+            // 2026-12-18.** Both readings are built and have been since
+            // 4c.1 on 2026-12-05: a biological interface is a contact with
+            // a mate the deposited assembly also generates, a crystal
+            // contact is one with a mate it does not. The bare word is
+            // ambiguous between them in the field, so this is a DEFAULT and
+            // not a synonym — and the canonical form records it, which is
+            // what the `default-not-refusal` ruling says makes a default
+            // safe. The crystallographer who means the lattice still says
+            // so, and `touching a symmetry mate` is the union.
+            if canonical == "at the interface" {
+                canonical = "at a biological interface"
+            }
             return Filter(kind: .flag, negated: negated || spellsNegation,
                           canonical: canonical, operands: [canonical])
         }
@@ -600,6 +617,20 @@ extension Parser {
             i += 1
             if isWord("the") { i += 1 }
             return try proximityFilter(Self.nearDistance, negated: negated)
+
+        case "bound":
+            // **`bound to X` IS `touching X` — Marc's ruling of 2026-12-18,
+            // and he was asked rather than guessed at.** The word has two
+            // chemistries: for a metal it is the coordination shell, which
+            // GAWP spells `coordinating` at 2.8 Å, and for a ligand it is
+            // contact at the van der Waals shell. A reading that varied
+            // with the target would make ONE sentence canonicalise two ways
+            // depending on what the file turned out to contain, which §1
+            // cannot have — so it is always contact, and a user who wants
+            // the tighter shell says `coordinating`, which already says so.
+            i += 1
+            try expect("to")
+            return try contactFilter(negated: negated)
 
         case "interacting":
             // **`interacting with X` IS `touching X`.** An interaction is a

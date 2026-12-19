@@ -10851,6 +10851,24 @@ struct EchoView: View {
                     .font(.system(size: CGFloat(TypeScale.size(.secondary))))
                     .foregroundStyle(swiftUIColour(theme.secondaryText))
             }
+            // **WHAT THE PARSER SUPPLIED THAT THE USER DID NOT SAY.**
+            //
+            // Marc's `default-not-refusal` ruling of 2026-12-18 is a
+            // default, a canonical form that records it, and the user being
+            // TOLD. The third part shipped as a field only the tests read:
+            // `rotate 180 degrees` became a turn about y in the app with
+            // nothing said, and the line above it showed the canonical
+            // sentence as though the user had typed the axis.
+            //
+            // Styled like the problem line and NOT like a failure, because
+            // a supplied default is not an error — it is the tool saying
+            // what it assumed so a wrong assumption is correctable.
+            ForEach(Array(echo.notes.enumerated()), id: \.offset) { _, note in
+                Text(note)
+                    .font(.system(size: CGFloat(TypeScale.size(.secondary))))
+                    .foregroundStyle(swiftUIColour(theme.secondaryText))
+                    .textSelection(.enabled)
+            }
             HStack(spacing: CGFloat(IconMetrics.gridUnit)) {
                 if let model = echo.authoredWith {
                     ChipView(chip: .init(source: .authored, detail: model),

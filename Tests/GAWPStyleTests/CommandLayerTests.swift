@@ -178,7 +178,7 @@ struct CommandLayerTests {
     func unrunnableThrows() {
         var scene = JournalledScene()
         let fake = CommandLayer.Echo(utterance: "x", lines: [], problem: nil,
-                                     authoredWith: nil)
+                                     authoredWith: nil, notes: [])
         #expect(throws: CommandLayer.RunError.notRunnable) {
             _ = try CommandLayer.run(fake, on: &scene)
         }

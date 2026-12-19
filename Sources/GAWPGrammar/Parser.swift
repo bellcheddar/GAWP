@@ -256,6 +256,7 @@ struct Parser {
             .contains(first.lower), peek(1)?.lower == "me" {
             t.remove(at: i + 1)
         }
+        rewritePublicationQuality()
         rewriteMakeIntoItsMeaning()
         dropColouredParticiple()
         rewriteStyleFirst()
@@ -273,6 +274,7 @@ struct Parser {
         dropAllBeforeTheArticle()
         rewriteResidueAndIonNames()
         dropRelativeClauseBeforeAFlag()
+        rewriteTurnColour()
         rewriteTurnAxis()
         rewriteBareColourBy()
         rewriteResidueCodeAndNumber()
@@ -1400,6 +1402,38 @@ extension Parser {
     /// Transparency is NOT rewritten here. `make the protein 50%
     /// transparent` needs a decoration, not a verb swap, and guessing which
     /// style to attach it to would be the five-meanings mistake again.
+    /// **`make it publication quality` NAMES A PRESET — Marc's ruling of
+    /// 2026-12-18.**
+    ///
+    /// It was the one sentence in the refused band that named no operation
+    /// at all: every other refusal names a thing to do and fails on
+    /// spelling, while this one asks the tool to have taste. His answer was
+    /// to map it to a preset AND SAY WHICH, so a vague request becomes an
+    /// exact line a reader can check — `export at nature-single`, whose
+    /// size, dpi and renderer are fixed by `JournalPreset`.
+    ///
+    /// The note is the part that keeps it honest: the user is told which
+    /// preset answered them, so a wrong assumption is correctable rather
+    /// than invisible. `Canon` adds it, because `Canon` has the words the
+    /// user typed and this rewrite has only tokens.
+    mutating func rewritePublicationQuality() {
+        guard let first = cur,
+              ["make", "create", "build", "give", "export", "render",
+               "publication", "publication-quality"].contains(first.lower)
+        else { return }
+        var hit: Int?
+        for k in i..<t.count {
+            if t[k].lower == "publication-quality" { hit = k; break }
+            if t[k].lower == "publication", k + 1 < t.count,
+               ["quality", "ready"].contains(t[k + 1].lower) { hit = k; break }
+        }
+        guard hit != nil else { return }
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        t = Array(t[0..<i]) + ["export", "at", "nature-single"].map(word)
+    }
+
     mutating func rewriteMakeIntoItsMeaning() {
         guard let first = cur,
               ["make", "generate", "create", "build", "give"]
@@ -1662,6 +1696,43 @@ extension Parser {
     /// belongs with the refusals where the model can ask about it.
     /// **`around the x axis`, which is how the rotation is said.**
     ///
+    /// **`turn the protein blue` COLOURS IT — Marc's ruling of 2026-12-18.**
+    ///
+    /// `turn` is the ROTATION verb, so this was refused with *Expected end
+    /// of statement, found "blue"* — a message about a sentence whose
+    /// meaning was never in doubt, for a word PyMOL users type daily.
+    ///
+    /// **A POSITIONAL RULE ON A WORD THE LANGUAGE ALREADY CLAIMS IS WHAT
+    /// WENT WRONG WITH `around`**, which was tried as a proximity head and
+    /// reverted because `spin the protein around x` became `spin the
+    /// protein within 5 Å of x` — parses, and is nonsense. The reason it is
+    /// safe here is that the discriminator is a CLOSED LIST: a rotation
+    /// carries a number and an angle, and `matchColour` answers for a fixed
+    /// vocabulary of hues, neutrals, materials, steps and hex. A sentence
+    /// is rewritten only when a colour is the WHOLE tail and no number
+    /// appears anywhere, so every rotation is untouched by construction.
+    ///
+    /// Runs BEFORE `rewriteTurnAxis`, or that rewrite would claim the verb
+    /// first and leave `about` in a colour statement.
+    mutating func rewriteTurnColour() {
+        guard let first = cur,
+              ["turn", "rotate"].contains(first.lower) else { return }
+        // A rotation names an angle. No number, no rotation.
+        guard !t[i...].contains(where: { $0.kind == .number }) else { return }
+        guard t.count - i >= 3 else { return }
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        for k in 1..<(t.count - i) {
+            var p = self
+            p.i = i + k
+            guard let _ = try? p.matchColour(), p.i == t.count else { continue }
+            t[i] = word("colour")
+            t.insert(word("in"), at: i + k)
+            return
+        }
+    }
+
     /// The capability was there — `turn the view 90 degrees about y` has
     /// worked all along, and so have `rotate` for `turn` and a `by` before
     /// the angle. Two spellings were not: `around` for `about`, and `the y
