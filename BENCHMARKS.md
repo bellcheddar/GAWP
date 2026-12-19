@@ -27905,3 +27905,46 @@ pocket red` reported nothing, which looked like a regression and is not —
 `the pocket` is a real GAWP noun for the binding pocket, so it resolves on
 its own, and HEAD's binary is silent about it too. A control over a word
 the language already knows measures nothing.
+
+### 2026-12-18 — the export blind spot was the probe's, not the language's
+
+The last hole named in the behavioural check: ten figure-export sentences
+excluded because the render it performs is what they ask for, so if `export
+as png` broke the gate would not notice.
+
+**Testing it changed the answer.** The harness runs `--export nature-single
+--out probe.png`, and `ExecuteScript` says in its own words that with an
+extension *the PATH wins* — `--out` decides the format and the script's
+clause is ignored, the same way `--export` overrides `at WxH`. So an export
+sentence genuinely cannot change anything in that context. The probe was
+asking a sentence to alter an export the command line had already fixed.
+
+Given a stem with NO extension the clause decides: `export as svg` writes
+`89.0×66.7 mm · spec 0.1 · hybrid SVG` where the baseline writes `1051×788
+at 300 dpi · png · path traced`. The statement path is live.
+
+**But that rescues none of the ten**, and the reason is worth stating
+rather than engineering around: every one of them asks for png or the
+preset default — `save an image`, `take a screenshot`, `export as png`,
+`export a png at 300 dpi`, `png figure.png`. Asking for the format you are
+already getting is a NO-OP, not a silence. The exclusion reason says that
+now, instead of the vaguer "already forces".
+
+So the fix is one positive control rather than a cleverer probe: the
+harness renders `export as svg` to an extensionless stem and fails the run
+if the figure is not a vector. "Excluded as a no-op" is only honest while
+the statement path can still be shown to work, and that is now checked on
+every gate.
+
+**THE FIRST VERSION OF THAT CONTROL COULD NOT FAIL, AND INVERTING IT IS THE
+ONLY REASON I KNOW.** It asked whether "svg" appeared anywhere in the
+output, and it passed in both directions — because the overridden case says
+so out loud: *the script says `as svg` and --out names `.png`; the PATH
+wins, writing png*. The string was in the refusal. It reads the `wrote`
+line now, and run inverted — `stem=False`, so the path wins — it reports
+FAILED and exits 1. Restored, it passes.
+
+That is the third vacuous check caught today by inverting one, after the
+`sed`-extracted citation check that exited 0 both ways and the twenty
+"silent" sentences that were ten method artifacts. A check nobody has run
+backwards is a check nobody has run.

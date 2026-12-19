@@ -247,7 +247,7 @@ def shape_of(lines: list[str]) -> set[str]:
 
 
 def executed(cli: str, structure: str, out_dir: str,
-             extra: list[str]) -> tuple[bool, list[str]]:
+             extra: list[str], stem: bool = False) -> tuple[bool, list[str]]:
     """Render a script and return (it ran, the lines it printed).
 
     **`--out` IS WHAT MAKES IT RUN.** `executeScript` is reached only when
@@ -258,7 +258,9 @@ def executed(cli: str, structure: str, out_dir: str,
     difference between a check that runs in the gate and one that does not.
     """
     script = os.path.join(out_dir, "probe.gawp")
-    png = os.path.join(out_dir, "probe.png")
+    # **A STEM WITH NO EXTENSION LETS THE SCRIPT'S OWN CLAUSE DECIDE.** With
+    # one, the path wins and an `export as …` sentence can change nothing.
+    png = os.path.join(out_dir, "probe" if stem else "probe.png")
     with open(script, "w", encoding="utf-8") as fh:
         fh.write("load %s\n" % structure)
         fh.write("show the protein as cartoon\n")
@@ -447,8 +449,9 @@ def main() -> int:
             # and a session file, and both turned out to write nothing at
             # all, which is a real finding and stays one.
             if head.startswith("export") and "the structure" not in head:
-                cannot_run.append((said, "asks for the figure export this "
-                                         "check already forces"))
+                cannot_run.append((said, "asks for the png this check "
+                                         "already writes — a no-op, not a "
+                                         "silence; see the control below"))
                 continue
             # **ITS EFFECT APPEARS ON A LATER STATEMENT.** `call that the
             # site` binds a name; nothing shows until something uses it.
@@ -473,6 +476,39 @@ def main() -> int:
               "NOTHING new" % len(said_nothing))
         print("            %4d          of those, this harness cannot run "
               "(named below)" % len(cannot_run))
+        # **THE POSITIVE CONTROL FOR THE EXPORT GROUP.**
+        #
+        # Ten sentences above are excluded for asking GAWP to export a
+        # figure while this check is already exporting one. That reason is
+        # only honest if the export STATEMENT can still be shown to do
+        # something, or "excluded" quietly becomes "unchecked for ever".
+        #
+        # It can, and the way to see it is to stop overriding it: `--out`
+        # with an extension decides the format and the script's clause is
+        # ignored — "the PATH wins", which ExecuteScript says in those
+        # words. Given a stem with NO extension the clause decides, so
+        # `export as svg` writes a vector figure where the baseline writes
+        # a png. That is why the ten are no-ops rather than silences: they
+        # all ask for the png they were going to get anyway.
+        ran_svg, svg_lines = executed(cli, structure, out_dir,
+                                      ["export as svg"], stem=True)
+        # **THE `wrote` LINE, NOT ANY MENTION OF SVG.** The first version of
+        # this control asked whether "svg" appeared anywhere, and it passed
+        # in BOTH directions — because the overridden case says so out
+        # loud: *the script says `as svg` and --out names `.png`; the PATH
+        # wins, writing png*. A control that cannot fail is the thing this
+        # whole band was built to stop, and it was caught by inverting it
+        # rather than by reading it.
+        wrote = [ln for ln in svg_lines if ln.startswith("wrote")]
+        vector = any("svg" in ln.lower() for ln in wrote)
+        print("            %4s          control: an export statement that "
+              "asks for a DIFFERENT format is obeyed"
+              % ("ok" if ran_svg and vector else "FAILED"))
+        if not (ran_svg and vector):
+            print("error: `export as svg` did not produce a vector figure, "
+                  "so the ten sentences excluded above as no-ops cannot be "
+                  "called no-ops", file=sys.stderr)
+            return 1
     print()
     if said_nothing:
         print("executed and said nothing — the silent band, by verb:")

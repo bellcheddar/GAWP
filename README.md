@@ -694,7 +694,7 @@ grammar — the sentences a structural biologist would actually type:
 | &nbsp;&nbsp;· of those, a selection resolved | 202 | it found atoms in a real structure |
 | &nbsp;&nbsp;· of those, the figure changed | 50 | it was rendered, and printed something the same figure without it did not |
 | &nbsp;&nbsp;· of those, **executed and did nothing** | **0** | six on the day the check was written; all six fixed |
-| &nbsp;&nbsp;· of those, not checkable here | 20 | each with its reason in the harness output |
+| &nbsp;&nbsp;· of those, not checkable here | 20 | each with its reason in the harness output, and a control where the reason is "no-op" |
 | **refused** | 15.2% | not understood, so it goes to the model and comes back as a suggestion |
 | **dead** | **0.6%** | parses but selects nothing in any structure |
 | **silently wrong** | **0** | — |
