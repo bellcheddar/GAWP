@@ -95,9 +95,21 @@ public enum Canon {
         // where statements are made.
         if st.verb == .load, let o = st.object,
            o.text == "the map" || o.text == "the difference map" {
-            st = try Parser.statement(
-                o.text == "the difference map"
-                ? "show the difference map" : "show the map")
+            // **THE VERB IS CHANGED, NOT THE STATEMENT REBUILT.**
+            //
+            // This re-parsed a literal `"show the map"`, which threw away
+            // every modifier the sentence carried: `load the density for
+            // 1atp` canonicalised to `show the map` and **the structure the
+            // user named was silently dropped**. `show the density for
+            // 1atp` kept it, so the two spellings of one request disagreed
+            // about whether the accession mattered.
+            //
+            // Only the verb was ever wrong here, so only the verb is
+            // touched. A rebuild from a string cannot preserve what it does
+            // not mention, and there is no list of modifiers to keep in
+            // step — which is the failure this file's own comment three
+            // lines up is about.
+            st.verb = .show
         }
         // **A `by` THAT WILL DECIDE A COLOUR MUST NAME A COLOURING.**
         //

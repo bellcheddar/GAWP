@@ -540,6 +540,16 @@ enum Vocab {
         // a PyMOL HUE in this grammar, so `show the electron density`
         // parsed as `show the electron in dark indigo`; the hue is gone.
         ("the electron density", .map), ("electron density", .map),
+        // **`the density map` IS THE DENSITY MAP**, and it answered
+        // *Expected end of statement, found "map"* — "the density" matched,
+        // then the noun the user had actually written was left over. Listed
+        // before the shorter spellings because this table is matched
+        // longest-first, which the `nucleic acid` note below states as the
+        // rule.
+        ("the density map", .map), ("density map", .map),
+        ("density maps", .map), ("the density maps", .map),
+        ("the electron density map", .map), ("electron density map", .map),
+        ("electron density maps", .map), ("the electron density maps", .map),
         ("the density", .map), ("density", .map),
         // Longest-first matching matters here: "the nucleic acid" must be
         // tried before "the nucleic", and "the DNA" is a synonym rather than

@@ -448,6 +448,38 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "the density map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "density map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "density maps",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the density maps",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the electron density map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "electron density map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "electron density maps",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the electron density maps",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "the density",
           "to" : "afterEntity"
         },
@@ -1639,6 +1671,38 @@
         },
         {
           "symbol" : "electron density",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the density map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "density map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "density maps",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the density maps",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the electron density map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "electron density map",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "electron density maps",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the electron density maps",
           "to" : "afterEntity"
         },
         {
@@ -3726,6 +3790,14 @@
       "the carboxy terminus",
       "the electron density",
       "electron density",
+      "the density map",
+      "density map",
+      "density maps",
+      "the density maps",
+      "the electron density map",
+      "electron density map",
+      "electron density maps",
+      "the electron density maps",
       "the density",
       "density",
       "the nucleic acid",

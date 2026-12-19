@@ -39,6 +39,24 @@ struct SpecExampleTests {
     /// Every entry is asserted to still fail below, so this list cannot
     /// outlive its reason — the same guard shape as `fromDirection`'s.
     static let knownUnparsable: [String: String] = [
+        // **A CARVED MAP, QUOTED IN THE ROW THAT SAYS WHY IT WAS REVERTED.**
+        //
+        // `GRAMMAR.md`, 2026-12-19: the rewrite to `show the map with carve
+        // 2 angstroms around the ligand` was written and taken back out.
+        // That form PARSES and, run against 1CRN and its calculated map,
+        // reports *decoration with carve 2 angstroms around the protein: not
+        // applied in v1* — the statement is not applied at all and no figure
+        // changes. The carve clause is recognised by the grammar and listed
+        // in the refusal message as a decoration GAWP draws; the v1 renderer
+        // does not draw it.
+        //
+        // **DELETE THIS ENTRY the day the volume renderer carves**, and
+        // `exceptionsStillFail` will say so the moment the sentence parses.
+        "show the density around the ligand":
+            "a carved map parses but is `not applied in v1`, so the sentence "
+            + "is left refused rather than made to parse and do nothing — "
+            + "GRAMMAR.md log 2026-12-19",
+
         // **A SENTENCE THAT IS DELIBERATELY UNFINISHED**, quoted in the row
         // that contrasts it with `flip the view`.
         //

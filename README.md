@@ -62,7 +62,7 @@ and is what lets the script sit over the structure without hiding it. The
 pre-26 approximations for both were tried and removed: a blurred rectangle is
 not Liquid Glass, and a cloud model is not an on-device one.
 
-**How it is tested.** 27 verbs, **3,376 tests green**, and acceptance checks
+**How it is tested.** 27 verbs, **3,381 tests green**, and acceptance checks
 that are not unit tests at all: they run the built binary, read what it prints,
 and compare it against what the figure actually contains:
 **76 on the language** and the data, **93 on the figures**. Sixteen of
@@ -690,14 +690,21 @@ grammar — the sentences a structural biologist would actually type:
 
 | | | |
 |---|---|---|
-| **understood** | **95.0%** | the parser accepts it |
-| &nbsp;&nbsp;· of those, a selection resolved | 222 | it found atoms in a real structure |
+| **understood** | **95.4%** | the parser accepts it |
+| &nbsp;&nbsp;· of those, a selection resolved | 223 | it found atoms in a real structure |
 | &nbsp;&nbsp;· of those, the figure changed | 65 | it was rendered, and printed something the same figure without it did not |
 | &nbsp;&nbsp;· of those, **executed and did nothing** | **0** | six on the day the check was written; all six fixed |
 | &nbsp;&nbsp;· of those, not checkable here | 20 | each with its reason in the harness output, and a control where the reason is "no-op" |
-| **refused** | 4.3% | not understood, so it goes to the model and comes back as a suggestion |
+| **refused** | 4.0% | not understood, so it goes to the model and comes back as a suggestion |
 | **dead** | **0.6%** | parses but selects nothing in any structure |
 | **silently wrong** | **0** | — |
+
+**A structure the user named was silently dropped.** `Canon` turned `load the
+map` into `show the map` by re-parsing a literal string, discarding every
+modifier — so `load the density for 1atp` lost the accession while `show the
+density for 1atp` kept it. Two spellings of one request disagreed about
+whether the structure mattered. Only the verb was ever wrong, so only the
+verb changes now.
 
 **"The selection" was not a noun in this language**, though it is how people
 refer to what they just selected — GAWP knew only `that` and `those`. One

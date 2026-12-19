@@ -28584,3 +28584,47 @@ Checked for dependants first — nothing in the corpus or the suites binds it.
 
 End to end: `select the ligand` → `name the selection site` → `show the site
 as spheres` draws the ligand under its new name.
+
+### 2026-12-19 — a rebuild from a string, and a rewrite I reverted
+
+95.0% → **95.4%**, refused 4.3% → **4.0%**.
+
+**The defect worth having found.** `Canon` converted `load the map` into
+`show the map` by re-parsing a literal string. A rebuild from a string keeps
+only what the string mentions, so every modifier was discarded: `load the
+density for 1atp` canonicalised to `show the map` and the structure the user
+named was gone. `show the density for 1atp` kept it. Two spellings of one
+request disagreed about whether the accession mattered, and only one of them
+was wrong.
+
+Only the verb was ever wrong, so only the verb is changed. The comment three
+lines above that code is itself about a defect of exactly this shape, in this
+same file.
+
+### The rewrite I wrote and took back out
+
+`show the density around the ligand` is a carved map, and the canonical form
+`show the map with carve 2 angstroms around the ligand` parses. The radius
+would not even have been mine — `DifferenceMap` declares `carveRadius: Float
+= 2.0` in both initialisers.
+
+Run against 1CRN and its calculated map it reports **"decoration with carve 2
+angstroms around the protein: not applied in v1"**, and the statement is not
+applied at all. No figure changes.
+
+**I had verified the target form parsed, not that it worked.** That is the
+second time today the same shortcut nearly shipped something: the carve
+clause is recognised by the grammar, listed in the refusal message as a
+decoration GAWP draws, and not drawn in v1. Moving a sentence from a parser
+refusal into one that parses and then says "not applied" buys a coverage
+point and delivers nothing.
+
+### What the automaton says, checked rather than assumed
+
+`restore`, `recall`, `clear`, `unselect` and `flip` are ABSENT from the
+regenerated automaton (911 transitions, up from 895) — correctly, because it
+constrains canonical OUTPUT and those are input spellings that rewrite into
+`use`, `select nothing` and `turn`. I made the opposite claim about the zoom
+words earlier in this run, so this time the canonical forms were validated
+instead: `select nothing`, `use the front view`, `turn the view 180 degrees
+about y` and `call that the site` all pass `gawp-cli validate`.
