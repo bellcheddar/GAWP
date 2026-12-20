@@ -29346,3 +29346,25 @@ Two loose ends are recorded rather than quietly tidied: `place(residues:)` is
 public, tested and called by nothing, and `LabelRenderer.Placed.depth` is set
 on every label and read nowhere. A field is not a feature. Whether each is
 deleted or wired is a decision with a user in it.
+
+### 2026-12-20 — four pieces of code nothing calls, put to Marc
+
+Found one at a time while fixing other things, each exempted with a note rather
+than guessed at. They are the same defect four times: built, compiling, covered
+by tests, reached by no production path.
+
+| item | evidence |
+|---|---|
+| `AnnotationSet` | referenced by nothing in `Sources/`; only caller is `AssertedAnnotationTests`; no spec asks for a sidecar |
+| `GAWPRender.Scene` | the only `\bScene\b` outside GAWPRender is `some SwiftUI.Scene`; inside it, only its own declaration; four COMMENTS name it, which is how the reachability test passed it |
+| `ViewportLabels.place(residues:)` | 0 callers; had a real depth bug that could not affect a figure |
+| `LabelRenderer.Placed.depth` | set on every label the product places, read by no code; and `clip.w` is 1 under the projection every figure uses |
+
+Put to him as a page rather than a list in chat, with the measured evidence
+per item and three options each — delete, wire, or leave and record —
+answers saved to the page's own db as they are picked:
+<https://claude.ai/artifact/WuFJ8GVXEw58t4mKzvpDMc>
+
+Nothing has been deleted or rewired. Every item is exempted in
+`ReachabilityTests` or `LabelDepthOrderTests` with a comment stating plainly
+that it is unaccounted for, so none of it is hidden while the answer is open.
