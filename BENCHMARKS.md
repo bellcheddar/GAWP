@@ -29529,3 +29529,45 @@ screen". `shots.sh` does not use it — its only matches for "say" are
 it describes was by hand and has not run since. The flag itself is sound: it
 sets `statementRequested`, the same field the menu items set, which `ci.sh`
 proves flows to `submit`. An instrument that works and is unused, now saying so.
+
+### 2026-12-20 — sweeping the audit for targets the command prints anyway
+
+Having written down the pattern — *the target string is something the command
+prints anyway* — the obvious next move was to run it against all 100 phase-4
+checks rather than wait for the next one to surface.
+
+**The method.** Each check is `check <task> <desc> <grep-pattern> <command>`
+and runs standalone, so the inversion is clean: run a NEUTRAL command and see
+whether the target still matches. For the 9 `select`-form checks the statement
+was replaced with `atoms`; for the 49 `run`-form checks the script was replaced
+with `load 1ubq / show the protein as cartoon / export`.
+
+**The sweep has its own positive control**, because a sweep that flags nothing
+proves nothing: a synthetic row targeting `cartoon`, which the neutral script
+certainly prints, is swept alongside and must come back flagged. It did.
+
+**All 9 select-form checks passed the inversion** — none matched on `atoms`,
+and the neutral run was confirmed to produce real output (`select atoms` ·
+`atoms 327 of 327`) rather than erroring, which would have made the result
+vacuous.
+
+**Five of the 49 run-form checks were flagged, and three were real.**
+
+| check | was | the trouble |
+|---|---|---|
+| 4.15 "a chain legend lists the real chains" | `chain, 2 entries` | **a substring of `position in chain, 2 entries`** — the RAINBOW legend. A chain legend regressing to a position ramp would still pass. Now `legend    chain, 2 entries`. |
+| 4.12 "tier B accumulation settles" | `settle    20 samples` | **it said tier B and the script produces tier C.** `settle.gawp` asks for spheres, which keep their shadows, and the run says "tier C `with shadows` — tracing". The target was printed by any export, so it named a tier it did not exercise and asserted a line independent of the tier. Now `tier C    660 atoms traced`, and the description says tier C. |
+| 4.3 "rainbow runs N to C, with the ends named" | `position in chain` | the LEGEND's title, which says nothing about direction — the half of the claim that matters. Now `N→C per chain`. |
+
+Verified both ways: `legend    chain, 2 entries` and `tier C    660 atoms
+traced` are **absent** from the neutral run where their old forms matched it.
+
+**`N→C per chain` still matches the neutral run, and that is not a fix.**
+Rainbow is the DEFAULT colouring, so every export prints it; no target can make
+that check specific to its own script while the default stands. It is a better
+target than `position in chain` because it tests the direction the description
+claims, but the check cannot prove its script caused the rainbow. Said here
+rather than left looking solved.
+
+The other two flags — `ground    white` and the `1051×788 at 300 dpi` line —
+are assertions that the export happened at all, and read correctly as written.

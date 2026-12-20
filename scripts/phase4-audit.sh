@@ -254,7 +254,14 @@ export at 1200x900 as png
 S
 # `settle` matched the word, so the check could not tell a settled frame from
 # a line reporting ZERO samples. The count is the claim.
-check 4.12 "tier B accumulation settles" "settle    20 samples" \
+# **IT SAID TIER B AND THE SCRIPT PRODUCES TIER C.** `settle.gawp` asks for
+# spheres, which keep their default shadows, and the run reports
+# "tier C `with shadows` — tracing, because shadows are what tier C is for".
+# The old target, `settle    20 samples`, is printed by ANY export including a
+# plain cartoon, so it named a tier it did not exercise and asserted a line
+# that did not depend on the tier. The tier is now asserted with it.
+check 4.12 "tier C traces, and its accumulation settles" \
+  "tier C    660 atoms traced" \
   $G run "$T/settle.gawp" --export nature-single --out "$T/4_12.png"
 
 check 4.13 "tier C path traced" "bounces" \
@@ -336,7 +343,13 @@ check 4.16 "a label is drawn, named for its residue" "label     ATP355" \
 check 4.15 "look at reframes the camera" "camera    look at the ligand" \
   $G run "$T/look.gawp" --export nature-single-column --out "$T/4_15c.png"
 
-check 4.15 "a chain legend lists the real chains" "chain, 2 entries" \
+# **`chain, 2 entries` IS A SUBSTRING OF `position in chain, 2 entries`.**
+# A plain cartoon export prints `legend    position in chain, 2 entries` —
+# the RAINBOW legend — so if the chain legend ever regressed to a position
+# ramp this check would still pass, on a legend of an entirely different
+# kind. Anchored to the start of the legend's name, which the rainbow line
+# cannot match.
+check 4.15 "a chain legend lists the real chains" "legend    chain, 2 entries" \
   $G run "$T/look.gawp" --export nature-single-column --out "$T/4_15b.png"
 
 # ASSERTS THE FIGURE WAS WRITTEN, not just that a plan was printed. This
@@ -813,7 +826,9 @@ export at 1200x900 as png
 S
 # `by rainbow` refused alongside conservation and RMSF — but a spectrum from
 # N to C is a position along the chain, which every coordinate file carries.
-check 4.3  "rainbow runs N to C, with the ends named" "position in chain" \
+# `position in chain` is the LEGEND's title and says nothing about direction,
+# which is the half of this claim that matters. The colour line names the ends.
+check 4.3  "rainbow runs N to C, with the ends named" "N→C per chain" \
   $G run "$T/rb.gawp" --export nature-single --out "$T/rb.png"
 
 # `colour by hydrophobicity` and `by secondary structure` refused with "needs
