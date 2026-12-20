@@ -29128,3 +29128,52 @@ left alone: a colour, a file format, a lighting preset or a material named
 with `show` has no second meaning to route to, and the refusal naming the
 word is the honest answer. That is a judgement per word, not a rule, and it
 is recorded here so the next sweep starts from it rather than re-deriving it.
+
+### 2026-12-20 — a note that claimed the arrowheads were off
+
+`show the protein as cartoon` then `show the protein without arrows` printed
+**`decoration without arrows: strand arrowheads off`** — for a figure whose
+arrowheads were still drawn.
+
+A decoration travels on the STYLE statement. `SceneRenderer` takes its cartoon
+options from the last `show … as <polymer style>` that resolves, so a
+decoration-only sentence carries no style, is skipped by that loop, and never
+reaches the ribbon. Measured on 1UBQ: the standalone spelling is **0 px**
+against the figure with arrows; the inline `show the protein as cartoon
+without arrows` moves **46,990 px (4.26%)**.
+
+This is the third wrong note on that one line — its own comments record being
+answered with "not applied in v1" when it was applied, and then with a
+sentence about nucleic acid bases for a protein that has none — and the first
+to claim an effect rather than deny one. It now reads `state.ribbonOptions`,
+the options the ribbon was actually built with, which are kept beside the
+geometry for exactly this kind of question and whose doc comment warns against
+re-deriving them. So the note describes the figure, and names the spelling
+that works.
+
+**The rule was already known, and already enforced for the menu.**
+`CartoonOptionMenuTests` — "A cartoon option travels on the cartoon" — has
+asserted that every menu sentence with a cartoon-only decoration names a style
+since the menu existed. Nothing asserted it for a sentence somebody types, and
+the reporter was content either way.
+
+### What the second sweep was worth, and how it misled
+
+The first sweep ran `show <word>` for all 795 vocabulary words. The second ran
+seven more verbs across the 257 FEATURE words — 1,799 pairs, 1,529 of them
+parseable — and flagged 200.
+
+**Those hits are not evidence on their own.** They ran as one 1,529-statement
+script, so each line executed against the state the previous 1,528 left
+behind. `hide cartoon` appeared dead in the sweep and works perfectly on its
+own; so do `hide sticks`, `hide spheres` and `hide the surface`, in every
+spelling, with and without the article. Re-checking the survivors one at a
+time is not optional — it is the only step that produced a real finding.
+
+What survived: the arrows note above. What did not, and is recorded so the
+next sweep does not chase it again — `hide shadows` is a dead name lookup, but
+the `show atoms without shadows` it would route to is itself a no-op, because
+`without` is implemented for arrows and bases and nothing else, and shadows
+are on every figure by default since the loader began emitting the decoration.
+Routing a refusal to a silent no-op would be strictly worse than the refusal,
+so it stays until an off-switch exists.

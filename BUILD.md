@@ -345,7 +345,7 @@ removing the map load makes it fail, which it did not before. The no-map
 refusal has its own check, because sharing one is how the two came to be
 confused.
 
-never against the existence of a symbol. **94 checks, 0 failures**, and `ci.sh`
+never against the existence of a symbol. **96 checks, 0 failures**, and `ci.sh`
 runs it each build, so this status cannot drift from the code the way the last
 one did.
 

@@ -865,6 +865,37 @@ check 3    "with outlines draws cel-shaded edges" "edge pixels" \
 check 3    "a decoration that does nothing says why" "models no hydrogens" \
   $G run "$T/dec.gawp" --export nature-single --out "$T/dec.png"
 
+# **AND ONE THAT SAID IT HAD DONE SOMETHING IT HAD NOT — 2026-12-20.** A
+# decoration travels on the STYLE statement: the renderer takes its cartoon
+# options from the last `show … as <polymer style>` that resolves, so a
+# decoration-only sentence carries no style and never reaches the ribbon. The
+# note said *strand arrowheads off* either way. Measured: the standalone
+# spelling is 0 px against the figure WITH arrows, where the inline spelling
+# moves 46,990 (4.26%).
+#
+# Both halves are checked, because a note that is right about one case and
+# wrong about the other is what this was. `CartoonOptionMenuTests` asserts the
+# same rule for every menu sentence; nothing asserted it for a typed one, and
+# these two run the CLI, which is the only place the note exists.
+cat > "$T/arrow_alone.gawp" <<'S'
+load 1ubq
+show the protein as cartoon
+show the protein without arrows
+export at 1200x900 as png
+S
+check 3    "a decoration with no style says it did not apply" \
+  "NOT APPLIED — this figure still has its arrowheads" \
+  $G run "$T/arrow_alone.gawp" --export nature-single --out "$T/arr1.png"
+
+cat > "$T/arrow_inline.gawp" <<'S'
+load 1ubq
+show the protein as cartoon without arrows
+export at 1200x900 as png
+S
+check 3    "and on the style statement it really applies" \
+  "strand arrowheads off" \
+  $G run "$T/arrow_inline.gawp" --export nature-single --out "$T/arr2.png"
+
 # §12.1 AS THE SPEC WRITES IT. The measurement's second operand is a PRONOUN
 # — `between ATP and those sidechains` — which failed, so the §3 frozen record
 # was missing from a figure whose script claimed it.

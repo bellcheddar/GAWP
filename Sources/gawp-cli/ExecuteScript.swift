@@ -2533,13 +2533,37 @@ func executeScript(_ script: Script, to outPath: String,
             // decoration entirely, on a protein that has no bases and was
             // never asking about them.
             if w.contains("arrow") {
-                why = w.hasPrefix("without ")
-                    ? "strand arrowheads off — the strand keeps its width "
-                      + "to the end, as PyMOL's `cartoon_flat_sheets` "
-                      + "figures do"
-                    : "strand arrows are drawn by the cartoon itself, so "
-                      + "this asks for what is already in force; "
-                      + "`without arrows` is the one that changes anything"
+                if w.hasPrefix("without ") {
+                    // **AND IT SAID "OFF" FOR A FIGURE THAT STILL HAD THEM,
+                    // 2026-12-20 — the third wrong note on this one line.**
+                    //
+                    // A decoration rides on the STYLE statement: SceneRenderer
+                    // takes its cartoon options from the last `show … as
+                    // <polymer style>` that resolves, so `show the protein
+                    // without arrows` standing alone carries no style, is
+                    // skipped by that loop, and never reaches the ribbon.
+                    // The figure keeps its arrowheads — measured, 0 px against
+                    // the one that has them, where the inline spelling moves
+                    // 46,990 — and this line said they were off.
+                    //
+                    // So it reads what was DRAWN rather than what was asked.
+                    // `state.ribbonOptions` is the options the ribbon was
+                    // built with, kept beside the geometry for exactly this
+                    // sort of question; its own doc comment warns against
+                    // re-deriving them.
+                    why = state.ribbonOptions.arrows
+                        ? "NOT APPLIED — this figure still has its "
+                          + "arrowheads. A decoration travels with the style "
+                          + "statement, so put it there: `show <selection> "
+                          + "as cartoon without arrows`"
+                        : "strand arrowheads off — the strand keeps its "
+                          + "width to the end, as PyMOL's "
+                          + "`cartoon_flat_sheets` figures do"
+                } else {
+                    why = "strand arrows are drawn by the cartoon itself, so "
+                        + "this asks for what is already in force; "
+                        + "`without arrows` is the one that changes anything"
+                }
             } else if w.hasPrefix("without base") {
                 why = "no bases drawn — PyMOL's two zeroes, ChimeraX's "
                     + "`nucleotides atoms`"
