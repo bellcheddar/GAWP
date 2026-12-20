@@ -29276,3 +29276,73 @@ green. The only tell was the ABSENT `N tests passed across 8 bundles` line.
 Every verification in this session now checks that the count line is present
 and that `error: SwiftCompile` appears zero times, rather than only that no
 failure was printed.
+
+### 2026-12-20 — the measurement overlay's depth sort had no key
+
+`INTERFACE.md` open item 8 — *"the lines are not depth-tested … a line whose
+midpoint is behind the molecule is still visible"* — was the last open item in
+the spec, so it was the next thing to build. It is still open, but it is now
+open for a stated reason rather than a deferred one, and the diagnosis found a
+different defect that was live on every figure GAWP has ever exported.
+
+**WHY THE DEPTH TEST CANNOT BE DONE FROM OUTSIDE THE RENDERER.**
+`ImpostorRenderer.Frame` carries `depth` as "normalised device depth in
+[0, 1]" and does NOT carry the projection that depth was computed with, so no
+caller can place an external point in that space. Measured on 1ATP with a
+surface — orthographic, near 37.51, far 242.06, distance 105.69 — the frame's
+drawn depths span **0.513–0.733**, which under the CAMERA's planes would put
+the molecule **142–187 Å** from the eye: behind a camera focused at 105.69,
+and impossible for a structure whose far side sits near 140 Å. The placed
+lines read **0.379**, i.e. 115 Å, correctly near the centre. The two are in
+different frustums, so the buried ligand's hydrogen bonds read as NEARER than
+the surface burying them.
+
+`Frame.ids` is no way round it: the surface path writes 0 there, so at exactly
+the pixels that matter there is no atom to compare against. A filter was
+written, measured, and then DELETED rather than left sitting unused — an
+unwired function is the defect this codebase produces most often.
+`OutlinePass` shows why the buffer has been usable without the projection so
+far: a RELATIVE depth step needs no absolute scale.
+
+**AND THE SORT UNDERNEATH IT WAS DEAD.** Chasing the depth spaces turned up
+`Placed.depth`, set to `clip.w`, with every consumer sorting
+`$0.depth > $1.depth` so the nearest draws last. **An orthographic projection
+leaves `clip.w` at exactly 1.** It is in the matrix: the orthographic branch's
+third column is `SIMD4(0, 0, -1/zr, 0)` and its fourth `SIMD4(0, 0, -near/zr,
+1)`, so nothing puts z into w. And orthographic is not a corner —
+`ExecuteScript.swift:1469` opens the script render path with
+`Camera(isOrthographic: true)`, `GAWPApp` does the same, and `Camera`'s own
+note calls it "what crystallographers" use.
+
+Measured, before the fix: **all 40 labels on ubiquitin shared one depth,
+1.0.** One key value across every label.
+
+**WHY NOTHING CAUGHT IT, which is the more useful half.**
+`ViewportLabelTests.farToNear` asserts `depths == depths.sorted(by: >)` — and
+a CONSTANT array satisfies that for any comparator, so the check could not
+fail on the broken case. It also built its camera with a bare `Camera()`,
+whose `isOrthographic` defaults to `false`. Both halves of
+`gawp-lookalike-harness-flags` at once: a trivially-true assertion, exercised
+down the one projection the product never renders with.
+
+**AND FOUR OF THE FIVE NEW TESTS LANDED ON DEAD CODE.** Counted rather than
+assumed, after writing them:
+
+| placer | callers in `Sources/` | depth held | live bug |
+|---|---|---|---|
+| `ViewportLabels.place(residues:)` | **0** | was `clip.w` | no — uncalled |
+| `ViewportLabels.placeAnnotations` | 6 | `ndc.z` | no — already right |
+| `MeasurementLines.place` | 5 | sorted on `clip.w` | **YES** |
+| `LabelRenderer.place` | 2 | sets `clip.w`, read by nothing | no |
+
+The first pixel diff was run on a LABELLED figure and came back **0 pixels**,
+which is what sent me to count the callers: `place(residues:)` is called by
+nothing but its own tests, and `LabelRenderer`, which the export really uses,
+sets a depth that nothing reads. The live defect was the measurement overlay.
+Re-rendered with the fix, 1ATP's 22 hydrogen bonds move **256 pixels** where
+two renders of one binary move **1** — 256× the noise floor.
+
+Two loose ends are recorded rather than quietly tidied: `place(residues:)` is
+public, tested and called by nothing, and `LabelRenderer.Placed.depth` is set
+on every label and read nowhere. A field is not a feature. Whether each is
+deleted or wired is a decision with a user in it.

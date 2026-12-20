@@ -71,7 +71,16 @@ public enum ViewportLabels {
             out.append(Placed(text: label(of: r, in: s),
                               x: Double((ndc.x + 1) / 2),
                               y: Double((1 - ndc.y) / 2),
-                              depth: Double(clip.w),
+                              // **`clip.w` IS THE CONSTANT 1 WHEN
+                              // ORTHOGRAPHIC**, which is what the script path
+                              // and the app both render with, so the eye
+                              // distance gave this sort no key at all on the
+                              // figures GAWP actually makes. `ndc.z` is
+                              // defined under both projections, and is what
+                              // `placeAnnotations` below already used — one
+                              // field named `depth`, now one quantity in it.
+                              // See `LabelDepthOrderTests`.
+                              depth: Double(ndc.z),
                               residue: r))
         }
         // Far to near, so a nearer label draws over one further away. The
@@ -320,16 +329,31 @@ public enum MeasurementLines {
         public let text: String
         /// Distance from the eye at the midpoint, so the nearest draws last.
         public let depth: Double
+        /// **The midpoint's NORMALISED DEVICE depth, in [0, 1].**
+        ///
+        /// `depth` above orders the lines against each other; this is the
+        /// only one that can be compared with a rendered frame's depth
+        /// buffer, which `ImpostorRenderer.Frame` documents as "normalised
+        /// device depth in [0, 1]; 1 where nothing was drawn". Projected from
+        /// the WORLD midpoint rather than averaged from the two ends, because
+        /// a perspective divide is not linear and the average of two NDC
+        /// depths is not the depth of the middle.
+        ///
+        /// Defaults to 0 — the near plane, which no scene depth can be in
+        /// front of — so a `Placed` built without one is never treated as
+        /// hidden. An unset depth must not be able to claim occlusion.
+        public var ndcDepth: Double = 0
 
         public var midX: Double { (ax + bx) / 2 }
         public var midY: Double { (ay + by) / 2 }
 
         public init(ax: Double, ay: Double, bx: Double, by: Double,
-                    text: String, depth: Double) {
+                    text: String, depth: Double, ndcDepth: Double = 0) {
             self.ax = ax; self.ay = ay
             self.bx = bx; self.by = by
             self.text = text
             self.depth = depth
+            self.ndcDepth = ndcDepth
         }
     }
 
@@ -353,12 +377,17 @@ public enum MeasurementLines {
                   let v = r.value else { continue }
             let vp = camera.viewProjection(aspect: aspect)
             guard let a = project(r.endpoints[0], vp),
-                  let b = project(r.endpoints[1], vp) else { continue }
+                  let b = project(r.endpoints[1], vp),
+                  let mid = project((r.endpoints[0] + r.endpoints[1]) / 2, vp)
+            else { continue }
             out.append(Placed(ax: a.x, ay: a.y, bx: b.x, by: b.y,
                               text: format(v, unit: unit),
-                              depth: (a.z + b.z) / 2))
+                              depth: (a.z + b.z) / 2,
+                              ndcDepth: mid.ndcZ))
         }
-        return out.sorted { $0.depth > $1.depth }
+        // Sorted on `ndcDepth`: `depth` is `clip.w`, the constant 1 under
+        // the orthographic projection every exported figure uses.
+        return out.sorted { $0.ndcDepth > $1.ndcDepth }
     }
 
     /// Project each pair's two atoms.
@@ -384,11 +413,14 @@ public enum MeasurementLines {
             }
             out.append(Placed(ax: a.x, ay: a.y, bx: b.x, by: b.y,
                               text: format(p.value, unit: unit),
-                              depth: (a.z + b.z) / 2))
+                              depth: (a.z + b.z) / 2,
+                              ndcDepth: project((wa + wb) / 2, vp)?.ndcZ ?? 0))
         }
         // Nearest last, so a close measurement lands on top of a far one —
         // the rule the labels already follow.
-        return out.sorted { $0.depth > $1.depth }
+        // Sorted on `ndcDepth`: `depth` is `clip.w`, the constant 1 under
+        // the orthographic projection every exported figure uses.
+        return out.sorted { $0.ndcDepth > $1.ndcDepth }
     }
 
     /// Two decimals for an ångström, one for a degree: the precision a
@@ -398,12 +430,52 @@ public enum MeasurementLines {
                     : String(format: "%.2f %@", value, unit)
     }
 
+    /// **THE NDC DEPTH WAS COMPUTED AND THROWN AWAY.** `ndc.z` is in the
+    /// same divide as x and y, and it is the only thing a depth buffer can
+    /// be compared against — `z` here is `clip.w`, the EYE DISTANCE, which
+    /// orders the lines among themselves and says nothing about the
+    /// molecule. Both are returned now, named for which is which.
+    /// **THE LINES THE MOLECULE HIDES — `INTERFACE.md` open item 8.**
+    ///
+    /// The item says it plainly: *"a line whose midpoint is behind the
+    /// molecule is still visible. PyMOL draws its distance lines in the
+    /// scene."* These are placed like the residue labels — projected to the
+    /// viewport and drawn over it — so nothing ever consulted the depth the
+    /// renderer had already produced.
+    ///
+    /// This is a PER-LINE test at the midpoint, not PyMOL's per-pixel one. It
+    /// answers exactly the case the item describes and nothing more: a line
+    /// crossing in front of the molecule at one end and behind it at the
+    /// other is still drawn whole. A per-pixel test is a depth-tested
+    /// primitive in the scene, which is the renderer change the item defers.
+    ///
+    /// `bias` is in NDC depth, so it scales with the frustum rather than with
+    /// one molecule's size. The default is measured rather than chosen: see
+    /// `MeasurementOcclusionTests`, which counts how many of 1ATP's real
+    /// hydrogen-bond lines each value hides.
+    public static func unoccluded(_ lines: [Placed], depth: [Float],
+                                  width: Int, height: Int,
+                                  bias: Double = 0.002) -> [Placed] {
+        guard width > 0, height > 0, depth.count >= width * height
+        else { return lines }
+        return lines.filter { line in
+            let px = Int((line.midX * Double(width)).rounded())
+            let py = Int((line.midY * Double(height)).rounded())
+            // Off-frame: nothing was drawn there to hide it.
+            guard px >= 0, px < width, py >= 0, py < height else { return true }
+            let scene = Double(depth[py * width + px])
+            // 1 means nothing was drawn — empty background hides nothing.
+            guard scene < 1 else { return true }
+            return line.ndcDepth <= scene + bias
+        }
+    }
+
     private static func project(_ w: SIMD3<Float>, _ vp: simd_float4x4)
-        -> (x: Double, y: Double, z: Double)? {
+        -> (x: Double, y: Double, z: Double, ndcZ: Double)? {
         let clip = vp * SIMD4<Float>(w, 1)
         guard clip.w > 0 else { return nil }
         let ndc = SIMD3<Float>(clip.x, clip.y, clip.z) / clip.w
         return (Double((ndc.x + 1) / 2), Double((1 - ndc.y) / 2),
-                Double(clip.w))
+                Double(clip.w), Double(ndc.z))
     }
 }
