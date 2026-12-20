@@ -29571,3 +29571,39 @@ rather than left looking solved.
 
 The other two flags — `ground    white` and the `1051×788 at 300 dpi` line —
 are assertions that the export happened at all, and read correctly as written.
+
+### 2026-12-20 — and the same sweep over the tests found nothing, which is the finding
+
+`ReachabilityTests` passed ten types on COMMENT mentions until it was fixed
+this morning, and `AppSurfaceTests` records the same shape from 2026-11-18 —
+`ToolIcons.swift` contains the words "SF Symbols" in a comment explaining why
+SF Symbols are *not* used. Two instances is enough to ask whether it is
+systemic.
+
+**It is not.** 29 test files read a `Sources/*.swift` file as text; 12 strip
+comments, 17 do not. Of every `.contains("…")` literal in those 17 that also
+appears in the source file they read, **six appear only in comment lines** —
+and all six are false positives of the sweep, not of the tests:
+
+- `MotifRulerTests` asserts `InterPro` and `not drawn` on `why` and
+  `colour.detail`, which are RUNTIME values from the app, not the source text
+  it separately reads at line 166.
+- `MenuCatalogueTests` asserts `____` on `MenuCatalogue.treeTemplates`.
+- `SequenceLettersTests` asserts `observed` on
+  `RibbonTrack.allCases.map(\.rawValue)`.
+
+The sweep cannot tell a `.contains` on source text from one on a runtime
+value, which is its limit; binding each assertion to the variable holding the
+source would fix that, and at a yield of 0 real hits in 6 candidates it is not
+worth building.
+
+**One near-miss worth keeping.** `CLIUsageTests` asserts that
+`exit(args.isEmpty ? 1 : 0)` is ABSENT from `main.swift`, and the string is
+present — twice, in comments explaining why it was wrong. The test is green
+because its own `source()` drops whole comment lines. Had it not, a correct
+prohibition would have failed on its own explanation. That idiom —
+`hasPrefix("//")` rather than `split(separator: "//")` — is also what the
+first version of this sweep missed when counting which tests strip, which is
+why the first pass reported 17 hits and this one reports 6.
+
+Recorded so the next reader does not re-run it hoping for a defect.
