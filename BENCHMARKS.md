@@ -29229,3 +29229,50 @@ Two inversions settle the claim. With comments stripped and `Scene`
 unexempted, the test FAILS and names `GAWPRender.Scene`. With prose counted
 again and `Scene` still unexempted, it PASSES — the old test provably could
 not catch it.
+
+### 2026-12-20 — the map fixture's one substantive claim, checked at last
+
+`BENCHMARKS.md` has said of `fixtures/maps/1crn_calc.ccp4`: *"computed from
+1CRN's own coordinates with per-element electron counts, so the three
+disulphide sulphurs are the strongest peaks and it behaves like density rather
+than a uniform blob."* Every number downstream rests on that sentence — the
+RSCC over 46 residues, the >90% positive and <50% negative controls — and
+nothing asserted it. `MapFileTests` checked that the sample count matches the
+grid, which a substituted map of any size would also satisfy.
+
+**It is true.** The map's global maximum, 22.360, lies **0.79 Å from the SG of
+Cys 40**, and the next-nearest atom is Cys 3's SG at 2.06 Å — one of crambin's
+three disulphide bridges. The committed bytes now answer for the description:
+grid, cell, the peak sitting on a sulphur, and the electron weighting.
+
+**The fixture cannot be regenerated, and that is recorded rather than
+papered over.** There is no `make-*-fixture.py` for it and the prose does not
+pin the Gaussian width, so a generator written from the description would
+produce a DIFFERENT map and quietly change what those controls mean. What can
+be done is to make a substitution fail loudly, which is what these three tests
+do.
+
+**And the threshold I invented was wrong.** Sulphur carries 16 electrons to
+carbon's 6, so 1.5× looked conservative — the measured ratio is **1.233** and
+the test rejected the guess on its first run. Density at an atom's centre is
+the SUM of every nearby atom's contribution, not that atom's alone; a backbone
+α-carbon has N, C, O and CB around it, so peak height was never going to track
+Z. Measured over 1CRN: sulphur **18.55** (n=6, 14.77–21.07), α-carbon
+**15.04** (n=46, 10.11–17.50), every other atom **12.41** (n=275). A uniform
+map gives one value for all three and a ratio of exactly 1.000.
+
+Written into the test, because it is the sort of thing the next reader will
+otherwise re-derive: *every sulphur above every α-carbon is FALSE here* — the
+weakest sulphur reads 14.77 against the strongest α-carbon's 17.50. Environment
+outweighs element atom by atom; the ordering holds in the means, and that is
+the claim.
+
+### A false green, caught by a missing line
+
+The first run of these tests reported no failures and I nearly took it. The
+bundle had not compiled — `elementZ` is `[UInt8]`, not `[Int32]` — so no test
+in `GAWPDataTests` ran at all, and a grep for `✘` on an empty result says
+green. The only tell was the ABSENT `N tests passed across 8 bundles` line.
+Every verification in this session now checks that the count line is present
+and that `error: SwiftCompile` appears zero times, rather than only that no
+failure was printed.
