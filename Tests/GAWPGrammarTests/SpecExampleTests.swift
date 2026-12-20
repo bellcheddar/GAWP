@@ -283,6 +283,23 @@ struct SpecExampleTests {
             "two statements: `CommandLayer.showOnly` expands it into "
             + "`hide atoms not in …` and `show …` before the parser runs",
 
+        // **A PAIRED COLOURING, THE SECOND SENTENCE OF THAT SHAPE.** Same
+        // reason as the entry above, and it arrived the same way:
+        // `CommandLayer.pairedColouring` returns `colour the helices in red`
+        // and `colour the sheets in yellow` before the parser runs. What
+        // reaches the parser is a SCRIPT FILE, where there is no command
+        // layer, and there it throws `meansTwoStatements` — the error that
+        // names both lines to write (GRAMMAR.md log 2026-12-19).
+        //
+        // Not "unparsable" in the sense the others here are: the app does
+        // it, measured at 118 atoms for the helices and 217 for the sheets
+        // on 1UBQ. It is listed because `Canon.parse` alone cannot, which is
+        // the question this table asks.
+        "colour the helices red and the sheets yellow":
+            "two statements: `CommandLayer.pairedColouring` expands it into "
+            + "two colourings before the parser runs, and a script file is "
+            + "told to write both",
+
         // **A SENTENCE GAWP DELIBERATELY REFUSES, QUOTED IN THE ENTRY THAT
         // SAYS WHY.**
         //

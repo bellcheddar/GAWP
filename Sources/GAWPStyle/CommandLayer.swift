@@ -1204,6 +1204,16 @@ public enum CommandLayer {
             return Echo(utterance: utterance, lines: [st.render()],
                         problem: nil, authoredWith: nil, notes: [])
         }
+        if let expanded = Self.pairedColouring(trimmed) {
+            let allResolve = expanded.allSatisfy { line in
+                guard let st = try? Canon.parse(line) else { return false }
+                return resolves(st, known: known)
+            }
+            if allResolve {
+                return Echo(utterance: utterance, lines: expanded,
+                            problem: nil, authoredWith: nil, notes: [])
+            }
+        }
         if let expanded = Self.showOnly(trimmed), !expanded.isEmpty {
             let allResolve = expanded.allSatisfy { line in
                 guard let st = try? Canon.parse(line) else { return false }
@@ -1606,6 +1616,46 @@ extension CommandLayer {
         }
         guard !hideTarget.isEmpty else { return nil }
         return ["hide atoms not in \(hideTarget)", "show \(object)"]
+    }
+
+    /// **`colour the helices red and the sheets yellow` — TWO STATEMENTS,
+    /// EXPANDED THE WAY `show only` ALREADY IS.**
+    ///
+    /// A statement cannot be two statements (see the note beside the
+    /// `meansTwoStatements` throw in `Parser`), and this sentence is two: a
+    /// secondary-structure palette is how almost every cartoon figure gets
+    /// made, and people write it on one line. `Echo.lines` is an array, so
+    /// the command layer is where it belongs.
+    ///
+    /// **THE DISCRIMINATOR IS NOT A COLOUR TABLE.** `colour the helices and
+    /// the sheets red` is ONE statement — two objects, one colour — and it
+    /// already parses. Splitting on `and` cannot tell the two apart by
+    /// shape, because `colour the helices` is itself a valid statement. So
+    /// each half is handed to `Canon` and the question asked of the RESULT:
+    /// a colour was given when the rendered statement says ` in `. That
+    /// reads the answer out of the grammar rather than copying its colour
+    /// table into this file, which is the defect this project has twice had
+    /// to fix elsewhere.
+    static func pairedColouring(_ text: String) -> [String]? {
+        let words = text.split(separator: " ").map(String.init)
+        guard let verb = words.first?.lowercased(),
+              ["colour", "color"].contains(verb), words.count >= 5
+        else { return nil }
+        let rest = Array(words.dropFirst())
+        // Every `and` is a candidate split; the first one that gives two
+        // coloured halves wins.
+        for (n, w) in rest.enumerated() where w.lowercased() == "and" {
+            let left = rest[rest.startIndex..<n].joined(separator: " ")
+            let right = rest[(n + 1)...].joined(separator: " ")
+            guard !left.isEmpty, !right.isEmpty else { continue }
+            let lines = ["\(verb) \(left)", "\(verb) \(right)"]
+            let rendered = lines.compactMap { (try? Canon.parse($0))?.render() }
+            guard rendered.count == 2,
+                  rendered.allSatisfy({ $0.contains(" in ") })
+            else { continue }
+            return rendered
+        }
+        return nil
     }
 
     /// **`zoom in` MEANS A FIFTH CLOSER, and the script still says where.**

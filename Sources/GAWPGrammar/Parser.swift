@@ -309,6 +309,40 @@ struct Parser {
                 first: "hide atoms not in \(object)",
                 second: "\(first.lower) \(object)")
         }
+        // **AND SO IS A PAIRED COLOURING: `colour the helices red and the
+        // sheets yellow`.** Same reason, same treatment — `Echo.lines` is an
+        // array and a statement is one statement, so `CommandLayer`
+        // intercepts this before the parser sees it and returns both lines.
+        // Reaching here means a SCRIPT FILE carried the sentence, where
+        // there is no command layer, and the honest answer is the error that
+        // names the two lines to write rather than *Expected end of
+        // statement, found "and"*.
+        //
+        // The split is found the same way the command layer finds it: each
+        // half is parsed, and a half counts as coloured when its rendered
+        // form says ` in `. `colour the helices and the sheets red` is ONE
+        // statement and leaves this branch alone, because its left half
+        // renders without a colour.
+        if ["colour", "color"].contains(first.lower), t.count >= 5 {
+            let rest = Array(t[(i + 1)...])
+            for (n, w) in rest.enumerated() where w.lower == "and" {
+                let left = rest[rest.startIndex..<n].map(\.raw)
+                    .joined(separator: " ")
+                let right = rest[(n + 1)...].map(\.raw).joined(separator: " ")
+                guard !left.isEmpty, !right.isEmpty else { continue }
+                let lines = ["\(first.lower) \(left)",
+                             "\(first.lower) \(right)"]
+                let rendered = lines.compactMap {
+                    (try? Canon.parse($0))?.render()
+                }
+                guard rendered.count == 2,
+                      rendered.allSatisfy({ $0.contains(" in ") })
+                else { continue }
+                throw GrammarError.meansTwoStatements(
+                    t.map(\.raw).joined(separator: " "),
+                    first: rendered[0], second: rendered[1])
+            }
+        }
         // **`colour red` MEANS EVERYTHING.** `colour by chain` already
         // does, and the two shapes are the same sentence with a different
         // complement — so a bare colour was the odd one out: it parsed as

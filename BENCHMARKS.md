@@ -16188,7 +16188,7 @@ What they change is what GAWP can do, which this harness does not measure.
 **THE FIRST VERSION OF THIS TABLE MEASURED THE WRONG BINARY, and it was
 mine.** It read 61.9 / 16.1 / 22.0, through `gawp-cli parse` — the PARSER,
 which is what reads a file. Two sentence shapes never reach the parser,
-because neither can be one statement: `show only the ligand` is a hide and a
+because neither can be one statement: `show only the binding site` is a hide and a
 show, and `zoom in` is relative to a camera a file does not have. Both are
 resolved by `CommandLayer` before parsing, so both counted as "not
 understood" while the app understood them perfectly. `gawp-cli parse
@@ -28819,3 +28819,35 @@ two spellings are identical.
 Caught because the baseline's own output was read instead of assumed — the
 same shape as the shadows default earlier today, and the reason
 `baseline-is-not-what-you-assume` exists.
+
+### 2026-12-19 — 97.5%, a paired colouring
+
+97.2% → **97.5%**, refused 2.2% → **1.9%**.
+
+`colour the helices red and the sheets yellow` is two statements, so it lives
+beside `show only the binding site` in the command layer. A secondary-structure
+palette is how most cartoon figures get made, and people write it on one
+line.
+
+**The discriminator is not a colour table, and that is the design.** `colour
+the helices and the sheets red` is ONE statement — two objects, one colour —
+and has always parsed. Splitting on `and` cannot tell them apart by shape,
+because `colour the helices` is itself valid. So each half goes to `Canon`
+and the question is asked of the result: a colour was given when the rendered
+statement says ` in `. The answer comes out of the grammar rather than a
+colour table copied into `CommandLayer` — the two-sources defect this project
+has had to fix twice.
+
+A script file has no command layer, so there the parser throws
+`meansTwoStatements` and names both lines to write.
+
+| line | atoms | pixels |
+|---|---|---|
+| `colour the helices in red` | 118 | 3.28% |
+| `colour the sheets in yellow` | 217 | a further 7.23% |
+
+Both lines do distinct work rather than one overwriting the other.
+
+The coverage point is honest: `language_coverage.py` measures `parse
+--as-typed`, the command layer, and its own docstring records that measuring
+`parse` alone once understated the app by exactly this shape.
