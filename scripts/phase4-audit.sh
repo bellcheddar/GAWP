@@ -180,6 +180,20 @@ check 4.6b "no map says so, rather than selecting nothing" \
   "needs a density map, and none is loaded" \
   $G select fixtures/cif/1crn.cif "residues not well supported by density"
 
+# ── A MISSPELLED PRESET MUST REFUSE, NOT PICK ONE ──────────────────────
+#
+# `render --preset` fell back to `?? .natureSingle`, so `--preset
+# natrue-double` wrote a single-column figure and said nothing, while
+# `--export` on the same names refuses and lists them. Two paths choosing the
+# same preset, one honest and one quiet. Both now say the same thing.
+check 4.6c "a misspelled preset refuses rather than choosing one" \
+  "unknown export preset" \
+  $G render fixtures/cif/1ubq.cif "$T/4_6c.png" --preset natrue-double
+
+check 4.6d "and the real ones still size the figure differently" \
+  "2161" \
+  $G render fixtures/cif/1ubq.cif "$T/4_6d.png" --preset nature-double
+
 check 4.7 "intrinsic annotation: Ramachandran" "favoured" \
   $G rama fixtures/cif/1ubq.cif
 

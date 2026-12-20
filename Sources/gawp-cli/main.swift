@@ -2762,10 +2762,25 @@ do {
             }
             return "nature-single"
         }()
-        let preset = JournalPreset.allCases.first {
+        // **A MISSPELLED PRESET USED TO FALL BACK SILENTLY.** The `?? 
+        // .natureSingle` here meant `--preset natrue-double` wrote a
+        // single-column figure and said nothing, while `--export` on the same
+        // names refuses and lists them. Two paths choosing the same preset,
+        // one honest and one quiet; the quiet one is the kind of thing this
+        // app exists not to do. The name is now checked the same way
+        // `--export` checks it, with the same message.
+        guard let preset = (JournalPreset.allCases.first {
             $0.rawValue.lowercased().replacingOccurrences(of: " ", with: "-")
                 .hasPrefix(presetName.lowercased())
-        } ?? .natureSingle
+        }) else {
+            let names = JournalPreset.allCases.map {
+                $0.rawValue.lowercased()
+                    .replacingOccurrences(of: " ", with: "-")
+            }
+            print("unknown export preset; try one of: "
+                  + names.joined(separator: ", "), to: &stdErr)
+            exit(2)
+        }
         let plan = try Exporter.plan(ExportRequest(
             preset: preset,
             composedWidthMillimetres: preset.widthMillimetres,

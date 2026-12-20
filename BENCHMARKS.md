@@ -29440,3 +29440,31 @@ covers all sixteen whatever constructed them, which is the whole reason the
 declaration now lives in the README rather than in a regex.
 
 The bar: 38 shortcuts across 38 items, 8 of them macOS's own.
+
+### 2026-12-20 — eleven flags no script runs, and the one that lied
+
+`--dumpmenus` existed, was how both menu defects were found, and no script or
+test invoked it. That is a pattern, so I swept for it: **63 flags declared
+across the app and the CLI, 11 named by no script and no test.**
+
+Per `sweep-hits-are-not-evidence` each was then checked alone, and most are
+fine — `--cli` is an argument GAWP passes onward, several belong to subcommands
+my first probe used wrongly. **One was a real defect.**
+
+**`render --preset` chose silently.** The handler ended `?? .natureSingle`, so
+`--preset natrue-double` wrote a single-column figure, reported
+`1051×788 at 300 dpi`, and said nothing about the name it had not understood.
+`--export`, choosing from the same `JournalPreset.allCases` by the same prefix
+match, refuses: `unknown export preset; try one of: nature-single-column,
+nature-double-column, science-single-column`. Two paths picking the same
+preset, one honest and one quiet — and the quiet one is the thing this app
+exists not to do.
+
+`render --preset` now fails the same way, with the same message and exit code
+2. Measured after the fix: `natrue-double` → exit 2, and the real presets still
+size the figure differently — nature-single 1051×788, nature-double 2161×1620,
+science 650×487, no flag 1051×788.
+
+Held by `4.6c` and `4.6d` in the phase-4 audit, **96 → 98 checks**. Inverted:
+restoring `?? .natureSingle` fails 4.6c alone, with 4.6d still green, and the
+failure line shows exactly what the silent fallback did instead.
