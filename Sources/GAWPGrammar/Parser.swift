@@ -3205,6 +3205,22 @@ extension Parser {
     /// `zoom in` against the live camera and writes the absolute sentence,
     /// so the command bar understands the word and the file format never
     /// does. `pan left` has no agreed step and stays refused everywhere.
+    /// **WHICH AXIS EACH NAMED DIRECTION LOOKS DOWN, IN ONE PLACE.**
+    ///
+    /// The top looks down y, the front down z, the side down x — the
+    /// convention every viewer uses, and what `look along` already
+    /// implements. Stated once because `view from the front` and the short
+    /// `view front` both need it: two copies of this table is how the front
+    /// and the top come to disagree about their axes, with nothing failing.
+    static func viewAxis(_ word: String) -> String? {
+        switch word {
+        case "top", "above", "bottom", "below": return "y"
+        case "front", "behind", "back", "rear": return "z"
+        case "left", "right", "side": return "x"
+        default: return nil
+        }
+    }
+
     mutating func rewriteCameraLeniency() throws {
         guard let first = cur else { return }
         // **A RELATIVE MOVE IS REFUSED BY NAME**, before the synonym table
@@ -3322,18 +3338,35 @@ extension Parser {
             var at = i + 2
             if at < t.count, t[at].lower == "the" { at += 1 }
             guard at < t.count, at + 1 >= t.count else { return }
-            let axis: String?
-            switch t[at].lower {
-            case "top", "above", "bottom", "below": axis = "y"
-            case "front", "behind", "back", "rear": axis = "z"
-            case "left", "right", "side": axis = "x"
-            default: axis = nil
-            }
-            guard let a = axis else { return }
+            guard let a = Parser.viewAxis(t[at].lower) else { return }
             t.replaceSubrange(i..<t.count,
                               with: [word("look"), word("along"), word("the"),
                                      word(a), word("axis")])
             return
+        }
+
+        // **AND THE SHORT SPELLINGS, 2026-12-20.** `view front`, `view top`,
+        // `orient front` and `look at front` all canonicalised to **`look at
+        // front`** — the direction read as a BOUND NAME, which at execution
+        // reported *nothing in this structure is called 'front'* and then
+        // *look at front selects nothing*. A dead camera command, beside a
+        // `view from the front` that had worked all along and already knew
+        // which axis each direction looks down.
+        //
+        // The same last-token guard as above, so `view front teeth` is not
+        // swallowed, and the SAME axis table — two tables for one convention
+        // is how the front and the top come to disagree about their axes.
+        if ["view", "orient"].contains(first.lower)
+            || (first.lower == "look" && peek(1)?.lower == "at") {
+            var at = first.lower == "look" ? i + 2 : i + 1
+            if at < t.count, t[at].lower == "the" { at += 1 }
+            if at < t.count, at + 1 >= t.count,
+               let a = Parser.viewAxis(t[at].lower) {
+                t.replaceSubrange(i..<t.count,
+                                  with: [word("look"), word("along"),
+                                         word("the"), word(a), word("axis")])
+                return
+            }
         }
 
         // `centre on X`, `zoom on X`, `focus on X` — the preposition after a

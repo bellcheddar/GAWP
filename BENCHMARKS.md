@@ -29055,3 +29055,35 @@ sample of recorded issues, not the per-test roll-up;
 `$TMPDIR/gawp-test-fast/GAWPStyleTests.log` showed both tests failing. A
 green run is still trustworthy, but the moment anything is red the summary is
 a sample and the bundle logs are the record.
+
+### 2026-12-20 — `view front` moved no camera
+
+`view front`, `view top`, `view side` and `orient front` canonicalised to
+`look at front`, reading the direction as a bound name. At execution:
+*nothing in this structure is called 'front'*, then *look at front selects
+nothing*. The camera did not move; the figure was identical to the one
+before.
+
+`view from the front` had worked all along, and already stated which axis
+each direction looks down — the top y, the front z, the side x. So the fix
+adds no knowledge: it gives both spellings the SAME table, `Parser.viewAxis`.
+Two copies of one convention is how the front and the top come to disagree
+about their axes with nothing failing, so the agreement between the long and
+short spellings is itself asserted, for all eleven direction words, not just
+the one that was reported.
+
+Measured on 1UBQ against the default view: front **12.68%** of pixels, top
+**12.83%**, side **13.34%**, and front against top **11.96%** — three axes,
+three different figures, where before the camera had not moved at all.
+
+Controls, all still passing with the rule in place and when it is unwired:
+`view front teeth` still names something, `look at the ligand` is still an
+ordinary framing command, and `view the ligand` is not turned into a camera
+move. Inverting the branch breaks exactly the three tests that assert the
+short spellings.
+
+**And the corpus never asked this one either** — no bare-direction sentence
+appears in `ml/eval/fable-323.txt`, so coverage holds at 97.5% across the
+fix, exactly as it did for the radius of gyration this morning. Two defects
+in one day where the figure could not move because the sentence was never in
+the set being counted.
