@@ -28967,3 +28967,35 @@ already loaded. The script's map loads are now replayed into the reporting
 engine, and where one cannot be read there (MTZ, whose route runs through the
 executor's own sharpening setting) the notice is dropped rather than asserted:
 §6 prefers no claim to a false one.
+
+### 2026-12-19 — auditing the audit, and finding nothing else
+
+One weak check invites the question of how many others there are, so all of
+them were swept rather than reasoned about.
+
+**The mechanical pass.** All 73 `check()` calls that invoke the CLI were
+re-run and their output inspected for 4.6's exact shape: *the grep target
+appearing on a line that is itself a refusal*. Two heuristics were needed —
+the first, "does the target echo the command's own arguments", found only
+false positives (4.1 asserts its output PATH on purpose, because a flag value
+was once taken as the output path; three 4.10 checks are source greps the
+audit already declares as limited, with the behaviour in
+`RibbonGestureTests`).
+
+The second, per-line, found five. Three assert a refusal deliberately —
+4.6b, and 4c.1's two unit-cell refusals. The two the keyword filter flagged
+as suspect are also deliberate: 4.11 asserts that buried area *needs* two
+selections, and 4.4 that electrostatics names a COMPUTATION rather than a
+missing file. **No other check passes on its own refusal.**
+
+**The hand pass.** The audit's 17 inline checks sit outside the `check()`
+helper, so the sweep could not see them; each was read. They are the
+strongest in the file: `file -b` asserting real TIFF magic bytes, `<?xml`
+AND `<polygon>` for the SVG, five DISTINCT md5 digests across the five
+lighting presets, byte counts from each offline fetch, and the style name
+anchored at the start of its own log line.
+
+So 4.6 was the one, and the method the file's header describes — assert
+against output, never the existence of a symbol — holds everywhere else. A
+negative result, recorded because the question was worth asking and the
+answer should not have to be found twice.
