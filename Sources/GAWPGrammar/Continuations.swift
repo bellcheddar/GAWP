@@ -100,6 +100,17 @@ public enum Continuations {
             // then have to finish as one statement.
             case .meansTwoStatements:
                 return .dead
+            // **AND A REFUSAL THAT CARRIES ITS OWN ADVICE IS DEAD.** `extend
+            // the selection to whole residues` and `split the chains` are
+            // complete requests, not prefixes: the first asks for something
+            // GAWP's `residues` already does and the second for a thing GAWP
+            // does not have, so no continuation of either rescues it. Saying
+            // `.dead` keeps the words out of the decoder's mask, which is
+            // the whole reason this switch is exhaustive — a prefix offered
+            // here is a sentence the model would emit and the parser would
+            // then refuse.
+            case .refusedWithAdvice:
+                return .dead
             // **AND A MEASUREMENT WITHOUT ITS TWO THINGS IS DEAD.** `show
             // hydrogen bonds` is a complete request that GAWP answers by
             // naming the `measure … between … and …` form; no continuation

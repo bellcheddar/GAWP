@@ -59,7 +59,18 @@ struct Parser {
     var andDepth = 0
     static let conjunctionLimit = 8
 
-    init(_ tokens: [Token]) { self.t = tokens }
+    /// **THE SENTENCE AS THE AUTHOR WROTE IT**, kept so a refusal can quote
+    /// it back. The rewrites run before the parse, so `t` is no longer what
+    /// anybody typed: `extend the selection to whole residues` had already
+    /// become `extend THAT to whole residues` by the time the refusal below
+    /// echoed it, and quoting the machine's words back at the author is its
+    /// own small defect.
+    var original = ""
+
+    init(_ tokens: [Token], original: String = "") {
+        self.t = tokens
+        self.original = original
+    }
 
     // MARK: cursor
 
@@ -195,7 +206,7 @@ struct Parser {
            !Self.parenthesesBelongToSMILES(input) {
             throw GrammarError.nestedBoolean(input)
         }
-        var p = Parser(try Lexer.tokenise(input))
+        var p = Parser(try Lexer.tokenise(input), original: input)
         // **THE OVERRUN WINS, whether the parse finished or threw.**
         //
         // The lookahead stops descending at the limit and answers "that is
@@ -342,6 +353,51 @@ struct Parser {
                     t.map(\.raw).joined(separator: " "),
                     first: rendered[0], second: rendered[1])
             }
+        }
+        let said = original.isEmpty
+            ? t.map(\.raw).joined(separator: " ") : original
+        // **TWO REQUESTS GAWP DOES NOT TAKE, AND THE REASON IS WORTH
+        // SAYING.** Both answered *"X" is not one of the 27 verbs*, which is
+        // true and teaches nothing.
+        //
+        // **`extend the selection to whole residues` IS ALREADY DONE.**
+        // `GAWPMigrate/PymolSelection` says it in its own comment — *"byres
+        // ( ... ) — residue expansion; GAWP's residue/sidechain entities
+        // imply it"* — and it is measured: on 1ATP, `residues within 5 Å of
+        // the ligand` and `atoms within 5 Å of the ligand` differ by 6.82%
+        // of the pixels, because the first takes each touched residue
+        // ENTIRE. There is nothing to extend, so the sentence is refused
+        // with that fact rather than given a statement that does nothing.
+        //
+        // **`split the chains` HAS NO OBJECT TO SPLIT INTO.** PyMOL's
+        // `split_chains` makes one object per chain; GAWP draws ONE
+        // structure and says so in §1, selecting chains rather than
+        // separating them. The request is not nonsense, it is for a thing
+        // the app does not have, and the words that do the job are worth
+        // naming.
+        // Scoped to a chain, because the advice below is ABOUT chains.
+        // `split the file` is a different request and must not be answered
+        // with an explanation of chains — which it was, until this guard
+        // stopped accepting a bare article.
+        if first.lower == "split",
+           t.contains(where: { ["chain", "chains"].contains($0.lower) }) {
+            throw GrammarError.refusedWithAdvice(
+                said,
+                because: "GAWP draws one structure rather than a set of "
+                       + "objects, so chains are selected, not split apart.",
+                instead: "`show chain A`, `colour by chain`, and `hide chain "
+                       + "B` address them one at a time.")
+        }
+        if ["extend", "expand", "byres"].contains(first.lower),
+           t.contains(where: { ["residue", "residues"].contains($0.lower) }) {
+            throw GrammarError.refusedWithAdvice(
+                said,
+                because: "GAWP's `residues` already means WHOLE residues — "
+                       + "`select residues within 5 Å of the ligand` takes "
+                       + "each touched residue entire, so there is nothing "
+                       + "to extend.",
+                instead: "Say `atoms within 5 Å of …` when you want only the "
+                       + "atoms in range instead.")
         }
         // **`colour red` MEANS EVERYTHING.** `colour by chain` already
         // does, and the two shapes are the same sentence with a different

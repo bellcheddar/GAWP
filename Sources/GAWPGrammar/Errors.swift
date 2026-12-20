@@ -2,6 +2,14 @@
 public enum GrammarError: Error, Equatable, CustomStringConvertible {
     case unknownWord(String)
     case unknownVerb(String)
+    /// **A REQUEST GAWP REALLY DOES NOT TAKE, REFUSED WITH THE REASON AND
+    /// THE SHAPE THAT WORKS.**
+    ///
+    /// `"extend" is not one of the 27 verbs` is true and teaches nothing.
+    /// These two sentences have answers worth giving: one asks for something
+    /// GAWP already does by construction, the other for a thing GAWP does
+    /// not have. Both are better said than implied.
+    case refusedWithAdvice(String, because: String, instead: String)
     case nestedBoolean(String)
     case danglingReference(String)
     case expected(String, got: String)
@@ -126,6 +134,8 @@ public enum GrammarError: Error, Equatable, CustomStringConvertible {
                      + "means something if you know where the camera was."
         case .unknownWord(let w):
             return "I don't know the word \"\(w)\"."
+        case .refusedWithAdvice(let said, let because, let instead):
+            return "\"\(said)\" — \(because) \(instead)"
         case .unknownVerb(let w):
             return "\"\(w)\" is not one of the \(Verb.allCases.count) "
                      + "verbs (GRAMMAR.md §4)."

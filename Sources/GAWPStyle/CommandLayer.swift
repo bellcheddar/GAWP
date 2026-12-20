@@ -1260,6 +1260,29 @@ public enum CommandLayer {
             return Echo(utterance: utterance, lines: [s.render()],
                         problem: nil, authoredWith: nil, notes: s.supplied)
         }
+        // **A REFUSAL THAT CARRIES ITS OWN REASON IS THE ANSWER, NOT A GAP
+        // FOR THE MODEL TO FILL.**
+        //
+        // `extend the selection to whole residues` and `split the chains`
+        // are refused by the grammar WITH the reason and the shape that
+        // works. Without this branch the message was built and never seen:
+        // `Canon.parse` threw it, `try?` discarded it, and the user got
+        // *Not understood* — the whole point of the unit lost between the
+        // parser and the card. Surfaced as `.refused`, which renders as
+        // "Out of scope" and carries the text.
+        //
+        // Before Tier 2, because no model is needed to answer a question the
+        // grammar already answered.
+        do {
+            _ = try Canon.parse(trimmed)
+        } catch let e as GrammarError {
+            if case .refusedWithAdvice = e {
+                return Echo(utterance: utterance, lines: [],
+                            problem: .refused("\(e)"),
+                            authoredWith: nil, notes: [])
+            }
+        } catch {
+        }
         // Tier 2: the translator.
         guard let translate, let out = translate(trimmed) else {
             return Echo(utterance: utterance, lines: [],

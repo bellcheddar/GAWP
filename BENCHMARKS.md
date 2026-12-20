@@ -28851,3 +28851,43 @@ Both lines do distinct work rather than one overwriting the other.
 The coverage point is honest: `language_coverage.py` measures `parse
 --as-typed`, the command layer, and its own docstring records that measuring
 `parse` alone once understated the app by exactly this shape.
+
+### 2026-12-19 — two refusals that carry their reason, and one that was never seen
+
+Coverage unchanged at **97.5%**, deliberately. Both sentences stay refused,
+because neither has a default that is what was asked for — the
+`default-not-refusal` ruling asks for a default where one exists, and what is
+owed otherwise is a refusal that says why.
+
+`extend the selection to whole residues` **is already done.**
+`GAWPMigrate/PymolSelection` says so in its own comment, and it is measured
+rather than trusted: `residues within 5 Å of the ligand` and `atoms within
+5 Å of the ligand` differ by **6.82%** of the pixels on 1ATP, because the
+first takes every touched residue entire.
+
+`split the chains` **has no object to split into.** PyMOL's `split_chains`
+makes one object per chain; GAWP draws one structure and selects chains
+instead.
+
+### The defect worth the entry
+
+The advice never reached the person. Through `Canon.parse` it was there;
+through `parse --as-typed` — the command layer, which is what the app runs —
+it was *Not understood*. `Canon.parse` threw the message, `try?` discarded
+it, and the whole point of the unit was lost between the parser and the card.
+
+**Built but not wired**, the defect this project keeps producing, and the
+grammar tests structurally cannot catch it: they ask what the parser does,
+not what the app shows. `RefusalWiringTests` asks that question directly, and
+unwiring the surfacing fails 9 tests.
+
+Two smaller things from the same hour:
+
+- The refusal was quoting **"extend THAT to whole residues"** back at the
+  author, the rewrites having run before the parse. Quoting the machine's
+  words to the person who typed something else is its own small defect; the
+  parser now keeps the sentence as typed.
+- `Continuations`' exhaustive switch forced a decision about the decoder, and
+  the answer is `.dead` — neither sentence is the prefix of a longer one that
+  works, so the mask must not offer the model a path it would finish into a
+  refusal.
