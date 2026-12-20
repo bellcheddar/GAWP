@@ -312,4 +312,67 @@ struct SelectionWordsTests {
         let got = try render(said)
         #expect(got == said, "\(said) → \(got)")
     }
+
+    // MARK: N to C terminus — 2026-12-19
+
+    /// **`from N to C terminus` IS THE RAINBOW**, established from the
+    /// implementation and not from the name resembling it.
+    /// `ColourScheme.byRainbow` ramps `t = ordinal within chain / (chain
+    /// length - 1)` — residue ordinal from a chain's first residue to its
+    /// last, which IS N-terminus to C-terminus. GAWP's splash copy has said
+    /// *"rainbow cartoon, N to C terminus"* all along.
+    ///
+    /// Articles and `terminus` / `terminal` / `term` are dropped before
+    /// matching, so every spelling reaches the same place.
+    ///
+    /// Measured on 1UBQ against a GREY baseline: 9.87% of pixels change, and
+    /// the two spellings are identical. **Against the DEFAULT baseline it
+    /// reads 0 px** — a freshly loaded structure is already a rainbow
+    /// cartoon, so the plain script prints the same `colour by rainbow` line
+    /// the test subject does. Third time this session a default has made a
+    /// real change look like no change.
+    @Test("N to C terminus is the rainbow", arguments: [
+        ("colour the chain from N to C terminus", "colour the chain by rainbow"),
+        ("colour the protein from N to C", "colour the protein by rainbow"),
+        ("colour the protein from the N terminus to the C terminus",
+         "colour the protein by rainbow"),
+        ("color the chain from N-terminus to C-terminus",
+         "colour the chain by rainbow"),
+    ])
+    func nToCIsTheRainbow(_ said: String, _ want: String) throws {
+        let got = try render(said)
+        #expect(got == want, "\(said) → \(got)")
+    }
+
+    /// **THE REVERSE IS NOT MAPPED, DELIBERATELY.** `from C to N terminus`
+    /// is a reversed ramp and GAWP does not have one. Handing back the
+    /// forward rainbow would be a wrong answer that looks deliberate — the
+    /// author would get a figure whose colouring runs the opposite way from
+    /// the sentence they wrote, and nothing would say so.
+    @Test("the reverse ramp keeps its refusal")
+    func reverseRampRefused() {
+        #expect(throws: GrammarError.self) {
+            try Canon.parse("colour the chain from C to N terminus")
+        }
+    }
+
+    /// **THE CONTROLS.** `from … to …` is a residue range and a colour ramp
+    /// elsewhere, and this rule must not claim either.
+    @Test("from-to still means a range", arguments: [
+        ("colour residues 10 to 20 red", "colour residues from 10 to 20 in red"),
+        ("colour the protein by rainbow", "colour the protein by rainbow"),
+    ])
+    func fromToStillMeansARange(_ said: String, _ want: String) throws {
+        let got = try render(said)
+        #expect(got == want, "\(said) → \(got)")
+    }
+
+    /// A colour-to-colour ramp is a different request GAWP does not take,
+    /// and this rule leaves it exactly as it found it.
+    @Test("a colour ramp is untouched")
+    func colourRampUntouched() {
+        #expect(throws: GrammarError.self) {
+            try Canon.parse("colour the protein from blue to red")
+        }
+    }
 }

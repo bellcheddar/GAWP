@@ -276,6 +276,7 @@ struct Parser {
         dropRelativeClauseBeforeAFlag()
         rewriteTurnColour()
         rewriteTurnAxis()
+        rewriteNToCTerminus()
         rewriteNearbyConjunct()
         rewriteAroundAsWithin()
         rewriteSelectionWords()
@@ -2006,6 +2007,43 @@ extension Parser {
     ///
     /// The target spelling already parsed: `show the ligand and residues
     /// near the ligand as sticks` is a sentence GAWP has always accepted.
+    /// **`from N to C terminus` IS THE RAINBOW**, and the implementation
+    /// says so rather than the name suggesting it.
+    ///
+    /// `ColourScheme.byRainbow` ramps `t = ordinal within chain / (chain
+    /// length - 1)` — residue ordinal from the first residue of a chain to
+    /// its last, which IS N-terminus to C-terminus. GAWP's own splash copy
+    /// has said *"rainbow cartoon, N to C terminus"* all along. So the two
+    /// spellings are one request, and `colour the chain from N to C
+    /// terminus` answered *Expected a residue number, found "N"*.
+    ///
+    /// **THE REVERSE IS NOT MAPPED.** `from C to N terminus` is a reversed
+    /// ramp, which GAWP does not have, and handing back the forward one
+    /// would be a wrong answer that looks deliberate. The normalisation
+    /// below accepts `from n to c` and nothing else, so the reverse keeps
+    /// its refusal.
+    ///
+    /// Articles and the words `terminus` / `terminal` / `term` are dropped
+    /// before matching, so every way of writing it reaches the same place.
+    mutating func rewriteNToCTerminus() {
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        guard let first = cur,
+              ["colour", "color", "set", "make", "show"].contains(first.lower)
+        else { return }
+        guard let from = (i..<t.count).first(where: { t[$0].lower == "from" })
+        else { return }
+        let skip: Set<String> = ["the", "a", "an", "terminus", "terminal",
+                                 "term", "termini", "-"]
+        let shape = t[from..<t.count].map(\.lower)
+            .flatMap { $0.split(separator: "-").map(String.init) }
+            .filter { !skip.contains($0) }
+            .joined(separator: " ")
+        guard shape == "from n to c" else { return }
+        t.replaceSubrange(from..<t.count, with: [word("by"), word("rainbow")])
+    }
+
     mutating func rewriteNearbyConjunct() {
         func word(_ s: String) -> Token {
             Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)

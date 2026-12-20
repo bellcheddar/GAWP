@@ -62,7 +62,7 @@ and is what lets the script sit over the structure without hiding it. The
 pre-26 approximations for both were tried and removed: a blurred rectangle is
 not Liquid Glass, and a cloud model is not an on-device one.
 
-**How it is tested.** 27 verbs, **3,397 tests green**, and acceptance checks
+**How it is tested.** 27 verbs, **3,401 tests green**, and acceptance checks
 that are not unit tests at all: they run the built binary, read what it prints,
 and compare it against what the figure actually contains:
 **76 on the language** and the data, **93 on the figures**. Sixteen of
@@ -690,14 +690,20 @@ grammar — the sentences a structural biologist would actually type:
 
 | | | |
 |---|---|---|
-| **understood** | **96.9%** | the parser accepts it |
-| &nbsp;&nbsp;· of those, a selection resolved | 228 | it found atoms in a real structure |
+| **understood** | **97.2%** | the parser accepts it |
+| &nbsp;&nbsp;· of those, a selection resolved | 229 | it found atoms in a real structure |
 | &nbsp;&nbsp;· of those, the figure changed | 65 | it was rendered, and printed something the same figure without it did not |
 | &nbsp;&nbsp;· of those, **executed and did nothing** | **0** | six on the day the check was written; all six fixed |
 | &nbsp;&nbsp;· of those, not checkable here | 20 | each with its reason in the harness output, and a control where the reason is "no-op" |
-| **refused** | 2.5% | not understood, so it goes to the model and comes back as a suggestion |
+| **refused** | 2.2% | not understood, so it goes to the model and comes back as a suggestion |
 | **dead** | **0.6%** | parses but selects nothing in any structure |
 | **silently wrong** | **0** | — |
+
+**`from N to C terminus` is the rainbow** — established from
+`ColourScheme.byRainbow`, which ramps residue ordinal from a chain's first
+residue to its last. The reverse, `from C to N`, keeps its refusal: GAWP has
+no reversed ramp, and handing back the forward one would colour the figure
+the opposite way from the sentence.
 
 **`the ligand and nearby residues`** — the commonest figure in structural
 biology — was refused with *Expected end of statement, found "and"*. `nearby`

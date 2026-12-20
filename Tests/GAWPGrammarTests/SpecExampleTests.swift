@@ -39,6 +39,19 @@ struct SpecExampleTests {
     /// Every entry is asserted to still fail below, so this list cannot
     /// outlive its reason — the same guard shape as `fromDirection`'s.
     static let knownUnparsable: [String: String] = [
+        // **A COLOUR-TO-COLOUR RAMP.** PyMOL spells this `spectrum count,
+        // blue_red`. GAWP has named ramps (`by rainbow`, `by pLDDT`) but no
+        // two-colour ramp built from a pair the author names, so there is
+        // nothing to canonicalise this into. Quoted in the 2026-12-19 log as
+        // the control proving `rewriteNToCTerminus` does not claim every
+        // `from … to …`.
+        //
+        // **DELETE THIS ENTRY** the day a two-colour ramp exists.
+        "colour the protein from blue to red":
+            "GAWP has named ramps but no author-named two-colour ramp, so "
+            + "there is nothing to canonicalise this into — GRAMMAR.md log "
+            + "2026-12-19",
+
         // **A CONJUNCT WITH NOTHING IN FRONT OF IT.** `nearby` takes its
         // referent from the conjunct before it, and here there is none, so
         // there is nothing to be near. Refuses with *Statement ended while

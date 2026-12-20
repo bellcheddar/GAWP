@@ -28786,3 +28786,36 @@ finding.
 GAWP does not take a **repeated head noun** — `chains A and B` parses, and so
 does `chain A and B`. Not in the corpus, so recorded rather than fixed; it is
 the same shape as the `with` list and the comma list.
+
+### 2026-12-19 — 97.2%, N to C
+
+96.9% → **97.2%**, refused 2.5% → **2.2%**.
+
+`from N to C terminus` is the rainbow, and that was established from
+`ColourScheme.byRainbow` — which ramps residue ordinal from a chain's first
+residue to its last — rather than from the name resembling it. GAWP's splash
+copy has said *"rainbow cartoon, N to C terminus"* all along.
+
+**The reverse is deliberately not mapped.** `from C to N terminus` is a
+reversed ramp GAWP does not have. Handing back the forward one would colour
+the figure the opposite way from the sentence, with nothing saying so. The
+`default-not-refusal` ruling asks for a default where the default is what was
+asked for; this is not that case.
+
+### The default-on trap, a third time
+
+The first measurement read **0 px**. A freshly loaded structure is already a
+rainbow cartoon, so the plain baseline script printed the same `colour by
+rainbow` line as the subject did.
+
+Re-measured from a grey baseline: **9.87%** of pixels change on 1UBQ, and the
+two spellings are identical.
+
+| baseline | reading | what it meant |
+|---|---|---|
+| default cartoon | 0 px | already rainbow |
+| grey cartoon | 9.87% | the rule works |
+
+Caught because the baseline's own output was read instead of assumed — the
+same shape as the shadows default earlier today, and the reason
+`baseline-is-not-what-you-assume` exists.
