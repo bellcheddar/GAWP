@@ -148,7 +148,36 @@ check 4.4 "MTZ: FWT/PHWT detected and recorded" "FWT/PHWT" \
 check 4.5 "difference map: signed paired contours" "at −3 sigma in red" \
   $G omit fixtures/cif/1atp.cif "$T/4_5.png"
 
-check 4.6 "residues not well supported by density" "well supported" \
+# **4.6's CHECK PASSED ON ITS OWN REFUSAL, until 2026-12-19.** It ran
+# `select fixtures/cif/1crn.cif "residues not well supported by density"`
+# and grepped for `well supported` — and `select` takes NO MAP, so the
+# command errored with *'well supported by density' needs a density map, and
+# none is loaded*, in which the grep target appears. The check would have
+# passed if RSCC had never been written. Same shape as the `grep -c` note
+# below, and the one this file's own header warns about.
+#
+# It now runs the script path, which can load a map, and asserts a result
+# only a working correlation produces: crambin's 46 residues scored, and the
+# selection resolving to all 327 of its atoms. Against the map CALCULATED
+# from the model every residue is well supported, so `well supported` is the
+# positive lobe here and `not well supported` is correctly empty — which is
+# why the positive one is what this asserts.
+cat > "$T/rscc.gawp" <<'S'
+load 1crn
+load fixtures/maps/1crn_calc.ccp4
+show residues well supported by density as sticks
+export at 1200x900 as png
+S
+check 4.6 "per-residue RSCC → density support" \
+  "well supported by density → 327 atoms" \
+  $G run "$T/rscc.gawp" --export nature-single --out "$T/4_6.png"
+
+# AND THE REFUSAL IS STILL LOUD WITHOUT ONE. `SelectionEngine` calls the
+# alternative "a reassuring wrong answer about the one thing a reviewer is
+# checking", so the no-map case has its own check rather than sharing the
+# one above — which is how the two came to be confused in the first place.
+check 4.6b "no map says so, rather than selecting nothing" \
+  "needs a density map, and none is loaded" \
   $G select fixtures/cif/1crn.cif "residues not well supported by density"
 
 check 4.7 "intrinsic annotation: Ramachandran" "favoured" \

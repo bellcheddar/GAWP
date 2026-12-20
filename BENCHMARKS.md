@@ -28925,3 +28925,45 @@ The rest of the corpus:
 So the corpus is fully accounted for: understood, deliberately refused, or
 not runnable in a harness for a stated reason. No sentence in it is an
 unexplained failure.
+
+### 2026-12-19 — a phase-4 acceptance that passed on its own refusal
+
+Task 4.6's acceptance is *`select residues not well supported by density`
+works*. Its check ran:
+
+    gawp-cli select fixtures/cif/1crn.cif "residues not well supported by density"
+
+and grepped the output for `well supported`. **`select` takes no map.** So
+the command errored with *'well supported by density' needs a density map,
+and none is loaded* — a string containing the grep target. The check would
+have passed if the correlation had never been written, and it sat directly
+under a comment boasting that these checks assert against OUTPUT rather than
+the existence of a symbol. The method was right; this instance measured
+nothing.
+
+It now runs the script path, which can load a map, and asserts what only a
+working correlation produces: crambin's 46 residues scored and the selection
+resolving to all **327** of its atoms. Removing the map load from that script
+makes it fail — it did not before. The no-map refusal has its own check
+(4.6b), because sharing one check is how the two cases came to be confused.
+
+### And the run report did not know what the script loaded — the third time
+
+`gawp-cli run` reports what resolved to nothing, from an engine built on a
+freshly read structure. Two earlier repairs to that same engine are recorded
+at its call site: the PRONOUN, after it answered *nothing in this structure
+is called 'it'* for a sentence GAWP had composed, and BOUND NAMES on
+2026-12-18, after *nothing is called 'the site'* beside a `colour` line that
+had just coloured 31 atoms.
+
+Same shape again: `select residues not well supported by density` reported
+*needs a density map, and none is loaded* for a script whose second line
+loads one, because a fresh structure's `rsccByResidue` is nil.
+
+**The verdict was right and the reason was wrong** — against the map
+calculated from the model every residue IS well supported, so the selection
+really is empty. But the message sent the author to load a map they had
+already loaded. The script's map loads are now replayed into the reporting
+engine, and where one cannot be read there (MTZ, whose route runs through the
+executor's own sharpening setting) the notice is dropped rather than asserted:
+§6 prefers no claim to a false one.

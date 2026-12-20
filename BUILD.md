@@ -333,7 +333,19 @@ populated.
 
 **Status 2026-11-19 — Phase 4 complete, exercised.** `scripts/phase4-audit.sh`
 runs every acceptance criterion as a command and asserts against its **output**,
-never against the existence of a symbol. **93 checks, 0 failures**, and `ci.sh`
+**AND ONE OF THEM PASSED ON ITS OWN REFUSAL — found 2026-12-19.** Task
+4.6's check ran `select fixtures/cif/1crn.cif "residues not well supported by
+density"` and grepped for `well supported`. `select` takes NO MAP, so the
+command errored with *'well supported by density' needs a density map, and
+none is loaded* — in which the grep target appears. **The check would have
+passed if RSCC had never been written**, and it sat directly under the
+sentence below boasting that these assert against output. It now runs the
+script path with a map and asserts `→ 327 atoms` and the 46 residues scored;
+removing the map load makes it fail, which it did not before. The no-map
+refusal has its own check, because sharing one is how the two came to be
+confused.
+
+never against the existence of a symbol. **94 checks, 0 failures**, and `ci.sh`
 runs it each build, so this status cannot drift from the code the way the last
 one did.
 

@@ -516,7 +516,43 @@ do {
         if let name = script.statements.first(where: { $0.verb == .load })?
                 .object?.text,
            let url = locateStructure(name),
-           let s = try? StructureFile.read(contentsOf: url) {
+           var s = try? StructureFile.read(contentsOf: url) {
+            // **AND THE MAP THE SCRIPT LOADS, 2026-12-19 — the third time
+            // this report has not known something the run did.**
+            //
+            // The pronoun was replayed here because `run` answered *nothing
+            // in this structure is called 'it'* for a sentence GAWP had
+            // composed; the bound names on 2026-12-18 because it said
+            // *nothing is called 'the site'* beside a `colour` line that had
+            // just coloured 31 atoms. Same shape again: `select residues not
+            // well supported by density` reported **'needs a density map,
+            // and none is loaded'** for a script whose SECOND line loads
+            // one, because this engine read a fresh structure whose
+            // `rsccByResidue` is nil.
+            //
+            // The verdict was not wrong — with 1CRN's calculated map every
+            // residue IS well supported, so the selection is empty — but the
+            // REASON was, and it sent the author to load a map they had
+            // already loaded. R2: a loud wrong answer is the one to fix.
+            //
+            // MTZ is left out on purpose: its route to a map runs through
+            // `mapFromMTZ` and the executor's own sharpening setting, and a
+            // report that guessed at either would be the second source this
+            // comment is about. Where the map cannot be read here, the
+            // notice is dropped rather than asserted — see below.
+            var mapWasLoadedByScript = false
+            for st in script.statements where st.verb == .load {
+                guard let obj = st.object?.text else { continue }
+                let ext = (obj as NSString).pathExtension.lowercased()
+                guard ["mtz", "ccp4", "map", "mrc"].contains(ext) else {
+                    continue
+                }
+                mapWasLoadedByScript = true
+                guard ext != "mtz", let mapURL = locateStructure(obj),
+                      let volume = try? MapReader().read(contentsOf: mapURL)
+                else { continue }
+                s.annotateRSCC(from: volume, named: obj)
+            }
             let engine = SelectionEngine(structure: s)
             // What `it` refers to, as the script walks forward. Nil until
             // something is selected, which is what makes the refusal for a
@@ -575,6 +611,18 @@ do {
                                 return .count(1)   // not this check's business
                             }
                         })) {
+                // **A REASON THIS REPORT CANNOT STAND BEHIND IS NOT
+                // PRINTED.** When the script loads a map that was not read
+                // here — an MTZ, whose route runs through the executor's own
+                // sharpening setting — the engine has no correlation, and
+                // `needsDensityMap` would assert *none is loaded* about a
+                // script that loads one. Silence is the honest half of that
+                // pair: the figure's own run reports the true outcome, and
+                // §6 prefers no claim to a false one.
+                if mapWasLoadedByScript,
+                   line.contains("needs a density map, and none is loaded") {
+                    continue
+                }
                 print(line, to: &stdErr)
             }
         }
