@@ -29648,3 +29648,27 @@ naming: **it measures whether a sentence is ACCEPTED, not whether anything
 happens.** Three of today's defects were sentences the corpus never asked, and
 this would have been a fourth in reverse — a number improved by accepting more
 and doing no more.
+
+### 2026-12-20 — all six remaining refusals are correct, so 97.5% is the ceiling
+
+Having nearly raised the number by making a sentence parse that still could not
+work, I checked the other five the same way — does the thing behind it exist?
+
+| refused line | verdict |
+|---|---|
+| `make it look nice` | not a controlled-English statement at all. Correctly refused. |
+| `extend the selection to whole residues` | declared limit, refused in its own words. |
+| `split the chains` | declared limit, refused in its own words. |
+| `show the density around the ligand` | **no v1 form exists** — the user means carving, and `with carve` on a map reports "not applied in v1". Investigated and reverted above. |
+| `measure the angle between residue 45, residue 72 and residue 184` | **documented as NOT DONE AND DELIBERATELY** in `GRAMMAR.md`'s own log, 2026-12-19: *"An angle needs three points and the clause takes two … `angle` is a grammar term with no computation behind it"*. Making it parse would produce a dead sentence. |
+| `start over` | `start` is not one of the 27 verbs, and there is no session-reset statement for it to mean. `reset the view` is `look at`; `clear` is not a verb either. A 28th verb is a spec decision, not a parser fix. |
+
+**So 97.5% is the honest ceiling for this corpus**, and the remaining 1.9% is
+six sentences that either are not statements or name features v1 does not have.
+Raising it further means building something, not accepting something — which is
+the distinction the metric itself cannot draw.
+
+Marc's instruction when he set the target was that the figure *"should not act
+as a gate or rule"*, and this is why that was the right call: the number is
+0.3% from where accepting one broken sentence would have put it, and the app
+would have been worse.
