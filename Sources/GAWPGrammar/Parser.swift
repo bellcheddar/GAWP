@@ -3681,7 +3681,14 @@ extension Parser {
             (["h", "bonds"], "hydrogen bonds"),
         ]
         kinds += Vocab.measureKinds
-            .filter { Canon.twoSidedMeasure($0) }
+            // **AND THE ONES THAT STAND ALONE**, 2026-12-19. "Not
+            // two-sided" was read as "not routable", so `show the radius of
+            // gyration` fell through to the noun-phrase parse and came back
+            // `show the radius of THE gyration` — the `of` tail
+            // canonicalised as an object, about a thing called "gyration".
+            // `measure the radius of gyration` has always worked.
+            .filter { Canon.twoSidedMeasure($0)
+                        || Canon.wholeStructureMeasure($0) }
             .sorted { $0.split(separator: " ").count
                         > $1.split(separator: " ").count }
             .map { ($0.split(separator: " ").map(String.init), $0) }

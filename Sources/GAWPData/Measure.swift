@@ -124,6 +124,23 @@ public struct MeasureResult: Sendable, Equatable {
     public let criteria: String
     public let frozen: String
 
+    /// **ONE MORE TERM IN THE MEASUREMENT'S OWN CRITERIA.**
+    ///
+    /// A `MeasureResult`'s memberwise initialiser is internal, as Swift
+    /// makes it, so a caller outside this module cannot amend a result it
+    /// has just been handed — and `criteria` is exactly where a caller
+    /// sometimes knows something the arithmetic does not. `MeasureDispatch`
+    /// knows whether the author NAMED the thing being measured; `Measure`
+    /// only ever sees the selection it was given.
+    public func adding(criteria extra: String) -> MeasureResult {
+        var out = MeasureResult(
+            kind: kind, subject: subject, value: value, pairs: pairs,
+            criteria: criteria.isEmpty ? extra : criteria + "; " + extra,
+            frozen: frozen)
+        out.endpoints = endpoints
+        return out
+    }
+
     public var count: Int { pairs.count }
 
     /// **The same measurement, with its SCOPE written into the criteria.**

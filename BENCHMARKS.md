@@ -28999,3 +28999,59 @@ So 4.6 was the one, and the method the file's header describes — assert
 against output, never the existence of a symbol — holds everywhere else. A
 negative result, recorded because the question was worth asking and the
 answer should not have to be found twice.
+
+### 2026-12-20 — a measurement that named nothing, and a metric blind to it
+
+`show the radius of gyration` canonicalised to **`show the radius of the
+gyration`** — a figure instruction about a thing called "gyration".
+
+The show-to-measure rewrite routes the kinds `Canon.twoSidedMeasure`
+accepts. That predicate correctly excludes a radius of gyration, which is one
+number about one set of atoms; but "not two-sided" was read as "not
+routable", so the sentence fell through to the noun-phrase parse, which split
+it at `of` and canonicalised the tail as an object. `show hydrogen bonds`,
+`show the buried area` and `show clashes` had routed correctly all along, so
+the defect was invisible from any neighbouring example.
+
+`Canon.wholeStructureMeasure` now names the real category. `distance`,
+`angle`, `dihedral` and `rmsd` stay out of it deliberately: they are not
+two-sided either, but they need operands, and a distance from everything to
+everything is not a smaller version of the right answer.
+
+**Underneath it, the refusal Marc had already ruled against.** Once routed,
+`measure the radius of gyration` was refused by the catch-all with *"could
+not resolve two selections"*, advice naming `between X and Y`, and a list of
+clashes, contacts and hydrogen bonds — three wrong things about a sentence
+that needs no operand, when the scoped form had always answered 11.79 Å. That
+message's own doc comment records being fixed for exactly this shape once
+before, for `measure the centre of mass of the ligand`. It now defaults to
+every atom loaded and says so in `criteria`, beside the arithmetic's own
+terms.
+
+Positive control: every atom reads **12.15 Å**, the protein **11.79 Å**, on a
+structure carrying 58 waters. A default that silently measured the protein
+would have satisfied every other assertion in the suite.
+
+**And the metric was blind to it.** The corpus holds one line for this kind —
+line 241, `compute the centre of mass of the protein`, the SCOPED form, which
+always worked. The bare form was never asked, which is why 97.5% coverage sat
+beside a mangled canonical form for as long as it did: **coverage measures
+whether a sentence is ACCEPTED, not whether it was understood correctly.**
+This one was always accepted. `ml/eval/fable-323.txt` stays at 323 lines —
+its own name states the count — and the case lives in
+`WholeStructureMeasureTests`, including the positive control above.
+
+Three inversions, each read from the per-bundle log rather than the summary:
+unwiring the routing broke 2 tests, removing the default broke 3, removing
+the note alone broke 2 while the numeric control still passed — so the number
+and the note are pinned separately.
+
+### And the test summary does not list every failing test
+
+The first inversion printed four issues for ONE test, and I nearly concluded
+a second test in the same file was blind to the same defect — and nearly
+rewrote a test that was working. `scripts/test-fast.sh`'s summary surfaces a
+sample of recorded issues, not the per-test roll-up;
+`$TMPDIR/gawp-test-fast/GAWPStyleTests.log` showed both tests failing. A
+green run is still trustworthy, but the moment anything is red the summary is
+a sample and the bundle logs are the record.

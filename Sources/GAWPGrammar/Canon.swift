@@ -336,6 +336,26 @@ public enum Canon {
     /// selections, so defaulting the far side of one would be inventing
     /// coordinates rather than widening a scope. And the one-sided kinds —
     /// a radius of gyration, a centre of mass — need no second side at all.
+    /// **A MEASURE THAT NEEDS NO OPERANDS AT ALL.**
+    ///
+    /// `twoSidedMeasure` names the kinds that take two selections, and
+    /// correctly says NO to these: a radius of gyration is one number about
+    /// one set of atoms. But "not two-sided" was then read as "not routable",
+    /// and `show the radius of gyration` fell through to the noun-phrase
+    /// parse — which split it at `of` and canonicalised the tail as an
+    /// object, giving **`show the radius of THE gyration`**, a phrase about
+    /// a thing called "gyration".
+    ///
+    /// These two are the only kinds in `Vocab.measureKinds` that stand alone:
+    /// `distance`, `angle`, `dihedral` and `rmsd` are not two-sided either,
+    /// but they need operands, and `show the distance` is rightly refused
+    /// rather than answered about nothing.
+    public static func wholeStructureMeasure(_ noun: String?) -> Bool {
+        guard let k = noun?.lowercased() else { return false }
+        return ["radius of gyration", "centre of mass", "center of mass"]
+            .contains { k.contains($0) }
+    }
+
     static func twoSidedMeasure(_ noun: String?) -> Bool {
         guard let k = noun?.lowercased() else { return false }
         for needle in ["distance", "angle", "dihedral", "rmsd",

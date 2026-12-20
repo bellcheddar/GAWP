@@ -233,6 +233,33 @@ public enum LoadDefaults {
         }
         let subject = statement.object?.text ?? ""
         let a = operands.count > 0 ? resolve(operands[0]) : nil
+        // **AND NAMING NOTHING MEANS THE WHOLE STRUCTURE — Marc,
+        // 2026-12-19:** *"Unless an object is specified shouldn't it default
+        // to everything? ... a default is better than a refusal, with a note
+        // telling the user that a specific object was not named."*
+        //
+        // `measure the radius of gyration` was refused — and refused with
+        // the catch-all below, which told the author GAWP *"could not
+        // resolve two selections"* and advised `between X and Y`, for a
+        // quantity that takes ONE selection and whose advice then named
+        // clashes, contacts and hydrogen bonds. Three wrong things about a
+        // sentence that needed no operand at all: `measure the radius of
+        // gyration of the protein` had always answered 11.79 Å for 1UBQ.
+        //
+        // Only the kinds that stand alone. `measure the distance` still
+        // refuses, because a distance from everything to everything is not
+        // a smaller version of the right answer — it is nothing.
+        let defaulted = a == nil && Canon.wholeStructureMeasure(subject)
+        let aOrAll: Selection? = defaulted ? resolve("atoms") : a
+        /// The note rides on `criteria`, which is where the figure, the
+        /// frozen record and the CLI all already read the measurement's own
+        /// terms from — so it cannot reach a reader who sees the number
+        /// without also seeing what it was measured over.
+        func noting(_ r: MeasureResult) -> MeasureResult {
+            guard defaulted else { return r }
+            return r.adding(criteria: "no object was named, so this is "
+                                      + "every atom loaded")
+        }
         // ONE SELECTION MEANS WITHIN IT.
         //
         // `measure clashes in the protein` gives a single operand, `b` was
@@ -292,8 +319,8 @@ public enum LoadDefaults {
             guard let a, let b else { return nil }
             return Measure.distance(s, from: a, to: b)
         case let k where k.contains("radius of gyration"):
-            guard let a else { return nil }
-            return Measure.radiusOfGyration(s, of: a)
+            guard let a = aOrAll else { return nil }
+            return noting(Measure.radiusOfGyration(s, of: a))
         // ONE SELECTION, like the radius of gyration beside it. The
         // arithmetic has existed in `Measure` and been tested since the
         // measurement work; this switch simply had no case for it, so every
@@ -301,8 +328,8 @@ public enum LoadDefaults {
         // refused with a message about two selections.
         case let k where k.contains("centre of mass")
                       || k.contains("center of mass"):
-            guard let a else { return nil }
-            return Measure.centreOfMassResult(s, of: a)
+            guard let a = aOrAll else { return nil }
+            return noting(Measure.centreOfMassResult(s, of: a))
         // **φ, ψ, ω AND χ, 2026-11-28.** `V1_3.md` §3's open language
         // decision, taken on Marc's "complete the list": the form a
         // structural biologist says, `measure chi 1 of residue 45 of chain
