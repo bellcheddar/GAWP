@@ -62,7 +62,7 @@ and is what lets the script sit over the structure without hiding it. The
 pre-26 approximations for both were tried and removed: a blurred rectangle is
 not Liquid Glass, and a cloud model is not an on-device one.
 
-**How it is tested.** 27 verbs, **3,392 tests green**, and acceptance checks
+**How it is tested.** 27 verbs, **3,397 tests green**, and acceptance checks
 that are not unit tests at all: they run the built binary, read what it prints,
 and compare it against what the figure actually contains:
 **76 on the language** and the data, **93 on the figures**. Sixteen of
@@ -690,14 +690,20 @@ grammar — the sentences a structural biologist would actually type:
 
 | | | |
 |---|---|---|
-| **understood** | **96.6%** | the parser accepts it |
-| &nbsp;&nbsp;· of those, a selection resolved | 227 | it found atoms in a real structure |
+| **understood** | **96.9%** | the parser accepts it |
+| &nbsp;&nbsp;· of those, a selection resolved | 228 | it found atoms in a real structure |
 | &nbsp;&nbsp;· of those, the figure changed | 65 | it was rendered, and printed something the same figure without it did not |
 | &nbsp;&nbsp;· of those, **executed and did nothing** | **0** | six on the day the check was written; all six fixed |
 | &nbsp;&nbsp;· of those, not checkable here | 20 | each with its reason in the harness output, and a control where the reason is "no-op" |
-| **refused** | 2.8% | not understood, so it goes to the model and comes back as a suggestion |
+| **refused** | 2.5% | not understood, so it goes to the model and comes back as a suggestion |
 | **dead** | **0.6%** | parses but selects nothing in any structure |
 | **silently wrong** | **0** | — |
+
+**`the ligand and nearby residues`** — the commonest figure in structural
+biology — was refused with *Expected end of statement, found "and"*. `nearby`
+takes its referent from the conjunct in front of it, so the word means
+nothing on its own and the bare `show nearby residues` is still left to
+refuse. 3.98% of pixels change against the ligand alone.
 
 **PyMOL sets transparency per representation** — `cartoon_transparency`,
 `sphere_transparency`, `stick_transparency` — and GAWP's target spelling for

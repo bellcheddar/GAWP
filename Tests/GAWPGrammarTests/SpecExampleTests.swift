@@ -39,6 +39,28 @@ struct SpecExampleTests {
     /// Every entry is asserted to still fail below, so this list cannot
     /// outlive its reason — the same guard shape as `fromDirection`'s.
     static let knownUnparsable: [String: String] = [
+        // **A CONJUNCT WITH NOTHING IN FRONT OF IT.** `nearby` takes its
+        // referent from the conjunct before it, and here there is none, so
+        // there is nothing to be near. Refuses with *Statement ended while
+        // expecting a name*. Deliberate: inventing a referent would choose
+        // the figure for the author. See `SelectionWordsTests`.
+        "show and nearby residues":
+            "`nearby` has no referent with nothing in front of it, so the "
+            + "sentence is left refused — GRAMMAR.md log 2026-12-19",
+        // **A REPEATED HEAD NOUN, AND A GAP THIS RULE DID NOT CAUSE.**
+        // Found by a control that was written wrong: it refused before
+        // `rewriteNearbyConjunct` existed too. `chains A and B` parses, and
+        // so does `chain A and B` — what GAWP does not take is the head
+        // noun repeated in the second conjunct. Not in the corpus, so
+        // recorded rather than fixed; same shape as the `with` list and the
+        // comma list.
+        //
+        // **DELETE THIS ENTRY** when the conjunction takes a repeated head.
+        "show chain A and chain B as cartoon":
+            "a repeated head noun in the second conjunct is not taken; "
+            + "`chains A and B` is the spelling that works — GRAMMAR.md log "
+            + "2026-12-19",
+
         // **A CARVED MAP, QUOTED IN THE ROW THAT SAYS WHY IT WAS REVERTED.**
         //
         // `GRAMMAR.md`, 2026-12-19: the rewrite to `show the map with carve

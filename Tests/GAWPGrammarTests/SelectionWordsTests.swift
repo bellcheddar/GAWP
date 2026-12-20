@@ -231,4 +231,85 @@ struct SelectionWordsTests {
     func mapLeftOut(_ said: String) {
         #expect(throws: GrammarError.self) { try Canon.parse(said) }
     }
+
+    // MARK: the ligand and its site — 2026-12-19
+
+    /// **THE COMMONEST FIGURE IN STRUCTURAL BIOLOGY**, and GAWP refused it
+    /// with *Expected end of statement, found "and"*. A ligand drawn with
+    /// its binding site is what most papers put in a panel, and
+    /// `the ligand and nearby residues` is how people say it.
+    ///
+    /// `nearby` takes its referent from the conjunct in front of it, so this
+    /// is a rewrite over a conjunction and not a table line — the word means
+    /// nothing on its own. 5 Å is `near`'s own radius (2026-11-26), shared
+    /// with `around`.
+    ///
+    /// Measured on 1ATP: 3.98% of pixels change against the ligand alone.
+    @Test("nearby takes its referent from the other conjunct", arguments: [
+        ("show the ligand and nearby residues as sticks",
+         "show the ligand and residues within 5 Å of the ligand as sticks"),
+        ("show the ligand and the nearby residues as sticks",
+         "show the ligand and the residues within 5 Å of the ligand as sticks"),
+        ("colour the ligand and nearby residues red",
+         "colour the ligand and residues within 5 Å of the ligand in red"),
+    ])
+    func nearbyTakesItsReferent(_ said: String, _ want: String) throws {
+        let got = try render(said)
+        #expect(got == want, "\(said) → \(got)")
+    }
+
+    /// It must say the same thing as the spelling it stands in for. This is
+    /// the deterministic form of that check — the two scripts render the
+    /// IDENTICAL canonical statement, so comparing their pixels measures the
+    /// GPU's wobble rather than the grammar (it read 1 px, against a known
+    /// 2-bytes-in-3.3-million noise floor).
+    @Test("nearby says what the long spelling says")
+    func nearbyMatchesTheLongSpelling() throws {
+        let short = try render("show the ligand and nearby residues as sticks")
+        let long = try render(
+            "show the ligand and residues near the ligand as sticks")
+        #expect(short == long, "\(short) vs \(long)")
+    }
+
+    /// **WITH NOTHING TO BE NEAR, THERE IS NO SENTENCE TO WRITE.** The bare
+    /// form parses — `nearby` is not a vocabulary word, so the phrase falls
+    /// through to the bound-name path — and then reports *nothing in this
+    /// structure is called 'nearby residues'*. That refusal is honest and it
+    /// stays; inventing a referent would be choosing the figure for the
+    /// author.
+    @Test("nearby alone is left to refuse")
+    func nearbyAloneRefuses() throws {
+        let said = "show nearby residues as sticks"
+        #expect(try render(said) == said, "a referent was invented")
+    }
+
+    /// A conjunct with nothing in front of it refuses — and would refuse
+    /// with the rule's emptiness guard removed too, with the same message.
+    /// Asserted because the sentence should stay refused, NOT as evidence
+    /// that the guard does anything; see the note at that guard.
+    @Test("a conjunct with no referent refuses", arguments: [
+        "show and nearby residues as sticks",
+        "select and nearby waters",
+    ])
+    func noReferentRefuses(_ said: String) {
+        #expect(throws: GrammarError.self) { try Canon.parse(said) }
+    }
+
+    /// **THE CONTROL.** An ordinary conjunction must not be touched. The
+    /// rule returns at its first guard when there is no `nearby`, so this is
+    /// cheap to satisfy — but it was written with
+    /// `show chain A and chain B as cartoon`, which refuses, and refused
+    /// before this rule existed too. **The repeated head noun is the thing
+    /// GAWP does not take**: `chains A and B` parses and so does `chain A
+    /// and B`. Recorded rather than fixed here — it is not in the corpus,
+    /// and it is the same shape as the `with` list and the comma list.
+    @Test("a plain conjunction is untouched", arguments: [
+        "show the ligand and the protein as sticks",
+        "show chains A and B as cartoon",
+        "show chain A and B as cartoon",
+    ])
+    func plainConjunctionUntouched(_ said: String) throws {
+        let got = try render(said)
+        #expect(got == said, "\(said) → \(got)")
+    }
 }

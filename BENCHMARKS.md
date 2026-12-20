@@ -28744,3 +28744,45 @@ The three earlier ones this session were false REDS — a working feature
 reporting broken, which is annoying and self-correcting. This was a false
 GREEN, which is not. What caught it was having asserted the note behaviour in
 a test instead of trusting the reading.
+
+### 2026-12-19 — 96.9%, the ligand and its site
+
+96.6% → **96.9%**, refused 2.8% → **2.5%**.
+
+A ligand drawn with its binding site is the commonest figure in the field,
+and GAWP refused it with *Expected end of statement, found "and"*.
+
+`nearby` is not a vocabulary word. The bare `show nearby residues as sticks`
+parses and then reports *nothing in this structure is called 'nearby
+residues'* — the phrase falls through to the bound-name path. That refusal
+stays: with nothing to be near there is no sentence to write.
+
+The word only means something beside another selection, so this is a rewrite
+over a conjunction, taking its referent from the conjunct in front of it.
+3.98% of pixels change on 1ATP against the ligand alone.
+
+**On the 1 px:** both spellings produce the identical canonical statement, so
+comparing their pixels measures the GPU's wobble, not the grammar. The
+deterministic check is the canonical string, and that is what the test
+asserts.
+
+### A guard that really is not load-bearing
+
+Inverting the referent-emptiness guard broke nothing — the same reading that
+was misleading this morning. This time it was true: the inputs that reach it
+(`show and nearby residues`) refuse identically with the guard removed, same
+message, measured both ways.
+
+It stays, because without it the rule emits a token stream ending in `of`
+with no operand, and that refusing correctly is today's parser being lucky
+rather than this rule being right. What changed is that the code now SAYS no
+test asserts it fires. A guard whose redundancy is documented is honest; one
+that implies protection it does not give is the defect this project keeps
+finding.
+
+### A gap found by a control that was wrong
+
+`show chain A and chain B as cartoon` refuses, and refused before this rule.
+GAWP does not take a **repeated head noun** — `chains A and B` parses, and so
+does `chain A and B`. Not in the corpus, so recorded rather than fixed; it is
+the same shape as the `with` list and the comma list.

@@ -276,6 +276,7 @@ struct Parser {
         dropRelativeClauseBeforeAFlag()
         rewriteTurnColour()
         rewriteTurnAxis()
+        rewriteNearbyConjunct()
         rewriteAroundAsWithin()
         rewriteSelectionWords()
         rewriteFlipOver()
@@ -1984,6 +1985,65 @@ extension Parser {
     ///     `show the map within 5 Å of the ligand` — a volume filtered by
     ///     distance, which is a plausible wrong answer, and that sentence is
     ///     declared refused until the volume renderer carves.
+    /// **`the ligand and nearby residues` — THE COMMONEST FIGURE THERE IS.**
+    ///
+    /// A ligand drawn with its binding site is what most structure papers
+    /// put in a panel, and this is how people say it. GAWP refused it with
+    /// *Expected end of statement, found "and"*.
+    ///
+    /// **`nearby` IS NOT A VOCABULARY WORD AT ALL**, which is why the bare
+    /// `show nearby residues as sticks` parses and then reports *nothing in
+    /// this structure is called 'nearby residues'* — the phrase falls
+    /// through to the bound-name path. That refusal is honest, and it stays:
+    /// with nothing to be near, there is no sentence to write.
+    ///
+    /// **The word only means something next to another selection**, which is
+    /// what makes this a rewrite over a conjunction rather than a table
+    /// line. `nearby` takes its referent from the conjunct in front of it,
+    /// so `the ligand and nearby residues` is `the ligand and residues
+    /// within 5 Å of THE LIGAND` — and 5 Å is `near`'s own radius, ruled on
+    /// 2026-11-26 and shared with `around`.
+    ///
+    /// The target spelling already parsed: `show the ligand and residues
+    /// near the ligand as sticks` is a sentence GAWP has always accepted.
+    mutating func rewriteNearbyConjunct() {
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        guard let at = (i..<t.count).first(where: { n in
+            t[n].lower == "and" && n + 1 < t.count
+                && (t[n + 1].lower == "nearby"
+                    || (t[n + 1].lower == "the" && n + 2 < t.count
+                        && t[n + 2].lower == "nearby"))
+        }) else { return }
+        // The referent is everything between the verb and the `and`.
+        //
+        // **THIS GUARD IS NOT LOAD-BEARING TODAY, AND SAYS SO.** The only
+        // sentences that reach it are `show and nearby residues` and its
+        // kin, which refuse with *Statement ended while expecting a name*
+        // whether the guard is here or not — measured both ways. It stays
+        // because without it the rule emits a stream ending in `of` with no
+        // operand, and that stream refusing correctly is today's parser
+        // being lucky rather than this rule being right. No test asserts it
+        // fires; removing it breaks nothing, which is recorded here so the
+        // next reader does not have to rediscover it.
+        let referent = Array(t[(i + 1)..<at])
+        guard !referent.isEmpty else { return }
+        var nearbyAt = at + 1
+        if t[nearbyAt].lower == "the" { nearbyAt += 1 }
+        // One noun follows `nearby`. A longer phrase is left alone rather
+        // than guessed at — it refuses honestly, and that is the better of
+        // the two wrong answers.
+        guard nearbyAt + 1 < t.count, t[nearbyAt + 1].kind == .word
+        else { return }
+        let noun = t[nearbyAt + 1]
+        let five = Token(kind: .number, raw: "5 angstroms",
+                         lower: "5 angstroms", value: 5, unit: "angstroms")
+        t.replaceSubrange(nearbyAt...(nearbyAt + 1),
+                          with: [noun, word("within"), five, word("of")]
+                                + referent)
+    }
+
     mutating func rewriteAroundAsWithin() {
         func word(_ s: String) -> Token {
             Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
