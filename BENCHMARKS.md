@@ -29087,3 +29087,44 @@ appears in `ml/eval/fable-323.txt`, so coverage holds at 97.5% across the
 fix, exactly as it did for the radius of gyration this morning. Two defects
 in one day where the figure could not move because the sentence was never in
 the set being counted.
+
+### 2026-12-20 — a sweep, and the one real class in 158 refusals
+
+Two defects today were found by executing sentences the corpus never asked,
+so the third was looked for deliberately: every one of the **795** words in
+`Vocabulary.swift` run through `show <word>` on 1UBQ, reading which reported
+*nothing in this structure is called 'X'*.
+
+**158 did** — and the first reading of that number is wrong. `show red` is
+not a sentence; neither is `show png`. 1UBQ has no ligand, no metal and no
+nucleic acid, so every entity word for those is refused correctly. The
+signature over-reports by design, and the filter that matters is not "did it
+refuse" but "is there a meaning GAWP implements elsewhere".
+
+The **properties** are that class. All 18 are colourable by name;
+`colour by b-factor` has always produced `colour atoms by B-factor`. And GAWP
+had already set the precedent: `show secondary structure` has always become
+`show atoms as cartoon` — the most useful reading of a property named with
+`show`. For a per-atom number that reading is the colouring.
+
+So `show b-factor`, `show hydrophobicity`, `show plddt`, `show occupancy` and
+the rest now reach it, with a supplied note that a property is a number
+rather than something to draw. Marc's ruling asks for both halves — the
+default and the word about why — and they are inverted separately: unwiring
+the routing breaks 3 tests, unwiring the note alone breaks exactly 1.
+
+Measured on 1UBQ against a grey baseline: **2.74%** of pixels change, and
+`show b-factor` against `colour by b-factor` is **0 px — the identical
+figure**.
+
+Controls: `show chain A` is still a selection, `show atoms of element ZN` is
+untouched, `colour by b-factor` is unchanged and carries no note, and `show
+secondary structure` still means the cartoon. A structural test now fails if
+a future `Vocab.properties` entry is wired into `colour by` and not into
+`show`, so the next property cannot slip through the same gap.
+
+**What the sweep did not settle.** The other 140 flagged words were read and
+left alone: a colour, a file format, a lighting preset or a material named
+with `show` has no second meaning to route to, and the refusal naming the
+word is the honest answer. That is a judgement per word, not a rule, and it
+is recorded here so the next sweep starts from it rather than re-deriving it.

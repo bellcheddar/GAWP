@@ -234,6 +234,20 @@ public enum Canon {
             st.supplied.append("no object was named, so the decoration was "
                                + "applied to everything shown")
         }
+        // **A PROPERTY NAMED WITH `show` IS A COLOURING, 2026-12-20.**
+        // `show b-factor` reported *nothing in this structure is called
+        // 'b-factor'* while `colour by b-factor` had always worked. Keyed on
+        // the OPENING the author used, so an actual `colour by …` gets no
+        // note, and on the verb having become a colouring — the rewrite is
+        // the only way those two facts hold at once.
+        if ["show ", "display ", "draw ", "render "]
+            .contains(where: { said.hasPrefix($0) }),
+           st.verb == .colour,
+           st.modifiers.contains(where: { $0.kind == .byProperty }) {
+            st.supplied.append("a property is a per-atom number rather than "
+                               + "something to draw, so it was read as a "
+                               + "colouring of every atom")
+        }
         if said.contains("at the interface") {
             st.supplied.append("the interface was not qualified, so the "
                                + "biological assembly was used — say `at a "

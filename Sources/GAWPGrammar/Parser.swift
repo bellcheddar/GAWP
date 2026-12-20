@@ -503,6 +503,7 @@ struct Parser {
         // rather than the rule, and the first where a later rewrite undid an
         // earlier one's work.
         try rewriteShowAMeasurement()
+        rewriteShowAProperty()
 
         var verbPhrase: String?
         if matchPhrase(["call that"]) != nil { verbPhrase = "call that" }
@@ -3684,6 +3685,55 @@ extension Parser {
     /// `show contacts between …` is the one that was WORSE than refused: it
     /// parsed as a show of a thing called "contacts between chain A and
     /// chain B", resolved to nothing, and was one of the dead ends.
+    /// **`show b-factor` DIED IN A NAME LOOKUP, 2026-12-20.** Found by
+    /// sweeping every word in `Vocabulary.swift` through `show <word>` on
+    /// 1UBQ and reading which ones reported *nothing in this structure is
+    /// called 'X'*. Most of the 158 hits are honest — `show red` is not a
+    /// sentence, and neither is `show png` — but the PROPERTIES are
+    /// different: every one of them has a working `colour by X`, and
+    /// `colour by b-factor` has always given `colour atoms by B-factor`.
+    ///
+    /// GAWP set this precedent itself. `show secondary structure` already
+    /// routes, to `show atoms as cartoon` — the most useful reading of a
+    /// property named with `show`. For the rest the useful reading is the
+    /// colouring, which is the one thing you can do with a per-atom number.
+    ///
+    /// Marc, 2026-12-19: *"a default is better than a refusal, with a note
+    /// telling the user that a specific object was not named."* The note is
+    /// supplied in `Canon`, so the figure says a colouring was chosen rather
+    /// than leaving the author to infer it from the output.
+    ///
+    /// The whole remainder must be the property, so `show chain A` is a
+    /// selection and only the bare `show chain` becomes a colouring; and
+    /// `secondary structure` is left to the rule that already has it.
+    mutating func rewriteShowAProperty() {
+        guard let first = cur,
+              ["show", "display", "draw", "render"].contains(first.lower)
+        else { return }
+        var at = i + 1
+        if at < t.count, ["the", "all", "any"].contains(t[at].lower) { at += 1 }
+        guard at < t.count else { return }
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        // Longest first, so `local resolution` is not read as `local`.
+        let props = Vocab.properties
+            .filter { $0 != "secondary structure" }
+            .sorted { $0.split(separator: " ").count
+                        > $1.split(separator: " ").count }
+        for prop in props {
+            let words = prop.split(separator: " ").map(String.init)
+            guard at + words.count == t.count else { continue }
+            guard t[at..<(at + words.count)].map(\.lower) == words
+            else { continue }
+            t.replaceSubrange(i..<t.count,
+                              with: [word("colour"), word("atoms"),
+                                     word("by")]
+                                + words.map { word($0) })
+            return
+        }
+    }
+
     mutating func rewriteShowAMeasurement() throws {
         guard let first = cur,
               ["show", "display", "draw", "render"].contains(first.lower)
