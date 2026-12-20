@@ -29468,3 +29468,37 @@ science 650×487, no flag 1051×788.
 Held by `4.6c` and `4.6d` in the phase-4 audit, **96 → 98 checks**. Inverted:
 restoring `?? .natureSingle` fails 4.6c alone, with 4.6d still green, and the
 failure line shows exactly what the silent fallback did instead.
+
+### 2026-12-20 — I looked at the CI screenshot, and it was already understood
+
+`gawp-ci-shot.png` renders as a **system-yellow field with red prohibition
+marks** where every text field, link and the viewport should be — 52.5% RGB
+(255, 204, 0) and 17.6% RGB (255, 56, 60), in both the dark and the light
+render. Beside the committed `splash71.png` from 2026-12-09, which is the same
+view at 68% RGB (2, 2, 2) with readable fields, it looks like a bad regression
+in the first screen a user sees.
+
+**It is not one, and the answer was already written down.** From 2026-11-18:
+*"Two regions of the capture are yellow placeholders: `ImageRenderer` cannot
+draw an `NSViewRepresentable` (the Metal viewport) or a `TextField`. Those are
+capture limits, not app faults."* `--screenshot` and `--storeshot` both go
+through `ImageRenderer`, which needs no window server; `--storeshot` works
+around both limits by rendering the figure offscreen and drawing the command
+line as text, which is why it comes out clean. `splash71.png` was captured
+another way.
+
+Measured, and it is the right way round: the **store screenshot — the one that
+ships — is 0.000 yellow and 0.000 red**, while the chrome render is 0.525 and
+0.176.
+
+And the guard I was about to write already exists, with history. `ci.sh` holds
+the store render to no placeholder at all, with a comment recording that the
+threshold was once 0.005 and *"let a real defect through"* — a menu drawn as
+AppKit at 0.0014 of the image. `systemYellow` and `systemRed` are macOS's
+"cannot draw this view" pair and GAWP's palettes contain neither, so any of it
+there is a regression.
+
+Recorded because the alarm was reasonable and the resolution is three files
+apart: the appearance, the 2026-11-18 note explaining it, and the threshold
+that already guards the render it matters for. The next person to open that PNG
+should not have to re-derive this.
