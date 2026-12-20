@@ -28891,3 +28891,37 @@ Two smaller things from the same hour:
   the answer is `.dead` — neither sentence is the prefix of a longer one that
   works, so the mask must not offer the model a path it would finish into a
   refusal.
+
+### 2026-12-19 — the corpus, fully accounted for
+
+Marc asked for 95% and said explicitly it must not act as a gate. It reads
+**97.5%**, and the question worth answering now is not the number but whether
+the remaining 2.5% is a GAP or a DECISION. Every one of the eight was opened
+and read:
+
+| sentence | why it is refused |
+|---|---|
+| `start over` | the statements ARE the session (§14), so this is an editor action no statement can hold |
+| `show the density around the ligand` | the carve parses and reports *not applied in v1*; left refused rather than made to parse and do nothing |
+| `measure the angle between …` | GAWP computes no angle yet; the grammar is deliberately not widened to a door with no room behind it |
+| `make it look nice` | vague by construction — the `make` contract's own title is "refused, not GUESSED" |
+| `extend the selection to whole residues` | already done: `residues` means WHOLE residues, measured at 6.82% against `atoms` |
+| `split the chains` | GAWP draws one structure; `show chain A` / `colour by chain` address them instead |
+| `select the nucleotide` | *"means a bound nucleotide in one structure and a base of the chain in another … here it can only be the bound one — `select ATP`"* |
+| `show the biological assembly` | *"assembly 1 is what you are already looking at: its generator is the identity, so the deposited chains ARE the assembly"* |
+
+**All eight are decisions, and all eight say why to the person who typed
+them.** The last two are the harness's two "dead ends", and both turned out
+to be honest structure-aware answers rather than defects — the `said so`
+column was already recording that.
+
+The rest of the corpus:
+
+- **0 silent.** Nothing reports success having done nothing — held every run.
+- Of the 85 the harness calls unchecked, **65 change the figure**, 0 print
+  nothing new, and 20 cannot run here (answered by the command bar, or they
+  would reach the network, which R7 forbids) — each named with its reason.
+
+So the corpus is fully accounted for: understood, deliberately refused, or
+not runnable in a harness for a stated reason. No sentence in it is an
+unexplained failure.
