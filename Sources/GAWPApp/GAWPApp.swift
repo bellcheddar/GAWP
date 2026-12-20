@@ -4115,11 +4115,20 @@ struct ShellView: View {
         // `--say <statement>` submits one statement three seconds after
         // launch, through the path the command bar and every menu item
         // use. A script handed to `--open` is applied while the scene is
-        // first built; this is the only way for `shots.sh` to photograph
-        // something that happens AFTER the figure is on screen, and the
-        // selection outline is such a thing: it was verified on a traced
-        // frame on 2026-12-01 with this, having been unobservable in every
-        // launch-script screenshot before.
+        // first built; this is the only way to photograph something that
+        // happens AFTER the figure is on screen, and the selection outline
+        // is such a thing: it was verified on a traced frame on 2026-12-01
+        // with this, having been unobservable in every launch-script
+        // screenshot before.
+        //
+        // **THAT VERIFICATION WAS BY HAND AND HAS NOT RUN SINCE.** This said
+        // `shots.sh` uses it; `shots.sh` does not — its only matches for
+        // "say" are `say_if_locked` and the word "says" in a comment. No
+        // script and no test names `--say`, so the 2026-12-01 reading is a
+        // one-off, not something the gate repeats. It reaches the real path
+        // (`statementRequested`, the same field the menu items set, which
+        // `ci.sh` proves flows to `submit`), so it is an instrument that
+        // works and is simply unused.
         if let i = CommandLine.arguments.firstIndex(of: "--say"),
            i + 1 < CommandLine.arguments.count {
             let line = CommandLine.arguments[i + 1]

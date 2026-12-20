@@ -29502,3 +29502,30 @@ Recorded because the alarm was reasonable and the resolution is three files
 apart: the appearance, the 2026-11-18 note explaining it, and the threshold
 that already guards the render it matters for. The next person to open that PNG
 should not have to re-derive this.
+
+### 2026-12-20 — two unexercised flags, and the first check on one of them was false
+
+The sweep that caught `render --preset` found 11 flags named by no script and
+no test. Two of them do exactly what they claim and were simply never run:
+`rama --outliers` lists each non-favoured residue with its region and angles
+rather than only the counts, and `align --backbone` aligns on the backbone
+instead of the α-carbons, saying which it used. Both are now `4.6e` and `4.6f`,
+**98 → 100 checks**, and dropping each flag fails its own check and only its
+own.
+
+**THE FIRST VERSION OF 4.6e COULD NOT FAIL.** Its target was `allowed`, and
+plain `rama` already prints `n=74 favoured=67 allowed=7 outlier=0` — the word
+was in the summary line whether the flag did anything or not. Measured: the
+region name `general` appears **0 times without `--outliers` and 6 times with
+it**, so that is the target now. Written down because this is the third check
+this week whose first draft passed on the unflagged case, after task 4.6's
+acceptance passing on its own refusal and `shortcutsAreUnique` passing on a
+constant.
+
+**And a stale claim in `--say`'s comment.** It said `--say` is "the only way
+for `shots.sh` to photograph something that happens AFTER the figure is on
+screen". `shots.sh` does not use it — its only matches for "say" are
+`say_if_locked` and the word "says" in a comment. The 2026-12-01 verification
+it describes was by hand and has not run since. The flag itself is sound: it
+sets `statementRequested`, the same field the menu items set, which `ci.sh`
+proves flows to `submit`. An instrument that works and is unused, now saying so.

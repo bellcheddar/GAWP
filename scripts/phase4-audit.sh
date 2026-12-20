@@ -194,6 +194,25 @@ check 4.6d "and the real ones still size the figure differently" \
   "2161" \
   $G render fixtures/cif/1ubq.cif "$T/4_6d.png" --preset nature-double
 
+# ── TWO FLAGS THAT WORK AND NOTHING RAN ────────────────────────────────
+#
+# Found by the same sweep that caught `render --preset`: 63 flags declared,
+# 11 named by no script and no test. These two do exactly what they claim —
+# they were simply never exercised, which is how `--preset` got away with
+# choosing silently for as long as it did.
+# The target is "general", the Ramachandran region name on each listed
+# residue, NOT "allowed": plain `rama` already prints `allowed=7` in its
+# summary line, so a check on that word passed without the flag doing
+# anything. Measured: "general" appears 0 times without --outliers and 6
+# times with it.
+check 4.6e "rama --outliers names the residues, not just the count" \
+  "general" \
+  $G rama fixtures/cif/1ubq.cif --outliers
+
+check 4.6f "align --backbone aligns on more than the CA atoms" \
+  "backbone atoms" \
+  $G align fixtures/cif/1ubq.cif fixtures/cif/1ubq.cif --backbone
+
 check 4.7 "intrinsic annotation: Ramachandran" "favoured" \
   $G rama fixtures/cif/1ubq.cif
 
