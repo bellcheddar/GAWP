@@ -29607,3 +29607,44 @@ first version of this sweep missed when counting which tests strip, which is
 why the first pass reported 17 hits and this one reports 6.
 
 Recorded so the next reader does not re-run it hoping for a defect.
+
+### 2026-12-20 — the map exclusion on `around` is right, and I nearly removed it
+
+Of the six corpus lines still refused at 97.5%, two are declared limits, one
+(`make it look nice`) is not a controlled-English statement at all, and three
+looked like gaps: `start over`, a three-point angle, and **`show the density
+around the ligand`**. The last looked like the clearest of them, because
+`around` is the proximity spelling everywhere else — `show the waters around
+the ligand` and `select residues around the ligand` both canonicalise to
+`within 5 Å of` — and `show the density WITHIN 5 Å of the ligand` parses.
+
+`rewriteAroundAsWithin` carries three exclusions. Two are explained at length:
+camera verbs, because `spin the protein around x` names an AXIS, and a carve's
+own operand. **The third, the map, carried no reason in the code or in its
+commit (`6c061a2`).** An unexplained guard beside two explained ones is the
+shape of something defensive, so I narrowed it to ask what FOLLOWS `around` —
+a number keeps the refusal, a noun gets the filter — and it worked: `show the
+density around the ligand` parsed, `contour the map around 1.5 sigma` still
+refused, the axis and carve cases untouched.
+
+**Then I ran it, and the change was wrong.** The sentence reached
+`show the map within 5 Å of the ligand` and was refused at execution: *"'the
+map' is not an atom selection: it is a volume, drawn by the volume renderer.
+Select the atoms you want it carved around instead."* The user means CARVING —
+and `show the map with carve 5 Å around the protein` reports **"decoration
+with carve: not applied in v1"**. There is no working form in v1, so the
+rewrite only moved an honest parse refusal to a confusing execution one, and
+would have moved the corpus line from `refused` to `dead` — a sentence the
+parser accepts and the app ignores, which is worse than the refusal and
+flatters the coverage number while doing so.
+
+Reverted. **The map exclusion is correct**, and now for a stated reason: a
+map's tail can be a contour LEVEL, and a map cannot be carved in v1, so there
+is nothing for the filter to mean. Recorded here because the guard still has
+no comment of its own and the next reader will have the same idea I did.
+
+The parse-only coverage metric is what made this attractive, and it is worth
+naming: **it measures whether a sentence is ACCEPTED, not whether anything
+happens.** Three of today's defects were sentences the corpus never asked, and
+this would have been a fourth in reverse — a number improved by accepting more
+and doing no more.
