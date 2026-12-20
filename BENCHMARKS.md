@@ -29368,3 +29368,75 @@ answers saved to the page's own db as they are picked:
 Nothing has been deleted or rewired. Every item is exempted in
 `ReachabilityTests` or `LabelDepthOrderTests` with a comment stating plainly
 that it is unaccounted for, so none of it is hidden while the answer is open.
+
+### 2026-12-20 — the keys printed beside the menu items, checked at last
+
+`INTERFACE.md` open item 1 asks for a keyboard map. The table itself is a
+decision; what was missing was any check that the table is TRUE, and that is
+where both known menu defects lived. `MenuCatalogue.swift` records them in its
+own comments: **⌘0 was once bound twice**, and the catalogue declared
+`key: "a"` for Select All while `--dumpmenus` showed AppKit had built that item
+**with no key equivalent at all** — the Edit menu's own Select All holds ⌘A and
+SwiftUI drops the loser silently. As that comment puts it, declaring a shortcut
+that does not exist is worse than declaring none, because the menu prints it
+beside the item and the key does nothing.
+
+**Nothing ran `--dumpmenus`.** It existed, it was how both defects were found,
+and no script or test invoked it. `scripts/menu-check.sh` does now, as its own
+`ci.sh` stage, with two claims against the bar the user clicks rather than
+against the catalogue that describes it:
+
+1. **No shortcut is bound twice** — 38 distinct combinations across 38 items.
+2. **Every shortcut the catalogue declares is carried by every item of that
+   name** — ⌘0, ⇧⌘0, ⌘J, ⇧⌘A.
+
+**THE FIRST VERSION OF CLAIM 2 COULD NOT CATCH THE DEFECT IT WAS WRITTEN FOR.**
+It asked whether the combination existed anywhere in the bar. Re-declaring
+⌘A for Select All — the real historical defect — **passed**, because AppKit's
+own Edit > Select All already holds ⌘A, so the key was "built", on somebody
+else's item. Matching the title was not enough either: the catalogue's item is
+titled "Select All" too, so it would have matched Edit's. What settles it is
+that every item in the bar carrying the declared title must carry the declared
+key — a dropped item is still in the bar, keyless, and that keyless twin is the
+evidence. With that, the control fails (rc=1) and the real state passes (rc=0).
+
+Both claims have a positive control: a duplicated line in the dump is caught
+(`⌘S is bound to 2 items`), and the re-declared ⌘A is caught.
+
+**One declared shortcut is absent from the menu bar, and that is correct.**
+17 declared, 16 built as menu items. ⌘K is a zero-opacity `Button` inside a
+`.background` that focuses the command bar — a VIEW shortcut, which is rightly
+not in `NSApp.mainMenu`. The check deliberately holds claim 2 against
+`MenuCatalogue` only, because asserting it over every `.keyboardShortcut` in
+`GAWPApp` would fail on working code.
+
+And the existing tests do not cover this: `MenuCatalogueTests.shortcutsAreUnique`
+and `leavesSystemShortcutsAlone` both iterate `MenuCatalogue.all` and never see
+the 13 shortcuts hardcoded in `GAWPApp.swift`. Only 3 of the catalogue's 88
+commands carry a key, so between them the two source-level tests were checking
+three bindings out of seventeen. The dump sees all of them.
+
+### 2026-12-20 — the shortcut table, and the parse that saw four of sixteen
+
+`INTERFACE.md` item 1's "full shortcut table" is now in `README.md`, under
+Accessibility, because a keyboard map is an accessibility feature before it is
+a convenience: it is how the app is used without a trackpad. **30 shortcuts**,
+grouped by menu, excluding the items macOS adds for itself.
+
+**It is not a hand-written list.** `scripts/menu-check.sh` compares it against
+what `--dumpmenus` shows `NSApp.mainMenu` to hold, in both directions: a
+shortcut added without a row fails the gate, and a row the app does not build
+fails it. Both controls run — inserting `⌥⌘9 Invent a Shortcut` is caught as
+in-the-table-not-in-the-bar, and deleting the `⌥⌘6 Lines` row is caught as
+in-the-bar-not-in-the-table.
+
+**AND THE TABLE IS WHY CLAIM 2 WAS NOT ENOUGH.** The check's second claim
+parses `MenuCatalogue.swift` for `key: "x"` literals, and found **four**. The
+bar carries sixteen GAWP shortcuts. The Show menu's ⌥⌘1–6 come from
+`styleKeys[st]` through `styleEntries(_:withKeys:)`, computed rather than
+written, and the Workspace menu's ⌘1–4 are built in `GAWPApp` — so a source
+parse saw a quarter of them and reported green. Comparing against the BAR
+covers all sixteen whatever constructed them, which is the whole reason the
+declaration now lives in the README rather than in a regex.
+
+The bar: 38 shortcuts across 38 items, 8 of them macOS's own.

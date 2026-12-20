@@ -1156,6 +1156,62 @@ vision and a greyscale print and still says where the line falls. The
 threshold on the key and the one `select residues well supported by density`
 uses are the same number, read from the same place.
 
+
+**And every one of them has a key, which is checked against the menu bar macOS
+actually built.**
+
+A keyboard map is an accessibility feature before it is a convenience: it is
+how the app is used without a trackpad. GAWP's full map is below, and it is not
+a hand-written list — `scripts/menu-check.sh` runs the app with `--dumpmenus`,
+walks `NSApp.mainMenu`, and fails the gate if this table and the real menu bar
+disagree in either direction. A shortcut added without a row here fails, and a
+row here that the app does not build fails.
+
+That check exists because the opposite happened twice. ⌘0 was once bound to two
+items, and the catalogue once declared ⌘A for Select All while AppKit built
+that item with no key at all — the Edit menu's own Select All holds ⌘A, and
+**SwiftUI drops the loser silently**, leaving the menu printing a key that does
+nothing.
+
+<!-- MENU-CHECK: the table below is verified against --dumpmenus. -->
+
+| keys | menu | what it does |
+|---|---|---|
+| `⌘O` | File | Open Structure… |
+| `⌘S` | File | Save Session… |
+| `⌘E` | File | Export Figure… |
+| `⌘Z` | Edit | Undo |
+| `⇧⌘Z` | Edit | Redo |
+| `⌘X` | Edit | Cut |
+| `⌘C` | Edit | Copy |
+| `⌘V` | Edit | Paste |
+| `⌘A` | Edit | Select All |
+| `⌘0` | View | Look at Everything |
+| `⇧⌘0` | View | Look at the Ligand |
+| `⌘J` | View | Look at Selection |
+| `⌥⌘I` | View | Show or Hide Script |
+| `⌥⌘B` | View | Show or Hide Sequence |
+| `⇧⌘F` | View | Focus Mode |
+| `⌥⌘F` | View | Find Residue or Motif… |
+| `⌘]` | View | Zoom In |
+| `⌘[` | View | Zoom Out |
+| `⌥⌘0` | View | Fit Chain |
+| `⇧⌘A` | Select | Select None |
+| `⌥⌘1` | Show | Cartoon |
+| `⌥⌘2` | Show | Ribbon |
+| `⌥⌘3` | Show | Sticks |
+| `⌥⌘4` | Show | Spheres |
+| `⌥⌘5` | Show | Surface |
+| `⌥⌘6` | Show | Lines |
+| `⌘1` | Workspace | Canvas |
+| `⌘2` | Workspace | Script |
+| `⌘3` | Workspace | Timeline |
+| `⌘4` | Workspace | Sheet |
+
+macOS adds its own items to the application and Window menus — Hide, Quit,
+Minimize, Dictation, Emoji & Symbols — and those are not listed here because
+GAWP does not choose them.
+
 ## 🔒 Network, privacy and the ledger
 
 **Tests never touch the network.** Fixtures are committed, and connector tests

@@ -1954,6 +1954,22 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # BOTH EXIT 0 WHATEVER HAPPENS, so both cases assert on the OUTPUT. An
   # exit-code check here would pass with the menu disconnected, which is
   # the failure the instrument was written for.
+  # ── AND THE SHORTCUTS BESIDE THOSE ITEMS ───────────────────────────
+  #
+  # The stage below proves a menu item FIRES. It says nothing about the key
+  # printed beside it, and that is where both known menu defects lived: ⌘0
+  # was once bound twice, and the catalogue declared `key: "a"` for Select All
+  # while AppKit built that item with no key equivalent at all, because the
+  # Edit menu's own Select All holds ⌘A and SwiftUI drops the loser silently.
+  # Nothing ran `--dumpmenus` until `menu-check.sh`.
+  stage "interaction · the keys printed beside the items"
+  if ! ./scripts/menu-check.sh > /tmp/gawp-ci-menukeys.log 2>&1; then
+    echo "a menu shortcut is not what the catalogue says it is:" >&2
+    cat /tmp/gawp-ci-menukeys.log >&2
+    exit 1
+  fi
+  grep -E '^  ✔ (no shortcut|the README table)' /tmp/gawp-ci-menukeys.log
+
   stage "interaction · the menu bar, into the script"
   m_log=/tmp/gawp-ci-menu.log
   set +e
