@@ -29177,3 +29177,55 @@ the `show atoms without shadows` it would route to is itself a no-op, because
 are on every figure by default since the loader began emitting the decoration.
 Routing a refusal to a silent no-op would be strictly worse than the refusal,
 so it stays until an off-switch exists.
+
+### 2026-12-20 — the reachability test passed ten types on prose
+
+`ReachabilityTests` exists to catch a public type no other module can reach.
+It searched the RAW TEXT of the other modules, comments included — so a type
+was "reached" if anybody had written its name in a sentence.
+
+**`GAWPRender.Scene` is the clearest case.** A 100-line public struct —
+layers, named selections, cached DSSP and SASA, an `apply(_:)` that replays a
+whole script — referenced by nothing: not one other module, not its own.
+`SceneState`, `JournalledScene` and `SceneRenderer` do that work. It passed
+for as long as the test has existed, on two separate blindnesses at once:
+
+1. `GAWPApp` writes `var body: some SwiftUI.Scene`, and a word search for
+   `Scene` found SwiftUI's unrelated protocol.
+2. Four doc comments in other modules name `Scene.decorations` in prose.
+
+Both are closed. A lookbehind drops anything preceded by a dot, so a qualified
+`Module.Name` no longer vouches for an unrelated `Name`; and line comments are
+stripped before the search. Stripping comments can only flag MORE types than
+it should, never fewer, so it cannot hide an unreachable one.
+
+**It flagged ten at once**, each then checked for a reference in CODE in any
+module including its own:
+
+- Reached through a public MEMBER rather than by name — another module reads
+  `BondTable.bonds`, `AssertionVersion.residues`, `ExportPlan.contents`:
+  `Bond`, `AssertedResidue`, `ExportContent`.
+- Used only inside their own module: `NumberingFrame`, `RenderAttributes`,
+  `Marking`, `RibbonProfile`.
+- A test double by design — R7 forbids a test to reach the network, so the
+  audited fetch path runs against recorded fixtures through it:
+  `NoTransport`.
+- **Genuinely wired to nothing: `AnnotationSet` and `GAWPRender.Scene`.**
+
+`AnnotationSet` is a Codable set of asserted annotations with no writer and no
+reader anywhere in `Sources` — only its own tests construct it. `ExecuteScript`
+carries a comment saying it exists so "the set survives save and load", and
+that comment is the stated reason a second type was not written; nothing
+encodes or decodes it, and annotations persist the way everything else does, as
+lines in the script. No spec in this repository asks for a sidecar file.
+
+Both are exempted with that written beside them rather than deleted in the
+same change that fixed the test — an exemption list is exactly where a dead
+type goes to hide, so the entry says it is not accounted for. **A deletion is
+its own commit with its own gate, and whether the annotation sidecar is wanted
+is Marc's call, not mine.**
+
+Two inversions settle the claim. With comments stripped and `Scene`
+unexempted, the test FAILS and names `GAWPRender.Scene`. With prose counted
+again and `Scene` still unexempted, it PASSES — the old test provably could
+not catch it.

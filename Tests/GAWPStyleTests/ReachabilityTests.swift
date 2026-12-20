@@ -66,15 +66,26 @@ struct ReachabilityTests {
                                          includingPropertiesForKeys: nil)
                 else { continue }
                 for file in others where file.pathExtension == "swift" {
-                    elsewhere += (try? String(contentsOf: file,
-                                              encoding: .utf8)) ?? ""
+                    elsewhere += ReachabilityTests.code(
+                        (try? String(contentsOf: file, encoding: .utf8)) ?? "")
                 }
             }
 
             for name in declared.sorted()
             where !ReachabilityTests.exempt.contains(name) {
                 // Word boundaries, so `Bond` does not match `BondTable`.
-                let pattern = "\\b\(NSRegularExpression.escapedPattern(for: name))\\b"
+                //
+                // **AND NOT A QUALIFIED REFERENCE TO SOMEBODY ELSE'S TYPE,
+                // 2026-12-20.** `GAWPRender.Scene` is a public struct that
+                // no module mentions — not even its own — and this test
+                // passed it for as long as it has existed, because
+                // `GAWPApp` writes `var body: some SwiftUI.Scene`. A word
+                // search for `Scene` found SwiftUI's protocol and called the
+                // struct reached. The lookbehind drops anything preceded by
+                // a dot, so a qualified `Module.Name` no longer vouches for
+                // an unrelated `Name`.
+                let pattern = "(?<![.\\w])"
+                    + "\(NSRegularExpression.escapedPattern(for: name))\\b"
                 let found = elsewhere.range(of: pattern, options: .regularExpression)
                 if found == nil { unreached.append("\(module).\(name)") }
             }
@@ -278,7 +289,82 @@ struct ReachabilityTests {
         // unreachable; recorded here rather than silently exempted, because
         // the difference matters if anyone ever wants `warn`.
         "IllegibleTypePolicy",
+
+        // **THE TEN THIS TEST PASSED ON PROSE, triaged 2026-12-20.** Each
+        // had been "reached" only by another module's COMMENT; stripping
+        // comments flagged all ten at once. Every one was then checked for a
+        // reference in CODE, in any module including its own, and the answer
+        // is written beside it — because an exemption list is exactly where
+        // a dead type goes to hide, and "it was on the list" is not a reason.
+        //
+        // Reached through a public MEMBER rather than by name: another
+        // module reads `BondTable.bonds`, `AssertionVersion.residues` and
+        // `ExportPlan.contents`, so it handles these values without ever
+        // writing the type.
+        "Bond", "AssertedResidue", "ExportContent",
+
+        // Used inside their own module and nowhere else, which is what
+        // `internal` would say if these were not part of a public initialiser
+        // somewhere: `NumberingFrame` in `AssertedAnnotations`,
+        // `RenderAttributes` in `Alignment`, `Marking` in
+        // `ImpostorRenderer`, `RibbonProfile` in `RibbonMesh`.
+        "NumberingFrame", "RenderAttributes", "Marking", "RibbonProfile",
+
+        // The offline transport, and tests are the only caller BY DESIGN:
+        // `BUILD.md` R7 forbids a test to reach the network, so the audited
+        // fetch path is exercised against recorded fixtures through this and
+        // the real `URLSessionTransport` is the production half.
+        "NoTransport",
+
+        // **AND TWO THAT ARE GENUINELY NOT WIRED TO ANYTHING.** Listed here
+        // to keep this test honest about the rest, NOT because they are
+        // accounted for:
+        //
+        // `AnnotationSet` is a Codable set of asserted annotations with no
+        // writer and no reader anywhere in `Sources` — only its own tests
+        // construct it. `ExecuteScript` carries a comment saying it exists
+        // so "the set survives save and load", which is the justification
+        // given for not writing a second type; nothing encodes or decodes
+        // it, and annotations in fact persist the way everything else does,
+        // as lines in the script. No spec in this repository asks for a
+        // sidecar file.
+        //
+        // `GAWPRender.Scene` is a 100-line public struct — layers, named
+        // selections, cached DSSP and SASA, and an `apply(_:)` that replays
+        // a whole script — that NOTHING references, not one other module and
+        // not its own. `SceneState`, `JournalledScene` and `SceneRenderer`
+        // do this work. It passed for as long as this test has existed
+        // because `GAWPApp` writes `var body: some SwiftUI.Scene`.
+        //
+        // Both are kept rather than deleted in the same change that fixed
+        // the test: a deletion is its own commit with its own gate, and
+        // `AnnotationSet` may be the save format task 4.8 was written
+        // towards. Raised for Marc rather than decided here.
+        "AnnotationSet", "Scene",
     ]
+
+    /// **A COMMENT IS NOT A CALL — 2026-12-20.**
+    ///
+    /// This test searched the RAW TEXT of other modules, comments included.
+    /// `GAWPRender.Scene` is a public struct that nothing anywhere
+    /// references — not one other module, not even its own — and it passed
+    /// for as long as this test has existed, vouched for by four pieces of
+    /// PROSE: `/// Scene state with no mutating surface except apply.` in
+    /// `CommandLayer`, and three comments naming `Scene.decorations` in
+    /// `RibbonOptions` and `ParserClauses`. A type is not reachable because
+    /// somebody wrote its name in a sentence about it.
+    ///
+    /// Line comments only. A `//` inside a string literal would be stripped
+    /// too, which can only cause this test to flag MORE types than it
+    /// should — never fewer — so it cannot hide an unreachable one.
+    static func code(_ text: String) -> String {
+        text.components(separatedBy: "\n")
+            .map { line -> String in
+                guard let r = line.range(of: "//") else { return line }
+                return String(line[line.startIndex..<r.lowerBound])
+            }
+            .joined(separator: "\n")
+    }
 
     static var root: URL {
         URL(fileURLWithPath: #filePath)
