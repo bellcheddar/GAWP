@@ -998,8 +998,19 @@ enum Vocab {
     /// protein as cartoon with shadows` and a PROPERTY in `label the protein
     /// with residue name`; a blanket rename would break both. Only verbs
     /// whose canonical form takes `to` accept these.
+    /// **THIS SET AND `prepositionSynonyms` MUST AGREE, AND ON 2026-12-20
+    /// THEY DID NOT.** This one decides which words are RECOGNISED as a
+    /// target head; that one decides what each is rewritten to. A word in the
+    /// second but not the first is never reached, because the parser never
+    /// offers it for translation — the statement parses, the modifier is
+    /// simply not there, and the run is silent.
+    ///
+    /// `on` was missing from both. Adding it to `prepositionSynonyms` alone
+    /// changed nothing at all, which is how the second table was found. Only
+    /// `.align` and `.compare` are in `takesTarget`, so a word added here
+    /// reaches those two verbs and nothing else.
     static let targetSynonyms: Set<String> = [
-        "with", "against", "onto", "versus", "vs", "v",
+        "with", "against", "onto", "on", "versus", "vs", "v",
     ]
 
     /// **Prepositions a verb accepts in place of its canonical one.**
@@ -1015,9 +1026,23 @@ enum Vocab {
     /// still give one form out.
     static let prepositionSynonyms: [Verb: [String: String]] = [
         // §4: `compare STRUCT to STRUCT`, `align NOUN to NOUN`.
-        .compare: ["with": "to", "against": "to", "onto": "to",
+        //
+        // **`on` WAS MISSING, AND ITS ABSENCE WAS SILENT — 2026-12-20.**
+        // `onto` was here and `on` was not, so `superpose 1crn onto 1ubq`
+        // computed an alignment and `superpose 1crn on 1ubq` did NOTHING: the
+        // statement parsed, the verb resolved to `align`, and the run printed
+        // no alignment line and no refusal. Measured by pixel diff — a figure
+        // with that line and one without differ by **0 pixels of 1,104,250**,
+        // where two renders of one binary differ by 1.
+        //
+        // That is the worst of the three outcomes. A refusal tells the user
+        // to rephrase; silence tells them it worked. And `superpose this on
+        // that` is how the operation is said out loud — Marc wrote exactly
+        // that phrasing when he asked for a second structure to be
+        // superposed by default, which is how this was found.
+        .compare: ["with": "to", "against": "to", "onto": "to", "on": "to",
                    "versus": "to", "vs": "to", "v": "to"],
-        .align:   ["with": "to", "against": "to", "onto": "to",
+        .align:   ["with": "to", "against": "to", "onto": "to", "on": "to",
                    "versus": "to", "vs": "to", "v": "to"],
         // §4: `label NOUN with PROPERTY`. `by` is what `colour` uses for the
         // same idea, so a user who has just typed `colour the protein by

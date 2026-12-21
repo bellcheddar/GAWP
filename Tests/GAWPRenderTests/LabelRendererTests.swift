@@ -60,7 +60,7 @@ struct LabelRendererTests {
         var pixels = [UInt8](repeating: 255, count: 400 * 200 * 4)
         let before = pixels
         let placed = LabelRenderer.Placed(
-            text: "ATP355", at: CGPoint(x: 200, y: 100), depth: 1)
+            text: "ATP355", at: CGPoint(x: 200, y: 100))
         LabelRenderer.draw([placed], into: &pixels,
                            width: 400, height: 200, points: 12, dpi: 150)
         #expect(pixels != before, "the label drew nothing")

@@ -32,30 +32,48 @@ import simd
 /// `placeAnnotations`, in the same file, already used `Double(ndc.z)`. One
 /// field named `depth`, two different quantities, one sort.
 ///
-/// **WHICH OF THESE THE PRODUCT ACTUALLY CALLS — COUNTED, NOT ASSUMED.**
-/// Four of the five tests below exercise `place(residues:)`, and that
-/// function has **no callers in `Sources/` at all**; `placeAnnotations` has
-/// six and was already correct. So the arithmetic those four pin down is
-/// real, but it was dead when it was wrong:
+/// **WHICH OF THESE THE PRODUCT CALLS — COUNTED TWICE, BECAUSE THE FIRST
+/// COUNT WAS WRONG.** On 2026-12-20 I reported `place(residues:)` as having
+/// **0 callers** and put its deletion to Marc on that basis. He agreed, I
+/// deleted it, and the build broke on `GAWPApp.swift:18008`, which calls it.
 ///
-/// | placer | callers in `Sources/` | depth held | live bug |
+/// The grep said `place(residues:`, and the call site reads
+///
+///     let placed = ViewportLabels.place(
+///         residues: residues, in: structure,
+///
+/// so `place(` and `residues:` are on DIFFERENT LINES and no line-based
+/// pattern could ever match it. Re-counted by joining each file and
+/// stripping comments first:
+///
+/// | placer | callers | called from | serves |
 /// |---|---|---|---|
-/// | `ViewportLabels.place(residues:)` | **0** | was `clip.w` | no — uncalled |
-/// | `ViewportLabels.placeAnnotations` | 6 | `ndc.z` | no — already right |
-/// | `MeasurementLines.place` | 5 | sorted on `clip.w` | **YES** |
-/// | `LabelRenderer.place` | 2 | sets `clip.w`, **read by nothing** | no |
+/// | `ViewportLabels.place(residues:)` | 1 | `GAWPApp` | the live viewport |
+/// | `ViewportLabels.placeAnnotations` | 2 | `GAWPApp` | the live viewport |
+/// | `MeasurementLines.place` | 3 | `ExecuteScript`, `GAWPApp` | both |
+/// | `LabelRenderer.place` | 2 | `ExecuteScript` | exported figures |
 ///
-/// **The one that mattered is the measurement overlay**, whose sort really
-/// did run on the constant 1 in every exported figure, so its lines
-/// composited in arbitrary order. Measured: re-rendering 1ATP's 22 hydrogen
-/// bonds moves **256 pixels** where two renders of one binary move 1.
-/// `measurementLinesOrdered` below is the test that covers that path.
+/// **That is the whole explanation, and it is not a duplicate.**
+/// `ViewportLabels` draws labels on screen in the app; `LabelRenderer` draws
+/// them into exported figures. Two placers, two destinations. The pixel diff
+/// that read **0 of 1,104,250** was taken on an EXPORTED figure, which never
+/// touches `ViewportLabels` — so it measured the wrong surface and I read its
+/// zero as "nothing calls this" rather than "exports do not". The depth fix
+/// in `place(residues:)` is live, and it is the app's own on-screen residue
+/// labels that it fixed.
 ///
-/// Two loose ends are recorded rather than quietly tidied:
-/// `place(residues:)` is public, tested, and called by nothing, and
-/// `LabelRenderer.Placed.depth` is set on every label and read nowhere — a
-/// field is not a feature. Whether each is deleted or wired is a decision
-/// with a user in it, not a thing to guess at.
+/// **The one that mattered for exports is the measurement overlay**, whose
+/// sort really did run on the constant 1 in every exported figure, so its
+/// lines composited in arbitrary order. Measured: re-rendering 1ATP's 22
+/// hydrogen bonds moves **256 pixels** where two renders of one binary move
+/// 1. `measurementLinesOrdered` below covers that path.
+///
+/// **ONE LOOSE END IS CLOSED, THE OTHER WAS NOT A LOOSE END.** Marc ruled on
+/// both on 2026-12-20. `LabelRenderer.Placed.depth` — set on every exported
+/// label, read by no code, and identically 1 under the orthographic
+/// projection — is **deleted**; the compiler confirmed nothing read it.
+/// `place(residues:)` **stays**, because the evidence I gave for deleting it
+/// was wrong, and a decision taken on wrong evidence is not a decision.
 @Suite("Label depth orders the figures the product renders")
 struct LabelDepthOrderTests {
 

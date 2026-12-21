@@ -29344,6 +29344,9 @@ two renders of one binary move **1** — 256× the noise floor.
 
 Two loose ends are recorded rather than quietly tidied: `place(residues:)` is
 public, tested and called by nothing, and `LabelRenderer.Placed.depth` is set
+<!-- SUPERSEDED 2026-12-20: `place(residues:)` HAS a caller — `GAWPApp.swift:18008`.
+     The 0-caller reading came from a line-based grep that cannot see a call split
+     across two lines. See the 2026-12-20 entry at the end of this file. -->
 on every label and read nowhere. A field is not a feature. Whether each is
 deleted or wired is a decision with a user in it.
 
@@ -29357,6 +29360,7 @@ by tests, reached by no production path.
 |---|---|
 | `AnnotationSet` | referenced by nothing in `Sources/`; only caller is `AssertedAnnotationTests`; no spec asks for a sidecar |
 | `GAWPRender.Scene` | the only `\bScene\b` outside GAWPRender is `some SwiftUI.Scene`; inside it, only its own declaration; four COMMENTS name it, which is how the reachability test passed it |
+<!-- SUPERSEDED 2026-12-20: the row below says 0 callers. It has 1. -->
 | `ViewportLabels.place(residues:)` | 0 callers; had a real depth bug that could not affect a figure |
 | `LabelRenderer.Placed.depth` | set on every label the product places, read by no code; and `clip.w` is 1 under the projection every figure uses |
 
@@ -29672,3 +29676,114 @@ Marc's instruction when he set the target was that the figure *"should not act
 as a gate or rule"*, and this is why that was the right call: the number is
 0.3% from where accepting one broken sentence would have put it, and the app
 would have been worse.
+
+### 2026-12-20 — Marc answered the five, and one of my five was wrong
+
+He answered all five on the decision page: **delete** on all four unreachable-code
+items, **defer** on multi-window, with a note that a second structure should load
+on the same canvas and be superposed on the current one by default.
+
+**Three deletions landed. The fourth was withdrawn, because my evidence for it
+was wrong.**
+
+| item | decision | outcome |
+|---|---|---|
+| `AnnotationSet` + `AnnotationError` | delete | **deleted**, 45 lines, with 4 tests |
+| `GAWPRender.Scene` (+ `SceneLayer`, `SceneError`, `ResolvedScene`) | delete | **deleted**, the whole 335-line file, with its 14 tests |
+| `ViewportLabels.place(residues:)` | delete | **WITHDRAWN — it is called** |
+| `LabelRenderer.Placed.depth` | delete | **deleted**, field and assignment |
+
+#### The withdrawal, and the method error behind it
+
+I told Marc `place(residues:)` had **0 callers**. It has one, and the build broke
+on it within a minute of the deletion: `GAWPApp.swift:18008`. The call site reads
+
+    let placed = ViewportLabels.place(
+        residues: residues, in: structure,
+
+so `place(` and `residues:` are on **different lines**, and the grep I counted
+with — `place(residues:` — could never have matched it. Re-counted by joining
+each file and stripping comments first:
+
+| placer | callers | called from | serves |
+|---|---|---|---|
+| `ViewportLabels.place(residues:)` | 1 | `GAWPApp` | the live viewport |
+| `ViewportLabels.placeAnnotations` | 2 | `GAWPApp` | the live viewport |
+| `MeasurementLines.place` | 3 | `ExecuteScript`, `GAWPApp` | both |
+| `LabelRenderer.place` | 2 | `ExecuteScript` | exported figures |
+
+**It is not a duplicate, and the earlier table was wrong in every row.**
+`ViewportLabels` draws labels on screen; `LabelRenderer` draws them into
+exported figures. Two placers, two destinations.
+
+And the pixel diff that read **0 of 1,104,250** was taken on an EXPORTED figure,
+which never touches `ViewportLabels`. It measured the wrong surface. I read its
+zero as "nothing calls this" when it meant "exports do not call this" — so the
+depth fix in `place(residues:)` was LIVE all along, and what it fixed was the
+app's own on-screen residue labels.
+
+The three real deletions were each confirmed by the compiler, which is the check
+this one failed: removing them broke nothing. That is the only caller count that
+cannot be fooled by a line break.
+
+#### `superpose this on that` did nothing, and said nothing
+
+Marc's note is what found it. Chasing "superposed by default", I ran
+`superpose 1crn on 1ubq` and the run printed **no alignment line and no
+refusal** — four other statements in the same script each reported. Pixel diff
+with and against that line: **0 of 1,104,250**, where two renders of one binary
+differ by 1.
+
+Isolated by minimal pair — it is the PREPOSITION, not the verb:
+
+| form | result |
+|---|---|
+| `align 1crn to 1ubq` | RMSD 12.58 Å over 46 atoms |
+| `superpose 1crn to 1ubq` | RMSD 12.58 Å |
+| `superpose 1crn onto 1ubq` | RMSD 12.58 Å |
+| `superpose 1crn against 1ubq` | RMSD 12.58 Å |
+| `superpose 1crn **on** 1ubq` | **silent** |
+
+`onto` was a spelling and the bare `on` was not. Silence is the worst of the
+three outcomes: a refusal tells the user to rephrase, nothing tells them it
+worked. And `superpose this on that` is how the operation is said out loud —
+Marc wrote exactly that phrasing.
+
+**It needed edits to TWO tables, and the first one alone changed nothing.**
+`prepositionSynonyms` says what a preposition is rewritten to;
+`targetSynonyms` says which words are recognised as a target head at all. A word
+in the first but not the second is never offered for translation. Adding `on`
+to `prepositionSynonyms` left the canonical form still reading `on`, which is
+how the second table was found. Both now carry a note saying they must agree.
+Only `.align` and `.compare` are in `takesTarget`, so the widening reaches two
+verbs: `show the waters on the ligand` is still refused, asserted as a refusal
+in the new test.
+
+#### A test that silently stopped being a test
+
+The suite came back **3,427** where my arithmetic said 3,428. Chasing the one
+missing test found that my deletion of `encodingIsStable` had taken one line too
+many and removed the `@Test` annotation from `alwaysHasCurrent` — which also
+inherited the deleted test's doc comment about deterministic bytes. It compiled,
+it ran nothing, and no check but the count noticed. Restored.
+
+Swept every test file for the same shape — a function that asserts but carries no
+`@Test` — and found 2 candidates, both legitimate private helpers using
+`#require`. So the only instance was the one I had just made.
+
+**First run of the suite exited 0 with three failures and no count line**, which
+is why the exit code is never the reading. The failure was my own control
+sentence: `show the waters on the ligand` does not parse at all, so the test
+threw where it expected a different rendering. Rewritten as an expected refusal,
+plus a positive assertion that `around` — the proximity spelling that does work
+there — still renders `show the water within 5 Å of the ligand`.
+
+**Coverage did not move, and that is the point.** After the `on` fix:
+understood 97.5%, dead 0.6% (2), silent 0, refused 1.9% (6) — identical. The
+corpus does not contain `superpose X on Y`, so a statement that parsed and did
+nothing at all was invisible to the metric in both directions: it never counted
+as refused, and fixing it never counted as understood. This morning's note said
+the metric measures whether a sentence is ACCEPTED rather than whether anything
+happens; this is the same blind spot from the other side. The gate caught the
+stale test count (README said 3,445, the run reported 3,428) and nothing
+anywhere caught the silent `align`. Marc's own phrasing did.

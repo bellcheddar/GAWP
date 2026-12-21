@@ -24,24 +24,6 @@ struct AssertedAnnotationTests {
     }
 
     /// THE ACCEPTANCE CRITERION: "survives save/load; shareable."
-    @Test("an annotation set round-trips through its file format")
-    func roundTrips() throws {
-        var set = AnnotationSet(annotations: [Self.triad()])
-        set.annotations[0].revise(
-            text: "the catalytic triad, confirmed by mutagenesis",
-            residues: Self.triad().residues)
-
-        let data = try set.encoded()
-        let back = try AnnotationSet.decoded(data)
-        #expect(back == set, "the set did not survive save/load")
-        #expect(back.annotations[0].version == 2)
-        #expect(back.annotations[0].history.count == 2)
-        #expect(back.annotations[0].text.contains("mutagenesis"))
-    }
-
-    /// §2: "versioned" means HISTORY, not a mutable field. A colleague must be
-    /// able to see that the triad was called something else last month, and
-    /// when it changed — that is the whole difference from a lab-book photo.
     @Test("a revision appends; the previous claim stays readable")
     func revisionIsHistory() {
         var a = Self.triad()
@@ -67,11 +49,25 @@ struct AssertedAnnotationTests {
     func frameIsRecorded() throws {
         let authorFramed = Self.triad()
         #expect(authorFramed.frame == .author)
-        // The frame survives the file, because an annotation that loses it is
-        // the lab-book photo again in a different format.
-        let data = try AnnotationSet(annotations: [authorFramed]).encoded()
-        let back = try AnnotationSet.decoded(data)
-        #expect(back.annotations[0].frame == .author)
+        // **The frame has to survive being written and read back**, because
+        // an annotation that loses it means taking the lab-book photo again
+        // in a different format.
+        //
+        // This used to be checked through `AnnotationSet`, the sidecar file
+        // format, which was deleted on 2026-12-20 on Marc's ruling: nothing
+        // in the app ever wrote one or read one. The CLAIM is not about that
+        // format though — it is about the annotation keeping its frame
+        // through `Codable`, which is what the figure's embedded script
+        // actually stores. So it is made directly, and now covers the path
+        // that ships rather than the one that did not.
+        let enc = JSONEncoder()
+        enc.dateEncodingStrategy = .iso8601
+        let dec = JSONDecoder()
+        dec.dateDecodingStrategy = .iso8601
+        let back = try dec.decode(AssertedAnnotation.self,
+                                  from: enc.encode(authorFramed))
+        #expect(back.frame == .author,
+                "the author frame did not survive encoding: \(back.frame)")
 
         // And UniProt numbering is expressible, which is the most DURABLE
         // choice: it survives being reopened against a different construct of
@@ -79,9 +75,10 @@ struct AssertedAnnotationTests {
         let uniprot = AssertedAnnotation(
             structureID: "1ubq", frame: .uniprot("P0CG48"),
             text: "the hydrophobic patch", residues: [])
-        let d2 = try AnnotationSet(annotations: [uniprot]).encoded()
-        #expect(try AnnotationSet.decoded(d2).annotations[0].frame
-                == .uniprot("P0CG48"))
+        let back2 = try dec.decode(AssertedAnnotation.self,
+                                   from: enc.encode(uniprot))
+        #expect(back2.frame == .uniprot("P0CG48"),
+                "the UniProt frame did not survive encoding: \(back2.frame)")
     }
 
     /// Rot must be DETECTABLE. If the residue at a recorded position is not
@@ -123,32 +120,6 @@ struct AssertedAnnotationTests {
         // method name says "residues that no longer match", which is an
         // absence of evidence, not a validation.
         #expect(uniprot.residuesThatNoLongerMatch(in: s).isEmpty)
-    }
-
-    /// Deterministic bytes are not cosmetic: these files sit in a repo beside
-    /// a paper, and a set whose bytes change when nothing changed produces
-    /// diffs that hide the edits that matter.
-    @Test("encoding is deterministic")
-    func encodingIsStable() throws {
-        let set = AnnotationSet(annotations: [Self.triad()])
-        let a = try set.encoded()
-        let b = try set.encoded()
-        #expect(a == b, "two encodings of the same set differed")
-        let text = String(decoding: a, as: UTF8.self)
-        #expect(text.contains("catalytic triad"))
-    }
-
-    /// A future format must be REFUSED rather than misread. Guessing at a
-    /// newer file's meaning is how institutional knowledge gets silently
-    /// corrupted.
-    @Test("a newer file format is refused")
-    func futureFormatRefused() throws {
-        var set = AnnotationSet(annotations: [Self.triad()])
-        set.formatVersion = 99
-        let data = try set.encoded()
-        #expect(throws: AnnotationError.self) {
-            _ = try AnnotationSet.decoded(data)
-        }
     }
 
     @Test("an annotation always has a current version")

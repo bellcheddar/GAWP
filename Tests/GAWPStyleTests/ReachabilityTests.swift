@@ -257,7 +257,7 @@ struct ReachabilityTests {
 
         // Internal machinery of one module's own algorithms.
         "NeighbourGrid", "PageAlignedStorage", "RenderQueues",
-        "ResolvedScene", "SurfaceMesh", "FrameScheduler", "SceneLayer",
+        "SurfaceMesh", "FrameScheduler",
         "InterleavedMesh", "ProgressiveAccumulator", "IntersectionStrategy",
         "Superpose", "Superposition", "ChainPair", "ComponentRef",
         "ResidueCategory", "ResidueChemistry", "ResiduePair", "CovalentRadius",
@@ -316,31 +316,27 @@ struct ReachabilityTests {
         // the real `URLSessionTransport` is the production half.
         "NoTransport",
 
-        // **AND TWO THAT ARE GENUINELY NOT WIRED TO ANYTHING.** Listed here
-        // to keep this test honest about the rest, NOT because they are
-        // accounted for:
+        // **AND THE TWO THAT WERE GENUINELY NOT WIRED TO ANYTHING ARE
+        // GONE — 2026-12-20.** `AnnotationSet` and `GAWPRender.Scene` were
+        // exempted here with a note saying plainly that they were not
+        // accounted for, because deleting public API is Marc's call and not
+        // this test's. He ruled delete on both, and they are deleted: there
+        // is nothing left to exempt.
         //
-        // `AnnotationSet` is a Codable set of asserted annotations with no
-        // writer and no reader anywhere in `Sources` — only its own tests
-        // construct it. `ExecuteScript` carries a comment saying it exists
-        // so "the set survives save and load", which is the justification
-        // given for not writing a second type; nothing encodes or decodes
-        // it, and annotations in fact persist the way everything else does,
-        // as lines in the script. No spec in this repository asks for a
-        // sidecar file.
+        // `AnnotationSet` was a sidecar file format for asserted annotations
+        // that nothing wrote and nothing read. Task 4.8 asks that annotations
+        // "survive save/load" and be "shareable", and they do — verified
+        // before the deletion by running `annotate residue 166 of chain E as
+        // the catalytic aspartate` and finding that line inside the exported
+        // PNG, with the frozen binding recorded in the provenance. The figure
+        // is the shareable artefact; the sidecar was a second answer to a
+        // question already answered.
         //
-        // `GAWPRender.Scene` is a 100-line public struct — layers, named
-        // selections, cached DSSP and SASA, and an `apply(_:)` that replays
-        // a whole script — that NOTHING references, not one other module and
-        // not its own. `SceneState`, `JournalledScene` and `SceneRenderer`
-        // do this work. It passed for as long as this test has existed
-        // because `GAWPApp` writes `var body: some SwiftUI.Scene`.
-        //
-        // Both are kept rather than deleted in the same change that fixed
-        // the test: a deletion is its own commit with its own gate, and
-        // `AnnotationSet` may be the save format task 4.8 was written
-        // towards. Raised for Marc rather than decided here.
-        "AnnotationSet", "Scene",
+        // `GAWPRender.Scene` took `SceneLayer`, `SceneError` and
+        // `ResolvedScene` with it — each was reachable only through it — so
+        // those two names have come out of the internal-machinery list above.
+        // Its 14 tests went too; the only live types they touched were
+        // `Structure` and `DSSP`, and DSSP is covered by 17 other suites.
     ]
 
     /// **A COMMENT IS NOT A CALL — 2026-12-20.**

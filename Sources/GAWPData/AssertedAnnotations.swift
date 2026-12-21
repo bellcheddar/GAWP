@@ -168,51 +168,6 @@ public struct AssertedAnnotation: Sendable, Codable, Equatable {
     }
 }
 
-/// A file of assertions, which is what makes them shareable.
-public struct AnnotationSet: Sendable, Codable, Equatable {
-    /// Format version, so a future reader can refuse a file it does not
-    /// understand instead of misreading it.
-    public var formatVersion = 1
-    public var annotations: [AssertedAnnotation]
-
-    public init(annotations: [AssertedAnnotation] = []) {
-        self.annotations = annotations
-    }
-
-    /// JSON, sorted and pretty-printed.
-    ///
-    /// Deterministic output is not cosmetic: these files will sit in a repo
-    /// beside a paper, and a set whose bytes change when nothing changed
-    /// produces diffs that hide the edits that matter.
-    public func encoded() throws -> Data {
-        let e = JSONEncoder()
-        e.outputFormatting = [.prettyPrinted, .sortedKeys]
-        e.dateEncodingStrategy = .iso8601
-        return try e.encode(self)
-    }
-
-    public static func decoded(_ data: Data) throws -> AnnotationSet {
-        let d = JSONDecoder()
-        d.dateDecodingStrategy = .iso8601
-        let set = try d.decode(AnnotationSet.self, from: data)
-        guard set.formatVersion <= 1 else {
-            throw AnnotationError.unsupportedFormat(set.formatVersion)
-        }
-        return set
-    }
-}
-
-public enum AnnotationError: Error, CustomStringConvertible, Equatable {
-    case unsupportedFormat(Int)
-    public var description: String {
-        switch self {
-        case .unsupportedFormat(let v):
-            return "Annotation file format \(v) is newer than this build "
-                 + "understands. Refusing rather than guessing at its meaning."
-        }
-    }
-}
-
 extension AssertedAnnotation {
     /// Today, in the stamp format frozen bindings use.
     ///

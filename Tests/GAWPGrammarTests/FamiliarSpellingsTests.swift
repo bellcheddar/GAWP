@@ -470,4 +470,55 @@ struct ResidueCodeAndNumberTests {
                     "`\(line)` did not reach the ground")
         }
     }
+
+    /// **`superpose this ON that` DID NOTHING, AND SAID NOTHING — 2026-12-20.**
+    ///
+    /// `onto`, `against`, `with` and `versus` all reached `align`; the bare
+    /// `on` did not. The statement PARSED, the verb resolved to `align`, and
+    /// the modifier was simply absent — so the run printed no alignment line
+    /// and no refusal. Measured before the fix: a figure carrying
+    /// `superpose 1crn on 1ubq` and one without it differ by **0 pixels of
+    /// 1,104,250**, where two renders of one binary differ by 1. After it,
+    /// the run reports `RMSD 12.58 Å over 46 atoms, chains A→A`, which is the
+    /// same number the `to` spelling has always given.
+    ///
+    /// Silence is the worst of the three outcomes. A refusal tells the user
+    /// to rephrase; nothing tells them it worked.
+    ///
+    /// **It took edits to TWO tables.** `prepositionSynonyms` says what a
+    /// preposition is rewritten to, and `targetSynonyms` says which words are
+    /// recognised as a target head at all. A word in the first but not the
+    /// second is never offered for translation. Adding `on` to
+    /// `prepositionSynonyms` alone changed nothing — the canonical form still
+    /// read `on` — which is how the second table was found. This test holds
+    /// both halves: the rewrite, and that it reaches the verb.
+    @Test("superpose A on B is align A to B")
+    func superposeOn() throws {
+        for line in ["superpose 1crn on 1ubq", "align 1crn on 1ubq",
+                     "superpose 1crn onto 1ubq", "align 1crn against 1ubq"] {
+            let got = try render(line)
+            #expect(got == "align 1crn to 1ubq",
+                    "`\(line)` rendered as `\(got)`")
+        }
+        #expect(try render("compare 1crn on 1ubq") == "compare 1crn to 1ubq")
+        // **`on` MUST NOT HAVE LEAKED TO ANY OTHER VERB**, and the control
+        // for that is a REFUSAL, not a different rendering. Only `.align` and
+        // `.compare` are in `takesTarget`, so `show` never offers `on` for
+        // translation and `show the waters on the ligand` is refused with
+        // *Expected end of statement, found "on"* — exactly as it was before
+        // this change.
+        //
+        // The first version of this check asserted that the sentence RENDERED
+        // as something other than `show the waters to the ligand`. It threw
+        // instead of rendering, so the test failed on its own control while
+        // the product was right. `around` is the proximity spelling that
+        // works here; `on` is not one, and that is unchanged.
+        #expect(throws: (any Error).self,
+                "`on` reached a verb that does not take a target") {
+            _ = try render("show the waters on the ligand")
+        }
+        #expect(try render("show the waters around the ligand")
+                == "show the water within 5 Å of the ligand",
+                "the proximity spelling that does work here stopped working")
+    }
 }

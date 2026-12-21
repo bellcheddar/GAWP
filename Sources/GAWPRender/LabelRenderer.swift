@@ -24,10 +24,20 @@ public enum LabelRenderer {
         public let text: String
         /// Screen position, in pixels, origin at the bottom left.
         public let at: CGPoint
-        /// Depth, so a label behind the molecule can be told from one in
-        /// front — a caller that wants to hide occluded labels needs this,
-        /// and one that does not can ignore it.
-        public let depth: Float
+        // **`depth` WAS REMOVED HERE — 2026-12-20, on Marc's ruling.**
+        //
+        // Its comment said a caller wanting to hide occluded labels would
+        // need it. No caller ever wanted to: it was set on every label this
+        // placer produced and **read by no code in `Sources/`**. A field is
+        // not a feature.
+        //
+        // It was also the wrong number. It held `clip.w`, and under the
+        // orthographic projection every GAWP figure uses `clip.w` is
+        // identically 1 — so a caller that did start reading it would have
+        // learnt nothing about distance from any label. If labels should one
+        // day sort or fade by depth, the quantity to hold is `ndc.z`, which
+        // is already computed three lines below and is what
+        // `ViewportLabels.placeAnnotations` uses.
     }
 
     /// Projects a label's anchor to screen space.
@@ -46,8 +56,7 @@ public enum LabelRenderer {
         return Placed(
             text: text,
             at: CGPoint(x: CGFloat((ndc.x * 0.5 + 0.5)) * CGFloat(width),
-                        y: CGFloat((ndc.y * 0.5 + 0.5)) * CGFloat(height)),
-            depth: clip.w)
+                        y: CGFloat((ndc.y * 0.5 + 0.5)) * CGFloat(height)))
     }
 
     /// Draws placed labels into an RGBA pixel buffer.

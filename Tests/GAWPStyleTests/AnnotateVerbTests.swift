@@ -82,20 +82,6 @@ struct AnnotateVerbTests {
                 "the first version was overwritten")
     }
 
-    /// Exportable and shareable: an `AnnotationSet` encodes and decodes, so
-    /// a set survives save and load as a file of its own as well as inside a
-    /// figure's embedded script.
-    @Test("a set survives encoding")
-    func setRoundTrips() throws {
-        let set = AnnotationSet(annotations: [
-            AssertedAnnotation(structureID: "1atp", text: "the pocket",
-                               residues: [AssertedResidue(chain: "E",
-                                                          number: 355)]),
-        ])
-        let back = try AnnotationSet.decoded(set.encoded())
-        #expect(back == set, "an annotation set did not survive a round trip")
-    }
-
     static func structure(_ name: String) throws -> Structure {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
