@@ -75,6 +75,62 @@ public enum UnappliedStatements {
         return out
     }
 
+    /// **A FRAME SCOPE THAT NARROWS, AND IS READ BY NOTHING.**
+    ///
+    /// `Modifier.Kind.overFrames` is one of two kinds in the whole grammar
+    /// that the source tree mentions exactly once, at the line that creates
+    /// it. GRAMMAR.md §8.2 specifies the clause — `over frames 1 to 500`,
+    /// `over the last 100 frames`, `in every 10th frame` — and v1 applies
+    /// none of them. Measured on 1d3z, an NMR ensemble of ten models, where
+    /// `colour residues by RMSF` has something to measure:
+    ///
+    ///     colour residues by RMSF                          16 distinct over 12310 atoms
+    ///     colour residues by RMSF over the trajectory      16 distinct over 12310 atoms
+    ///     colour residues by RMSF over the first 2 frames  16 distinct over 12310 atoms
+    ///     colour residues by RMSF over the last 3 frames   16 distinct over 12310 atoms
+    ///
+    /// The same figure four times, two of those sentences asking for a
+    /// subset of the frames. A caption saying "over the first 2 frames"
+    /// above the ten-model number is the R2 substitution again — the same
+    /// defect as `align … by their ATOMS`, one modifier along, found by the
+    /// same sweep.
+    ///
+    /// **`over the trajectory` IS NOT REPORTED, because it is not wrong.**
+    /// The whole ensemble is exactly what the run uses, so the sentence and
+    /// the figure agree. It is also in two committed fixtures of §12.4's
+    /// worked example and in the phase-3 training data, which is a second
+    /// reason not to touch it: changing what a trained spelling means is a
+    /// retraining matter (`V1_4.md` §3b).
+    ///
+    /// A NOTICE RATHER THAN A REFUSAL, for the narrowing forms too. `over
+    /// the open frames` sits in those same fixtures and that same training
+    /// data, and refusing it would make this the first refusal added to a
+    /// sentence a spec fixture contains. The figure that comes out is still
+    /// a true figure OF THE ENSEMBLE; what was missing is anyone saying so.
+    public static func forFrameScope(statements: [Statement]) -> [Notice] {
+        var seen = Set<String>()
+        var out: [Notice] = []
+        for st in statements {
+            guard let m = st.modifiers.first(where: { $0.kind == .overFrames })
+            else { continue }
+            // The one scope v1 honours by being the whole of what it reads.
+            if m.canonical.lowercased() == "over the trajectory" { continue }
+            guard seen.insert(m.canonical).inserted else { continue }
+            out.append(Notice(
+                verb: st.verb.canonical,
+                reason: "`\(m.canonical)` asks for some of the frames, and "
+                    + "v1 uses every frame it has loaded. What this statement "
+                    + "produced is of the WHOLE ensemble, not of that subset, "
+                    + "so a caption repeating the sentence would describe a "
+                    + "figure GAWP did not make. `at model 1` picks ONE "
+                    + "member and does work — `at frame 1` is refused in as "
+                    + "many words, naming the model form, because v1 has no "
+                    + "trajectory reader and reads an NMR ensemble as models. "
+                    + "`over the trajectory` is what this run already did."))
+        }
+        return out
+    }
+
     /// Formatted the way the CLI prints every other notice: a padded tag,
     /// then the sentence.
     public static func lines(_ notices: [Notice]) -> [String] {

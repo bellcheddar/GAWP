@@ -29915,3 +29915,41 @@ trajectory file is accepted and ignored with no NOT FOUND and no notice. And
 `hide the`, `colour the`, `align the`, `count the` — a verb with a bare article
 and no noun — all parse. Neither is a preposition, so neither was what the
 sweep was looking for; both were in its output anyway.
+
+### `over <frames>` — decided, and the decision is a notice
+
+Recorded above as still open. Resolved the same day, because the sweep for
+*where* the clause appears settled it: `over the trajectory` and `over the open
+frames` are in two committed fixtures of §12.4's worked example **and in the
+phase-3 training data** (`ml/data/phase3/test.jsonl`), and the narrowing forms
+§8.2 specifies — `over the first N frames`, `over the last N frames`, `in every
+Nth frame`, `over frames A to B` — are in **no fixture and no training datum**,
+only in the spec's own grammar block. `over frames 1 to 2` does not even parse.
+
+So refusing the narrowing forms costs nothing and refusing `over the open
+frames` would contradict both a fixture and a trained spelling, which is a
+retraining matter. The answer is neither: `UnappliedStatements.forFrameScope`
+reports any frame scope **except** `over the trajectory`, which is not reported
+because it is not wrong — the whole ensemble is exactly what the run uses, so
+the sentence and the figure agree.
+
+`fixtures/petase_md.gawp`, GRAMMAR.md §12.4's own script, now says so:
+
+```
+$ gawp-cli run fixtures/petase_md.gawp
+ok — 8 statements, locale en-GB, 3 frozen
+compute   not applied — `over the open frames` asks for some of the frames, and
+          v1 uses every frame it has loaded. What this statement produced is of
+          the WHOLE ensemble, not of that subset, so a caption repeating the
+          sentence would describe a figure GAWP did not make. `at model 1` picks
+          ONE member and does work — `at frame 1` is refused in as many words,
+          naming the model form, because v1 has no trajectory reader and reads
+          an NMR ensemble as models. `over the trajectory` is what this run
+          already did.
+```
+
+One sentence serves three verbs — `colour`, `show` and `compute` all take the
+clause — so it names no colouring. The app gets its own call because it has no
+`forStill` call at all: its viewport animates, so that notice is always empty
+there, and the frame-scope one would have arrived nowhere. Parity on
+`parity-wide.gawp` holds at 171 statements with the notice in both binaries.

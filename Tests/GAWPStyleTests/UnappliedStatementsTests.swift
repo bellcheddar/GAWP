@@ -313,3 +313,76 @@ struct ParityFilterTests {
         }
     }
 }
+
+/// **THE SECOND MODIFIER KIND NOTHING READ.** `.overFrames` and `.byAtoms`
+/// are the only two of `Modifier.Kind`'s twenty-two that the whole source
+/// tree mentions once, at the line that creates them. The atom one gave four
+/// identical RMSDs for four different sentences; this one gives one figure
+/// for four, which the measurement in `forFrameScope`'s own comment records.
+@Suite("a frame scope v1 does not apply")
+struct FrameScopeNoticeTests {
+
+    static func parse(_ lines: [String]) -> [Statement] {
+        lines.compactMap { try? Canon.parse($0) }
+    }
+
+    @Test("a narrowing frame scope is reported")
+    func narrowingReported() {
+        for line in ["colour residues by RMSF over the first 2 frames",
+                     "colour residues by RMSF over the last 3 frames",
+                     "compute the average structure over the open frames"] {
+            let parsed = Self.parse(["load 1d3z", line])
+            #expect(parsed.count == 2,
+                    "`\(line)` no longer parses, so this suite is measuring a refusal rather than a silent clause")
+            let n = UnappliedStatements.forFrameScope(statements: parsed)
+            #expect(n.count == 1,
+                    "`\(line)` produced \(n.count) notices: \(n)")
+            let reason = n.first?.reason ?? ""
+            #expect(reason.contains("WHOLE ensemble"),
+                    "the notice does not say what the figure is actually of: \(reason)")
+            // **NAMED FROM A MEASUREMENT, NOT FROM THE SPEC.** The first
+            // draft said `at frame N` works. It does not: `select atoms at
+            // frame 1` is refused — "a frame is a trajectory step, and v1
+            // has no trajectory reader" — and `at model 1` is the form that
+            // resolves, 1231 atoms of 1d3z's 12310. A notice that sends the
+            // user to a refusal is the stale honesty this file's own `spin`
+            // comment warns about, one message along.
+            #expect(reason.contains("at model"),
+                    "the notice does not name a scope that DOES work: \(reason)")
+        }
+    }
+
+    /// **THE CONTROL, and it is the whole point of the rule.** `over the
+    /// trajectory` is the one scope v1 honours — by being the whole of what
+    /// it reads — and it is in two committed fixtures and the phase-3
+    /// training data. A rule that reported it would be telling the truth
+    /// about nothing and would contradict both.
+    @Test("over the trajectory is not reported")
+    func trajectoryIsQuiet() {
+        let n = UnappliedStatements.forFrameScope(statements: Self.parse([
+            "load 1d3z", "colour residues by RMSF over the trajectory",
+            "show residues that moved more than 3 Å over the trajectory as sticks"]))
+        #expect(n.isEmpty,
+                "`over the trajectory` was reported as unapplied, which contradicts fixtures/petase_md.gawp and the training data: \(n)")
+    }
+
+    /// And a script with no frame scope at all is silent, so "reports a
+    /// narrowing scope" cannot be passing because the rule reports
+    /// everything.
+    @Test("a script with no frame scope is quiet")
+    func noScopeIsQuiet() {
+        let n = UnappliedStatements.forFrameScope(statements: Self.parse([
+            "load 1ubq", "show the protein as cartoon",
+            "colour the protein by chain", "align 1crn to 1ubq"]))
+        #expect(n.isEmpty, "a script with no `over` clause reported: \(n)")
+    }
+
+    @Test("one notice per distinct scope, however many lines ask for it")
+    func deduplicated() {
+        let n = UnappliedStatements.forFrameScope(statements: Self.parse([
+            "colour residues by RMSF over the first 2 frames",
+            "colour residues by RMSF over the first 2 frames",
+            "colour residues by RMSF over the last 3 frames"]))
+        #expect(n.count == 2, "notices: \(n)")
+    }
+}

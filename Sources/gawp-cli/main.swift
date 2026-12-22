@@ -474,6 +474,14 @@ do {
                 UnappliedStatements.forStill(statements: script.statements)) {
             print(line, to: &stdErr)
         }
+        // **AND A FRAME SCOPE v1 DOES NOT APPLY.** Same place and same
+        // reason as the block above: this is the run someone makes to find
+        // out whether a script is sound, and it was silent about a clause
+        // that changes what the figure claims to be of.
+        for line in UnappliedStatements.lines(
+                UnappliedStatements.forFrameScope(statements: script.statements)) {
+            print(line, to: &stdErr)
+        }
 
         // **AND WHAT EXECUTION WILL REFUSE.** `UnknownClause` is the rule
         // both the app and `executeScript` apply before a statement runs: a

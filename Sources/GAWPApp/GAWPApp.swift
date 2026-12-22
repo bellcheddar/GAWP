@@ -10253,6 +10253,14 @@ struct ShellView: View {
                 problem("`\(st.render())` REFUSED: \(why)")
                 return
             }
+            // **A FRAME SCOPE IS NOTED, NOT REFUSED.** The app has no
+            // `forStill` call — its viewport animates, so that notice is
+            // always empty here — which is why this one needs its own line
+            // rather than arriving with it. Noted and then APPLIED: the
+            // statement is good, and what it is missing is the frames.
+            for n in UnappliedStatements.forFrameScope(statements: [st]) {
+                note(UnappliedStatements.lines([n])[0])
+            }
             // **AN ALIGN NAMING A STRUCTURE NOBODY LOADED IS NOT RECORDED.**
             //
             // The app journalled it and said "the mutant was never loaded";
