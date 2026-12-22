@@ -29953,3 +29953,82 @@ clause — so it names no colouring. The app gets its own call because it has no
 `forStill` call at all: its viewport animates, so that notice is always empty
 there, and the frame-scope one would have arrived nowhere. Parity on
 `parity-wide.gawp` holds at 171 statements with the notice in both binaries.
+
+### `load X with Y.dcd` — the third kind, and the one §12.4 opens with
+
+The first sweep counted a kind's mentions including the `Modifier.Kind` case
+list, so a kind named once in `AST.swift` and once at its creation site read as
+two and passed the filter. Re-counted with `AST.swift` and the `kind: .x`
+construction excluded, **`.withFile` has zero readers** — its only mention
+anywhere is the line that makes it:
+
+```
+ParserClauses.swift:1082:  let kind: Modifier.Kind = dec.contains(".") ? .withFile : .withDecoration
+```
+
+`load petase.pdb with petase_md.xtc as the simulation` is GRAMMAR.md §12.4's
+FIRST line. `DCDReader` and `TrajectoryAttachment` have worked and been tested
+the whole time — `AdvertisedFormatsTests` reads `fixtures/traj/1ubq-3frames.dcd`
+and asserts its three frames — with **one caller**, `GAWPApp.openTrajectory`,
+reached by a double-click and a drop on the viewport. So a trajectory could be
+attached by dropping a file and not by the sentence, which breaks §1 outright:
+the script was not the figure, because the figure had frames the script could
+not describe.
+
+```
+before   load 1ubq with 1ubq-3frames.dcd    →  660 atoms          (no notice)
+after    load 1ubq with 1ubq-3frames.dcd    →  1980 atoms · 3 models
+         load 1ubq with banana.dcd          →  banana.dcd NOT FOUND
+         load 1crn with 1ubq-3frames.dcd    →  the trajectory has 660 atoms and
+                                               the loaded structure has 327
+```
+
+The mismatch sentence is `DCDReader`'s own, which it has always had and which
+no sentence could reach. The not-found one took two attempts: the first led
+with *"v1 reads a trajectory as .dcd and has no .xtc reader"* for `banana.dcd`,
+whose format is the one v1 does read and whose only problem is that it is not
+there. A refusal naming the wrong cause sends the reader to convert a file that
+was never found.
+
+#### Two faults the fix uncovered inside itself
+
+**`loaded` was assigned one line too early.** The trajectory clause REPLACES
+the structure with the combined one, and `loaded = read` ran before it, so the
+load line read `members` and the colour check read `loaded` — the same
+two-paths shape the clause was written to fix, inside the fix.
+
+**And then a refusal that denied holding its own data.** With the clause wired,
+one run printed two contradictory lines:
+
+```
+load   1ubq · 1980 atoms · 3 models, all drawn
+colour by RMSF NOT DRAWN in v1 — needs at least two models to fluctuate
+       between, and this file has one
+```
+
+`RMSF.perResidue` had succeeded. The committed trajectory displaces every atom
+identically, so every residue fluctuates by the same 1.41 Å, the ramp had no
+range, and `indices` returned nil — and `MissingInput.constantColumn` reads
+STORED columns only, so a property GAWP *calculates* could not reach the
+"no range to ramp" branch however flat its answer was. It now says:
+
+```
+colour by RMSF NOT DRAWN — RMSF was computed and came out the same everywhere
+       — 1.41 for every residue — so there is no range to ramp and the figure
+       would be one colour. The data is here; it is flat
+```
+
+with 1d3z still ramping (16 distinct over 12,310 atoms) and a genuine
+single-model structure still getting the original refusal. All three asserted,
+the last two as controls, because a rule that called every RMSF flat would pass
+the first.
+
+#### And a fourth check that measured nothing
+
+Five checks went into `phase123-audit.sh` under 1.11. Breaking the attach on
+purpose — `TrajectoryAttachment.apply` deleted, the print left in place —
+failed two of them and **passed "load X with Y.dcd applies the frames"**, which
+matched the loader's own notice; its numbers come from the DCD reader, not from
+the attach. Deleted rather than weakened: the atom count is the only part of
+that run the attach alone can produce. Second time in one day that inverting a
+check found a sibling check measuring its own output.

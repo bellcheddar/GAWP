@@ -114,3 +114,41 @@ struct TrajectoryAttachmentTests {
         }
     }
 }
+
+/// **DOES AN ATTACHED TRAJECTORY ACTUALLY DRIVE `colour by RMSF`?**
+///
+/// The point of reading frames as models is that an NMR ensemble already
+/// lights up the machinery, so a trajectory should light up the same. That is
+/// a CLAIM, and `TrajectoryAttachment`'s own doc comment makes it; nothing
+/// measured it until 2026-12-22, when wiring `load X with Y.dcd` produced a
+/// run whose two lines contradicted each other — "3 models, all drawn" from
+/// the loader and "this file has one" from the colouring.
+@Suite("an attached trajectory fluctuates")
+struct TrajectoryRMSFTests {
+
+    @Test("RMSF is computable over frames, and nil over one")
+    func rmsfOverFrames() throws {
+        let s = try TrajectoryAttachmentTests.ubiquitin()
+        #expect(RMSF.perResidue(s) == nil,
+                "a single-model crystal structure reported a fluctuation, which would colour a rigid protein as though it moved")
+        let out = try TrajectoryAttachment.apply(
+            TrajectoryAttachmentTests.trajectory(for: s, frames: 3), to: s)
+        #expect(out.modelNumbers.count == 3,
+                "the combined structure has \(out.modelNumbers.count) models, so nothing below is measuring a trajectory")
+        let r = RMSF.perResidue(out)
+        #expect(r != nil,
+                "RMSF is nil for a 3-model structure built from frames, so `colour by RMSF` refuses a figure that HAS the data — the claim in TrajectoryAttachment's doc comment is false")
+        let values = (r?.perResidue ?? []).compactMap { $0 }
+        #expect(!values.isEmpty,
+                "RMSF returned a result whose every residue is nil, which colours nothing and refuses with a message about models")
+        // The fixture displaces every atom by +1 Å in x per frame, so each
+        // residue fluctuates by the same amount — which is a RANGE of one
+        // value, and a ramp over it is one colour. Asserted so the next
+        // reader knows the uniformity is the fixture and not the maths.
+        let spread = (values.max() ?? 0) - (values.min() ?? 0)
+        #expect(spread < 0.001,
+                "this fixture moves every atom identically, so the per-residue spread should be ~0; it is \(spread)")
+        #expect((values.first ?? 0) > 0.5,
+                "a uniform 1 Å per-frame displacement should give a fluctuation near 0.8 Å; it gave \(values.first ?? 0)")
+    }
+}

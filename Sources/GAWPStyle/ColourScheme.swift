@@ -100,6 +100,22 @@ public enum ColourScheme {
         return first
     }
 
+    /// A property GAWP CALCULATES whose answer has no spread, and its one
+    /// value. nil when the property is not one of those or does have a range.
+    ///
+    /// Separate from `constantColumn` because that one reads a column off the
+    /// file and this one has to run the computation — see the note in
+    /// `note(for:in:)` for the run that showed the gap between them.
+    static func flatComputation(_ property: String,
+                                in structure: Structure) -> Float? {
+        guard normalise(property) == "rmsf" else { return nil }
+        guard let r = RMSF.perResidue(structure) else { return nil }
+        let values = r.perResidue.compactMap { $0 }
+        guard let lo = values.min(), let hi = values.max(),
+              hi - lo < 0.001 else { return nil }
+        return lo
+    }
+
     public static func indices(for property: String,
                                in structure: Structure,
                                range: ClosedRange<Float>? = nil) -> [UInt8]? {
@@ -1397,6 +1413,34 @@ public enum MissingInput {
             return ("NOT DRAWN", String(format:
                 "every atom in this entry has %@ %.2f, so there is no "
                 + "range to ramp — the figure would be one colour",
+                property, v))
+        }
+        // **AND A COMPUTED PROPERTY THAT CAME OUT FLAT, 2026-12-22.**
+        //
+        // `constantColumn` reads STORED columns — B-factor, occupancy — so a
+        // property GAWP calculates could not reach that branch however flat
+        // its answer was, and fell through to a reason about missing input.
+        // Found by wiring `load X with Y.dcd`: the run then printed two lines
+        // that contradicted each other —
+        //
+        //     load   1ubq · 1980 atoms · 3 models, all drawn
+        //     colour by RMSF NOT DRAWN in v1 — needs at least two models to
+        //            fluctuate between, and this file has one
+        //
+        // — for a structure with three. `RMSF.perResidue` had succeeded;
+        // every residue simply fluctuated by the SAME amount, because the
+        // committed trajectory displaces every atom identically, so the ramp
+        // had no range and returned nil. The input was not missing at all.
+        //
+        // This is the `rmsf` comment's own lesson once more: a refusal is a
+        // claim about the tool, and this one denied having data it was
+        // holding.
+        if let s = structure,
+           let v = ColourScheme.flatComputation(property, in: s) {
+            return ("NOT DRAWN", String(format:
+                "%@ was computed and came out the same everywhere — %.2f for "
+                + "every residue — so there is no range to ramp and the "
+                + "figure would be one colour. The data is here; it is flat",
                 property, v))
         }
         return ("NOT DRAWN in v1", reason(for: property))

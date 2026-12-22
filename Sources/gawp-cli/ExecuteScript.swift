@@ -420,7 +420,7 @@ func executeScript(_ script: Script, to outPath: String,
             // OTHER wrong file reaching it. A user who drops a `.txt` is
             // told about a tag they did not write, in a file format they did
             // not choose.
-            let read: Structure
+            var read: Structure
             do {
                 read = try StructureFile.read(contentsOf: url)
             } catch {
@@ -434,7 +434,6 @@ func executeScript(_ script: Script, to outPath: String,
                 refusedAloud = true
                 continue
             }
-            loaded = read
             // EVERY STRUCTURE THE SCRIPT LOADS, KEYED BY ITS NAME.
             //
             // The second `load` used to replace the first, so GRAMMAR.md
@@ -447,6 +446,82 @@ func executeScript(_ script: Script, to outPath: String,
             // by its accession, which is what `align 1ubi to 1ubq` needs.
             let asName = statement.modifiers
                 .first { $0.kind == .asName }?.operands.first
+            // **`load X with Y.dcd` — THE CLAUSE §12.4 OPENS WITH, read by
+            // nothing until 2026-12-22.**
+            //
+            // `Modifier.Kind.withFile` was the third kind in the grammar
+            // whose only mention outside the enum was the line that creates
+            // it. `DCDReader` and `TrajectoryAttachment` have worked and been
+            // tested the whole time — `AdvertisedFormatsTests` reads this
+            // very fixture — with ONE caller, `GAWPApp.openTrajectory`,
+            // reached by a double-click and a drop. So a trajectory could be
+            // attached by dropping a file and NOT by the sentence that §12.4
+            // is made of, which breaks §1's premise outright: the script was
+            // not the figure, because the figure had frames the script could
+            // not describe.
+            //
+            // `load 1ubq with 1ubq-3frames.dcd` reported "660 atoms" and one
+            // model, exactly as `load 1ubq` does, with no NOT FOUND and no
+            // notice. The same shape as `by their ATOMS` and `over <frames>`,
+            // found by the same sweep and fixed in the same way: read the
+            // clause, or say out loud that it was not read.
+            if let m = statement.modifiers.first(where: { $0.kind == .withFile }),
+               let file = m.operands.last {
+                if let url = locateTrajectory(file), DCDReader.canRead(url) {
+                    do {
+                        let data = try Data(contentsOf: url)
+                        let t = try DCDReader.read(data,
+                                                   expecting: read.atomCount)
+                        read = try TrajectoryAttachment.apply(t, to: read)
+                        print("load      \(file) · \(t.frames.count) frames of "
+                              + "\(t.atomCount) atoms applied to \(name), "
+                              + "read as models")
+                    } catch {
+                        // NAMED, with the reader's own sentence. Every
+                        // structural assumption in `DCDReader` throws with
+                        // one precisely so a file it misunderstands is
+                        // refused rather than drawn — and a trajectory
+                        // silently not applied is a figure of one frame
+                        // captioned as a simulation.
+                        print("load      \(file): \(error)", to: &stdErr)
+                        refusedAloud = true
+                    }
+                } else {
+                    // **AND A FORMAT v1 CANNOT READ IS REFUSED BY NAME**, not
+                    // dropped. `.xtc` is GRAMMAR.md §12.4's own spelling and
+                    // v1 has no reader for it, which `colour by RMSF` already
+                    // says in as many words; saying it here too means the
+                    // sentence that asked is the sentence that answers.
+                    if locateTrajectory(file) == nil {
+                        print("load      \(file) NOT FOUND, so it was not "
+                              + "applied. A trajectory is looked for as a "
+                              + "path and in fixtures/traj", to: &stdErr)
+                    } else {
+                        print("load      \(file) was not applied: v1 reads a "
+                              + "trajectory as .dcd and has no .xtc or "
+                              + ".netcdf reader. A multi-model FILE works — "
+                              + "an NMR ensemble is read as models.",
+                              to: &stdErr)
+                    }
+                    refusedAloud = true
+                }
+            }
+            // **`loaded` IS ASSIGNED AFTER THE TRAJECTORY, NOT BEFORE.**
+            //
+            // It was set the moment the file was read, which is one line too
+            // early: the clause above REPLACES `read` with the combined
+            // structure whose models are the frames, so `loaded` kept the
+            // single-model original. The symptom was two lines of one run
+            // contradicting each other —
+            //
+            //     load   1ubq · 1980 atoms · 3 models, all drawn
+            //     colour by RMSF NOT DRAWN in v1 — needs at least two models
+            //            to fluctuate between, and this file has one
+            //
+            // — because the load line reads `members` and the colour check
+            // reads `loaded`. The same two-paths shape the clause above was
+            // written to fix, inside the fix.
+            loaded = read
             members[asName ?? name.lowercased()] = read
             memberOrder.append(asName ?? name.lowercased())
             annotateDensity()
@@ -3001,6 +3076,34 @@ func locateStructure(_ name: String) -> URL? {
         for ext in readable {
             let u = root.appendingPathComponent(sub)
                 .appendingPathComponent("\(lower).\(ext)")
+            if fm.fileExists(atPath: u.path) { return u }
+        }
+    }
+    return nil
+}
+
+/// **WHERE A TRAJECTORY NAMED IN A SENTENCE LIVES.**
+///
+/// `locateStructure` cannot find one: it filters by
+/// `StructureFile.readableExtensions`, which a `.dcd` is not in, and it
+/// searches `fixtures/cif`, `fixtures/pdb` and `fixtures` — never
+/// `fixtures/traj`, where the only committed trajectory sits. So this is a
+/// sibling rather than a flag on that function, and it searches the one
+/// directory trajectories are kept in.
+func locateTrajectory(_ name: String) -> URL? {
+    let fm = FileManager.default
+    let typed = name.trimmingCharacters(in: .whitespaces)
+        .trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
+    for candidate in [typed, typed.lowercased()] {
+        let u = URL(fileURLWithPath:
+                        (candidate as NSString).expandingTildeInPath)
+        if fm.fileExists(atPath: u.path) { return u }
+    }
+    let root = URL(fileURLWithPath: fm.currentDirectoryPath)
+    for sub in ["fixtures/traj", "fixtures"] {
+        for candidate in [typed, typed.lowercased()] {
+            let u = root.appendingPathComponent(sub)
+                .appendingPathComponent(candidate)
             if fm.fileExists(atPath: u.path) { return u }
         }
     }

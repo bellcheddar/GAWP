@@ -282,6 +282,63 @@ check 1.11 "an atom set GAWP has no answer for is refused" \
   "does not name atoms a superposition can be computed over" \
   $G run "$T/sel-bad.gawp" --export nature-single --out "$T/sel-bad.png"
 
+# 1.11 — **`load X with Y.dcd` ATTACHES THE TRAJECTORY, which it did not.**
+#
+# `Modifier.Kind.withFile` was the third kind in the grammar whose only
+# mention outside the enum was the line that creates it. `DCDReader` and
+# `TrajectoryAttachment` worked and were tested — `AdvertisedFormatsTests`
+# reads this very fixture — with one caller, the app's drop handler. So a
+# trajectory attached by dropping a file and not by the sentence §12.4 opens
+# with, and `load 1ubq with 1ubq-3frames.dcd` reported "660 atoms" exactly as
+# a bare `load 1ubq` does, with no NOT FOUND and no notice.
+#
+# The check is the ATOM COUNT, because that is what a dropped clause cannot
+# change: 660 for one model, 1980 for three frames of it.
+#
+# **A SECOND CHECK WAS HERE AND MEASURED NOTHING.** It looked for the loader's
+# own notice — "3 frames of 660 atoms applied to 1ubq" — whose numbers come
+# from the DCD READER, not from the attach. With `TrajectoryAttachment.apply`
+# deleted and the print left in place it still passed, which is the same trap
+# as the align echo above, caught the same way: by breaking the thing on
+# purpose and seeing which checks noticed.
+cat > "$T/traj.gawp" <<'S'
+load 1ubq with 1ubq-3frames.dcd
+show the protein as cartoon
+S
+check 1.11 "the frames become models in the figure" \
+  "1980 atoms · 3 models" \
+  $G run "$T/traj.gawp" --export nature-single --out "$T/traj.png"
+# AND A TRAJECTORY THAT IS NOT THERE IS NAMED, rather than dropped. The first
+# version of this refusal led with "v1 has no .xtc reader" for a missing
+# `.dcd`, whose format is the one v1 DOES read — a refusal naming the wrong
+# cause sends the reader to convert a file that was never found.
+cat > "$T/traj-missing.gawp" <<'S'
+load 1ubq with banana.dcd
+S
+check 1.11 "a trajectory that is not there is named" \
+  "banana.dcd NOT FOUND" \
+  $G run "$T/traj-missing.gawp" --export nature-single --out "$T/traj-m.png"
+# AND A FLAT COMPUTED PROPERTY SAYS IT IS FLAT, rather than claiming the input
+# is missing. The committed trajectory displaces every atom identically, so
+# RMSF is computable and has no range — and the run used to print "3 models,
+# all drawn" and "this file has one" in consecutive lines.
+cat > "$T/traj-rmsf.gawp" <<'S'
+load 1ubq with 1ubq-3frames.dcd
+colour residues by RMSF
+S
+check 1.11 "a computed property that came out flat says so" \
+  "came out the same everywhere" \
+  $G run "$T/traj-rmsf.gawp" --export nature-single --out "$T/traj-r.png"
+# **AND THE CONTROL: a real ensemble still RAMPS.** Without this, a rule that
+# called every RMSF flat would pass the check above.
+cat > "$T/ens-rmsf.gawp" <<'S'
+load 1d3z
+colour residues by RMSF
+S
+check 1.11 "a real ensemble still ramps by RMSF" \
+  "by RMSF → " \
+  $G run "$T/ens-rmsf.gawp" --export nature-single --out "$T/ens-r.png"
+
 # 1.12 — the PyMOL script in GRAMMAR.md §12.1 converts.
 # `show` APPEARED IN ALMOST ANY OUTPUT. §12.1's canonical form is a specific
 # line, and asserting it means the converter's hardest clause — a within-of

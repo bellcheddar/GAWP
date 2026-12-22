@@ -7842,6 +7842,26 @@ struct ShellView: View {
         }
     }
 
+    /// Where a trajectory NAMED IN A SENTENCE is looked for.
+    ///
+    /// `loadStructure(named:)` resolves accessions and bundled structures and
+    /// cannot find this: a `.dcd` is not in `StructureFile.readableExtensions`.
+    /// Path first, then the app's own bundle, which is where a shipped
+    /// fixture lives in a store build.
+    private func trajectoryURL(named file: String) -> URL? {
+        let typed = file.trimmingCharacters(in: .whitespaces)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
+        let direct = URL(fileURLWithPath: (typed as NSString).expandingTildeInPath)
+        if FileManager.default.fileExists(atPath: direct.path) { return direct }
+        let name = (typed as NSString).deletingPathExtension
+        let ext = (typed as NSString).pathExtension
+        if !ext.isEmpty,
+           let u = Bundle.main.url(forResource: name, withExtension: ext) {
+            return u
+        }
+        return nil
+    }
+
     /// Applies a DCD trajectory's frames to the loaded structure.
     ///
     /// The frames become MODELS, which is what `Structure.modelNumbers`
@@ -10219,6 +10239,30 @@ struct ShellView: View {
                 outcome = loadStructure(named: target, as: given)
             }
             deferringOpeningLook = false
+            // **`load X with Y.dcd` ATTACHES THE TRAJECTORY HERE**, 2026-12-22.
+            //
+            // `Modifier.Kind.withFile` was read by nothing in either binary:
+            // `DCDReader` and `TrajectoryAttachment` worked and were tested,
+            // with ONE caller — `openTrajectory`, reached by a double-click
+            // and a drop. So a trajectory could be attached by dropping a
+            // file and NOT by the sentence GRAMMAR.md §12.4 opens with,
+            // which breaks §1 outright: the figure had frames the script
+            // could not describe.
+            //
+            // Through `openTrajectory` rather than beside it, so the app has
+            // one attach path and its note is the same either way.
+            if outcome != .failed,
+               let m = st.modifiers.first(where: { $0.kind == .withFile }),
+               let file = m.operands.last {
+                if let url = trajectoryURL(named: file) {
+                    openTrajectory(at: url)
+                } else {
+                    note("\(file) was not applied: it was not found, and v1 "
+                         + "reads a trajectory as .dcd — there is no .xtc or "
+                         + ".netcdf reader. A multi-model FILE works; an NMR "
+                         + "ensemble is read as models.")
+                }
+            }
             // **AND IF IT DID NOT LOAD, THE LINE GOES AND THE RUN STOPS** —
             // here, before `CommandLayer.run` puts the same statement into
             // the journal as well. See `withdrawLoad`. Fable's A12.
