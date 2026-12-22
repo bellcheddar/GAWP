@@ -219,6 +219,69 @@ fi
 check 1.11 "align then unalign is bitwise identical" "bitwise identical" \
   $G align fixtures/cif/1ubq.cif fixtures/cif/1ubi.cif
 
+# 1.11 — **`by their ATOMS` CHANGES THE SUPERPOSITION, which it did not.**
+#
+# The two scripts above have said `align the mutant to wild type by their CA
+# atoms` since this audit was written, and the clause was read by nothing: CA,
+# backbone and all-atom runs reported the identical RMSD over the identical
+# count, because `ExecuteScript`, `GAWPApp` and `StructureSet.align` all took
+# `by selector: AtomSelector = .caAtoms` and never looked at the modifier.
+# `AlignmentTests` exercises `Aligner.align(by:)` directly and passed
+# throughout — a test of the engine cannot see an unwired caller, and the
+# coverage harness scored the sentence WORKS because it parses and its object
+# resolves.
+#
+# So the check is three NUMBERS from three SENTENCES, which is the only shape
+# that fails when the wiring goes: a default reinstated anywhere collapses
+# them to one.
+rm -f "$T"/sel-*.txt
+for sel in "CA atoms" "backbone atoms" "all atoms"; do
+  tag=$(printf '%s' "$sel" | tr ' ' '-')
+  cat > "$T/sel.gawp" <<S
+load 1ubq as wild type
+load 1ubi as the mutant
+align the mutant to wild type by their $sel
+S
+  $G run "$T/sel.gawp" --export nature-single --out "$T/sel.png" 2>&1 \
+    | grep -E 'RMSD' > "$T/sel-$tag.txt" || true
+done
+sel_lines=$(cat "$T"/sel-*.txt | sort -u | wc -l | tr -d ' ')
+if [ "$sel_lines" = "3" ]; then
+  printf '  %-5s ✔ %s\n' 1.11 "by their ATOMS picks the atoms: 3 subsets, 3 superpositions"
+  pass=$((pass+1))
+else
+  printf '  %-5s ✘ %s\n' 1.11 "by their ATOMS is not read: $sel_lines distinct reports from 3 subsets"
+  cat "$T"/sel-*.txt
+  fail=$((fail+1))
+fi
+# AND THE ECHO SAYS WHICH, because §9's echo is where a caption gets its
+# number and "over 185 atoms" is the same sentence for every subset.
+# ITS OWN SCRIPT: the loop above leaves `sel.gawp` holding `all atoms`, whose
+# echo drops the qualifier on purpose, so reusing it would check the one
+# subset that does not name itself.
+cat > "$T/sel-bb.gawp" <<'S'
+load 1ubq as wild type
+load 1ubi as the mutant
+align the mutant to wild type by their backbone atoms
+S
+# **AND THE PATTERN MATCHES THE RESULT, NOT THE SCRIPT.** `backbone atoms`
+# alone passed with the wiring deliberately removed: `run` echoes the
+# statement it is about to execute, so the words were in the output whatever
+# the superposition did. The count in front of them is the part only the
+# result can supply.
+check 1.11 "the align echo names the atoms it counted" \
+  "Å over [0-9][0-9]* backbone atoms" \
+  $G run "$T/sel-bb.gawp" --export nature-single --out "$T/sel-bb.png"
+# AND A SUBSET THE ALIGNER CANNOT COMPUTE IS REFUSED RATHER THAN DEFAULTED.
+cat > "$T/sel-bad.gawp" <<'S'
+load 1ubq as wild type
+load 1ubi as the mutant
+align the mutant to wild type by their side chain atoms
+S
+check 1.11 "an atom set GAWP has no answer for is refused" \
+  "does not name atoms a superposition can be computed over" \
+  $G run "$T/sel-bad.gawp" --export nature-single --out "$T/sel-bad.png"
+
 # 1.12 — the PyMOL script in GRAMMAR.md §12.1 converts.
 # `show` APPEARED IN ALMOST ANY OUTPUT. §12.1's canonical form is a specific
 # line, and asserting it means the converter's hardest clause — a within-of

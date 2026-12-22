@@ -9408,15 +9408,28 @@ struct ShellView: View {
                     note("align \(mobile) to \(reference): \(reference) was never loaded")
                     continue
                 }
+                // **WHICH ATOMS, 2026-12-22.** `structures.align` defaults
+                // to `.caAtoms` and this call never overrode it, so the app
+                // and the CLI agreed on one wrong answer: `by their backbone
+                // atoms` reported the CA number in both. The clause is read
+                // through the shared rule so the two cannot drift, and an
+                // unrecognised subset is refused here as it is there rather
+                // than quietly becoming CA.
+                guard let subset = AtomSelector.forAlignment(st) else {
+                    note(AtomSelector.refusal(for: st)
+                         ?? "align \(mobile) to \(reference): "
+                          + "that is not a set of atoms to superpose over")
+                    continue
+                }
                 do {
-                    let a = try structures.align(mobile, to: reference)
+                    let a = try structures.align(mobile, to: reference,
+                                                 by: subset.selector)
                     alignments[mobile.lowercased()] = a
                     let chains = a.chainPairs
                         .map { "\($0.mobile)→\($0.reference)" }
                         .joined(separator: " ")
-                    note(String(format: "Aligned %@ to %@ — RMSD %.2f Å over "
-                                + "%d atoms", mobile, reference, a.rmsd,
-                                a.residuePairs.count)
+                    note(String(format: "Aligned %@ to %@ — RMSD %.2f Å over ",
+                                mobile, reference, a.rmsd) + a.countedAtoms
                          + (chains.isEmpty ? "" : ", chains \(chains)"))
                     rebuildFromScript()
                 } catch {

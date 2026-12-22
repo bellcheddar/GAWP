@@ -17,6 +17,7 @@
 // as a known decoration -- the CLI's copy was a nested function inside
 // `executeScript`, reachable by nothing else.
 import Foundation
+import GAWPData
 import GAWPGrammar
 
 public enum UnknownClause {
@@ -65,6 +66,12 @@ public enum UnknownClause {
                  + "work: `buried`, `exposed`, `with SASA above N`, `not well "
                  + "supported by density`, `within N Å of X`."
         }
+        // **AND `align … by their <not an atom set>`, 2026-12-22.** Same
+        // shape as the two above and the same home, so the app and the CLI
+        // cannot disagree: a clause the executor will not read must be
+        // refused, not dropped. See `AlignmentClause.swift` for what four
+        // identical RMSDs looked like before it was.
+        if let why = AtomSelector.refusal(for: statement) { return why }
         return nil
     }
 }

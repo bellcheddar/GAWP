@@ -640,9 +640,20 @@ func executeScript(_ script: Script, to outPath: String,
                 refusedAloud = true
                 continue
             }
+            // **WHICH ATOMS, 2026-12-22 — `by their ATOMS` was read by
+            // nothing.** The comment twenty lines above cites §12.2's `align
+            // the mutant to wild type by their CA atoms` and the call below
+            // it took the `.caAtoms` DEFAULT, so CA, backbone and side chain
+            // all reported the same RMSD over the same atom count. A nil
+            // here is a clause whose words name no subset; `UnknownClause`
+            // has already refused the statement by this point, so reaching
+            // the fallback would be a bug in that check rather than a case
+            // to guess at.
+            let subset = AtomSelector.forAlignment(statement) ?? (.caAtoms, false)
             do {
                 let a = try Aligner.align(mobile: mobile, named: mobileName,
-                                          to: reference, named: refName)
+                                          to: reference, named: refName,
+                                          by: subset.selector)
                 alignments[mobileName] = a
                 // **AND THE PER-RESIDUE DEVIATION ONTO THE MEMBER**, so
                 // `colour the mutant by RMSD` draws from the CLI as well as
@@ -662,8 +673,18 @@ func executeScript(_ script: Script, to outPath: String,
                     .joined(separator: " ")
                 frozen.bindings.append(FreezeBinding(
                     subject: nil,
-                    resolution: String(format: "RMSD %.2f Å over %d atoms",
-                                       a.rmsd, a.residuePairs.count)
+                    // **THE ECHO NAMES THE ATOMS, 2026-12-22.** §9's echo
+                    // is where a caption gets its number, so it is where the
+                    // number's basis belongs: "over 46 atoms" is the same
+                    // sentence whether those are CA, backbone or all, and
+                    // three different superpositions reading identically is
+                    // how `by their ATOMS` went a month unread. Printing the
+                    // subset is also what makes the supplied default honest
+                    // without a second note — the user who typed no clause
+                    // is told CA was used, in the line they are reading
+                    // anyway.
+                    resolution: String(format: "RMSD %.2f Å over ", a.rmsd)
+                             + a.countedAtoms
                              + (chains.isEmpty ? "" : ", chains \(chains)"),
                     stamp: AssertedAnnotation.stampToday()))
                 print("align     \(frozen.render())")
@@ -1075,16 +1096,25 @@ func executeScript(_ script: Script, to outPath: String,
             if let a = member(names.0, in: members),
                let b = member(names.1, in: members) {
                 do {
+                    // **`compare … by their ATOMS` TOO, 2026-12-22.** It
+                    // was `by: .caAtoms` written out, which is the same
+                    // silence as `align`'s default with the spelling made
+                    // explicit — and the echo below hardcoded the words "CA
+                    // atoms" to match, so the line was right for the wrong
+                    // reason and would have stayed right-looking after any
+                    // change here.
+                    let subset = AtomSelector.forAlignment(statement)
+                              ?? (.caAtoms, false)
                     let al = try Aligner.align(
                         mobile: a, named: names.0, to: b, named: names.1,
-                        by: .caAtoms)
+                        by: subset.selector)
                     let rmsd = String(format: "%.2f", al.rmsd)
                     let pairs = al.chainPairs
                         .map { "\($0.mobile)→\($0.reference)" }
                         .joined(separator: ", ")
                     print("compare   \(statement.render())")
                     print("compare     -> RMSD \(rmsd) Å over "
-                          + "\(al.atomPairCount) CA atoms · chains \(pairs) "
+                          + "\(al.countedAtoms) · chains \(pairs) "
                           + "[\(Aligner.today())] · reported only, "
                           + "coordinates unmoved (`align` moves them)")
                     frozenBindings += 1

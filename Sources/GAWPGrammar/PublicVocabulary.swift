@@ -42,6 +42,23 @@ public enum GrammarVocabulary {
         Vocab.pronouns.contains(w.lowercased())
     }
 
+    /// The atom set `align … by their ATOMS` names, canonicalised, or nil
+    /// when the words name none of the three a superposition can use.
+    ///
+    /// Exposed for the same reason `decorations` is: the executor has to tell
+    /// a recognised subset from an unrecognised one, and until 2026-12-22 it
+    /// did neither — every spelling, recognised or not, was silently replaced
+    /// by CA. See `Vocab.atomSetSynonyms`.
+    public static func atomSet(_ said: String) -> String? {
+        Vocab.atomSetSynonyms[said.lowercased()]
+    }
+
+    /// Every spelling `atomSet` accepts, for a refusal that lists them and
+    /// for the corpus generator.
+    public static var atomSets: [String] {
+        Array(Set(Vocab.atomSetSynonyms.values)).sorted()
+    }
+
     public static var styles: [String] { Vocab.stylePhrases }
     public static var hues: [String] { Vocab.hues }
     public static var steps: [String] { Vocab.steps }

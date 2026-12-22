@@ -82,7 +82,41 @@ public struct Alignment: Sendable, Equatable {
     public let selector: AtomSelector
     public let frozen: String
 
+    /// **HOW MANY ATOMS, AND WHICH — one phrase, read by all three echoes.**
+    ///
+    /// §9's echo is where a figure's caption gets its RMSD, so it has to
+    /// carry the basis of the number as well as the number. Two faults were
+    /// hiding in the three copies of this line until 2026-12-22:
+    ///
+    /// 1. None named the subset, so CA, backbone and all-atom superpositions
+    ///    printed the same sentence. `by their ATOMS` was unread anyway, so
+    ///    they also printed the same NUMBER — fixing one without the other
+    ///    would have left the caption still unable to say what it measured.
+    /// 2. `ExecuteScript` counted `residuePairs.count` and called them
+    ///    atoms. For the CA default those are equal — one CA per residue —
+    ///    which is why a residue count labelled "atoms" read correctly for
+    ///    as long as the selector was never honoured, and would have started
+    ///    lying the moment it was.
+    ///
+    /// `all atoms` prints as plain "atoms": "over 327 all atoms" is not
+    /// English, and with no qualifier the count already means every atom in
+    /// correspondence, which is what the spec's own `over 243 atoms` says.
+    public var countedAtoms: String {
+        let basis = selector == .allAtoms ? "atoms" : selector.rawValue
+        return "\(atomPairCount) \(basis)"
+    }
+
     /// The echo `GRAMMAR.md` §9 specifies, verbatim in shape.
+    ///
+    /// **THIS ONE DOES NOT NAME THE SUBSET, AND THAT IS DELIBERATE.** §9's
+    /// example is `RMSD 1.24 Å over 243 atoms` under a sentence that says
+    /// `by their CA atoms`, so the spec's own echo leaves the basis to the
+    /// statement printed beside it — and `gawp-cli align` prints `align X to
+    /// Y by their <selector>` on the line above this one. Where the number
+    /// travels ALONE it carries `countedAtoms` instead: the frozen binding,
+    /// which is what a caption reads, and the app's note. Changing the shape
+    /// here would amend a documented canonical form to say what its
+    /// neighbour already says, and `AlignmentTests` pins it to the spec.
     public var report: String {
         var lines = [String]()
         lines.append(String(format: "   -> RMSD %.2f Å over %d atoms", rmsd, atomPairCount))

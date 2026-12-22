@@ -29787,3 +29787,131 @@ the metric measures whether a sentence is ACCEPTED rather than whether anything
 happens; this is the same blind spot from the other side. The gate caught the
 stale test count (README said 3,445, the run reported 3,428) and nothing
 anywhere caught the silent `align`. Marc's own phrasing did.
+
+---
+
+## 2026-12-22 — the sweep Marc's phrasing earned
+
+Marc asked for the sweep the `superpose … on …` defect suggested: every verb,
+every preposition, looking for clauses that parse and then do nothing. The
+method had to change first. My equality detector — *the canon of `STEM PREP
+ARG` equals the canon of `STEM`* — found three hits in 700 sentences and two
+of those were my own stem's defaults. It cannot see the defect it was written
+for, because the canonical form **echoes the clause back**: `align 1crn over
+1ubq` canonicalises to `align 1crn over 1ubq`, which differs from the stem and
+scores as a change.
+
+What works is asking which modifier KINDS the parser produces that no executor
+ever mentions. 27 verbs × 26 prepositions × 18 arguments, parsed, with the
+`modifier <kind>` lines harvested: **5,167 accepted (verb, kind) pairs**, which
+is nearly the whole matrix — the modifier grammar is verb-blind by design, and
+`modifierHead()`'s own comment says so. Then one grep over `Sources/` for each
+of the 22 kinds in `Modifier.Kind`. Two of the 22 are mentioned exactly once in
+the entire source tree, at the line that CREATES them:
+
+| kind | the clause | accepted after | read by |
+|---|---|---|---|
+| `.byAtoms` | `by their ATOMS` | 20 verbs | nothing |
+| `.overFrames` | `over <anything>` | 20 verbs | nothing |
+
+### `align … by their ATOMS` — the one that changed the caption and not the number
+
+GRAMMAR.md §9's own example. `gawp-cli grammar` publishes it as the verb's
+working form. Measured on 1crn against 1ubq:
+
+```
+align 1crn to 1ubq                            RMSD 12.58 Å over 46 atoms
+align 1crn to 1ubq by their CA atoms          RMSD 12.58 Å over 46 atoms
+align 1crn to 1ubq by their backbone atoms    RMSD 12.58 Å over 46 atoms
+align 1crn to 1ubq by their side chain atoms  RMSD 12.58 Å over 46 atoms
+```
+
+One number, four sentences, three of which name a different set of atoms.
+`Aligner.align(by:)` has honoured `AtomSelector` since task 1.11,
+`AlignmentTests` exercises `.backboneAtoms` directly, and `gawp-cli align a b
+--backbone` works from the command line. Only the SENTENCE did not:
+`ExecuteScript`, `GAWPApp` and `StructureSet.align` each took the `by selector:
+AtomSelector = .caAtoms` default and never looked at the modifier. Built,
+tested, documented, reachable from no sentence — `built-but-not-wired` again,
+this time in the one place where the echo states the thing that is wrong.
+
+It is worse than a silent no-op because §9's echo NAMES the atom count, and a
+caption takes its number from that echo. "RMSD 1.2 Å over the backbone"
+carrying a CA number is the R2 substitution the spec exists to forbid.
+
+**And a second fault was hiding behind the first.** `ExecuteScript` counted
+`residuePairs.count` and called them atoms. For the CA default those are equal
+— one CA per residue — so a residue count labelled "atoms" read correctly for
+exactly as long as the selector was never honoured, and would have started
+lying the moment it was. After both fixes, on 1crn against 1ubq:
+
+```
+by their CA atoms          RMSD 12.58 Å over  46 CA atoms
+by their backbone atoms    RMSD 12.60 Å over 185 backbone atoms
+by their all atoms         RMSD 12.91 Å over 267 atoms
+by their side chain atoms  not applied — `by their side chain atoms` does not
+                           name atoms a superposition can be computed over …
+```
+
+`heavy atoms` is refused on purpose: it means "all but hydrogens", a fourth
+subset `AtomSelector` does not have, and answering it with `all atoms` would
+answer a different question. The refusal names the three that work, per §6.
+
+The rule lives in `GAWPStyle` beside `UnknownClause` and is called BY it, so
+the app and the CLI cannot disagree about which words name which subset — the
+same reason `UnknownClause` was moved there.
+
+#### The guard, and the guard's own inverted check
+
+A test of `Aligner` could not have caught this and did not: the engine was
+right the whole time. The check that fails is three NUMBERS from three
+SENTENCES, in `phase123-audit.sh` under task 1.11, where the two existing
+1.11 scripts have said `by their CA atoms` since the audit was written.
+
+Proved by breaking it. With `by: subset.selector` removed from `ExecuteScript`
+and the binary rebuilt, the audit reported **"by their ATOMS is not read: 1
+distinct reports from 3 subsets"** — the pre-fix state exactly.
+
+**And the inversion caught a second check that measured nothing.** "the align
+echo names the atoms it counted" looked for `backbone atoms` in the output and
+passed with the wiring deliberately removed, because `run` echoes the statement
+it is about to execute, so the words were there whatever the superposition did.
+Tightened to `Å over [0-9][0-9]* backbone atoms`: the count in front of them is
+the part only the result can supply. Both checks then failed on the broken
+build and both passed on the restored one. 76 acceptance checks on the language
+became 79; the README's citation follows.
+
+### `over <anything>` — the same shape, still open
+
+Second instance of the class, confirmed the same way. 1d3z is an NMR ensemble
+of ten models, so `colour residues by RMSF` has something to measure:
+
+```
+colour residues by RMSF                           16 distinct over 12310 atoms
+colour residues by RMSF over the trajectory       16 distinct over 12310 atoms
+colour residues by RMSF over the first 2 frames   16 distinct over 12310 atoms
+colour residues by RMSF over the last 3 frames    16 distinct over 12310 atoms
+```
+
+`over the trajectory` is right by accident — the whole ensemble is what you get
+— and the two narrowing forms are the atom-subset defect again, one modifier
+along. GRAMMAR.md §8.2 specifies the grammar (`over frames 1 to 500`, `over the
+last 100 frames`, `in every 10th frame`); the parser accepts `over red` and
+`over cartoon` too, and `over frames 1 to 2` does not parse at all.
+
+Not fixed in this pass, and the reason is that the choice is not free.
+`over the trajectory` and `over the open frames` are in two committed fixtures,
+`fixtures/petase_md.gawp` and `fixtures/scripts/parity-wide.gawp`, both of them
+GRAMMAR.md §12.4's worked example. Refusing the narrowing forms is what
+`UnknownClause`'s doctrine says to do with a dropped subset clause, and it
+would also be the first refusal this project has added to a sentence a spec
+fixture contains. Measured and recorded before deciding, which is the order the
+`around` revert taught.
+
+### Two things the sweep did not find
+
+`load 1ubq with 1ubq-3frames.dcd` loads 660 atoms and one model: the
+trajectory file is accepted and ignored with no NOT FOUND and no notice. And
+`hide the`, `colour the`, `align the`, `count the` — a verb with a bare article
+and no noun — all parse. Neither is a preposition, so neither was what the
+sweep was looking for; both were in its output anyway.

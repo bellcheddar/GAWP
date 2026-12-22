@@ -1063,6 +1063,51 @@ enum Vocab {
     /// `align NOUN to NOUN` and `compare STRUCT to STRUCT`, per §4's table.
     static let takesTarget: Set<Verb> = [.align, .compare]
 
+    /// **THE ATOMS A SUPERPOSITION IS COMPUTED OVER — §9's `by their ATOMS`.**
+    ///
+    /// Maps every spelling to one of `AtomSelector`'s three raw values.
+    /// `GAWPData` owns the selector and cannot be imported here, so the
+    /// strings are the contract between the two; `AtomSelectorSpellingTests`
+    /// holds that every value here is a case of that enum.
+    ///
+    /// **WHY THIS TABLE EXISTS AT ALL, 2026-12-22.** The clause parsed, the
+    /// canonical form recorded it, and NOTHING READ IT. `align 1crn to 1ubq`,
+    /// `… by their CA atoms`, `… by their backbone atoms` and `… by their side
+    /// chain atoms` all reported *RMSD 12.58 Å over 46 atoms* — the identical
+    /// number, because `StructureSet.align` and `ExecuteScript` both took the
+    /// `by selector: AtomSelector = .caAtoms` default and the modifier was
+    /// never looked at. `Aligner` has honoured a selector since task 1.11 and
+    /// `AlignmentTests` has exercised `.backboneAtoms` directly the whole
+    /// time: built, tested, and wired to nothing the user can type.
+    ///
+    /// Worse than a refusal, because §9's echo NAMES the atom count. A figure
+    /// captioned "RMSD over backbone atoms" carrying a CA number is the R2
+    /// substitution the spec exists to forbid — and the sentence it happens
+    /// for is `align the mutant to wild type by their CA atoms`, which is
+    /// GRAMMAR.md §9's own example and the one `gawp-cli grammar` publishes
+    /// as the verb's working form.
+    ///
+    /// Found by sweeping every verb against every preposition after Marc's
+    /// `superpose … on …` note: `.byAtoms` and `.overFrames` were the two
+    /// modifier kinds in the whole grammar that no executor mentions once.
+    static let atomSetSynonyms: [String: String] = [
+        "ca atoms": "CA atoms", "ca": "CA atoms",
+        "c alpha atoms": "CA atoms", "calpha atoms": "CA atoms",
+        "cα atoms": "CA atoms", "cα": "CA atoms",
+        "alpha carbons": "CA atoms", "α carbons": "CA atoms",
+        "c-alpha atoms": "CA atoms", "alpha carbon atoms": "CA atoms",
+        "backbone atoms": "backbone atoms", "backbone": "backbone atoms",
+        "main chain atoms": "backbone atoms",
+        "mainchain atoms": "backbone atoms",
+        "main chain": "backbone atoms", "mainchain": "backbone atoms",
+        "all atoms": "all atoms", "every atom": "all atoms",
+        // `heavy atoms` is deliberately NOT here. It means "all atoms except
+        // hydrogens", which is a FOURTH subset `AtomSelector` does not have;
+        // mapping it to `all atoms` would answer a question with a different
+        // question's answer, and mapping it to CA would be worse. The
+        // refusal names the three that work, which is the §6 shape.
+    ]
+
     static let comparators: [String] = ["above", "below"]
 
     // MARK: Styles (STYLE.md §2 — fourteen)
