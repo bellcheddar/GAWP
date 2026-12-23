@@ -113,7 +113,7 @@ let the structure show through the things written over it.</sup>
 
 ### Download it
 
-**[Download GAWP 1.82 for macOS](https://gawp.mdeller.com/download/GAWP-latest.zip)** — 26 MB,
+**[Download GAWP 1.83 for macOS](https://gawp.mdeller.com/download/GAWP-latest.zip)** — 27 MB,
 signed and **notarized by Apple**, no account of any kind needed. The same link
 and a per-version one live on
 **[gawp.mdeller.com](https://gawp.mdeller.com)**.
@@ -125,11 +125,11 @@ without any right-click trick.
 
 | | |
 |---|---|
-| version | 1.82 (build 82) |
-| file | `GAWP-1.82.zip` |
-| SHA-256 | `044c9c0d1dfbde0fd63242497b7ad6edeb93f95b028489065bb3926c4b3bae56` |
+| version | 1.83 (build 83) |
+| file | `GAWP-1.83.zip` |
+| SHA-256 | `ba2b6df31d4fb32a885c4d07cc927e32b80d6dece0e6a126929482212e3e58aa` |
 
-Verify it before you open it if you like: `shasum -a 256 GAWP-1.82.zip`.
+Verify it before you open it if you like: `shasum -a 256 GAWP-1.83.zip`.
 
 ### Or from the App Store
 

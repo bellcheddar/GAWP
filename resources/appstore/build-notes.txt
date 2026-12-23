@@ -1,42 +1,54 @@
-GAWP 1.82 (82) — recent changes
+GAWP 1.83 (83) — recent changes
 
-Build 82 (1.82).
+Build 83 (1.83).
 
-Two fixes, both about a figure or a panel still working when something
-it relied on is not there.
+THE WINDOW COMES BACK
 
-THE DOMAINS AND UNIPROT PANELS SURVIVE A SIFTS OUTAGE
+Close the main window and GAWP used to stay running with no way to get it
+back: every menu still in the bar, acting on a canvas that was not there.
+App Review found this on build 1.79 and rejected it under Guideline 4, and
+they were right.
 
-Mapping a chain to its UniProt entry went out to PDBe's SIFTS service on
-every load, and if that service did not answer - offline, blocked, slow,
-or simply down - the UniProt panel and the Domains button went with it.
+Window > GAWP Window reopens it. It raises the window you already have
+rather than opening a second one, because the script, the structure and
+the canvas are one session. Clicking the Dock icon reopens it too.
 
-Most structure files already answer the question themselves. 26 of the
-30 test structures carry their UniProt accession AND its alignment in
-the file's own cross-reference records, 50 segments in all, and 18 of
-those sit at a shifted numbering frame - 6LU7's chain starts at UniProt
-residue 3264, and 2RH1's lysozyme fusion is numbered a thousand apart
-from its receptor. GAWP reads both records at load now and uses them
-when SIFTS does not answer.
+To test: close the window with the red button or Cmd-W, then choose
+Window > GAWP Window.
 
-SIFTS still wins where it replies, because it is the curated answer and
-it covers the chains a file leaves out. What changed is that its silence
-is no longer the end of the feature.
+The cause was that GAWP replaced the standard File > New Window with
+File > Open Structure, correctly, since there is no empty document to
+create — and nothing replaced the way back. The menu-bar check that runs
+on every build now walks the bar macOS actually built and fails if that
+item is ever missing again. The three checks that file already made could
+not have caught this: all of them only see menu items that carry a
+keyboard shortcut, and the missing one had none.
 
-A REGENERATED FIGURE COMES BACK THE SIZE IT LEFT
+THREE SENTENCES THE APP ACCEPTED AND THEN IGNORED
 
-Every exported figure carries the script that made it, so a reviewer
-holding only the image can rebuild it. The rebuild came back at Nature
-single-column width whatever the original was: a figure exported at
-Nature double column, 2161 by 1620 pixels, regenerated at 1051 by 788,
-and a Cell double-column SVG came back at 89 mm instead of 174 mm.
+Each of these parsed, was echoed back in the caption, and changed nothing
+about the figure. All three are examples from GAWP's own grammar document.
 
-The figure records its canvas now - the pixels, the resolution and the
-journal preset that chose them - so the rebuild matches the original.
-Figures exported before this update still rebuild; they have no canvas
-to restore, and GAWP says so rather than changing the shape in silence.
+align A to B by their CA atoms — the atom set is now read. Ask for
+backbone atoms and the RMSD is over 185 of them where it used to report 46
+CA atoms whatever you asked for; ask for all atoms and it is 267. An atom
+set GAWP has no answer for, like side chain atoms, is refused by name
+instead of being quietly ignored.
 
-A figure exported from the app's own Export command records its pixels
-and no preset, because the app exports at the window's shape rather than
-a journal's. That is deliberate: restoring a preset there would give the
-figure an aspect it never had.
+load structure.pdb with run.dcd — the trajectory is now attached. The DCD
+reader has always worked and was reachable only by dropping a file on the
+window, so a trajectory could be loaded by hand and not by the script that
+is supposed to be the figure.
+
+compute RMSF over the first 5 frames — now says that v1 uses every frame
+it has loaded, rather than silently making a figure of the whole ensemble
+while the sentence beside it claims otherwise. at model 1 picks one member
+and does work; the notice says so.
+
+AND ONE REFUSAL THAT DENIED HOLDING ITS OWN DATA
+
+colour by RMSF on an attached trajectory said it needed at least two
+models and that the file had one, for a file with three. The computation
+had succeeded — every residue simply fluctuated by the same amount, so
+there was no range to ramp. It now says the property came out flat and
+that the data is there.

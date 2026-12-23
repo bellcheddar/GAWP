@@ -338,6 +338,13 @@ code,.mono{font-family:var(--mono)}
    mistake rather than as a pair. max-width keeps it honest on a phone. */
 .btn-get{width:330px;max-width:100%;box-sizing:border-box;
   align-items:flex-start}
+/* **IN THE HERO THEY ARE THE TERMINAL'S WIDTH, NOT 330px.** Marc,
+   2026-12-22: the emulator graphic goes to the top of the right column, the
+   three buttons go under it, "the same width as the emulator graphic", and
+   all three the same height. The width is the grid column's, so it is
+   whatever `.term` is and cannot drift from it; `width:auto` lets the grid
+   stretch them instead of the fixed pair width winning. */
+.hero-get .btn-get{width:auto;max-width:none}
 .btn-get svg{flex:none;margin-top:1px}
 .btn-get small{display:block;font-weight:500;font-size:11.5px;opacity:.85;
   margin-top:3px;line-height:1.45}
@@ -356,6 +363,20 @@ code,.mono{font-family:var(--mono)}
 .btn small{display:block;font-size:11px;font-weight:500;opacity:.85}
 .btn-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;
   margin-top:22px}
+/* **EQUAL HEIGHT BY SHAPE, BECAUSE `1fr` ROWS DO NOT DO IT.** Marc asked
+   for all three the same height. `grid-auto-rows:1fr` was the first try and
+   it changed nothing, for a reason worth writing down: `1fr` distributes
+   FREE space, and a grid whose own height comes from its content has none —
+   so each row still sized to its button and the screenshot showed 96px,
+   96px, 50px. A `min-height` would have hidden that rather than fixed it,
+   and it is the floor the comment on `.btn-get small` already warns about.
+   What makes them equal is the same thing that makes the first two equal:
+   all three now carry a title and exactly two short lines, so they are the
+   same height because they hold the same shape, and they stay equal when a
+   release changes a word. Checked by rendering the page headless and
+   measuring, not by reading the CSS. */
+.hero-get{display:flex;flex-direction:column}
+.hero-get .btn-row{display:grid;grid-auto-rows:1fr;gap:10px;margin-top:14px}
 /* panels and sections */
 .panel{display:none}
 .panel.on{display:block}
@@ -363,7 +384,7 @@ section{padding-block:44px;border-bottom:1px solid var(--line)}
 section:last-of-type{border-bottom:0}
 .hero{padding-block:52px 46px}
 .hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:38px;
-  align-items:center}
+  align-items:start}
 @media (max-width:880px){.hero-grid{grid-template-columns:1fr;gap:28px}}
 .term{background:var(--surface);border:1px solid var(--line);
   border-radius:13px;overflow:hidden}
@@ -679,6 +700,12 @@ DOWNLOAD_MARK = (
     '<path d="M12 3v12"/><path d="m7 11 5 5 5-5"/>'
     '<path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>')
 
+SOURCE_MARK = (
+    '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" '
+    'stroke="currentColor" stroke-width="2" stroke-linecap="round" '
+    'stroke-linejoin="round" aria-hidden="true">'
+    '<path d="m9 18-6-6 6-6"/><path d="m15 6 6 6-6 6"/></svg>')
+
 APPLE_MARK = (
     '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" '
     'aria-hidden="true"><path d="M16.4 12.8c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-'
@@ -753,15 +780,9 @@ def tab_start(bundled: int, bindings: list[dict],
           GAWP builds the figure, and the sentence you typed stays on screen as
           the thing that made it. Change the sentence, change the figure. Send
           the figure to a colleague and the sentences travel inside it.</p>
-        <div class="btn-row">
-          <a class="btn btn-primary btn-get" href="{APP_STORE}">{APPLE_MARK}
-            <span>Download on the Mac App Store<small><span>{requires_line()}
-              </span><span>free &middot; updates itself</span></small></span></a>
-          {download_button()}
-          <a class="btn btn-ghost" href="{REPO}">View the source</a>
-        </div>
       </div>
-      <div class="term" aria-label="Four sentences building a figure.">
+      <div class="hero-get">
+        <div class="term" aria-label="Four sentences building a figure.">
         <div class="term-bar"><i></i><i></i><i></i></div>
         <div class="term-body" id="demo">
           <div class="term-line"><span class="v">load</span> 1atp</div>
@@ -771,6 +792,17 @@ def tab_start(bundled: int, bindings: list[dict],
         </div>
         <div class="term-state" id="demo-state">4 statements &middot; protein
           kinase A &middot; 19 motifs keyed from KLIFS</div>
+      </div>
+        <div class="btn-row">
+          <a class="btn btn-primary btn-get" href="{APP_STORE}">{APPLE_MARK}
+            <span>Download on the Mac App Store<small><span>{requires_line()}
+              </span><span>free &middot; updates itself</span></small></span></a>
+          {download_button()}
+          <a class="btn btn-ghost btn-get" href="{REPO}">{SOURCE_MARK}
+            <span>View the source<small><span>MIT licence, every test with
+              it</span><span>Swift 6 &middot; Metal &middot; no
+              telemetry</span></small></span></a>
+        </div>
       </div>
     </div>
   </div>

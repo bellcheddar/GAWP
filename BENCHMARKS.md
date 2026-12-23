@@ -30121,3 +30121,46 @@ unaffected — in a real run the description is written, the block exits 0, and
 the notes block then runs — so this is a blind spot in the read-only mode
 only. Recorded rather than fixed because it was found mid-release and widening
 a release script is how a release breaks.
+
+### The three ways in move under the terminal, 2026-12-22
+
+Marc: *"move the terminal emulator graphics to the top of the right column and
+move the 3 download and source buttons below it, make the buttons the same
+width as the emulator graphic and make all buttons the same heights."*
+
+The buttons were in the LEFT column under the prose, at a fixed `width:330px`
+chosen in December so the App Store and direct-download buttons would match
+each other. In the right column under `.term` the width that matters is the
+terminal's, so the pair rule is overridden there and the grid column supplies
+it — the two can no longer drift apart, because one is not a number any more.
+
+**`grid-auto-rows:1fr` was the first attempt at equal heights and it changed
+nothing.** `1fr` distributes FREE space, and a grid whose height comes from
+its own content has none, so each row still sized to its button. Rendering the
+page headless and measuring the border column gave **96, 96, 50** — the CSS
+read as if it worked and the picture said otherwise.
+
+What makes them equal is what already made the first two equal: all three now
+carry a title and exactly two short lines, so they are the same height because
+they hold the same shape, and they stay equal when a release changes a word.
+"View the source" gained `MIT licence, every test with it` and
+`Swift 6 · Metal · no telemetry`, both true and both worth saying.
+
+Measured on the render rather than asserted:
+
+```
+terminal          x 744..1223   width 479
+App Store         x 744..1223   width 479   height 73
+direct download   x 744..1223   width 479   height 73
+View the source   x 744..1223   width 479   height 73
+```
+
+and the same again at 820 px, where the grid collapses to one column and all
+three go full width under the terminal. `align-items:start` on `.hero-grid`
+replaced `center`, or the taller right column would have pushed the terminal
+down the page instead of putting it at the top of it.
+
+**PIL is broken on this machine** — `_imaging` cannot load `libopenjp2` — so
+the measurement uses `zlib` and `struct` directly, which is what
+`scripts/png-stats.py` has always done and the reason that file does not
+import PIL either.
