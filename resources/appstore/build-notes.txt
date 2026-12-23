@@ -1,39 +1,51 @@
-GAWP 1.84 (84) — recent changes
+GAWP 1.85 (85) — recent changes
 
-Build 84 (1.84).
+Build 85 (1.85).
 
-THE WATER NOBODY ASKED FOR
+EVERY CONTROL IS ON THE CANVAS NOW
 
-Loading a structure now hides its ordered water unless the script says
-otherwise. It is emitted as a declared `hide the water` line, so it appears in
-the margin, replays with the figure, and is replaced by any sentence of yours
-that names the water — `show the water as spheres` keeps it, and so does the
-`hide water` that every bundled example already wrote by hand.
+A glass card sits at the top left of the viewport listing what the hand does
+and what the keyboard does, in two columns. The gestures are open on load;
+Frame it, Show and Select fold away under it. Click the header glyph to
+minimise the whole thing to a pill, and it comes back where you left it.
 
-The bundled DNA duplex (1BNA) carries 80 waters and opened with more spheres
-than bases, which is what Marc reported. Ubiquitin carries 58, and a Phase 4
-check had been asserting 660 atoms traced for a script that says `show the
-protein as spheres` — the protein is 602. The check had contradicted its own
-script for as long as it existed.
+Two glyphs in that header choose between a trackpad and a Magic Mouse,
+because GAWP genuinely cannot tell which you are using — both send the same
+precise scroll, and no public flag separates them. A trackpad can be proven
+by a pinch or a twist, which no mouse sends; a mouse cannot be proven at all.
+So the card asks rather than guesses, and the shape of each cell follows your
+answer: a rounded pill for a trackpad, a dashed box for a mouse. A cropped
+screenshot still reads correctly.
 
-POTASSIUM CHANNELS LOAD WITH THE FILTER UP
+The card holds no gesture of its own. Every row is assembled from the same
+table the help page reads and the same menu catalogue the menus read, so it
+cannot show you a shortcut that does not exist or miss one that does. It also
+disappears while a figure is exporting — a legend baked into your PNG is a
+defect, not a feature.
 
-KcsA kept its deposited frame because the orientation rule knew KLIFS and
-GPCRdb and nothing else, while the channel is annotated by GAWP's own pore
-measurement. The selectivity filter sits at the outer mouth of the pore, so
-that is the extracellular direction. Three tests run against the bundled
-1BL8, with crambin as the control that a structure with no family assignment
-is still not turned: a rule guessing from shape alone would quietly rotate
-the ones it had misread.
+SPACE STEPS TO THE NEXT RESIDUE
 
-A REOPENED WINDOW KEEPS ITS SESSION
+The first keyboard binding GAWP has shipped. Press space with the command
+field empty and the view walks to the next residue along the chain, writing
+the same "pan the view to 24.1 6.8 -11.2" line a double-tap writes — so
+stepping through a chain leaves a replayable script rather than a special
+case. Type a single character and space belongs to the command field again,
+where it always did. Disordered loops with no observed atoms are stepped
+over, and the walk stops at the last residue instead of wrapping to the first.
 
-Build 83 added the Window menu item that App Review asked for, but a reopened
-window built a fresh session behind it, so the welcome screen appeared over
-the figure you had been working on. The close button now puts the window away
-rather than tearing the scene down.
+TWO GESTURES WERE DESCRIBED TWO WAYS
+
+On a trackpad, turning was listed as click-drag while moving was shift-drag,
+which read as two different gestures for one hand; moving is shift-click-drag
+now, because a trackpad has no dragging without a click. Re-centring said
+two-finger double-tap on a trackpad against double-click it on a mouse,
+dropping the word that marks a binding needing something under the pointer
+and naming a finger count the code never checks. It is double-tap it. Putting
+the two devices in columns beside each other is what made both visible.
+
+No new sentences: the 27 verbs, the nouns and the qualifiers are unchanged.
 
 TESTED
 
-3,446 tests across 8 bundles, 85 Phase 1-3 acceptance checks, 100 Phase 4
-checks, all green, full gate in 1,969 seconds.
+3,466 tests across 8 bundles, 85 language and data acceptance checks, 100 on
+the figures, all green, full gate in 2,006 seconds.
