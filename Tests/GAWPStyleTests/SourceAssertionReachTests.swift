@@ -221,6 +221,28 @@ struct SourceAssertionReachTests {
         // own `_close:` does not tear the scene down in the harness, so a
         // session count passed with the fix detached.
         "WindowKeepsItsSession.swift",
+        // **THE GLASS NAVIGATION PANEL**, concept R, Marc 2026-12-23 — the
+        // card `NavigationBindings` had recorded as rejected a week earlier.
+        //
+        // No §1 assertion reaches it and none should: it writes no sentence
+        // of its own. Every row it draws comes from `NavigationPanel` in
+        // `GAWPStyle`, which is pure and has sixteen tests of its own, and
+        // the view is a renderer for them.
+        //
+        // Three checks DO read this file by name, and each would fail on a
+        // change that mattered. `notInTheExport` asserts it returns
+        // `EmptyView` while a snapshot rasterises — half of why the card was
+        // rejected was that a legend exports, and `glassSurface`'s fallback
+        // would have drawn one. `theViewSpellsNothing` asserts it contains
+        // no gesture and no key glyph, which is the other half: the card is
+        // allowed to exist only because it says nothing in a second place.
+        // `theCanvasDrawsIt` asserts the canvas actually draws it, because a
+        // view called from nowhere is this project's commonest defect.
+        //
+        // `AppSurfaceTests.allAppSource` reads it too, as it reads every
+        // file here — and caught the first version using 9 and 10 pt text,
+        // which `TypeScale` forbids on glass.
+        "NavigationPanelView.swift",
     ]
 
     @Test("the app target has not gained a file the assertions cannot see")

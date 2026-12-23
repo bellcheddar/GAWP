@@ -864,6 +864,28 @@ def tab_start(bundled: int, bindings: list[dict],
         that does not.</p>
     </section>
     <section style="margin-top:34px">
+      <h2>And the card that tells you how</h2>
+      <p class="lede" style="margin-top:10px">A glass card sits at the top
+        left of the viewport with every gesture and every shortcut in it, in
+        two columns &mdash; what the keyboard holds, and what the hand does.
+        The gestures are open; the rest fold away. It is generated from the
+        same two tables the help page reads, so it cannot show you a shortcut
+        the app does not have, or miss one it does.</p>
+      <p style="margin-top:14px;color:var(--ink-2);font-size:15px">Two glyphs
+        in its header choose between a trackpad and a Magic Mouse. GAWP does
+        not guess, because it cannot: the two send the same precise scroll
+        event, and there is no public flag that separates them. A trackpad can
+        be <em>proven</em> by a pinch or a twist, which no mouse sends; a mouse
+        cannot be proven at all. So the card asks, and the shape of each cell
+        follows the answer &mdash; a rounded pill for a trackpad, a dashed box
+        for a mouse &mdash; which means a cropped screenshot still reads
+        correctly.</p>
+      <p style="margin-top:14px;color:var(--ink-2);font-size:15px">It
+        disappears while a figure is exporting. A legend baked into your PNG
+        is a defect, not a feature, and this card was turned down once for
+        being one.</p>
+    </section>
+    <section style="margin-top:34px">
       <h2>One reader in twelve</h2>
       <p class="lede" style="margin-top:10px">About one man in twelve has
         red&ndash;green colour vision deficiency. The red/green figure is a

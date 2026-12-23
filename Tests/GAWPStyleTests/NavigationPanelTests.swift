@@ -1,0 +1,300 @@
+import Testing
+@testable import GAWPStyle
+
+/// **THE PANEL'S CONTENT, AND WHETHER IT IS A FOURTH COPY.**
+///
+/// Marc chose concept R on 2026-12-23 — a glass card at the top left of the
+/// canvas with a device switch in its header. `NavigationBindings`' own
+/// header records that a glass card was considered and REJECTED a week
+/// earlier, for saying the bindings in a second place; what makes this one
+/// allowed is that it says them in no place of its own. These tests are that
+/// claim.
+@Suite("what the navigation panel says, and where it got it")
+struct NavigationPanelTests {
+
+    // ------------------------------------------------------------------
+    // THE CHORD SPLIT.
+
+    @Test("a chord splits into what is held and what is done")
+    func theSplit() {
+        let cases: [(String, String, String)] = [
+            ("drag", "", "drag"),
+            ("⇧-drag", "⇧", "drag"),
+            ("⇧-click-drag", "⇧", "click-drag"),
+            ("⌥-scroll", "⌥", "scroll"),
+            ("⇧⌥-scroll", "⇧⌥", "scroll"),
+            // **THE HYPHEN IS NOT THE SEPARATOR.** Both of these carry one
+            // and no modifier; splitting on the first `-` would file `click`
+            // and `two` as keys.
+            ("click-drag", "", "click-drag"),
+            ("two-finger twist", "", "two-finger twist"),
+            ("double-tap it", "", "double-tap it"),
+            ("pinch", "", "pinch"),
+        ]
+        for (gesture, keys, hand) in cases {
+            let got = NavigationPanel.split(gesture)
+            let wrong = "`\(gesture)` split to keys `\(got.keys)` and hand "
+                + "`\(got.hand)`, expected `\(keys)` and `\(hand)`"
+            #expect(got.keys == keys && got.hand == hand, "\(wrong)")
+        }
+    }
+
+    /// **EVERY LIVE GESTURE SPLITS WITHOUT LOSING A CHARACTER.** A split that
+    /// dropped or duplicated anything would show up as a row that reads
+    /// wrong, and the cases above are only the ones I thought of.
+    @Test("no live gesture loses anything in the split")
+    func theSplitIsLossless() {
+        for b in NavigationBindings.all where b.status.isLive {
+            let (keys, hand) = NavigationPanel.split(b.gesture)
+            let rebuilt = keys.isEmpty ? hand : "\(keys)-\(hand)"
+            #expect(rebuilt == b.gesture,
+                    "`\(b.gesture)` rebuilt as `\(rebuilt)`")
+        }
+    }
+
+    /// **`held` IS THE WRONG FIELD, and this is the row that proves it.**
+    ///
+    /// `Move the slab` is `⇧⌥-scroll` and carries `held: .option`. A KEY
+    /// column driven by `held` would say ⌥, and a user following the panel
+    /// would thicken the slab instead of moving it — the two gestures the
+    /// scroll handler deliberately tests in order precisely because ⇧⌥
+    /// contains ⌥.
+    @Test("the key column does not come from held")
+    func heldWouldBeWrong() throws {
+        let row = try #require(NavigationBindings.all.first {
+            $0.action == "Move the slab" && $0.device == .mouse
+        })
+        let premise = "the premise changed: held is now "
+            + "\(String(describing: row.held))"
+        #expect(row.held == .option, "\(premise)")
+        #expect(NavigationPanel.split(row.gesture).keys == "⇧⌥",
+                "the panel would say \(NavigationPanel.split(row.gesture).keys)")
+    }
+
+    // ------------------------------------------------------------------
+    // THE CAPS.
+
+    /// **⌘ IS IMPLICIT ON EVERY MENU SHORTCUT**, because
+    /// `GAWPApp.modifiers(_:)` starts from `[.command]`. A cap reading `⌥1`
+    /// would be wrong on all six protein styles.
+    @Test("a menu cap carries the command key the app always adds")
+    func capsCarryCommand() throws {
+        let cartoon = try #require(NavigationPanel.keyedCommands.first {
+            $0.sentence == "show the protein as cartoon"
+        })
+        #expect(NavigationPanel.cap(for: cartoon) == "⌥⌘1",
+                "cartoon reads \(NavigationPanel.cap(for: cartoon) ?? "nil")")
+        let ligand = try #require(NavigationPanel.keyedCommands.first {
+            $0.sentence == "look at the ligand"
+        })
+        #expect(NavigationPanel.cap(for: ligand) == "⇧⌘0",
+                "the ligand reads \(NavigationPanel.cap(for: ligand) ?? "nil")")
+    }
+
+    @Test("a command with no shortcut gets no cap")
+    func noKeyNoCap() {
+        let bare = MenuCommand("Something", "select nothing")
+        #expect(NavigationPanel.cap(for: bare) == nil,
+                "a keyless command was given a cap")
+    }
+
+    // ------------------------------------------------------------------
+    // THE GROUPS.
+
+    @Test("the view group is the only one open on load")
+    func oneGroupOpen() {
+        let groups = NavigationPanel.groups(on: .trackpad)
+        let open = groups.filter(\.openOnLoad).map(\.title)
+        #expect(open == ["Move the view"], "open on load: \(open)")
+        #expect(groups.count > 1, "there is only one group, so nothing folds")
+    }
+
+    /// **ONE ROW PER ACTION, NOT PER BINDING.** The trackpad has two live
+    /// `Zoom` rows and the panel must show one line saying both.
+    @Test("the trackpad's two zoom bindings become one row")
+    func zoomJoins() throws {
+        let rows = NavigationPanel.viewRows(on: .trackpad)
+        let zoom = try #require(rows.first { $0.name == "Zoom" })
+        #expect(rows.filter { $0.name == "Zoom" }.count == 1,
+                "Zoom appears \(rows.filter { $0.name == "Zoom" }.count) times")
+        #expect(zoom.hand == "pinch or scroll", "zoom reads `\(zoom.hand)`")
+        #expect(zoom.keys.isEmpty, "zoom claims the key `\(zoom.keys)`")
+    }
+
+    /// **ROLL IS A TRACKPAD ROW AND A MOUSE HAS NO SUBSTITUTE FOR IT.** The
+    /// panel must not invent one, and must not drop the fact either: on a
+    /// mouse the action is simply absent, which is what a one-surface device
+    /// means.
+    @Test("roll is on the trackpad and nowhere on the mouse")
+    func rollIsTrackpadOnly() {
+        let pad = NavigationPanel.viewRows(on: .trackpad).map(\.name)
+        let mouse = NavigationPanel.viewRows(on: .mouse).map(\.name)
+        #expect(pad.contains("Roll"), "the trackpad lost Roll")
+        #expect(!mouse.contains("Roll"), "the mouse claims it can Roll")
+    }
+
+    /// **THE KEYBOARD ROW SHOWS ON BOTH DEVICES.** `space` is a key, so it
+    /// is as true with a mouse in hand as with a trackpad, and it belongs in
+    /// the KEY column with nothing for the hand.
+    @Test("the space row rides along on both devices")
+    func spaceOnBoth() throws {
+        for device in [PointingDevice.trackpad, .mouse] {
+            let rows = NavigationPanel.viewRows(on: device)
+            let next = try #require(rows.first { $0.name == "Next residue" },
+                                    "\(device.rawValue) has no Next residue")
+            #expect(next.keys == "space", "it reads `\(next.keys)`")
+            #expect(next.hand.isEmpty,
+                    "it claims the hand does `\(next.hand)`")
+        }
+    }
+
+    /// **THE GUARD THAT MATTERS: NOTHING IS SILENTLY DROPPED.**
+    ///
+    /// The panel groups the catalogue's keyed commands by the menu tree they
+    /// came from. Add a tree to `MenuCatalogue` and forget to list it in
+    /// `commandSources` and its shortcuts vanish from the panel with nothing
+    /// to say so — the exact shape of defect the one-table rule exists to
+    /// prevent. This asserts the two sets are equal.
+    @Test("every keyed command in the catalogue reaches the panel")
+    func nothingIsDropped() {
+        let inPanel = Set(NavigationPanel.groups(on: .trackpad)
+            .flatMap(\.rows).compactMap(\.sentence))
+        let inCatalogue = Set(NavigationPanel.keyedCommands.map(\.sentence))
+        let missing = inCatalogue.subtracting(inPanel)
+        let gone = "the panel drops \(missing.count) keyed command(s): "
+            + "\(missing.sorted().prefix(5).joined(separator: " | "))"
+        #expect(missing.isEmpty, "\(gone)")
+        // And the inverse: the panel invents nothing.
+        let invented = inPanel.subtracting(inCatalogue)
+        let made = "the panel shows \(invented.sorted()) which the "
+            + "catalogue does not have"
+        #expect(invented.isEmpty, "\(made)")
+    }
+
+    /// **AND THE SET IS NOT EMPTY**, or every assertion above is vacuous.
+    ///
+    /// The row count was `>= 20` here and failed at 18 — a number I guessed
+    /// rather than measured, which is the wrong kind of check twice over: it
+    /// passes a panel missing two rows and fails a correct one. It asserts
+    /// the exact identity instead, which needs no maintaining as rows are
+    /// added: the panel's rows are its view rows plus the catalogue's keyed
+    /// commands, and nothing else.
+    @Test("the catalogue has keyed commands at all")
+    func theControl() {
+        let few = "only \(NavigationPanel.keyedCommands.count) keyed "
+            + "commands, so the drop test proves little"
+        #expect(NavigationPanel.keyedCommands.count >= 10, "\(few)")
+        let rows = NavigationPanel.groups(on: .trackpad).flatMap(\.rows)
+        let want = NavigationPanel.viewRows(on: .trackpad).count
+            + NavigationPanel.keyedCommands.count
+        let off = "the panel has \(rows.count) rows; its sources hold "
+            + "\(want) (\(NavigationPanel.viewRows(on: .trackpad).count) "
+            + "gestures + \(NavigationPanel.keyedCommands.count) keys)"
+        #expect(rows.count == want, "\(off)")
+        #expect(!rows.isEmpty, "the panel is empty")
+    }
+
+    /// **A TITLE COLLISION MUST FAIL, NOT VANISH.**
+    ///
+    /// The group builder used to deduplicate rows by name, so two keyed
+    /// commands sharing a title would have silently become one. None do
+    /// today. `MenuCatalogue.paths`' own comment is the warning: leaf titles
+    /// stopped being unique when nouns moved into submenus, and `Sticks` is
+    /// three items. If a second one ever takes a shortcut, this says so.
+    @Test("no two rows in a group share a title")
+    func titlesAreUnique() {
+        for group in NavigationPanel.groups(on: .trackpad) {
+            let names = group.rows.map(\.name)
+            let dupes = Set(names.filter { n in
+                names.filter { $0 == n }.count > 1
+            })
+            let clash = "\(group.title) lists \(dupes.sorted()) twice, so "
+                + "the panel shows one row where two shortcuts exist"
+            #expect(dupes.isEmpty, "\(clash)")
+        }
+    }
+
+    /// **NO ROW IS BLANK IN BOTH COLUMNS.** A line with neither a key nor a
+    /// gesture tells the reader nothing and means the row was assembled from
+    /// a binding the panel did not understand.
+    @Test("no row is empty in both columns")
+    func noMuteRows() {
+        for device in [PointingDevice.trackpad, .mouse] {
+            for row in NavigationPanel.groups(on: device).flatMap(\.rows) {
+                let mute = "\(device.rawValue): `\(row.name)` has neither a "
+                    + "key nor a gesture"
+                #expect(!(row.keys.isEmpty && row.hand.isEmpty), "\(mute)")
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // THE VIEW. Source reads, because `GAWPApp` is not a testable target —
+    // anchored on the call itself rather than on a character window, which
+    // is the mistake `theMonitorIsTransparent` was just repaired for.
+
+    /// **IT MUST NOT REACH AN EXPORT, which is half of why the card was
+    /// rejected in the first place.**
+    ///
+    /// `NavigationBindings`' header: *"a legend drawn on the canvas is
+    /// furniture, which exports — a navigation hint in the PNG is a defect,
+    /// not a feature."* Every other surface flattens to the glass fallback
+    /// while a snapshot rasterises; this one has to vanish, and
+    /// `glassSurface`'s fallback would have drawn it instead.
+    @Test("the panel disappears while a snapshot is rasterising")
+    func notInTheExport() throws {
+        let view = try AppSurfaceTests.code(
+            at: "Sources/GAWPApp/NavigationPanelView.swift")
+        guard let r = view.range(of: "GAWPApp.isRenderingSnapshot") else {
+            let exported = "the panel does not consult isRenderingSnapshot, "
+                + "so it draws into exported figures"
+            Issue.record("\(exported)")
+            return
+        }
+        // The branch taken must be EmptyView, not a flattened card.
+        let after = String(view[r.upperBound...].prefix(120))
+        #expect(after.contains("EmptyView"),
+                "the snapshot branch is `\(after.prefix(60))`")
+    }
+
+    /// **AND IT MUST BE REACHED.** A view that compiles and is called from
+    /// nowhere is this project's commonest defect; the panel is useless if
+    /// the canvas never draws it.
+    @Test("the canvas draws the panel, top-leading, canvas only")
+    func theCanvasDrawsIt() throws {
+        let app = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        guard let r = app.range(of: "NavigationPanelView(") else {
+            Issue.record("nothing in the app builds a NavigationPanelView")
+            return
+        }
+        // The guards sit immediately above the call, so a slice back from
+        // it is the overlay that holds it.
+        let lo = app.index(r.lowerBound, offsetBy: -400,
+                           limitedBy: app.startIndex) ?? app.startIndex
+        let above = String(app[lo..<r.lowerBound])
+        #expect(above.contains("topLeading"),
+                "the panel is not in a top-leading overlay")
+        #expect(above.contains("workspace == .canvas"),
+                "the panel draws in workspaces that have no figure")
+        #expect(above.contains("showingHelp"),
+                "the panel draws over the help page")
+    }
+
+    /// **THE VIEW SPELLS NO BINDING OF ITS OWN**, which is the whole of the
+    /// argument that this card is allowed to exist. `noFourthSource` holds
+    /// the same property over the app; this holds it over the one file whose
+    /// entire job is displaying bindings.
+    @Test("the panel view contains no gesture and no key")
+    func theViewSpellsNothing() throws {
+        let view = try AppSurfaceTests.code(
+            at: "Sources/GAWPApp/NavigationPanelView.swift")
+        for literal in ["drag", "scroll", "pinch", "twist", "double-tap",
+                        "space", "⌘", "⇧", "⌥"] {
+            let lines = view.components(separatedBy: "\n").filter {
+                $0.contains(literal)
+            }
+            let copied = "the view spells `\(literal)` itself: \(lines)"
+            #expect(lines.isEmpty, "\(copied)")
+        }
+    }
+}

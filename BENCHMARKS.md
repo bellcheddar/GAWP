@@ -30306,13 +30306,13 @@ Putting the bindings in columns beside each other showed up two places where
 the table said the same thing two ways. The trackpad's move row was `⇧-drag`
 while its turn row one line above was `click-drag`, so one hand appeared to
 have two gestures for one motion; it is `⇧-click-drag` now, because a trackpad
-has no dragging without a click. And the re-centre said `two-finger
-double-tap` on the trackpad against `double-click it` on the mouse — dropping
+has no dragging without a click. And the re-centre said "two-finger
+double-tap" on the trackpad against "double-click it" on the mouse — dropping
 the `it` that marks a row needing a target, and naming a finger count the code
 does not check, since a one-finger double-tap arrives on the same `mouseUp`
-and always did. It is `double-tap it`.
+and always did. It is "double-tap it".
 
-`two-finger twist` was NOT shortened, though the panel design wanted the 30 px
+"two-finger twist" was NOT shortened, though the panel design wanted the 30 px
 back. The table is the one source three readers share; a panel column is the
 thing that should widen.
 
@@ -30330,3 +30330,76 @@ The split has to come from the gesture string: take the leading run of
 modifier glyphs up to the first `-`, and the rest is the gesture. That also
 keeps `⇧-click-drag` and `⇧-drag` splitting correctly into the same ⇧ with
 two different hand motions, which is the whole point of the wording fix above.
+
+## The glass navigation panel, which this file had recorded as rejected
+
+`NavigationBindings`' header says a glass card was considered and turned down
+on 2026-12-17: *"this project has deleted five floating surfaces for saying
+things in a second place, and a legend drawn on the canvas is furniture, which
+exports — a navigation hint in the PNG is a defect, not a feature."* Marc asked
+for it again on 2026-12-23 and chose concept R from five designs. Both
+objections are answered rather than overruled.
+
+**It says nothing of its own.** `NavigationPanel` in `GAWPStyle` assembles
+every row from `NavigationBindings` and `MenuCatalogue`; the view file contains
+no gesture string and no key glyph, and a test holds that over it the way
+`noFourthSource` holds it over the app. The guard that matters is not the
+absence of literals, though — it is that the panel drops nothing: the set of
+sentences it shows and the set of keyed commands the catalogue holds must be
+equal in both directions. Add a tree to the menus, forget to list it as a
+source, and its shortcuts vanish from the panel with nothing to say so.
+Inverted by removing the view tree: the no-drop test and the row-count
+identity both fail.
+
+**It never reaches an export.** The first thing `body` does is return
+`EmptyView` while a snapshot rasterises — absent, not flattened to the glass
+fallback like every other surface, because the fallback would have drawn the
+legend the rejection named. Inverted by drawing the card in that branch: the
+test fails.
+
+### Concept R, and the detection that cannot be done
+
+Five concepts asked how the panel knows which hand is on the desk. R answers
+with two glyphs in the header and no inference at all. The alternative —
+follow the device — is the one thing `NavigationBindings` says is unavailable:
+*"a Magic Mouse and a trackpad send the same precise scroll; telling them apart
+needs a hand on both"*, which is why two bindings are still `.planned`. A panel
+that guessed would have been built on the single inference the source rules
+out. A trackpad CAN be proven, by a pinch or a twist, which no mouse sends; a
+mouse cannot be proven at all, only chosen. That asymmetry is what makes
+asking the honest design and a 60 px header switch the honest price.
+
+### Three things found by writing it
+
+**`held` is the wrong field for the key column, and it looks right.** `Move
+the slab` is `⇧⌥-scroll` carrying `held: .option`, because `held` answers
+*which modifier-hold hint does this row belong to* and not *what is in the
+chord*. A key column driven by it would say ⌥ on a binding needing ⇧⌥, and the
+user would thicken the slab instead of moving it — the two gestures
+`scrollWheel` deliberately tests in order because ⇧⌥ contains ⌥. The split
+reads the gesture's leading run of modifier GLYPHS, not its first hyphen:
+`click-drag` and "two-finger twist" both carry hyphens and no modifier.
+
+**A row count of `>= 20` failed at 18.** A threshold I guessed rather than
+measured, and wrong in both directions — it passes a panel missing two rows
+and fails a correct one. It asserts the exact identity now: the panel's rows
+are its view rows plus the catalogue's keyed commands, which needs no
+maintaining as rows are added.
+
+**A silent dedup by title, removed.** The group builder collapsed rows sharing
+a name, which would have been an invisible drop the first time two keyed
+commands collided. `MenuCatalogue.paths` exists precisely because leaf titles
+stopped being unique when nouns moved into submenus — `Sticks` is three items.
+None of the keyed pair collides today, so a test now fails the moment one
+does, rather than two shortcuts quietly becoming one row.
+
+### What is NOT in it
+
+Workspaces, panels, and file-and-edit — ⌘1–4, ⌥⌘I, ⌥⌘B, ⌘S, ⌘E, ⌘O, ⌘Z,
+⇧⌘Z, ⌘], ⌘[, ⌥⌘0. Those exist only as inline `.keyboardShortcut` calls in
+SwiftUI, in no table at all, so putting them in the panel would have made it
+the fourth copy `noFourthSource` forbids and the rejection warned about.
+Extracting them into a table is the next piece of work; it would also retire
+four source-text tests that assert literals like `keyboardShortcut("s")`,
+which is the measuring-the-source pattern that produced two false failures in
+this same session.

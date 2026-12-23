@@ -72,7 +72,7 @@ and is what lets the script sit over the structure without hiding it. The
 pre-26 approximations for both were tried and removed: a blurred rectangle is
 not Liquid Glass, and a cloud model is not an on-device one.
 
-**How it is tested.** 27 verbs, **3,446 tests green**, and acceptance checks
+**How it is tested.** 27 verbs, **3,466 tests green**, and acceptance checks
 that are not unit tests at all: they run the built binary, read what it prints,
 and compare it against what the figure actually contains:
 **85 on the language** and the data, **100 on the figures**. Sixteen of
@@ -109,7 +109,56 @@ let the structure show through the things written over it.</sup>
 
 ---
 
-## 🆕 What changed in 1.84
+## 🆕 What changed in 1.85
+
+**Every binding and shortcut is on the canvas now.** A glass card sits at the
+top left of the viewport listing what the hand does and what the keyboard
+does, in two columns, grouped and foldable — the gestures open, the rest a
+click away. Two glyphs in its header choose between a trackpad and a Magic
+Mouse, because the app cannot tell: a Magic Mouse and a trackpad send the same
+precise scroll, which is also why two bindings in the table are still marked
+as planned. A trackpad can be proven by a pinch or a twist, which no mouse
+sends; a mouse cannot be proven at all. So the panel asks rather than guesses,
+and the cell shape follows the answer — a rounded pill for a trackpad, a
+dashed box for a mouse — so a cropped screenshot still reads correctly.
+
+The card draws no gesture and no key of its own. Every row is assembled from
+the two tables that already existed, and the test that matters asserts the
+panel shows exactly the shortcuts the menus hold: neither fewer nor more. It
+also disappears entirely while a figure is being exported. A legend baked into
+your PNG is a defect, and this card was rejected once for being one.
+
+**Space steps to the next residue.** The first keyboard binding GAWP has ever
+shipped. Every other one is marked planned for the same reason, and that
+reason still holds: no view in the app is ever the first responder, because
+the command field keeps the focus. Space gets around it rather than overturning
+it, taking the key only while that field is empty — where it would have
+inserted a leading space, and no sentence begins with one. Type a single
+character and space belongs to the field again. The arrows cannot borrow the
+argument, because arrows move the insertion point in text you are editing, so
+they stay planned.
+
+It writes `pan the view to 24.1 6.8 -11.2`, the same sentence a double-tap writes, so
+stepping along a chain leaves a replayable script and not a special case. A
+residue with no atoms — a disordered loop — is stepped over rather than
+stopped on, and the walk stops at the last residue instead of flying back to
+the first.
+
+**Two gestures were being described two ways.** On a trackpad, turning was
+listed as `click-drag` and moving as `⇧-drag`, which read as two different
+gestures for one hand; moving is "⇧-click-drag" now, because a trackpad has no
+dragging without a click. And re-centring said "two-finger double-tap" on a
+trackpad against "double-click it" on a mouse — dropping the word that marks a
+binding needing something under the pointer, and naming a finger count the
+code never checks, since a one-finger double-tap always arrived on the same
+event. It is "double-tap it". Putting the bindings in columns beside each
+other is what made both visible.
+
+**No new sentences.** The panel teaches the language and adds nothing to it:
+the 27 verbs, the nouns and the qualifiers are unchanged, and the space key
+writes a sentence that already existed.
+
+## What changed in 1.84
 
 **The water you did not ask for is gone.** Loading a structure now hides its
 ordered water unless your script says otherwise — emitted as a declared
@@ -178,7 +227,7 @@ flat and that the data is there.
 **Coverage.** 97.5% of the 323-sentence evaluation corpus is understood, 0.6%
 (2 sentences) selects nothing in any fixture, 1.9% (6) is refused. The six
 refusals were each reviewed and are correct, so 97.5% is the ceiling for this
-corpus rather than a number still being chased. **3,446 tests**, **85**
+corpus rather than a number still being chased. **3,466 tests**, **85**
 language and data acceptance checks, **100** on the figures.
 
 ---
@@ -327,15 +376,23 @@ meter shows.
 | | |
 |---|---|
 | **Turn the figure** | drag (Magic Mouse) · click-drag (trackpad) |
-| **Move the figure** | ⇧-drag (Magic Mouse) · ⇧-drag (trackpad) |
+| **Move the figure** | ⇧-drag (Magic Mouse) · ⇧-click-drag (trackpad) |
 | **Zoom** | scroll (Magic Mouse) · pinch (trackpad) · scroll (trackpad) |
 | **Thicken the slab** | ⌥-scroll (Magic Mouse) · ⌥-scroll (trackpad) |
 | **Move the slab** | ⇧⌥-scroll (Magic Mouse) · ⇧⌥-scroll (trackpad) |
-| **Centre on a residue** | double-click it (Magic Mouse) · two-finger double-tap (trackpad) |
+| **Centre on a residue** | double-click it (Magic Mouse) · double-tap it (trackpad) |
 | **Roll** | two-finger twist (trackpad) |
+| **Next residue** | space (keyboard) |
 
 The app's help page lists the same rows, generated from the same table — so
-neither can claim a gesture that does not work.
+neither can claim a gesture that does not work. **And since 1.85 the app puts
+them on the canvas**: a glass card at the top left of the viewport, two
+columns, every gesture and every keyboard shortcut, folded into groups. Two
+glyphs in its header choose between a trackpad and a Magic Mouse, because the
+app genuinely cannot tell — both send the same precise scroll, which is why
+two rows in the table above are still marked as planned rather than shipped.
+The card is generated from this table and the menu catalogue, holds no
+gesture of its own, and vanishes while a figure is exporting.
 
 ---
 

@@ -101,6 +101,23 @@ final class FileRequests: ObservableObject {
     /// the same reason `undo` is: two recoveries in a row are two requests.
     @Published var recoverRequested = 0
 
+    /// **WHICH HAND THE NAVIGATION PANEL DESCRIBES**, concept R, Marc
+    /// 2026-12-23. Trackpad first, because that is the Mac that ships with
+    /// one; the switch is two taps away in the panel's own header.
+    ///
+    /// **HERE RATHER THAN ON `ShellView`, so a session reset does not undo
+    /// it.** `SessionResetTests` requires every one of the shell's `@State`
+    /// fields to be cleared by `resetSession`, and clearing this one would
+    /// be wrong: which device is plugged in is a fact about the desk, not
+    /// about the figure, and a reset that re-asked would be answering a
+    /// question the hardware already settled. `siteMarkersVisible` is here
+    /// for the same reason.
+    ///
+    /// Asked and never guessed: `NavigationBindings` records that a Magic
+    /// Mouse and a trackpad send the same precise scroll, which is why two
+    /// of its rows are still planned.
+    @Published var pointingDevice: PointingDevice = .trackpad
+
     @Published var toggleScript = 0
     @Published var toggleSequence = 0
     @Published var toggleFocus = 0
@@ -1875,6 +1892,13 @@ struct ShellView: View {
     /// mode. **⌘K in any workspace.**" The shortcut focuses the field; it does
     /// not open or move anything, because the layer never moves.
     @FocusState private var commandFocused: Bool
+
+    /// Whether the navigation panel is folded down to its pill.
+    ///
+    /// Session state, and reset with the rest: a new session showing the
+    /// panel is right, because a new session is usually a new figure and the
+    /// panel is how you learn to move it.
+    @State private var navigationMinimised = false
     /// §2: "Structure badge top left." Empty until something is loaded.
     @State private var structureName: String?
     /// `ANNOTATION.md` §9's track ribbon. Modelled by task 4.10 and never
@@ -2893,6 +2917,40 @@ struct ShellView: View {
                 // things that were still drawing over it.
                 .overlay(alignment: .bottom) {
                     if !requests.showingHelp { bottomStripContent }
+                }
+                // **THE NAVIGATION PANEL, TOP-LEADING.** Concept R, chosen
+                // by Marc on 2026-12-23 from five.
+                //
+                // An overlay on this ZStack rather than an argument to
+                // `CanvasWorkspace`: that call is at the type-checker's
+                // limit and this file records three separate occasions when
+                // one more argument tipped it into *"unable to type-check
+                // this expression in reasonable time"*, each reported
+                // hundreds of lines from the change.
+                //
+                // **THE CORNER IS FREE**, and the comments above are why —
+                // the status overlay that held it went on 2026-11-25, and
+                // the structure badge before that. This is the first thing
+                // to occupy it since.
+                //
+                // `showingHelp` for the reason the bottom strip has it: the
+                // help page is an overlay on the canvas, and chrome drawn
+                // over the documentation is a defect this file has already
+                // shipped once.
+                //
+                // Canvas only. The script, timeline and sheet workspaces
+                // have no figure to navigate, and a card describing
+                // ⇧-click-drag over a text editor is furniture in the
+                // wrong room.
+                .overlay(alignment: .topLeading) {
+                    if workspace == .canvas, !requests.showingHelp {
+                        NavigationPanelView(
+                            theme: theme,
+                            device: $requests.pointingDevice,
+                            minimised: $navigationMinimised,
+                            onStatement: submit)
+                        .padding(16)
+                    }
                 }
                 .onPreferenceChange(BottomStripHeightKey.self) { h in
                     bottomStrip = h
@@ -10613,6 +10671,12 @@ struct ShellView: View {
     func resetSession() {
         // An in-flight completion would otherwise land in the new session.
         completionTask?.cancel()
+        // **AND THE NAVIGATION PANEL COMES BACK OPEN.** A new session is
+        // usually a new figure, and the panel is how a new figure gets
+        // moved. The DEVICE it describes is deliberately not reset: that
+        // lives on `FileRequests` precisely because which hand is on the
+        // desk is a fact about the desk, not about the session.
+        navigationMinimised = false
         // **AND THE NAVIGATION HINT GOES BACK TO UNSEEN.** `SessionResetTests`
         // named all four within the hour of their being added — *"a fresh
         // session would inherit them from the old one"* — which is exactly

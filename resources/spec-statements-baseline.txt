@@ -289,6 +289,7 @@ BENCHMARKS.md: has an unescaped dot, so it matches
 BENCHMARKS.md: has recorded a named camera since
 BENCHMARKS.md: heavy atoms
 BENCHMARKS.md: height * 0.62
+BENCHMARKS.md: held: .option
 BENCHMARKS.md: helix 12
 BENCHMARKS.md: hide water above
 BENCHMARKS.md: hits 1, unique 1, today 1
