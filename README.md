@@ -109,6 +109,48 @@ let the structure show through the things written over it.</sup>
 
 ---
 
+## 🆕 What changed in 1.83
+
+**A window you closed comes back.** Window › GAWP Window reopens the main
+window, and the Dock icon does too. Before this, closing the window left GAWP
+running with every menu still in the bar and no canvas to act on — found by
+App Store review, not by any check here, for a reason worth reading:
+`menu-check.sh` had three claims about the menu bar and all three were built
+from a regex that only matches an item carrying a *keyboard shortcut*. The
+item that was missing had none. There is now a fourth claim that asserts
+presence instead, and it fails the gate when that item goes away.
+
+**Three sentences the parser accepted and no executor read.** Each parsed,
+canonicalised, and came back in the caption while changing nothing about the
+figure — and each is an example from this repository's own grammar document:
+
+| sentence | before | now |
+|---|---|---|
+| `align A to B by their CA atoms` | always superposed on Cα, whatever atom set you named — four spellings, one RMSD | `backbone atoms` gives 185, `all atoms` 267, `CA atoms` 46; an atom set with no answer is refused by name |
+| `load file.pdb with run.dcd` | the clause parsed and attached nothing; the DCD reader was reachable only by dropping a file on the window | the trajectory is attached and read as models, and a file that is not there is named |
+| `compute RMSF over the first 5 frames` | silently drew the whole ensemble while the sentence claimed a subset | says v1 uses every frame it has, and points at *at model 1*, which does narrow |
+
+They were found by a sweep across all 27 verbs. The method that worked was not
+the one I started with: comparing each sentence's canonical form against the
+same sentence without its clause found nothing, because the canon echoes the
+clause back whether or not anything reads it. What found all three was
+grepping every `Modifier.Kind` across `Sources/` and looking for the ones
+mentioned *only* where they are created.
+
+**And a refusal that denied holding its own data.** `colour by RMSF` on a
+three-model structure said it needed at least two models and that the file had
+one. The computation had succeeded — every residue simply fluctuated by the
+same amount, so there was no range to ramp. It now says the property came out
+flat and that the data is there.
+
+**Coverage.** 97.5% of the 323-sentence evaluation corpus is understood, 0.6%
+(2 sentences) selects nothing in any fixture, 1.9% (6) is refused. The six
+refusals were each reviewed and are correct, so 97.5% is the ceiling for this
+corpus rather than a number still being chased. **3,442 tests**, **83**
+language and data acceptance checks, **100** on the figures.
+
+---
+
 ## 📦 Getting it
 
 ### Download it
