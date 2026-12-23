@@ -503,7 +503,37 @@ public final class RibbonMesh {
                 // and the whole strand comes apart. The caps are collected
                 // here and emitted once the segment's rings are all down.
                 if brokeAtTheTip {
-                    caps.append((corners, sample.position, -sample.tangent,
+                    // **THE APEX IS THE ARROW'S TIP, NOT THIS RING'S OWN
+                    // CENTRE — which is what left the gap Marc
+                    // photographed.**
+                    //
+                    // Marc, 2026-12-23: *"There are gaps between arrows
+                    // and loops that shouldn't exist"*, with a picture of
+                    // a tube ending in a flat disc and black between it
+                    // and the strand.
+                    //
+                    // Breaking the strip here is right and is what PyMOL
+                    // does — `CheckExtrudeContigFlags` raises
+                    // `extrudeFlag` wherever the cartoon type changes, so
+                    // a strand's surface and a loop's are two surfaces.
+                    // But PyMOL's two SHARE ONE POINT, and GAWP's did not:
+                    // the arrow ends at sample `i-1` and the loop's first
+                    // ring sits at sample `i`, a whole subdivision further
+                    // on. The disc drawn here closed the loop's end — "a
+                    // pipe you can see down" — and closed it AT the loop,
+                    // leaving the space between the two surfaces open.
+                    //
+                    // Putting the apex on the previous sample turns that
+                    // flat disc into a short cone spanning the join, so
+                    // the two surfaces meet at the arrow's tip exactly as
+                    // they do in PyMOL. It cannot flare into a second
+                    // arrowhead — the reason the strip was broken in the
+                    // first place — because it runs from a POINT out to
+                    // the loop's 0.20 Å tube and not from the arrow's
+                    // full width.
+                    let apex = offset > 0
+                        ? ribbon.samples[i - 1].position : sample.position
+                    caps.append((corners, apex, -sample.tangent,
                                  colour, chosen))
                 }
                 // Stitch this ring to the previous one: four quads, eight
