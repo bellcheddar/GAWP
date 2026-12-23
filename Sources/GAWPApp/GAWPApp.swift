@@ -332,6 +332,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// the content's own sizing. A flag that sets the frame cannot be
     /// declined, and it can be checked afterwards by reading the frame back,
     /// which is what `scripts/shots.sh` does.
+    /// **CLICKING THE DOCK ICON BRINGS THE WINDOW BACK.** App Review closed
+    /// the window and found no way to reopen it (Guideline 4, submission
+    /// caa9346a); `WindowReopenCommand` is the menu item they asked for, and
+    /// this is the gesture a Mac user tries before reading a menu. Returning
+    /// true asks AppKit for its default reopen, which for a `WindowGroup`
+    /// remakes the window — and `hasVisibleWindows` is not consulted,
+    /// because the case that matters is precisely the one where it is false.
+    func applicationShouldHandleReopen(_ sender: NSApplication,
+                                      hasVisibleWindows flag: Bool) -> Bool {
+        true
+    }
+
     func applicationDidFinishLaunching(_ note: Notification) {
         let args = CommandLine.arguments
         // **`--dumpmenus` PRINTS THE MENU BAR AppKit ACTUALLY BUILT.**
@@ -537,6 +549,10 @@ struct GAWPApp: App {
             }
         }
     }
+
+    /// The `WindowGroup`'s identifier, so `openWindow` can remake a window
+    /// the user closed. See `WindowReopenCommand`.
+    static let mainWindowID = "main"
 
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
 
@@ -1014,7 +1030,7 @@ struct GAWPApp: App {
     }
 
     var body: some SwiftUI.Scene {
-        WindowGroup("GAWP") {
+        WindowGroup("GAWP", id: GAWPApp.mainWindowID) {
             ShellView()
                 // §7.1: 120 Hz interaction, nothing ever shows a spinner.
                 .frame(minWidth: 960, minHeight: 640)
@@ -1121,6 +1137,7 @@ struct GAWPApp: App {
             // `statementRequested` and the shell submits it through the same
             // `submit` the command bar uses, so a menu click lands in the
             // script and the margin like any other statement.
+            WindowReopenCommand()
             CommandMenu("Select") { Self.entries(MenuCatalogue.selectTree) }
             CommandMenu("Show") { Self.entries(MenuCatalogue.showTree) }
             CommandMenu("Colour") { Self.entries(MenuCatalogue.colourTree) }

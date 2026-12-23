@@ -2,7 +2,7 @@
 
 > **A molecular viewer you drive in plain English. No command language to learn.**
 
-![swift](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white) ![platform](https://img.shields.io/badge/macOS-26%2B-000000?logo=apple&logoColor=white) ![metal](https://img.shields.io/badge/renderer-Metal-1C244B) ![language](https://img.shields.io/badge/26%20verbs-plain%20English-467FF7) ![model](https://img.shields.io/badge/on--device-Apple%20Foundation%20Models-9b51e0?logo=apple&logoColor=white) ![network](https://img.shields.io/badge/egress-classified%20%C2%B7%20ledgered-00897B) ![tests](https://img.shields.io/badge/tests-2%2C254%20green-00897B) ![mmcif](https://img.shields.io/badge/reads-mmCIF%20%C2%B7%20BinaryCIF%20%C2%B7%20PDB-2C6D60) ![maps](https://img.shields.io/badge/maps-CCP4%20%C2%B7%20MRC%20%C2%B7%20MTZ-2C6D60) ![sources](https://img.shields.io/badge/sources-RCSB%20%C2%B7%20AlphaFold%20DB-1C244B) ![gemmi](https://img.shields.io/badge/space%20groups-gemmi%20IUCr%20tables-8E44AD) ![symops](https://img.shields.io/badge/230%20space%20groups-1184%20settings-5B2C6F) ![export](https://img.shields.io/badge/export-journal%20presets%20at%20300%20dpi-467FF7) [![licence](https://img.shields.io/badge/licence-MIT-6A6F68)](LICENSE) ![author](https://img.shields.io/badge/author-Marc%20C.%20Deller%2C%20D.Phil.-1C244B)
+![swift](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white) ![platform](https://img.shields.io/badge/macOS-26%2B-000000?logo=apple&logoColor=white) ![metal](https://img.shields.io/badge/renderer-Metal-1C244B) ![language](https://img.shields.io/badge/27%20verbs-plain%20English-467FF7) ![model](https://img.shields.io/badge/on--device-Apple%20Foundation%20Models-9b51e0?logo=apple&logoColor=white) ![network](https://img.shields.io/badge/egress-classified%20%C2%B7%20ledgered-00897B) ![tests](https://img.shields.io/badge/tests-3%2C442%20green-00897B) ![mmcif](https://img.shields.io/badge/reads-mmCIF%20%C2%B7%20BinaryCIF%20%C2%B7%20PDB-2C6D60) ![maps](https://img.shields.io/badge/maps-CCP4%20%C2%B7%20MRC%20%C2%B7%20MTZ-2C6D60) ![sources](https://img.shields.io/badge/sources-RCSB%20%C2%B7%20AlphaFold%20DB-1C244B) ![gemmi](https://img.shields.io/badge/space%20groups-gemmi%20IUCr%20tables-8E44AD) ![symops](https://img.shields.io/badge/230%20space%20groups-1184%20settings-5B2C6F) ![export](https://img.shields.io/badge/export-journal%20presets%20at%20300%20dpi-467FF7) [![licence](https://img.shields.io/badge/licence-MIT-6A6F68)](LICENSE) ![author](https://img.shields.io/badge/author-Marc%20C.%20Deller%2C%20D.Phil.-1C244B)
 
 <table>
 <tr>
@@ -15,6 +15,16 @@
 ---
 
 **GAWP: Graphical Atomic Workbench for Proteins**
+
+**This is not your granddad's PyMOL, and there is no PyMOL inside it.** GAWP
+was vibe coded from scratch in Swift: real-time ray tracing on the GPU,
+on-demand access to the Apple Neural Engine, Apple's built-in Foundation
+Models so the commands are reached by language rather than by syntax, and
+sequence, motif, family and structure annotation that no current protein
+structure viewer puts in front of you. Nothing here is forked, linked or
+copied from another viewer — where GAWP follows a published algorithm the
+source file names it, and the tools it is measured against are listed under
+[Compared against, not used](#-what-gawp-stands-on).
 
 Why it matters: every molecular viewer in use today asks you to learn its own
 command language, and the one you learn first is the one you stay with, because
@@ -1211,6 +1221,18 @@ nothing.
 macOS adds its own items to the application and Window menus — Hide, Quit,
 Minimize, Dictation, Emoji & Symbols — and those are not listed here because
 GAWP does not choose them.
+
+**One GAWP item in the Window menu has no key, and it is here because App
+Review found it missing.** Build 1.79 was rejected under Guideline 4 (Design)
+on 21 December 2026: *"when the user closes the main application window there
+is no menu item to re-open it."* It was true. GAWP had replaced SwiftUI's
+File › New Window with Open Structure — correctly, since there is no empty
+document to make — and nothing put a way back, so the red button left the app
+running with every menu present and no canvas to act on. **Window › GAWP
+Window** reopens it, the Dock icon does too, and `menu-check.sh` now asserts
+that item is in the bar. None of the three checks above could have caught it:
+all of them see only items that carry a shortcut, and the one that was missing
+had none to miss.
 
 ## 🔒 Network, privacy and the ledger
 

@@ -742,7 +742,14 @@ def tab_start(bundled: int, bindings: list[dict],
     <div class="hero-grid">
       <div>
         <h1>A molecular viewer you talk to in sentences.</h1>
-        <p class="lede" style="margin-top:18px">Type what you want to see.
+        <p class="lede" style="margin-top:18px"><strong>This is not your
+          granddad&rsquo;s PyMOL, and there is no PyMOL inside it.</strong>
+          GAWP was vibe coded from scratch in Swift: real-time ray tracing,
+          the Apple Neural Engine on demand, Apple&rsquo;s built-in Foundation
+          Models so you reach the commands by language rather than by syntax,
+          and sequence, motif, family and structure annotation no current
+          viewer puts in front of you.</p>
+        <p class="lede" style="margin-top:14px">Type what you want to see.
           GAWP builds the figure, and the sentence you typed stays on screen as
           the thing that made it. Change the sentence, change the figure. Send
           the figure to a colleague and the sentences travel inside it.</p>

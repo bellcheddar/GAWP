@@ -1,3 +1,11 @@
+WHAT CHANGED SINCE SUBMISSION caa9346a-d410-4b44-9996-9f2d7d772e90
+
+Thank you for the review of 21 December 2026. Guideline 4 - Design: closing the main window left no menu item to reopen it. You were right, and it is fixed in this build.
+
+The Window menu now carries a "GAWP Window" item that reopens the main window if it was closed and brings it to the front if it is already open. Clicking the Dock icon reopens it as well. To verify: close the window with the red button or Cmd-W, then choose Window > GAWP Window.
+
+The cause was that the app replaced the standard File > New Window item with File > Open Structure (GAWP has no empty document to create), and nothing replaced the way back. The app's automated menu-bar check now walks the menu bar macOS actually builds and fails the build if that item is ever absent again, so this cannot regress silently.
+
 GAWP is a protein structure viewer in which every figure is a script you can re-run. There is no account, no sign-in and no in-app purchase.
 
 IT CAN BE REVIEWED WITH NO NETWORK ACCESS. Twenty-eight structures are bundled. Press Cmd-K to focus the command bar, then type:

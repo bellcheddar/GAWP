@@ -1,4 +1,4 @@
-GAWP is a macOS protein structure viewer driven by English that parses like code.
+This is not your granddad's molecular viewer, and no other viewer's code is inside it. GAWP is a macOS protein structure viewer driven by English that parses like code, written from scratch in Swift: real-time ray tracing on the GPU, the Apple Neural Engine on demand, Apple's built-in Foundation Models so every command is reached by language rather than by syntax, and sequence, motif, family and structure annotation no current viewer puts in front of you.
 
 You type "show the protein as cartoon in light grey, 60% transparent" and that line is both the instruction and the saved figure. There is no second script syntax to learn, because the language is the interface.
 
@@ -12,7 +12,7 @@ Fourteen representations: lines, sticks, ball and stick, spheres, dots, cartoon,
 
 Eight materials, from matte through glossy, metallic, glass, waxy, clay, toon and frosted.
 
-Nucleic acid bases joined to the backbone the way the established packages do it, as filled rings, as blocks, or as a ladder spanning Watson-Crick pairs.
+Nucleic acid bases joined to the backbone as filled rings, as blocks, or as a ladder spanning Watson-Crick pairs.
 
 Colour by chain, element, secondary structure or rainbow, or by any value the structure carries: B-factor, occupancy, charge, hydrophobicity, conservation, depth, RMSF, RMSD, RSCC and local resolution.
 
@@ -28,7 +28,7 @@ Twelve presets with the column width and dpi already right: Nature, Science, Cel
 
 The script travels inside the figure, so a reviewer can regenerate it from a PNG or an SVG.
 
-Ask for shadows and the figure is path traced, cartoons included: the ribbon's own triangles go into the tracer, so what is traced is the cartoon on screen. The viewport traces too, refining once you stop moving the camera. A surface asking for shadows is still refused with the reason, because tracing the atoms underneath one would hand you a space-filling model under the name of a surface.
+Ask for shadows and the figure is path traced, cartoons included: the ribbon's own triangles go into the tracer, so what is traced is the cartoon on screen. The viewport traces too, refining when the camera stops. A surface asking for shadows is refused with the reason.
 
 If a legend would print below the size a reader can resolve, GAWP says so before you send the figure anywhere.
 
@@ -38,7 +38,7 @@ Opens CCP4, MRC and MTZ. An MTZ is not a map, so GAWP says what it did to make o
 
 STRUCTURES, FETCHED OR LOCAL
 
-Type an accession and GAWP completes it as you go, offering what is already on your Mac first and then real entries from RCSB. Accepting one cannot fail, because every entry offered exists.
+Type an accession and GAWP completes it as you go, offering what is already on your Mac first and then real entries from RCSB.
 
 Reads mmCIF, BinaryCIF and legacy PDB, and translates the PyMOL and ChimeraX command files you have already written, naming any line it will not translate rather than guessing at it.
 

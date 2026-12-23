@@ -1968,7 +1968,8 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
     cat /tmp/gawp-ci-menukeys.log >&2
     exit 1
   fi
-  grep -E '^  ✔ (no shortcut|the README table)' /tmp/gawp-ci-menukeys.log
+  grep -E '^  ✔ (no shortcut|the README table|the Window menu)' \
+    /tmp/gawp-ci-menukeys.log
 
   stage "interaction · the menu bar, into the script"
   m_log=/tmp/gawp-ci-menu.log

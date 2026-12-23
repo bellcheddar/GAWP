@@ -30032,3 +30032,92 @@ matched the loader's own notice; its numbers come from the DCD reader, not from
 the attach. Deleted rather than weakened: the atom count is the only part of
 that run the attach alone can produce. Second time in one day that inverting a
 check found a sibling check measuring its own output.
+
+## 2026-12-22 — App Review closed the window and could not get it back
+
+Build 1.79 was rejected on 21 December under **Guideline 4 — Design**, on a
+15-inch M3 MacBook Air, submission `caa9346a-d410-4b44-9996-9f2d7d772e90`:
+
+> we found that when the user closes the main application window there is no
+> menu item to re-open it.
+
+Correct, and the cause is two lines of this repository rather than anything
+subtle:
+
+```
+GAWPApp.swift   CommandGroup(replacing: .newItem) { Open Structure… }
+AppDelegate     applicationShouldTerminateAfterLastWindowClosed  — unimplemented
+```
+
+`.newItem` is SwiftUI's **New Window**, and replacing it was the right call for
+the reason written beside it in 2026-11: GAWP has no empty document to make,
+and leaving "New" in a menu that cannot do it is its own small lie. What
+nobody asked is what then reopens a window that is gone. The delegate does not
+implement `applicationShouldTerminateAfterLastWindowClosed`, whose default is
+`false`, so the red button left GAWP running: every menu still in the bar,
+every one of them acting on a canvas that was not there.
+
+**Window › GAWP Window** reopens it, raising an existing window rather than
+making a second one, because the script, the structure and the canvas are one
+session. The Dock icon works too, through
+`applicationShouldHandleReopen`. No shortcut: ⌘N means New, which is the thing
+this is not, and every other candidate is in the README table already.
+
+#### Why three menu checks could not see it
+
+`menu-check.sh` has walked `NSApp.mainMenu` since the ⌘0 defect and makes
+three claims — nothing bound twice, every declared shortcut survived, and the
+README table matches the bar both ways. All three are built from the regex
+
+```
+^(\s*)(.*?)\s+\[(\d+):(.)\]\s*$
+```
+
+which only matches a line that **carries a key**. An item with no shortcut is
+read as a bare title and never enters `inbar`, so the one item App Review
+missed was the one shape this file had no claim about. Claim 4 asserts
+presence by menu and title instead, which is the claim the reviewer actually
+made, and it fails (rc=1) on a dump with that line removed.
+
+That is the second time in two days a check has turned out to be blind to its
+own case, after the equality detector that could not see a clause the canon
+echoes back. The pattern both share: the check was built from the *mechanism*
+of the last defect rather than from the question a user would ask.
+
+#### What the three surfaces now say
+
+Marc's lead-in goes on the README, the site and the listing. Two edits to it,
+both recorded here because they are claims about other people's work:
+
+- *"does not use PyMOL open source code"* → *"there is no PyMOL inside it …
+  nothing forked, linked or copied"*. GAWP's cartoon IS a function-by-function
+  port of PyMOL's published algorithms, cited by name in `Extrude.cpp` and
+  `RepCartoon.cpp` terms in the source comments. No PyMOL code is linked or
+  copied, which is what the sentence now says.
+- The **App Store description names no competitor at all.** Metadata that
+  names another product is its own rejection risk, and this submission is
+  answering one already.
+
+The listing came to 4,258 characters with the lead-in added, over Apple's
+4,000 cap, which `listing.sh` refuses locally rather than letting App Store
+Connect truncate it silently. Four sentences that restated their own
+paragraphs were cut, bringing it to **3,998 of 4,000** — two characters of
+headroom, so the next addition to that file has to pay for itself.
+
+### An observation, not yet fixed: `listing.sh --check` stops at the first difference
+
+`--check` has three writers to cover and the flag reaches all three, which is
+recorded in the file as a lesson already learned. What it does *not* do is run
+them independently: the first block exits 1 when the description differs, and
+`set -e` ends the script there, so the review-notes comparison never runs. On
+2026-12-22 that showed as
+
+```
+listing   DIFFERS from Apple on 1.83 (REJECTED): description (3998 chars)
+```
+
+and nothing about the review notes, which also differ. The release path is
+unaffected — in a real run the description is written, the block exits 0, and
+the notes block then runs — so this is a blind spot in the read-only mode
+only. Recorded rather than fixed because it was found mid-release and widening
+a release script is how a release breaks.

@@ -945,3 +945,50 @@ Read back rather than inferred from an exit code:
     version 1.77  WAITING_FOR_REVIEW  build 77 VALID
       submitted 2026-12-11T11:35:37  WAITING_FOR_REVIEW
       submitted 2026-12-10T15:59:22  COMPLETE, item REMOVED  (the withdrawal)
+
+## 1.79 was rejected on design, 2026-12-21
+
+Apple's first substantive review of this app. **Guideline 4 — Design**,
+submission `caa9346a-d410-4b44-9996-9f2d7d772e90`, reviewed on a 15-inch M3
+MacBook Air:
+
+> we noticed an issue with the app's user interface that contributes to a
+> lower-quality user experience than App Store users expect. Specifically, we
+> found that when the user closes the main application window there is no menu
+> item to re-open it.
+
+They were right, and the cause was two lines of this repository rather than
+anything subtle. `CommandGroup(replacing: .newItem)` took SwiftUI's **New
+Window** out of the File menu, correctly and for a reason written beside it in
+November — GAWP has no empty document to create — and nothing put a way back.
+`AppDelegate` implements neither `applicationShouldTerminateAfterLastWindowClosed`
+(default `false`) nor `applicationShouldHandleReopen`, so the red button left
+GAWP running with every menu in the bar and no canvas to act on.
+
+**Fixed in 1.83:** Window › GAWP Window reopens the main window, raising an
+existing one rather than opening a second; the Dock icon reopens it too; and
+`menu-check.sh` claim 4 asserts that item against the menu bar macOS actually
+builds, so the gate fails if it ever goes missing again. The three claims that
+file already made could not have caught this — all of them are built from a
+regex that only matches a menu line carrying a shortcut, and the missing item
+had none.
+
+### What this cost, and what it did not
+
+Nothing in the listing was rejected: not the description, the screenshots, the
+privacy answers or the age rating. A design rejection leaves the version record
+`REJECTED`, which is **editable**, so the record is renamed and given the new
+build by `asc.py submit` rather than being recreated — the record carries the
+screenshots and every metadata field, and a new one would carry none of them.
+
+The queue position is the price, as it was on 2026-12-11. Builds 80, 81 and 82
+were all `VALID` at Apple and attached to nothing while 1.79 sat in review,
+which is the state `asc.py versions` is for and the reason it prints builds and
+records separately.
+
+### What goes in the review notes now
+
+`resources/appstore/review-notes.txt` opens with what changed since the
+rejected submission, by submission ID, and tells the reviewer how to verify it
+in two steps — close the window, then Window › GAWP Window. A reviewer who has
+already rejected the app once should not have to find the fix.

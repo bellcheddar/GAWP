@@ -1,19 +1,24 @@
-The ligand drawing's bond angles are right.
+Closing the window no longer leaves GAWP with no way back.
 
-Open the ligands panel on a structure with a ligand and the molecule should
-now look the way it does in a textbook: chains zig-zag at 120°, nothing is
-drawn as a straight line, and phosphates keep the 90° and 180° they are
-always drawn with.
+The Window menu now carries a "GAWP Window" item. It reopens the main window
+if you closed it, and brings it to the front if it is already open. The Dock
+icon reopens it too. Before this, closing the window left GAWP running with
+every menu still there and nothing to act on.
 
-The layout used to place each new atom in whichever direction was least
-crowded, and from the end of a chain that is always straight ahead — so
-butane and hexane came out as straight lines, acetate at 90°, and the side
-chains of cumene and ethylbenzene at 150°, where all of them should be 120°.
+Three sentences the app accepted and then ignored now do what they say.
 
-Five checks already ran over every drawing: equal bond lengths, no
-overlapping atoms, no crossing bonds, regular rings, everything inside its
-box. A straight line passes all five, and none of them asked what angle was
-drawn at an atom. One does now.
+"align A to B by their CA atoms" aligns on the atoms you named. It read the
+clause, canonicalised it, printed it back in the caption, and superposed on
+CA atoms whatever you asked for — so backbone and all-atom alignments
+reported a CA number. Ask for backbone atoms now and the RMSD is over 185 of
+them, not 46, and an atom set GAWP has no answer for is refused by name.
 
-Known and not yet fixed: wide labels like OH and NH2 can crowd each other on
-a triphosphate, because the spacing rule measures between atom centres.
+"load file.pdb with run.dcd" attaches the trajectory. The reader worked, and
+only a drag-and-drop reached it: the clause parsed and attached nothing.
+
+"compute RMSF over the first 5 frames" says it used every frame it has, rather
+than silently making a figure of the whole ensemble and letting the caption
+claim otherwise.
+
+Also: a computed property that comes out the same everywhere now says so,
+instead of claiming the data was missing.

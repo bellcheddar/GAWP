@@ -146,7 +146,7 @@ OS_OWN = {"Hide GAWP", "Hide Others", "Show All", "Quit GAWP",
           "Bring All to Front", "About GAWP", "Services"}
 
 # Rebuild the bar with its menu paths, since the table names the menu.
-inbar, top = set(), None
+inbar, top, windowItems = set(), None, []
 for line in dump.split("\n"):
     if not line.strip(): continue
     indent = len(line) - len(line.lstrip())
@@ -155,6 +155,8 @@ for line in dump.split("\n"):
     if indent == 0:
         top = title
         continue
+    if title not in OS_OWN and indent > 0 and title != "Services":
+        windowItems.append((top, title))
     if m and title not in OS_OWN:
         inbar.add((pretty(int(m.group(3)), m.group(4)), top, title))
 
@@ -184,6 +186,30 @@ else:
     else:
         print(f"  ✔ the README table is the menu bar, both ways "
               f"({len(intable)} shortcuts)")
+
+# 4. **THE WINDOW MENU HAS A WAY BACK TO A WINDOW THE USER CLOSED.**
+#
+#    App Review, 21 December 2026, build 1.79, Guideline 4 — Design: "when
+#    the user closes the main application window there is no menu item to
+#    re-open it." They were right, and nothing in this file could have said
+#    so: claims 1 to 3 only see items that carry a SHORTCUT, and the item
+#    that was missing had none to miss.
+#
+#    So this one asserts PRESENCE, by menu and by title, which is the claim
+#    App Review actually made. `OS_OWN` carries the Window items macOS puts
+#    there itself — Minimize, Zoom, Bring All to Front — and none of them
+#    reopens a closed window, so an item outside that set is what is being
+#    looked for. See `WindowReopenCommand`.
+ours = [t for (k, top, t) in
+        [(None, top, ti) for top, ti in windowItems] if top == "Window"]
+if ours:
+    print("  ✔ the Window menu can reopen a closed window ("
+          + ", ".join(sorted(ours)) + ")")
+else:
+    fail = 1
+    print("  ✘ the Window menu carries only the items macOS puts there, so "
+          "closing the window leaves the app running and unreachable — this "
+          "is the App Review rejection of build 1.79 (Guideline 4, Design)")
 
 sys.exit(fail)
 PY

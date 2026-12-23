@@ -188,6 +188,23 @@ struct SourceAssertionReachTests {
         // to, and the sentence the choice writes. What is left here is
         // `NSGridView` and `NSPopUpButton`, which only a panel can answer.
         "ExportOptionsView.swift",
+        // **THE WAY BACK TO A CLOSED WINDOW.** Build 1.83, after App Review
+        // rejected 1.79 under Guideline 4 for having none. It writes no
+        // script statement and changes nothing about the figure, so none of
+        // the §1 assertions that read `GAWPApp.swift` by name has anything
+        // to say about it — and a §1 assertion would be the wrong instrument
+        // anyway, because the claim is about the MENU BAR, which no test
+        // bundle can see.
+        //
+        // What reaches it: `AppSurfaceTests` reads every file in this
+        // directory, so the house rules apply here as everywhere. And the
+        // claim that matters — that the item is in the bar macOS actually
+        // built — is `menu-check.sh` claim 4, which the gate runs and which
+        // returns rc=1 on a `--dumpmenus` output with that line removed.
+        // That is the one check of the four in that file which does not
+        // need the item to carry a shortcut, and the reason it exists is
+        // that the other three could not have caught this.
+        "WindowReopenCommand.swift",
     ]
 
     @Test("the app target has not gained a file the assertions cannot see")
