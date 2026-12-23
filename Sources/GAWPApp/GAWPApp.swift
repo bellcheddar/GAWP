@@ -728,6 +728,7 @@ struct GAWPApp: App {
                     subject: LoadDefaults.polymerSubject(st),
                     hasSmallMolecules: LoadDefaults.hasSmallMolecules(st),
                     hasMetals: LoadDefaults.hasMetals(st),
+                    hasWater: LoadDefaults.hasWater(st),
                     notOverwriting: replayed)
                 for line in look.emit {
                     if let parsed = try? Canon.parse(line) { built.apply(parsed) }
@@ -798,6 +799,7 @@ struct GAWPApp: App {
                     subject: LoadDefaults.polymerSubject(st),
                     hasSmallMolecules: LoadDefaults.hasSmallMolecules(st),
                     hasMetals: LoadDefaults.hasMetals(st),
+                    hasWater: LoadDefaults.hasWater(st),
                     notOverwriting: shot)
                 for line in look.emit {
                     if let parsed = try? Canon.parse(line) { built.apply(parsed) }
@@ -1034,6 +1036,10 @@ struct GAWPApp: App {
             ShellView()
                 // §7.1: 120 Hz interaction, nothing ever shows a spinner.
                 .frame(minWidth: 960, minHeight: 640)
+                // The red button hides this window rather than destroying
+                // the session behind it. See `WindowKeepsItsSession`.
+                .background(WindowKeepsItsSession().frame(width: 0, height: 0))
+
         }
         // 1440x900 POINTS, which is 2880x1800 pixels on a Retina display and
         // one of exactly four sizes the App Store accepts. A first window
@@ -4032,6 +4038,18 @@ struct ShellView: View {
     }
 
     private func onShellAppear() {
+        // **HOW MANY SESSIONS THIS LAUNCH HAS BUILT.**
+        //
+        // The whole session is this view's `@State`, so a second `ShellView`
+        // IS a second session — `structure` nil, therefore the splash, over a
+        // Metal view still holding what the first one drew. That is Marc's
+        // "on restoring a closed canvas the splash screen is overlaid", and
+        // it is the only honest signal for it: `residueOfAtom`,
+        // `statements` and `splashFirstChip` are statics on the harness and
+        // outlive any teardown, so a check reading those passes whether the
+        // window kept its session or lost it. Both inversions proved that
+        // before this counter existed.
+        InteractionTest.shellsBuilt += 1
         _ = GAWPApp.argvEcho
         // **READ BEFORE ANYTHING CAN WRITE IT.**
         //
@@ -7404,6 +7422,7 @@ struct ShellView: View {
             subject: LoadDefaults.polymerSubject(s),
                     hasSmallMolecules: LoadDefaults.hasSmallMolecules(s),
                     hasMetals: LoadDefaults.hasMetals(s),
+                    hasWater: LoadDefaults.hasWater(s),
             // **THE WHOLE FILE, WHEN THERE IS A FILE.** See
             // `replayStatements`: replaying a script knows what is coming,
             // and a default the file states is the file's line, not a

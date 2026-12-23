@@ -30164,3 +30164,56 @@ down the page instead of putting it at the top of it.
 the measurement uses `zlib` and `struct` directly, which is what
 `scripts/png-stats.py` has always done and the reason that file does not
 import PIL either.
+
+## 2026-12-23 — the water that was always there, and the check it confounded
+
+Marc, on the bundled examples: *"the built in DNA example has elements
+overlapping the bases"*. 1BNA ships with 80 ordered waters, the splash writes
+`load 1bna` and nothing else, and the opening defaults deliberately left the
+water alone — `Style.swift` said so in as many words: the water is *"not in
+the set… the renderer's own PyMOL-sized solvent handling stays in charge of
+them"*. That handling draws them. On a 24-base duplex that is more spheres
+than bases.
+
+**The evidence that hiding is right was already in the repository.**
+`fixtures/demo.gawp` and the store's own `07-duplex.gawp` both open
+
+    load 1bna
+    hide water
+
+and so does every figure script written here by hand. A default that every
+example immediately overrides is the wrong default. `hide the water` is now
+emitted as a declared line, which is what makes it regenerable and
+overridable — a renderer setting with no sentence behind it is the one thing
+§1 forbids.
+
+### The acceptance check caught my own fix within the hour
+
+The suppression that drops a default the author has already written keys on
+`verb + object`. `hide the water` and an author's `show the water as spheres`
+share an object and differ in verb, so the default was emitted anyway and hid
+the thing they had just asked for. A default that contradicts a sentence in
+the same script is worse than no default. Any statement whose object is the
+water now silences it, whatever its verb, and the audit asserts both
+directions — the default fires on `load 1bna`, and does not on a script that
+asks for water.
+
+### And it exposed a confound in `style-hide-check.sh`
+
+That check renders three figures and asserts C == A (hiding the surface
+leaves the cartoon alone) and A != B (the surface was really drawn). After
+the default it reported **13.58% of pixels changed** — and not one of them
+was surface. They were 58 water atoms.
+
+**Visibility resolves in statement order**, so B and C's `show atoms as
+surface` — which names every atom, water included — legitimately un-hides the
+water, while A has no such line and keeps it hidden. The check was reading a
+real difference and calling it the wrong thing.
+
+Putting `hide the water` at line two of all three fixed nothing, which is the
+part worth remembering: `show atoms as surface` comes after it and un-hides
+the water again. Last is the only position that means *and whatever else
+happened, no water*. With that, C == A at **0.00%** and A != B at **48.67%**.
+
+Inverted both ways: with `hide the surface` made a no-op the check fails at
+48.67%, and the control on water-free 1CRN was 0.00% before any of this.

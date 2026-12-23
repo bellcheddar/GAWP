@@ -68,6 +68,26 @@ public enum LoadDefaults {
         return hit.count > 0
     }
 
+    /// **WHETHER THE FILE CARRIES ORDERED WATER.**
+    ///
+    /// Marc, 2026-12-23: *"the built in DNA example has elements
+    /// overlapping the bases"*. 1BNA ships with 80 waters and the splash
+    /// writes `load 1bna` alone, so they came up as element-coloured
+    /// spheres scattered across the base pairs.
+    ///
+    /// **THE EVIDENCE THAT HIDING THEM IS THE RIGHT DEFAULT IS IN THIS
+    /// REPOSITORY.** `fixtures/demo.gawp` and the store's own
+    /// `07-duplex.gawp` both open `load 1bna` / `hide water`, and so does
+    /// every figure script written here by hand. A default that every
+    /// example immediately overrides is the wrong default.
+    public static func hasWater(_ s: Structure) -> Bool {
+        guard let st = try? Canon.parse("select the water"),
+              let object = st.object,
+              let hit = try? SelectionEngine(structure: s).resolve(object)
+        else { return false }
+        return hit.count > 0
+    }
+
     /// **A LONE ION DRAWN AS STICKS IS DRAWN AS NOTHING.**
     ///
     /// `show the small molecules as sticks` is the opening default and it

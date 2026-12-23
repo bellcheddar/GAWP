@@ -465,6 +465,7 @@ public enum Defaults {
                                    subject: String = "the protein",
                                    hasSmallMolecules: Bool = false,
                                    hasMetals: Bool = false,
+                                   hasWater: Bool = false,
                                    notOverwriting stated: [Statement])
         -> OpeningLook {
         let keys = Set(stated.compactMap { st -> String? in
@@ -497,6 +498,24 @@ public enum Defaults {
             }) else { return nil }
             return o.lowercased()
         })
+        // **HIDING THE WATER IS SUPPRESSED BY ANY SENTENCE ABOUT WATER,
+        // WHATEVER ITS VERB.**
+        //
+        // The `verb + object` key above is right for the other defaults —
+        // `colour the protein by rainbow` should survive a `show the
+        // protein`. It is wrong for this one, and the audit caught it the
+        // hour it was written: an author's `show the water as spheres` has
+        // a different verb from `hide the water`, so the default was
+        // emitted anyway and hid the thing they had just asked for.
+        //
+        // A default that contradicts a sentence in the same script is worse
+        // than no default. So any statement whose object is the water
+        // silences it — `show`, `colour`, `select`, `measure`, all of them
+        // are the author having an opinion about the water.
+        let waterIsSpokenFor = stated.contains { st in
+            guard let o = st.object?.text.lowercased() else { return false }
+            return o.contains("water") || o.contains("solvent")
+        }
         var emit: [String] = []
         var kept: [String] = []
         var graft: [String: [String]] = [:]
@@ -504,10 +523,13 @@ public enum Defaults {
                                 isPredicted: isPredicted,
                                 subject: subject,
                                 hasSmallMolecules: hasSmallMolecules,
-                                hasMetals: hasMetals) {
+                                hasMetals: hasMetals, hasWater: hasWater) {
             guard let st = try? Canon.parse(line),
                   let o = st.object?.text,
                   keys.contains("\(st.verb.rawValue) \(o.lowercased())")
+                    || (st.verb == .hide
+                        && o.lowercased().contains("water")
+                        && waterIsSpokenFor)
                     || (st.verb == .colour
                         && colouredSubjects.contains(o.lowercased()))
             else {
@@ -540,7 +562,8 @@ public enum Defaults {
                                    isPredicted: Bool,
                                    subject: String = "the protein",
                                    hasSmallMolecules: Bool = false,
-                                   hasMetals: Bool = false)
+                                   hasMetals: Bool = false,
+                                   hasWater: Bool = false)
         -> [String] {
         // THE POLYMER THE STRUCTURE ACTUALLY CONTAINS.
         //
@@ -635,6 +658,22 @@ public enum Defaults {
         // placed on nothing. See `LoadDefaults.hasMetals`.
         if hasMetals {
             lines.append("show the metals as spheres")
+        }
+        // **AND THE ORDERED WATER IS HIDDEN, as a line like every other.**
+        //
+        // Marc, 2026-12-23: the bundled DNA duplex came up with its 80
+        // waters scattered over the base pairs. The comment above says the
+        // water is left to "the renderer's own PyMOL-sized solvent
+        // handling" — which draws it, and on a 24-base duplex that is more
+        // spheres than bases.
+        //
+        // LAST, so an author's own `show the water` wins: `notOverwriting`
+        // drops any default whose verb and object the author has written,
+        // and both of this repository's own DNA scripts already say `hide
+        // water` on line two, which is the evidence that this is the
+        // default they should never have had to write.
+        if hasWater {
+            lines.append("hide the water")
         }
         return lines
     }

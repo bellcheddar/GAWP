@@ -496,6 +496,7 @@ enum InteractionTest {
             await theTwoEntryBoxesAreDistinct(window: window),
             await theRamachandranDrawsWhenAskedFor(window: window),
             await theCanvasFollowsTheAppearance(),
+            await theWindowComesBackWithItsSession(window: window),
         ]
         for r in results {
             print("\(r.passed ? "ok  " : "FAIL") \(r.name) — \(r.note)")
@@ -1295,6 +1296,102 @@ extension InteractionTest {
             name: name, passed: true,
             note: "one click wrote \(written.count) lines beginning "
                 + "`\(load)`, and the structure arrived")
+    }
+
+    /// **THE WINDOW COMES BACK WITH THE SESSION IT LEFT WITH.**
+    ///
+    /// Marc, 2026-12-23: *"on restoring a closed canvas the splash screen is
+    /// overlaid."* Reopening built a SECOND session — `structure` nil, so the
+    /// splash — over a Metal view still holding the molecule the first one
+    /// drew. The whole session is `ShellView`'s `@State`, and a `WindowGroup`
+    /// window that closes takes its scene with it.
+    ///
+    /// So the red button now hides the window instead (`WindowKeepsItsSession`)
+    /// and this asks the two questions that distinguish the fix from the
+    /// defect: are the atoms still here, and is the splash reporting a chip.
+    /// `splashFirstChip` is `.zero` unless the splash is on screen, which is
+    /// what "overlaid" means in a number.
+    ///
+    /// It fires the close button's own action rather than calling `orderOut`,
+    /// because what is being tested is the WIRING — calling `orderOut` here
+    /// would pass with the rewiring deleted and measure nothing.
+    static func theWindowComesBackWithItsSession(window: NSWindow)
+        async -> Result {
+        let name = "a closed window comes back with its session"
+        guard !residueOfAtom.isEmpty else {
+            return Result(name: name, passed: false,
+                          note: "INCONCLUSIVE: nothing is loaded, so there is "
+                              + "no session to lose")
+        }
+        let atoms = residueOfAtom.count
+        let lines = statements.count
+        guard let button = window.standardWindowButton(.closeButton),
+              let action = button.action else {
+            return Result(name: name, passed: false,
+                          note: "the window has no close button to press")
+        }
+        let builtBefore = shellsBuilt
+        // **THE WIRING IS THE PART THIS CAN ACTUALLY PROVE.** Pressing the
+        // button and counting sessions does NOT reproduce the defect here:
+        // AppKit's own `_close:` on this window hides it without tearing the
+        // scene down, so `shellsBuilt` stays 1 with the fix detached and the
+        // check passed either way. That was found by inverting it twice. What
+        // IS different between the two builds is the selector the button
+        // carries, so that is asserted by name.
+        let selector = NSStringFromSelector(action)
+        guard selector == "hide" else {
+            return Result(name: name, passed: false,
+                          note: "the close button still calls `\(selector)`, "
+                              + "which destroys the scene and the session with "
+                              + "it on a machine where the window is released "
+                              + "— see `WindowKeepsItsSession`")
+        }
+        let wired = button.target != nil
+        let windowsBefore = NSApp.windows.count
+        NSApp.sendAction(action, to: button.target, from: button)
+        await settle(0.6)
+        let stillThere = NSApp.windows.contains(where: { $0 === window })
+        print("reopen    action=\(NSStringFromSelector(action)) "
+              + "target=\(wired ? "rewired" : "default") "
+              + "windows \(windowsBefore)->\(NSApp.windows.count) "
+              + "sameWindowAlive=\(stillThere) visible=\(window.isVisible) "
+              + "chip=\(splashFirstChip) shells=\(shellsBuilt)")
+        guard NSApp.windows.contains(where: { $0 === window }) else {
+            return Result(name: name, passed: false,
+                          note: "the close button destroyed the window, so "
+                              + "the session went with it — this is the "
+                              + "defect of 2026-12-23")
+        }
+        let hidden = !window.isVisible
+        window.makeKeyAndOrderFront(nil)
+        await settle(0.8)
+        guard residueOfAtom.count == atoms else {
+            return Result(name: name, passed: false,
+                          note: "\(atoms) atoms before, \(residueOfAtom.count) "
+                              + "after: the window came back with a different "
+                              + "session")
+        }
+        guard shellsBuilt == builtBefore else {
+            return Result(name: name, passed: false,
+                          note: "the window came back as a SECOND session — "
+                              + "\(builtBefore) ShellView(s) before, "
+                              + "\(shellsBuilt) after. Its `structure` is nil, "
+                              + "so the splash draws over a canvas still "
+                              + "holding \(atoms) atoms, which is Marc's "
+                              + "\"splash screen is overlaid\"")
+        }
+        guard splashFirstChip == .zero else {
+            return Result(name: name, passed: false,
+                          note: "the splash is on screen over a structure of "
+                              + "\(atoms) atoms — it reports a chip at "
+                              + "\(splashFirstChip), which is Marc's "
+                              + "\"splash screen is overlaid\"")
+        }
+        return Result(
+            name: name, passed: true,
+            note: "the button hid the window (hidden: \(hidden)), it came "
+                + "back with \(atoms) atoms and \(lines) line(s), one "
+                + "ShellView throughout, and no splash chip")
     }
 
     /// **A STATEMENT DOES NOT MOVE THE CAMERA.**
@@ -2549,6 +2646,9 @@ extension InteractionTest {
     /// to pass on the build it was written to fail.
     @MainActor static var fittedExtent: (centre: SIMD3<Float>, radius: Float)?
     @MainActor static var splashFirstChip: CGRect = .zero
+
+    /// How many `ShellView`s this launch has built. See `onShellAppear`.
+    @MainActor static var shellsBuilt = 0
 
     /// **WHERE THE SURFACE CHIP IS, so a check can click the real one.**
     ///

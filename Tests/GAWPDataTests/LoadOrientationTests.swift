@@ -116,3 +116,79 @@ struct LoadOrientationTests {
                 "a C-lobe-only model was given an up direction")
     }
 }
+
+/// **A POTASSIUM CHANNEL LOADS WITH ITS FILTER UP.**
+///
+/// Marc, 2026-12-23: *"the built in potassium channel is not oriented with
+/// the ECD up (make ecd up a default for all proteins)"*. 1BL8 is KcsA, it
+/// is bundled, and it loaded in its deposited frame because `upDirection`
+/// knew about KLIFS and GPCRdb only — while the channel is annotated by
+/// GAWP's own measurement, `ComputedFamilies.pore`.
+///
+/// The filter sits at the OUTER mouth of the pore, so the direction from
+/// the protein's centroid to the filter's is the extracellular one. These
+/// use the real fixture and the real family finder rather than a hand-made
+/// assignment, because the claim is about what the bundled structure does.
+@Suite("a potassium channel's filter points out")
+struct PoreOrientationTests {
+
+    /// The bundled KcsA, annotated by the same call the app makes.
+    static func kcsa() throws -> Structure {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("fixtures/cif/1bl8.cif")
+        var s = try StructureFile.read(contentsOf: url)
+        if let (source, motifs) = FamilyMotifs.assignment(in: s) {
+            s.motifSource = source
+            s.motifs = motifs
+        }
+        return s
+    }
+
+    @Test("the bundled channel is found to be one")
+    func kcsaIsAPore() throws {
+        let s = try Self.kcsa()
+        #expect(s.motifSource == ComputedFamilies.pore,
+                "1BL8 is annotated `\(s.motifSource ?? "nothing")`, so the orientation branch below is reached for the wrong reason or not at all")
+        #expect(!(s.motifs ?? [:]).isEmpty,
+                "the pore family named no residues, so there is no filter centroid to point at")
+    }
+
+    @Test("the up direction points from the protein out through the filter")
+    func filterIsUp() throws {
+        let s = try Self.kcsa()
+        let up = try #require(LoadOrientation.upDirection(s),
+                              "KcsA still has no up direction, which is the defect of 2026-12-23")
+        #expect(abs(simd_length(up) - 1) < 1e-4,
+                "the direction is not a unit vector: \(simd_length(up))")
+        // **THE CONTROL.** A direction is only meaningful if the filter is
+        // genuinely off-centre along it: project both centroids onto `up`
+        // and the filter must be the further out of the two.
+        var filter = SIMD3<Float>(), fn = 0, all = SIMD3<Float>(), an = 0
+        let motifs = s.motifs ?? [:]
+        for i in 0..<s.residues.count {
+            guard let ca = LoadOrientation.alphaCarbon(of: i, in: s) else { continue }
+            all += ca; an += 1
+            if motifs[i] != nil { filter += ca; fn += 1 }
+        }
+        let fc = filter / Float(fn), ac = all / Float(an)
+        #expect(simd_dot(fc - ac, up) > 1,
+                "the filter centroid is \(simd_dot(fc - ac, up)) Å along `up` from the protein's — not far enough out for the direction to mean anything")
+    }
+
+    /// **AND IT IS NOT AN OPINION ABOUT EVERY PROTEIN.** A structure with
+    /// no family assignment keeps its deposited frame, which is the rule
+    /// this file has had since it was written: guessing from shape alone
+    /// turns things it has misread.
+    @Test("a protein with no family assignment is still not turned")
+    func unannotatedIsLeftAlone() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("fixtures/cif/1crn.cif")
+        let s = try StructureFile.read(contentsOf: url)
+        #expect(LoadOrientation.upDirection(s) == nil,
+                "crambin gained an up direction, so the rule is now guessing from shape")
+    }
+}

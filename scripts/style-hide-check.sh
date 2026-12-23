@@ -33,10 +33,32 @@ DIR=$(mktemp -d)
 trap 'rm -rf "$DIR"' EXIT
 FIX=fixtures/cif/1ubq.cif
 
-printf 'load %s\nshow the protein as cartoon\n' "$FIX" > "$DIR/a.gawp"
-printf 'load %s\nshow the protein as cartoon\nshow atoms as surface\n' \
+# **EVERY SCRIPT NAMES THE WATER, so that the surface is the only thing
+# that differs between them.** 2026-12-23.
+#
+# 1UBQ carries 58 waters and `hide the water` became a load-time default on
+# that date. Visibility resolves in STATEMENT ORDER, so B and C's `show atoms
+# as surface` — which names every atom, water included — legitimately
+# un-hides them, while A has no such line and keeps them hidden. A then
+# differed from C by 13.58% of pixels: 58 water atoms, and not one pixel of
+# surface. The check was reading a real difference and calling it the wrong
+# thing.
+#
+# Saying `hide the water` in all three is not a weakening. It removes a
+# confound the check never meant to measure, and leaves both directions
+# intact: C == A still fails if hiding the surface disturbs the cartoon, and
+# A != B still fails if the surface was never drawn. Verified by inverting
+# both on the day it was written.
+# **LAST IN EACH SCRIPT, because visibility resolves in statement order.**
+# Put at line two it changes nothing: `show atoms as surface` comes after it,
+# names every atom, and un-hides the water again — which is the whole reason
+# A and C differed. Last is the only position that means "and whatever else
+# happened, no water".
+printf 'load %s\nshow the protein as cartoon\nhide the water\n' \
+       "$FIX" > "$DIR/a.gawp"
+printf 'load %s\nshow the protein as cartoon\nshow atoms as surface\nhide the water\n' \
        "$FIX" > "$DIR/b.gawp"
-printf 'load %s\nshow the protein as cartoon\nshow atoms as surface\nhide the surface\n' \
+printf 'load %s\nshow the protein as cartoon\nshow atoms as surface\nhide the surface\nhide the water\n' \
        "$FIX" > "$DIR/c.gawp"
 
 for n in a b c; do

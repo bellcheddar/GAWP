@@ -64,6 +64,23 @@ public enum LoadOrientation {
         } else if source == "GPCRdb" {
             top = extracellular
             bottom = intracellular
+        } else if source == ComputedFamilies.pore {
+            // **A CHANNEL'S EXTRACELLULAR END IS ITS SELECTIVITY FILTER.**
+            //
+            // Marc, 2026-12-23: *"the built in potassium channel is not
+            // oriented with the ECD up"*. 1BL8 is KcsA and it loaded in its
+            // deposited frame, because this rule knew about KLIFS and
+            // GPCRdb and nothing else — the channel is annotated by GAWP's
+            // OWN measurement (`ComputedFamilies.pore`, four copies of the
+            // signature ringing one axis) and that source had no opinion
+            // here.
+            //
+            // The filter is the narrowest part of the pore and it sits at
+            // the OUTER mouth: in every textbook figure of a K⁺ channel the
+            // filter is at the top and the gate at the bottom. So the
+            // direction is the filter's centroid seen from the protein's,
+            // which is the one statement the annotation supports.
+            return poreAxis(s, motifs: motifs)
         } else {
             return nil
         }
@@ -100,6 +117,31 @@ public enum LoadOrientation {
         let length = simd_length(v)
         // Two centroids on top of each other give a direction that is pure
         // rounding error.
+        guard length > 1e-3 else { return nil }
+        return v / length
+    }
+
+    /// **FROM THE MIDDLE OF THE CHANNEL OUT THROUGH THE FILTER.**
+    ///
+    /// The whole structure's CA centroid sits in the middle of the membrane
+    /// span; the filter's sits at the outer mouth. The vector between them
+    /// is the pore axis pointed the way a reader expects it, and it needs
+    /// no second annotated region — which matters, because the pore family
+    /// names exactly ONE region and a rule wanting two ends would never
+    /// fire. (The kinase and GPCR branches above both need two, and that is
+    /// why this is a branch rather than another entry in their tables.)
+    static func poreAxis(_ s: Structure,
+                         motifs: [Int: String]) -> SIMD3<Float>? {
+        var filter = SIMD3<Float>(), filterCount = 0
+        var all = SIMD3<Float>(), allCount = 0
+        for index in 0..<s.residues.count {
+            guard let ca = alphaCarbon(of: index, in: s) else { continue }
+            all += ca; allCount += 1
+            if motifs[index] != nil { filter += ca; filterCount += 1 }
+        }
+        guard filterCount > 0, allCount > filterCount else { return nil }
+        let v = filter / Float(filterCount) - all / Float(allCount)
+        let length = simd_length(v)
         guard length > 1e-3 else { return nil }
         return v / length
     }

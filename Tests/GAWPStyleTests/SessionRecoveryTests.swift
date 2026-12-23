@@ -386,6 +386,47 @@ struct DefaultsRespectScriptTests {
 @Suite("the suppression is one function, not a check per caller")
 struct SharedDefaultsMatcherTests {
 
+    /// Reads one `Defaults.scriptLines(` call's argument list, from after
+    /// the opening paren to the one that balances it.
+    static func argumentList(after text: String) -> String? {
+        var depth = 1, out = ""
+        for ch in text {
+            if ch == "(" { depth += 1 }
+            if ch == ")" { depth -= 1; if depth == 0 { return out } }
+            out.append(ch)
+        }
+        return nil
+    }
+
+    /// **THE POSITIVE CONTROL, because the check above cannot be inverted
+    /// in the source.** Deleting `notOverwriting:` from a real call site
+    /// does not compile — it selects the other overload, which returns
+    /// `[String]` rather than `OpeningLook` — so breaking the app on
+    /// purpose cannot prove this matcher is able to fail. A call site
+    /// written here can.
+    ///
+    /// It matters because the matcher this replaced was a 400-character
+    /// window, and on 2026-12-23 it failed on four untouched call sites
+    /// because one argument was added above the token. It was measuring
+    /// the formatting.
+    @Test("the matcher fails on a call site that lacks the guard")
+    func theMatcherCanFail() throws {
+        let guarded = "chainCount: 1, isPredicted: false, "
+            + "hasWater: true, notOverwriting: script.statements)"
+        let bare = "chainCount: 1, isPredicted: false, hasWater: true)"
+        let long = String(repeating: "subject: \"the protein\", ", count: 40)
+        #expect(Self.argumentList(after: guarded)?
+            .contains("notOverwriting:") == true)
+        #expect(Self.argumentList(after: bare)?
+            .contains("notOverwriting:") == false,
+                "the matcher passed a call with no guard at all")
+        #expect(Self.argumentList(after: long + guarded)?
+            .contains("notOverwriting:") == true,
+                "the matcher lost the token behind \(long.count) characters of other arguments, which is the defect of 2026-12-23")
+        #expect(Self.argumentList(after: "no closing paren here") == nil,
+                "an unbalanced call read as though it were complete")
+    }
+
     @Test("every caller passes what the script already states")
     func everyCallerUsesIt() throws {
         for file in ["Sources/GAWPApp/GAWPApp.swift",
@@ -402,7 +443,22 @@ struct SharedDefaultsMatcherTests {
                 .dropFirst()
             guard !sites.isEmpty else { continue }
             for (n, after) in sites.enumerated() {
-                let window = String(after.prefix(400))
+                // **TO THE CALL'S OWN CLOSING PAREN, NOT 400 CHARACTERS.**
+                // A fixed window is a measurement of the FORMATTING, and on
+                // 2026-12-23 it broke on four call sites at once because
+                // `hasWater:` was added above `notOverwriting:` and pushed
+                // it past the edge. The argument list ends where its
+                // parenthesis balances, so that is where this reads to, and
+                // the claim survives an argument being added.
+                var depth = 1
+                var window = ""
+                for ch in after {
+                    if ch == "(" { depth += 1 }
+                    if ch == ")" { depth -= 1; if depth == 0 { break } }
+                    window.append(ch)
+                }
+                #expect(depth == 0,
+                        "\(file): call \(n + 1) to Defaults.scriptLines has no balanced closing paren, so this test read the wrong text")
                 #expect(window.contains("notOverwriting:"),
                         "\(file): call \(n + 1) to Defaults.scriptLines does not suppress what the script already states")
             }

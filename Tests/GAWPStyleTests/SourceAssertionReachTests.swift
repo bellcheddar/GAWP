@@ -205,6 +205,22 @@ struct SourceAssertionReachTests {
         // need the item to carry a shortcut, and the reason it exists is
         // that the other three could not have caught this.
         "WindowReopenCommand.swift",
+        // **THE RED BUTTON HIDES THE WINDOW.** Marc, 2026-12-23: "on
+        // restoring a closed canvas the splash screen is overlaid" — the
+        // defect `WindowReopenCommand` created the day before, because the
+        // whole session is `ShellView`'s `@State` and a reopened
+        // `WindowGroup` window builds a second one.
+        //
+        // No §1 assertion reaches it and none should: it writes no statement
+        // and changes nothing about the figure. What reaches it is
+        // `AppSurfaceTests`, which reads every file here, and the live check
+        // `theWindowComesBackWithItsSession` in `InteractionTest`, which the
+        // gate runs against the real window and which FAILS with this file's
+        // two wiring lines removed. That check asserts the SELECTOR rather
+        // than counting sessions, and the comment there says why: AppKit's
+        // own `_close:` does not tear the scene down in the harness, so a
+        // session count passed with the fix detached.
+        "WindowKeepsItsSession.swift",
     ]
 
     @Test("the app target has not gained a file the assertions cannot see")

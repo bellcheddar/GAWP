@@ -305,6 +305,33 @@ cat > "$T/traj.gawp" <<'S'
 load 1ubq with 1ubq-3frames.dcd
 show the protein as cartoon
 S
+# **THE ORDERED WATER IS HIDDEN ON LOAD.** Marc, 2026-12-23: "the built in
+# DNA example has elements overlapping the bases." 1BNA ships with 80 waters
+# and the splash writes `load 1bna` alone, so they drew as element-coloured
+# spheres across the base pairs. The evidence that hiding is the right
+# default is in this repository: fixtures/demo.gawp and the store's own
+# 07-duplex.gawp both open `load 1bna` / `hide water`.
+#
+# The check is the DEFAULT LINE, because that is what makes it regenerable —
+# a renderer setting with no sentence behind it is the one thing §1 forbids.
+printf 'load 1bna\nshow the dna as cartoon\n' > "$T/water.gawp"
+check 1.11 "ordered water is hidden on load, as a line" \
+  "default   hide the water" \
+  $G run "$T/water.gawp" --export nature-single --out "$T/water.png"
+
+# **AND AN AUTHOR WHO ASKS FOR IT STILL GETS IT.** `notOverwriting` drops any
+# default whose verb and object the script already states, so this must NOT
+# emit the default — and must not hide the water either.
+printf 'load 1bna\nshow the water as spheres\n' > "$T/water2.gawp"
+if $G run "$T/water2.gawp" --export nature-single --out "$T/water2.png" 2>&1 \
+   | grep -q "default   hide the water"; then
+  echo "  1.11  ✘ \`show the water\` was overridden by the hide default"
+  fail=$((fail + 1))
+else
+  echo "  1.11  ✔ a script that asks for water keeps it"
+  pass=$((pass + 1))
+fi
+
 check 1.11 "the frames become models in the figure" \
   "1980 atoms · 3 models" \
   $G run "$T/traj.gawp" --export nature-single --out "$T/traj.png"

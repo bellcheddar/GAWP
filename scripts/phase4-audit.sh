@@ -260,8 +260,14 @@ S
 # The old target, `settle    20 samples`, is printed by ANY export including a
 # plain cartoon, so it named a tier it did not exercise and asserted a line
 # that did not depend on the tier. The tier is now asserted with it.
+# **602, NOT 660, since `hide the water` became a load default on
+# 2026-12-23 — and 602 is the number this check always should have had.**
+# The script says `show the protein as spheres`, and 1UBQ's protein IS 602
+# atoms. The other 58 were ordered waters that no line of the script asked
+# for, drawn over the spheres by the solvent fallback. The count moving to
+# the one the sentence names is the default working.
 check 4.12 "tier C traces, and its accumulation settles" \
-  "tier C    660 atoms traced" \
+  "tier C    602 atoms traced" \
   $G run "$T/settle.gawp" --export nature-single --out "$T/4_12.png"
 
 check 4.13 "tier C path traced" "bounces" \
