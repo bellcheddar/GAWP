@@ -1,24 +1,16 @@
-Closing the window no longer leaves GAWP with no way back.
+Ordered water no longer covers your figure.
 
-The Window menu now carries a "GAWP Window" item. It reopens the main window
-if you closed it, and brings it to the front if it is already open. The Dock
-icon reopens it too. Before this, closing the window left GAWP running with
-every menu still there and nothing to act on.
+Loading a structure now hides its crystallographic water unless your script
+asks for it. The bundled DNA duplex ships with 80 waters and opened with more
+spheres than bases. It is a written line, not a hidden setting, so you can see
+it in the script, replay it, and replace it with any sentence of your own that
+names the water.
 
-Three sentences the app accepted and then ignored now do what they say.
+Potassium channels load with the selectivity filter up. GAWP already measured
+the pore; it simply had no opinion about which way the channel should face.
+Structures with no family assignment are still left in the frame they were
+deposited in, because a rule guessing from shape alone would quietly turn the
+ones it had misread.
 
-"align A to B by their CA atoms" aligns on the atoms you named. It read the
-clause, canonicalised it, printed it back in the caption, and superposed on
-CA atoms whatever you asked for — so backbone and all-atom alignments
-reported a CA number. Ask for backbone atoms now and the RMSD is over 185 of
-them, not 46, and an atom set GAWP has no answer for is refused by name.
-
-"load file.pdb with run.dcd" attaches the trajectory. The reader worked, and
-only a drag-and-drop reached it: the clause parsed and attached nothing.
-
-"compute RMSF over the first 5 frames" says it used every frame it has, rather
-than silently making a figure of the whole ensemble and letting the caption
-claim otherwise.
-
-Also: a computed property that comes out the same everywhere now says so,
-instead of claiming the data was missing.
+A reopened window keeps the figure you were working on, instead of coming back
+to the welcome screen.

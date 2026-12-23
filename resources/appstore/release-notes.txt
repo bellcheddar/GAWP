@@ -1,52 +1,37 @@
-Build 83 (1.83).
+Build 84 (1.84).
 
-THE WINDOW COMES BACK
+THE WATER NOBODY ASKED FOR
 
-Close the main window and GAWP used to stay running with no way to get it
-back: every menu still in the bar, acting on a canvas that was not there.
-App Review found this on build 1.79 and rejected it under Guideline 4, and
-they were right.
+Loading a structure now hides its ordered water unless the script says
+otherwise. It is emitted as a declared `hide the water` line, so it appears in
+the margin, replays with the figure, and is replaced by any sentence of yours
+that names the water — `show the water as spheres` keeps it, and so does the
+`hide water` that every bundled example already wrote by hand.
 
-Window > GAWP Window reopens it. It raises the window you already have
-rather than opening a second one, because the script, the structure and
-the canvas are one session. Clicking the Dock icon reopens it too.
+The bundled DNA duplex (1BNA) carries 80 waters and opened with more spheres
+than bases, which is what Marc reported. Ubiquitin carries 58, and a Phase 4
+check had been asserting 660 atoms traced for a script that says `show the
+protein as spheres` — the protein is 602. The check had contradicted its own
+script for as long as it existed.
 
-To test: close the window with the red button or Cmd-W, then choose
-Window > GAWP Window.
+POTASSIUM CHANNELS LOAD WITH THE FILTER UP
 
-The cause was that GAWP replaced the standard File > New Window with
-File > Open Structure, correctly, since there is no empty document to
-create — and nothing replaced the way back. The menu-bar check that runs
-on every build now walks the bar macOS actually built and fails if that
-item is ever missing again. The three checks that file already made could
-not have caught this: all of them only see menu items that carry a
-keyboard shortcut, and the missing one had none.
+KcsA kept its deposited frame because the orientation rule knew KLIFS and
+GPCRdb and nothing else, while the channel is annotated by GAWP's own pore
+measurement. The selectivity filter sits at the outer mouth of the pore, so
+that is the extracellular direction. Three tests run against the bundled
+1BL8, with crambin as the control that a structure with no family assignment
+is still not turned: a rule guessing from shape alone would quietly rotate
+the ones it had misread.
 
-THREE SENTENCES THE APP ACCEPTED AND THEN IGNORED
+A REOPENED WINDOW KEEPS ITS SESSION
 
-Each of these parsed, was echoed back in the caption, and changed nothing
-about the figure. All three are examples from GAWP's own grammar document.
+Build 83 added the Window menu item that App Review asked for, but a reopened
+window built a fresh session behind it, so the welcome screen appeared over
+the figure you had been working on. The close button now puts the window away
+rather than tearing the scene down.
 
-align A to B by their CA atoms — the atom set is now read. Ask for
-backbone atoms and the RMSD is over 185 of them where it used to report 46
-CA atoms whatever you asked for; ask for all atoms and it is 267. An atom
-set GAWP has no answer for, like side chain atoms, is refused by name
-instead of being quietly ignored.
+TESTED
 
-load structure.pdb with run.dcd — the trajectory is now attached. The DCD
-reader has always worked and was reachable only by dropping a file on the
-window, so a trajectory could be loaded by hand and not by the script that
-is supposed to be the figure.
-
-compute RMSF over the first 5 frames — now says that v1 uses every frame
-it has loaded, rather than silently making a figure of the whole ensemble
-while the sentence beside it claims otherwise. at model 1 picks one member
-and does work; the notice says so.
-
-AND ONE REFUSAL THAT DENIED HOLDING ITS OWN DATA
-
-colour by RMSF on an attached trajectory said it needed at least two
-models and that the file had one, for a file with three. The computation
-had succeeded — every residue simply fluctuated by the same amount, so
-there was no range to ramp. It now says the property came out flat and
-that the data is there.
+3,446 tests across 8 bundles, 85 Phase 1-3 acceptance checks, 100 Phase 4
+checks, all green, full gate in 1,969 seconds.

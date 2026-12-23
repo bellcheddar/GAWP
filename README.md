@@ -109,7 +109,39 @@ let the structure show through the things written over it.</sup>
 
 ---
 
-## 🆕 What changed in 1.83
+## 🆕 What changed in 1.84
+
+**The water you did not ask for is gone.** Loading a structure now hides its
+ordered water unless your script says otherwise — emitted as a declared
+`hide the water` line, so it is visible in the margin, replayable, and
+replaced by any sentence of yours that names the water. The bundled DNA
+duplex ships with 80 of them and came up with more spheres than bases. The
+evidence this was the wrong default was already in the repository: every
+figure script here, including the two bundled examples, opens by hiding the
+water by hand.
+
+Three checks had something to say about it, and all three were worth more
+than the fix. The acceptance audit caught the first version overriding an
+author's own `show the water as spheres`, because the suppression keys on
+verb *and* object and those two differ by verb. The surface check reported
+13.58% of pixels changed with no surface among them — 58 water atoms, because
+visibility resolves in statement order and `show atoms as surface` names
+every atom. And a Phase 4 check had asserted 660 atoms traced for a script
+that says `show the protein as spheres`; ubiquitin's protein is 602.
+
+**A potassium channel loads with its filter up.** KcsA kept its deposited
+frame because the orientation rule knew KLIFS and GPCRdb and nothing else,
+while the channel is annotated by GAWP's own pore measurement. The
+selectivity filter sits at the outer mouth, so that is the extracellular
+direction. Structures with no family assignment are still not turned: a rule
+guessing from shape alone would quietly rotate the ones it had misread.
+
+**A reopened window keeps its session.** The window fix below restored the
+canvas but built a fresh session behind it, so a reopened window showed the
+splash over your figure. The close button now puts the window away instead of
+tearing the scene down.
+
+## What changed in 1.83
 
 **A window you closed comes back.** Window › GAWP Window reopens the main
 window, and the Dock icon does too. Before this, closing the window left GAWP
@@ -155,7 +187,7 @@ language and data acceptance checks, **100** on the figures.
 
 ### Download it
 
-**[Download GAWP 1.83 for macOS](https://gawp.mdeller.com/download/GAWP-latest.zip)** — 27 MB,
+**[Download GAWP 1.84 for macOS](https://gawp.mdeller.com/download/GAWP-latest.zip)** — 27 MB,
 signed and **notarized by Apple**, no account of any kind needed. The same link
 and a per-version one live on
 **[gawp.mdeller.com](https://gawp.mdeller.com)**.
@@ -167,11 +199,11 @@ without any right-click trick.
 
 | | |
 |---|---|
-| version | 1.83 (build 83) |
-| file | `GAWP-1.83.zip` |
-| SHA-256 | `ba2b6df31d4fb32a885c4d07cc927e32b80d6dece0e6a126929482212e3e58aa` |
+| version | 1.84 (build 84) |
+| file | `GAWP-1.84.zip` |
+| SHA-256 | `d2ce3d36224e0389f1fd058e0dfb2b6e30f27a13821548c406dae5f8331ff332` |
 
-Verify it before you open it if you like: `shasum -a 256 GAWP-1.83.zip`.
+Verify it before you open it if you like: `shasum -a 256 GAWP-1.84.zip`.
 
 ### Or from the App Store
 

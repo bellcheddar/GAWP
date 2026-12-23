@@ -30217,3 +30217,21 @@ happened, no water*. With that, C == A at **0.00%** and A != B at **48.67%**.
 
 Inverted both ways: with `hide the surface` made a no-op the check fails at
 48.67%, and the control on water-free 1CRN was 0.00% before any of this.
+
+### An observation, not yet fixed: speccheck lived in the scratchpad
+
+The tool that reads every backticked span in a `.md` and asks whether GAWP can
+parse it has caught me three times — most recently `at model 1`, which is a
+clause and not a sentence. On 2026-12-23 the scratchpad was cleaned and it was
+gone, and a same-day rebuild was far noisier than the original: verb-gated, it
+flags 110 spans, nearly all of them deliberate — placeholders (`show NOUN as
+STYLE`), elisions, and the sentences the specs document precisely BECAUSE GAWP
+refuses them.
+
+The lesson is not about the filter. A check I depend on was living somewhere a
+routine cleanup could remove, and nothing noticed until I reached for it. It
+belongs in `scripts/` with the others, which means making it quiet enough to
+sit in the gate: it needs to skip spans containing an ellipsis or an uppercase
+placeholder word, and to know which sentences a document is quoting as refused.
+Until then the six statements added on that day were checked by hand, and all
+six parse.
