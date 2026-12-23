@@ -30233,5 +30233,14 @@ routine cleanup could remove, and nothing noticed until I reached for it. It
 belongs in `scripts/` with the others, which means making it quiet enough to
 sit in the gate: it needs to skip spans containing an ellipsis or an uppercase
 placeholder word, and to know which sentences a document is quoting as refused.
-Until then the six statements added on that day were checked by hand, and all
-six parse.
+Fixed the same day: it is `scripts/spec-statements.sh` now, it runs in the
+gate, and it keeps a recorded baseline in `resources/` so it reports what is
+NEW rather than the 1,259 spans the specs quote as placeholders, elisions and
+deliberate refusals.
+
+**The first version could not catch the thing it was built for.** Gating on a
+verb made it quiet — and `at model 1` begins with `at`, so the one case that
+has got past me three times was skipped in silence. Inverting it found that in
+one run: appending that fragment to the README changed nothing. The gate is
+gone and the baseline is what keeps a broad net quiet; the same inversion now
+fails with `✘ README.md: at model 1`.

@@ -1,0 +1,1259 @@
+ANNOTATION.md: a biological interface
+ANNOTATION.md: a crystal contact
+ANNOTATION.md: at a crystal contact
+ANNOTATION.md: αC helix
+ANNOTATION.md: cross-brace zinc module · from the ions
+ANNOTATION.md: gawp-cli select
+ANNOTATION.md: helix 12
+ANNOTATION.md: on onto in upon at
+ANNOTATION.md: oxyanion hole
+ANNOTATION.md: pointing at a residue names it
+ANNOTATION.md: pore helix
+ANNOTATION.md: residues at a crystal contact
+ANNOTATION.md: select helix 12
+ANNOTATION.md: select the zinc module
+ANNOTATION.md: selectivity gate
+ANNOTATION.md: signature sequence
+ANNOTATION.md: the cross-brace zinc module
+ANNOTATION.md: the pore helix
+ANNOTATION.md: the two entry boxes are two boxes
+ANNOTATION.md: the zinc module
+ANNOTATION.md: voltage sensor
+ANNOTATION.md: what family is this
+ANNOTATION.md: zinc brace
+ANNOTATION.md: zinc module
+APPSTORE.md: as svg
+APPSTORE.md: data: null
+APPSTORE.md: hasAccessToAllBuilds: true
+APPSTORE.md: security find-identity -v
+APPSTORE.md: state: null
+APPSTORE.md: tell application "Preview" to set bounds of front window
+APPSTORE.md: xcrun altool --upload-app
+BENCHMARKS.md: a 96 pt drag on the title bar moved the window 0.0 pt
+BENCHMARKS.md: a bare name takes a scope
+BENCHMARKS.md: a bit
+BENCHMARKS.md: a cartoon mesh is built with consistent vertex and index counts
+BENCHMARKS.md: a crystal contact
+BENCHMARKS.md: a scoped pocket freezes the atoms it actually selected
+BENCHMARKS.md: a wash
+BENCHMARKS.md: about -y
+BENCHMARKS.md: about 7
+BENCHMARKS.md: about banana
+BENCHMARKS.md: about the axis 0 -1 0
+BENCHMARKS.md: about x
+BENCHMARKS.md: about X
+BENCHMARKS.md: about y
+BENCHMARKS.md: about z
+BENCHMARKS.md: about Z
+BENCHMARKS.md: above 50
+BENCHMARKS.md: accession: 1ubq
+BENCHMARKS.md: adding: true
+BENCHMARKS.md: all atoms
+BENCHMARKS.md: all labels legible
+BENCHMARKS.md: all pass
+BENCHMARKS.md: all path traced live
+BENCHMARKS.md: ambient occlusion
+BENCHMARKS.md: ambient only
+BENCHMARKS.md: and a decoration's operand in
+BENCHMARKS.md: and check 3.4 wanted
+BENCHMARKS.md: and elem C
+BENCHMARKS.md: and not for
+BENCHMARKS.md: and not hydro
+BENCHMARKS.md: and not name C+N+O
+BENCHMARKS.md: and the
+BENCHMARKS.md: and the camera sat at
+BENCHMARKS.md: and then
+BENCHMARKS.md: app defaults
+BENCHMARKS.md: applyCamera: 1.1 ms worst
+BENCHMARKS.md: around the ligand
+BENCHMARKS.md: as a
+BENCHMARKS.md: as a eLife
+BENCHMARKS.md: as ball and stick
+BENCHMARKS.md: as banana
+BENCHMARKS.md: as cartoon
+BENCHMARKS.md: as nonsense-style
+BENCHMARKS.md: as png
+BENCHMARKS.md: as sticks
+BENCHMARKS.md: as surface
+BENCHMARKS.md: as svg
+BENCHMARKS.md: as the noun; and
+BENCHMARKS.md: as tiff
+BENCHMARKS.md: as trace
+BENCHMARKS.md: at −3 sigma in red
+BENCHMARKS.md: at a biological interface
+BENCHMARKS.md: at a crystal contact
+BENCHMARKS.md: at frame
+BENCHMARKS.md: at least
+BENCHMARKS.md: at model
+BENCHMARKS.md: at model 1
+BENCHMARKS.md: at model N
+BENCHMARKS.md: at most
+BENCHMARKS.md: at the interface
+BENCHMARKS.md: at WxH
+BENCHMARKS.md: atoms 1012 of 1156
+BENCHMARKS.md: atoms 327 of 327
+BENCHMARKS.md: atoms of element N
+BENCHMARKS.md: atoms of water
+BENCHMARKS.md: author range MET1 .. HOH134
+BENCHMARKS.md: authored with
+BENCHMARKS.md: backbone atoms
+BENCHMARKS.md: ball and stick
+BENCHMARKS.md: base + i
+BENCHMARKS.md: bash -c
+BENCHMARKS.md: begin again
+BENCHMARKS.md: bench 1000
+BENCHMARKS.md: between the ligand and atoms
+BENCHMARKS.md: between X and Y
+BENCHMARKS.md: blocked and recorded: files.rcsb.org
+BENCHMARKS.md: bound to
+BENCHMARKS.md: bound to the metal
+BENCHMARKS.md: bound to X
+BENCHMARKS.md: buried area
+BENCHMARKS.md: by bananas
+BENCHMARKS.md: by chain
+BENCHMARKS.md: by dssp
+BENCHMARKS.md: by element
+BENCHMARKS.md: by heteroatom
+BENCHMARKS.md: by N
+BENCHMARKS.md: by pLDDT
+BENCHMARKS.md: by rainbow
+BENCHMARKS.md: by unicorn
+BENCHMARKS.md: by: subset.selector
+BENCHMARKS.md: caffeinate -dimsu
+BENCHMARKS.md: call that
+BENCHMARKS.md: call those
+BENCHMARKS.md: canonicalised to
+BENCHMARKS.md: canonicalises to
+BENCHMARKS.md: carries a count, and
+BENCHMARKS.md: cartoon: fills only 6% of the frame, floor 10%
+BENCHMARKS.md: case "flurble"
+BENCHMARKS.md: case "not"
+BENCHMARKS.md: case "solvent", "resn hoh"
+BENCHMARKS.md: case "wibble"
+BENCHMARKS.md: case "without":
+BENCHMARKS.md: case water
+BENCHMARKS.md: certbot --nginx --keep-until-expiring
+BENCHMARKS.md: chain A
+BENCHMARKS.md: chain A and B
+BENCHMARKS.md: chain E
+BENCHMARKS.md: chain, 2 entries
+BENCHMARKS.md: chains A and B
+BENCHMARKS.md: changed nothing
+BENCHMARKS.md: class local
+BENCHMARKS.md: class remote
+BENCHMARKS.md: close to
+BENCHMARKS.md: codesign --verify --strict
+BENCHMARKS.md: codesign --verify --strict --deep
+BENCHMARKS.md: color atomic, not elem C
+BENCHMARKS.md: colour by
+BENCHMARKS.md: colour by pLDDT → 4 distinct over 200 atoms auto-scaled
+BENCHMARKS.md: colour by rainbow → 5 distinct over 602 atoms
+BENCHMARKS.md: colour sidechains by iptm
+BENCHMARKS.md: colour the background in
+BENCHMARKS.md: colour the helices red and the sheets yellow
+BENCHMARKS.md: colour the protein by bananas
+BENCHMARKS.md: colour the protein by ipTM
+BENCHMARKS.md: colour the protein in
+BENCHMARKS.md: compiles to
+BENCHMARKS.md: conformer A
+BENCHMARKS.md: connectors --json
+BENCHMARKS.md: constrain 200
+BENCHMARKS.md: control: the same script at nature-single is 1051x788
+BENCHMARKS.md: could not create image from display
+BENCHMARKS.md: culling removes half the facets of a closed tube
+BENCHMARKS.md: curl -I
+BENCHMARKS.md: dark: false
+BENCHMARKS.md: data: null
+BENCHMARKS.md: decoration without arrows: strand arrowheads off
+BENCHMARKS.md: deep blue
+BENCHMARKS.md: deep pin
+BENCHMARKS.md: default colour the protein by rainbow
+BENCHMARKS.md: default colour the protein in light grey
+BENCHMARKS.md: default: return nil
+BENCHMARKS.md: demo · §7's own commands
+BENCHMARKS.md: denoiseBelow * 8
+BENCHMARKS.md: depth to surface
+BENCHMARKS.md: depth: []
+BENCHMARKS.md: difference map
+BENCHMARKS.md: distance - half
+BENCHMARKS.md: donor–acceptor ≤ 3.5 Å, D–H···A ≥ 120°
+BENCHMARKS.md: down the two-fold
+BENCHMARKS.md: dssp 1ubq
+BENCHMARKS.md: e ≈ 5
+BENCHMARKS.md: echo "── name ──"
+BENCHMARKS.md: egress: .local
+BENCHMARKS.md: elem h
+BENCHMARKS.md: elem N
+BENCHMARKS.md: elementZ × occupancy
+BENCHMARKS.md: equals the canon of
+BENCHMARKS.md: error: ad-hoc signing failed
+BENCHMARKS.md: error: Expected a format, found "a"
+BENCHMARKS.md: error: SwiftCompile
+BENCHMARKS.md: error: value with no preceding tag at line 1
+BENCHMARKS.md: every bond is the same length
+BENCHMARKS.md: every canonical verb appears in some template
+BENCHMARKS.md: every constrained sample parses
+BENCHMARKS.md: every public type is reachable from outside its module
+BENCHMARKS.md: exact match
+BENCHMARKS.md: exit 0
+BENCHMARKS.md: exit 1
+BENCHMARKS.md: export as Nature single column
+BENCHMARKS.md: extend the selection to whole residues
+BENCHMARKS.md: file -b
+BENCHMARKS.md: find-identity -v
+BENCHMARKS.md: flibbertigibbet the protein
+BENCHMARKS.md: float3 half
+BENCHMARKS.md: float4 fragCoord [[position]]
+BENCHMARKS.md: float4x4 view;
+BENCHMARKS.md: for line in lines
+BENCHMARKS.md: for N seconds
+BENCHMARKS.md: for the protein
+BENCHMARKS.md: for X
+BENCHMARKS.md: frame.maxY - 14
+BENCHMARKS.md: from 238 to 238
+BENCHMARKS.md: from C to N terminus
+BENCHMARKS.md: from N to C terminus
+BENCHMARKS.md: from N to N
+BENCHMARKS.md: gawp-cli --export nature-single-column
+BENCHMARKS.md: gawp-cli align 1ubq 1ubi
+BENCHMARKS.md: gawp-cli allowed measure
+BENCHMARKS.md: gawp-cli allowed zoom
+BENCHMARKS.md: gawp-cli ask
+BENCHMARKS.md: gawp-cli canon "work on 1ubq"
+BENCHMARKS.md: gawp-cli compare
+BENCHMARKS.md: gawp-cli compare A.cif B.cif
+BENCHMARKS.md: gawp-cli component --depict
+BENCHMARKS.md: gawp-cli connectors
+BENCHMARKS.md: gawp-cli count
+BENCHMARKS.md: gawp-cli dssp
+BENCHMARKS.md: gawp-cli eval
+BENCHMARKS.md: gawp-cli fetch
+BENCHMARKS.md: gawp-cli grammar
+BENCHMARKS.md: gawp-cli grounded
+BENCHMARKS.md: gawp-cli honesty 6vxx.cif
+BENCHMARKS.md: gawp-cli map
+BENCHMARKS.md: gawp-cli mask-server
+BENCHMARKS.md: gawp-cli measure
+BENCHMARKS.md: gawp-cli measure 1ubq.cif clashes "the protein"
+BENCHMARKS.md: gawp-cli mtz
+BENCHMARKS.md: gawp-cli parse
+BENCHMARKS.md: gawp-cli parse --as-typed
+BENCHMARKS.md: gawp-cli parse --as-typed help
+BENCHMARKS.md: gawp-cli pathtrace
+BENCHMARKS.md: gawp-cli plan
+BENCHMARKS.md: gawp-cli pymol-corpus 20
+BENCHMARKS.md: gawp-cli rama
+BENCHMARKS.md: gawp-cli ramps
+BENCHMARKS.md: gawp-cli raymarch
+BENCHMARKS.md: gawp-cli regenerate
+BENCHMARKS.md: gawp-cli regenerate figure.png
+BENCHMARKS.md: gawp-cli render
+BENCHMARKS.md: gawp-cli run
+BENCHMARKS.md: gawp-cli sasa
+BENCHMARKS.md: gawp-cli select
+BENCHMARKS.md: gawp-cli translate
+BENCHMARKS.md: gawp-cli validate
+BENCHMARKS.md: gawp-cli viability
+BENCHMARKS.md: generation terminates when the pool is exhausted
+BENCHMARKS.md: gets. So my first version read
+BENCHMARKS.md: git add -A
+BENCHMARKS.md: git diff --quiet
+BENCHMARKS.md: git diff --stat
+BENCHMARKS.md: git ls-remote
+BENCHMARKS.md: git rm -r --cached
+BENCHMARKS.md: git show
+BENCHMARKS.md: git stash
+BENCHMARKS.md: git tag
+BENCHMARKS.md: git tag -d build-1.81
+BENCHMARKS.md: goes through
+BENCHMARKS.md: gray 20%
+BENCHMARKS.md: green base → orange deep → red dark
+BENCHMARKS.md: green dark → yellow base → red deep
+BENCHMARKS.md: green light → yellow base → red deep
+BENCHMARKS.md: grep -c
+BENCHMARKS.md: grep -c "error:"
+BENCHMARKS.md: grep -oE "Test run with [0-9]+ tests"
+BENCHMARKS.md: grep -q
+BENCHMARKS.md: grep "git push"
+BENCHMARKS.md: grey 20%
+BENCHMARKS.md: grey 50%
+BENCHMARKS.md: grey 500%
+BENCHMARKS.md: ground black · #000000
+BENCHMARKS.md: ground white
+BENCHMARKS.md: grounded 3
+BENCHMARKS.md: guard case
+BENCHMARKS.md: guard t.clean
+BENCHMARKS.md: guides nil
+BENCHMARKS.md: halogen bonds
+BENCHMARKS.md: has an unescaped dot, so it matches
+BENCHMARKS.md: has recorded a named camera since
+BENCHMARKS.md: heavy atoms
+BENCHMARKS.md: height * 0.62
+BENCHMARKS.md: helix 12
+BENCHMARKS.md: hide water above
+BENCHMARKS.md: hits 1, unique 1, today 1
+BENCHMARKS.md: hydrogen bonds
+BENCHMARKS.md: hydrophobic contacts
+BENCHMARKS.md: id * 2 + selected
+BENCHMARKS.md: ids: []
+BENCHMARKS.md: if let
+BENCHMARKS.md: if let polymerStyle, surfaceKeys.isEmpty
+BENCHMARKS.md: if let ringIndex
+BENCHMARKS.md: if let structure
+BENCHMARKS.md: import transformers
+BENCHMARKS.md: in blue
+BENCHMARKS.md: in contact with
+BENCHMARKS.md: in deep blue
+BENCHMARKS.md: in orange
+BENCHMARKS.md: in pale blue
+BENCHMARKS.md: in red
+BENCHMARKS.md: in waxy deep blue
+BENCHMARKS.md: in X
+BENCHMARKS.md: in yellow
+BENCHMARKS.md: ink: 0.12, dark: false
+BENCHMARKS.md: interacting with
+BENCHMARKS.md: interacting with X
+BENCHMARKS.md: interaction · a sustained drag
+BENCHMARKS.md: is known,
+BENCHMARKS.md: is not an atom selection
+BENCHMARKS.md: is re-resolved by
+BENCHMARKS.md: isRenderable: false
+BENCHMARKS.md: key: "a"
+BENCHMARKS.md: key: "x"
+BENCHMARKS.md: killall containermanagerd
+BENCHMARKS.md: kind: .x
+BENCHMARKS.md: kinds: hbonds contacts clashes buried distance rg
+BENCHMARKS.md: label 27 of 27 residues named
+BENCHMARKS.md: label those residues as "pocket"
+BENCHMARKS.md: label X as "Y"
+BENCHMARKS.md: language coverage
+BENCHMARKS.md: launchctl managername
+BENCHMARKS.md: layers vector: cartoon, label
+BENCHMARKS.md: layers vector: cartoon, label · raster: surface
+BENCHMARKS.md: legend chain, 2 entries
+BENCHMARKS.md: let split: NeighbourContacts?
+BENCHMARKS.md: let workspace: ScriptWorkspace
+BENCHMARKS.md: ligands 1atp
+BENCHMARKS.md: light grey
+BENCHMARKS.md: light pink
+BENCHMARKS.md: lightblue → light blue
+BENCHMARKS.md: listen 443
+BENCHMARKS.md: listing empty in the repo, left alone: promotionalText, whatsNew
+BENCHMARKS.md: load A and B
+BENCHMARKS.md: log show
+BENCHMARKS.md: make it look nice
+BENCHMARKS.md: make it pretty
+BENCHMARKS.md: matched 0 atoms — nothing was hidden
+BENCHMARKS.md: maxWidth: .infinity
+BENCHMARKS.md: measure hydrogen bonds between
+BENCHMARKS.md: measure the angle between residue 45, residue 72 and residue 184
+BENCHMARKS.md: metal coordination
+BENCHMARKS.md: metal ion
+BENCHMARKS.md: metallic — specular 0.90
+BENCHMARKS.md: metallic deep blue
+BENCHMARKS.md: model 1
+BENCHMARKS.md: model 3
+BENCHMARKS.md: more — export to see them all
+BENCHMARKS.md: more than 6 Å from the ligand
+BENCHMARKS.md: more than N Å from
+BENCHMARKS.md: mouse 1atp
+BENCHMARKS.md: mouse 1ubq
+BENCHMARKS.md: moving-frame reuse
+BENCHMARKS.md: near the ligand
+BENCHMARKS.md: nginx -t
+BENCHMARKS.md: no percentage in Exact match
+BENCHMARKS.md: no two atoms are closer than the relaxation allows
+BENCHMARKS.md: no vocabulary item lives in only one template
+BENCHMARKS.md: no-cache, must-revalidate
+BENCHMARKS.md: non-protein atoms
+BENCHMARKS.md: not buried
+BENCHMARKS.md: not drawn
+BENCHMARKS.md: not modelled
+BENCHMARKS.md: not well supported by density
+BENCHMARKS.md: notarized: true
+BENCHMARKS.md: nothing in this structure is called 'the pore helix'
+BENCHMARKS.md: nucleotides atoms
+BENCHMARKS.md: nucleotides fill
+BENCHMARKS.md: nucleotides ladder
+BENCHMARKS.md: nucleotides slab shape box
+BENCHMARKS.md: omit 31 atoms omitted, sigma 0.032
+BENCHMARKS.md: on 1UBQ draws 58 of them — because
+BENCHMARKS.md: only 10 fixtures described; 11 are committed
+BENCHMARKS.md: orbit × 0
+BENCHMARKS.md: order: .bgra
+BENCHMARKS.md: orient the protein around x
+BENCHMARKS.md: other + 0.0
+BENCHMARKS.md: otherSlot + distance
+BENCHMARKS.md: outline: !engine.pickIDsStale
+BENCHMARKS.md: over cartoon
+BENCHMARKS.md: over frames 1 to 2
+BENCHMARKS.md: over frames 1 to 500
+BENCHMARKS.md: over the first N frames
+BENCHMARKS.md: over the last N frames
+BENCHMARKS.md: over the model
+BENCHMARKS.md: over the open frames
+BENCHMARKS.md: over the trajectory
+BENCHMARKS.md: overrides the script's
+BENCHMARKS.md: oxyanion hole
+BENCHMARKS.md: p − aᵢ
+BENCHMARKS.md: pale indigo
+BENCHMARKS.md: pale ivolet
+BENCHMARKS.md: pan left
+BENCHMARKS.md: pan the view to
+BENCHMARKS.md: pan the view to x y z
+BENCHMARKS.md: parsed as plain
+BENCHMARKS.md: parses one; the card said
+BENCHMARKS.md: phase 1-3 and phase 4
+BENCHMARKS.md: phase 1-3 and phase 4, together
+BENCHMARKS.md: please hide the water
+BENCHMARKS.md: pointing at a residue names it
+BENCHMARKS.md: position in chain
+BENCHMARKS.md: position in chain, 2 entries
+BENCHMARKS.md: positive residues
+BENCHMARKS.md: props: build-four-drop-two
+BENCHMARKS.md: public var
+BENCHMARKS.md: radius of gyration
+BENCHMARKS.md: rama --outliers
+BENCHMARKS.md: range 0–26
+BENCHMARKS.md: rank: 8
+BENCHMARKS.md: regenerated at 2161x1620, original 2161x1620
+BENCHMARKS.md: registers one, and
+BENCHMARKS.md: residue 238
+BENCHMARKS.md: residues 10 to 20
+BENCHMARKS.md: residues a biological interface
+BENCHMARKS.md: residues a crystal contact
+BENCHMARKS.md: residues at a crystal contact
+BENCHMARKS.md: residues from 10 to 20
+BENCHMARKS.md: residues N
+BENCHMARKS.md: residues of the mutant
+BENCHMARKS.md: residues of the protein
+BENCHMARKS.md: residues that contact X
+BENCHMARKS.md: residues touching a symmetry mate
+BENCHMARKS.md: residues well supported by density works from the structure
+BENCHMARKS.md: residues when the pocket is open
+BENCHMARKS.md: residues within 5 Å of the glycans
+BENCHMARKS.md: residues within 5 Å of the ligand
+BENCHMARKS.md: resn hoh
+BENCHMARKS.md: resolves to
+BENCHMARKS.md: return fallback
+BENCHMARKS.md: return sum
+BENCHMARKS.md: returns a dict on this transformers version, so
+BENCHMARKS.md: ring * 4 + k
+BENCHMARKS.md: rsync --delete
+BENCHMARKS.md: run figure3.gawp --dry-run
+BENCHMARKS.md: run figure3.gawp --out .pdf
+BENCHMARKS.md: run script.gawp --out figure.png
+BENCHMARKS.md: run: swift build -c release
+BENCHMARKS.md: said so
+BENCHMARKS.md: salt bridges
+BENCHMARKS.md: samples.count * 4
+BENCHMARKS.md: scale: 20.0
+BENCHMARKS.md: scene.names[key] ?? key
+BENCHMARKS.md: scoring 2 cases
+BENCHMARKS.md: security find-identity -v
+BENCHMARKS.md: security import -f openssl
+BENCHMARKS.md: security set-key-partition-list
+BENCHMARKS.md: select helix 12
+BENCHMARKS.md: select residue N of chain X
+BENCHMARKS.md: select residues with B-factor above
+BENCHMARKS.md: select sidechains without bananas
+BENCHMARKS.md: settle 20 samples
+BENCHMARKS.md: settle 20 samples in 1.31s
+BENCHMARKS.md: show and nearby residues
+BENCHMARKS.md: show at
+BENCHMARKS.md: show chain A and chain B as cartoon
+BENCHMARKS.md: show load 1abc as wild type𫟦
+BENCHMARKS.md: show metals as mesh in gey 70%
+BENCHMARKS.md: show only the binding site
+BENCHMARKS.md: show the density around the ligand
+BENCHMARKS.md: show the protein as banana
+BENCHMARKS.md: show the protein as gibberish-style
+BENCHMARKS.md: show the protein as nonsense-style
+BENCHMARKS.md: show the waters on the ligand
+BENCHMARKS.md: show water , lines in light red, 50% transparent
+BENCHMARKS.md: show X as surface and Y as sticks
+BENCHMARKS.md: sidechain and not hydro
+BENCHMARKS.md: silent wrong-residue
+BENCHMARKS.md: silhouettes → outlines
+BENCHMARKS.md: simulate deuteranopia
+BENCHMARKS.md: slect the ligand within 4.5 Å of chain A
+BENCHMARKS.md: some SwiftUI.Scene
+BENCHMARKS.md: space-filling model under the name of
+BENCHMARKS.md: spans * 8 * 3
+BENCHMARKS.md: spec 0.1
+BENCHMARKS.md: spheres: the figure is clipped — 111 border pixels carry ink
+BENCHMARKS.md: split the chains
+BENCHMARKS.md: start again
+BENCHMARKS.md: start over
+BENCHMARKS.md: statement suppresses it and their
+BENCHMARKS.md: static let
+BENCHMARKS.md: static var
+BENCHMARKS.md: status: Accepted
+BENCHMARKS.md: structures 11
+BENCHMARKS.md: surrounding X
+BENCHMARKS.md: swift build
+BENCHMARKS.md: swift build -c release
+BENCHMARKS.md: swift build -c release --product GAWPApp
+BENCHMARKS.md: swift test
+BENCHMARKS.md: swift test --filter
+BENCHMARKS.md: swift test -c release
+BENCHMARKS.md: symop 8
+BENCHMARKS.md: tail -6
+BENCHMARKS.md: task 1.2
+BENCHMARKS.md: tests that measure the source
+BENCHMARKS.md: that contact
+BENCHMARKS.md: that moved
+BENCHMARKS.md: the automaton exports with states and transitions
+BENCHMARKS.md: the bases
+BENCHMARKS.md: the binding site
+BENCHMARKS.md: the buried area
+BENCHMARKS.md: the catalytic triad
+BENCHMARKS.md: the cross-section is a box, not a flat strip
+BENCHMARKS.md: the distance
+BENCHMARKS.md: the equivalent residue
+BENCHMARKS.md: the glycans
+BENCHMARKS.md: the interface
+BENCHMARKS.md: the interface takes a chain scope
+BENCHMARKS.md: the ligand
+BENCHMARKS.md: the ligand as sticks
+BENCHMARKS.md: the lipids
+BENCHMARKS.md: the map
+BENCHMARKS.md: the oxyanion hole
+BENCHMARKS.md: the pocket
+BENCHMARKS.md: the pocket in chain A
+BENCHMARKS.md: the pocket in chain E
+BENCHMARKS.md: the pocket in chain I
+BENCHMARKS.md: the pocket is computed whole and then narrowed
+BENCHMARKS.md: the pocket of 1atp
+BENCHMARKS.md: the pocket of 1hvr
+BENCHMARKS.md: the pore helix
+BENCHMARKS.md: the protein
+BENCHMARKS.md: the protein as cartoon
+BENCHMARKS.md: the selectivity filter
+BENCHMARKS.md: the sentences that were syntax errors now canonicalise
+BENCHMARKS.md: the signature sequence
+BENCHMARKS.md: the site
+BENCHMARKS.md: the sugars
+BENCHMARKS.md: the targeted form is unchanged
+BENCHMARKS.md: the top 5 residues
+BENCHMARKS.md: the top 5 residues by B-factor
+BENCHMARKS.md: the verb set is closed
+BENCHMARKS.md: the view
+BENCHMARKS.md: the voltage sensor
+BENCHMARKS.md: the water
+BENCHMARKS.md: the widget
+BENCHMARKS.md: then writes
+BENCHMARKS.md: thicknessFactor * sizeFactor
+BENCHMARKS.md: thisRadius + thatRadius + tolerance
+BENCHMARKS.md: three point
+BENCHMARKS.md: threshold − density
+BENCHMARKS.md: tier B
+BENCHMARKS.md: tier B settled over 262 samples
+BENCHMARKS.md: tier C 660 atoms traced
+BENCHMARKS.md: timeout 60
+BENCHMARKS.md: to 20
+BENCHMARKS.md: to a
+BENCHMARKS.md: tolerance: 0
+BENCHMARKS.md: touching X
+BENCHMARKS.md: try #require
+BENCHMARKS.md: try? Canon.parse
+BENCHMARKS.md: turn the view 22.9 degrees about banana
+BENCHMARKS.md: turn the view N degrees about z
+BENCHMARKS.md: usesNonExemptEncryption: null
+BENCHMARKS.md: uv run
+BENCHMARKS.md: var body: some SwiftUI.Scene
+BENCHMARKS.md: var structure: Structure
+BENCHMARKS.md: vector: cartoon, label · raster: surface
+BENCHMARKS.md: verb + object
+BENCHMARKS.md: was refused because the
+BENCHMARKS.md: was refused, because
+BENCHMARKS.md: water bridges
+BENCHMARKS.md: well supported
+BENCHMARKS.md: well supported by density
+BENCHMARKS.md: what family is this
+BENCHMARKS.md: what motifs does this have
+BENCHMARKS.md: whole false
+BENCHMARKS.md: whole true
+BENCHMARKS.md: with 0 Å carve
+BENCHMARKS.md: with 2 Å carve
+BENCHMARKS.md: with 2 Å carve around the ligand
+BENCHMARKS.md: with a base ladder
+BENCHMARKS.md: with a legend
+BENCHMARKS.md: with a wash
+BENCHMARKS.md: with ambient occlusion
+BENCHMARKS.md: with arrows
+BENCHMARKS.md: with base blocks
+BENCHMARKS.md: with carbons
+BENCHMARKS.md: with carve
+BENCHMARKS.md: with filled bases
+BENCHMARKS.md: with flat colour
+BENCHMARKS.md: with flat sheets
+BENCHMARKS.md: with halftone
+BENCHMARKS.md: with hatching
+BENCHMARKS.md: with hydrogens
+BENCHMARKS.md: with labels
+BENCHMARKS.md: with light green carbons
+BENCHMARKS.md: with outlines
+BENCHMARKS.md: with positive charge
+BENCHMARKS.md: with shadows
+BENCHMARKS.md: with sidechains
+BENCHMARKS.md: with their names
+BENCHMARKS.md: with X
+BENCHMARKS.md: with yellow carbons
+BENCHMARKS.md: within 5 Å of
+BENCHMARKS.md: within 5 Å of X
+BENCHMARKS.md: within 8 angstroms
+BENCHMARKS.md: without arrows
+BENCHMARKS.md: without bases
+BENCHMARKS.md: without flat sheets
+BENCHMARKS.md: without hydrogens
+BENCHMARKS.md: without shadows
+BENCHMARKS.md: work on
+BENCHMARKS.md: work on the mutant
+BENCHMARKS.md: writeOrder: [SceneField: [String: Int]]
+BENCHMARKS.md: xattr -cr
+BENCHMARKS.md: xcrun xctest
+BENCHMARKS.md: zinc brace
+BENCHMARKS.md: zinc module
+BENCHMARKS.md: zoom out chain A
+BUILD.md: a biological interface
+BUILD.md: a crystal contact
+BUILD.md: adding: true
+BUILD.md: and grepped for
+BUILD.md: and not name C+N+O
+BUILD.md: as png
+BUILD.md: call that
+BUILD.md: colour by
+BUILD.md: connectors --json
+BUILD.md: fails it — *"which does not parse"*. Changing it to
+BUILD.md: find a residue, name or motif
+BUILD.md: gawp-cli fetch --air-gap
+BUILD.md: gawp-cli measure
+BUILD.md: gawp-cli plan
+BUILD.md: gawp-cli pymol-corpus 20
+BUILD.md: gawp-cli regenerate
+BUILD.md: gawp-cli translate
+BUILD.md: git add -A
+BUILD.md: helix 12
+BUILD.md: id * 2 + selected
+BUILD.md: kinds: hbonds contacts clashes buried distance rg
+BUILD.md: metal coordination
+BUILD.md: notarytool history
+BUILD.md: otherSlot + distance
+BUILD.md: pfam domain
+BUILD.md: pfam domains
+BUILD.md: polymer and not name C+N+O
+BUILD.md: range 2–46.9 Å²
+BUILD.md: reads the script out of the file's
+BUILD.md: resn hoh
+BUILD.md: small molecule
+BUILD.md: swift build
+BUILD.md: swift test
+BUILD.md: the selection
+BUILD.md: touching a symmetry mate
+BUILD.md: uv sync
+BUILD.md: with a base ladder
+BUILD.md: with hatching
+BUILD.md: with shadows
+BUILD.md: xcode-select -s
+BUILD.md: zinc brace
+BUILD.md: zinc module
+GATE_OPEN.md: caffeinate -dimsu
+GATE_OPEN.md: notarytool history
+GATE_OPEN.md: openssl verify
+GATE_OPEN.md: pkgutil --check-signature
+GATE_OPEN.md: security find-identity -v
+GATE_OPEN.md: security import -f openssl
+GATE_OPEN.md: security set-key-partition-list
+GATE_OPEN.md: xcrun altool --validate-app
+GRAMMAR.md: a - b
+GRAMMAR.md: a biological interface
+GRAMMAR.md: a bit
+GRAMMAR.md: a crystal contact
+GRAMMAR.md: about -y
+GRAMMAR.md: about banana
+GRAMMAR.md: about the axis a b c
+GRAMMAR.md: about X
+GRAMMAR.md: about y
+GRAMMAR.md: about Z
+GRAMMAR.md: all atoms
+GRAMMAR.md: alpha carbons
+GRAMMAR.md: ambient occlusion
+GRAMMAR.md: and elem C
+GRAMMAR.md: and the ligand
+GRAMMAR.md: around the x axis
+GRAMMAR.md: article: articled
+GRAMMAR.md: as "the apo form at pH 5"
+GRAMMAR.md: as a ribbon
+GRAMMAR.md: as a surface
+GRAMMAR.md: as an ellipsoid
+GRAMMAR.md: as cartoon
+GRAMMAR.md: as in with of at from to within over
+GRAMMAR.md: at a biological interface
+GRAMMAR.md: at a crystal contact
+GRAMMAR.md: at least
+GRAMMAR.md: at most
+GRAMMAR.md: atoms within 5 Å of the ligand
+GRAMMAR.md: b - a
+GRAMMAR.md: ball and stick
+GRAMMAR.md: begin again
+GRAMMAR.md: beta carbons
+GRAMMAR.md: between A and B
+GRAMMAR.md: between X and Y
+GRAMMAR.md: bound to X
+GRAMMAR.md: buried area
+GRAMMAR.md: by default
+GRAMMAR.md: by heteroatom
+GRAMMAR.md: by number
+GRAMMAR.md: by their backbone atoms
+GRAMMAR.md: by their side chain atoms
+GRAMMAR.md: call that
+GRAMMAR.md: call those
+GRAMMAR.md: chain A and B
+GRAMMAR.md: chain E residue 45
+GRAMMAR.md: chains A and B
+GRAMMAR.md: colour atoms by chain E
+GRAMMAR.md: colour by
+GRAMMAR.md: colour the helices red and the sheets yellow
+GRAMMAR.md: colour the protein by bananas
+GRAMMAR.md: colour the protein from blue to red
+GRAMMAR.md: compare to
+GRAMMAR.md: compare with
+GRAMMAR.md: conformer A
+GRAMMAR.md: coordinated by the metal
+GRAMMAR.md: coordinating the metal
+GRAMMAR.md: decoration with shadows: shadows need the tier C path; use --trace
+GRAMMAR.md: depth to surface
+GRAMMAR.md: derived: compute-then-filter
+GRAMMAR.md: down the two-fold
+GRAMMAR.md: error: Expected end of statement, found "K".
+GRAMMAR.md: everything except water
+GRAMMAR.md: extend the selection to whole residues
+GRAMMAR.md: frame 3
+GRAMMAR.md: frame 40
+GRAMMAR.md: from 238 to 238
+GRAMMAR.md: from C to N terminus
+GRAMMAR.md: from disk
+GRAMMAR.md: from n to c
+GRAMMAR.md: from N to C terminus
+GRAMMAR.md: from N to N
+GRAMMAR.md: from the front
+GRAMMAR.md: from the top
+GRAMMAR.md: from top
+GRAMMAR.md: gawp-cli align a b --backbone
+GRAMMAR.md: gawp-cli allowed zoom
+GRAMMAR.md: gawp-cli canon
+GRAMMAR.md: gawp-cli grammar
+GRAMMAR.md: gawp-cli parse
+GRAMMAR.md: gawp-cli regenerate figure.svg
+GRAMMAR.md: gawp-cli render
+GRAMMAR.md: gawp-cli run
+GRAMMAR.md: gawp-cli select
+GRAMMAR.md: ground black · #000000
+GRAMMAR.md: heavy atoms
+GRAMMAR.md: help c
+GRAMMAR.md: hydrogen bonds
+GRAMMAR.md: in by chain
+GRAMMAR.md: in chain X
+GRAMMAR.md: in contact with
+GRAMMAR.md: in every 10th frame
+GRAMMAR.md: in waxy deep blue
+GRAMMAR.md: light pink
+GRAMMAR.md: load smiles
+GRAMMAR.md: look along
+GRAMMAR.md: lysine residues
+GRAMMAR.md: main chain atoms
+GRAMMAR.md: make it look nice
+GRAMMAR.md: make it pretty
+GRAMMAR.md: measure the angle between residue 45, residue 72 and residue 184
+GRAMMAR.md: metal ion
+GRAMMAR.md: model 3
+GRAMMAR.md: mutating func frame
+GRAMMAR.md: near X
+GRAMMAR.md: negatively charged
+GRAMMAR.md: negatively charged residues
+GRAMMAR.md: not buried
+GRAMMAR.md: not modelled
+GRAMMAR.md: not without hydrogens
+GRAMMAR.md: nouns: all-four
+GRAMMAR.md: of chain E
+GRAMMAR.md: of mutant
+GRAMMAR.md: of the mutant
+GRAMMAR.md: ok — 5 statements
+GRAMMAR.md: orient the protein around x
+GRAMMAR.md: over frames 1 to 2
+GRAMMAR.md: over frames 1 to 500
+GRAMMAR.md: over the last 100 frames
+GRAMMAR.md: over the open frames
+GRAMMAR.md: over the trajectory
+GRAMMAR.md: pan by
+GRAMMAR.md: pan left
+GRAMMAR.md: passed the whole audit.
+GRAMMAR.md: positively charged
+GRAMMAR.md: props: build-four-drop-two
+GRAMMAR.md: radius of gyration
+GRAMMAR.md: rainbow the protein
+GRAMMAR.md: refused help
+GRAMMAR.md: residue 238
+GRAMMAR.md: residues 40-50
+GRAMMAR.md: residues 45 and 46 and 47 of chain A
+GRAMMAR.md: residues around the ligand
+GRAMMAR.md: residues near the ligand
+GRAMMAR.md: residues with B-factor above 40
+GRAMMAR.md: residues within 5 Å of the ligand
+GRAMMAR.md: run --ground
+GRAMMAR.md: scope: literal-filters
+GRAMMAR.md: seed 3 of prediction 17 of the predictions
+GRAMMAR.md: seed 7
+GRAMMAR.md: select sidechains without bananas
+GRAMMAR.md: sharpen the map by -50 A^2
+GRAMMAR.md: show and nearby residues
+GRAMMAR.md: show at
+GRAMMAR.md: show chain A and chain B as cartoon
+GRAMMAR.md: show only the binding site
+GRAMMAR.md: show only X
+GRAMMAR.md: show residue K 403 as spheres
+GRAMMAR.md: show the density around the ligand
+GRAMMAR.md: show the protein as banana
+GRAMMAR.md: show the protein as nonsense-style
+GRAMMAR.md: side chain atoms
+GRAMMAR.md: silhouettes → outlines
+GRAMMAR.md: slabOnLookAt: "clear"
+GRAMMAR.md: split the chains
+GRAMMAR.md: start again
+GRAMMAR.md: start over
+GRAMMAR.md: sulfur atoms
+GRAMMAR.md: temperature factor
+GRAMMAR.md: the active site
+GRAMMAR.md: the background
+GRAMMAR.md: the bases
+GRAMMAR.md: the best
+GRAMMAR.md: the binding site
+GRAMMAR.md: the carbons
+GRAMMAR.md: the catalytic triad
+GRAMMAR.md: the co-factor
+GRAMMAR.md: the cofactor
+GRAMMAR.md: the crystal contact
+GRAMMAR.md: the density map
+GRAMMAR.md: the first
+GRAMMAR.md: the flux capacitor
+GRAMMAR.md: the front
+GRAMMAR.md: the glycans
+GRAMMAR.md: the hinge
+GRAMMAR.md: the interface
+GRAMMAR.md: the last
+GRAMMAR.md: the ligand
+GRAMMAR.md: the ligand and nearby residues
+GRAMMAR.md: the lipids
+GRAMMAR.md: the manganese
+GRAMMAR.md: the map
+GRAMMAR.md: the mutant
+GRAMMAR.md: the nucleic acid
+GRAMMAR.md: the oxyanion hole
+GRAMMAR.md: the pocket
+GRAMMAR.md: the protein
+GRAMMAR.md: the ramachandran
+GRAMMAR.md: the ramachandran plot
+GRAMMAR.md: the residue the equivalent residue of wild type
+GRAMMAR.md: the selection
+GRAMMAR.md: the session
+GRAMMAR.md: the site
+GRAMMAR.md: the small molecules
+GRAMMAR.md: the solvent accessible surface
+GRAMMAR.md: the sugars
+GRAMMAR.md: the symmetry mates
+GRAMMAR.md: the top 5
+GRAMMAR.md: the top 5 predictions by ipTM
+GRAMMAR.md: the top N
+GRAMMAR.md: the view
+GRAMMAR.md: the water
+GRAMMAR.md: the worst
+GRAMMAR.md: the y axis
+GRAMMAR.md: to 0.5
+GRAMMAR.md: to 12.3 4.5 -6.7 Å Å Å
+GRAMMAR.md: to 19.8 angstroms
+GRAMMAR.md: to 2
+GRAMMAR.md: to 50
+GRAMMAR.md: touching a symmetry mate
+GRAMMAR.md: touching X
+GRAMMAR.md: turn off
+GRAMMAR.md: turn on
+GRAMMAR.md: turn the view
+GRAMMAR.md: turn the view 22.9 degrees about banana
+GRAMMAR.md: well supported by density
+GRAMMAR.md: what are
+GRAMMAR.md: what is
+GRAMMAR.md: what is the ligand
+GRAMMAR.md: with · against · onto · versus · vs
+GRAMMAR.md: with 2 Å carve around the ligand
+GRAMMAR.md: with ambient occlusion
+GRAMMAR.md: with hydrogens
+GRAMMAR.md: with light green carbons
+GRAMMAR.md: with outlines and labels
+GRAMMAR.md: with shadows
+GRAMMAR.md: with shadows and outlines
+GRAMMAR.md: with yellow carbons
+GRAMMAR.md: within 2.8 Å of the metal
+GRAMMAR.md: within 4 Å of hydrophobic residues
+GRAMMAR.md: within 5 Å of
+GRAMMAR.md: within 5 Å of X
+GRAMMAR.md: within 5 of
+GRAMMAR.md: within 8 angstroms
+GRAMMAR.md: without arrows
+GRAMMAR.md: without hydrogens
+GRAMMAR.md: work on
+GRAMMAR.md: zoom out chain A
+INTERFACE.md: a click opens a residue
+INTERFACE.md: a selection reaches the renderer
+INTERFACE.md: about x
+INTERFACE.md: aligned to 1abc
+INTERFACE.md: are deleted, and
+INTERFACE.md: as spheres
+INTERFACE.md: base slabs
+INTERFACE.md: chrome: false
+INTERFACE.md: disulphide 3–40
+INTERFACE.md: documents a problem as lasting one act *"so it cannot become a banner"*;
+INTERFACE.md: font-variant-numeric: tabular-nums
+INTERFACE.md: gawp-cli run
+INTERFACE.md: in matte grey 50
+INTERFACE.md: in waxy deep blue
+INTERFACE.md: ipTM above 0.7
+INTERFACE.md: is refused by two guards for one statement.
+INTERFACE.md: key: "a"
+INTERFACE.md: kill -9
+INTERFACE.md: ladder rungs
+INTERFACE.md: measurements: 1, pairs: 0
+INTERFACE.md: no atom pixels at all
+INTERFACE.md: of chain A
+INTERFACE.md: ok a lasso round the molecule selects it
+INTERFACE.md: refuses to repeat itself, since
+INTERFACE.md: residue 170 of chain E
+INTERFACE.md: residue 45 of chain A
+INTERFACE.md: residues 23 and 24
+INTERFACE.md: ring fill
+INTERFACE.md: scanned the whole of
+INTERFACE.md: script before []
+INTERFACE.md: select the metal sites
+INTERFACE.md: showing 3 of 301 — filtered to chain B
+INTERFACE.md: so the claim is the subject and the reason sits beside it, the shape a measurement already had. Ten call sites moved from
+INTERFACE.md: structureRevision + 1
+INTERFACE.md: the protein
+INTERFACE.md: under a rule now written beside both helpers: **a statement that did not run is a problem; one that ran and did nothing is an answer.**
+INTERFACE.md: unobserved → ghosted
+INTERFACE.md: with a legend
+INTERFACE.md: with carbons
+INTERFACE.md: with carve
+INTERFACE.md: with labels
+INTERFACE.md: with outlines
+INTERFACE.md: with probe
+INTERFACE.md: with shadows
+LLM.md: and not name C+N+O
+LLM.md: as cartoon
+LLM.md: authored with
+LLM.md: call that
+LLM.md: case "solvent", "resn hoh"
+LLM.md: elem N
+LLM.md: gawp-cli run
+LLM.md: grey 50%
+LLM.md: grey 500%
+LLM.md: now colour them red
+LLM.md: polymer and not name C+N+O
+LLM.md: show residues , spheres in pale lime
+README.md: all atoms
+README.md: all resolve now. And
+README.md: at frame
+README.md: at model
+README.md: backbone atoms
+README.md: ball and stick
+README.md: bound to X
+README.md: buried area
+README.md: by N
+README.md: chain B
+README.md: chain D
+README.md: colour the helices red and the sheets yellow
+README.md: filter is the biological one,
+README.md: from C to N
+README.md: from N to C terminus
+README.md: gawp-cli allowed measure
+README.md: gawp-cli fetch
+README.md: gawp-cli grammar
+README.md: gawp-cli plan
+README.md: gawp-cli translate
+README.md: has drawn the whole time, but
+README.md: hydrogen bonds
+README.md: in toon
+README.md: interacting with X
+README.md: is a half turn:
+README.md: is a tenth rather than a fifth, and
+README.md: load smiles
+README.md: missing from
+README.md: more than
+README.md: pan left
+README.md: present in
+README.md: radius of gyration
+README.md: residues that contact X
+README.md: restores it — but
+README.md: salt bridges
+README.md: show only the binding site
+README.md: surrounding X
+README.md: that moved
+README.md: the active site
+README.md: the backbone
+README.md: the background
+README.md: the bases
+README.md: the best
+README.md: the binding site
+README.md: the C terminus
+README.md: the cofactor
+README.md: the crystal contacts
+README.md: the difference map
+README.md: the disulfides
+README.md: the electron density
+README.md: the first
+README.md: the glycans
+README.md: the hydrophobic residues
+README.md: the interface
+README.md: the ions
+README.md: the last
+README.md: the ligand
+README.md: the ligand and nearby residues
+README.md: the lipids
+README.md: the map
+README.md: the N terminus
+README.md: the nucleic acid
+README.md: the pocket
+README.md: the protein
+README.md: the Ramachandran
+README.md: the session
+README.md: the solvent
+README.md: the sugars
+README.md: the symmetry mates
+README.md: the top
+README.md: the view
+README.md: the water
+README.md: the worst
+README.md: touching X
+README.md: water within 4 Å of the ligand
+README.md: water within 4 Å of the ligand in chain A
+README.md: waters near the lig
+README.md: waters within 4 Å of chain B
+README.md: what is the ligand
+README.md: who deposited this
+README.md: with 2 Å carve around the ligand
+README.md: with a wash
+README.md: with ambient occlusion
+README.md: with arrows
+README.md: with clashes
+README.md: with contacts
+README.md: with flat colour
+README.md: with halftone
+README.md: with hatching
+README.md: with hydrogens
+README.md: with labels
+README.md: with outlines
+README.md: with outlines with labels
+README.md: with shadows
+README.md: with sidechains
+README.polished.md: gawp-cli fetch
+README.polished.md: show only the binding site
+README.polished.md: the cofactor
+README.polished.md: the disulfides
+README.polished.md: the hydrophobic residues
+README.polished.md: waters within 4 Å of chain B
+README.polished.md: with a wash
+README.polished.md: with flat colour
+README.polished.md: with halftone
+README.polished.md: with hatching
+RELEASE_REVIEW.md: as surface
+RELEASE_REVIEW.md: by chain
+RELEASE_REVIEW.md: by pLDDT
+RELEASE_REVIEW.md: codesign -dv
+RELEASE_REVIEW.md: colour by rainbow → 5 distinct over 602 atoms
+RELEASE_REVIEW.md: default colour the protein in light grey
+RELEASE_REVIEW.md: gawp-cli eval
+RELEASE_REVIEW.md: gawp-cli fetch afdb P00000 --offline
+RELEASE_REVIEW.md: gawp-cli rama
+RELEASE_REVIEW.md: gawp-cli run
+RELEASE_REVIEW.md: layers vector: cartoon, label
+RELEASE_REVIEW.md: metallic deep blue
+RELEASE_REVIEW.md: notarytool history
+RELEASE_REVIEW.md: swift test
+RELEASE_REVIEW.md: with halftone
+RELEASE_REVIEW.md: with hatching
+RELEASE_REVIEW.md: with outlines
+RELEASE_REVIEW.md: with shadows
+RELEASE_REVIEW.md: with X
+RENDERER.md: amb + key·dKey + fill·dFill
+RENDERER.md: ambient only
+RENDERER.md: as cartoon
+RENDERER.md: as cartoon with shadows
+RENDERER.md: cell ± 1
+RENDERER.md: float3 pos + half radius + uint16 attr
+RENDERER.md: float4 colour
+RENDERER.md: gawp-cli run --lighting X
+RENDERER.md: if let ringIndex
+RENDERER.md: in toon
+RENDERER.md: key + fill + rim + ambient
+RENDERER.md: metallic — specular 0.90
+RENDERER.md: moving: true
+RENDERER.md: nucleotides atoms
+RENDERER.md: nucleotides fill
+RENDERER.md: other + fraction
+RENDERER.md: outline: !pickIDsStale
+RENDERER.md: pixels blended
+RENDERER.md: refiningColourEdges: 2
+RENDERER.md: ring * 4 + k
+RENDERER.md: slab shape box
+RENDERER.md: soft: true
+RENDERER.md: spheres the metals — full van der Waals radii
+RENDERER.md: sticks 33 bonds
+RENDERER.md: swift build
+RENDERER.md: the small molecules
+RENDERER.md: vertical ÷ horizontal
+RENDERER.md: waxy — specular 0.25
+RENDERER.md: with a base ladder
+RENDERER.md: with base blocks
+RENDERER.md: with filled bases
+RENDERER.md: with rim lighting
+RENDERER.md: with shadows
+RENDERER.md: without bases
+RENDERER.md: without shadows
+RENDERER.md: x y z slotA nx ny nz slotB blend pad
+STYLE.md: a wash
+STYLE.md: ambient only
+STYLE.md: as cartoon
+STYLE.md: as cartoon with arrows
+STYLE.md: as cartoon without arrows
+STYLE.md: as trace
+STYLE.md: as tube
+STYLE.md: as worm
+STYLE.md: ball and stick
+STYLE.md: base + offset * m
+STYLE.md: by element
+STYLE.md: colour the protein by bananas
+STYLE.md: dark violet
+STYLE.md: dark: false
+STYLE.md: decorations ∩ entity spellings
+STYLE.md: deep blue
+STYLE.md: deep pink
+STYLE.md: flat sheets
+STYLE.md: gawp-cli ask
+STYLE.md: gawp-cli component --depict
+STYLE.md: gawp-cli raymarch --lighting
+STYLE.md: gawp-cli run --lighting
+STYLE.md: grey 80%
+STYLE.md: heavy-atom fallback
+STYLE.md: hydrogen bonds 22
+STYLE.md: hydrophobic 13
+STYLE.md: ids: [], depth: []
+STYLE.md: in frosted white
+STYLE.md: ink: 0.12, dark: false
+STYLE.md: nucleotides atoms
+STYLE.md: nucleotides fill
+STYLE.md: nucleotides ladder
+STYLE.md: nucleotides slab shape box
+STYLE.md: pale cyan
+STYLE.md: simulate deuteranopia
+STYLE.md: the bases
+STYLE.md: the ligand
+STYLE.md: the protein
+STYLE.md: three point
+STYLE.md: tier C 20 of 174 frames path traced live
+STYLE.md: var body: some SwiftUI.Scene
+STYLE.md: with 2 Å carve
+STYLE.md: with a base ladder
+STYLE.md: with a wash
+STYLE.md: with ambient occlusion
+STYLE.md: with base blocks
+STYLE.md: with carbons
+STYLE.md: with carve
+STYLE.md: with dramatic lighting
+STYLE.md: with filled bases
+STYLE.md: with flat colour
+STYLE.md: with flat lighting
+STYLE.md: with halftone
+STYLE.md: with hatching
+STYLE.md: with outlines
+STYLE.md: with rim lighting
+STYLE.md: with shadows
+STYLE.md: with three point lighting
+STYLE.md: with yellow carbons
+STYLE.md: without arrows
+STYLE.md: without bases
+STYLE.md: without hydrogens
+SYMMETRY_MAPS.md: a biological interface
+SYMMETRY_MAPS.md: a crystal contact
+SYMMETRY_MAPS.md: difference density
+SYMMETRY_MAPS.md: gawp-cli select
+SYMMETRY_MAPS.md: omit map
+SYMMETRY_MAPS.md: polder map
+SYMMETRY_MAPS.md: props: build-four-drop-two
+SYMMETRY_MAPS.md: symmetry mates within 5 Å
+SYMMETRY_MAPS.md: the difference map
+SYMMETRY_MAPS.md: within 5 Å
+SYMMETRY_MAPS.md: within N Å of X
+TESTING.md: gawp-cli fetch
+TESTING.md: gawp-cli regenerate figure.png
+TESTING.md: sudo killall -9 secinitd
+TESTING.md: with a base ladder
+TESTING.md: with hatching
+TESTING.md: with shadows
+V1_2.md: colour the protein by unicorn
+V1_2.md: exactly — which gives
+V1_2.md: for free, and
+V1_2.md: gawp-cli run
+V1_2.md: lighting: .threePoint
+V1_2.md: material: .matte
+V1_2.md: secondary: nil
+V1_2.md: the map
+V1_2.md: the ramachandran
+V1_2.md: the ramachandran plot
+V1_2.md: with hatching
+V1_2.md: with outlines
+V1_2.md: with shadows
+V1_3.md: a - b
+V1_3.md: b - a
+V1_3.md: between X and Y
+V1_3.md: down the two-fold
+V1_3.md: gawp-cli parse --as-typed
+V1_3.md: help colour
+V1_3.md: help mutate
+V1_3.md: is the word people type for what
+V1_3.md: pan left
+V1_4.md: a biological interface
+V1_4.md: a crystal contact
+V1_4.md: as pdb file
+V1_4.md: as svg
+V1_4.md: at a crystal contact
+V1_4.md: at frame 3
+V1_4.md: computes them.**~~ **Built 2026-11-28** — §5.3.
+V1_4.md: dark: false
+V1_4.md: gawp-cli connectors --json
+V1_4.md: gawp-cli diff
+V1_4.md: gawp-cli parity
+V1_4.md: gawp-cli run
+V1_4.md: gawp-cli run --out
+V1_4.md: gawp-cli select
+V1_4.md: gray: 1
+V1_4.md: help re-resolve
+V1_4.md: in atoms
+V1_4.md: ink: 0.12, dark: false
+V1_4.md: let split: NeighbourContacts?
+V1_4.md: pan left
+V1_4.md: residues a crystal contact
+V1_4.md: residues at a crystal contact
+V1_4.md: stop the ligand
+V1_4.md: summary: ""
+V1_4.md: symop 8
+V1_4.md: the active site
+V1_4.md: the binding pocket
+V1_4.md: the binding site
+V1_4.md: the cofactor
+V1_4.md: the glutathione
+V1_4.md: the pocket
+V1_4.md: the protein
+V1_4.md: the surface
+V1_4.md: the unit cell
+V1_4.md: the water
+V1_4.md: thisRadius + thatRadius + tolerance
+V1_4.md: touching a symmetry mate

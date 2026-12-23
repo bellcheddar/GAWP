@@ -1512,6 +1512,16 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # on a build that never draws a surface either.
   ./scripts/style-hide-check.sh
 
+  # **EVERY BACKTICKED SPAN IN A SPEC, THROUGH GAWP'S OWN PARSER.**
+  #
+  # A clause written in backticks — `at model 1` — reads as a sentence GAWP
+  # cannot parse, and that has got past me three times. The check that
+  # catches it lived in a scratch directory until a cleanup deleted it on
+  # 2026-12-23, which is why it is here now: against a recorded baseline, so
+  # it reports what is NEW rather than the 1,259 spans the specs quote as
+  # placeholders, elisions and deliberate refusals.
+  ./scripts/spec-statements.sh
+
   echo "shot      a malformed size is refused"
 
   # **AND `light` MUST ACTUALLY RENDER LIGHT.**
