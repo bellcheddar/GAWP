@@ -242,13 +242,27 @@ struct SplashDoors: View {
             if !featured.isEmpty {
                 FeaturedRow(theme: theme, items: featured) { acc in
                     onStatement("load \(acc)")
-                    // The same three lines the field above writes,
-                    // shadows included: a built-in chip and a typed
-                    // accession must open the same way or the
-                    // bundled structures quietly look worse.
-                    onStatement("show the protein as cartoon "
-                                + "with shadows")
-                    onStatement("colour the protein by rainbow")
+                    // The same lines the field above writes, shadows
+                    // included: a built-in chip and a typed accession
+                    // must open the same way or the bundled structures
+                    // quietly look worse.
+                    //
+                    // **`everything`, NOT `the protein`.** These two read
+                    // "the protein" until 2026-12-23, when the DNA button
+                    // arrived and the canvas answered in as many words:
+                    // *"`colour the protein by rainbow` changed nothing —
+                    // `the protein` selects no atoms in 1BNA"*. The show
+                    // line had been quietly surviving because the loader
+                    // substitutes the nucleic acid for it; the colour line
+                    // had not, and the first thing the DNA example did was
+                    // print an error.
+                    //
+                    // `everything` resolves on all six: 566 atoms of
+                    // 1BNA, 3,070 of 1ATP, 12,956 of 1IGT. A button on the
+                    // first screen a new user sees must not be able to
+                    // fail on the structure it is named for.
+                    onStatement("show everything as cartoon with shadows")
+                    onStatement("colour everything by rainbow")
                 }
             }
         }

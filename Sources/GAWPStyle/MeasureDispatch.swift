@@ -102,6 +102,34 @@ public enum LoadDefaults {
     /// So the metals get their own default, emitted AFTER the sticks line
     /// so it wins, and suppressed by `notOverwriting` the moment an
     /// author says anything about `the metals` themselves.
+    /// **WHETHER THE FILE CARRIES A BASE-PAIRED DUPLEX.**
+    ///
+    /// Marc, 2026-12-23: *"let's add the base-pairing hydrogen bond
+    /// interactions by default to DNA structures ... do this when loading
+    /// all DNA-containing structures"*.
+    ///
+    /// The duplex is the one case where the interesting interaction is
+    /// between two halves of the POLYMER rather than between a polymer and
+    /// a ligand, which is why 1BNA's panel read "no ligand" and drew
+    /// nothing: every interaction GAWP computes is keyed on a ligand, and a
+    /// bare duplex has none. The base pairs ARE the structure.
+    ///
+    /// Six nucleotides, not one: a single modified base in a protein
+    /// structure, or a lone nucleotide ligand such as the ATP in 1ATP, is
+    /// not a duplex and gets no hydrogen-bond line. (The ATP in question
+    /// is a small molecule rather than a polymer residue, so it is not
+    /// selected here at all — but the floor is what makes that independent
+    /// of how any one file declares its entities.)
+    public static func hasBasePairs(_ s: Structure) -> Bool {
+        guard let st = try? Canon.parse("select the nucleic acid"),
+              let object = st.object,
+              let hit = try? SelectionEngine(structure: s).resolve(object)
+        else { return false }
+        // Atoms, not residues: a DNA nucleotide is around 20 atoms, so six
+        // of them is comfortably over a hundred.
+        return hit.count >= 100
+    }
+
     public static func hasMetals(_ s: Structure) -> Bool {
         guard let st = try? Canon.parse("select the metals"),
               let object = st.object,

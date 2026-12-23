@@ -821,6 +821,7 @@ struct GAWPApp: App {
                     hasSmallMolecules: LoadDefaults.hasSmallMolecules(st),
                     hasMetals: LoadDefaults.hasMetals(st),
                     hasWater: LoadDefaults.hasWater(st),
+                    hasBasePairs: LoadDefaults.hasBasePairs(st),
                     notOverwriting: replayed)
                 for line in look.emit {
                     if let parsed = try? Canon.parse(line) { built.apply(parsed) }
@@ -892,6 +893,7 @@ struct GAWPApp: App {
                     hasSmallMolecules: LoadDefaults.hasSmallMolecules(st),
                     hasMetals: LoadDefaults.hasMetals(st),
                     hasWater: LoadDefaults.hasWater(st),
+                    hasBasePairs: LoadDefaults.hasBasePairs(st),
                     notOverwriting: shot)
                 for line in look.emit {
                     if let parsed = try? Canon.parse(line) { built.apply(parsed) }
@@ -7468,6 +7470,38 @@ struct ShellView: View {
             if polymer || water { environment.insert(i) }
             else { ligand.insert(i) }
         }
+        // **A DUPLEX HAS NO LIGAND AND ITS INTERACTIONS ARE THE POINT.**
+        //
+        // Marc, 2026-12-23: *"let's add the base-pairing hydrogen bond
+        // interactions by default to DNA structures"*. 1BNA's panel read
+        // "no ligand" and listed nothing, because every interaction here
+        // is keyed on a ligand and a bare duplex has none — the line below
+        // returned an empty array before anything could be computed.
+        //
+        // So when there is no ligand but there IS a base-paired duplex,
+        // the subject becomes the FIRST NUCLEIC CHAIN and the environment
+        // the rest. Strand against strand is what a base pair is, and it
+        // is the only split that produces them: profiling the whole
+        // nucleic acid against itself would pair every base with its own
+        // ring atoms.
+        //
+        // 45 hydrogen bonds on the Dickerson dodecamer, the Watson-Crick
+        // pattern exactly: N1···N3 with N2···O2 and N4···O6 across every
+        // G·C, two bonds across every A·T.
+        if ligand.count == 0, LoadDefaults.hasBasePairs(s) {
+            var first = Selection(universe: s.atomCount)
+            var rest = Selection(universe: s.atomCount)
+            var strand: Int? = nil
+            for i in 0..<s.atomCount {
+                let r = s.residue(ofAtom: i)
+                guard LoadOrientation.isNucleotide(r, in: s) else { continue }
+                if strand == nil { strand = r.chainIndex }
+                if r.chainIndex == strand { first.insert(i) }
+                else { rest.insert(i) }
+            }
+            guard first.count > 0, rest.count > 0 else { return [] }
+            return Interactions.profile(s, subject: first, environment: rest)
+        }
         guard ligand.count > 0 else { return [] }
         return Interactions.profile(s, subject: ligand,
                                     environment: environment)
@@ -7634,6 +7668,7 @@ struct ShellView: View {
                     hasSmallMolecules: LoadDefaults.hasSmallMolecules(s),
                     hasMetals: LoadDefaults.hasMetals(s),
                     hasWater: LoadDefaults.hasWater(s),
+                    hasBasePairs: LoadDefaults.hasBasePairs(s),
             // **THE WHOLE FILE, WHEN THERE IS A FILE.** See
             // `replayStatements`: replaying a script knows what is coming,
             // and a default the file states is the file's line, not a

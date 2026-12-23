@@ -607,6 +607,7 @@ func executeScript(_ script: Script, to outPath: String,
                     hasSmallMolecules: LoadDefaults.hasSmallMolecules(s),
                     hasMetals: LoadDefaults.hasMetals(s),
                     hasWater: LoadDefaults.hasWater(s),
+                    hasBasePairs: LoadDefaults.hasBasePairs(s),
                     notOverwriting: script.statements)
                 for line in look.emit {
                     guard let parsed = try? Canon.parse(line) else { continue }

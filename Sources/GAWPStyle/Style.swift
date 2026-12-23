@@ -466,6 +466,7 @@ public enum Defaults {
                                    hasSmallMolecules: Bool = false,
                                    hasMetals: Bool = false,
                                    hasWater: Bool = false,
+                                   hasBasePairs: Bool = false,
                                    notOverwriting stated: [Statement])
         -> OpeningLook {
         let keys = Set(stated.compactMap { st -> String? in
@@ -523,7 +524,8 @@ public enum Defaults {
                                 isPredicted: isPredicted,
                                 subject: subject,
                                 hasSmallMolecules: hasSmallMolecules,
-                                hasMetals: hasMetals, hasWater: hasWater) {
+                                hasMetals: hasMetals, hasWater: hasWater,
+                                hasBasePairs: hasBasePairs) {
             guard let st = try? Canon.parse(line),
                   let o = st.object?.text,
                   keys.contains("\(st.verb.rawValue) \(o.lowercased())")
@@ -563,7 +565,8 @@ public enum Defaults {
                                    subject: String = "the protein",
                                    hasSmallMolecules: Bool = false,
                                    hasMetals: Bool = false,
-                                   hasWater: Bool = false)
+                                   hasWater: Bool = false,
+                                   hasBasePairs: Bool = false)
         -> [String] {
         // THE POLYMER THE STRUCTURE ACTUALLY CONTAINS.
         //
@@ -674,6 +677,30 @@ public enum Defaults {
         // default they should never have had to write.
         if hasWater {
             lines.append("hide the water")
+        }
+        // **AND A DUPLEX OPENS WITH ITS BASE PAIRS DRAWN.**
+        //
+        // Marc, 2026-12-23: *"let's add the base-pairing hydrogen bond
+        // interactions by default to DNA structures ... do this when
+        // loading all DNA-containing structures"*.
+        //
+        // 1BNA's interaction panel said "no ligand" and drew nothing,
+        // because every interaction GAWP computes is keyed on a ligand and
+        // a bare duplex has none. The base pairs are not a side note on
+        // this structure, they ARE it: 45 hydrogen bonds between the two
+        // strands of the Dickerson dodecamer, the Watson-Crick pattern
+        // exactly — N1 to N3 with N2 to O2 and N4 to O6 across every G·C.
+        //
+        // **SCOPED TO THE NUCLEIC ACID, not the whole structure.** A bare
+        // duplex would read the same either way; a protein-DNA complex
+        // would not, and `show the hydrogen bonds` unqualified would bury
+        // the base pairs under every main-chain bond in the protein.
+        //
+        // A line like every other, so it appears in the margin, replays,
+        // and is dropped by `notOverwriting` the moment an author writes
+        // their own measurement.
+        if hasBasePairs {
+            lines.append("show the hydrogen bonds in the nucleic acid")
         }
         return lines
     }

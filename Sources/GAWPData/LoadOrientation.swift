@@ -54,6 +54,22 @@ public enum LoadOrientation {
     /// **CA ATOMS ONLY**, so a long side chain or a bound lipid cannot drag
     /// a lobe's centroid sideways.
     public static func upDirection(_ s: Structure) -> SIMD3<Float>? {
+        // **NUCLEIC ACID IS DECIDED BEFORE THE MOTIF GUARD, because a
+        // duplex has no motifs at all.**
+        //
+        // Marc, 2026-12-23: *"The built-in 1bna structure should be
+        // vertically aligned with the DNA helical axis ... do this when
+        // loading all DNA-containing structures"*. 1BNA has no KLIFS, no
+        // GPCRdb and no computed family -- `s.motifs` is empty -- so the
+        // guard on the next line returned nil before anything here could
+        // have an opinion, and the Dickerson dodecamer loaded lying
+        // diagonally across the canvas.
+        //
+        // A duplex is the one case where the shape IS the answer and no
+        // annotation is needed: the helix axis is the long axis of the
+        // backbone, by construction. That is why this rule is allowed to
+        // measure where the others refuse to.
+        if let axis = nucleicAxis(s) { return axis }
         guard let motifs = s.motifs, !motifs.isEmpty else { return nil }
         let source = s.motifSource ?? ""
         let top: Set<String>, bottom: Set<String>
@@ -130,6 +146,136 @@ public enum LoadOrientation {
     /// names exactly ONE region and a rule wanting two ends would never
     /// fire. (The kinase and GPCR branches above both need two, and that is
     /// why this is a branch rather than another entry in their tables.)
+    /// **A DOUBLE HELIX STANDS ON ITS OWN AXIS.**
+    ///
+    /// Marc, 2026-12-23: *"The built-in 1bna structure should be vertically
+    /// aligned with the DNA helical axis"*.
+    ///
+    /// The axis is the principal axis of the backbone phosphorus atoms. For
+    /// a duplex this is exact rather than approximate: the two strands wind
+    /// about one line, so the spread of their phosphates is longest along
+    /// that line and roughly equal in the two perpendicular directions.
+    /// 1BNA is 12 base pairs -- about 40 A along the axis against 20 A
+    /// across -- so the separation is unambiguous.
+    ///
+    /// **P, NOT C1'.** The phosphates trace the backbone, a helix of fixed
+    /// radius about the axis. The C1' atoms do too, but the bases lean in
+    /// towards the axis and a sugar pucker moves with them, so a C1' cloud
+    /// is both narrower and less even. Taking the one atom per nucleotide
+    /// that is furthest from the axis and always at the same distance is
+    /// what makes a short duplex measurable at all.
+    ///
+    /// **NOT FOR A SINGLE STRAND, A LOOP OR AN RNA FOLD**, which have no
+    /// helical axis to speak of. The anisotropy test below is the guard:
+    /// the long axis must be clearly longer than the next one, which a
+    /// duplex passes and a folded RNA or a short hairpin does not. A
+    /// structure that fails it keeps its deposited frame, as everything
+    /// without an opinion does.
+    ///
+    /// The SIGN is the first strand read 5' to 3', so a duplex loads the
+    /// same way every time rather than flipping between runs on the
+    /// arbitrary sign an eigenvector comes back with.
+    static func nucleicAxis(_ s: Structure) -> SIMD3<Float>? {
+        var p: [SIMD3<Float>] = []
+        var firstChain: Int? = nil
+        var firstP: SIMD3<Float>? = nil, lastP: SIMD3<Float>? = nil
+        for index in 0..<s.residues.count {
+            let r = s.residues[index]
+            guard isNucleotide(r, in: s) else { continue }
+            guard let at = atom(named: "P", of: index, in: s) else { continue }
+            p.append(at)
+            if firstChain == nil { firstChain = r.chainIndex }
+            if r.chainIndex == firstChain {
+                if firstP == nil { firstP = at }
+                lastP = at
+            }
+        }
+        // Six phosphates is three base pairs: below that there is no helix
+        // to measure and the principal axis is noise.
+        guard p.count >= 6 else { return nil }
+        var centroid = SIMD3<Float>()
+        for q in p { centroid += q }
+        centroid /= Float(p.count)
+        // The covariance of the phosphate cloud. Its leading eigenvector is
+        // the axis; the ratio of the first two eigenvalues is the test.
+        var c = simd_float3x3(0)
+        for q in p {
+            let d = q - centroid
+            c += simd_float3x3(d * d.x, d * d.y, d * d.z)
+        }
+        c *= 1 / Float(p.count)
+        guard let (axis, first, second) = leadingAxis(c) else { return nil }
+        // A duplex's long axis carries far more variance than its width.
+        // A folded RNA or a single strand does not reach 2:1, and keeps the
+        // frame it was deposited in.
+        guard first > 2 * second else { return nil }
+        guard let a = firstP, let b = lastP else { return nil }
+        return simd_dot(axis, b - a) < 0 ? -axis : axis
+    }
+
+    /// Whether a residue is a nucleotide -- the entity's own declaration
+    /// where the file makes one, the component name otherwise. The same two
+    /// steps, in the same order, as `SelectionEngine.isPolymerNucleicAcid`:
+    /// a structure the selection calls nucleic acid and this did not would
+    /// be turned by a rule the user could not see.
+    public static func isNucleotide(_ r: Residue, in s: Structure) -> Bool {
+        if let e = s.entities[r.entityID] {
+            guard e.type == .polymer else { return false }
+            if let kind = e.polymerKind { return kind.isNucleicAcid }
+        }
+        return ComponentRef.nucleotides.contains(r.compID)
+    }
+
+    static func atom(named name: String, of residue: Int, in s: Structure)
+        -> SIMD3<Float>? {
+        let r = s.residues[residue]
+        for a in r.atoms where a >= 0 && a < s.atomCount {
+            if s.atomName(a) == name {
+                return SIMD3(s.atoms.x[a], s.atoms.y[a], s.atoms.z[a])
+            }
+        }
+        return nil
+    }
+
+    /// The leading eigenvector of a symmetric 3x3, with the two largest
+    /// eigenvalues. Power iteration with a deflation step: thirty rounds is
+    /// far more than a covariance this well separated needs, and the
+    /// alternative -- a closed form for the cubic -- is a great deal of
+    /// code for a number used twice.
+    static func leadingAxis(_ m: simd_float3x3)
+        -> (SIMD3<Float>, Float, Float)? {
+        func iterate(_ a: simd_float3x3, from v0: SIMD3<Float>)
+            -> (SIMD3<Float>, Float)? {
+            var v = v0
+            for _ in 0..<30 {
+                let w = a * v
+                let n = simd_length(w)
+                guard n > 1e-12 else { return nil }
+                v = w / n
+            }
+            return (v, simd_dot(v, a * v))
+        }
+        // Three starts, because a single fixed start can be orthogonal to
+        // the axis it is looking for and converge on nothing.
+        var best: (SIMD3<Float>, Float)? = nil
+        for seed in [SIMD3<Float>(1, 0, 0), SIMD3<Float>(0, 1, 0),
+                     SIMD3<Float>(0, 0, 1)] {
+            guard let r = iterate(m, from: seed) else { continue }
+            if best == nil || r.1 > best!.1 { best = r }
+        }
+        guard let (axis, first) = best, first > 1e-6 else { return nil }
+        // Deflate and repeat for the second axis, which is what says
+        // whether the first one means anything.
+        let d = simd_float3x3(axis * axis.x, axis * axis.y, axis * axis.z)
+        let m2 = m - d * first
+        var second: Float = 0
+        for seed in [SIMD3<Float>(1, 0, 0), SIMD3<Float>(0, 1, 0),
+                     SIMD3<Float>(0, 0, 1)] {
+            if let r = iterate(m2, from: seed) { second = max(second, r.1) }
+        }
+        return (simd_normalize(axis), first, max(second, 0))
+    }
+
     static func poreAxis(_ s: Structure,
                          motifs: [Int: String]) -> SIMD3<Float>? {
         var filter = SIMD3<Float>(), filterCount = 0
