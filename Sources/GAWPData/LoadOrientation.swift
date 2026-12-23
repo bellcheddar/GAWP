@@ -80,6 +80,23 @@ public enum LoadOrientation {
         } else if source == "GPCRdb" {
             top = extracellular
             bottom = intracellular
+        } else if source.contains(ComputedFamilies.fv) {
+            // **AN ANTIBODY STANDS IN A Y, AND THE Y POINTS AT ITS CDRs.**
+            //
+            // Marc, 2026-12-23: *"the structure is oriented in the classic
+            // 'Y' shape"*.
+            //
+            // The stem is the direction from the whole molecule's centroid
+            // to its CDRs: in an intact IgG the six-per-arm CDRs sit at the
+            // tips of both Fab arms and the Fc hangs below the hinge, so
+            // that vector runs up the Y.
+            //
+            // **AND THE ARMS SPREAD THEMSELVES.** `Camera.orient(_:up:)`
+            // puts the widest IN-PLANE direction across the screen, and
+            // the widest direction perpendicular to the stem of a Y is
+            // arm to arm. Giving it the stem is all a Y needs; nothing
+            // here has to reason about the second axis.
+            return fvAxis(s, motifs: motifs)
         } else if source == ComputedFamilies.pore {
             // **A CHANNEL'S EXTRACELLULAR END IS ITS SELECTIVITY FILTER.**
             //
@@ -274,6 +291,43 @@ public enum LoadOrientation {
             if let r = iterate(m2, from: seed) { second = max(second, r.1) }
         }
         return (simd_normalize(axis), first, max(second, 0))
+    }
+
+    /// **THE Y OF AN ANTIBODY, pointed from the Fc towards the CDRs.**
+    ///
+    /// **ONLY WHEN THE ANTIBODY IS THE SUBJECT.** 6XOX is a GPCR complex
+    /// with a Fab in it, and GAWP annotates that Fab — the entry's
+    /// computed family reads `Fv (IMGT) + charge-relay triad`. Standing
+    /// that structure on its antibody would turn a receptor to suit an
+    /// accessory, so the Fv chains must be at least half of what is
+    /// there. An intact IgG is all of it; 6XOX's Fab is a quarter and
+    /// keeps the receptor's own frame.
+    static func fvAxis(_ s: Structure, motifs: [Int: String])
+        -> SIMD3<Float>? {
+        var cdr = SIMD3<Float>(), cdrCount = 0
+        var all = SIMD3<Float>(), allCount = 0
+        var fvChains = Set<Int>()
+        for index in 0..<s.residues.count {
+            guard let ca = alphaCarbon(of: index, in: s) else { continue }
+            all += ca; allCount += 1
+            guard let name = motifs[index], name.hasPrefix("CDR-")
+            else { continue }
+            cdr += ca; cdrCount += 1
+            fvChains.insert(s.residues[index].chainIndex)
+        }
+        // Six CDRs is one Fv; fewer than three is not an antibody standing
+        // up, it is a fragment.
+        guard cdrCount >= 10, allCount > cdrCount else { return nil }
+        var inFv = 0
+        for index in 0..<s.residues.count
+        where fvChains.contains(s.residues[index].chainIndex) {
+            if alphaCarbon(of: index, in: s) != nil { inFv += 1 }
+        }
+        guard inFv * 2 >= allCount else { return nil }
+        let v = cdr / Float(cdrCount) - all / Float(allCount)
+        let length = simd_length(v)
+        guard length > 1e-3 else { return nil }
+        return v / length
     }
 
     static func poreAxis(_ s: Structure,

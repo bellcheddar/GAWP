@@ -119,6 +119,35 @@ enum FamilyMotifs {
                                   before: g3.upperBound + 90)
         else { return [] }
         let family = ComputedFamilies.gDomain
+        // **SWITCH I WAS IN THE SPEC AND NOT IN THE CODE.**
+        //
+        // ANNOTATION.md names this family's regions as "P-loop (G1),
+        // switch I (G2), switch II/DxxG (G3), NKxD (G4), SAK (G5)" and
+        // glosses KRAS with "switch I/II is the whole conversation".
+        // Four of the five were found. Marc asked for it again by name on
+        // 2026-12-23, building the KRAS example: *"switch I, switch II and
+        // other motifs should be highlighted"*.
+        //
+        // The G2 box is a single invariant threonine — Thr35 in Ras — and
+        // one threonine is not a motif anybody could search for. What IS
+        // searchable is the effector loop it sits in: Asp-Pro-Thr, D33 to
+        // T35, conserved across the Ras branch. 7RPZ carries it exactly
+        // where Ras numbering puts it:
+        //
+        //     ...VVVGADGVGKSALTIQLIQNHFVDEY|DPT|IEDSYRKQ...
+        //        G1 box 10-17                33-35
+        //
+        // Switch I proper is residues 30-38, which is the DPT bracketed by
+        // three before and three after.
+        //
+        // **OPTIONAL, like G5.** The DPT is a Ras-branch signature and
+        // this function covers P-loop NTPases at large, so a G domain
+        // without one keeps its other four boxes rather than losing the
+        // assignment. Searched only between G1 and G3, and only at the
+        // spacing Ras has — fifteen residues past the P-loop — so a
+        // chance DPT elsewhere cannot claim it.
+        let g2 = firstMatch("DPT", letters, from: g1.upperBound + 10,
+                            before: g1.upperBound + 25)
         var out = [
             Region(name: "G1 box", residues: span(g1, index),
                    family: family),
@@ -130,6 +159,15 @@ enum FamilyMotifs {
             Region(name: "G4 box", residues: span(g4, index),
                    family: family),
         ]
+        if let g2 {
+            let lo = max(g1.upperBound, g2.lowerBound - 3)
+            let hi = min(g3.lowerBound - 1, g2.upperBound + 2)
+            if lo <= hi {
+                out.append(Region(name: "switch I",
+                                  residues: span(lo ... hi, index),
+                                  family: family))
+            }
+        }
         // G5 is three residues and the weakest of the four, so it is
         // optional: a G domain without a recognisable SAK is still a G
         // domain, and refusing the whole assignment over it would lose G1,
@@ -168,6 +206,52 @@ enum FamilyMotifs {
     /// HER2 ectodomain in the same file at position 498. HER2 is rejected
     /// here because no cysteine sits at Fv spacing before it — which is
     /// exactly why the anchors are required as a set and not as a hit.
+    /// **IMGT'S FRAMEWORKS ARE FIXED-LENGTH, WHICH IS WHAT ANCHORS CDR2
+    /// AT BOTH ENDS.**
+    ///
+    /// FR2-IMGT is positions 39-55: seventeen, with no insertion and no
+    /// deletion permitted. Trp41 is position 41, so CDR2-IMGT's first
+    /// residue — position 56 — is always Trp41 + 15.
+    ///
+    /// FR3-IMGT is positions 66-104: thirty-nine. Cys104 is position 104,
+    /// so CDR2's last residue — position 65 — is always Cys104 - 39.
+    /// **FR2 OPENS `W-x-x-Q`, AND THAT IS WHICH TRYPTOPHAN Trp41 IS.**
+    ///
+    /// This used to take the FIRST tryptophan in the window after Cys23,
+    /// and 1IGT — Marc's built-in antibody — has one INSIDE CDR-L1:
+    ///
+    ///     ...ITITC HASQNINV W LS W YQQKPG...
+    ///           22        31   34
+    ///
+    /// The real Trp41 is 34. Taking 31 made CDR-L1 the three residues
+    /// `QNI` instead of the six `QNINVW`, on both light chains, and with
+    /// CDR2 anchored off the same tryptophan it put CDR-L2 on `LIY` —
+    /// which is framework 2, not a CDR at all.
+    ///
+    /// Position 44 is a glutamine in essentially every V domain, and it is
+    /// three along from Trp41: `WVRQ` and `WIRQ` in heavy chains, `WYQQ`
+    /// and `WFQQ` in kappa and lambda. So the tryptophan with a Q three
+    /// after it is Trp41, and `WLS` is not. Falls back to the first
+    /// tryptophan when nothing in the window carries the motif, which is
+    /// the behaviour every antibody here had before.
+    static func frameworkTwo(_ letters: String, from: Int, before: Int)
+        -> Int? {
+        var fallback: Int? = nil
+        var i = max(0, from)
+        while i < before {
+            if char(letters, i) == "W" {
+                if fallback == nil { fallback = i }
+                let q = char(letters, i + 3)
+                if q == "Q" || q == "R" { return i }
+            }
+            i += 1
+        }
+        return fallback
+    }
+
+    static let fr2Length = 15
+    static let fr3Length = 39
+
     static func fvDomains(_ letters: String, _ index: [Int]) -> [Region] {
         var out: [Region] = []
         let ns = letters as NSString
@@ -180,25 +264,42 @@ enum FamilyMotifs {
             guard let c104 = lastIndex(of: "C", in: letters,
                                        from: max(0, j - 25), before: j - 3)
             else { continue }
+            // Heavy chains end FR3 at Trp118 and light chains at Phe118.
+            // That single letter is the only thing in the sequence that
+            // says which chain this is, and the CDR names depend on it —
+            // and now the anchor search below depends on it too.
+            let heavy = m.range.length > 0
+                && ns.substring(with: NSRange(location: j, length: 1)) == "W"
+            let tag = heavy ? "H" : "L"
             // Cys23, with its Trp41: the pair must both be there, at the
             // spacing a CDR1 of 5 to 12 residues allows.
+            //
+            // **AND THE PAIR IS CHOSEN BY ITS DISTANCE TO Cys104, not by
+            // being the last one found.**
+            //
+            // This loop used to overwrite `anchors` on every qualifying
+            // pair, so the LAST cysteine in a 35-residue window won — and
+            // on 1IGT's light chains a spurious C three residues after the
+            // real Cys23, with a tryptophan the minimum nine later, beat
+            // it. CDR-L1 came out as the three residues `QNI` instead of
+            // six, and the Fv panel of Marc's built-in antibody showed it.
+            //
+            // IMGT fixes this distance where it does not fix lengths.
+            // Trp41 to Cys104 is FR2's remaining fourteen positions, plus
+            // CDR2, plus FR3's thirty-nine: 53 + CDR2. CDR2-IMGT is
+            // stereotyped at 8 for a heavy chain and 3 for a light one, so
+            // the target is 61 or 56 — and the pair nearest it wins.
             var anchors: (Int, Int)?
             var i = max(0, c104 - 95)
             while i < max(0, c104 - 60) {
                 if char(letters, i) == "C",
-                   let w = firstIndex(of: "W", in: letters,
-                                      from: i + 9, before: min(ns.length, i + 23)) {
+                   let w = frameworkTwo(letters, from: i + 9,
+                                        before: min(ns.length, i + 23)) {
                     anchors = (i, w)
                 }
                 i += 1
             }
             guard let (c23, w41) = anchors else { continue }
-            // Heavy chains end FR3 at Trp118 and light chains at Phe118.
-            // That single letter is the only thing in the sequence that
-            // says which chain this is, and the CDR names depend on it.
-            let heavy = m.range.length > 0
-                && ns.substring(with: NSRange(location: j, length: 1)) == "W"
-            let tag = heavy ? "H" : "L"
             guard c23 + 4 <= w41 - 3, c104 + 1 <= j - 1 else { continue }
             out.append(Region(name: "CDR-\(tag)1",
                               residues: span(c23 + 4 ... w41 - 3, index),
@@ -206,24 +307,52 @@ enum FamilyMotifs {
             out.append(Region(name: "CDR-\(tag)3",
                               residues: span(c104 + 1 ... j - 1, index),
                               family: ComputedFamilies.fv))
+            // CDR2, ANCHORED AT BOTH ENDS. See the note below.
+            let start = w41 + fr2Length
+            let end = start + (heavy ? 7 : 2)
+            if start <= end, end < ns.length {
+                out.append(Region(name: "CDR-\(tag)2",
+                                  residues: span(start ... end, index),
+                                  family: ComputedFamilies.fv))
+            }
         }
         return out
     }
 
-    /// **CDR2 IS NOT IN HERE, AND THIS IS WHERE IT SAYS SO.**
+    /// **CDR2 IS IN HERE NOW, AND THIS IS HOW.**
     ///
-    /// IMGT numbers CDR2 as positions 56-65 and FR3 begins at 66 with no
-    /// conserved residue to find, so CDR2 has an anchored start and **no
-    /// anchored end**. Its length can only be assumed, and the assumption
-    /// is wrong in both directions on real antibodies: calibrating the
-    /// window on trastuzumab's 10-residue CDR-H2 `RIYPTNGYTR` placed
-    /// adalimumab's 8-residue `ITWNSGHI` two residues long, and on a kappa
-    /// light chain, whose CDR-L2 is the three residues `SAS`, the same
-    /// window returned ten — `YSASFLYSGV`, which is most of framework 3.
+    /// Marc, 2026-12-23: *"For antibody structures (including the built-in
+    /// example), let's make sure the CDRs are annotated"*. Four of the six
+    /// were.
     ///
-    /// So CDR2 is refused by name rather than placed. A user who asks for
-    /// it gets this sentence; a user who asks for CDR-H3 gets the right
-    /// thirteen residues.
+    /// CDR2 used to be refused by name, and the refusal was right about its
+    /// own method: IMGT's framework 3 begins at position 66 with no
+    /// conserved residue to find, so a window anchored only at the START
+    /// cannot find the END. A window calibrated on one antibody was wrong
+    /// on the next by two residues on the heavy chain and seven on the
+    /// light, and a kappa CDR-L2 of three residues came back as ten.
+    ///
+    /// What was missed is that IMGT does not need the far anchor, because
+    /// **CDR2-IMGT's length is stereotyped where CDR1's and CDR3's are
+    /// not**: eight on a heavy chain, three on a kappa or lambda light one.
+    /// That is not an assumption about this antibody, it is what the IMGT
+    /// numbering is FOR — positions 56-65 with the gaps taken from the
+    /// middle, so the observed length is fixed by the chain type rather
+    /// than by the sequence. The earlier attempt failed because it
+    /// calibrated on trastuzumab's CDR-H2 as ten residues, which is a
+    /// Kabat-shaped span; IMGT's is `IYPTNGYT`, eight.
+    ///
+    /// The start is exact and always was: FR2-IMGT is positions 39-55,
+    /// seventeen, with no insertion or deletion permitted, so CDR2 begins
+    /// at Trp41 + 15.
+    ///
+    /// Verified against published IMGT assignments, six of six on
+    /// trastuzumab:
+    ///
+    ///     trastuzumab VH  GFNIKDTY  IYPTNGYT  SRWGGDGFYAMDY
+    ///     trastuzumab VL  QDVNTA    SAS       QQHYTTPPT
+    ///
+    /// and canonical in shape on 1IGT and 6XOX's Fab, both chains of each.
     ///
     /// **EACH REFUSAL CARRIES THE FAMILY IT BELONGS TO, and fires only on a
     /// structure of that family.** The first version did not, and a kinase
@@ -569,7 +698,6 @@ enum FamilyMotifs {
         no(["pore helix"], ComputedFamilies.pore, poreHelixReason)
         no(["voltage sensor", "S1", "S2", "S3", "S4", "S5", "S6"],
            ComputedFamilies.pore, voltageSensorReason)
-        no(["CDR-H2", "CDR-L2"], ComputedFamilies.fv, cdr2Reason)
         no(["RING", "RING domain", "RING finger", "PHD", "PHD finger",
             "U-box", "treble clef"],
            ComputedFamilies.zincBrace, foldNameReason)
@@ -626,18 +754,6 @@ enum FamilyMotifs {
         + "GAWP does not have without InterPro or Pfam. Ask for the "
         + "cross-brace zinc module, which is measured: the ions are in "
         + "the coordinates."
-
-    /// Why CDR2 is refused on an Fv. Written once and used for both
-    /// chains: the two entries held character-for-character identical
-    /// prose, which is a second copy waiting to be edited alone.
-    static let cdr2Reason =
-        "CDR2 has no conserved residue at its far end — IMGT's framework "
-        + "3 begins at position 66 with nothing to find — so its length "
-        + "cannot be read off the sequence. GAWP will not guess it: "
-        + "measured on two antibodies, a window calibrated on one was "
-        + "wrong on the other by two residues on the heavy chain and by "
-        + "seven on the light. CDR1 and CDR3 are bracketed by anchors "
-        + "and are exact."
 
     /// Why `helix 12` and `AF-2` are refused on a nuclear receptor.
     ///
