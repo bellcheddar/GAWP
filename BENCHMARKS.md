@@ -30413,7 +30413,7 @@ tests.
 
 | defect | why no test saw it |
 |---|---|
-| the card drew over the splash doors | the overlay was gated on `workspace == .canvas` and `!showingHelp`, and the splash is neither a workspace nor help — it is the *absence* of a structure. Fixed by adding `structure != nil`, which is the same condition `SplashDoors` itself draws on. |
+| the card drew over the splash doors | the overlay was gated on `workspace == .canvas` and `!showingHelp`, and the splash is neither a workspace nor help — it is the *absence* of a structure. Fixed by adding `structure != nil`, the complement of what `SplashDoors` itself draws on. Shipped in 86 with no test; `notOverTheSplash` was written straight after and asserts BOTH conditions, since naming only the card's own guard would still pass if the doors were rekeyed. |
 | the MOVE THE VIEW rows had no sliders | the rows were built, the `Control` model was not. A table of correct rows passes every reachability test while carrying no controls at all. |
 | the drag handle drew nothing | `Image(systemName: "dot.grid.2x3")` — not an SF Symbol. SwiftUI draws **nothing**: no placeholder, no warning, no crash, no failing test. |
 | the card opened on load | not a defect in code, a decision nobody had made. |

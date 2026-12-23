@@ -81,7 +81,18 @@ public enum SequenceColouring: String, Sendable, CaseIterable {
     /// then throwing the ranges away as far as the figure was concerned.
     /// CDD would be a new host, a new audit and a new licence for an
     /// answer one of GAWP's own connectors was already giving.
-    case bfactor, domain, motif, chemistry, secondary, figure
+    /// **`hydrophobicity` TO THE RIGHT OF CHEMISTRY**, where Marc asked
+    /// for it on 2026-12-23: *"Add a 'Hydrophobicity' button to the right
+    /// of the 'Chemistry' button that colors according to Kyte-Doolittle
+    /// as we have in the menu."* `allCases` draws the row in declaration
+    /// order, so right of Chemistry means immediately after it here.
+    ///
+    /// **THE SENTENCE ALREADY WORKED**, like B-factor's before it:
+    /// `colour the protein by hydrophobicity` has been in
+    /// `ColourScheme.supported` all along, so this button is the panel
+    /// catching up with the command box and nothing had to be invented
+    /// for the figure to obey it.
+    case bfactor, domain, motif, chemistry, hydrophobicity, secondary, figure
 
     public var label: String {
         switch self {
@@ -89,6 +100,7 @@ public enum SequenceColouring: String, Sendable, CaseIterable {
         case .domain: "Domains"
         case .motif: "Motifs"
         case .chemistry: "Chemistry"
+        case .hydrophobicity: "Hydrophobicity"
         case .secondary: "Secondary Structure"
         case .figure: "Figure Colours"
         }
@@ -116,6 +128,7 @@ public enum SequenceColouring: String, Sendable, CaseIterable {
         case .domain: "colour the protein by domain"
         case .motif: "colour the protein by motif"
         case .chemistry: "colour the protein by chemistry"
+        case .hydrophobicity: "colour the protein by hydrophobicity"
         case .secondary: "colour the protein by secondary structure"
         case .figure: nil
         }

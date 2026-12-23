@@ -32,13 +32,7 @@ struct WindowReopenCommand: Commands {
         CommandGroup(after: .windowList) {
             Button("GAWP Window") {
                 NSApp.activate(ignoringOtherApps: true)
-                if let existing = NSApp.windows.first(where: {
-                    $0.canBecomeMain && $0.contentViewController != nil
-                }) {
-                    existing.makeKeyAndOrderFront(nil)
-                } else {
-                    openWindow(id: GAWPApp.mainWindowID)
-                }
+                GAWPApp.raiseShellWindow(openWindow)
             }
         }
     }

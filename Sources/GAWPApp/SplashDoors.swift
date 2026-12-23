@@ -52,6 +52,40 @@ struct SplashDoors: View {
     /// `1atp` is the structure §7's demo script uses and the one every
     /// sentence at the foot of this screen is written against, so it leads
     /// when it is present rather than wherever the alphabet puts it.
+    /// **THE SIX THE SPLASH OFFERS, AND WHY IT IS A LIST AGAIN.**
+    ///
+    /// Marc, 2026-12-23: *"Why do we have '28 structures ship…' on the
+    /// splash screen when most of these are not advertised or listed?"* —
+    /// and then six he wanted, by name, with a word under each.
+    ///
+    /// The comment over `GAWPApp.bundledSamples` argues against exactly
+    /// this: a hard-coded list is "a claim about the app's own contents
+    /// made in the file least likely to be updated when they change". It
+    /// was right about what it was describing, and this is a different
+    /// claim. `bundledSamples` answers "what ships"; it was being used to
+    /// answer "what should a new user open first", and those are not the
+    /// same question — the first is a directory listing and the second is
+    /// an editorial choice. Twenty-eight fixtures ship because the tests
+    /// need them (1UBQ is named in 145 test files), and a reader opening
+    /// GAWP for the first time does not want a directory.
+    ///
+    /// **IT STILL CANNOT ADVERTISE WHAT IS NOT THERE**, which is the half
+    /// of the old comment that still applies: each entry is kept only if
+    /// the bundle actually holds it, so a featured structure that failed
+    /// to ship disappears from the splash rather than greeting a new user
+    /// with a button that cannot work.
+    static let featuredStructures: [(accession: String, label: String)] = [
+        ("1atp", "Kinase"), ("1bl8", "Channel"), ("1bna", "DNA"),
+        ("1igt", "Antibody"), ("6xox", "GPCR"), ("7rpz", "KRAS"),
+    ]
+
+    private var featured: [(accession: String, label: String)] {
+        let have = Set(GAWPApp.bundledSamples.map { $0.lowercased() })
+        return Self.featuredStructures.filter {
+            have.contains($0.accession.lowercased())
+        }
+    }
+
     private var samples: [String] {
         let all = GAWPApp.bundledSamples
         guard let demo = all.first(where: { $0.lowercased() == "1atp" })
@@ -205,26 +239,17 @@ struct SplashDoors: View {
                      "colour the protein by rainbow"]
                 },
                 onStatement: onStatement)
-            if !samples.isEmpty {
-                ViewThatFits(in: .horizontal) {
-                    ForEach([4, 3, 2, 1], id: \.self) { n in
-                        ChipRow(theme: theme, label: "Built in",
-                                chips: Array(samples.prefix(n))) { acc in
-                            onStatement("load \(acc)")
-                            // The same three lines the field above writes,
-                            // shadows included: a built-in chip and a typed
-                            // accession must open the same way or the
-                            // bundled structures quietly look worse.
-                            onStatement("show the protein as cartoon "
-                                        + "with shadows")
-                            onStatement("colour the protein by rainbow")
-                        }
-                    }
+            if !featured.isEmpty {
+                FeaturedRow(theme: theme, items: featured) { acc in
+                    onStatement("load \(acc)")
+                    // The same three lines the field above writes,
+                    // shadows included: a built-in chip and a typed
+                    // accession must open the same way or the
+                    // bundled structures quietly look worse.
+                    onStatement("show the protein as cartoon "
+                                + "with shadows")
+                    onStatement("colour the protein by rainbow")
                 }
-                Text("\(samples.count) structures ship inside GAWP and open "
-                     + "with the network off.")
-                    .font(.system(size: CGFloat(TypeScale.size(.caption))))
-                    .foregroundStyle(swiftUIColour(theme.secondaryText))
             }
         }
     }
@@ -268,7 +293,7 @@ struct SplashDoors: View {
             }
             .padding(.top, 2)
             Text("Fetched from alphafold.ebi.ac.uk the first time, then "
-                 + "cached. The ledger records it.")
+                 + "cached.")
                 .font(.system(size: CGFloat(TypeScale.size(.caption))))
                 .foregroundStyle(swiftUIColour(theme.secondaryText))
         }
@@ -350,8 +375,8 @@ struct SplashDoors: View {
         Bay(theme: theme,
             kicker: "SMILES",
             title: "A molecule you type",
-            blurb: "A SMILES string, read on this Mac: laid out flat and "
-                 + "embedded in three dimensions. Nothing is uploaded.") {
+            blurb: "A SMILES string, read on this Mac and embedded in "
+                 + "three dimensions. Nothing is uploaded.") {
             AccessionField(
                 theme: theme, placeholder: SMILES.examples[0].smiles,
                 // The same molecules the chips below name. Typing `CN1`
@@ -652,6 +677,60 @@ private struct AccessionField: View {
 }
 
 /// A labelled row of example chips.
+/// **THE SIX BUILT-IN EXAMPLES, EACH SAYING WHAT IT IS.**
+///
+/// Marc, 2026-12-23: *"We will have 6 built-in buttons: 1atp (Kinase),
+/// 1bl8 (Channel), 1bna (DNA), 1lgt (Antibody), 6xox (GPCR), and 7rpz
+/// (KRAS), with the labels below the buttons."*
+///
+/// `1lgt` is read as `1IGT`: there is no PDB entry 1LGT, and the sentence
+/// that asked for the antibody three lines earlier says *"Add 1IGT as a
+/// built-in antibody example"*. A capital I and a lowercase l are the same
+/// glyph in most sans faces, which is how it got typed twice.
+///
+/// An accession is not a description. `1atp` means kinase to the person who
+/// chose it and nothing at all to a new user, which is the one this screen
+/// is for — so the word under the button is what makes the row a menu
+/// rather than a list of four-character codes.
+private struct FeaturedRow: View {
+    let theme: Theme
+    let items: [(accession: String, label: String)]
+    let action: (String) -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: CGFloat(IconMetrics.gridUnit)) {
+            ForEach(Array(items.enumerated()), id: \.element.accession) { i, it in
+                VStack(spacing: 3) {
+                    Chip(theme: theme, text: it.accession, mono: true) {
+                        action(it.accession)
+                    }
+                    // **UNDER THE BUTTON, NOT INSIDE IT.** Marc asked for
+                    // the labels below, and that is also the only place
+                    // they fit: "Antibody" is twice the width of `1igt`,
+                    // so a chip sized to hold both would make a row of six
+                    // that no longer fits the bay.
+                    Text(it.label)
+                        .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                        .foregroundStyle(swiftUIColour(theme.secondaryText))
+                }
+                // **THE FIRST ONE TELLS THE HARNESS WHERE IT IS**, the same
+                // idiom `ChipRow` uses and for the same reason: a check that
+                // clicks a computed guess measures the guess.
+                .background(i == 0 ? AnyView(GeometryReader { geo in
+                    Color.clear
+                        .onAppear {
+                            InteractionTest.splashFirstChip =
+                                geo.frame(in: .global)
+                        }
+                        .onChange(of: geo.frame(in: .global)) { _, f in
+                            InteractionTest.splashFirstChip = f
+                        }
+                }) : AnyView(EmptyView()))
+            }
+        }
+    }
+}
+
 private struct ChipRow: View {
     let theme: Theme
     let label: String

@@ -729,6 +729,21 @@ struct MarginView: View {
             // control nobody can click is furniture in a stored figure.
             if !snapshot {
                 HStack(spacing: 0) {
+                    // **THE DOWNLOAD INDICATOR, LEFT OF THE SWITCH.**
+                    //
+                    // Marc, 2026-12-23: *"Add an animated 'Loading…' icon
+                    // or meter on the same row and to the left of the
+                    // light/dark switcher … to show when things like
+                    // large electron density maps or structures or other
+                    // data are being downloaded."* This row is the only
+                    // thing on it, so the space was already there.
+                    //
+                    // It takes the Spacer's place rather than sitting
+                    // beside one, so the switch does not move when a
+                    // download starts: a control that shifts under the
+                    // pointer when the app gets busy is worse than no
+                    // indicator.
+                    LoadingPip(theme: theme)
                     Spacer(minLength: 0)
                     AppearanceSwitch(theme: theme)
                 }
@@ -1051,6 +1066,22 @@ struct MarginView: View {
                         // sizes other than the one they were measured at.
                         // See `RamachandranOverlay.fills`.
                         sideOverride: side,
+                        // **THE PANEL'S HEIGHT, NOW THAT THE PLOT CAN USE
+                        // IT.** Marc, 2026-12-23: *"ramachandran doesnt
+                        // need to be square"* — the third report of it not
+                        // filling, and the first that moved the constraint
+                        // instead of the contents. The two previous
+                        // answers were a bigger square (width-limited, so
+                        // no bigger) and a list of outliers under it to
+                        // use the black. The plot takes the room now.
+                        //
+                        // Same arithmetic the outlier list used, because
+                        // it is the same space: the column less the
+                        // caption, the φ row and the gaps.
+                        heightOverride: max(60, space.size.height
+                                              + RamachandranOverlay.axisGutter
+                                              - ramaCaptionHeight * 2
+                                              - gap * 3),
                         onCaptionHeight: { ramaCaptionHeight = $0 },
                         // **WHAT IS LEFT UNDER THE SQUARE**, from the same
                         // geometry the square comes from, so the panel and
@@ -2156,5 +2187,66 @@ private struct ModelPanel: View, Equatable {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .entryWell(theme)
+    }
+}
+
+
+/// **"LOADING…", AND NOTHING WHEN IT IS NOT.**
+///
+/// Marc, 2026-12-23, asked for an animated icon or meter showing when a
+/// large map, a structure or other data is coming down. It reads
+/// `FileRequests.downloadsInFlight`, which is a COUNT — loading a kinase
+/// fires the structure fetch and then Pfam, KLIFS and GPCRdb, and a flag
+/// would clear on the first of four to land.
+///
+/// **IT OCCUPIES NO ROOM WHEN IDLE.** §7.1's rule is that nothing ever
+/// shows a spinner for work the user did not ask about; this says
+/// something only while there is something to say, and the row keeps its
+/// height either way because the switch beside it sets that.
+///
+/// Three dots rather than a system spinner: a `ProgressView` on glass
+/// carries its own vibrancy and reads as a system sheet, and §7.1 asks for
+/// one monoline set drawn for this app. They are drawn here, so there is
+/// no glyph name to get wrong — the navigation card's handle went missing
+/// on 2026-12-23 for exactly that.
+private struct LoadingPip: View {
+    let theme: Theme
+    @ObservedObject private var requests = FileRequests.shared
+    @State private var phase = 0.0
+
+    var body: some View {
+        if requests.isDownloading {
+            HStack(spacing: 4) {
+                HStack(spacing: 3) {
+                    ForEach(0..<3, id: \.self) { i in
+                        Circle()
+                            .frame(width: 4, height: 4)
+                            // Each dot a third of a cycle behind the last,
+                            // so the row reads as travelling rather than
+                            // pulsing together.
+                            .opacity(0.25 + 0.75 * wave(i))
+                    }
+                }
+                Text("Loading…")
+                    .font(.system(size: CGFloat(TypeScale.size(.caption))))
+            }
+            .foregroundStyle(swiftUIColour(theme.secondaryText))
+            .accessibilityElement()
+            .accessibilityLabel("Downloading")
+            .onAppear {
+                withAnimation(.linear(duration: 1.2)
+                                .repeatForever(autoreverses: false)) {
+                    phase = 3
+                }
+            }
+            .onDisappear { phase = 0 }
+        }
+    }
+
+    /// Where dot `i` is in the cycle, 0…1.
+    private func wave(_ i: Int) -> Double {
+        let t = (phase - Double(i) / 3).truncatingRemainder(dividingBy: 1)
+        let x = t < 0 ? t + 1 : t
+        return x < 0.5 ? x * 2 : (1 - x) * 2
     }
 }

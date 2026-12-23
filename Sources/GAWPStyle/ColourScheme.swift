@@ -298,6 +298,40 @@ public enum ColourScheme {
         return classified ? out : nil
     }
 
+    /// **ONE BAND RULE, READ BY THE FIGURE AND BY THE SEQUENCE RULER.**
+    ///
+    /// Marc, 2026-12-23: *"Add a 'Hydrophobicity' button to the right of
+    /// the 'Chemistry' button that colors according to Kyte-Doolittle as
+    /// we have in the menu."* The menu's sentence already existed; what
+    /// did not was a way for the ROW to colour a cell the same way, and
+    /// every other mode in that row states the same rule in its own
+    /// comment — the figure decides, and a panel that worked the colour
+    /// out a second time would come to disagree with the picture it sits
+    /// under. So the bands live here once and both callers read them.
+    ///
+    /// Three bands, not a ramp: the eye cannot rank twenty hues, and the
+    /// question a hydrophobicity figure answers is "which face is greasy",
+    /// not "is this −3.2 or −3.5". The cut-offs are the ones the scale
+    /// itself suggests — above +1.5 is reliably buried, below −1.5
+    /// reliably exposed.
+    public static func hydrophobicityBand(_ kd: Float) -> Colour {
+        kd > 1.5 ? Palette.colour(hue: "orange")!
+            : (kd < -1.5 ? Palette.colour(hue: "blue")!
+                         : Palette.grey(percent: 80))
+    }
+
+    /// The same band for a one-letter code, which is what the ruler holds.
+    ///
+    /// Nil where Kyte–Doolittle says nothing: a nucleotide, a ligand, an
+    /// unknown residue. The caller draws its own default rather than being
+    /// handed a grey that claims "neutral" about something the scale was
+    /// never defined for.
+    public static func hydrophobicity(ofOneLetter one: Character) -> Colour? {
+        guard let three = ResidueColouring.threeLetter[one],
+              let kd = Self.kyteDoolittle[three] else { return nil }
+        return hydrophobicityBand(kd)
+    }
+
     static func byHydrophobicity(_ s: Structure) -> [UInt8] {
         var out = [UInt8](repeating: 0, count: s.atomCount)
         for i in 0..<s.atomCount {
@@ -305,13 +339,7 @@ public enum ColourScheme {
             guard r >= 0, r < s.residues.count else { continue }
             let kd = Self.kyteDoolittle[s.residues[r].compID]
             guard let kd else { continue }
-            // Three bands: greasy, neutral, polar. The cut-offs are the ones
-            // the scale itself suggests — above +1.5 is reliably buried,
-            // below −1.5 reliably exposed.
-            let colour: Colour = kd > 1.5 ? Palette.colour(hue: "orange")!
-                : (kd < -1.5 ? Palette.colour(hue: "blue")!
-                             : Palette.grey(percent: 80))
-            out[i] = nearestPaletteIndex(colour)
+            out[i] = nearestPaletteIndex(hydrophobicityBand(kd))
         }
         return out
     }

@@ -72,6 +72,32 @@ final class FileRequests: ObservableObject {
     /// across the panel on every launch of a machine that has one.
     @Published var networkReachable = true
 
+    /// **HOW MANY DOWNLOADS ARE IN FLIGHT, AS A COUNT AND NOT A FLAG.**
+    ///
+    /// Marc, 2026-12-23: *"Add an animated 'Loading…' icon or meter … to
+    /// show when things like large electron density maps or structures or
+    /// other data are being downloaded."*
+    ///
+    /// A count because they overlap: loading a kinase fires the structure
+    /// fetch and then Pfam, KLIFS and GPCRdb lookups, and a Bool would be
+    /// cleared by the first of them to finish while three were still out.
+    /// Raised and lowered by `downloading(_:)`, which owns the pairing so
+    /// no call site can leave the indicator spinning after a throw.
+    @Published var downloadsInFlight = 0
+
+    var isDownloading: Bool { downloadsInFlight > 0 }
+
+    /// Runs `work` with the indicator up, and puts it down however `work`
+    /// leaves — returned, thrown or cancelled. `defer` rather than a line
+    /// after the call, because the fetches this wraps all throw and the
+    /// failure path is exactly when a stuck spinner would be noticed.
+    @MainActor
+    func downloading<T>(_ work: () async throws -> T) async rethrows -> T {
+        downloadsInFlight += 1
+        defer { downloadsInFlight = max(0, downloadsInFlight - 1) }
+        return try await work()
+    }
+
     private let pathMonitor = NWPathMonitor()
 
     private init() {
@@ -100,6 +126,15 @@ final class FileRequests: ObservableObject {
     /// Bumped by File ▸ Recover Last Session. A counter and not a flag, for
     /// the same reason `undo` is: two recoveries in a row are two requests.
     @Published var recoverRequested = 0
+    /// **THE MENU'S ROUTE TO THE RESET THE CANVAS ALREADY HAD.**
+    ///
+    /// Marc, 2026-12-23: *"add a menu item 'GAWP -> Reset' to reset to a
+    /// fresh splash screen as 'reset' currently does on the canvas"*, in
+    /// the same breath as App Review's complaint about a window with no
+    /// way back. A counter rather than a Bool, like `recoverRequested`
+    /// beside it: resetting twice is a thing a person may legitimately
+    /// do, and a Bool that is already true swallows the second one.
+    @Published var resetRequested = 0
 
     /// **WHICH HAND THE NAVIGATION PANEL DESCRIBES**, concept R, Marc
     /// 2026-12-23. Trackpad first, because that is the Mac that ships with
@@ -475,6 +510,12 @@ func applyGrafts(_ graft: [String: [String]],
 @main
 struct GAWPApp: App {
 
+    /// **SO A MENU ITEM CAN BRING THE WINDOW BACK.** See
+    /// `raiseShellWindow`: the Workspace items and `GAWP > Reset` all act
+    /// on a window the user may have closed, which was App Review's
+    /// complaint about 1.79 in as many words.
+    @Environment(\.openWindow) private var openWindow
+
     /// **THE MENUS READ THIS, SO THE APP HAS TO OBSERVE IT.**
     ///
     /// Two menu titles are computed from `FileRequests.shared` — the
@@ -570,6 +611,40 @@ struct GAWPApp: App {
     /// The `WindowGroup`'s identifier, so `openWindow` can remake a window
     /// the user closed. See `WindowReopenCommand`.
     static let mainWindowID = "main"
+
+    /// **ONE WAY BACK TO THE WINDOW, USED BY EVERY MENU ITEM THAT OFFERS
+    /// ONE.**
+    ///
+    /// Marc, 2026-12-23, asked for two things that are the same thing:
+    /// *"Window -> GAWP window still restores it with the splash screen
+    /// overlaid"*, and *"let's make 'Workspace -> Reset ⌘0' restore the
+    /// closed window"*. Two menu items reaching one window is exactly the
+    /// shape that drifts — the Window item had its own predicate and got
+    /// it wrong — so there is one function and both call it.
+    ///
+    /// **IT RAISES OURS, IT DOES NOT MAKE A SECOND.** `openWindow(id:)`
+    /// on a `WindowGroup` opens a NEW window every time, and a second GAWP
+    /// window is a second SwiftUI scene: `structure` nil, so the splash,
+    /// drawn over a Metal layer that still holds the first one's molecule.
+    /// `WindowKeepsItsSession.shellWindow` is the window the shell is
+    /// actually in, recorded by the view that is already catching it for
+    /// the close button, so there is nothing to guess.
+    ///
+    /// **AND IT DEMINIATURIZES.** Marc also reported the splash over a
+    /// restored MINIMISED window, "sometimes, not always". A miniaturized
+    /// window answers `canBecomeMain` and would have been raised by the
+    /// old predicate too — but only if that predicate matched at all, and
+    /// when it did not the Dock held one window while `openWindow` made
+    /// another. Asking explicitly costs a line and removes the case.
+    @MainActor
+    static func raiseShellWindow(_ openWindow: OpenWindowAction) {
+        if let w = WindowKeepsItsSession.shellWindow {
+            if w.isMiniaturized { w.deminiaturize(nil) }
+            w.makeKeyAndOrderFront(nil)
+            return
+        }
+        openWindow(id: Self.mainWindowID)
+    }
 
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
 
@@ -1080,6 +1155,31 @@ struct GAWPApp: App {
                 Button("About GAWP") {
                     FileRequests.shared.showingAbout = true
                 }
+                // **RESET, IN THE APP MENU, WHERE MARC ASKED FOR IT.**
+                //
+                // Marc, 2026-12-23: *"add a menu item 'GAWP -> Reset' to
+                // reset to a fresh splash screen as 'reset' currently does
+                // on the canvas"*, alongside the App Review items.
+                //
+                // THE SAME RESET, not another one. The canvas button and
+                // this item both end at `ShellView.resetSession()` — the
+                // item raises a counter the shell watches, exactly as the
+                // recover and undo items do. A second implementation of
+                // "start again" is how two paths come to disagree about
+                // what a fresh session contains, and `SessionResetTests`
+                // already guards that function against forgetting a field.
+                //
+                // **AND IT BRINGS THE WINDOW BACK FIRST**, for the reason
+                // the Workspace items do: a reset you cannot see is the
+                // defect App Review reported, one verb further along.
+                //
+                // No key. ⌘R is free but reads as "Run" or "Reload", and
+                // an unrecoverable action a keystroke away from ⌘E is the
+                // kind of shortcut that is used once by accident.
+                Button("Reset") {
+                    GAWPApp.raiseShellWindow(openWindow)
+                    FileRequests.shared.resetRequested += 1
+                }
             }
             CommandGroup(replacing: .newItem) {
                 Button("Open Structure…") { GAWPApp.presentOpenPanel() }
@@ -1181,6 +1281,24 @@ struct GAWPApp: App {
             CommandMenu("Workspace") {
                 ForEach(Workspace.allCases, id: \.rawValue) { w in
                     Button(w.title) {
+                        // **AND IT BRINGS THE WINDOW BACK FIRST.**
+                        //
+                        // Marc, 2026-12-23: *"let's make 'Workspace ->
+                        // Reset ⌘0' restore the closed window (or should
+                        // the Canvas item in this menu handle this?)"*.
+                        // There is no Reset item in this menu, so the
+                        // answer to his parenthetical is the one taken:
+                        // EVERY item here restores it, not just Canvas.
+                        //
+                        // Switching to a workspace you cannot see is the
+                        // exact complaint App Review made about build
+                        // 1.79 — *"when the user closes the main
+                        // application window there is no menu item to
+                        // re-open it"* — and these four were among the
+                        // items still acting on a canvas nobody could
+                        // see. Raising first costs nothing when the
+                        // window is already up.
+                        GAWPApp.raiseShellWindow(openWindow)
                         FileRequests.shared.workspaceRequested = w
                     }
                     .keyboardShortcut(
@@ -3010,7 +3128,20 @@ struct ShellView: View {
                     // the width back to the viewport, which is the whole
                     // point of being able to hide it; an overlay would
                     // only have stopped drawing.
-                    if workspace == .canvas, scriptVisible {
+                    // **AND NOT OVER THE SPLASH.** Marc, 2026-12-23:
+                    // *"On the splash screen: hide the right margin glass
+                    // panel and ensure nothing shows through (i.e., old
+                    // legends; they are often visible after clicking
+                    // restore and returning to the splash)"*.
+                    //
+                    // The same shape as the navigation card's bug the same
+                    // day, and the same fix: the splash is not a workspace
+                    // and not a hidden script, so neither condition above
+                    // mentions it. It is the ABSENCE of a structure, and
+                    // `SplashDoors` draws on exactly that — so this is its
+                    // complement and the two cannot disagree.
+                    if workspace == .canvas, scriptVisible,
+                       structure != nil {
                         marginColumn
                             // **UP TO THE TOP OF THE CANVAS, which it did
                             // not reach.** Marc, 2026-12-02: *"increase
@@ -3232,6 +3363,9 @@ struct ShellView: View {
         .onChange(of: requests.undo) { _, _ in undoLastStatement() }
         .onChange(of: requests.redo) { _, _ in redoLastStatement() }
         .onChange(of: requests.recoverRequested) { _, _ in recoverSession() }
+        // `GAWP > Reset`, which is the canvas button's own function and
+        // not a second one. See the menu item for why.
+        .onChange(of: requests.resetRequested) { _, _ in resetSession() }
         .onChange(of: requests.toggleScript) { _, _ in
             // Asking for the script while in Focus mode means leaving it —
             // otherwise the item appears to do nothing, which is how a
@@ -5479,10 +5613,12 @@ struct ShellView: View {
         let fetcher = Fetcher(cache: cache, ledger: ledger, policy: policy,
                               transport: URLSessionTransport())
         do {
-            let data = try await fetcher.fetch(
-                manifest, endpointID: endpoint,
-                accession: accession.normalised,
-                reason: "load \(accession.normalised)")
+            let data = try await requests.downloading {
+                try await fetcher.fetch(
+                    manifest, endpointID: endpoint,
+                    accession: accession.normalised,
+                    reason: "load \(accession.normalised)")
+            }
             let structure = try MMCIFReader().read(data,
                                                    id: accession.normalised)
             adopt(structure, named: given ?? accession.normalised)
@@ -8852,10 +8988,16 @@ struct ShellView: View {
                                   policy: policy,
                                   transport: URLSessionTransport())
             do {
-                let data = try await fetcher.fetch(
-                    Connectors.pdbeMaps, endpointID: endpoint,
-                    accession: id,
-                    reason: "\(fetching) for \(id.uppercased())")
+                // The electron-density map is the download Marc named
+                // first, and the one most worth an indicator: these run to
+                // tens of megabytes where a structure is hundreds of
+                // kilobytes.
+                let data = try await requests.downloading {
+                    try await fetcher.fetch(
+                        Connectors.pdbeMaps, endpointID: endpoint,
+                        accession: id,
+                        reason: "\(fetching) for \(id.uppercased())")
+                }
                 let v = try await Task.detached {
                     try MapReader().read(data)
                 }.value
@@ -17718,6 +17860,30 @@ struct TrackRow: View {
             // selected residue 81.
             let x = SequenceRowGeometry.centreX(ofColumn: i, shown: shown,
                                            width: size.width)
+            // **THE LABEL IS CENTRED, SO WITHOUT A TICK IT NAMES NOTHING.**
+            //
+            // Marc, 2026-12-23: *"SER 139 is residue 140 according to the
+            // ruler (aligned with the 1 of 140)"*. He read the ruler
+            // correctly and the ruler was wrong to let him: a number was
+            // drawn centred on its cell and the only ticks went to the
+            // UNLABELLED half-step columns, so a label had no mark under
+            // it at all. "140" is three characters over a cell that the
+            // step rule only guarantees is 2.6 pt wide — at that width the
+            // string spans eight residues, and even at a comfortable ten
+            // it covers three. Its first digit lands on the residue
+            // BEFORE the one it names, which is exactly the serine he
+            // typed and the app correctly refused.
+            //
+            // A full-height tick at the labelled column answers it at
+            // every cell width, because it marks the cell rather than
+            // hoping the string's centre reads as its anchor. Drawn
+            // before the text so the digits sit over it, and taller and
+            // firmer than the half-step ticks so the two cannot be
+            // confused for one another.
+            context.stroke(
+                Path { $0.move(to: CGPoint(x: x, y: size.height - 5))
+                       $0.addLine(to: CGPoint(x: x, y: size.height)) },
+                with: .color(ink), lineWidth: 1)
             context.draw(
                 Text("\(n)")
                     .font(.system(size: CGFloat(TypeScale.size(.caption)),
@@ -18121,6 +18287,25 @@ struct TrackRow: View {
                 }
                 return swiftUIColour(c)
             }
+            // **OR BY HYDROPHOBICITY**, Marc's 2026-12-23 button, on
+            // Kyte–Doolittle — and from `ColourScheme`'s own bands, which
+            // is the same rule the figure runs when the button writes
+            // `colour the protein by hydrophobicity`. Every mode above
+            // states this in its own words: one table, or the row and the
+            // molecule drift into disagreeing about what colour a
+            // tryptophan is.
+            //
+            // A residue the scale says nothing about — a nucleotide, a
+            // ligand, an unknown — keeps the row's default rather than
+            // being painted the neutral grey, which would claim Kyte and
+            // Doolittle had an opinion about a guanine.
+            if colouring == .hydrophobicity {
+                guard let c = ColourScheme.hydrophobicity(
+                        ofOneLetter: column.oneLetter) else {
+                    return swiftUIColour(theme.chip)
+                }
+                return swiftUIColour(c)
+            }
             // **BY CHEMISTRY**, using the grammar's own classes so the panel
             // and `show the hydrophobic residues as sticks` cannot disagree.
             // See `ResidueColouring` for why this is not BLOSUM.
@@ -18346,6 +18531,19 @@ struct RamachandranOverlay: View {
     /// Overrides the square's side. The margin panel is 304 pt wide and
     /// the plot has to fit what is left after its padding.
     var sideOverride: CGFloat? = nil
+    /// **HOW TALL THE PLOT MAY BE, WHICH IS NO LONGER ITS WIDTH.**
+    ///
+    /// Marc, 2026-12-23: *"ramachandran doesnt need to be square"*. The
+    /// square was this panel's own rule, not a convention of the plot, and
+    /// it is why "fill the panel" had been reported three times and
+    /// answered twice with something other than a bigger plot. φ and ψ
+    /// both run −180 to 180 so a square carries equal scales, but nothing
+    /// about the plot REQUIRES equal scales — the axes are labelled at
+    /// both ends and through zero, and a reader reads the numbers.
+    ///
+    /// Nil keeps the old behaviour, which is what the floating overlay
+    /// wants: over the figure there is no panel to fill.
+    var heightOverride: CGFloat? = nil
 
     /// **HOW TALL THE CAPTION TURNED OUT TO BE**, reported to whoever is
     /// sizing the square. Marc, 2026-12-10: *"Resize the ramachandran plot
@@ -18396,6 +18594,9 @@ struct RamachandranOverlay: View {
         max(60, (sideOverride ?? CGFloat(IconMetrics.gridUnit) * 26)
               - Self.axisGutter)
     }
+    /// The plot's height: the panel's when it offered one, else its width,
+    /// which is the square this used to be and still is in the overlay.
+    private var plotHeight: CGFloat { max(60, heightOverride ?? side) }
     private var hitRadius: Double { 0.035 }
 
     var body: some View {
@@ -18441,7 +18642,7 @@ struct RamachandranOverlay: View {
                     Text("−180").font(.system(size: tick))
                         .foregroundStyle(ink)
                 }
-                .frame(width: Self.axisGutter - 4, height: side)
+                .frame(width: Self.axisGutter - 4, height: plotHeight)
                 plot
             }
             HStack(spacing: 0) {
@@ -18711,13 +18912,18 @@ struct RamachandranOverlay: View {
                 }
             }
         }
-        .frame(width: side, height: side)
+        .frame(width: side, height: plotHeight)
         .contentShape(Rectangle())
         .gesture(DragGesture(minimumDistance: 0).onEnded { value in
+            // **EACH AXIS BY ITS OWN LENGTH.** While the plot was square
+            // one divisor served both; a plot that fills a tall panel and
+            // still divided y by its WIDTH would hit-test a residue the
+            // reader did not click, and would do it worse the better the
+            // plot filled.
             let x = Double(value.location.x / side)
             // Back to the reader's orientation before hit-testing, so the
             // model never sees a view's coordinate system.
-            let y = 1 - Double(value.location.y / side)
+            let y = 1 - Double(value.location.y / plotHeight)
             guard let p = RamachandranPlot.hit(x: x, y: y, in: placed,
                                                radius: hitRadius),
                   let line = RamachandranPlot.statement(for: p, in: structure)

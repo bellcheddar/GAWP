@@ -354,6 +354,48 @@ extension NavigationPanelTests {
         #expect(!shell.contains("navigationMinimised = false"),
                 "something sets the panel open; it starts and resets as the pill")
     }
+
+    // ------------------------------------------------------------------
+    // NOT OVER THE SPLASH.
+
+    /// **THE CARD AND THE SPLASH DOORS CANNOT BOTH DRAW.**
+    ///
+    /// 1.85 shipped with the card over the opening doors. The overlay asked
+    /// whether the canvas was the active workspace and whether help was up,
+    /// and both answers were the permissive one on launch — because the
+    /// splash is not a workspace and not a sheet. It is the ABSENCE of a
+    /// structure, which neither condition mentioned.
+    ///
+    /// This asserts the relationship rather than the literal: the doors draw
+    /// on `structure == nil` and the card on `structure != nil`, so they are
+    /// complements and no third state can show both. A test naming only the
+    /// card's own condition would still pass if someone changed what the
+    /// doors key on.
+    @Test("the card is gated on a loaded structure, the splash on none")
+    func notOverTheSplash() throws {
+        let shell = try AppSurfaceTests.code(
+            at: "Sources/GAWPApp/GAWPApp.swift")
+
+        let doors = "if structure == nil, GAWPApp.snapshotFigure == nil {"
+        let doorsMoved = "the splash doors no longer draw on an absent"
+            + " structure, so the navigation card's guard is no longer its"
+            + " complement"
+        #expect(shell.contains(doors), "\(doorsMoved)")
+
+        // The card's own guard, taken as the lines between the overlay and
+        // the view it builds, so a condition added later is read too.
+        let opened = shell.components(
+            separatedBy: ".overlay(alignment: .topLeading) {")
+        let count = opened.count - 1
+        let notOne = "expected exactly one top-leading overlay in the shell,"
+            + " found \(count)"
+        #expect(opened.count == 2, "\(notOne)")
+        let guardText = opened.last?
+            .components(separatedBy: "NavigationPanelView(").first ?? ""
+        let ungated = "the navigation card is not gated on a loaded"
+            + " structure, so it draws over the splash doors as 1.85 did"
+        #expect(guardText.contains("structure != nil"), "\(ungated)")
+    }
 }
 
 @Suite("Borrowed glyphs exist")

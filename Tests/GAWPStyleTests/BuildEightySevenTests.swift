@@ -1,0 +1,206 @@
+import Testing
+import Foundation
+@testable import GAWPStyle
+
+/// **THE FIXES MARC REPORTED ON 2026-12-23, EACH HELD BY THE CLAIM IT
+/// MAKES.**
+///
+/// Source-text assertions, which this project is rightly suspicious of —
+/// `tests-that-measure-the-source` records four that were green for months
+/// and broke on unrelated edits. What makes these worth writing is that
+/// every one of them guards a defect that SHIPPED: the panel over the
+/// splash went out in 1.85 and the ruler has been mislabelling residues for
+/// as long as it has had numbers on it. A test that fails when someone
+/// rewrites the line is a cost worth paying for a defect a user already hit.
+///
+/// Each asserts the RELATIONSHIP rather than a literal where it can.
+@Suite("build 87's reported defects")
+struct BuildEightySevenTests {
+
+    // ------------------------------------------------------------------
+    // ITEM 5 — THE RULER.
+
+    /// **A LABELLED COLUMN IS TICKED.**
+    ///
+    /// Marc, 2026-12-23: *"SER 139 is residue 140 according to the ruler
+    /// (aligned with the '1' of '140')"*. He was reading it correctly:
+    /// `drawRuler` centred the number on its cell and gave ticks only to
+    /// the UNLABELLED half-step columns, so a three-character label — over
+    /// a cell the step rule only guarantees is 2.6 pt wide — had no mark
+    /// under it and its first digit sat on the previous residue.
+    ///
+    /// The selection engine was never wrong: `all SER` finds 90 atoms on
+    /// 1ATP and `SER 139` finds 6. `SER 140` finds none because 140 is a
+    /// glutamate. The ruler was what sent him to the wrong number.
+    @Test("every labelled ruler column carries a tick of its own")
+    func labelledColumnsAreTicked() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        let ruler = src.components(separatedBy: "static func drawRuler")
+        #expect(ruler.count == 2, "drawRuler is not where this test looks")
+        let body = ruler.last?.components(separatedBy: "static func").first ?? ""
+        // **THE LABELLED PATH ONLY, WHICH THE FIRST VERSION OF THIS TEST
+        // DID NOT ISOLATE.** It asked for a `context.stroke` anywhere
+        // before the number — and the UNLABELLED half-step tick is drawn
+        // earlier in the same function, so the check passed with the
+        // labelled tick deleted. Caught by inverting it, which is the only
+        // reason it is written this way.
+        //
+        // The guard over unlabelled columns ends in `continue`, so
+        // everything after the last one is the path a LABELLED column
+        // takes, and the tick has to be in there.
+        let labelled = body.components(separatedBy: "continue").last ?? ""
+        let unticked = "a labelled ruler column draws its number with no"
+            + " tick under it, so the string's centre is the only anchor"
+            + " a reader gets — which is how SER 139 read as 140"
+        #expect(body.contains("Text(\"\\(n)\")"),
+                "the ruler no longer draws its numbers")
+        #expect(labelled.contains("context.stroke"), "\(unticked)")
+    }
+
+    // ------------------------------------------------------------------
+    // ITEM 3 — THE RAMACHANDRAN.
+
+    /// **IT IS NO LONGER SQUARE BY CONSTRUCTION.**
+    ///
+    /// Reported three times. The first two answers kept the square and
+    /// moved the contents, because the panel's own comment argued that
+    /// "stretching it would be a lie about the axes". Marc, 2026-12-23:
+    /// *"ramachandran doesnt need to be square"* — so the constraint went
+    /// and the plot took the room.
+    ///
+    /// **AND EACH AXIS IS HIT-TESTED BY ITS OWN LENGTH**, which is the
+    /// part that would fail silently: while the plot was square one
+    /// divisor served both, and a filled plot still dividing y by its
+    /// WIDTH would select a residue the reader did not click — and would
+    /// do it worse the better the plot filled.
+    @Test("the plot takes a height of its own, and picks by it")
+    func ramachandranFills() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("heightOverride"),
+                "the Ramachandran plot is square by construction again")
+        let wrongAxis = "the plot's hit test divides y by its width, so"
+            + " a non-square plot selects the wrong residue"
+        #expect(src.contains("value.location.y / plotHeight"), "\(wrongAxis)")
+        let caller = try AppSurfaceTests.code(
+            at: "Sources/GAWPApp/MarginView.swift")
+        let noHeight = "the panel never tells the plot how tall it may be,"
+            + " so it falls back to the square"
+        #expect(caller.contains("heightOverride:"), "\(noHeight)")
+    }
+
+    // ------------------------------------------------------------------
+    // ITEM 9a — THE SPLASH.
+
+    /// **THE RIGHT MARGIN IS NOT DRAWN OVER THE SPLASH**, by the same
+    /// complement the navigation card now uses: the doors draw on an
+    /// absent structure, the margin on a present one.
+    @Test("the margin and the splash doors cannot both draw")
+    func marginIsNotOverTheSplash() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        let gate = src.components(separatedBy: "if workspace == .canvas, scriptVisible")
+        #expect(gate.count == 2, "the margin's own guard moved")
+        let after = gate.last?.prefix(120) ?? ""
+        #expect(after.contains("structure != nil"),
+                "the right margin draws over the splash screen")
+        let doorsMoved = "the splash doors no longer key on an absent"
+            + " structure, so the margin's guard is no longer their complement"
+        #expect(src.contains("if structure == nil, GAWPApp.snapshotFigure == nil {"),
+                "\(doorsMoved)")
+    }
+
+    // ------------------------------------------------------------------
+    // ITEM 6 — THE WINDOW.
+
+    /// **ONE WAY BACK TO THE WINDOW, AND NOBODY GUESSES AT IT.**
+    ///
+    /// The reopen item looked for `contentViewController != nil`, which a
+    /// SwiftUI `WindowGroup` window need not have — so it could match
+    /// nothing while the real window sat ordered-out, and `openWindow`
+    /// made a SECOND scene: `structure` nil, hence the splash, over a
+    /// Metal layer still holding the first one's molecule. That is the
+    /// picture Marc reported twice, and why it was intermittent.
+    @Test("every menu route to the window raises the one that exists")
+    func oneRaisePath() throws {
+        let reopen = try AppSurfaceTests.code(
+            at: "Sources/GAWPApp/WindowReopenCommand.swift")
+        let guessed = "the Window menu is guessing at which window is ours"
+            + " again; it matched nothing and openWindow made a second"
+        #expect(!reopen.contains("contentViewController"), "\(guessed)")
+        #expect(reopen.contains("raiseShellWindow"),
+                "the Window menu no longer goes through the one raise path")
+        let shell = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(shell.contains("WindowKeepsItsSession.shellWindow"),
+                "nothing records which window the shell is in")
+        let notDemini = "a minimised window is not deminiaturized, which"
+            + " is the half Marc saw 'sometimes, not always'"
+        #expect(shell.contains("isMiniaturized"), "\(notDemini)")
+    }
+
+    /// **`GAWP > RESET` RUNS THE CANVAS'S OWN RESET**, rather than a
+    /// second implementation of "start again". `SessionResetTests` already
+    /// guards that function against forgetting a field; a parallel one
+    /// would be unguarded by construction.
+    @Test("the Reset menu item ends at resetSession")
+    func resetMenuItem() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("resetRequested"),
+                "there is no menu route to the reset")
+        #expect(src.contains("requests.resetRequested) { _, _ in resetSession()"),
+                "the Reset menu item does not run the canvas's reset")
+    }
+
+    // ------------------------------------------------------------------
+    // ITEM 10 — THE DOWNLOAD INDICATOR.
+
+    /// **A COUNT, NOT A FLAG.** Loading a kinase fires the structure fetch
+    /// and then Pfam, KLIFS and GPCRdb; a Bool is cleared by the first of
+    /// four to land, leaving three downloads running with nothing shown.
+    @Test("the download indicator counts, and the big fetches raise it")
+    func downloadIndicator() throws {
+        let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(src.contains("var downloadsInFlight = 0"),
+                "the in-flight count is gone")
+        // The two Marc named: structures, and electron-density maps.
+        let wrapped = src.components(separatedBy: "requests.downloading").count - 1
+        let unwrapped = "a fetch runs without raising the indicator: Marc "
+            + "asked for it on 'large electron density maps or structures'"
+        #expect(wrapped >= 2, "\(unwrapped)")
+        let margin = try AppSurfaceTests.code(
+            at: "Sources/GAWPApp/MarginView.swift")
+        #expect(margin.contains("LoadingPip"),
+                "the indicator is not on the row with the light/dark switch")
+    }
+
+    // ------------------------------------------------------------------
+    // ITEMS 4a AND 7 — THE BUTTON AND THE SIX.
+
+    /// **HYDROPHOBICITY SITS RIGHT OF CHEMISTRY**, which `allCases` order
+    /// is what draws, and reads the same Kyte–Doolittle bands the figure
+    /// reads — one table, or the row and the molecule come to disagree
+    /// about what colour a tryptophan is.
+    @Test("hydrophobicity is right of chemistry and shares one table")
+    func hydrophobicityButton() {
+        let all = SequenceColouring.allCases
+        guard let c = all.firstIndex(of: .chemistry),
+              let h = all.firstIndex(of: .hydrophobicity) else {
+            Issue.record("the hydrophobicity mode is gone")
+            return
+        }
+        #expect(h == c + 1,
+                "hydrophobicity is not immediately right of chemistry")
+        #expect(SequenceColouring.hydrophobicity.structureStatement
+                  == "colour the protein by hydrophobicity",
+                "the button does not put the figure in the same scheme")
+        // The scale itself: a leucine is greasy, an aspartate is not, and
+        // a guanine is not something Kyte and Doolittle had a view on.
+        #expect(ColourScheme.hydrophobicity(ofOneLetter: "I") != nil,
+                "isoleucine has no hydrophobicity colour")
+        #expect(ColourScheme.hydrophobicity(ofOneLetter: "D") != nil,
+                "aspartate has no hydrophobicity colour")
+        let greasy = ColourScheme.hydrophobicity(ofOneLetter: "I")
+        let polar = ColourScheme.hydrophobicity(ofOneLetter: "D")
+        let flatScale = "the greasiest and the most polar residue come out"
+            + " the same colour, so the scale is not being read"
+        #expect(greasy != polar, "\(flatScale)")
+    }
+}

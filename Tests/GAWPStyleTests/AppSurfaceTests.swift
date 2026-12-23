@@ -1526,22 +1526,37 @@ struct ViewportLoadTests {
     /// naming a string that no longer exists, instead of passing over a
     /// screen it was no longer reading.
     ///
-    /// What it asserts is unchanged, because the property is: the first
-    /// screen says what ships inside the app, COUNTED rather than stated,
-    /// and a build carrying no fixtures offers none rather than promising
-    /// one that is not there.
+    /// **AND IT CHANGED AGAIN ON 2026-12-23, THE SAME WAY.** Marc: *"Why
+    /// do we have '28 structures ship…' on the splash screen when most of
+    /// these are not advertised or listed?"* The count was true and
+    /// useless: twenty-eight fixtures ship because the TESTS need them —
+    /// 1UBQ is named in 145 test files — and a reader opening GAWP for the
+    /// first time was being handed a directory listing.
+    ///
+    /// So the screen offers six, chosen and labelled, and the property
+    /// this guards moves with it: the first screen offers only structures
+    /// that ACTUALLY SHIP, and a build carrying none of them offers none
+    /// rather than a button that cannot work. That is the half of the old
+    /// assertion worth keeping — the count never was.
     @Test("the empty canvas names the structures the app ships")
     func emptyCanvasOffersASample() throws {
         let src = try AppSurfaceTests.code(
             at: "Sources/GAWPApp/SplashDoors.swift")
-        #expect(src.contains("structures ship inside GAWP"),
-                "the first screen never mentions the bundled fixtures")
-        #expect(src.contains("samples.count"),
-                "the count is written into the string rather than measured")
-        #expect(src.contains("if !samples.isEmpty"),
-                "a build with no fixtures would still offer one")
+        #expect(src.contains("featuredStructures"),
+                "the first screen no longer offers a chosen set at all")
+        let drawnAnyway = "a build with none of the featured fixtures"
+            + " would still draw the row"
+        #expect(src.contains("if !featured.isEmpty"), "\(drawnAnyway)")
+        // **STILL READ FROM THE BUNDLE, NOT TRUSTED.** The list is typed
+        // now, which is what the old version of this test was written to
+        // forbid; what makes that safe is that every entry is checked
+        // against what the bundle holds before it is drawn. A featured
+        // structure that failed to ship vanishes from the splash instead
+        // of greeting a new user with a button that cannot work.
         #expect(src.contains("GAWPApp.bundledSamples"),
                 "the examples are typed rather than read from the bundle")
+        #expect(src.contains("have.contains"),
+                "a featured structure is drawn without checking it ships")
         // AND THEY MUST ACTUALLY SHIP. A hint naming samples that the
         // bundler does not copy is worse than no hint.
         let bundle = try AppSurfaceTests.code(at: "scripts/bundle.sh")

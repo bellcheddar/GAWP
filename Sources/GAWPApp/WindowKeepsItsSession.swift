@@ -58,6 +58,28 @@ struct WindowKeepsItsSession: NSViewRepresentable {
         }
     }
 
+    /// **THE SHELL'S OWN WINDOW, NAMED RATHER THAN GUESSED AT.**
+    ///
+    /// Marc, 2026-12-23: *"Restoring a closed GAWP window with 'Window ->
+    /// GAWP window' STILL restores it with the splash screen overlaid"* —
+    /// the second report of this, after the close button was rewired.
+    ///
+    /// `WindowReopenCommand` was looking for the window to raise with a
+    /// predicate: `canBecomeMain && contentViewController != nil`. A
+    /// SwiftUI `WindowGroup` window is built around a `contentView` and
+    /// need not carry a `contentViewController` at all, so the predicate
+    /// could match NOTHING while our ordered-out window sat right there —
+    /// and `openWindow(id:)` then did what it is documented to do and made
+    /// a SECOND one. A second scene has `structure` nil, hence the splash,
+    /// over a Metal layer still holding the molecule the first one drew.
+    /// That is exactly the picture he described, and it also explains why
+    /// it was intermittent: it depended on which window came back.
+    ///
+    /// So the window identifies itself here, where it is already being
+    /// caught for the close button, and the menu raises THAT one. Weak,
+    /// because this is a cache of a thing AppKit owns.
+    @MainActor static weak var shellWindow: NSWindow?
+
     @MainActor
     final class Keeper: NSObject {
         private weak var window: NSWindow?
@@ -65,6 +87,7 @@ struct WindowKeepsItsSession: NSViewRepresentable {
         func take(_ window: NSWindow) {
             guard self.window !== window else { return }
             self.window = window
+            WindowKeepsItsSession.shellWindow = window
             // **AND IT IS NOT RELEASED EITHER.** A window that is ordered out
             // and then released would take the session with it after all, and
             // the crash would arrive later, somewhere else.
