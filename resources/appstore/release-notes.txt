@@ -1,49 +1,42 @@
-Build 85 (1.85).
+Build 86 (1.86).
 
-EVERY CONTROL IS ON THE CANVAS NOW
+THE NAVIGATION CARD, FIXED IN FOUR PLACES
 
-A glass card sits at the top left of the viewport listing what the hand does
-and what the keyboard does, in two columns. The gestures are open on load;
-Frame it, Show and Select fold away under it. Click the header glyph to
-minimise the whole thing to a pill, and it comes back where you left it.
+Build 85 put every control on the canvas and got four things wrong with the
+card that holds them. All four are fixed here.
 
-Two glyphs in that header choose between a trackpad and a Magic Mouse,
-because GAWP genuinely cannot tell which you are using — both send the same
-precise scroll, and no public flag separates them. A trackpad can be proven
-by a pinch or a twist, which no mouse sends; a mouse cannot be proven at all.
-So the card asks rather than guesses, and the shape of each cell follows your
-answer: a rounded pill for a trackpad, a dashed box for a mouse. A cropped
-screenshot still reads correctly.
+IT NO LONGER COVERS THE SPLASH SCREEN
 
-The card holds no gesture of its own. Every row is assembled from the same
-table the help page reads and the same menu catalogue the menus read, so it
-cannot show you a shortcut that does not exist or miss one that does. It also
-disappears while a figure is exporting — a legend baked into your PNG is a
-defect, not a feature.
+The card was drawing over the opening doors, before there was any figure to
+navigate. It now appears only once a structure is loaded, on the same
+condition the splash screen itself uses, so the two cannot disagree again.
 
-SPACE STEPS TO THE NEXT RESIDUE
+IT STARTS AS A PILL
 
-The first keyboard binding GAWP has shipped. Press space with the command
-field empty and the view walks to the next residue along the chain, writing
-the same "pan the view to 24.1 6.8 -11.2" line a double-tap writes — so
-stepping through a chain leaves a replayable script rather than a special
-case. Type a single character and space belongs to the command field again,
-where it always did. Disordered loops with no observed atoms are stepped
-over, and the walk stops at the last residue instead of wrapping to the first.
+The card opened at full height on every launch and again after every reset.
+It starts minimised now, and unfolds a group at a time when you want it.
+Closing a session and starting a new one returns it to the pill rather than
+reopening the whole card.
 
-TWO GESTURES WERE DESCRIBED TWO WAYS
+THE DRAG HANDLE IS VISIBLE
 
-On a trackpad, turning was listed as click-drag while moving was shift-drag,
-which read as two different gestures for one hand; moving is shift-click-drag
-now, because a trackpad has no dragging without a click. Re-centring said
-two-finger double-tap on a trackpad against double-click it on a mouse,
-dropping the word that marks a binding needing something under the pointer
-and naming a finger count the code never checks. It is double-tap it. Putting
-the two devices in columns beside each other is what made both visible.
+The grip in the header was drawing nothing at all: the glyph it asked for was
+not one macOS has, and an unknown glyph is not an error — it is empty space.
+The handle is drawn by GAWP now rather than named, so it cannot go missing,
+and there is a check that resolves every system glyph the app asks for.
 
-No new sentences: the 27 verbs, the nouns and the qualifiers are unchanged.
+THE VIEW CONTROLS HAVE SLIDERS
 
-TESTED
+This is the part the card was missing. The six rows under MOVE THE VIEW each
+open onto a slider in the figure's own units: degrees for turning and
+rolling, angstroms for zoom and for both slab controls. The sentence the
+slider is about to say is written under the track as you drag, and letting go
+leaves that sentence in the script margin, so moving the figure by hand still
+produces a line you can replay, edit or send to someone else.
 
-3,466 tests across 8 bundles, 85 language and data acceptance checks, 100 on
-the figures, all green, full gate in 2,006 seconds.
+Every value each slider can reach was put through the grammar before
+shipping, not a sample of them, because a control that works at its default
+and fails at its extreme fails the first time you use it properly.
+
+Nothing else changed. No new verbs, no new nouns: the sliders write sentences
+GAWP already understood. 3,472 tests green.
