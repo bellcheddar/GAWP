@@ -288,13 +288,110 @@ struct NavigationPanelTests {
     func theViewSpellsNothing() throws {
         let view = try AppSurfaceTests.code(
             at: "Sources/GAWPApp/NavigationPanelView.swift")
+        // **STRING LITERALS, NOT LINES.** Scanning whole lines made this
+        // fail on `dragStart` and `monospacedDigit` — an identifier that
+        // happens to contain "drag" or "space" is not the view spelling a
+        // gesture, and a test that cannot tell those apart would be
+        // answered by renaming a variable. What the claim is actually
+        // about is text the view could DRAW, so it reads the quoted
+        // strings and nothing else.
         for literal in ["drag", "scroll", "pinch", "twist", "double-tap",
                         "space", "⌘", "⇧", "⌥"] {
-            let lines = view.components(separatedBy: "\n").filter {
-                $0.contains(literal)
-            }
-            let copied = "the view spells `\(literal)` itself: \(lines)"
-            #expect(lines.isEmpty, "\(copied)")
+            let found = Self.quoted(in: view).filter { $0.contains(literal) }
+            let copied = "the view spells `\(literal)` itself, in: \(found)"
+            #expect(found.isEmpty, "\(copied)")
         }
+    }
+
+    /// Every string literal in a Swift source, by a scan that knows an
+    /// escaped quote from a closing one.
+    static func quoted(in source: String) -> [String] {
+        var out: [String] = []
+        var current = ""
+        var inside = false
+        var escaped = false
+        for ch in source {
+            if escaped { if inside { current.append(ch) }; escaped = false; continue }
+            if ch == "\\" { escaped = true; continue }
+            if ch == "\"" {
+                if inside { out.append(current); current = "" }
+                inside.toggle()
+                continue
+            }
+            if inside { current.append(ch) }
+            if ch == "\n" { inside = false; current = "" }
+        }
+        return out
+    }
+}
+
+import AppKit
+
+/// **EVERY BORROWED GLYPH RESOLVES.** The whole app, not just the panel.
+///
+/// `Image(systemName:)` with a name SwiftUI does not know draws NOTHING —
+/// no placeholder, no warning, no crash. `dot.grid.2x3` looked like a real
+/// symbol, compiled, passed every test, and the navigation panel's drag
+/// handle was simply absent until someone looked at a screenshot. Fourteen
+/// other names across four files were one typo away from the same.
+extension NavigationPanelTests {
+
+    /// **IT STARTS AS THE PILL.** Marc, 2026-12-23. The top-left corner is
+    /// the part of the window this project has twice emptied on purpose, so
+    /// a reference card that opens over the figure every launch is the
+    /// furniture that was removed, returning. One click opens it.
+    ///
+    /// Two facts, because the second is the one that rots: the default is
+    /// the pill, AND `resetSession` puts it back to the pill rather than to
+    /// the card. A reset that opened the panel would quietly undo the
+    /// decision on every new session, and nothing else would notice.
+    @Test("the panel opens minimised, and a reset leaves it that way")
+    func startsMinimised() throws {
+        let shell = try AppSurfaceTests.code(
+            at: "Sources/GAWPApp/GAWPApp.swift")
+        #expect(shell.contains("var navigationMinimised = true"),
+                "the navigation panel no longer starts as its pill")
+        #expect(!shell.contains("navigationMinimised = false"),
+                "something sets the panel open; it starts and resets as the pill")
+    }
+}
+
+@Suite("Borrowed glyphs exist")
+struct SystemSymbolTests {
+
+    @Test("every Image(systemName:) in the app names a real symbol")
+    func everySymbolResolves() throws {
+        let dir = SourceAssertionReachTests.root
+            .appendingPathComponent("Sources/GAWPApp")
+        var missing: [String] = []
+        var found: Set<String> = []
+        var checked = 0
+        for file in try FileManager.default
+            .contentsOfDirectory(atPath: dir.path).filter({ $0.hasSuffix(".swift") }) {
+            let src = try String(contentsOf: dir.appendingPathComponent(file),
+                                 encoding: .utf8)
+            for raw in src.components(separatedBy: "systemName: \"").dropFirst() {
+                guard let name = raw.components(separatedBy: "\"").first,
+                      !name.isEmpty else { continue }
+                checked += 1
+                found.insert(name)
+                if NSImage(systemSymbolName: name,
+                           accessibilityDescription: nil) == nil {
+                    missing.append("\(file): \(name)")
+                }
+            }
+        }
+        // **THE POSITIVE CONTROL, ANCHORED ON A NAME AND NOT A NUMBER.**
+        // A count would be a threshold I guessed — and the first guess was
+        // wrong, because only LITERAL names are scannable: several call
+        // sites build the name from a ternary or a function, which no
+        // source scan can resolve. Naming one symbol the panel certainly
+        // draws fails loudly if the scan ever stops finding anything,
+        // without pretending to know how many there are.
+        #expect(found.contains("chevron.up"),
+                "the scan found \(checked) names and not chevron.up, which the panel draws — the scan is broken, not the app")
+        let names = missing.sorted().joined(separator: ", ")
+        #expect(missing.isEmpty,
+                "these draw nothing at all, silently: \(names)")
     }
 }

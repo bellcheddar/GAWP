@@ -1895,10 +1895,18 @@ struct ShellView: View {
 
     /// Whether the navigation panel is folded down to its pill.
     ///
-    /// Session state, and reset with the rest: a new session showing the
-    /// panel is right, because a new session is usually a new figure and the
-    /// panel is how you learn to move it.
-    @State private var navigationMinimised = false
+    /// **MINIMISED ON LOAD**, Marc 2026-12-23. The card is 368 pt wide and
+    /// as tall as its open group, and the top-left corner is the part of
+    /// the window this file has twice emptied on purpose — the status
+    /// overlay went from here in November and three cards before it. A
+    /// reference that opens over the figure every time is furniture again,
+    /// however good the reference is. The pill says "Navigate" and is one
+    /// click from the whole card, which is the right default for something
+    /// you need on the first day and rarely after.
+    ///
+    /// Session state, and reset with the rest — back to the pill, not back
+    /// to the card, or a new session would undo the choice above.
+    @State private var navigationMinimised = true
     /// §2: "Structure badge top left." Empty until something is loaded.
     @State private var structureName: String?
     /// `ANNOTATION.md` §9's track ribbon. Modelled by task 4.10 and never
@@ -2942,8 +2950,17 @@ struct ShellView: View {
                 // have no figure to navigate, and a card describing
                 // ⇧-click-drag over a text editor is furniture in the
                 // wrong room.
+                //
+                // **AND NOT OVER THE SPLASH**, Marc 2026-12-23. `SplashDoors`
+                // draws on exactly this condition inverted — `structure ==
+                // nil` — so the two cannot both be right about an empty
+                // canvas. A card listing how to turn a figure, over a page
+                // whose whole point is that there is no figure yet, is the
+                // "furniture in the wrong room" the note above describes,
+                // one room further in.
                 .overlay(alignment: .topLeading) {
-                    if workspace == .canvas, !requests.showingHelp {
+                    if workspace == .canvas, !requests.showingHelp,
+                       structure != nil {
                         NavigationPanelView(
                             theme: theme,
                             device: $requests.pointingDevice,
@@ -10671,12 +10688,16 @@ struct ShellView: View {
     func resetSession() {
         // An in-flight completion would otherwise land in the new session.
         completionTask?.cancel()
-        // **AND THE NAVIGATION PANEL COMES BACK OPEN.** A new session is
-        // usually a new figure, and the panel is how a new figure gets
-        // moved. The DEVICE it describes is deliberately not reset: that
-        // lives on `FileRequests` precisely because which hand is on the
-        // desk is a fact about the desk, not about the session.
-        navigationMinimised = false
+        // **AND THE NAVIGATION PANEL GOES BACK TO ITS PILL**, which is
+        // where it starts — Marc 2026-12-23. Resetting it to the OPEN card
+        // would have been the bug this line exists to prevent, in reverse:
+        // a fresh session inheriting nothing is the point, and "nothing"
+        // here means the default, not the opposite of it.
+        //
+        // The DEVICE it describes is deliberately not reset: that lives on
+        // `FileRequests` precisely because which hand is on the desk is a
+        // fact about the desk, not about the session.
+        navigationMinimised = true
         // **AND THE NAVIGATION HINT GOES BACK TO UNSEEN.** `SessionResetTests`
         // named all four within the hour of their being added — *"a fresh
         // session would inherit them from the old one"* — which is exactly

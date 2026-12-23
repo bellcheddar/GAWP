@@ -29,15 +29,117 @@ public enum NavigationPanel {
         /// The sentence this row writes, where it writes one. Chrome rows —
         /// a workspace, a panel toggle — change no figure and say nothing.
         public let sentence: String?
+        /// The slider this row opens to, where it has one. Concept R: a row
+        /// expands to the control that does the same thing without the
+        /// gesture, and shows the sentence it will write.
+        public let control: Control?
 
         public init(name: String, keys: String, hand: String,
-                    sentence: String? = nil) {
+                    sentence: String? = nil, control: Control? = nil) {
             self.name = name
             self.keys = keys
             self.hand = hand
             self.sentence = sentence
+            self.control = control
         }
     }
+
+    /// **A SLIDER THAT WRITES A SENTENCE.** Marc's brief asked for "sliders
+    /// or control mechanism to aid in actual navigation", and concept R
+    /// answers it by making the control a way of SAYING something rather
+    /// than a second path into the renderer: the slider composes a
+    /// statement and `submit` runs it, so dragging it leaves the same
+    /// replayable line typing it would, and the figure has one way in.
+    ///
+    /// **THE TEMPLATE IS A FORMAT STRING, CHECKED.** Every one of these is
+    /// a sentence the grammar must accept at both ends of its range — a
+    /// panel whose slider emits a phrase GAWP refuses is worse than a panel
+    /// with no slider, because it fails only when dragged. The test walks
+    /// each control's whole range in its own step and parses every value.
+    public struct Control: Sendable, Equatable {
+        public let label: String
+        public let unit: String
+        public let lowest: Double
+        public let highest: Double
+        public let step: Double
+        /// Where the handle sits before anyone has dragged it.
+        public let start: Double
+        /// Builds the sentence for a value. One `%@`, filled with the
+        /// number as the grammar spells it.
+        public let template: String
+
+        public init(label: String, unit: String,
+                    lowest: Double, highest: Double, step: Double,
+                    start: Double, template: String) {
+            self.label = label
+            self.unit = unit
+            self.lowest = lowest
+            self.highest = highest
+            self.step = step
+            self.start = start
+            self.template = template
+        }
+
+        /// **INTEGERS WHERE THE STEP IS WHOLE.** `turn the view 45.0 degrees`
+        /// parses, but the margin would then carry a figure nobody typed
+        /// that way, and the readout would disagree with the sentence.
+        public func number(_ v: Double) -> String {
+            let snapped = (v / step).rounded() * step
+            if step == step.rounded() && snapped == snapped.rounded() {
+                return String(Int(snapped.rounded()))
+            }
+            return String(format: "%.1f", snapped)
+        }
+
+        public func sentence(at v: Double) -> String {
+            template.replacingOccurrences(of: "%@", with: number(v))
+        }
+
+        /// The readout beside the label: the number with its unit.
+        public func readout(at v: Double) -> String { number(v) + unit }
+
+        /// Every value this control can take, which is what a test walks.
+        public var values: [Double] {
+            var out: [Double] = []
+            var v = lowest
+            while v <= highest + step / 2 {
+                out.append(v)
+                v += step
+            }
+            return out
+        }
+    }
+
+    /// **THE CONTROLS, BY THE ACTION THEY BELONG TO.** Keyed by the name in
+    /// `NavigationBindings`, so a row that loses its binding loses its
+    /// slider with it rather than becoming a control for a gesture the app
+    /// no longer has. `controlsAreReachable` holds that over this table.
+    public static let controls: [String: Control] = [
+        "Turn the figure": Control(
+            label: "roll about z", unit: "°",
+            lowest: -180, highest: 180, step: 5, start: 0,
+            template: "turn the view %@ degrees about z"),
+        "Move the figure": Control(
+            label: "pan along x", unit: " Å",
+            lowest: -30, highest: 30, step: 1, start: 0,
+            template: "pan the view to %@ 0 0"),
+        "Zoom": Control(
+            label: "distance", unit: " Å",
+            lowest: 12, highest: 90, step: 1, start: 30,
+            template: "zoom the view to %@ angstroms"),
+        "Roll": Control(
+            label: "roll about z", unit: "°",
+            lowest: -180, highest: 180, step: 5, start: 0,
+            template: "turn the view %@ degrees about z"),
+        "Thicken the slab": Control(
+            label: "clip thickness", unit: " Å",
+            lowest: 4, highest: 60, step: 1, start: 20,
+            template: "clip the view to %@ angstroms"),
+        "Move the slab": Control(
+            label: "slab depth", unit: " Å",
+            lowest: -40, highest: 40, step: 1, start: 0,
+            template: "pan the view to 0 0 %@"),
+    ]
 
     public struct Group: Sendable, Equatable {
         public let title: String
@@ -129,7 +231,8 @@ public enum NavigationPanel {
             // modifier, and `⇧ or ⇧` is not a thing anyone needs to read.
             return Row(name: action,
                        keys: unique(keys).joined(separator: " or "),
-                       hand: unique(hands).joined(separator: " or "))
+                       hand: unique(hands).joined(separator: " or "),
+                       control: controls[action])
         }
     }
 

@@ -30403,3 +30403,54 @@ Extracting them into a table is the next piece of work; it would also retire
 four source-text tests that assert literals like `keyboardShortcut("s")`,
 which is the measuring-the-source pattern that produced two false failures in
 this same session.
+
+## 2026-12-23 — four defects the gate could not see
+
+Build 85 shipped the navigation card to TestFlight, the site and GitHub with
+four defects. Three of them Marc found by opening the app; the fourth was a
+preference he stated once he could see the panel. None were visible to 3,466
+tests.
+
+| defect | why no test saw it |
+|---|---|
+| the card drew over the splash doors | the overlay was gated on `workspace == .canvas` and `!showingHelp`, and the splash is neither a workspace nor help — it is the *absence* of a structure. Fixed by adding `structure != nil`, which is the same condition `SplashDoors` itself draws on. |
+| the MOVE THE VIEW rows had no sliders | the rows were built, the `Control` model was not. A table of correct rows passes every reachability test while carrying no controls at all. |
+| the drag handle drew nothing | `Image(systemName: "dot.grid.2x3")` — not an SF Symbol. SwiftUI draws **nothing**: no placeholder, no warning, no crash, no failing test. |
+| the card opened on load | not a defect in code, a decision nobody had made. |
+
+Three further findings from this round, in the order they were found:
+
+**`ScrollView` under a folded card expands greedily.** With
+`.frame(maxHeight: 452)` the glass ran to y≈560 while its content ended at
+y≈385 — 175 pt of empty panel. No assertion could see it; a screenshot
+could. Fixed with the `BottomStripHeightKey` measuring pattern the bottom
+strip already uses: a `GeometryReader` in the row background feeds a
+`PreferenceKey`, and the frame is `min(max(contentHeight, 1), 452)`.
+
+**An unresolvable `systemName` is a silent no-op, and the app had no guard
+for it.** `SystemSymbolTests.everySymbolResolves` now walks every
+`Image(systemName:)` literal in the app target and asks AppKit to resolve
+each one. Its positive control is `found.contains("chevron.up")` — a
+literal the suite knows exists — rather than a guessed count, because a
+count is the kind of control that passes when the scan finds nothing. The
+grip itself is now six drawn `Circle()`s, so it cannot vanish again.
+
+**A test answerable by renaming a variable tests nothing.**
+`theViewSpellsNothing` scanned whole source lines for navigation words and
+fired on `dragStart` and `monospacedDigit`. Rewritten to scan string
+literals only, via a new `quoted(in:)`. Inverted with
+`Text("Navigate: ⇧-drag")`: caught both `drag` and `⇧`.
+
+Sliders write sentences, not renderer calls. Each of the six controls holds a
+template — "zoom the view to %@ angstroms", "turn the view %@ degrees about
+z" — and the panel renders the sentence under the track as the slider moves,
+so a drag leaves a replayable line in the journal and `CommandLayer` stays
+the single mutation path. `NavigationControlTests.everyValueParses` walks
+**every** value each control can take, not a sample: 418 sentences through
+the grammar, because a template that works at its default and fails at an
+extreme breaks on first use. Inverted by changing `angstroms` to `parsecs`.
+
+`resetSession` sets `navigationMinimised = true`, not `false`. Reset means
+"back to the default", and the default is now the pill; the inverted check
+fires on both the declaration and the reset, because the reset is the one
+that rots silently.

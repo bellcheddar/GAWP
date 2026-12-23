@@ -72,7 +72,7 @@ and is what lets the script sit over the structure without hiding it. The
 pre-26 approximations for both were tried and removed: a blurred rectangle is
 not Liquid Glass, and a cloud model is not an on-device one.
 
-**How it is tested.** 27 verbs, **3,466 tests green**, and acceptance checks
+**How it is tested.** 27 verbs, **3,472 tests green**, and acceptance checks
 that are not unit tests at all: they run the built binary, read what it prints,
 and compare it against what the figure actually contains:
 **85 on the language** and the data, **100 on the figures**. Sixteen of
@@ -109,18 +109,48 @@ let the structure show through the things written over it.</sup>
 
 ---
 
-## 🆕 What changed in 1.85
+## 🆕 What changed in 1.86
+
+**The navigation card starts folded, and its rows now drive the view.** Four
+things were wrong with the card 1.85 shipped, three of them visible only by
+opening the app.
+
+It drew on top of the splash doors, because the overlay asked whether the
+canvas was the active workspace and the splash is not a workspace — it is the
+absence of a structure. It now draws on the same condition the splash itself
+draws on, inverted.
+
+It opened at full height on every launch and after every reset. It starts as
+a pill now, and a reset returns it to the pill, because reset has to mean back
+to the default and the default is folded.
+
+Its drag handle drew nothing at all. The glyph it named is not one the system
+has, and an unknown glyph is not an error: SwiftUI draws empty space, silently,
+and no test can see the difference. The handle is six drawn dots now, and there
+is a check that resolves every system glyph the app names, so the next one
+cannot disappear quietly.
+
+And the six rows under MOVE THE VIEW now open onto a slider. Turning, moving,
+zooming, rolling and both slab controls each have one, with the figure's own
+units on it — degrees for a turn, angstroms for a zoom or a slab — and the
+sentence the slider is about to say is written under the track as it moves.
+Dragging one emits that sentence, so it lands in the margin as a line you can
+replay or edit, exactly as if you had typed it. Every value each slider can
+reach was put through the grammar, not a sample of them, because a template
+that works at its default and fails at its extreme breaks on first use.
+
+## What changed in 1.85
 
 **Every binding and shortcut is on the canvas now.** A glass card sits at the
 top left of the viewport listing what the hand does and what the keyboard
-does, in two columns, grouped and foldable — the gestures open, the rest a
-click away. Two glyphs in its header choose between a trackpad and a Magic
-Mouse, because the app cannot tell: a Magic Mouse and a trackpad send the same
-precise scroll, which is also why two bindings in the table are still marked
-as planned. A trackpad can be proven by a pinch or a twist, which no mouse
-sends; a mouse cannot be proven at all. So the panel asks rather than guesses,
-and the cell shape follows the answer — a rounded pill for a trackpad, a
-dashed box for a mouse — so a cropped screenshot still reads correctly.
+does, in two columns, grouped and foldable. Two glyphs in its header choose
+between a trackpad and a Magic Mouse, because the app cannot tell: a Magic
+Mouse and a trackpad send the same precise scroll, which is also why two
+bindings in the table are still marked as planned. A trackpad can be proven by
+a pinch or a twist, which no mouse sends; a mouse cannot be proven at all. So
+the panel asks rather than guesses, and the cell shape follows the answer — a
+rounded pill for a trackpad, a dashed box for a mouse — so a cropped
+screenshot still reads correctly.
 
 The card draws no gesture and no key of its own. Every row is assembled from
 the two tables that already existed, and the test that matters asserts the
@@ -227,7 +257,7 @@ flat and that the data is there.
 **Coverage.** 97.5% of the 323-sentence evaluation corpus is understood, 0.6%
 (2 sentences) selects nothing in any fixture, 1.9% (6) is refused. The six
 refusals were each reviewed and are correct, so 97.5% is the ceiling for this
-corpus rather than a number still being chased. **3,466 tests**, **85**
+corpus rather than a number still being chased. **3,472 tests**, **85**
 language and data acceptance checks, **100** on the figures.
 
 ---
