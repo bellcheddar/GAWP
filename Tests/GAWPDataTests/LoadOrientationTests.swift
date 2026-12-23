@@ -138,12 +138,13 @@ struct PoreOrientationTests {
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
             .appendingPathComponent("fixtures/cif/1bl8.cif")
-        var s = try StructureFile.read(contentsOf: url)
-        if let (source, motifs) = FamilyMotifs.assignment(in: s) {
-            s.motifSource = source
-            s.motifs = motifs
-        }
-        return s
+        // **READ, AND NOTHING ELSE.** `MMCIFReader` runs
+        // `FamilyMotifs.assignment` itself, so a structure arrives from the
+        // reader already carrying its family — which is exactly what the
+        // app's load path hands to `LoadOrientation`. Assigning it here by
+        // hand would make these tests pass even if the reader had stopped
+        // annotating, which is the whole thing they are for.
+        return try StructureFile.read(contentsOf: url)
     }
 
     @Test("the bundled channel is found to be one")
