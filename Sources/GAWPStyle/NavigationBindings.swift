@@ -135,8 +135,16 @@ public enum NavigationBindings {
         // ---- Translate. **THE REQUEST, AND IT WAS ALREADY BUILT.**
         NavigationBinding("Move the figure", .mouse, "⇧-drag", .works,
                           held: .shift),
-        NavigationBinding("Move the figure", .trackpad, "⇧-drag", .works,
-                          held: .shift),
+        // **⇧-CLICK-DRAG, NOT ⇧-DRAG, and the difference is the table's
+        // own consistency.** Turning on a trackpad is `click-drag` one row
+        // above; moving was `⇧-drag`, so the two read as different gestures
+        // when they are the same hand doing the same thing with one key
+        // added. Found by putting the rows in columns beside each other
+        // (the navigation panel Marc chose on 2026-12-23): side by side,
+        // `click-drag` against `drag` is a difference a reader has to
+        // explain away. A trackpad has no dragging without a click.
+        NavigationBinding("Move the figure", .trackpad, "⇧-click-drag",
+                          .works, held: .shift),
         // Concept D's one hard part, verbatim from the sheet: *"the
         // trackpad's two-finger scroll must pan while the Magic Mouse's
         // scroll must zoom, and both arrive as precise `scrollWheel`
@@ -198,8 +206,18 @@ public enum NavigationBindings {
         // click on the same `mouseUp`, so one gesture routed both.
         NavigationBinding("Centre on a residue", .mouse, "double-click it",
                           .works),
+        // **`double-tap it`, FOR BOTH HALVES OF WHAT THIS SAID WRONG.**
+        //
+        // It said `two-finger double-tap`, which differs from the mouse row
+        // twice over: it dropped the `it` that `needsATarget` rows carry to
+        // say a target is required, and it named a finger count the code
+        // does not check. The comment above is the reason — macOS reports a
+        // two-finger tap as a click on the same `mouseUp` — but a
+        // ONE-finger double-tap arrives on that same path, and always did.
+        // Naming two fingers taught the narrower of the two gestures that
+        // work, which is the same defect as documenting one that does not.
         NavigationBinding("Centre on a residue", .trackpad,
-                          "two-finger double-tap", .works),
+                          "double-tap it", .works),
         // **BOTH HALVES OF THAT REASON HELD, 2026-12-17.** `Camera.roll` is
         // three lines and no stored property — it composes into
         // `orientation` the way `orbit` does — and the sentence did come
@@ -212,6 +230,28 @@ public enum NavigationBindings {
         // gesture and a Magic Mouse has one surface. The mouse column would
         // be a row promising something no mouse can do.
         NavigationBinding("Roll", .trackpad, "two-finger twist", .works),
+
+        // ---- Stepping along the chain.
+        // **THE FIRST KEYBOARD ROW EVER TO LEAVE `.planned`**, Marc
+        // 2026-12-23: the last row of the navigation panel's "move the
+        // view" group.
+        //
+        // Every other keyboard row here carries one reason — *"no view is
+        // ever first responder; the command field holds focus"* — and that
+        // reason has NOT been overturned. This row goes around it instead,
+        // the way `LayerBackedView.onModifiers` goes around the same
+        // problem for `flagsChanged`: a local event monitor sees the key
+        // before the focused field. What makes it safe for space and not
+        // for the arrows is that the monitor takes the key only while the
+        // field is EMPTY, where a space would insert a leading space and no
+        // sentence in the language begins with one. The arrow rows cannot
+        // use that argument: arrows move the insertion point in text the
+        // user is editing, so they stay planned.
+        //
+        // `MetalLayerHost.onNextResidue` holds the monitor,
+        // `CanvasWorkspace.nextResidueSentence` the cursor, and
+        // `ViewportLabels.nextAnchored` which residue is next.
+        NavigationBinding("Next residue", .keyboard, "space", .works),
     ]
 
     // ------------------------------------------------------------------
@@ -292,6 +332,11 @@ public enum NavigationBindings {
         case "Turn the figure": return "turns"
         case "Move the figure": return "moves"
         case "Zoom": return "zooms"
+        // Without this the hint would read "space next residue". No caller
+        // asks for a keyboard hint today — `hint(holding:on:)` is called
+        // with `.mouse` and `.trackpad` — but a verb table with a hole in
+        // it is a hole that gets found by the first caller who does.
+        case "Next residue": return "steps along the chain"
         default: return action.lowercased()
         }
     }

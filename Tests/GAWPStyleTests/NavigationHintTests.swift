@@ -223,19 +223,73 @@ struct NavigationHintWiringTests {
     /// ⌘ for additive select and every menu key equivalent in the app; a
     /// monitor returning nil would break all of them, and nothing on screen
     /// would say why.
+    /// **ANCHORED ON THE MONITOR, NOT ON A CHARACTER COUNT.** This read
+    /// `prefix(1200)` after the FIRST `addLocalMonitorForEvents` in the
+    /// file. On 2026-12-23 a second monitor was installed above the first —
+    /// space, for `Next residue` — and the window slid onto it: the test
+    /// failed reporting that the modifier monitor swallows `flagsChanged`,
+    /// which it does not and never did. A window measured in characters
+    /// cannot say which monitor it landed on. These slice between two
+    /// anchors that are in the source for their own reasons.
     @Test("the monitor passes the event on")
     func theMonitorIsTransparent() throws {
         let host = try AppSurfaceTests.code(
             at: "Sources/GAWPRender/MetalLayerHost.swift")
-        guard let r = host.range(of: "addLocalMonitorForEvents") else {
-            Issue.record("the monitor is gone")
+        guard let start = host.range(of: "matching: .flagsChanged"),
+              let end = host.range(of: "let l = displayLink(target: self")
+        else {
+            Issue.record("the modifier monitor, or the line after it, is gone")
             return
         }
-        let body = String(host[r.upperBound...].prefix(1200))
+        let body = String(host[start.upperBound..<end.lowerBound])
+        // **THE SLICE IS THE RIGHT ONE**, or everything below is vacuous: a
+        // range that ended up empty, or that missed the closure, would pass
+        // every check in this test.
+        #expect(body.contains("onModifiers"),
+                "the slice between the anchors is not the modifier monitor")
         let swallowed = "the modifier monitor swallows `flagsChanged`, "
             + "which takes ⌘-click's additive select and the menu shortcuts "
             + "with it"
         #expect(!body.contains("return nil"), "\(swallowed)")
+    }
+
+    /// **AND THE ONE MONITOR THAT DOES SWALLOW IS GATED.**
+    ///
+    /// The companion to the test above, and the reason it had to become
+    /// precise rather than be relaxed. Space IS taken from the responder
+    /// chain — that is how `Next residue` reaches a view which is never
+    /// first responder — and taking it unconditionally would delete the
+    /// spaces from `zoom the view to 20 angstroms` as the user typed them.
+    /// The guard is the whole of the safety, so the guard is what is
+    /// asserted: an empty field, and no modifiers.
+    @Test("the space monitor takes the key only from an empty field")
+    func theSpaceMonitorIsGated() throws {
+        let host = try AppSurfaceTests.code(
+            at: "Sources/GAWPRender/MetalLayerHost.swift")
+        guard let start = host.range(of: "matching: .keyDown"),
+              let end = host.range(of: "matching: .flagsChanged")
+        else {
+            let missing = "the space monitor is gone, or no longer sits "
+                + "above the modifier monitor"
+            Issue.record("\(missing)")
+            return
+        }
+        let body = String(host[start.upperBound..<end.lowerBound])
+        #expect(body.contains("onNextResidue"),
+                "the slice between the anchors is not the space monitor")
+        // It swallows — that is the point of it.
+        let passed = "the space monitor passes space on, so the field gets "
+            + "a space as well as the view getting a step"
+        #expect(body.contains("return nil"), "\(passed)")
+        // And only behind both halves of the guard.
+        let ungated = "the space monitor takes space from a field with "
+            + "text in it, which deletes spaces as a sentence is typed"
+        #expect(body.contains("field.string.isEmpty"), "\(ungated)")
+        let chords = "the space monitor does not check the modifiers, so "
+            + "it eats ⌘-space and every other chord through space"
+        #expect(body.contains("isDisjoint"), "\(chords)")
+        #expect(body.contains("49"),
+                "the space monitor no longer tests for the space key code")
     }
 
     /// **AND THE APP SPELLS NO GESTURE OF ITS OWN**, which is the argument

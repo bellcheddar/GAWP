@@ -30244,3 +30244,89 @@ has got past me three times was skipped in silence. Inverting it found that in
 one run: appending that fragment to the README changed nothing. The gate is
 gone and the baseline is what keeps a broad net quiet; the same inversion now
 fails with `✘ README.md: at model 1`.
+
+## Space steps to the next residue — the first live keyboard binding
+
+`NavigationBindings` has carried keyboard rows since it was written and every
+one of them was `.planned` for one reason: *"no view is ever first responder;
+the command field holds focus."* That reason is still true. `Next residue`
+does not overturn it — it goes around it the way `onModifiers` goes around the
+same problem for `flagsChanged`, with a local event monitor that sees the key
+before the focused field does.
+
+**What makes that safe for space and not for the arrows** is what a space is
+worth in an empty field. A monitor that swallowed every space would delete the
+spaces from `zoom the view to 20 angstroms` as it was typed — a far worse
+defect than having no stepper. The monitor takes the key only while the
+focused text view is EMPTY, where the keystroke would otherwise insert a
+leading space, and no sentence in the language begins with one. One character
+typed and space is the field's again. The arrow rows cannot borrow this
+argument: arrows move the insertion point in text the user is editing, so they
+stay planned.
+
+The step writes `pan the view to x y z` through `PivotRecentre`, the pan
+formatter that round-trips — the same sentence the double-tap writes, so there
+is no new verb, no parser change and no corpus template. The cursor it steps
+from lives on `Engine`, written by both routes that centre the view, so a
+space after a double-tap continues from the residue under the pointer rather
+than from a count of its own.
+
+### The test that passed in 21 ms having tested nothing
+
+`nextAnchored` steps OVER a residue with no atoms rather than stopping on one:
+a walk that stopped would park on the first disordered loop in the file and
+make space a dead key with nothing on screen to explain it. The first version
+of the positive control asked 1UBQ for an atomless residue and returned early
+when it found none — and 1UBQ has none by construction, which the suite
+forty lines above already asserts (`everyResidue`: all of them anchor). It
+passed in 21 ms with the branch unverified.
+
+Rewritten to scan the larger fixtures, to fail loudly when none of them can
+exercise the branch, and to distinguish the two cases that look alike — a gap
+in the middle, which must be stepped over, and a gap running to the end of the
+file, which is the stop-at-the-end case. It now takes 849 ms, and the timing
+difference is itself the evidence it stopped being a no-op. Inverted: with the
+skip made a stop, it fails at both assertions.
+
+### A window measured in characters landed on the wrong monitor
+
+`NavigationHintTests.theMonitorIsTransparent` asserted that the modifier
+monitor never returns nil, by reading `prefix(1200)` after the FIRST
+`addLocalMonitorForEvents` in the file. Installing the space monitor above it
+slid that window onto the new monitor, and the test failed reporting that the
+modifier monitor swallows `flagsChanged` — which it does not and never did.
+Both tests now slice between two anchors that exist in the source for their
+own reasons, and each asserts that its slice is the one it means before
+asserting anything about the contents. The companion test is new: the one
+monitor that DOES swallow is checked for both halves of its guard.
+
+### Two wording fixes the panel made visible
+
+Putting the bindings in columns beside each other showed up two places where
+the table said the same thing two ways. The trackpad's move row was `⇧-drag`
+while its turn row one line above was `click-drag`, so one hand appeared to
+have two gestures for one motion; it is `⇧-click-drag` now, because a trackpad
+has no dragging without a click. And the re-centre said `two-finger
+double-tap` on the trackpad against `double-click it` on the mouse — dropping
+the `it` that marks a row needing a target, and naming a finger count the code
+does not check, since a one-finger double-tap arrives on the same `mouseUp`
+and always did. It is `double-tap it`.
+
+`two-finger twist` was NOT shortened, though the panel design wanted the 30 px
+back. The table is the one source three readers share; a panel column is the
+thing that should widen.
+
+### For whoever builds the panel: `held` cannot fill the key column
+
+The obvious way to split a row into a KEY cell and a gesture cell is to read
+`NavigationBinding.held`. It is the wrong field. `held` is a `HeldModifier?`,
+one value, and it answers *"which modifier-hold hint does this row belong
+to"* — not *"what is in the chord"*. `Move the slab` is `⇧⌥-scroll` with
+`held: .option`, so a key column driven by `held` would show ⌥ on a binding
+that needs ⇧⌥, and a user following the panel would thicken the slab instead
+of moving it.
+
+The split has to come from the gesture string: take the leading run of
+modifier glyphs up to the first `-`, and the rest is the gesture. That also
+keeps `⇧-click-drag` and `⇧-drag` splitting correctly into the same ⇧ with
+two different hand motions, which is the whole point of the wording fix above.

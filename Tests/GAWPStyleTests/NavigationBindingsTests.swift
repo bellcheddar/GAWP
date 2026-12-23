@@ -75,8 +75,17 @@ struct NavigationBindingsTests {
         let actions = Set(live.map(\.action))
         #expect(actions == ["Turn the figure", "Move the figure", "Zoom",
                             "Centre on a residue", "Thicken the slab",
-                            "Roll", "Move the slab"],
+                            "Roll", "Move the slab", "Next residue"],
                 "the live set changed: \(actions.sorted())")
+        // **AND ONE OF THEM IS A KEYBOARD ROW**, which was true of none of
+        // them until 2026-12-23. `Next residue` is space, through a local
+        // `keyDown` monitor that takes the key only while the focused field
+        // is empty — see `MetalLayerHost.onNextResidue`. Asserted here
+        // because the table's standing claim is that no view is ever first
+        // responder, and a reader of this list is entitled to know which
+        // row is the exception and why.
+        let keys = live.filter { $0.device == .keyboard }.map(\.gesture)
+        #expect(keys == ["space"], "live keyboard rows: \(keys)")
         // The re-centre is live on BOTH devices: macOS reports a two-finger
         // tap as a click on the same `mouseUp`, so routing the mouse row
         // routed the trackpad row too, and claiming one without the other
@@ -167,9 +176,17 @@ struct NavigationBindingsTests {
     /// Marc opened with.
     @Test("holding shift says what shift does, on both devices")
     func shiftHint() {
-        for device in [PointingDevice.mouse, .trackpad] {
+        // **THE TWO DEVICES SAY IT DIFFERENTLY, and that is the fix.**
+        // Both said `⇧-drag moves` until 2026-12-23, while the turn row
+        // one line above said `click-drag` for the trackpad and `drag` for
+        // the mouse. Put side by side in the navigation panel, one hand
+        // appeared to have two different gestures for the same thing.
+        let expected: [PointingDevice: String] = [
+            .mouse: "⇧-drag moves", .trackpad: "⇧-click-drag moves",
+        ]
+        for (device, want) in expected {
             let hint = NavigationBindings.hint(holding: .shift, on: device)
-            #expect(hint == "⇧-drag moves",
+            #expect(hint == want,
                     "\(device.rawValue) says \(hint ?? "nothing") on ⇧")
         }
     }
@@ -206,7 +223,9 @@ struct NavigationBindingsTests {
     @Test("the help section lists each live action once")
     func helpRowsAreOnePerAction() {
         let rows = NavigationBindings.helpRows()
-        #expect(rows.count == 7, "\(rows.count) sections, expected 7")
+        // Eight since 2026-12-23: `Next residue` is the eighth, and the
+        // first that is a key rather than a hand.
+        #expect(rows.count == 8, "\(rows.count) sections, expected 8")
         #expect(Set(rows.map(\.action)).count == rows.count,
                 "an action is listed twice")
         for row in rows {

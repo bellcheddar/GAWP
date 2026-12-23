@@ -11394,6 +11394,21 @@ struct CanvasWorkspace: View {
         var lastScene: SceneState?
         var lastStructure: Structure?
 
+        /// **THE RESIDUE THE VIEW WAS LAST CENTRED ON**, which is what
+        /// space steps from.
+        ///
+        /// On the engine, not in the view, for the reason
+        /// `installHostGestures` gives at length: a closure stored once
+        /// captures the view struct as it was when it was stored, so a
+        /// cursor read through that capture would answer with whatever it
+        /// held at install time, for ever. `lastStructure` is here for the
+        /// same reason and the two are read together.
+        ///
+        /// Written by BOTH routes that centre the view — the double-tap and
+        /// the space step — so stepping continues from wherever the hand
+        /// last put the pivot rather than from a count of its own.
+        var lastCentredResidue: Int?
+
         /// **THE `load` LINES THE VIEW WAS LAST FITTED TO.**
         ///
         /// Fitting the scene to the window was guarded only by "the script
@@ -13429,6 +13444,16 @@ struct CanvasWorkspace: View {
             guard let engine else { return }
             slabMoveBy(fraction, engine)
         }
+        // **SPACE JOINS THEM, and for every reason listed above.**
+        // Re-installed on each load so it never writes through a stale
+        // closure, resolved from the engine rather than a captured
+        // structure, and routed through a sentence like the other four.
+        engine.host.onNextResidue = { [weak engine] in
+            guard let engine,
+                  let line = Self.nextResidueSentence(engine: engine)
+            else { return }
+            onStatement(line)
+        }
     }
 
     /// **⇧⌥-SCROLL CARRIES THE SLAB THROUGH THE MOLECULE, and it is a pan.**
@@ -13565,7 +13590,38 @@ struct CanvasWorkspace: View {
                 of: r, in: s,
                 caID: ViewportLabels.alphaCarbonID(in: s))
         else { return nil }
+        // **AND THE CURSOR MOVES WITH IT.** Space steps from the residue
+        // the view was last centred on, and a double-tap centres the view,
+        // so a double-tap is where the next space starts. Without this line
+        // the two routes keep separate ideas of "here" and the first space
+        // after a double-tap jumps somewhere unrelated.
+        engine.lastCentredResidue = r
         return PivotRecentre.sentence(x: p.x, y: p.y, z: p.z)
+    }
+
+    /// **WHAT SPACE DOES: CENTRE THE VIEW ON THE NEXT RESIDUE ALONG.**
+    ///
+    /// The keyboard half of `Centre on a residue`, and it writes the same
+    /// sentence that gesture does — `pan the view to x y z`, through
+    /// `PivotRecentre`, the one pan formatter that round-trips. No new
+    /// verb, no parser change, no corpus template: the shape the twist and
+    /// the slab-move both turned out to have, and the reason this row could
+    /// be built in an afternoon.
+    ///
+    /// Which residue is next — stepping over atomless ones, stopping at the
+    /// end rather than wrapping — is `ViewportLabels.nextAnchored`, where a
+    /// test can reach it. This holds the cursor and writes the sentence.
+    static func nextResidueSentence(engine: Engine) -> String? {
+        guard let s = engine.lastStructure, s.residueCount > 0 else {
+            return nil
+        }
+        guard let hit = ViewportLabels.nextAnchored(
+                from: (engine.lastCentredResidue ?? -1) + 1, in: s,
+                caID: ViewportLabels.alphaCarbonID(in: s))
+        else { return nil }
+        engine.lastCentredResidue = hit.residue
+        return PivotRecentre.sentence(x: hit.point.x, y: hit.point.y,
+                                      z: hit.point.z)
     }
 
     private func handleViewportClick(_ px: Int, _ py: Int, adding: Bool) {

@@ -221,3 +221,121 @@ struct PivotAnchorTests {
         #expect(differed > 20, "\(blind)")
     }
 }
+
+/// **WHAT THE SPACE KEY STEPS THROUGH**, Marc 2026-12-23.
+///
+/// `ViewportLabels.nextAnchored` is the only part of the step a test can
+/// reach — the monitor needs a window and the app target is not testable —
+/// and it is also the only part with a bug to find. Both of its behaviours
+/// are failure modes first: a walk that stops on an atomless residue makes
+/// space a dead key, and a walk that wraps flies the camera the length of
+/// the molecule on one press.
+@Suite("where the space key steps")
+struct NextResidueStepTests {
+
+    @Test("it walks every residue of 1UBQ in order, once each")
+    func walksTheChain() throws {
+        let s = try VectorFigureTests.structure("1ubq.cif")
+        let caID = ViewportLabels.alphaCarbonID(in: s)
+        var seen: [Int] = []
+        var cursor = -1
+        while let hit = ViewportLabels.nextAnchored(
+                from: cursor + 1, in: s, caID: caID) {
+            seen.append(hit.residue)
+            cursor = hit.residue
+        }
+        let walked = "the walk visited \(seen.count) of \(s.residueCount) "
+            + "residues, first \(seen.prefix(3)) last \(seen.suffix(3))"
+        #expect(seen == Array(0..<s.residueCount), "\(walked)")
+        // **AND THE WALK ENDS.** The loop above terminating is itself the
+        // assertion that it does not wrap; this says so out loud, because a
+        // wrapping walk would have hung the test rather than failed it.
+        #expect(ViewportLabels.nextAnchored(
+            from: s.residueCount, in: s, caID: caID) == nil,
+            "the walk wrapped past the last residue")
+    }
+
+    /// **THE POSITIVE CONTROL, AND THE FIRST VERSION OF IT WAS A NO-OP.**
+    ///
+    /// This asked 1UBQ for an atomless residue, and returned early when it
+    /// found none. It passed in 21 ms having tested nothing — and 1UBQ has
+    /// none by construction: `PivotAnchorTests.everyResidue`, forty lines
+    /// up, asserts that every one of its residues anchors. The skip branch
+    /// in `nextAnchored` was unverified while a green test stood over it.
+    ///
+    /// An atomless residue is a real thing, not a defensive guess:
+    /// `Residue.isObserved` is *"false when the sequence declares this
+    /// residue but no atom was observed — a disordered loop"*, and `atoms`
+    /// is documented as *"Empty when unobserved"*. So the fixture has to be
+    /// one with a disordered loop in it, and the test has to SAY SO when it
+    /// cannot find one, rather than passing quietly.
+    @Test("an atomless residue is stepped over, not stopped on")
+    func skipsTheEmpty() throws {
+        // Ordered worst-behaved first: a spike and a GPCR are the structures
+        // most likely to carry unmodelled loops.
+        let candidates = ["6vxx.cif", "2rh1.cif", "5va2.cif", "1bl8.cif",
+                          "1n8z.cif", "1hho.cif"]
+        var exercised = 0
+        var checked: [String] = []
+        for name in candidates {
+            guard let s = try? VectorFigureTests.structure(name) else {
+                continue
+            }
+            checked.append(name)
+            let caID = ViewportLabels.alphaCarbonID(in: s)
+            let gaps = (0..<s.residueCount).filter {
+                s.residues[$0].atoms.isEmpty
+            }
+            guard let gap = gaps.first else { continue }
+            // **STEPPED OVER, AND TO THE RIGHT PLACE.** Asking from the gap
+            // itself must return a LATER residue, never the gap and never
+            // nil — unless the gap runs to the end of the file, which is
+            // itself the stop-at-the-end case and not this one.
+            let hit = ViewportLabels.nextAnchored(from: gap, in: s,
+                                                  caID: caID)
+            let tailIsAllGap = (gap..<s.residueCount).allSatisfy {
+                s.residues[$0].atoms.isEmpty
+            }
+            if tailIsAllGap {
+                let ran = "\(name): residue \(gap) begins an unobserved "
+                    + "tail, so the walk should stop, and it returned "
+                    + "\(String(describing: hit?.residue))"
+                #expect(hit == nil, "\(ran)")
+            } else {
+                let stopped = "\(name): the walk stopped on residue "
+                    + "\(gap), which has no atoms, instead of stepping "
+                    + "over it to \(String(describing: hit?.residue))"
+                #expect(hit != nil, "\(stopped)")
+                #expect(hit.map { $0.residue > gap } == true, "\(stopped)")
+            }
+            exercised += 1
+        }
+        // **THE CONTROL ITSELF.** If no fixture on this machine has an
+        // unobserved residue then the branch above never ran, and this test
+        // is the no-op its first version was. Fail, rather than pass in
+        // silence.
+        let none = "none of the fixtures read (\(checked.joined(separator: ", "))) has an atomless residue, so the skip branch was never exercised and this test proves nothing"
+        #expect(exercised > 0, "\(none)")
+    }
+
+    /// **THE INVERTED CHECK.** A walker that returned nil for everything
+    /// would pass "it stops at the end" and "it skips the empty" both. The
+    /// first residue must actually come back.
+    @Test("it does not simply refuse everything")
+    func givesSomethingBack() throws {
+        let s = try VectorFigureTests.structure("1ubq.cif")
+        let caID = ViewportLabels.alphaCarbonID(in: s)
+        let first = try #require(
+            ViewportLabels.nextAnchored(from: 0, in: s, caID: caID),
+            "nothing anchors in 1UBQ at all")
+        #expect(first.residue == 0, "the walk starts at \(first.residue)")
+        let stubbed = "residue 0 anchors at the origin, which is the value "
+            + "a stubbed anchor returns"
+        #expect(first.point != SIMD3<Float>(repeating: 0), "\(stubbed)")
+        // A negative cursor is what an unset one becomes: `(nil ?? -1) + 1`.
+        let fromNegative = ViewportLabels.nextAnchored(
+            from: -5, in: s, caID: caID)
+        #expect(fromNegative?.residue == 0,
+                "a cursor before the chain did not clamp to its start")
+    }
+}

@@ -195,6 +195,38 @@ public enum ViewportLabels {
         return sum / Float(res.atoms.count)
     }
 
+    /// **THE NEXT RESIDUE ALONG THAT CAN BE CENTRED ON**, at or after
+    /// `from`, with the point to centre on — what the space key steps
+    /// through.
+    ///
+    /// Here rather than in `GAWPApp` because the app target is not
+    /// testable: `PivotAnchorTests`' own header says so, and the two
+    /// behaviours below are the only ones in the step with a bug to find.
+    /// The app keeps the cursor and writes the sentence; this decides which
+    /// residue is next.
+    ///
+    /// **AN ATOMLESS RESIDUE IS STEPPED OVER.** `anchor(of:)` returns nil
+    /// for a residue with no atoms, and a caller that treated that as the
+    /// end of the walk would park on the first such residue in the file and
+    /// never move again — space becoming a dead key with nothing on screen
+    /// to explain it. Structures carry these: a chain terminator or an
+    /// unmodelled gap is a residue record with an empty atom list.
+    ///
+    /// **AND THE WALK STOPS, RATHER THAN WRAPPING.** nil at the end of the
+    /// chain, so one press at the C-terminus does nothing instead of flying
+    /// the camera back to the N-terminus, which reads as a bug the first
+    /// time it happens.
+    public static func nextAnchored(
+        from: Int, in s: Structure, caID: Int32?
+    ) -> (residue: Int, point: SIMD3<Float>)? {
+        var r = max(0, from)
+        while r < s.residueCount {
+            if let p = anchor(of: r, in: s, caID: caID) { return (r, p) }
+            r += 1
+        }
+        return nil
+    }
+
     /// The `CA` name id for this structure, or nil when it has none.
     ///
     /// Exposed with `anchor` so a caller cannot look it up differently:

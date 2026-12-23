@@ -73,6 +73,27 @@ public final class MetalLayerHost {
     /// could not type-check at all.
     public var onRoll: ((Float) -> Void)?
 
+    /// **SPACE STEPS THE VIEW TO THE NEXT RESIDUE** — Marc, 2026-12-23,
+    /// the last row of the navigation panel's "move the view" group and the
+    /// FIRST keyboard row in `NavigationBindings` ever to leave `.planned`.
+    ///
+    /// Every keyboard row in that table carries the same reason for being
+    /// planned — *"no view is ever first responder; the command field holds
+    /// focus"* — and that reason is still true. This row does not overturn
+    /// it; it goes around it, the way `LayerBackedView.onModifiers` goes
+    /// around the identical problem for `flagsChanged`: a LOCAL event
+    /// monitor sees the key before the focused field does.
+    ///
+    /// **WHICH IS ONLY SAFE BECAUSE OF WHAT SPACE IS WORTH IN AN EMPTY
+    /// FIELD.** A monitor that swallowed every space would take the spaces
+    /// out of `zoom the view to 20 angstroms` as it was typed, which is a
+    /// far worse defect than having no stepper. The monitor takes space
+    /// only while the focused text view is EMPTY, where the keystroke would
+    /// otherwise insert a leading space — and no sentence in the language
+    /// begins with one. The moment a single character is typed, space is
+    /// the field's again. See the guard in `viewDidMoveToWindow`.
+    public var onNextResidue: (() -> Void)?
+
     /// **⇧⌥-SCROLL MOVES THE SLAB THROUGH THE MOLECULE**, in notches —
     /// concept D's second depth row, and the last one whose sentence
     /// already existed.
@@ -296,6 +317,11 @@ public struct MetalCanvas: NSViewRepresentable {
         public var onModifiers: ((Bool, Bool) -> Void)?
         private var flagsMonitor: Any?
 
+        /// The space-key monitor. Installed and torn down with
+        /// `flagsMonitor` rather than on its own schedule: two monitors with
+        /// two lifecycles is how one of them outlives its window.
+        private var keyMonitor: Any?
+
             /// Whether any Metal view has ever been placed in a window.
         ///
         /// A GUI session can exist while a process still cannot obtain a
@@ -315,7 +341,42 @@ public struct MetalCanvas: NSViewRepresentable {
             // over a viewport that is not on screen.
             if let m = flagsMonitor { NSEvent.removeMonitor(m) }
             flagsMonitor = nil
+            if let m = keyMonitor { NSEvent.removeMonitor(m) }
+            keyMonitor = nil
             guard window != nil else { link = nil; return }
+            // **SPACE, AND ONLY INTO AN EMPTY FIELD.** See
+            // `MetalLayerHost.onNextResidue` for why this is a monitor and
+            // why the empty-field test is the whole of its safety.
+            keyMonitor = NSEvent.addLocalMonitorForEvents(
+                matching: .keyDown
+            ) { [weak self] event in
+                guard let self, let w = self.window, event.window === w,
+                      event.keyCode == 49
+                else { return event }
+                // Bare space only. ⌘-space is Spotlight, ⌥-space and
+                // ⇧-space belong to whatever else claims them, and a chord
+                // this view does not know about is not this view's to eat.
+                let held = event.modifierFlags
+                    .intersection(.deviceIndependentFlagsMask)
+                guard held.isDisjoint(with: [.command, .option,
+                                             .control, .shift])
+                else { return event }
+                // **THE FIELD IS ASKED, NOT A COPY OF IT.** The first
+                // responder is read at the moment of the press rather than
+                // mirrored into this view, because a mirrored copy is the
+                // stale-capture defect `onDoubleClick` documents. A focused
+                // button is left alone on purpose: space activates a button
+                // in AppKit and breaking that to add a stepper is a bad
+                // trade.
+                guard let field = w.firstResponder as? NSTextView,
+                      field.string.isEmpty
+                else { return event }
+                self.host?.onNextResidue?()
+                // Swallowed. Returning the event would step the view AND
+                // put a space in the field, which is the defect this guard
+                // exists to prevent.
+                return nil
+            }
             flagsMonitor = NSEvent.addLocalMonitorForEvents(
                 matching: .flagsChanged
             ) { [weak self] event in
