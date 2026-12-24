@@ -345,12 +345,31 @@ extension NavigationPanelTests {
     /// the pill, AND `resetSession` puts it back to the pill rather than to
     /// the card. A reset that opened the panel would quietly undo the
     /// decision on every new session, and nothing else would notice.
+    /// **THIS READ THE SOURCE AND HAS BEEN MADE TO RUN THE DECISION.**
+    ///
+    /// It asserted `shell.contains("var navigationMinimised = true")`, and
+    /// on 2026-12-24 it went red for an edit that did not change the
+    /// behaviour: the literal became an expression evaluating to `true`. A
+    /// prose match fails when the spelling moves and passes when the
+    /// MEANING moves, which is the wrong way round. `startsMinimised` is a
+    /// function in `GAWPStyle` now and this calls it.
     @Test("the panel opens minimised, and a reset leaves it that way")
     func startsMinimised() throws {
+        #expect(NavigationPanel.startsMinimised(launchArguments: []),
+                "the navigation panel no longer starts as its pill")
+        #expect(NavigationPanel.startsMinimised(
+                    launchArguments: ["GAWP", "--open", "1atp"]),
+                "an ordinary launch no longer starts as the pill")
+        // The one thing that opens it, and the reason it has to: `--navrow`
+        // names a row INSIDE the card.
+        #expect(!NavigationPanel.startsMinimised(
+                    launchArguments: ["GAWP", "--navrow", "Move the figure"]),
+                "--navrow left the card shut, so it photographs the pill")
+
+        // And nothing in the app opens it behind the decision's back --
+        // `resetSession` puts it back to the pill rather than to the card.
         let shell = try AppSurfaceTests.code(
             at: "Sources/GAWPApp/GAWPApp.swift")
-        #expect(shell.contains("var navigationMinimised = true"),
-                "the navigation panel no longer starts as its pill")
         #expect(!shell.contains("navigationMinimised = false"),
                 "something sets the panel open; it starts and resets as the pill")
     }

@@ -2,6 +2,7 @@ import Testing
 import Foundation
 import GAWPGrammar
 import GAWPStyle
+import simd
 
 /// The navigation panel's sliders, against the grammar that has to take them.
 ///
@@ -14,6 +15,34 @@ import GAWPStyle
 @Suite("The navigation panel's sliders say things GAWP takes")
 struct NavigationControlTests {
 
+    /// **A CAMERA FOR THE TESTS, DELIBERATELY ORBITED.**
+    ///
+    /// Three of the six controls name an axis of the CANVAS now, so their
+    /// sentence depends on where the camera is and these tests have to
+    /// supply one. It is orbited on purpose: with a basis aligned to the
+    /// file's axes, the world-space behaviour this change removed would
+    /// pass every test here by coincidence.
+    ///
+    /// The target is 6XOX's measured centre — 208.9 Å from the world
+    /// origin, the structure whose pan slider threw the molecule out of
+    /// frame at its RESTING value.
+    static let basis = NavigationPanel.ViewBasis(
+        target: SIMD3<Float>(113.4, 117.1, 130.6),
+        right: SIMD3<Float>(0.6, 0.8, 0),
+        up: SIMD3<Float>(-0.48, 0.36, 0.8),
+        forward: SIMD3<Float>(0.64, -0.48, 0.6),
+        forwardPhrase: "about the axis 0.640 -0.480 0.600")
+
+    /// Every control's sentence, with a camera where one is needed. Fails
+    /// rather than skipping if a control returns nothing: a slider that
+    /// cannot say anything even with a basis in hand is the defect this
+    /// suite exists to catch.
+    private func said(_ c: NavigationPanel.Control, at v: Double,
+                      _ action: String) throws -> String {
+        try #require(c.sentence(at: v, basis: Self.basis),
+                     "\(action) wrote no sentence at \(c.readout(at: v))")
+    }
+
     /// **EVERY VALUE, NOT A SAMPLE.** The ranges are small enough to walk
     /// whole — 73 steps for a roll, 79 for a zoom — so there is no reason to
     /// spot-check. A negative value is the case that would break first:
@@ -22,18 +51,21 @@ struct NavigationControlTests {
     @Test("every value of every slider parses")
     func everyValueParses() throws {
         var checked = 0
-        for (action, c) in NavigationPanel.controls {
-            for v in c.values {
-                let said = c.sentence(at: v)
-                #expect(throws: Never.self,
-                        "\(action) at \(c.readout(at: v)) says '\(said)', which GAWP refuses") {
-                    try Canon.parse(said)
+        for (action, cs) in NavigationPanel.controls {
+            for c in cs {
+                for v in c.values {
+                    let line = try said(c, at: v, action)
+                    #expect(throws: Never.self,
+                            "\(action) at \(c.readout(at: v)) says '\(line)', which GAWP refuses") {
+                        try Canon.parse(line)
+                    }
+                    checked += 1
                 }
-                checked += 1
             }
         }
-        #expect(checked > 300,
-                "only \(checked) values walked; the six controls carry far more than that")
+        // Was 300 for six controls; the translate row carries three now.
+        #expect(checked > 400,
+                "only \(checked) values walked; the controls carry far more than that")
     }
 
     /// **AND THE ENDS AND THE DEFAULT, NAMED.** `everyValueParses` would
@@ -42,13 +74,15 @@ struct NavigationControlTests {
     /// writes if someone opens a row and drags nothing.
     @Test("each slider's two ends and its resting value parse")
     func endsParse() throws {
-        for (action, c) in NavigationPanel.controls {
-            for (what, v) in [("lowest", c.lowest), ("highest", c.highest),
-                              ("start", c.start)] {
-                let said = c.sentence(at: v)
-                #expect(throws: Never.self,
-                        "\(action) at its \(what) says '\(said)'") {
-                    try Canon.parse(said)
+        for (action, cs) in NavigationPanel.controls {
+            for c in cs {
+                for (what, v) in [("lowest", c.lowest), ("highest", c.highest),
+                                  ("start", c.start)] {
+                    let line = try said(c, at: v, action)
+                    #expect(throws: Never.self,
+                            "\(action) at its \(what) says '\(line)'") {
+                        try Canon.parse(line)
+                    }
                 }
             }
         }
@@ -59,13 +93,52 @@ struct NavigationControlTests {
     /// records 44.99999. Both come from `number(_:)`, and this holds that
     /// they do rather than trusting that they do.
     @Test("the readout's number is the sentence's number")
-    func readoutMatchesSentence() {
-        for (action, c) in NavigationPanel.controls {
-            for v in c.values {
-                let n = c.number(v)
-                #expect(c.readout(at: v) == n + c.unit, "\(action) readout")
-                #expect(c.sentence(at: v).contains(n),
-                        "\(action): '\(c.sentence(at: v))' does not contain \(n)")
+    func readoutMatchesSentence() throws {
+        for (action, cs) in NavigationPanel.controls {
+            for c in cs {
+                // **ONLY THE FIXED CONTROLS, and the reason is the point of
+                // the change.** A pan slider reading `12 Å` writes
+                // `pan the view to 121.6 126.7 130.6`: the readout is an
+                // offset along the canvas and the sentence is a position in
+                // the file, so the digits CANNOT match and a test that
+                // demanded they did would be asserting the old defect. What
+                // replaces it for those three is
+                // `ViewAxisPanTests.noDiagonal`, which checks the distance
+                // moved is the number on the slider.
+                guard c.motion == .fixed else { continue }
+                for v in c.values {
+                    let n = c.number(v)
+                    let line = try said(c, at: v, action)
+                    #expect(c.readout(at: v) == n + c.unit, "\(action) readout")
+                    #expect(line.contains(n),
+                            "\(action): '\(line)' does not contain \(n)")
+                }
+            }
+        }
+    }
+
+    /// **AND THE OFFSET A PAN SLIDER PROMISES IS THE DISTANCE IT MOVES.**
+    ///
+    /// The readout test above cannot speak for the three camera-relative
+    /// controls, so this is their half of it: the slider says 12 Å, and the
+    /// target it writes is 12 Å from the one it started at. Without this,
+    /// dropping the number on the floor entirely would pass the suite.
+    @Test("a pan slider moves the distance its readout claims")
+    func panMovesWhatItSays() throws {
+        for (action, cs) in NavigationPanel.controls {
+            for c in cs {
+                guard case .pan = c.motion else { continue }
+                for v in c.values {
+                    let line = try said(c, at: v, action)
+                    let n = line.split(separator: " ").compactMap { Float($0) }
+                    #expect(n.count == 3, "three coordinates in '\(line)'")
+                    guard n.count == 3 else { continue }
+                    let moved = simd_length(SIMD3(n[0], n[1], n[2])
+                                            - Self.basis.target)
+                    let want = Float(abs(c.snapped(v)))
+                    #expect(abs(moved - want) < 0.2,
+                            "\(action) \(c.label) says \(c.readout(at: v)) and moved \(moved) Å")
+                }
             }
         }
     }

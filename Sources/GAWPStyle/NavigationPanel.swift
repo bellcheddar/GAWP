@@ -16,6 +16,7 @@
 // in the app target.
 
 import Foundation
+import simd
 
 public enum NavigationPanel {
 
@@ -29,18 +30,24 @@ public enum NavigationPanel {
         /// The sentence this row writes, where it writes one. Chrome rows —
         /// a workspace, a panel toggle — change no figure and say nothing.
         public let sentence: String?
-        /// The slider this row opens to, where it has one. Concept R: a row
-        /// expands to the control that does the same thing without the
-        /// gesture, and shows the sentence it will write.
-        public let control: Control?
+        /// The sliders this row opens to. Concept R: a row expands to the
+        /// controls that do the same thing without the gesture, and shows
+        /// the sentence each will write.
+        ///
+        /// **A LIST, because a translation has three axes.** This was one
+        /// optional `Control`, which is why `Move the figure` had a slider
+        /// for x and none for y or z -- the model could not hold them.
+        /// Marc, 2026-12-24: *"the translation sliders y and z need
+        /// adding"*.
+        public let controls: [Control]
 
         public init(name: String, keys: String, hand: String,
-                    sentence: String? = nil, control: Control? = nil) {
+                    sentence: String? = nil, controls: [Control] = []) {
             self.name = name
             self.keys = keys
             self.hand = hand
             self.sentence = sentence
-            self.control = control
+            self.controls = controls
         }
     }
 
@@ -65,12 +72,35 @@ public enum NavigationPanel {
         /// Where the handle sits before anyone has dragged it.
         public let start: Double
         /// Builds the sentence for a value. One `%@`, filled with the
-        /// number as the grammar spells it.
+        /// number as the grammar spells it. EMPTY for a control whose
+        /// sentence depends on where the camera is -- see `motion`.
         public let template: String
+        /// **WHAT THE SLIDER IS A SLIDER OF.**
+        ///
+        /// A `.fixed` control's sentence is its template and nothing else,
+        /// which is right for a distance or a clip thickness: those are
+        /// absolute quantities and mean the same wherever the camera sits.
+        ///
+        /// A pan and a roll do NOT. Their sentence has to be computed from
+        /// the camera's own basis, because the axis the user is pointing at
+        /// is the canvas's and the sentence has to name the file's. The view
+        /// holds the camera and `CommandLayer.axisPan` / `.viewRoll` do the
+        /// arithmetic; this field is how a row says which it needs.
+        public let motion: Motion
+
+        public enum Motion: Sendable, Equatable {
+            /// The template, filled in. Absolute, camera-independent.
+            case fixed
+            /// An offset in ångströms along one axis OF THE CANVAS.
+            case pan(CommandLayer.ViewAxis)
+            /// Degrees about the axis the camera looks along.
+            case roll
+        }
 
         public init(label: String, unit: String,
                     lowest: Double, highest: Double, step: Double,
-                    start: Double, template: String) {
+                    start: Double, template: String = "",
+                    motion: Motion = .fixed) {
             self.label = label
             self.unit = unit
             self.lowest = lowest
@@ -78,21 +108,79 @@ public enum NavigationPanel {
             self.step = step
             self.start = start
             self.template = template
+            self.motion = motion
         }
 
         /// **INTEGERS WHERE THE STEP IS WHOLE.** `turn the view 45.0 degrees`
         /// parses, but the margin would then carry a figure nobody typed
         /// that way, and the readout would disagree with the sentence.
+        /// The value the slider actually commits to, as a NUMBER.
+        ///
+        /// `number` already snapped to the step on its way to a string, and
+        /// a camera-relative control needs the same value as a `Double` to
+        /// do arithmetic with. Factored out rather than repeated: two
+        /// snappings that drift would put one figure in the readout and a
+        /// different one in the camera, which is the defect
+        /// `CommandLayer.coordinate`'s own comment records from the drag
+        /// card.
+        public func snapped(_ v: Double) -> Double {
+            (v / step).rounded() * step
+        }
+
         public func number(_ v: Double) -> String {
-            let snapped = (v / step).rounded() * step
+            let snapped = snapped(v)
             if step == step.rounded() && snapped == snapped.rounded() {
                 return String(Int(snapped.rounded()))
             }
             return String(format: "%.1f", snapped)
         }
 
-        public func sentence(at v: Double) -> String {
-            template.replacingOccurrences(of: "%@", with: number(v))
+        /// **THE SENTENCE, WHICH FOR A PAN OR A ROLL NEEDS A CAMERA.**
+        ///
+        /// This lives here and not in `NavigationPanelView` for the reason
+        /// the file's header gives: everything with a decision in it is
+        /// testable, and in this package that means it is in `GAWPStyle`.
+        /// Written in the view, the switch below would have been reachable
+        /// only by running the app, and `NavigationControlTests` could no
+        /// longer walk every slider value -- it would have had to skip the
+        /// camera-relative ones, which are exactly the ones that changed.
+        ///
+        /// Nil when a camera is needed and none is supplied. The splash
+        /// screen has no camera; a sentence computed from an absent basis
+        /// would be a lie or a NaN.
+        public func sentence(at v: Double, basis: ViewBasis?) -> String? {
+            sentence(at: v, basis: basis, others: [:])
+        }
+
+        /// **AND THE ROW'S OTHER SLIDERS, because one `pan` line carries
+        /// all three.**
+        ///
+        /// `others` is the row's values keyed by axis. A pan's sentence is
+        /// built from every one of them at once: `replaceTrailingCamera`
+        /// replaces a trailing `pan` rather than appending, so a sentence
+        /// naming only its own axis would discard the other two the moment
+        /// it was written. `CommandLayer.canvasPan` carries the reasoning.
+        public func sentence(at v: Double, basis: ViewBasis?,
+                             others: [CommandLayer.ViewAxis: Double])
+            -> String? {
+            switch motion {
+            case .fixed:
+                return template.replacingOccurrences(of: "%@",
+                                                     with: number(v))
+            case .pan(let axis):
+                guard let b = basis else { return nil }
+                var v3 = others
+                v3[axis] = snapped(v)
+                return CommandLayer.canvasPan(
+                    from: b.target, right: b.right, up: b.up,
+                    forward: b.forward,
+                    across: v3[.across] ?? 0, upward: v3[.up] ?? 0,
+                    towards: v3[.towards] ?? 0)
+            case .roll:
+                guard let b = basis else { return nil }
+                return CommandLayer.viewRoll(degrees: snapped(v),
+                                             about: b.forwardPhrase)
+            }
         }
 
         /// The readout beside the label: the number with its unit.
@@ -114,32 +202,117 @@ public enum NavigationPanel {
     /// `NavigationBindings`, so a row that loses its binding loses its
     /// slider with it rather than becoming a control for a gesture the app
     /// no longer has. `controlsAreReachable` holds that over this table.
-    public static let controls: [String: Control] = [
-        "Turn the figure": Control(
-            label: "roll about z", unit: "°",
+    public static let controls: [String: [Control]] = [
+        // **THE TWO ROLLS TURN ABOUT THE AXIS THE EYE LOOKS ALONG**, not
+        // about the file's z. `about z` is a roll only while the camera has
+        // not been orbited; after that it is a tumble. See
+        // `CommandLayer.viewRoll`.
+        "Turn the figure": [Control(
+            label: "roll", unit: "°",
             lowest: -180, highest: 180, step: 5, start: 0,
-            template: "turn the view %@ degrees about z"),
-        "Move the figure": Control(
-            label: "pan along x", unit: " Å",
-            lowest: -30, highest: 30, step: 1, start: 0,
-            template: "pan the view to %@ 0 0"),
-        "Zoom": Control(
+            motion: .roll)],
+
+        // **THREE AXES, AND EACH MOVES ALONG ITSELF ALONE.**
+        //
+        // This was one slider, `pan the view to %@ 0 0`: a world x, with
+        // the other two components of the target SET TO ZERO. Both halves
+        // were wrong, and `CommandLayer.axisPan` carries the measurement --
+        // the resting value alone threw 6XOX 209 Å out of frame.
+        //
+        // Named for where they point on the screen rather than for a
+        // letter, because the letter was the thing that lied: `x` was the
+        // crystallographer's x, and the slider sat under a heading about
+        // moving the figure across the canvas.
+        "Move the figure": [
+            Control(label: "across the canvas", unit: " Å",
+                    lowest: -30, highest: 30, step: 1, start: 0,
+                    motion: .pan(.across)),
+            Control(label: "up the canvas", unit: " Å",
+                    lowest: -30, highest: 30, step: 1, start: 0,
+                    motion: .pan(.up)),
+            Control(label: "into the screen", unit: " Å",
+                    lowest: -30, highest: 30, step: 1, start: 0,
+                    motion: .pan(.towards)),
+        ],
+
+        "Zoom": [Control(
             label: "distance", unit: " Å",
             lowest: 12, highest: 90, step: 1, start: 30,
-            template: "zoom the view to %@ angstroms"),
-        "Roll": Control(
-            label: "roll about z", unit: "°",
+            template: "zoom the view to %@ angstroms")],
+
+        "Roll": [Control(
+            label: "roll", unit: "°",
             lowest: -180, highest: 180, step: 5, start: 0,
-            template: "turn the view %@ degrees about z"),
-        "Thicken the slab": Control(
+            motion: .roll)],
+
+        // A thickness is a length, not a direction: it means the same from
+        // every angle, so it keeps its template.
+        "Thicken the slab": [Control(
             label: "clip thickness", unit: " Å",
             lowest: 4, highest: 60, step: 1, start: 20,
-            template: "clip the view to %@ angstroms"),
-        "Move the slab": Control(
+            template: "clip the view to %@ angstroms")],
+
+        // **AND THE SLAB MOVES ALONG THE VIEW**, which is the one direction
+        // that moves it at all. `pan the view to 0 0 %@` swept the file's z
+        // through the molecule and zeroed x and y on the way -- the same
+        // defect as the translate row, in the row whose whole purpose is
+        // depth.
+        "Move the slab": [Control(
             label: "slab depth", unit: " Å",
             lowest: -40, highest: 40, step: 1, start: 0,
-            template: "pan the view to 0 0 %@"),
+            motion: .pan(.towards))],
     ]
+
+    /// **THE CARD STARTS AS ITS PILL.** Marc, 2026-12-23. The top-left
+    /// corner is the part of the window this project has twice emptied on
+    /// purpose, so a reference card that opens over the figure every launch
+    /// is the furniture that was removed, returning.
+    ///
+    /// **A FUNCTION RATHER THAN A LITERAL IN THE VIEW, because the test for
+    /// it was reading the source.** `startsMinimised` asserted
+    /// `shell.contains("var navigationMinimised = true")` -- a prose match
+    /// on the app's text, which went red on 2026-12-24 for an edit that did
+    /// not change the behaviour at all: the default became an expression
+    /// that evaluates to `true`. A test that breaks when the spelling moves
+    /// and stays green if the MEANING moves is measuring the wrong thing.
+    /// Here it is a decision with arguments, and the test runs it.
+    ///
+    /// `--navrow` opens the card, because that flag names a row inside it
+    /// and a row inside a pill is not on screen -- the first screenshot
+    /// taken with it photographed the pill and no sliders.
+    public static func startsMinimised(launchArguments: [String]) -> Bool {
+        !launchArguments.contains("--navrow")
+    }
+
+    /// **WHERE THE CAMERA IS POINTING, as much of it as a sentence needs.**
+    ///
+    /// The app fills this in from `FrameCounter`, which is where `pan left`
+    /// reads the same four values -- the gesture that has always panned
+    /// along the canvas correctly. One source, so a slider and a key cannot
+    /// disagree about which way is up.
+    ///
+    /// `forwardPhrase` is a STRING rather than a vector because naming an
+    /// axis is `Camera.axisPhrase`'s job and `GAWPRender` is not a
+    /// dependency of this package. It snaps to `about z` when the numbers
+    /// would say the same, so an un-orbited camera rolls with the short
+    /// sentence a reader would type.
+    public struct ViewBasis: Sendable, Equatable {
+        public let target: SIMD3<Float>
+        public let right: SIMD3<Float>
+        public let up: SIMD3<Float>
+        public let forward: SIMD3<Float>
+        public let forwardPhrase: String
+
+        public init(target: SIMD3<Float>, right: SIMD3<Float>,
+                    up: SIMD3<Float>, forward: SIMD3<Float>,
+                    forwardPhrase: String) {
+            self.target = target
+            self.right = right
+            self.up = up
+            self.forward = forward
+            self.forwardPhrase = forwardPhrase
+        }
+    }
 
     public struct Group: Sendable, Equatable {
         public let title: String
@@ -232,7 +405,7 @@ public enum NavigationPanel {
             return Row(name: action,
                        keys: unique(keys).joined(separator: " or "),
                        hand: unique(hands).joined(separator: " or "),
-                       control: controls[action])
+                       controls: controls[action] ?? [])
         }
     }
 

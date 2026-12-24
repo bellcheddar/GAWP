@@ -28,6 +28,8 @@
 import AppKit
 import SwiftUI
 import GAWPStyle
+import GAWPRender
+import simd
 
 struct NavigationPanelView: View {
     let theme: Theme
@@ -56,11 +58,34 @@ struct NavigationPanelView: View {
 
     /// Which row is open. One at a time: the card is 368 pt wide and two
     /// sliders open at once pushes the rest off the bottom.
-    @State private var open: String?
+    ///
+    /// Seeded from `--navrow <name>` so `shots.sh` can photograph a row's
+    /// sliders. See `FileRequests.launchString`.
+    @State private var open: String? =
+        FileRequests.launchString("--navrow")
 
-    /// Where each slider sits. Keyed by row name, empty until dragged, so
-    /// a control that has never been touched reads its resting value from
-    /// the model rather than from a copy of it here.
+    /// **WHERE THE CAMERA WAS WHEN THE ROW OPENED.**
+    ///
+    /// A pan slider is an offset, and an offset needs something to be an
+    /// offset FROM. Measured against the live camera it is a nudge with an
+    /// absolute readout: drag `across` to 10 and the figure moves 10, drag
+    /// on to 20 and it moves 30 more while the slider says 20, and dragging
+    /// back to 0 moves nothing instead of returning. Anchored here, every
+    /// slider in the row means what it reads, and zero means zero.
+    ///
+    /// Cleared when the row changes, so re-opening a row anchors afresh at
+    /// wherever the figure now is -- the sliders return to their resting
+    /// values at the same moment, and the two have to agree.
+    @State private var anchor: NavigationPanel.ViewBasis?
+
+    /// Where each slider sits. Keyed by ROW NAME AND CONTROL LABEL, empty
+    /// until dragged, so a control that has never been touched reads its
+    /// resting value from the model rather than from a copy of it here.
+    ///
+    /// **THE LABEL IS IN THE KEY BECAUSE A ROW HAS THREE SLIDERS NOW.**
+    /// Keyed by row name alone, the translate row's three axes would have
+    /// shared one stored value and moved together -- which is the diagonal
+    /// motion this change exists to remove, rebuilt in the view.
     @State private var values: [String: Double] = [:]
 
     /// Where the card has been dragged to, from the top-left corner.
@@ -334,11 +359,15 @@ struct NavigationPanelView: View {
     /// it does not. The panel teaches by showing what it is about to say.
     @ViewBuilder
     private func line(_ row: NavigationPanel.Row) -> some View {
-        let opens = row.control != nil || row.sentence != nil
+        let opens = !row.controls.isEmpty || row.sentence != nil
         VStack(alignment: .leading, spacing: 0) {
             Button {
                 guard opens else { return }
-                open = (open == row.name) ? nil : row.name
+                let opening = open != row.name
+                open = opening ? row.name : nil
+                // The row's sliders start from here, and start at rest.
+                anchor = opening ? basis() : nil
+                for c in row.controls { values[key(row, c)] = c.start }
             } label: {
                 HStack(spacing: 8) {
                     Text(row.name)
@@ -370,28 +399,40 @@ struct NavigationPanelView: View {
     @ViewBuilder
     private func opened(_ row: NavigationPanel.Row) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            if let c = row.control {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(c.label)
-                        .font(.system(size: CGFloat(TypeScale.size(.caption))))
-                        .foregroundStyle(swiftUIColour(theme.secondaryText))
-                    Spacer(minLength: 0)
-                    Text(c.readout(at: value(row, c)))
-                        .font(.system(size: CGFloat(TypeScale.size(.caption)),
-                                      weight: .semibold))
-                        .foregroundStyle(swiftUIColour(theme.accent))
-                        .monospacedDigit()
+            if !row.controls.isEmpty {
+                ForEach(row.controls, id: \.label) { c in
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(c.label)
+                            .font(.system(
+                                size: CGFloat(TypeScale.size(.caption))))
+                            .foregroundStyle(
+                                swiftUIColour(theme.secondaryText))
+                        Spacer(minLength: 0)
+                        Text(c.readout(at: value(row, c)))
+                            .font(.system(
+                                size: CGFloat(TypeScale.size(.caption)),
+                                weight: .semibold))
+                            .foregroundStyle(swiftUIColour(theme.accent))
+                            .monospacedDigit()
+                    }
+                    Slider(value: binding(row, c),
+                           in: c.lowest...c.highest, step: c.step)
+                        .controlSize(.mini)
+                        .tint(swiftUIColour(theme.accent))
+                        .disabled(sentence(row, c, at: value(row, c)) == nil)
+                        .accessibilityLabel("\(row.name), \(c.label)")
+                    // **THE SENTENCE, BEFORE IT IS SAID.** The whole
+                    // argument for a slider here is that it is a way of
+                    // SAYING something; showing the line it will write is
+                    // what makes that visible rather than claimed.
+                    //
+                    // A camera-relative control has no sentence until there
+                    // IS a camera, and on the splash screen there is none.
+                    // It says so rather than showing a sentence computed
+                    // from a basis it does not have.
+                    said(sentence(row, c, at: value(row, c))
+                         ?? "no figure on screen to move")
                 }
-                Slider(value: binding(row, c),
-                       in: c.lowest...c.highest, step: c.step)
-                    .controlSize(.mini)
-                    .tint(swiftUIColour(theme.accent))
-                    .accessibilityLabel("\(row.name), \(c.label)")
-                // **THE SENTENCE, BEFORE IT IS SAID.** The whole argument
-                // for a slider here is that it is a way of SAYING
-                // something; showing the line it will write is what makes
-                // that visible rather than claimed.
-                said(c.sentence(at: value(row, c)))
             } else if let sentence = row.sentence {
                 said(sentence)
             }
@@ -418,14 +459,75 @@ struct NavigationPanelView: View {
                          _ c: NavigationPanel.Control) -> Binding<Double> {
         Binding(get: { value(row, c) },
                 set: { v in
-                    values[row.name] = v
-                    onStatement(c.sentence(at: v))
+                    values[key(row, c)] = v
+                    if let said = sentence(row, c, at: v) { onStatement(said) }
                 })
+    }
+
+    private func key(_ row: NavigationPanel.Row,
+                     _ c: NavigationPanel.Control) -> String {
+        "\(row.name)·\(c.label)"
     }
 
     private func value(_ row: NavigationPanel.Row,
                        _ c: NavigationPanel.Control) -> Double {
-        values[row.name] ?? c.start
+        values[key(row, c)] ?? c.start
+    }
+
+    /// **THE SENTENCE A SLIDER WILL SAY, which for a pan or a roll is not
+    /// a property of the slider alone.**
+    ///
+    /// A `.fixed` control's sentence is its template filled in. A pan and a
+    /// roll need the camera: the user is pointing at an axis of the CANVAS
+    /// and the sentence has to name one of the FILE's, which is the whole
+    /// of Marc's *"the xyz needs to be relative to the screen and canvas"*.
+    ///
+    /// Nil when there is no camera. The splash screen has none, and a
+    /// sentence computed from an absent basis would either be a lie or a
+    /// NaN; the slider is disabled and says why instead.
+    private func sentence(_ row: NavigationPanel.Row,
+                          _ c: NavigationPanel.Control,
+                          at v: Double) -> String? {
+        // The anchor if the row is open, and the live camera otherwise --
+        // which is what the collapsed preview of a `--navrow` launch needs.
+        c.sentence(at: v, basis: anchor ?? basis(),
+                   others: siblings(row, besides: c))
+    }
+
+    /// The row's OTHER pan values, keyed by the axis each moves along.
+    /// One `pan` line carries all three; see `NavigationPanel.Control`.
+    private func siblings(_ row: NavigationPanel.Row,
+                          besides c: NavigationPanel.Control)
+        -> [CommandLayer.ViewAxis: Double] {
+        var out: [CommandLayer.ViewAxis: Double] = [:]
+        for other in row.controls where other.label != c.label {
+            if case .pan(let axis) = other.motion {
+                out[axis] = other.snapped(value(row, other))
+            }
+        }
+        return out
+    }
+
+    /// The camera's own three axes and where it is pointing, or nil when
+    /// no figure is on screen.
+    ///
+    /// Read from `FrameCounter.shared`, which is where `pan left` reads the
+    /// same four values -- the gesture that has always panned along the
+    /// canvas correctly. One source, so the slider and the key cannot
+    /// disagree about which way is up.
+    ///
+    /// This is the WHOLE of the app's share of the work: the decision about
+    /// what each slider says lives in `NavigationPanel.Control.sentence`,
+    /// where a test can walk it.
+    private func basis() -> NavigationPanel.ViewBasis? {
+        let f = FrameCounter.shared
+        guard let target = f.cameraTarget, let right = f.cameraRight,
+              let up = f.cameraUp else { return nil }
+        let forward = target - f.cameraEye
+        guard simd_length(forward) > 1e-6 else { return nil }
+        return NavigationPanel.ViewBasis(
+            target: target, right: right, up: up, forward: forward,
+            forwardPhrase: Camera.axisPhrase(simd_normalize(forward)))
     }
 
     private func label(_ row: NavigationPanel.Row) -> String {

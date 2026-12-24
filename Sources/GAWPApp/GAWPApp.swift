@@ -226,6 +226,22 @@ final class FileRequests: ObservableObject {
         return n
     }
 
+    /// The same, for a flag whose argument is a NAME rather than an index.
+    ///
+    /// `--navrow "Move the figure"` opens that row of the navigation panel
+    /// at launch, which is the only way its sliders can be photographed:
+    /// they are inside a disclosure a click opens, and `shots.sh` has no
+    /// hand. `GAWP_SHOTS_ARGS` exists for exactly this, and its own comment
+    /// gives the reason -- *"every defect found in that panel so far has
+    /// been one only looking found"*. The translate row had a slider for x
+    /// and none for y or z for as long as nobody opened it.
+    static func launchString(_ flag: String) -> String? {
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: flag), i + 1 < args.count,
+              !args[i + 1].hasPrefix("--") else { return nil }
+        return args[i + 1]
+    }
+
     @Published var statementRequested: String?
     /// Proposal 5's first mechanism: several statements, submitted in
     /// order, each one still going through `submit` and still landing in
@@ -2026,7 +2042,15 @@ struct ShellView: View {
     ///
     /// Session state, and reset with the rest — back to the pill, not back
     /// to the card, or a new session would undo the choice above.
-    @State private var navigationMinimised = true
+    /// Shut by default -- Marc, 2026-12-23: *"the view group is open and
+    /// the rest are shut"*, and the card itself starts as a pill.
+    ///
+    /// `--navrow` opens it, because a flag that opens a ROW of a card that
+    /// is not on screen opens nothing. The first capture taken with
+    /// `--navrow` photographed the Navigate pill and no sliders at all.
+    @State private var navigationMinimised =
+        NavigationPanel.startsMinimised(
+            launchArguments: CommandLine.arguments)
     /// §2: "Structure badge top left." Empty until something is loaded.
     @State private var structureName: String?
     /// `ANNOTATION.md` §9's track ribbon. Modelled by task 4.10 and never

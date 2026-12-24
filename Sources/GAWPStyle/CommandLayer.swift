@@ -1919,6 +1919,141 @@ extension CommandLayer {
     /// thickness — all three already round-tripped. The only caller of the
     /// two-decimal form was the pan-step sentence below it. Nothing stored
     /// changes and no record moves.
+    /// **THE THREE AXES OF THE CANVAS, not of the depositors' file.**
+    ///
+    /// Marc, 2026-12-24: *"the translation sliders y and z need adding, and
+    /// some of the sliders produce diagonal movement which doesn't make
+    /// sense, the xyz needs to be relative to the screen and canvas"*. All
+    /// three complaints are one defect. `NavigationPanel.controls` wrote
+    /// `pan the view to %@ 0 0`, so the slider set a WORLD x and ZEROED the
+    /// other two components of the target.
+    ///
+    /// The zeroing is the diagonal. A camera frames the molecule, so its
+    /// target sits at the molecule's centre, and a centre is only at the
+    /// world origin by coincidence. Measured over the six featured
+    /// structures: 1ATP 10.6 Å from the origin, 7RPZ 12.7, 1IGT 19.3, 1BNA
+    /// 27.1, 1BL8 79.5, and 6XOX **208.9**. So touching the pan slider on
+    /// the GPCR — at its RESTING value, before any drag, because the resting
+    /// value emits `pan the view to 0 0 0` — threw the molecule 209 Å out of
+    /// frame. On the others it jumped the view sideways and downwards at
+    /// once, which is what a user sees as diagonal.
+    ///
+    /// And `x` meant the file's x. After any orbit the depositors' x is not
+    /// across the screen, so the slider labelled across the canvas moved the
+    /// figure along whatever direction the crystallographer's cell happened
+    /// to put there.
+    ///
+    /// This takes the axis from the CAMERA'S OWN BASIS and adds an offset to
+    /// the target the camera already has, so the other two components are
+    /// carried through untouched rather than set to zero. `relativePan`
+    /// above does exactly this for `pan left`, which is why that gesture
+    /// never had the bug; the slider is the same motion with a number on it.
+    ///
+    /// Pure, and takes the basis as arguments for the reason `relativePan`
+    /// does: `GAWPStyle` cannot see a camera, so the app feeds it one and
+    /// the library stays testable.
+    public enum ViewAxis: String, Sendable, CaseIterable {
+        /// Rightwards across the canvas.
+        case across
+        /// Up the canvas.
+        case up
+        /// Away from the viewer, into the screen.
+        case towards
+    }
+
+    /// **ALL THREE OFFSETS AT ONCE, FROM AN ANCHOR THE SLIDERS SHARE.**
+    ///
+    /// Written one axis at a time first, and that was wrong twice over, for
+    /// one reason: `CommandLayer.replaceTrailingCamera` REPLACES a trailing
+    /// `pan` with the next one rather than appending, so a row's three
+    /// sliders write into a single line.
+    ///
+    /// Computing each from the camera's CURRENT target made every drag a
+    /// nudge wearing an absolute readout. Drag `across` to 10 and the
+    /// target moves 10; drag the same slider on to 20 and it computes from
+    /// the target it just moved, so the figure goes 30 Å while the slider
+    /// says 20 — and dragging back to 0 would move nothing at all rather
+    /// than returning.
+    ///
+    /// So the sentence is built from an ANCHOR — where the camera was when
+    /// the row opened — plus all three of the row's values. Each slider is
+    /// then absolute against the anchor, dragging one leaves the other two
+    /// standing, and zero means zero.
+    public static func canvasPan(from anchor: SIMD3<Float>,
+                                 right: SIMD3<Float>, up: SIMD3<Float>,
+                                 forward: SIMD3<Float>,
+                                 across: Double, upward: Double,
+                                 towards: Double) -> String? {
+        func unit(_ v: SIMD3<Float>) -> SIMD3<Float>? {
+            let l = simd_length(v)
+            guard l > 1e-6, v.x.isFinite, v.y.isFinite, v.z.isFinite
+            else { return nil }
+            return v / l
+        }
+        guard let r = unit(right), let u = unit(up), let f = unit(forward),
+              anchor.x.isFinite, anchor.y.isFinite, anchor.z.isFinite,
+              across.isFinite, upward.isFinite, towards.isFinite
+        else { return nil }
+        let t = anchor + r * Float(across) + u * Float(upward)
+            + f * Float(towards)
+        return "pan the view to \(coordinate(t.x)) \(coordinate(t.y)) "
+            + "\(coordinate(t.z))"
+    }
+
+    public static func axisPan(_ axis: ViewAxis, angstroms: Double,
+                               from target: SIMD3<Float>,
+                               right: SIMD3<Float>, up: SIMD3<Float>,
+                               forward: SIMD3<Float>) -> String? {
+        let direction: SIMD3<Float>
+        switch axis {
+        case .across: direction = right
+        case .up: direction = up
+        case .towards: direction = forward
+        }
+        // A zero or non-finite basis vector would put NaN in the sentence
+        // and NaN in the camera, which renders a blank frame and logs
+        // nothing -- the failure `Camera.turn` guards against by the same
+        // argument. No sentence is a better answer than a poisoned one.
+        let length = simd_length(direction)
+        guard length > 1e-6, direction.x.isFinite,
+              target.x.isFinite, target.y.isFinite, target.z.isFinite,
+              angstroms.isFinite else { return nil }
+        let t = target + (direction / length) * Float(angstroms)
+        return "pan the view to \(coordinate(t.x)) \(coordinate(t.y)) "
+            + "\(coordinate(t.z))"
+    }
+
+    /// **A ROLL IS ABOUT THE AXIS YOU ARE LOOKING ALONG.**
+    ///
+    /// The panel's two roll sliders wrote `turn the view %@ degrees about
+    /// z`, and `Camera.axis` resolves `z` to the FILE's +Z. `Camera.turn`'s
+    /// own comment is explicit that this coincides with the screen only at
+    /// the start: *"for a freshly oriented molecule world +Y is the screen
+    /// vertical"*. After any orbit, a slider labelled `roll about z` tips
+    /// the figure about an axis pointing somewhere into the screen, which
+    /// is a tumble and not a roll.
+    ///
+    /// **AND THE AXIS PHRASE IS NOT SPELLED HERE.** The first version of
+    /// this wrote `about 0.3 0.5 0.8` from `Camera.axis`, which accepts
+    /// three operands — and the PARSER does not: the spelling is `about the
+    /// axis 0.31 0.52 0.79`, and `Canon.parse` refused every sentence this
+    /// produced. Reading the consumer and not the producer is how that got
+    /// written; the test caught it on its first run.
+    ///
+    /// `Camera.axisPhrase` already builds the phrase, snapping to `about z`
+    /// when the numbers would say the same thing — so a camera still
+    /// looking down the file's z rolls with the short sentence and an
+    /// orbited one names its axis. `GAWPStyle` cannot see `GAWPRender`, so
+    /// the app passes the phrase in rather than this file growing a second
+    /// copy of a function that already has tests.
+    public static func viewRoll(degrees: Double,
+                                about axisPhrase: String) -> String? {
+        guard degrees.isFinite, !axisPhrase.isEmpty else { return nil }
+        let n = degrees == degrees.rounded()
+            ? String(Int(degrees)) : String(degrees)
+        return "turn the view \(n) degrees \(axisPhrase)"
+    }
+
     static func coordinate(_ v: Float) -> String {
         let r = (v * 10).rounded() / 10
         return r == r.rounded() ? String(Int(r)) : String(r)
