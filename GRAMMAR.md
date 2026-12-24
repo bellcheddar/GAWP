@@ -867,3 +867,34 @@ checking item 1, not reported by anyone: the earlier note in this session
 that `label the selection` answered "nothing is selected" over a live
 selection did NOT reproduce — four attempts, all correct — and the
 reproducible fault is the one recorded here.
+
+**The reading recommended to Marc on 2026-12-24, when he asked which to
+take: make the words mean the selection.** `the selection` binds to
+`selected`, and refuses when nothing is selected. The argument is not
+preference, it is that this question has already been answered twice in
+this file under other names, both times the same way:
+
+  * `reset the selection` is carved out of the rewrite because collapsing
+    it "turned an honest refusal into a plausible wrong answer".
+  * the 2026-12-19 entry had to stop the rewrites running before the parse
+    at all, because a refusal came back quoting `extend THAT to whole
+    residues` at a person who had typed no such word.
+
+Both are the same defect — the collapse throws away which words were
+typed — and both were fixed by keeping the phrase rather than by patching
+the consequence. Binding it to `selected` generalises those two fixes and
+lets the first carve-out be deleted instead of a third one added.
+
+The narrower reading (keep it a synonym for `that`, but refuse when the
+antecedent was never a selection) removes the wrong answer and leaves the
+phrase meaning something other than what it says. It also still refuses
+`select A` · `colour the protein in blue` · `colour the selection in red`,
+where A is unambiguous and sitting right there. A refusal when the person
+is plainly right is its own defect, smaller than the wrong answer and
+larger than nothing.
+
+Blast radius measured before recommending, not estimated: **no bundled
+`.gawp` script uses the phrase at all** — the only occurrences in the repo
+are the four in `spec-statements-baseline.txt`, which are this file and
+`BUILD.md` quoting themselves. The change is visible only to what a person
+types, so it is a release-note line and not a migration.
