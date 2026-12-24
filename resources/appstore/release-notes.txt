@@ -1,41 +1,18 @@
-Build 87 (1.87).
+Build 88 (1.88).
 
-ELEVEN REPORTS FROM ONE MORNING, AND THREE OF THEM WERE ONE DEFECT
+"THE SELECTION" NOW MEANS THE SELECTION
 
-A nucleotide base came with a rod across its bonds, gaps where its rings
-joined, and a selection outline drawn as a dozen parallel lines. All three
-had one cause: clicking a residue showed it as sticks without taking it out
-of the cartoon, so a filled ring and a glycosidic rung were drawn over the
-chemistry underneath. A residue is drawn one way at a time now, and the
-outline became a single line as a consequence.
+Saying "colour the selection in red" with nothing selected used to colour
+whatever had last been mentioned - on a freshly opened structure, the whole
+protein - and report success. GAWP read those words as a pronoun, so they
+followed the last thing named rather than the last thing selected.
 
-THE DNA DUPLEX STANDS ON ITS HELICAL AXIS
+They now mean what they say. With something selected, the phrase colours
+exactly that. With nothing selected, GAWP says so and shows the way out
+instead of guessing: select something, or click a residue, and "the
+selection" means that from then on. The same correction reaches every
+sentence built on those words - inverting a selection, growing one by a
+distance, and naming one.
 
-Structures that carry DNA now load upright along the helix rather than lying
-diagonally, and the base-pairing hydrogen bonds are drawn and listed on load
-— 45 of them across the bundled dodecamer.
-
-ANTIBODIES STAND IN A Y, WITH ALL SIX CDRs
-
-An antibody loads Fc down and both arms up. CDR2 is found now as well as
-CDR1 and CDR3, on both chains, matching the published IMGT assignments.
-
-SIX STRUCTURES ON THE OPENING SCREEN
-
-Kinase, channel, DNA, antibody, GPCR and KRAS, each a labelled button. The
-antibody, GPCR and KRAS examples are new. KRAS highlights switch I as well
-as switch II.
-
-A RULER THAT SAYS WHICH COLUMN IT MEANS
-
-Numbers under the sequence now carry a tick, so a residue is never read as
-its neighbour.
-
-ALSO
-
-Arrows now meet the loops that leave them, with no gap between. A
-Hydrophobicity button sits beside Chemistry, colouring by Kyte-Doolittle.
-The Ramachandran plot fills its panel. A loading indicator shows while a map
-or structure is on its way. Reopening a closed window restores the session
-it had instead of an empty one, and nothing from the last structure shows
-through the opening screen.
+Pronouns are unchanged. "colour that in red" still refers to whatever was
+last named, which is what makes it useful straight after a show or a colour.
