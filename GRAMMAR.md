@@ -829,3 +829,41 @@ failing on its own reader rather than on the app:
     raw value is `lookAt`, so `look at the selection` would have been
     dropped silently. The guard that the audit found at least fourteen
     controls is what caught that.
+
+### `the selection` with nothing selected — open, ruling requested 2026-12-23
+
+GAWP keeps two ideas of what is being talked about, on purpose.
+`lastSelection` is the ANTECEDENT: every `show`, `colour`, `hide` and
+`select` sets it, so `colour it blue` knows what "it" meant. `selected` is
+what the user actually selected, set only by `select`. The note on
+`selected` records that three readers have already confused the two.
+
+The parser rewrites the words `the selection` into `that`, which resolves
+through the first of those. With something selected that is right — in
+1BNA, `select residue 4 of chain A` then `colour the selection in red`
+colours 22 atoms. With nothing selected it is not. In 1CRN, straight after
+loading:
+
+    colour the selection in red
+      -> the protein red, 327 atoms, reported "ok", 0 notes
+
+It coloured the whole molecule, because the last thing MENTIONED was the
+opening script's `colour the protein by rainbow`.
+
+The rule above already carves out one case for exactly this reason: its own
+note on `reset the selection` says that letting the phrase become `that`
+turned an honest refusal into a plausible wrong answer, "which is the one
+outcome worse than the refusal". That argument was never applied to the
+other verbs.
+
+**Not resolved here, because both readings are specified.** The rewrite is
+deliberate and written down; `selected`'s note specifies the opposite
+meaning just as plainly. `BUILD.md` §6 sends a spec contradiction to Marc,
+and this one went to him as a ruling on 2026-12-23 with the two
+measurements above. Nothing is blocked on the answer.
+
+Measured against build 87 with `--run` on the shipped app. Found while
+checking item 1, not reported by anyone: the earlier note in this session
+that `label the selection` answered "nothing is selected" over a live
+selection did NOT reproduce — four attempts, all correct — and the
+reproducible fault is the one recorded here.
