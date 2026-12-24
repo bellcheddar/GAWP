@@ -1,22 +1,21 @@
-GAWP 1.90 (90) — recent changes
+GAWP 1.91 (91) — recent changes
 
-Build 90 (1.90).
+Build 91 (1.91).
 
-THE EXAMPLE STRUCTURES OPEN ON WHAT MATTERS IN THEM
+THE NAVIGATION PANEL'S SLIDERS MOVE ALONG THE SCREEN
 
-Each of the six structures on the opening screen now arrives with its
-functional regions already coloured and a key naming them. The KRAS example
-opens on its two switches and its nucleotide-binding boxes, the antibody on
-all twelve of its CDRs, the channel on its selectivity filter, the GPCR on
-the CDRs of the fragments it was solved with.
+The Navigate card's "Move the figure" row had one slider, and it moved the
+figure along an axis of the crystallographer's coordinate file rather than
+along the screen - so after turning the figure, the slider labelled as moving
+it sideways sent it off in some other direction entirely.
 
-None of this requires a network. GAWP reads these regions out of the
-sequence as the file loads - but until now only a structure fetched from the
-internet could show them, because the step that turned regions into colour
-sat behind the lookup. A file opened from disk, or any structure at all with
-the network off, was drawn without them while GAWP could still answer
-questions about them.
+It also set the other two axes to zero every time it was touched, which threw
+the figure across the screen diagonally. How far depended on where the
+depositors had placed the molecule: for the GPCR example, 209 angstroms, at
+the slider's resting value, before it had been dragged at all.
 
-Two annotations were wrong and are gone. The GPCR example was labelled with
-two catalytic triads on a subunit that has no catalytic chemistry, found by
-checking every example against what it should show rather than assuming.
+That row now carries three sliders - across the canvas, up the canvas, and
+into the screen - and each one moves along itself alone, measured from where
+the camera was when the row was opened. The slab's depth slider moves along
+the direction you are looking, and the two roll sliders turn about the axis
+you are looking along rather than about a fixed axis of the file.
