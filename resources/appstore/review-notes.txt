@@ -20,7 +20,7 @@ rather than destroying the scene behind it, and an automated check launches
 the real app, closes the window, reopens it and fails the build if the
 welcome screen is on screen or the figure is gone.
 
-ALSO SINCE BUILD 84
+ALSO SINCE THE BUILD YOU REVIEWED
 
 Ordered crystallographic water is hidden when a structure loads, unless the
 user's script asks for it. Potassium channels load with the selectivity
