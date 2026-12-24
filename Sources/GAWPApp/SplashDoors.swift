@@ -730,6 +730,20 @@ private struct FeaturedRow: View {
                 // **THE FIRST ONE TELLS THE HARNESS WHERE IT IS**, the same
                 // idiom `ChipRow` uses and for the same reason: a check that
                 // clicks a computed guess measures the guess.
+                // **AND IT GOES BACK TO `.zero` WHEN THE SPLASH GOES.**
+                //
+                // `theWindowComesBackWithItsSession` documents this
+                // static as "`.zero` unless the splash is on screen,
+                // which is what 'overlaid' means in a number" — and
+                // nothing enforced it. The chip was set while the splash
+                // was briefly up at launch, the script loaded a
+                // structure, the doors went away, and the value stayed.
+                // The check then read a number from a view that no
+                // longer existed and reported Marc's "splash screen is
+                // overlaid" over a window that was perfectly fine.
+                //
+                // A probe that only ever counts up cannot answer a
+                // question about NOW.
                 .background(i == 0 ? AnyView(GeometryReader { geo in
                     Color.clear
                         .onAppear {
@@ -738,6 +752,9 @@ private struct FeaturedRow: View {
                         }
                         .onChange(of: geo.frame(in: .global)) { _, f in
                             InteractionTest.splashFirstChip = f
+                        }
+                        .onDisappear {
+                            InteractionTest.splashFirstChip = .zero
                         }
                 }) : AnyView(EmptyView()))
             }
@@ -765,16 +782,7 @@ private struct ChipRow: View {
                     // drawn frame, and the check clicks that point with a
                     // real posted event. Without it the check would click a
                     // computed guess, which measures the guess.
-                    .background(i == 0 ? AnyView(GeometryReader { geo in
-                        Color.clear
-                            .onAppear {
-                                InteractionTest.splashFirstChip =
-                                    geo.frame(in: .global)
-                            }
-                            .onChange(of: geo.frame(in: .global)) { _, f in
-                                InteractionTest.splashFirstChip = f
-                            }
-                    }) : AnyView(EmptyView()))
+
             }
         }
     }
