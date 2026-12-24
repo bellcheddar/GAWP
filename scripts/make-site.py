@@ -1091,7 +1091,7 @@ if you know where the camera was.</span></div>
       <p class="lede" style="margin-top:10px">A SMILES string is a structure
         like any other: one sentence, and it is in the figure.</p>
       <div class="spec" style="margin-top:18px"><span class="v">load smiles</span> CC(=O)Oc1ccccc1C(=O)O
-<span class="c">aspirin &mdash; read, laid out flat, and embedded in three dimensions</span>
+<span class="c">aspirin &mdash; read and built in three dimensions</span>
 <span class="v">load smiles</span> CN1C=NC2=C1C(=O)N(C)C(=O)N2C
 <span class="c">caffeine</span>
 <span class="v">show</span> the ligand as sticks
