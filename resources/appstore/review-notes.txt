@@ -7,40 +7,58 @@ build contains the Guideline 4 window fix in full and everything since.
 
 THE WINDOW FIX YOU ASKED FOR — HOW TO VERIFY IT
 
-1. Launch GAWP and close the main window with the red button.
-2. Open the Window menu. It now carries an item named "GAWP Window".
-   Choosing it brings the window back, with the figure you were working on
-   still in it. Clicking the Dock icon does the same.
-3. All four items in the Workspace menu raise that window too, and the GAWP
-   menu now carries "Reset", which returns the app to the opening screen.
+Launch GAWP, load a structure, and close the main window with the red
+button or Cmd-W. There are now SEVEN ways to bring it back, and any of them
+will do:
 
-The reopened window keeps its session. In build 83 it came back carrying the
-welcome screen over the figure; the close button now puts the window away
-rather than destroying the scene behind it, and an automated check launches
-the real app, closes the window, reopens it and fails the build if the
-welcome screen is on screen or the figure is gone.
+1. Window > GAWP Window. This is the menu item your report asked for.
+2. Click the GAWP icon in the Dock.
+3. Workspace > Canvas (Cmd-1).
+4. Workspace > Script (Cmd-2).
+5. Workspace > Timeline (Cmd-3).
+6. Workspace > Sheet (Cmd-4).
+7. GAWP > Reset, which brings the window back and then returns it to the
+   opening screen.
+
+Routes 3 to 6 were part of the same fault: those four items switched the
+app to a workspace while the window was closed, so they acted on something
+the user could not see. Each now raises the window first. Route 7 is new in
+this build, for the same reason.
+
+All seven also restore a MINIMISED window, not just a closed one, and none
+of them opens a second window: the script, the structure and the canvas are
+one session, so the item returns the window you had rather than a new empty
+one.
+
+The reopened window keeps that session. In build 83 it came back carrying
+the welcome screen over the figure; the close button now puts the window
+away rather than destroying the scene behind it. Two automated checks hold
+this: one walks the menu bar macOS actually builds and fails if the "GAWP
+Window" item is ever absent again, and one launches the real app, closes
+the window, reopens it, and fails the build if the welcome screen is on
+screen or the figure is gone.
 
 ALSO SINCE THE BUILD YOU REVIEWED
 
-Ordered crystallographic water is hidden when a structure loads, unless the
-user's script asks for it. Potassium channels load with the selectivity
-filter facing up. DNA loads upright on its helical axis with its base pairs
-drawn, and antibodies load in the classic Y with all six CDRs annotated.
 The opening screen offers six example structures - kinase, channel, DNA,
-antibody, GPCR and KRAS. Sentences naming "the selection" now mean what the
-user selected, and say so plainly when nothing is selected, rather than
-acting on whatever was last mentioned. Where a beta-strand's arrowhead met
-the loop after it, background showed through the join; the two surfaces are
-now joined along their whole shared edge. The six example structures on the
-opening screen arrive with their functional regions coloured and a key
-naming them, read from the sequence with no network involved. None of this
-needs any action from the reviewer.
+antibody, GPCR and KRAS - and each arrives with its functional regions
+coloured and a key naming them, read from the sequence with no network
+involved. Ordered crystallographic water is hidden on load unless the
+script asks for it. Channels load with the selectivity filter up, DNA
+upright on its helical axis with its base pairs drawn, and antibodies in
+the classic Y with every CDR annotated. Sentences naming "the selection"
+now mean what the user selected, and say so when nothing is. Where a
+beta-strand's arrowhead met the loop after it, background showed through
+the join; the two surfaces are now joined along their whole shared edge.
+None of this needs any action from the reviewer.
 
-Thank you for the review of 21 December 2026. Guideline 4 - Design: closing the main window left no menu item to reopen it. You were right, and it is fixed in this build.
+Thank you for the review of 21 December 2026. Guideline 4 - Design:
+closing the main window left no menu item to reopen it. You were right,
+and it is fixed in this build - the seven routes above are the answer.
 
-The Window menu now carries a "GAWP Window" item that reopens the main window if it was closed and brings it to the front if it is already open. Clicking the Dock icon reopens it as well. To verify: close the window with the red button or Cmd-W, then choose Window > GAWP Window.
-
-The cause was that the app replaced the standard File > New Window item with File > Open Structure (GAWP has no empty document to create), and nothing replaced the way back. The app's automated menu-bar check now walks the menu bar macOS actually builds and fails the build if that item is ever absent again, so this cannot regress silently.
+The cause was that the app replaced the standard File > New Window item
+with File > Open Structure (GAWP has no empty document to create), and
+nothing replaced the way back.
 
 GAWP is a protein structure viewer in which every figure is a script you can re-run. There is no account, no sign-in and no in-app purchase.
 
@@ -49,6 +67,6 @@ IT CAN BE REVIEWED WITH NO NETWORK ACCESS. Thirty-one structures are bundled. Pr
     show the protein as cartoon
     colour the protein by rainbow
 
-The "help" link on the opening screen and on the structure canvas opens a single page listing every sentence the app understands, with an example of each.
+The "help" link on the opening screen and on the canvas opens one page listing every sentence the app understands, with an example of each.
 
-Network use, when enabled, is read-only HTTP GET requests to public structural-biology databases (RCSB PDB, PDBe, UniProt, AlphaFold DB, EMDB, KLIFS and GPCRdb) to fetch data the user asks for by accession. Only the accession is sent. Air-Gap Mode disables all network access. There is no analytics, crash reporting or telemetry of any kind; the privacy policy at https://gawp.mdeller.com/privacy lists every host the app can contact and what is sent to each.
+Network use, when enabled, is read-only HTTP GET requests to public structural-biology databases (RCSB PDB, PDBe, UniProt, AlphaFold DB, EMDB, KLIFS, GPCRdb) for data the user asks for by accession. Only the accession is sent. Air-Gap Mode disables all network access. There is no analytics, crash reporting or telemetry of any kind; the privacy policy at https://gawp.mdeller.com/privacy lists every host and what is sent to each.

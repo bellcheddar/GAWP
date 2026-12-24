@@ -1,21 +1,22 @@
-GAWP 1.89 (89) — recent changes
+GAWP 1.90 (90) — recent changes
 
-Build 89 (1.89).
+Build 90 (1.90).
 
-ARROWS RUN STRAIGHT INTO THE LOOPS THAT FOLLOW THEM
+THE EXAMPLE STRUCTURES OPEN ON WHAT MATTERS IN THEM
 
-Where a beta-strand's arrowhead met the coil after it, a wedge of
-background showed through the join. Each was a closed surface in itself -
-the arrow watertight, the tube watertight - and they touched at a single
-point, so every check of the geometry called the cartoon sound while the
-picture showed a notch.
+Each of the six structures on the opening screen now arrives with its
+functional regions already coloured and a key naming them. The KRAS example
+opens on its two switches and its nucleotide-binding boxes, the antibody on
+all twelve of its CDRs, the channel on its selectivity filter, the GPCR on
+the CDRs of the fragments it was solved with.
 
-The two are now joined along their whole shared edge. The arrowhead keeps
-its crease, which is what makes it read as an arrow rather than a swelling
-in the ribbon, and the loop leaves it without a step.
+None of this requires a network. GAWP reads these regions out of the
+sequence as the file loads - but until now only a structure fetched from the
+internet could show them, because the step that turned regions into colour
+sat behind the lookup. A file opened from disk, or any structure at all with
+the network off, was drawn without them while GAWP could still answer
+questions about them.
 
-The measurement changed with it. Counting holes could not see this, because
-a notch between two sealed solids is not a hole. The check now asks whether
-anything at all lies on the line from the arrow's last edge to the loop's
-first: a fifth of an angstrom of that line was empty before, and none of it
-is now.
+Two annotations were wrong and are gone. The GPCR example was labelled with
+two catalytic triads on a subunit that has no catalytic chemistry, found by
+checking every example against what it should show rather than assuming.
