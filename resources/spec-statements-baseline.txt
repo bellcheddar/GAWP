@@ -1108,6 +1108,7 @@ RENDERER.md: refiningColourEdges: 2
 RENDERER.md: ring * 4 + k
 RENDERER.md: slab shape box
 RENDERER.md: soft: true
+RENDERER.md: spans * sides * 6
 RENDERER.md: spheres the metals — full van der Waals radii
 RENDERER.md: sticks 33 bonds
 RENDERER.md: swift build
