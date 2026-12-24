@@ -1544,11 +1544,32 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # refuses to write anywhere else, naming the path it would accept — so a
   # `/tmp` destination here produced no file at all and the check reported
   # "no file at", which is the right message about the wrong thing.
-  lshot="$HOME/Library/Containers/$shot_id/Data/gawp-ci-shot-light.png"
-  if ! timeout 90 ./build/GAWP.app/Contents/MacOS/GAWP \
-       -ApplePersistenceIgnoreState YES \
-       --screenshot "$lshot" light 1440x900 >/dev/null 2>&1; then
-    echo "the light screenshot did not render" >&2; exit 1
+  # **THE STORE PAIR, NOT THE CHROME PAIR, SINCE 1.87.**
+  #
+  # `palette-check.sh` samples the right-hand margin column because it is
+  # the largest area of flat `theme.chromeGround` in the frame. Marc asked
+  # on 2026-12-23 for that column to be HIDDEN when no structure is open --
+  # "hide the right margin glass panel and ensure nothing shows through" --
+  # and `--screenshot` renders the splash, which has none. The check then
+  # sampled the splash's own background, which `ImageRenderer` draws as the
+  # systemYellow placeholder in BOTH appearances: 0.7848 dark and 0.7848
+  # light, a difference of zero, from a check measuring nothing rather than
+  # one finding a regression.
+  #
+  # `--storeshot` renders the same chrome with a figure in it, so the
+  # margin is there to sample and the check measures what its own comment
+  # says. The splash render was scanned for an alternative first: the
+  # widest light/dark gap anywhere in it is 0.13, against the 0.73 the
+  # margin gave, because almost all of that frame is placeholder.
+  lstore="$HOME/Library/Containers/$shot_id/Data/gawp-ci-store-light.png"
+  rm -f "$lstore"
+  timeout 180 ./build/GAWP.app/Contents/MacOS/GAWP -ApplePersistenceIgnoreState YES \
+    --storeshot "$lstore" light 1440x900 --script "$store_script" \
+    > /tmp/gawp-ci-store-light.log 2>&1 || true
+  if [ ! -f "$lstore" ]; then
+    echo "the light store screenshot did not render. Its output:" >&2
+    cat /tmp/gawp-ci-store-light.log >&2
+    exit 1
   fi
   # NOT `cmp`. The two files always differ: `scheme` also sets the SwiftUI
   # environment, and native parts of the chrome follow it whatever GAWP's
@@ -1557,7 +1578,7 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   # identical — so a `cmp` here would have passed over exactly the defect
   # it was added for. `palette-check.sh` measures the chrome's brightness,
   # and both of its branches are proved without the app.
-  ./scripts/palette-check.sh "$shot" "$lshot"
+  ./scripts/palette-check.sh "$store" "$lstore"
 
   stage "frames"
   frame_check frames ./build/GAWP.app/Contents/MacOS/GAWP -ApplePersistenceIgnoreState YES \

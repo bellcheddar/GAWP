@@ -9,9 +9,31 @@
 # two files still differed byte for byte while looking the same.
 #
 # So this measures the thing that is supposed to change: the brightness of
-# the chrome GAWP paints itself. The sample is taken from the right-hand
-# margin column, which is `theme.chromeGround` across its whole width and
-# is the largest area of flat theme colour in the frame.
+# the chrome GAWP paints itself. The sample is a strip of the BOTTOM
+# COMMAND BAR, which is `theme.chromeGround` across its whole width.
+#
+# **IT WAS THE RIGHT-HAND MARGIN COLUMN UNTIL 1.87.** Marc asked on
+# 2026-12-23 for that column to be hidden when no structure is open --
+# "hide the right margin glass panel and ensure nothing shows through" --
+# and the renders this is given are chrome snapshots. The patch then
+# sampled bare background, which `ImageRenderer` fills with its
+# systemYellow placeholder in BOTH appearances: 0.7848 against 0.7848, a
+# difference of zero, reported as a broken palette by a check that had
+# nothing left to measure.
+#
+# The bar is as strong a signal as the column was and is present whether
+# or not a structure is open. Measured on the pair `ci.sh` passes:
+# 0.0824 dark against 0.8196 light, a difference of 0.737, against the
+# 0.73 the margin gave. **The 0.3 threshold below is unchanged**, which is
+# the point -- the sample moved to chrome that exists, the bar it has to
+# clear did not move.
+#
+# **IT MUST BE GIVEN A PAIR OF RENDERS THAT HAVE THAT COLUMN IN THEM.**
+# Since 1.87 the margin is hidden when no structure is open, so the splash
+# renders `--screenshot` produces no longer contain it and `ImageRenderer`
+# fills that area with its systemYellow placeholder in both appearances —
+# identical, and this check then reports a difference of zero from a frame
+# it cannot measure. `ci.sh` passes the `--storeshot` pair for that reason.
 #
 # Separated from ci.sh so BOTH BRANCHES CAN BE PROVED without the app: hand
 # it any two PNGs.
@@ -33,8 +55,10 @@ patch_luma() {
   h=$(/usr/bin/sips -g pixelHeight "$src" | awk '/pixelHeight/{print $2}')
   # A band in the right-hand eighth, clear of the figure and of the
   # appearance switch in the top corner.
-  /usr/bin/sips --cropToHeightWidth $((h / 4)) $((w / 10)) \
-      --cropOffset $((h / 2)) $((w - w / 8)) "$src" --out "$tmp" >/dev/null 2>&1
+  # Half the width of the bar, clear of its rounded ends, and inset from
+  # the very bottom so the window's own edge is not in the sample.
+  /usr/bin/sips --cropToHeightWidth $((h / 20)) $((w / 2)) \
+      --cropOffset $((h - h / 14)) $((w / 4)) "$src" --out "$tmp" >/dev/null 2>&1
   /usr/bin/sips -z 1 1 "$tmp" --out "$tmp" >/dev/null 2>&1
   # **BMP AND THE STANDARD LIBRARY, NOT PIL.** `python3 -I` ignores the
   # user site directory, so Pillow is not importable here and a check that
