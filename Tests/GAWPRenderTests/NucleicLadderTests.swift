@@ -359,9 +359,16 @@ struct NucleicLadderTests {
                                halfThickness: BaseStyle.filled.halfThickness,
                                rim: BaseStyle.filled.rungRadius, colour: 3,
                                into: &tubed, &tubedIdx)
-        let rimmed = (6 * 2 + 6 * RibbonMesh.stickSides * 2) * 3
+        // **AND A BEAD ON EVERY CORNER**, since 2026-12-24: the edge
+        // tubes are open-ended, so without one the frame is notched at
+        // each vertex by half the rim radius. Counted here rather than
+        // left out, because an expected count that ignored them would go
+        // green again the moment they were removed — and this test is the
+        // only one that looks at what a filled ring is MADE of.
+        let beads = 6 * RibbonMesh.beadBands * RibbonMesh.beadSectors * 6
+        let rimmed = (6 * 2 + 6 * RibbonMesh.stickSides * 2) * 3 + beads
         let why = "\(tubedIdx.count) indices for a tube-rimmed plate, "
-            + "expected \(rimmed)"
+            + "expected \(rimmed), of which \(beads) are the corner beads"
         #expect(tubedIdx.count == rimmed, "\(why)")
     }
 

@@ -295,6 +295,44 @@ public final class RibbonMesh {
                                  radius: rim, colour: colour,
                                  into: &verts, &idx)
             }
+            // **AND A BEAD AT EVERY CORNER, OR THE FRAME IS NOTCHED.**
+            //
+            // Marc, with a photograph: *"there are gaps where the bond
+            // corners join in the ring groups"*.
+            //
+            // `appendStick` is open at both ends, on the stated ground
+            // that *"the ends are hidden inside the sugar and the plate"*.
+            // That is true of the glycosidic rung, whose ends are buried,
+            // and false of these: a rim cylinder's ends sit on the ring's
+            // OUTER corners, in full view. Two open tubes meeting at a
+            // hexagon's 120° interior angle leave a wedge of background
+            // between them at every vertex — nine of them on a purine,
+            // on every base in the figure.
+            //
+            // It is the arrow-to-loop gap of 2026-12-24 one representation
+            // across: two tubes that touch and are not joined. The join
+            // here is simpler because the tubes share an endpoint exactly,
+            // so a sphere of the tube's own radius centred on that point
+            // meets both of them along their whole end circles and fills
+            // the wedge by construction rather than by fit.
+            //
+            // **AND IT IS WHAT PYMOL DRAWS**, which is the reason to pick
+            // this join rather than a mitre. `RepCartoon.cpp` emits each
+            // rim edge as
+            //     cgo->add<cgo::draw::shadercylinder2ndcolor>(
+            //         cgo, v_i[i], axis, ring_width_for_mode, 0x1f, …)
+            // and `CGO.h` defines the cap bits as `cCylShaderCap1Flat`
+            // 0x01, `cCylShaderCap2Flat` 0x02, `…Cap1RoundBit` 0x04,
+            // `…Cap2RoundBit` 0x08, with `cCylShaderCap1Round` being
+            // flat|round. 0x1f therefore sets BOTH caps and BOTH round
+            // bits: PyMOL's ring-mode-3 frame is round-capped at both
+            // ends of every edge. A hemisphere at each end, and at a
+            // shared ring vertex two hemispheres of equal radius are a
+            // sphere — so this is the port, not a repair invented for it.
+            for q in outline {
+                Self.appendBead(at: q, radius: rim, colour: colour,
+                                into: &verts, &idx)
+            }
             return
         }
         // The rim, one quad per ring edge, with the edge's own outward normal.
@@ -353,6 +391,44 @@ public final class RibbonMesh {
                                     k0, k1 + 1, k1])
         }
     }
+
+    /// A small sphere, for joining two sticks that meet at an angle.
+    ///
+    /// Coarse on purpose: these sit at a 0.1875 Å ring rim, a few pixels
+    /// across at any zoom a reader uses, and one per ring corner means
+    /// nine per purine on every base in a duplex. `beadBands` of 6 by 8 is
+    /// 48 triangles each; the defect it closes is a gap of the tube's own
+    /// radius, which no amount of tessellation makes smaller.
+    static func appendBead(at centre: SIMD3<Float>, radius: Float,
+                           colour: Float,
+                           into verts: inout [Float],
+                           _ idx: inout [UInt32]) {
+        guard radius > 1e-5 else { return }
+        let bands = Self.beadBands, sectors = Self.beadSectors
+        let base = UInt32(verts.count / 8)
+        for b in 0...bands {
+            let phi = Float.pi * Float(b) / Float(bands)
+            for s in 0...sectors {
+                let th = 2 * Float.pi * Float(s) / Float(sectors)
+                let normal = SIMD3<Float>(sin(phi) * cos(th), cos(phi),
+                                          sin(phi) * sin(th))
+                let q = centre + normal * radius
+                verts.append(contentsOf: [q.x, q.y, q.z, colour,
+                                          normal.x, normal.y, normal.z, 0])
+            }
+        }
+        let row = UInt32(sectors + 1)
+        for b in 0..<UInt32(bands) {
+            for s in 0..<UInt32(sectors) {
+                let a = base + b * row + s
+                let c = a + row
+                idx.append(contentsOf: [a, c, a + 1, a + 1, c, c + 1])
+            }
+        }
+    }
+
+    static let beadBands = 6
+    static let beadSectors = 8
 
     /// Whether this style draws the base ladder.
     ///
