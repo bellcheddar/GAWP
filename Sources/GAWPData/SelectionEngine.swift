@@ -2608,6 +2608,19 @@ public struct SelectionEngine {
         // selection, so neither of these needs a new referent"*. Neither
         // sentence resolved. `select atoms not in it` is also one of the
         // sixteen canonical lines the on-device model is shown.
+        // **`the selection` GETS ITS OWN REFUSAL, BECAUSE IT HAS ITS OWN
+        // ANSWER.** A pronoun with nothing bound is told to say what it
+        // means once; `the selection` is told to select something, which is
+        // a different instruction and the only one that is true of it.
+        // Marc's ruling of 2026-12-24, after this phrase was measured
+        // colouring 327 atoms of 1CRN and reporting "ok" (§14).
+        if lower == Self.selectionNoun {
+            throw SelectionError.couldNotResolveHere(
+                "nothing is selected, so `the selection` names nothing. "
+                + "`select the ligand`, or click a residue, and `the "
+                + "selection` means that from then on.")
+        }
+
         if Self.pronouns.contains(lower) {
             throw SelectionError.couldNotResolveHere(
                 "'\(text)' is GAWP's word for what is selected now, and "
@@ -3050,6 +3063,14 @@ public struct SelectionEngine {
     public static let pronouns: Set<String> = ["it", "that", "them",
                                                "those", "these"]
 
+    /// **WHAT `the selection` COLLAPSES TO, AND IT IS NOT A PRONOUN.**
+    ///
+    /// The parser rewrites the words to this single token; it binds to what
+    /// `select` set, where a pronoun binds to the last phrase mentioned.
+    /// Spelled here rather than read from `GrammarVocabulary` for the same
+    /// reason the set above is — `referentsAgree` fails if the two diverge.
+    public static let selectionNoun = "selection"
+
     /// The style names, as `GAWPStyle.Style` spells them. `GAWPData` cannot
     /// import `GAWPStyle`, which is why this list is here; the test
     /// `styleWordsAgree` compares the two and fails if either moves.
@@ -3089,9 +3110,24 @@ public struct SelectionEngine {
         return bound
     }
 
+    /// **BINDS `the selection`, AND ONLY FROM A REAL SELECTION.**
+    ///
+    /// Deliberately not folded into `binding(pronounsTo:)`. That one is
+    /// called with the ANTECEDENT — the last phrase any of `show`, `colour`,
+    /// `hide` or `select` mentioned — and binding this word there is exactly
+    /// the defect Marc ruled on: `colour the selection in red` answering
+    /// with whatever was last coloured. A caller that has only an antecedent
+    /// must not be able to bind this word by accident, so it has to ask.
+    public func binding(selectionTo sel: Selection) -> SelectionEngine {
+        var bound = self
+        bound.named[Self.selectionNoun] = sel
+        return bound
+    }
+
     public func withAntecedent(_ phrase: String?) -> SelectionEngine {
         guard let phrase, !phrase.isEmpty,
-              !Self.pronouns.contains(phrase.lowercased()) else { return self }
+              !Self.pronouns.contains(phrase.lowercased()),
+              phrase.lowercased() != Self.selectionNoun else { return self }
         // **THROUGH THE GRAMMAR, not `.literal`.** The antecedent is a noun
         // PHRASE — "the ligand", "residues within 5 Å of ATP" — and
         // `.literal` sends it to `reference`, which reads names and chains

@@ -10238,7 +10238,7 @@ struct ShellView: View {
                         let engine = SelectionEngine(structure: s)
                         let dead = UnappliedStatements.forEmptyResolution(
                             statements: [st],
-                            resolve: { object, record in
+                            resolve: { _, object, record in
                                 do {
                                     return .count(try engine.resolve(
                                         object, honouringRecord: record).count)

@@ -368,6 +368,22 @@ public struct SceneState: Sendable {
     public static let pronouns: Set<String> = ["it", "that", "them", "those",
                                                "these"]
 
+    /// What `the selection` collapses to. Kept apart from the pronouns
+    /// above because the two read DIFFERENT state — see the swap below, and
+    /// `SelectionEngine.selectionNoun`, which `referentsAgree` pins to this.
+    public static let selectionNoun = "selection"
+
+    /// Every word that refers back. Used where the question is "is this a
+    /// word that points at something else", which is most places; where the
+    /// question is "point it at WHAT", the two are not interchangeable.
+    public static var referents: Set<String> { pronouns.union([selectionNoun]) }
+
+    /// The `call` phrase that binds the user's selection rather than the
+    /// antecedent. `GAWPStyle` cannot reach the parser's own constant, so
+    /// this is the fourth place the word is spelled and `referentsAgree`
+    /// pins it to the others.
+    public static var callTheSelectionPhrase: String { "call the \(selectionNoun)" }
+
     /// Named materials, keyed the same way: `in waxy deep blue`.
     ///
     /// §6 gives seven — matte, glossy, metallic, glass, waxy, clay, toon —
@@ -637,9 +653,31 @@ public struct SceneState: Sendable {
         // The script is still the state; `them` is simply not a thing a
         // renderer can resolve on its own.
         let rawKey = s.object?.text ?? "the scene"
-        let key = Self.pronouns.contains(rawKey.lowercased())
-            ? (lastSelection ?? rawKey)
-            : rawKey
+        let lowKey = rawKey.lowercased()
+        // **TWO REFERENTS, TWO SOURCES — MARC'S RULING OF 2026-12-24.**
+        //
+        // A pronoun reads `lastSelection`, the ANTECEDENT, because `colour
+        // it blue` after `show the protein as cartoon` means the protein.
+        // `the selection` reads `selected`, which only `select` sets,
+        // because it names what the user selected and nothing else.
+        //
+        // While both read `lastSelection` the difference was invisible in
+        // the common case — `select X` then `colour the selection in red`
+        // sets both to X — and wrong in the case that matters: with nothing
+        // selected the phrase followed the opening script and coloured the
+        // whole protein.
+        //
+        // **UNBOUND, THE RAW WORD IS LEFT IN PLACE ON PURPOSE.** It travels
+        // to the engine, which refuses it in its own words. Substituting
+        // anything here is how a refusal becomes a wrong answer.
+        let key: String
+        if lowKey == Self.selectionNoun {
+            key = selected ?? rawKey
+        } else if Self.pronouns.contains(lowKey) {
+            key = lastSelection ?? rawKey
+        } else {
+            key = rawKey
+        }
         // A STYLED SELECTION IS ALSO AN ANTECEDENT.
         //
         // §12.2 says `show residues … as sticks` and then `label them`, with
@@ -653,7 +691,7 @@ public struct SceneState: Sendable {
         defer {
             if let object = s.object,
                [.show, .colour, .hide, .select].contains(s.verb),
-               !Self.pronouns.contains(object.text.lowercased()) {
+               !Self.referents.contains(object.text.lowercased()) {
                 lastSelection = object.text
             }
             // THE EXPLICIT SELECTION, which only `select` sets.
@@ -713,7 +751,18 @@ public struct SceneState: Sendable {
                 labelEachResidue.insert(key)
             }
         case .call:
-            if let object = s.object, let phrase = lastSelection {
+            // **WHICH REFERENT THE NAME BINDS IS IN THE PHRASE.**
+            //
+            // `call that the site` binds the antecedent, which is what makes
+            // `show the ligand as sticks` then `call that the site` work.
+            // `call the selection the site` binds what `select` set — Marc's
+            // ruling of 2026-12-24, and the reason `name the selection site`
+            // is no longer rewritten into `call that`: it was naming
+            // whatever had last been mentioned, which on a fresh structure
+            // is the opening script's own line.
+            let source = s.verbPhrase == Self.callTheSelectionPhrase
+                ? selected : lastSelection
+            if let object = s.object, let phrase = source {
                 // The name as written, so `show the site` finds what `call
                 // that the site` bound — the scene keys everything by the
                 // object's canonical text and this must match.

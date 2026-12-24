@@ -52,7 +52,7 @@ struct DensityReportTests {
         let engine = SelectionEngine(structure: s)
         let notices = UnappliedStatements.forEmptyResolution(
             statements: statements,
-            resolve: { object, _ in
+            resolve: { _, object, _ in
                 do { return .count(try engine.resolve(object).count) }
                 catch let e as SelectionError { return .refused(e.description) }
                 catch { return .count(1) }

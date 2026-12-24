@@ -126,7 +126,7 @@ struct PronounAndGroundTests {
         var pronoun: Selection?
         let notices = UnappliedStatements.forEmptyResolution(
             statements: statements,
-            resolve: { object, _ in
+            resolve: { _, object, _ in
                 do {
                     let bound = pronoun.map { engine.binding(pronounsTo: $0) }
                         ?? engine
@@ -198,6 +198,225 @@ struct PronounAndGroundTests {
                 Issue.record("`\(line)` is shown to the model and is refused: \(e.description)")
             }
         }
+    }
+
+    // MARK: `the selection` means the selection — Marc's ruling, 2026-12-24
+
+    /// **THE DEFECT, AT THE LEVEL IT LIVED AT.**
+    ///
+    /// `the selection` was rewritten to `that`, so it read the ANTECEDENT.
+    /// On a freshly loaded structure the antecedent is whatever the opening
+    /// script last mentioned, so the phrase coloured the whole protein and
+    /// the app said "ok" — measured on 1CRN at 327 atoms and on 1ATP in the
+    /// shipped build 87, both with nothing selected (§14).
+    ///
+    /// The scene is the right level: this is where the word was swapped for
+    /// the thing it pointed at, and the engine never saw the word at all.
+    @Test("the selection does not follow what was merely coloured")
+    func theSelectionIsNotTheAntecedent() throws {
+        var scene = SceneState()
+        // `in green` rather than `by rainbow`: the opening script's own
+        // line is `by rainbow`, and a scheme is recorded elsewhere than a
+        // hue, so an explicit hue is what makes "the red went somewhere
+        // else" measurable. The antecedent is the protein either way, which
+        // is the whole of what this test is about.
+        for line in ["load 1atp", "colour the protein in green"] {
+            _ = scene.apply(try Canon.parse(line))
+        }
+        #expect(scene.selected == nil, "something is selected: \(scene.selected ?? "nil")")
+        _ = scene.apply(try Canon.parse("colour the selection in red"))
+        // The protein is still green: the red went to the unbound word,
+        // which the engine refuses, rather than to the last thing mentioned.
+        #expect(scene.colours["the protein"] == "green",
+                "the protein is \(scene.colours["the protein"] ?? "nil")")
+        #expect(scene.colours["selection"] == "red",
+                "the red landed on \(scene.colours.keys.sorted())")
+    }
+
+    /// **AND WITH SOMETHING SELECTED IT IS THAT.** The common case, where
+    /// both readings agreed all along — which is why the divergence went
+    /// unseen until someone said the phrase with nothing selected.
+    @Test("the selection is what select set, not what colour set after it")
+    func theSelectionIsWhatSelectSet() throws {
+        var scene = SceneState()
+        for line in ["load 1atp",
+                     "select the ligand",
+                     "colour the protein in green",
+                     "colour the selection in red"] {
+            _ = scene.apply(try Canon.parse(line))
+        }
+        #expect(scene.selected == "the ligand",
+                "selected is \(scene.selected ?? "nil")")
+        // `the protein` is the ANTECEDENT here — the last thing mentioned —
+        // and a pronoun would have taken it. The ruling is that this phrase
+        // does not.
+        #expect(scene.lastSelection == "the protein",
+                "the antecedent is \(scene.lastSelection ?? "nil")")
+        #expect(scene.colours["the ligand"] == "red",
+                "red landed on \(scene.colours.keys.sorted())")
+        #expect(scene.colours["the protein"] == "green",
+                "the protein is \(scene.colours["the protein"] ?? "nil")")
+    }
+
+    /// **AND A PRONOUN STILL TAKES THE ANTECEDENT**, which is the half of
+    /// the behaviour the ruling leaves alone. Without this the change could
+    /// be "pronouns now mean the selection", which is a different language.
+    @Test("a pronoun still means the last thing mentioned")
+    func aPronounStillFollowsTheAntecedent() throws {
+        var scene = SceneState()
+        for line in ["load 1atp",
+                     "select the ligand",
+                     "colour the protein in green",
+                     "colour that in red"] {
+            _ = scene.apply(try Canon.parse(line))
+        }
+        #expect(scene.colours["the protein"] == "red",
+                "the pronoun went to \(scene.colours.keys.sorted())")
+    }
+
+    /// **THE REFUSAL SAYS WHAT TO DO**, in the engine, where the unbound
+    /// word arrives. Not the pronoun's message: a pronoun is told to say
+    /// what it means once, and this word is told to select something.
+    @Test("the selection with nothing selected refuses in its own words")
+    func theSelectionRefusesWhenNothingIsSelected() throws {
+        let s = try Self.structure("1atp")
+        do {
+            let n = try Self.resolve("colour the selection in red", in: s)
+            Issue.record("`the selection` resolved to \(n) atoms with nothing selected")
+        } catch let e as SelectionError {
+            let said = e.description
+            #expect(said.contains("nothing is selected"),
+                    "the refusal does not say why: \(said)")
+            #expect(said.contains("select the ligand"),
+                    "the refusal does not show the way out: \(said)")
+            #expect(!said.contains("is called"),
+                    "the name-lookup message came back: \(said)")
+            // **AND IT IS THIS WORD'S REFUSAL, NOT THE PRONOUN'S.**
+            //
+            // Inverted on 2026-12-24 by restoring the collapse to `that`,
+            // which is when the three assertions above were found to pass
+            // either way: the pronoun's message also says "nothing is
+            // selected" and also names `select the ligand`, so all this
+            // suite could tell was that SOMETHING refused. A test that
+            // cannot tell the fix from the defect it replaced is not a
+            // test of the fix.
+            #expect(!said.contains("is GAWP's word"),
+                    "the pronoun's refusal came back, so the phrase is still collapsing to `that`: \(said)")
+            #expect(said.contains("`the selection` names nothing"),
+                    "the refusal is not this word's own: \(said)")
+        }
+    }
+
+    /// **AND THE ANTECEDENT CANNOT BIND IT.** `withAntecedent` is what the
+    /// CLI calls with the last phrase mentioned; if it bound this word the
+    /// ruling would be undone one layer down, where nobody would look.
+    @Test("an antecedent does not bind the selection")
+    func theAntecedentDoesNotBindIt() throws {
+        let s = try Self.structure("1atp")
+        do {
+            let n = try Self.resolve("colour the selection in red", in: s,
+                                     after: "the protein")
+            Issue.record("an antecedent bound `the selection`: \(n) atoms")
+        } catch is SelectionError {
+            // Refused, as it must be: an antecedent is not a selection.
+        }
+    }
+
+    /// **A REAL SELECTION DOES BIND IT**, through the call that says so.
+    @Test("binding the selection resolves it to those atoms")
+    func bindingTheSelectionWorks() throws {
+        let s = try Self.structure("1atp")
+        let engine = SelectionEngine(structure: s)
+        let ligand = try engine.resolve(Canon.parse("select the ligand").object!)
+        let bound = engine.binding(selectionTo: ligand)
+        let st = try Canon.parse("colour the selection in red")
+        let n = try bound.resolve(#require(st.object)).count
+        #expect(n == ligand.count,
+                "\(n) atoms for a selection of \(ligand.count)")
+    }
+
+    /// **THE PARSER KEEPS THE WORD RATHER THAN COLLAPSING IT TO `that`.**
+    /// The rewrite is where the defect was, so this is the assertion that
+    /// fails if anyone restores it.
+    @Test("the selection parses as its own referent, not as that")
+    func theSelectionIsNotRewrittenToThat() throws {
+        let st = try Canon.parse("colour the selection in red")
+        guard case .reference(let r)? = st.object else {
+            Issue.record("the object is \(String(describing: st.object))")
+            return
+        }
+        #expect(r == "selection", "`the selection` parsed as `\(r)`")
+        let inverted = try Canon.parse("invert the selection").render()
+        #expect(inverted == "select atoms not in selection",
+                "invert wrote \(inverted)")
+        // **AND THE WRITTEN LINE KEEPS ITS ARTICLE.** The token is bare
+        // because it is a key; the sentence is not, because it is read. The
+        // CLI printed `colour selection in red` back at a person who typed
+        // `colour the selection in red` until this was fixed.
+        let written = try Canon.parse("colour the selection in red").render()
+        #expect(written == "colour the selection in red", "wrote \(written)")
+        let again = try Canon.parse(written).render()
+        #expect(again == written, "round trip: \(written) then \(again)")
+    }
+
+    /// **AND `reset the selection` STILL EMPTIES IT.** The carve-out that
+    /// claims those words was nearly deleted as part of this change, on the
+    /// theory that it only existed to compensate for the collapse. It does
+    /// not: `reset` is a synonym for `look at everything`, so without it the
+    /// sentence becomes a framing instruction with a stray object.
+    @Test("reset the selection still means select nothing")
+    func resetStillEmptiesTheSelection() throws {
+        for line in ["reset the selection", "clear the selection", "deselect"] {
+            let wrote = try Canon.parse(line).render()
+            #expect(wrote == "select nothing", "`\(line)` wrote \(wrote)")
+        }
+    }
+
+    /// **AND A NAME BOUND TO THE SELECTION IS BOUND TO THE SELECTION.**
+    ///
+    /// `call that the site` binds the antecedent and must keep doing so;
+    /// `call the selection the site` binds what `select` set. Both spellings
+    /// are checked against the same script, because the only way to tell
+    /// them apart is to make the two disagree.
+    @Test("naming the selection binds the selection, not the antecedent")
+    func namingBindsTheSelection() throws {
+        var byPhrase = SceneState()
+        for line in ["load 1atp",
+                     "select the ligand",
+                     "colour the protein in green",
+                     "call the selection the site"] {
+            _ = byPhrase.apply(try Canon.parse(line))
+        }
+        #expect(byPhrase.names["the site"] == "the ligand",
+                "the name bound \(byPhrase.names["the site"] ?? "nothing")")
+
+        var byPronoun = SceneState()
+        for line in ["load 1atp",
+                     "select the ligand",
+                     "colour the protein in green",
+                     "call that the site"] {
+            _ = byPronoun.apply(try Canon.parse(line))
+        }
+        #expect(byPronoun.names["the site"] == "the protein",
+                "the pronoun bound \(byPronoun.names["the site"] ?? "nothing")")
+    }
+
+    /// **ONE WORD, THREE MODULES — the same promise `pronounSetsAgree`
+    /// makes, for the word that was added beside the pronouns and must not
+    /// drift from them.**
+    @Test("the selection word agrees across the modules that each hold one")
+    func referentsAgree() {
+        #expect(SelectionEngine.selectionNoun == SceneState.selectionNoun,
+                "engine \(SelectionEngine.selectionNoun) vs scene \(SceneState.selectionNoun)")
+        #expect(GrammarVocabulary.referents.sorted()
+                == Array(SelectionEngine.pronouns.union([SelectionEngine.selectionNoun])).sorted(),
+                "grammar \(GrammarVocabulary.referents.sorted())")
+        #expect(!SelectionEngine.pronouns.contains(SelectionEngine.selectionNoun),
+                "the selection word is in the pronoun set")
+        // The fourth place the word is spelled: the `call` phrase, which
+        // `GAWPStyle` matches on and the parser registers.
+        #expect(SceneState.callTheSelectionPhrase == Parser.callTheSelection,
+                "scene \(SceneState.callTheSelectionPhrase) vs parser \(Parser.callTheSelection)")
     }
 }
 

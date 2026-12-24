@@ -50,7 +50,7 @@ struct MutationWiringTests {
         #expect(Verb.mutate.objectIsNotAnAtomSelection == false)
         let st = try Canon.parse("mutate residue 999 of chain Q to alanine")
         let notices = UnappliedStatements.forEmptyResolution(
-            statements: [st], resolve: { _, _ in .count(0) })
+            statements: [st], resolve: { _, _, _ in .count(0) })
         #expect(notices.count == 1, "a mutation that touched nothing was silent")
     }
 

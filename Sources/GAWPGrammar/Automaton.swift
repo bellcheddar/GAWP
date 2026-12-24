@@ -55,7 +55,8 @@ public struct Automaton: Codable, Sendable, Equatable {
         //
         // They go to `afterVerb`, where `measureKinds` is already a
         // transition, so the shape after them is the one `measure` has.
-        let verbWords = Vocab.verbPhrases.map(\.0) + ["call that", "call those", "work on"]
+        let verbWords = Vocab.verbPhrases.map(\.0)
+            + ["call that", "call those", Parser.callTheSelection, "work on"]
         let verblessMeasurements = Vocab.measureKinds.filter {
             !$0.contains(" ")
         }
@@ -66,7 +67,7 @@ public struct Automaton: Codable, Sendable, Equatable {
         var afterVerb: [Transition] = []
         afterVerb += go(["the", "a", "an"], "afterArticle")
         afterVerb += go(Vocab.entityPhrases.map(\.0), "afterEntity")
-        afterVerb += go(Vocab.pronouns.sorted(), "afterEntity")
+        afterVerb += go(Vocab.referents.sorted(), "afterEntity")
         afterVerb += go(Vocab.flagFilters.sorted(), "afterVerb")      // adjectival
         afterVerb += go(["<identifier>", "<name>", "<number>"], "afterEntity")
         afterVerb += go(["the top", "the best", "the worst", "the first", "the last"], "afterVerb")
@@ -123,6 +124,10 @@ public struct Automaton: Codable, Sendable, Equatable {
             "decorations": Vocab.decorationHeads,
             "measureKinds": Vocab.measureKinds,
             "pronouns": Vocab.pronouns.sorted(),
+            // `selection` is listed apart from the pronouns because
+            // it is bound to a different thing: what `select` set,
+            // not the last phrase mentioned (`Vocab.selectionNoun`).
+            "referents": Vocab.referents.sorted(),
         ]
         vocab["placeholders"] = ["<number>", "<measure>", "<name>", "<identifier>",
                                  "<percent>", "<dimension>", "<hex>"]

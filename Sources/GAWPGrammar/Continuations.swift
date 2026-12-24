@@ -258,6 +258,7 @@ public enum Continuations {
         for p in Vocab.verbPhrases.map(\.0) where p.contains(" ") { out.insert(p) }
         out.insert("call that")
         out.insert("call those")
+        out.insert(Parser.callTheSelection)
         return out.sorted { $0.count > $1.count }
     }()
 
@@ -339,7 +340,7 @@ public enum Continuations {
         set.formUnion(Vocab.properties)
         set.formUnion(Vocab.decorationHeads)
         set.formUnion(Vocab.measureKinds)
-        set.formUnion(Vocab.pronouns)
+        set.formUnion(Vocab.referents)
         set.formUnion(Vocab.articles)
         // **THE RELATIVE ZOOM WORDS, 2026-12-19.** Without these the mask
         // could not emit `zoom out` even though the parser accepts it — the

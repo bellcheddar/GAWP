@@ -63,7 +63,7 @@ struct SymmetryMatesStatementTests {
     func showIsNotReportedUnapplied() throws {
         let st = try Canon.parse("show the symmetry mates")
         let notices = UnappliedStatements.forEmptyResolution(
-            statements: [st], resolve: { _, _ in .refused("should not be asked") })
+            statements: [st], resolve: { _, _, _ in .refused("should not be asked") })
         #expect(notices.isEmpty,
                 "\(notices.map(\.reason))")
     }

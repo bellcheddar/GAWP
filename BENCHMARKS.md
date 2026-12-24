@@ -30566,3 +30566,49 @@ of `tail`. One bundle had failed. The log is the check; the status of a
 pipeline that ends in `tail` is not.
 
 3,502 tests, 0 failures, 0 skips.
+
+## 1.88
+
+**`the selection` MEANT WHATEVER WAS LAST MENTIONED, AND SAID "ok".**
+
+Marc ruled on the spec contradiction raised at the end of 1.87 and chose the
+reading the words have: `the selection` is what `select` set. The defect it
+closes was measured, not inferred — on build 87, with nothing selected,
+`colour the selection in red` on a freshly loaded structure:
+
+| structure | atoms coloured | reported |
+|---|---|---|
+| 1CRN | 327 — the whole protein | ok, 0 notes |
+| 1ATP | accepted, 0 notes | ok |
+
+because the phrase was rewritten to `that`, and the last thing MENTIONED was
+the opening script's `colour the protein by rainbow`. It now refuses in its
+own words, and with something selected it colours that and nothing else.
+
+**What it cost: four word lists, two chains, and one contract.** The word is
+parsed where a pronoun is and bound where a pronoun is not, so the two had to
+be told apart in four places that each hold a copy of the list
+(`Vocab.referents`, `SelectionEngine`, `CommandLayer`, and the grammar's
+public surface), and `referentsAgree` pins them the way `pronounSetsAgree`
+pins the pronouns. `gawp-cli run` keeps TWO chains now — the antecedent,
+which every verb feeds, and the selection, which only `select` feeds — and
+getting the second one needed `UnappliedStatements.forEmptyResolution` to
+hand its caller the STATEMENT rather than only its object. A caller that
+cannot see the verb can only bind both chains to the same thing, which is the
+defect itself.
+
+**THE TEST THAT PASSED EITHER WAY.** The refusal assertion checked that the
+message says "nothing is selected", names `select the ligand`, and avoids
+"is called". All three are true of the PRONOUN's refusal as well, so with the
+collapse restored the test still passed — it could tell that something had
+refused and not which word had refused. Found by inverting, which is the only
+thing that finds this; sharpened to assert the message this word owns. Two
+builds running, two of these: 1.87's palette check was measuring a panel that
+no longer existed, and this one was measuring a refusal it did not mean.
+
+**And one correction made before acting rather than after.** The
+recommendation put to Marc said the general fix would let the
+`reset the selection` carve-out be deleted. Reading `Vocabulary.swift` first
+it showed otherwise: `reset` is a synonym for `look at everything`, so the
+carve-out carries a meaning nothing else supplies. The plan was wrong in a
+way that would have shipped a worse sentence than the one being fixed.

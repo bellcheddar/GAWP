@@ -35,11 +35,19 @@ public enum GrammarVocabulary {
     /// STYLE.md §8's journal presets, for `export as a <preset>`.
     public static var journalPresets: [String] { Vocab.journalPresets }
 
-    /// Whether a word is a pronoun (GRAMMAR.md §5.3). Needed outside the
-    /// grammar module because the Script workspace has to know which lines
-    /// depend on their predecessor and so cannot be freely reordered.
+    /// Whether a word refers back rather than describing atoms (GRAMMAR.md
+    /// §5.3). Needed outside the grammar module because the Script workspace
+    /// has to know which lines depend on their predecessor and so cannot be
+    /// freely reordered.
+    ///
+    /// **`selection` ANSWERS YES, AND THE NAME OF THIS FUNCTION IS WHY IT
+    /// NEARLY DID NOT.** It is not a pronoun — it binds to what `select` set
+    /// rather than to the last phrase mentioned — but the question this
+    /// function is actually asked is "does something outside this statement
+    /// decide what it refers to", and for `selection` the answer is yes. A
+    /// line reordered past its `select` would mean something else.
     public static func isPronoun(_ w: String) -> Bool {
-        Vocab.pronouns.contains(w.lowercased())
+        Vocab.referents.contains(w.lowercased())
     }
 
     /// The atom set `align … by their ATOMS` names, canonicalised, or nil
@@ -76,6 +84,7 @@ public enum GrammarVocabulary {
     public static var filterHeads: [String] { Vocab.filterHeads }
     public static var flags: [String] { Vocab.flagFilters.sorted() }
     public static var pronouns: [String] { Vocab.pronouns.sorted() }
+    public static var referents: [String] { Vocab.referents.sorted() }
     public static var articles: [String] { Vocab.articles.sorted() }
     /// Legacy names accepted on input and canonicalised (`STYLE.md` §1).
     public static var legacyColours: [String: String] { Vocab.legacyColours }

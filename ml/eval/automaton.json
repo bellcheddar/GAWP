@@ -130,6 +130,10 @@
           "to" : "afterVerb"
         },
         {
+          "symbol" : "call the selection",
+          "to" : "afterVerb"
+        },
+        {
           "symbol" : "work on",
           "to" : "afterVerb"
         },
@@ -1165,6 +1169,10 @@
         },
         {
           "symbol" : "it",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "selection",
           "to" : "afterEntity"
         },
         {
@@ -4084,6 +4092,14 @@
       "flexibility",
       "hydrophobicity"
     ],
+    "referents" : [
+      "it",
+      "selection",
+      "that",
+      "them",
+      "these",
+      "those"
+    ],
     "steps" : [
       "pale",
       "light",
@@ -4138,6 +4154,7 @@
       "clip",
       "call that",
       "call those",
+      "call the selection",
       "work on"
     ]
   }

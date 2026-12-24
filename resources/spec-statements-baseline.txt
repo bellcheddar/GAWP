@@ -530,6 +530,7 @@ BENCHMARKS.md: the pocket of 1hvr
 BENCHMARKS.md: the pore helix
 BENCHMARKS.md: the protein
 BENCHMARKS.md: the protein as cartoon
+BENCHMARKS.md: the selection
 BENCHMARKS.md: the selectivity filter
 BENCHMARKS.md: the sentences that were syntax errors now canonicalise
 BENCHMARKS.md: the signature sequence

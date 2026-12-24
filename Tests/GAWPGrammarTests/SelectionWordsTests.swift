@@ -53,12 +53,31 @@ struct SelectionWordsTests {
     /// is not one of the 27 verbs* while `call that the site` parsed. All
     /// four words are in `Vocab.pronouns`; only two reached this verb.
     @Test("every way of saying it binds the name", arguments: [
-        "name the selection site", "call the selection the site",
         "call it the site", "call that the site", "call that site",
     ])
     func everySpellingBinds(_ said: String) throws {
         let got = try render(said)
         #expect(got == "call that the site", "\(said) → \(got)")
+    }
+
+    /// **AND NAMING THE SELECTION IS ITS OWN PHRASE SINCE MARC'S RULING OF
+    /// 2026-12-24.**
+    ///
+    /// Both spellings used to canonicalise to `call that the site`, which
+    /// binds the ANTECEDENT — so on a fresh structure `name the selection
+    /// site` named whatever the opening script had last mentioned. `call the
+    /// selection` is registered beside `call that` and `call those`, and
+    /// `CommandLayer` reads the phrase to decide which referent the name
+    /// binds. Found by this suite going red on the ruling's first build,
+    /// with *"name" is not one of the 27 verbs* — the collapse to `that` was
+    /// the only thing that had made the verb reachable.
+    @Test("naming the selection names what select set", arguments: [
+        "name the selection site", "call the selection the site",
+        "call the selection site",
+    ])
+    func namingTheSelectionBinds(_ said: String) throws {
+        let got = try render(said)
+        #expect(got == "call the selection the site", "\(said) → \(got)")
     }
 
     /// The plural referent has its own registered form, so `them` goes to
@@ -86,11 +105,18 @@ struct SelectionWordsTests {
     /// — line 208 is `name the selection site`, 209 is `call that the site`.
     @Test("a bound name carries its article")
     func nameCarriesItsArticle() throws {
+        // The phrase moved on 2026-12-24 — `call the selection` rather than
+        // `call that` — and the article rule had to move with it, since the
+        // name now starts one token later. The assertion that matters is
+        // unchanged: whatever bound it, the name carries `the`.
         let st = try Canon.parse("name the selection site")
-        #expect(st.render() == "call that the site",
+        #expect(st.render() == "call the selection the site",
                 "bound as \(st.render())")
         #expect(st.render().contains("the site"),
                 "the name lost its article: \(st.render())")
+        let pronoun = try Canon.parse("call that site")
+        #expect(pronoun.render() == "call that the site",
+                "bound as \(pronoun.render())")
     }
 
     /// And what this rule must not swallow: `clear` means nothing else in

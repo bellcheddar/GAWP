@@ -28,7 +28,7 @@ public struct Session: Sendable {
 
         // Pronouns need something to refer to — never guess (GRAMMAR.md §5.3).
         if case .reference(let r) = st.object,
-           Vocab.pronouns.contains(r.split(separator: " ").first.map(String.init) ?? r),
+           Vocab.referents.contains(r.split(separator: " ").first.map(String.init) ?? r),
            lastResult == nil {
             throw GrammarError.danglingReference(r)
         }

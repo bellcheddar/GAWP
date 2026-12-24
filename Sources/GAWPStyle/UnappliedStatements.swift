@@ -201,9 +201,17 @@ extension UnappliedStatements {
     /// from one statement to the next, and this function needs none of it.
     /// What the scene contributes is knowing which statements are not
     /// selections at all.
+    ///
+    /// **THE STATEMENT IS HANDED OVER, NOT JUST ITS OBJECT, SINCE
+    /// 2026-12-24.** A caller keeping a chain now has to keep TWO — the
+    /// antecedent, which every verb sets, and the selection, which only
+    /// `select` sets — and the object alone cannot tell it which statement
+    /// it is looking at. Marc's ruling separated `the selection` from `that`
+    /// (`GRAMMAR.md` §14); a caller that cannot see the verb can only bind
+    /// them to the same thing, which is the defect the ruling was about.
     public static func forEmptyResolution(
         statements: [Statement],
-        resolve: (ObjectPhrase, String?) -> EmptyOrCount
+        resolve: (Statement, ObjectPhrase, String?) -> EmptyOrCount
     ) -> [Notice] {
         var out: [Notice] = []
         for st in statements {
@@ -254,7 +262,8 @@ extension UnappliedStatements {
             // them. A REFUSAL still reports — "nothing is called 'chain A'"
             // is a different thing from "there are none".
             if st.verb == .count {
-                if case .refused(let why) = resolve(object, st.bindings.first?.resolution) {
+                if case .refused(let why) = resolve(st, object,
+                                                   st.bindings.first?.resolution) {
                     out.append(Notice(
                         verb: st.verb.rawValue,
                         reason: "`\(st.render())` — \(why)"))
@@ -284,7 +293,7 @@ extension UnappliedStatements {
             // and printed a refusal for a statement that had just worked. A
             // figure that is right beside a message saying it is wrong is
             // worse than either.
-            switch resolve(object, st.bindings.first?.resolution) {
+            switch resolve(st, object, st.bindings.first?.resolution) {
             // **THE SENTENCE READS AFTER THE TAG, not on its own.**
             // `lines` prefixes every notice with "not applied —", so a
             // reason that also says "changed nothing" printed *select not

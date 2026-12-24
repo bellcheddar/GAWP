@@ -51,7 +51,27 @@ enum Renderer {
 
     static func statement(_ s: Statement, locale: ScriptLocale = .enGB) -> String {
         var line = s.verbPhrase ?? s.verb.canonical
-        if let o = s.object { line += " " + o.text }
+        if let o = s.object {
+            // **THE ARTICLE GOES BACK ON FOR THE WRITTEN LINE.**
+            //
+            // `the selection` collapses to one token so the rest of the
+            // grammar sees a single referent, and `ObjectPhrase.text` is
+            // that token — it is the KEY the command layer, `ScriptNames`
+            // and the measurement dispatch all compare against, so it stays
+            // bare. What the person typed was `the selection`, and the
+            // journal, the cards and every report are what they read back:
+            // `colour selection in red` is not a sentence anybody wrote.
+            //
+            // Round-trips: the parser's own rewrite turns the article and
+            // the noun back into this token, so `Canon.parse(render())` is
+            // the statement it started as — asserted by the round-trip
+            // suite, which is why this is here and not in `text`.
+            if case .reference(Vocab.selectionNoun) = o {
+                line += " the " + Vocab.selectionNoun
+            } else {
+                line += " " + o.text
+            }
+        }
         for m in s.modifiers {
             line += m.commaPrefixed ? ", " + m.canonical : " " + m.canonical
         }

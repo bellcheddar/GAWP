@@ -57,19 +57,36 @@ struct SwitchAndAlgebraTests {
         #expect(try render("turn y 90") == "turn the view 90 degrees about y")
     }
 
-    /// `it` is GAWP's pronoun for the current selection, so neither of these
-    /// needs a new referent — which is why they are rewrites and `show only
-    /// X`, which needs two statements, is handled in the command layer.
+    /// Both are sayable in GAWP's own grammar once the words are mapped,
+    /// which is why they are rewrites and `show only X`, which needs two
+    /// statements, is handled in the command layer.
+    ///
+    /// **THE COMMENT THAT USED TO BE HERE WAS THE PREMISE MARC OVERTURNED
+    /// ON 2026-12-24.** It read *"`it` is GAWP's pronoun for the current
+    /// selection, so neither of these needs a new referent"*, and both
+    /// clauses were false: `it` is the pronoun for the last thing
+    /// MENTIONED, and these sentences did need a referent of their own.
+    /// With nothing selected the old rewrite made `invert the selection`
+    /// invert whatever had last been coloured. `selection` is that referent
+    /// (`Vocab.selectionNoun`), and `the selection` now travels as itself.
+    ///
+    /// **AND THE WORD THE PERSON TYPED IS THE WORD THAT TRAVELS** — the
+    /// last line is the whole reason this test is four lines and not three.
+    /// `expand it by 4 Å` says `it`, so it still expands the antecedent; a
+    /// first attempt at the ruling collapsed both spellings to `selection`
+    /// and undid the distinction inside the rewrite that was meant to carry
+    /// it.
     @Test("invert and expand are sayable in GAWP's own grammar")
     func selectionAlgebra() throws {
         #expect(try render("invert the selection")
-                == "select atoms not in it")
+                == "select atoms not in selection")
         #expect(try render("expand the selection by 4 Å")
-                == "select residues within 4 Å of it")
+                == "select residues within 4 Å of selection")
         #expect(try render("grow the selection by 5 angstroms")
-                == "select residues within 5 Å of it")
+                == "select residues within 5 Å of selection")
         #expect(try render("expand it by 4 Å")
                 == "select residues within 4 Å of it")
+        #expect(try render("invert it") == "select atoms not in it")
     }
 
     /// **THE UNIT MAY BE ITS OWN TOKEN.** `4 Å` arrives either as one token
@@ -82,7 +99,7 @@ struct SwitchAndAlgebraTests {
                      "expand the selection by 4 A",
                      "expand the selection by 4 angstroms",
                      "expand the selection by 4 ang"] {
-            #expect(try render(line) == "select residues within 4 Å of it",
+            #expect(try render(line) == "select residues within 4 Å of selection",
                     "`\(line)` did not expand")
         }
     }

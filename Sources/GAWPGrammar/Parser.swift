@@ -148,6 +148,12 @@ struct Parser {
     private static let phraseOrder = PhraseOrder()
 
     /// Longest-match a multi-word phrase from `phrases` at the cursor.
+    /// **THE THIRD `call` PHRASE.** `call that` and `call those` bind the
+    /// antecedent; this one binds what `select` set (Marc's ruling,
+    /// `GRAMMAR.md` §14). Spelled once, because it is written in the parser,
+    /// matched in the automaton and read in the command layer.
+    static let callTheSelection = "call the \(Vocab.selectionNoun)"
+
     mutating func matchPhrase(_ phrases: [String]) -> String? {
         for (phrase, words) in Parser.phraseOrder.ordered(phrases) {
             guard i + words.count <= t.count else { continue }
@@ -508,6 +514,11 @@ struct Parser {
         var verbPhrase: String?
         if matchPhrase(["call that"]) != nil { verbPhrase = "call that" }
         else if matchPhrase(["call those"]) != nil { verbPhrase = "call those" }
+        // `call the selection <name>` — the third form, and the only one of
+        // the three that binds what `select` set rather than the antecedent.
+        else if matchPhrase([Self.callTheSelection]) != nil {
+            verbPhrase = Self.callTheSelection
+        }
         // **`look along the x axis` IS `look at` IN A SECOND PHRASE**, the
         // way `call those` is a second phrase for `call that`, so §4's verb
         // list does not grow for it. The two differ in what follows: `look
@@ -562,6 +573,7 @@ struct Parser {
         // selection no structure has. Named phrases now, so a third phrase
         // added later has to say which it is.
         if verbPhrase == "call that" || verbPhrase == "call those"
+            || verbPhrase == Self.callTheSelection
             || verb == .reResolve || verb == .unalign
             || verb == .use {
             st.object = .literal(try consumeName())
@@ -824,8 +836,10 @@ struct Parser {
 
     mutating func parseObjectPhrase() throws -> ObjectPhrase {
         skipDeterminer()
-        // Pronouns (GRAMMAR.md §5.3)
-        if let c = cur, Vocab.pronouns.contains(c.lower) {
+        // Pronouns (GRAMMAR.md §5.3), and `selection`, which the rewrite
+        // above collapses `the selection` into. It is parsed in the same
+        // position and bound differently; see `Vocab.selectionNoun`.
+        if let c = cur, Vocab.referents.contains(c.lower) {
             var ref = try advance().lower
             // `those sidechains`
             if let n = cur, Vocab.entityPhrases.contains(where: { $0.0 == n.lower }) {
@@ -2223,18 +2237,53 @@ extension Parser {
             // through to the synonym table rather than stopping here.
             if !emptyIt.isEmpty, first.lower != "reset" { return }
         }
-        // `the selection` in the object position is `that`. Only there, so a
-        // filter that mentions it is left for a rule of its own rather than
-        // rewritten on a guess.
+        // **`the selection` IN THE OBJECT POSITION IS `selection`, NOT
+        // `that` — MARC'S RULING OF 2026-12-24.**
+        //
+        // It was `that` until then, which meant the phrase resolved through
+        // the ANTECEDENT: the last thing any of `show`, `colour`, `hide` or
+        // `select` mentioned. With nothing selected that is a wrong answer
+        // rather than a refusal — on 1CRN straight after loading, `colour
+        // the selection in red` coloured the whole protein, 327 atoms, and
+        // said "ok", following the opening script's `colour the protein by
+        // rainbow`. §14 carries the measurement.
+        //
+        // The word collapses to one token so the rest of the grammar sees a
+        // single referent rather than an article and a noun; where it POINTS
+        // is decided by whoever binds it, not here. Only in the object
+        // position, so a filter that mentions it is left for a rule of its
+        // own rather than rewritten on a guess.
         if i + 2 < t.count, t[i + 1].lower == "the",
            t[i + 2].lower == "selection" {
-            t.replaceSubrange((i + 1)...(i + 2), with: [word("that")])
+            t.replaceSubrange((i + 1)...(i + 2),
+                              with: [word(Vocab.selectionNoun)])
         }
         // `call it` is `call that`; `call them` is `call those`, because the
         // plural referent has its own registered form.
         if ["call", "name"].contains(t[i].lower), i + 1 < t.count {
             if t[i + 1].lower == "it" { t[i + 1] = word("that") }
             else if t[i + 1].lower == "them" { t[i + 1] = word("those") }
+            // **`name the selection site` NAMES THE SELECTION — a third
+            // registered phrase since Marc's ruling of 2026-12-24.**
+            //
+            // The object-position rule above has already turned the words
+            // into the bare referent, and `call` takes its referent in the
+            // VERB PHRASE rather than in its object, which is the name. So
+            // the phrase is spelled out again here, with its article: `call
+            // the selection the site` is what a person writes and what the
+            // journal shows, and `CommandLayer` reads the phrase to decide
+            // WHICH referent to bind — `selected` for this one, the
+            // antecedent for `call that`.
+            //
+            // Caught by `SelectionWordsTests`, which had asserted that
+            // `name the selection site` becomes `call that the site`: true
+            // before the ruling and exactly what it overturns, since `call
+            // that` binds whatever was last mentioned.
+            else if t[i + 1].lower == Vocab.selectionNoun {
+                t.replaceSubrange(i...(i + 1),
+                                  with: [word("call"), word("the"),
+                                         word(Vocab.selectionNoun)])
+            }
         }
         // **THE ARTICLE ON THE NAME IS LOAD-BEARING, and `name the selection
         // site` has none.**
@@ -2262,6 +2311,14 @@ extension Parser {
            ["that", "those"].contains(t[i + 1].lower),
            !Vocab.articles.contains(t[i + 2].lower) {
             t.insert(word("the"), at: i + 2)
+        }
+        // The same normalisation for `call the selection site`, whose name
+        // starts one token later because the phrase is three words. One
+        // namespace for a bound name, whichever referent bound it.
+        if t[i].lower == "call", i + 3 < t.count,
+           t[i + 1].lower == "the", t[i + 2].lower == Vocab.selectionNoun,
+           !Vocab.articles.contains(t[i + 3].lower) {
+            t.insert(word("the"), at: i + 3)
         }
     }
 
@@ -3854,24 +3911,37 @@ extension Parser {
         func word(_ s: String) -> Token {
             Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
         }
-        func namesTheSelection(_ at: Int) -> Int? {
+        /// Where the noun ends, **and which referent it names** — the
+        /// second half added 2026-12-24 with Marc's ruling.
+        ///
+        /// `expand the selection by 4 Å` and `expand it by 4 Å` are not the
+        /// same sentence any more: the first names what `select` set, the
+        /// second names the last thing mentioned. Collapsing both to one
+        /// word put the distinction back the moment it was made, in the one
+        /// place nobody would look for it — a rewrite, two thousand lines
+        /// from the rule it undoes. The word the person typed is the word
+        /// that travels.
+        func namesTheSelection(_ at: Int) -> (end: Int, referent: String)? {
             var k = at
             if k < t.count, ["the", "my", "this"].contains(t[k].lower) { k += 1 }
             guard k < t.count else { return nil }
-            if ["selection", "selected"].contains(t[k].lower) { return k + 1 }
-            if Vocab.pronouns.contains(t[k].lower) { return k + 1 }
+            if ["selection", "selected"].contains(t[k].lower) {
+                return (k + 1, Vocab.selectionNoun)
+            }
+            if Vocab.pronouns.contains(t[k].lower) { return (k + 1, t[k].lower) }
             return nil
         }
         if ["invert", "inverse", "flip"].contains(first.lower),
-           let end = namesTheSelection(i + 1), end >= t.count {
+           let named = namesTheSelection(i + 1), named.end >= t.count {
             t.replaceSubrange(i..<t.count,
                               with: [word("select"), word("atoms"),
-                                     word("not"), word("in"), word("it")])
+                                     word("not"), word("in"),
+                                     word(named.referent)])
             return
         }
         if ["expand", "grow", "extend"].contains(first.lower),
-           let afterNoun = namesTheSelection(i + 1), afterNoun < t.count {
-            var k = afterNoun
+           let named = namesTheSelection(i + 1), named.end < t.count {
+            var k = named.end
             if t[k].lower == "by" { k += 1 }
             guard k < t.count, t[k].kind == .number else { return }
             // **THE UNIT MAY BE ITS OWN TOKEN.** `4 Å` can arrive as one
@@ -3884,7 +3954,7 @@ extension Parser {
             t.replaceSubrange(i..<t.count,
                               with: [word("select"), word("residues"),
                                      word("within")] + distance
-                                    + [word("of"), word("it")])
+                                    + [word("of"), word(named.referent)])
         }
     }
 }

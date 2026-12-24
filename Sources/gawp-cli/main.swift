@@ -566,6 +566,9 @@ do {
             // something is selected, which is what makes the refusal for a
             // pronoun with no antecedent reachable.
             var pronoun: Selection?
+            // What `select` set, which is what `the selection` names. Kept
+            // apart from `pronoun` deliberately; see the binding below.
+            var selection: Selection?
             // **AND THE NAMES, 2026-12-18.** The pronoun below carries
             // forward and `call that <name>` did not, so `run` printed
             // *"nothing in this structure is called 'the site'"* beside a
@@ -588,16 +591,33 @@ do {
                         // two (`invert`, then `expand … by 4 Å`) needs the
                         // ATOMS the first one came to, and re-resolving its
                         // phrase would need the antecedent before it.
-                        resolve: { object, record in
+                        resolve: { st, object, record in
                             do {
                                 // **NIL BINDS NOTHING.** Binding an empty
                                 // selection instead would make `it` resolve
                                 // to zero atoms and report "selects no
                                 // atoms", hiding the one message that says
                                 // what `it` means.
-                                let bound0 = pronoun.map {
+                                var bound0 = pronoun.map {
                                     engine.binding(pronounsTo: $0)
                                 } ?? engine
+                                // **AND `the selection` IS A SECOND CHAIN,
+                                // FED ONLY BY `select` — Marc's ruling of
+                                // 2026-12-24.**
+                                //
+                                // `pronoun` above is the ANTECEDENT: it is
+                                // reassigned after every statement that
+                                // resolves, `show` and `colour` included.
+                                // Binding this word to it would make `invert
+                                // the selection` invert whatever was last
+                                // coloured, which is the defect the ruling
+                                // was about — so it is bound from
+                                // `selection`, which only a `select`
+                                // statement sets, and left unbound until one
+                                // does.
+                                if let selection {
+                                    bound0 = bound0.binding(selectionTo: selection)
+                                }
                                 // **AND THE STATEMENT'S OWN RECORD ANSWERS
                                 // WHERE THE RESOLVER REFUSES** — §6, so this
                                 // report agrees with the figure the same
@@ -612,6 +632,7 @@ do {
                                 let sel = try bound0.resolve(
                                     asked, honouringRecord: record)
                                 pronoun = sel
+                                if st.verb == .select { selection = sel }
                                 return .count(sel.count)
                             } catch let e as SelectionError {
                                 return .refused(e.description)

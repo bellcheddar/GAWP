@@ -1523,6 +1523,26 @@ enum Vocab {
 
     static let pronouns: Set<String> = ["it", "that", "them", "those", "these"]
 
+    /// **`the selection` IS NOT A PRONOUN, AND SAYING SO WAS A DEFECT.**
+    ///
+    /// Until 2026-12-24 the parser rewrote the words `the selection` into
+    /// `that`, so the phrase resolved through the ANTECEDENT — the last
+    /// thing mentioned by any of `show`, `colour`, `hide` or `select`. With
+    /// nothing selected, `colour the selection in red` straight after
+    /// loading 1CRN coloured the whole protein, 327 atoms, and reported
+    /// "ok", because the opening script's `colour the protein by rainbow`
+    /// was the last thing mentioned.
+    ///
+    /// It collapses to this word instead, which binds to what `select` set
+    /// and refuses when nothing is selected. §14's entry carries the
+    /// measurements and Marc's ruling of 2026-12-24.
+    static let selectionNoun = "selection"
+
+    /// Every word that refers back rather than describing atoms. The parser
+    /// accepts these in the same positions; what they MEAN differs, and is
+    /// decided where they are bound, not where they are parsed.
+    static let referents: Set<String> = pronouns.union([selectionNoun])
+
     static let articles: Set<String> = ["the", "a", "an"]
 
     static let units: [String: String] = [

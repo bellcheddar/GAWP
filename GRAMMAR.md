@@ -882,8 +882,17 @@ this file under other names, both times the same way:
 
 Both are the same defect — the collapse throws away which words were
 typed — and both were fixed by keeping the phrase rather than by patching
-the consequence. Binding it to `selected` generalises those two fixes and
-lets the first carve-out be deleted instead of a third one added.
+the consequence. Binding it to `selected` is the same move a third time.
+
+**Correction to this recommendation, made before acting on it: the
+`reset the selection` carve-out STAYS.** It was described above as a patch
+the general fix would let us delete, and it is not one. `reset` is a
+synonym for `look at everything` (`Vocabulary.swift`), so with the carve-out
+gone `reset the selection` becomes *look at everything the selection*
+whatever the phrase binds to — not the old wrong answer, a worse one. The
+carve-out is not compensating for the collapse; it is carrying the meaning
+of `reset` + a selection object, which nothing else supplies. Deleting it
+was in the plan put to Marc on 2026-12-24 and came out of the plan here.
 
 The narrower reading (keep it a synonym for `that`, but refuse when the
 antecedent was never a selection) removes the wrong answer and leaves the
@@ -898,3 +907,63 @@ Blast radius measured before recommending, not estimated: **no bundled
 are the four in `spec-statements-baseline.txt`, which are this file and
 `BUILD.md` quoting themselves. The change is visible only to what a person
 types, so it is a release-note line and not a migration.
+
+### `the selection` means the selection — ruled 2026-12-24
+
+**Marc's ruling, on the question above: make the words mean what they say.**
+Asked which of the three readings to take, he answered *"Proceed as you
+suggest"*, and the recommendation was the first: `the selection` binds to
+what `select` set, and refuses when nothing is selected.
+
+So the parser no longer rewrites the words into `that`. They collapse to one
+token, `selection` (`Vocab.selectionNoun`), which is parsed everywhere a
+pronoun is and bound somewhere else:
+
+| phrase | reads | set by |
+|---|---|---|
+| `it`, `that`, `them`, `those`, `these` | `lastSelection` — the antecedent | `show`, `colour`, `hide`, `select` |
+| `the selection` | `selected` | `select` alone |
+
+Measured on 1ATP through `SceneState`, which is where the swap happens:
+
+    select the ligand
+    colour the protein in green
+    colour the selection in red    -> the ligand red, the protein still green
+
+and with nothing selected, the case that produced the ruling:
+
+    colour the protein in green
+    colour the selection in red    -> refused: "nothing is selected, so `the
+                                      selection` names nothing."
+
+**A pronoun is unchanged**, which is half the ruling and has its own test —
+after the same two lines, `colour that in red` still colours the protein,
+because `that` means the last thing mentioned and always did.
+
+**THE WORD THE PERSON TYPED IS THE WORD THAT TRAVELS.** `invert the
+selection` and `expand the selection by 4 Å` are rewrites, and the first
+attempt at this change sent both spellings to `selection` — so `expand it by
+4 Å`, which says `it`, stopped meaning the antecedent. The rewrite now
+carries whichever referent was named, and `SwitchAndAlgebraTests` asserts
+both spellings. A distinction undone inside the rewrite meant to carry it is
+the hardest kind to find: two thousand lines from the rule it contradicts.
+
+**The article goes back on for the written line.** The token is bare because
+it is a KEY — the command layer, `ScriptNames` and the measurement dispatch
+all compare against `ObjectPhrase.text` — but `gawp-cli run` printed
+`colour selection in red` back at a person who had typed
+`colour the selection in red`. `Renderer.statement` restores it, and the
+round trip is asserted.
+
+**And `reset the selection` still empties it.** Deleting that carve-out was
+in the plan Marc approved and came out of it on reading the code: `reset` is
+a synonym for `look at everything`, so without the carve-out the sentence
+becomes a framing instruction with a stray object — not the old wrong answer,
+a worse one. The correction is recorded above rather than quietly dropped.
+
+Inverted three ways before being trusted: restoring the collapse to `that`
+fires six of the eight new assertions; pointing the word at `lastSelection`
+in the command layer fires the two scene tests; and the refusal test passed
+EITHER WAY until it was sharpened — the pronoun's own message also says
+"nothing is selected" and also names `select the ligand`, so all it could
+tell was that something had refused. It now asserts this word's refusal.
