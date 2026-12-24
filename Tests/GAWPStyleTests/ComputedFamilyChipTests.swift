@@ -37,15 +37,18 @@ struct ComputedFamilyChipTests {
     /// name would put CDR-H1 above CDR-L1 on this entry and below it on an
     /// entry deposited the other way round, which is a row that tells the
     /// reader nothing about either structure.
-    @Test("the Fab's four CDRs each get a chip that can be clicked")
+    /// **SIX NOW, NOT FOUR.** CDR2 was refused by name until 2026-12-23;
+    /// see `FamilyMotifs.fvDomains`. Marc: *"let's make sure the CDRs are
+    /// annotated"*.
+    @Test("the Fab's six CDRs each get a chip that can be clicked")
     func fabCDRs() throws {
         let s = try Self.fixture("1n8z.cif")
         let chips = MarginPanels.computedFamilyChips(in: s)
         let named = chips.filter { $0.id.contains(".") }
-        #expect(named.map(\.label) == ["CDR-L1", "CDR-L3",
-                                       "CDR-H1", "CDR-H3"],
+        #expect(named.map(\.label) == ["CDR-L1", "CDR-L2", "CDR-L3",
+                                       "CDR-H1", "CDR-H2", "CDR-H3"],
                 """
-                the Fab's CDR chips should be the four anchored CDRs in \
+                the Fab's CDR chips should be the six CDRs in \
                 sequence order and were \(named.map(\.label))
                 """)
         for chip in named {
@@ -89,7 +92,11 @@ struct ComputedFamilyChipTests {
         let s = try Self.fixture("6oim.cif")
         let chips = MarginPanels.computedFamilyChips(in: s)
         let names = chips.filter { $0.id.contains(".") }.map(\.label)
-        #expect(names == ["G1 box", "switch II", "G4 box", "G5 box"],
+        // **SWITCH I IS IN THE ROW NOW**, between G1 and switch II where
+        // Ras numbering puts it: ANNOTATION.md §2 named it from the start
+        // and nothing computed it until 2026-12-23.
+        #expect(names == ["G1 box", "switch I", "switch II",
+                          "G4 box", "G5 box"],
                 """
                 the G boxes should be chipped in sequence order and were \
                 \(names)

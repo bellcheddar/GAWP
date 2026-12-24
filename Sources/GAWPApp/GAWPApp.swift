@@ -16455,8 +16455,31 @@ struct CanvasWorkspace: View {
             // figure puts it in — and with the chip gone it has that corner
             // to itself.
             .overlay(alignment: .bottomLeading) {
-                if let legend = engine.legend, !legend.entries.isEmpty,
-                   !legend.isSelfEvident {
+                // **AND NO LEGEND WITHOUT A STRUCTURE TO EXPLAIN** — the
+                // same condition, four lines down, that the scale bar
+                // above was given on 2026-12-03 and this was not.
+                //
+                // Marc, 2026-12-23: *"hide the right margin glass panel
+                // and ensure nothing shows through (i.e. old legends;
+                // they are often visible after clicking restore and
+                // returning to the splash)"*.
+                //
+                // `resetSession` clears `structure`, `ribbon`, `pristine`
+                // and thirty other things, and does NOT clear the
+                // engine's legend — so the chain colours of the molecule
+                // that was just closed sat in the corner of the splash
+                // screen, captioning three doors. "Often, not always" is
+                // what a leftover looks like: it depended on whether the
+                // last figure had a legend worth drawing.
+                //
+                // Gated rather than cleared, deliberately. The scale
+                // bar's own note says to use "the same condition the
+                // splash itself uses, so the two cannot disagree about
+                // whether a structure is open", and a gate cannot be
+                // defeated by the next piece of state somebody forgets to
+                // reset.
+                if structure != nil, let legend = engine.legend,
+                   !legend.entries.isEmpty, !legend.isSelfEvident {
                     ViewportLegendOverlay(legend: legend, theme: theme)
                         .padding(.bottom, bottomInset)
                 }

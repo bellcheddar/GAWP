@@ -203,4 +203,27 @@ struct BuildEightySevenTests {
             + " the same colour, so the scale is not being read"
         #expect(greasy != polar, "\(flatScale)")
     }
+    /// **AND NO LEGEND OVER THE SPLASH EITHER.**
+    ///
+    /// Marc, 2026-12-23: *"hide the right margin glass panel and ensure
+    /// nothing shows through (i.e. old legends; they are often visible
+    /// after clicking restore and returning to the splash)"*.
+    ///
+    /// The scale bar in the corner above was given `structure != nil` on
+    /// 2026-12-03 for this exact complaint. The legend four lines below it
+    /// was not, and `resetSession` does not clear `engine.legend` — so the
+    /// chain colours of the molecule just closed sat in the corner of the
+    /// splash screen, captioning three doors.
+    @Test("the legend is gated on a structure, like the scale bar beside it")
+    func legendNotOverTheSplash() throws {
+        let src = try String(
+            contentsOf: URL(fileURLWithPath:
+                "Sources/GAWPApp/GAWPApp.swift"), encoding: .utf8)
+        let ungated = "the viewport legend draws whenever a legend exists,"
+            + " with no test for a loaded structure, so an old one shows"
+            + " through the splash after a reset"
+        #expect(src.contains(
+            "if structure != nil, let legend = engine.legend,"), "\(ungated)")
+    }
+
 }

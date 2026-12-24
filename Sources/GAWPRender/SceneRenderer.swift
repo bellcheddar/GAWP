@@ -179,6 +179,57 @@ public struct SceneGPUState {
 }
 
 public enum SceneRenderer {
+
+    /// **THE STYLES THAT DRAW BONDS**, named once because two places read
+    /// them: the element-colouring pass, and the rule that keeps a residue
+    /// drawn in one of them out of the cartoon.
+    static let bondStyleNames: Set<String> = [Style.sticks.rawValue,
+                                              Style.ballAndStick.rawValue,
+                                              Style.lines.rawValue]
+
+    /// **WHICH RESIDUES A SCENE DRAWS IN A BOND STYLE.**
+    ///
+    /// Pulled out of the build so the rule can be tested: the build itself
+    /// needs a Metal device and a window, and the question "does `show
+    /// residue 4 as sticks` take residue 4 out of the cartoon" does not.
+    ///
+    /// **EVERY ATOM OF THE RESIDUE, NOT ANY OF THEM — and the difference
+    /// is the commonest figure in structural biology.**
+    ///
+    /// The first version took a residue out of the cartoon as soon as ANY
+    /// of its atoms was in a bond style. `show the protein as cartoon`
+    /// with `show the sidechains as sticks` is a figure every viewer makes
+    /// and the sidechains of 1CRN touch 42 of its 46 residues, so that
+    /// rule would have deleted almost the whole ribbon from under them —
+    /// a far worse defect than the one it was written to fix, and caught
+    /// by resolving the selection rather than by reasoning about it.
+    ///
+    /// Marc's rule is about a residue drawn TWICE OVER: `show residue 4 as
+    /// sticks` claims all twenty-two atoms of that guanine, so the cartoon
+    /// has nothing left to draw there that the sticks are not already
+    /// drawing. A sidechain claims the sidechain; the backbone the ribbon
+    /// traces is still the ribbon's, and the two do not overlap.
+    static func bondStyledResidues(
+        styles: [String: String], structure: Structure,
+        resolving: (String) -> Selection?) -> Set<Int> {
+        var claimed: [Int: Int] = [:]
+        for (key, name) in styles where bondStyleNames.contains(name) {
+            guard let sel = resolving(key) else { continue }
+            for i in sel.atomIndices {
+                let r = Int(structure.atoms.residueIndex[i])
+                if r >= 0 { claimed[r, default: 0] += 1 }
+            }
+        }
+        var out: Set<Int> = []
+        for (r, n) in claimed where r < structure.residues.count {
+            // The residue's own atom count. Two bond styles overlapping on
+            // one residue could count an atom twice, so this is `>=` and
+            // not `==`; either way it takes every atom to qualify.
+            if n >= structure.residues[r].atoms.count { out.insert(r) }
+        }
+        return out
+    }
+
     /// **WHETHER A STYLE'S SELECTION IS A STATEMENT ABOUT WATER.**
     ///
     /// Waters draw at the non-bonded radius unless a style names them,
@@ -986,9 +1037,7 @@ public enum SceneRenderer {
         // point is shape, and recolouring a van der Waals figure nobody
         // asked to be CPK would be a change to every surface-like figure in
         // the app.
-        let bondStyles: Set<String> = [Style.sticks.rawValue,
-                                       Style.ballAndStick.rawValue,
-                                       Style.lines.rawValue]
+        let bondStyles: Set<String> = Self.bondStyleNames
         for (key, name) in scene.inOrder(scene.styles, .styles)
         where bondStyles.contains(name) {
             // Said by the author for this very selection: leave it alone.
@@ -1970,6 +2019,57 @@ public enum SceneRenderer {
                 // statement's own selection still narrows both ways.
                 ribbonResidues = styledResidues.map { keep.intersection($0) }
                     ?? keep
+            }
+            // **A RESIDUE DRAWN AS STICKS IS NOT ALSO DRAWN AS CARTOON.**
+            //
+            // Marc's ruling, 2026-12-23: *"cartoons are never displayed at
+            // the same time as sticks"*. He reached it from a photograph
+            // of a guanine in 1BNA — *"why is there an orange rod along
+            // side the bonds highlighted with selection halos?"* — and
+            // the rod is this mesh.
+            //
+            // Clicking a residue in the figure writes `show residue N as
+            // sticks`, and nothing took that residue out of the cartoon.
+            // So the base's filled ring, its sugar plate and its
+            // glycosidic rung were all still drawn, in the figure colour,
+            // straight over the element-coloured bonds underneath. All
+            // three of the complaints in that report are this one cause:
+            //
+            //   · "a rod overlapping bonds" — the cartoon's rung over the
+            //     sticks' own C1'-N9 bond.
+            //   · "gaps where the bond corners join in the ring groups" —
+            //     the sticks' cylinders showing through the plate they are
+            //     inside.
+            //   · "the selection halo has multiple lines; it should only
+            //     be a single outer outline" — the halo traces the edge of
+            //     what is marked, and what was marked was a cartoon plate
+            //     AND a set of sticks occupying the same space. A single
+            //     solid body has one silhouette; a body with another body
+            //     inside it has as many as it has edges.
+            //
+            // Removing the residue from the ribbon fixes all three at
+            // once, and the halo becomes one outline without the marking
+            // code being touched.
+            //
+            // **ONLY WHERE THE TWO CLAIM THE SAME RESIDUE.** A protein as
+            // cartoon with its ligand as sticks is the commonest figure
+            // there is and is untouched: the ligand is not a polymer
+            // residue, so it was never in this set. The opening defaults
+            // say `show the small molecules as sticks` on every structure
+            // that has any, and nothing about them changes.
+            let inBondStyle = Self.bondStyledResidues(
+                styles: scene.styles, structure: structure,
+                resolving: { atoms(of: $0) })
+            if !inBondStyle.isEmpty {
+                let before = ribbonResidues?.count ?? 0
+                ribbonResidues = (ribbonResidues ?? keep)
+                    .subtracting(inBondStyle)
+                let gone = before - (ribbonResidues?.count ?? 0)
+                if gone > 0 {
+                    notify("cartoon   \(gone) residue(s) drawn in a bond "
+                           + "style are left out of the cartoon, so the "
+                           + "two do not draw over each other")
+                }
             }
             let geo = RibbonBuilder.build(structure,
                                           residues: ribbonResidues)
