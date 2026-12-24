@@ -1,10 +1,10 @@
 {
-  "version": "1.88",
-  "build": 88,
-  "file": "GAWP-1.88.zip",
+  "version": "1.89",
+  "build": 89,
+  "file": "GAWP-1.89.zip",
   "latest": "GAWP-latest.zip",
-  "bytes": 27361031,
-  "sha256": "1ced08e294c7994c1863c0c72594d45f888aad3c577c04aa65286bede52f8403",
+  "bytes": 27361153,
+  "sha256": "61726771abdd9f799797b11de143e09e057d16e6537de04080460f16ac377d3b",
   "notarized": true,
   "requires": "macOS 26 or later, Apple silicon"
 }
