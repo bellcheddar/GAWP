@@ -674,8 +674,15 @@ straight line from each corner of the arrow's last ring to the matching
 corner of the loop's first, is there any surface? **0.1906 Å uncovered
 before — a whole tube radius — and 0.0000019 Å after.** Confirmed in a
 render of 1ATP: the black notch at the yellow and cyan arrow tips is
-gone, and 1,520 pixels of 5,184,000 changed, all of them at the eleven
-joins.
+gone, and 1,520 pixels of 5,184,000 changed, all of them at joins.
+**That render is 1UBQ, not 1ATP, and I first wrote 1ATP here.**
+`--storeshot` renders a hard-coded 1UBQ through `storeFigure` and uses
+`--script` only for the command-bar text, so the structure named in the
+script never reaches the figure — the same lookalike-flag trap this
+project has recorded before. Caught when two renders of different
+structures came back byte-identical. The before/after is still a valid
+before/after of one scene; the eleven joins are 1ATP's, counted by
+`RibbonJunctionTests`, and the two were conflated.
 
 **`intoLoop` went with it.** `arrowProfile` took the argument and no line
 of its body read it, from `6ca4fd4` on 2026-12-15 — Swift does not warn —

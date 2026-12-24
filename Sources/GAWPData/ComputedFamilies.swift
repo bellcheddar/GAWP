@@ -83,14 +83,37 @@ public enum ComputedFamilies {
     public static let all: Set<String> =
         [gDomain, fv, pore, nuclearReceptor, chargeRelay, zincBrace]
 
+    /// **A STRUCTURE CAN MATCH TWO FAMILIES, AND THEN ITS SOURCE IS BOTH
+    /// NAMES.** `FamilyMotifs.assignment` ends with
+    /// `families.joined(separator: " + ")`, so a structure answering to
+    /// two rules carries `Fv (IMGT) + charge-relay triad` — one string
+    /// that is in no set of single names.
+    public static let separator = " + "
+
     /// Whether an assignment came from the sequence rather than a lookup.
     ///
     /// Asked of `Structure.motifSource`, which is `nil` on a structure with
     /// no assignment at all, so the optional is taken here rather than at
     /// four call sites.
+    ///
+    /// **AND IT SPLITS, BECAUSE A COMPOUND SOURCE IS STILL COMPUTED.**
+    /// This was `all.contains(source)` against a set of single names, so
+    /// every structure matching two rules answered FALSE. Measured on
+    /// 6XOX, the GPCR built-in: its source is
+    /// `Fv (IMGT) + charge-relay triad` — the scFv16 and Nb35 that the
+    /// cryo-EM construct carries, plus an arrangement on the Gβ subunit —
+    /// and it was reported as not computed, so `computedAnswer` never
+    /// offered it to `MotifPrecedence` and the figure lost every CDR it
+    /// had already found. One structure in the fixtures hits this, and it
+    /// is one of the six on the opening screen.
+    ///
+    /// Every part must be computed, not merely one: a source that mixed a
+    /// database answer with a sequence one is not "from the sequence", and
+    /// saying so would put `no lookup` under something that was looked up.
     public static func isComputed(_ source: String?) -> Bool {
-        guard let source else { return false }
-        return all.contains(source)
+        guard let source, !source.isEmpty else { return false }
+        let parts = source.components(separatedBy: separator)
+        return parts.allSatisfy { all.contains($0) }
     }
 
     /// **WHY THERE IS NO DATABASE TO CITE**, in the panel's own words.

@@ -1040,3 +1040,141 @@ struct RefusalsNameTypeablePhrasesTests {
         }
     }
 }
+
+/// **THE SIX STRUCTURES ON THE OPENING SCREEN, AND WHAT THEY ANNOTATE
+/// WITHOUT A NETWORK.**
+///
+/// Marc, 2026-12-24: *"Let's make all built ins default to load the motifs
+/// and their legends"*. The colouring is the app's to apply; what is
+/// checkable here is the two things it rests on — that the reader puts a
+/// computed assignment on the structure, and that `isComputed` recognises
+/// it, because the app's load path and `computedAnswer` both gate on that
+/// predicate and a false answer silently drops every motif.
+@Suite("what a featured structure carries when it opens")
+struct FeaturedMotifTests {
+
+    /// **A SOURCE CAN NAME TWO FAMILIES, AND 6XOX DOES.**
+    ///
+    /// `FamilyMotifs.assignment` ends `families.joined(separator: " + ")`,
+    /// and `isComputed` was `all.contains(source)` against a set of single
+    /// names — so a structure matching two rules answered FALSE and lost
+    /// every motif it had already found. 6XOX is the GPCR on the opening
+    /// screen: a GLP-1 receptor solved with scFv16 and Nanobody 35, so it
+    /// carries CDRs AND an arrangement on the Gβ subunit.
+    ///
+    /// Inverting this — `all.contains(source)` — fails on the compound
+    /// case and passes on all four singles, which is how it survived.
+    @Test("a compound source is still computed")
+    func compoundSource() {
+        let fv = ComputedFamilies.fv
+        let triad = ComputedFamilies.chargeRelay
+        let both = fv + ComputedFamilies.separator + triad
+        #expect(ComputedFamilies.isComputed(both),
+                "\(both) is two computed families and read as neither")
+        #expect(ComputedFamilies.isComputed(fv))
+        #expect(!ComputedFamilies.isComputed(nil))
+        #expect(!ComputedFamilies.isComputed("KLIFS"))
+        // A mixture is NOT computed: saying it was would put "no lookup"
+        // under something that was looked up.
+        let mixed = fv + ComputedFamilies.separator + "KLIFS"
+        #expect(!ComputedFamilies.isComputed(mixed),
+                "\(mixed) contains a database answer and claims no lookup")
+    }
+
+    /// Each featured structure that can be annotated offline is, and the
+    /// two that cannot are named here rather than left to be discovered.
+    /// **1ATP is in the second list on purpose**: a kinase's motifs are
+    /// KLIFS's, which is a network source, so offline it has none — and
+    /// 1BNA is DNA, which this rule set says nothing about.
+    @Test("the four that annotate offline, and the two that do not",
+          arguments: [("1bl8.cif", "K⁺ channel pore"),
+                      ("1igt.cif", "Fv (IMGT)"),
+                      ("7rpz.cif", "G domain")])
+    func annotatesOffline(file: String, family: String) throws {
+        let s = try st(file)
+        let source = try #require(s.motifSource,
+                                  "\(file) carries no motif source at all")
+        #expect(source.contains(family),
+                "\(file) is \(source), expected to contain \(family)")
+        #expect(ComputedFamilies.isComputed(source),
+                "\(file) is \(source), which the load path reads as a lookup")
+        let any = (s.motifs?.isEmpty == false) || (s.sites?.isEmpty == false)
+        #expect(any, "\(file) names \(source) and assigns no residue to it")
+    }
+
+    @Test("6xox carries both of its families")
+    func gpcrCarriesBoth() throws {
+        let s = try st("6xox.cif")
+        let source = try #require(s.motifSource)
+        #expect(source.contains(ComputedFamilies.fv),
+                "6XOX is solved with scFv16 and Nb35; source is \(source)")
+        #expect(ComputedFamilies.isComputed(source),
+                "6XOX is \(source), which the load path reads as a lookup")
+    }
+
+    /// **A THREONINE IS NOT A CHARGE-RELAY NUCLEOPHILE, and the only
+    /// thing that ever said so was a table entry nobody wrote a line
+    /// about.**
+    ///
+    /// `triadNucleophiles` held `OG1` — threonine's hydroxyl — from the
+    /// commit that wrote the rule, unmentioned in that commit's message
+    /// and unmentioned in the paragraphs that explain `OG` and `SG` at
+    /// length. Measured over every committed fixture it contributed
+    /// exactly two findings, both on chain B of 6XOX: the Gβ subunit of a
+    /// heterotrimeric G protein, a WD40 β-propeller with no catalytic
+    /// chemistry, reported twice with the same His/+18/+4 spacing because
+    /// a propeller repeats its blades.
+    ///
+    /// The chemistry agrees. A threonine protease — the proteasome, the
+    /// Ntn-hydrolases — uses an N-TERMINAL Thr whose own α-amino group is
+    /// the base; there is no His-Asp relay behind it. So a threonine
+    /// hydroxyl near an imidazole near an acid is three residues that
+    /// happen to be close, which is the plausible wrong answer R2 forbids
+    /// — and since the featured structures now open with their motifs
+    /// shown, it would have been a label on the first screen.
+    ///
+    /// Restoring `OG1` fails this and nothing else, which is how it
+    /// survived.
+    @Test("no triad is built on a threonine")
+    func noThreonineTriads() throws {
+        for file in ["1atp.cif", "1bl8.cif", "1bna.cif", "1igt.cif",
+                     "6xox.cif", "7rpz.cif", "6vxx.cif", "4cha.cif",
+                     "1sup.cif", "9pap.cif", "1ppn.cif"] {
+            guard let s = try? st(file) else { continue }
+            let found = FamilyMotifs.catalyticTriads(in: s)
+            // Three regions per triad, nucleophile first.
+            var i = 0
+            while i < found.count {
+                let r = found[i].residues.lowerBound
+                i += 3
+                guard s.residues.indices.contains(r) else { continue }
+                let comp = s.residues[r].compID
+                let where_ = "\(file) residue \(s.residues[r].authSeqID ?? -1)"
+                #expect(comp != "THR",
+                        "\(where_) is a THR serving as a charge-relay nucleophile")
+            }
+        }
+    }
+
+    /// 6XOX keeps exactly ONE arrangement, the serine one. Asserting the
+    /// count as well as the chemistry: the threonine rule produced two,
+    /// and a fix that removed only one of them would pass the test above.
+    @Test("6xox reports one arrangement, not three")
+    func gpcrTriadCount() throws {
+        let s = try st("6xox.cif")
+        let n = FamilyMotifs.catalyticTriads(in: s).count / 3
+        #expect(n == 1, "6XOX reports \(n) charge-relay arrangements")
+    }
+
+    @Test("the two with nothing to say offline say nothing",
+          arguments: ["1atp.cif", "1bna.cif"])
+    func silentOffline(file: String) throws {
+        let s = try st(file)
+        // Not an assertion that this is desirable — it is a record of what
+        // is true, so a rule that starts answering here is noticed rather
+        // than shipped. A kinase's motifs are KLIFS's and DNA has none.
+        let now = s.motifSource ?? ""
+        #expect(s.motifSource == nil,
+                "\(file) now carries \(now) offline; the featured-structure note needs updating")
+    }
+}

@@ -7760,6 +7760,59 @@ struct ShellView: View {
             FileHandle.standardError.write(Data(note.utf8))
         }
         contents.scriptStatementCount = scene.scene.statementCount
+        // **AND THE MOTIFS THE READER ALREADY FOUND GET THE SAME CHANCE AS
+        // THE ONES A DATABASE ANSWERS WITH.**
+        //
+        // Marc, 2026-12-24: *"Let's make all built ins default to load the
+        // motifs and their legends"*.
+        //
+        // They did not, and the reason was two mechanisms where there
+        // should be one. `MMCIFReader` and `PDBReader` run `FamilyMotifs`
+        // at READ time — that is why an antibody already stood in a Y and
+        // a channel already loaded filter-up, both offline — so
+        // `structure.motifs` is populated before the window is drawn. But
+        // the only thing that ever turned motifs into a COLOURING was
+        // `adoptMotifs`, reached from `fetchUniProtAnnotations`, which
+        // returns early for a file with no PDB accession, when air-gapped,
+        // and when the network is unreachable.
+        //
+        // So the four families that `FamilyMotifs` documents as "the only
+        // motif sources that work with no network at all" were reachable
+        // only down a path gated on the network. Opening 7RPZ showed a
+        // rainbow KRAS with no switch I, no switch II and no legend, while
+        // the same structure in the same session answered
+        // `select switch I` correctly — the engine read the structure and
+        // the figure read the lookup.
+        //
+        // This seeds the same three variables the lookup seeds and calls
+        // the same adoption, so there is one mechanism with two feeds
+        // rather than two mechanisms. `adoptMotifs` is idempotent and
+        // already declines to overwrite a colour the user chose.
+        adoptComputedMotifs(from: s)
+    }
+
+    /// Seeds the motif maps from a structure that arrived carrying them,
+    /// for `applyLoadDefaults`. See the note at its call site.
+    ///
+    /// **ONLY A COMPUTED FAMILY.** A structure can carry motifs that came
+    /// from a previous session's database answer; those belong to the
+    /// lookup, which will re-ask and re-adopt them. `isComputed` is the
+    /// same predicate `computedAnswer` uses to decide what it may offer
+    /// `MotifPrecedence`, so the two cannot disagree about what "computed"
+    /// means.
+    private func adoptComputedMotifs(from s: Structure) {
+        guard let source = s.motifSource,
+              ComputedFamilies.isComputed(source) else { return }
+        let regions = s.motifs ?? [:]
+        let sites = s.sites ?? [:]
+        guard !regions.isEmpty || !sites.isEmpty else { return }
+        // Nothing to do if the lookup already won this structure: it ranks
+        // ahead of a computed family by `specialist-wins`.
+        guard motifMap.isEmpty, siteMap.isEmpty else { return }
+        motifMap = regions
+        siteMap = sites
+        motifSource = source
+        adoptMotifs()
     }
 
     /// Finds a structure by path or by accession.

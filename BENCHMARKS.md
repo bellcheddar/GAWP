@@ -30597,7 +30597,12 @@ touching at a point, with a notch between them. Found only by inverting
 it. The test now asks whether any surface lies on the line from each
 corner of the arrow's last ring to the matching corner of the loop's
 first: **0.1906 Å uncovered before, 0.0000019 Å after**, and in a render
-of 1ATP 1,520 pixels of 5,184,000 change, all of them at the eleven joins.
+of **1UBQ** 1,520 pixels of 5,184,000 change, all of them at joins.
+The eleven joins are 1ATP's, counted in-process by `RibbonJunctionTests`;
+the render is 1UBQ because `--storeshot` renders a hard-coded structure
+and takes `--script` only for its command bar. I wrote 1ATP for both at
+first, and found it when two renders of different structures came back
+byte-identical.
 
 **`arrowProfile`'s `intoLoop` was a parameter nothing read**, from
 `6ca4fd4` on 2026-12-15 — Swift does not warn — and its own test asserted

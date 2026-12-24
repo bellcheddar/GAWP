@@ -524,8 +524,31 @@ enum FamilyMotifs {
     /// all. The split is not a fitted parameter — sulphur's van der Waals
     /// radius is 1.80 Å against oxygen's 1.52, and the measured gap
     /// follows it.
+    ///
+    /// **AND THREONINE'S `OG1` IS NOT HERE, BECAUSE IT ONLY EVER FOUND
+    /// THINGS THAT ARE NOT TRIADS.** It was in this table from `9286902`,
+    /// the commit that wrote the rule — unmentioned in that commit message
+    /// and unmentioned in the paragraphs above, which explain `OG` and
+    /// `SG` at length. Measured over every committed fixture, the
+    /// nucleophile of every genuine finding is a serine `OG` (1SUP, 4CHA,
+    /// 6VXX), a cysteine `SG` (1PPN) or an oxidised `OCS` (9PAP), and
+    /// `OG1` contributed exactly two: **both on chain B of 6XOX, the Gβ
+    /// subunit of a heterotrimeric G protein** — a WD40 β-propeller with
+    /// no catalytic chemistry at all, reported twice with the same spacing
+    /// because a propeller repeats its blades.
+    ///
+    /// The chemistry agrees with the measurement. A threonine protease —
+    /// the proteasome, the Ntn-hydrolases — uses an N-TERMINAL Thr whose
+    /// own α-amino group is the base. There is no His-Asp relay behind it,
+    /// so a threonine hydroxyl near an imidazole near an acid is not the
+    /// arrangement this rule is named for; it is three residues that
+    /// happen to be close.
+    ///
+    /// This matters more than it used to because the featured structures
+    /// now open with their motifs shown. A finding that only a curious
+    /// user saw is now a label on the first screen.
     static let triadNucleophiles: [String: Float] =
-        ["OG": 3.5, "OG1": 3.5, "SG": 4.0]
+        ["OG": 3.5, "SG": 4.0]
 
     /// The residue that orients the histidine, and the atoms that can
     /// accept from it. **ASN AND GLN ARE HERE ON PURPOSE:** the papain
