@@ -1,20 +1,21 @@
-GAWP 1.88 (88) — recent changes
+GAWP 1.89 (89) — recent changes
 
-Build 88 (1.88).
+Build 89 (1.89).
 
-"THE SELECTION" NOW MEANS THE SELECTION
+ARROWS RUN STRAIGHT INTO THE LOOPS THAT FOLLOW THEM
 
-Saying "colour the selection in red" with nothing selected used to colour
-whatever had last been mentioned - on a freshly opened structure, the whole
-protein - and report success. GAWP read those words as a pronoun, so they
-followed the last thing named rather than the last thing selected.
+Where a beta-strand's arrowhead met the coil after it, a wedge of
+background showed through the join. Each was a closed surface in itself -
+the arrow watertight, the tube watertight - and they touched at a single
+point, so every check of the geometry called the cartoon sound while the
+picture showed a notch.
 
-They now mean what they say. With something selected, the phrase colours
-exactly that. With nothing selected, GAWP says so and shows the way out
-instead of guessing: select something, or click a residue, and "the
-selection" means that from then on. The same correction reaches every
-sentence built on those words - inverting a selection, growing one by a
-distance, and naming one.
+The two are now joined along their whole shared edge. The arrowhead keeps
+its crease, which is what makes it read as an arrow rather than a swelling
+in the ribbon, and the loop leaves it without a step.
 
-Pronouns are unchanged. "colour that in red" still refers to whatever was
-last named, which is what makes it useful straight after a show or a colour.
+The measurement changed with it. Counting holes could not see this, because
+a notch between two sealed solids is not a hole. The check now asks whether
+anything at all lies on the line from the arrow's last edge to the loop's
+first: a fifth of an angstrom of that line was empty before, and none of it
+is now.

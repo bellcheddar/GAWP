@@ -30567,6 +30567,43 @@ pipeline that ends in `tail` is not.
 
 3,502 tests, 0 failures, 0 skips.
 
+## 1.89
+
+**THE ARROWHEAD'S TIP IS A BLADE, SO A CONE TO ITS MIDPOINT LEFT A SLIT.**
+
+Marc, with a second photograph of the same join: *"Still a gap between
+arrows and loop... I want the arrow to go straight into the cylindrical
+loop with no artifacts"*.
+
+Build 88 closed the loop's open end with a cone apexed on the arrow's tip,
+on the stated ground that the head tapers to a true point. Measured on
+1ATP at all four of its sheet-to-loop breaks, it does not: the last ring's
+sixteen corners lie **0.133 to 0.400 Å** from the centreline against the
+loop's circular **0.200**, because `widthScale` takes the half-width to
+zero while the half-thickness stays at the strand's 0.40 — PyMOL's own
+behaviour, restored deliberately by `6ca4fd4`. The tip is a knife edge
+0.8 Å long; a cone to its midpoint touches it at one point, and the slit
+either side is the wedge of black in the photograph.
+
+The join is now a band from the arrow's last ring to the loop's first,
+with its own vertices — its own because sharing them averages the blade's
+flat face into the tube's round one and rounds the tip off, which is why
+the strip is broken here at all.
+
+**The first metric could not see the defect.** Counting open edges — used
+by one triangle rather than two — reported **zero with the gap in place**,
+because the cone is itself a closed surface: two watertight solids
+touching at a point, with a notch between them. Found only by inverting
+it. The test now asks whether any surface lies on the line from each
+corner of the arrow's last ring to the matching corner of the loop's
+first: **0.1906 Å uncovered before, 0.0000019 Å after**, and in a render
+of 1ATP 1,520 pixels of 5,184,000 change, all of them at the eleven joins.
+
+**`arrowProfile`'s `intoLoop` was a parameter nothing read**, from
+`6ca4fd4` on 2026-12-15 — Swift does not warn — and its own test asserted
+that `false` and `true` gave the same half-width, comparing a function
+with itself, for nine days. Both deleted; the suite falls 3,513 → 3,512.
+
 ## 1.88
 
 **`the selection` MEANT WHATEVER WAS LAST MENTIONED, AND SAID "ok".**
