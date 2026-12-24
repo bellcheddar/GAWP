@@ -30567,6 +30567,83 @@ pipeline that ends in `tail` is not.
 
 3,502 tests, 0 failures, 0 skips.
 
+## 1.91 — the panel's xyz was the crystallographer's
+
+Marc: *"the translation sliders y and z need adding, and some of the
+sliders produce diagonal movement which doesn't make sense, the xyz needs
+to be relative to the screen and canvas"*. Three reports, one defect.
+
+`Move the figure` filled a pan template with a WORLD x and **set the other
+two components of the target to zero**. The zeroing is the diagonal: a
+camera frames the molecule, so its target sits at the molecule's centre,
+and a centre is at the world origin only by coincidence. Measured over the
+six featured structures:
+
+| structure | centre, from the world origin |
+|---|---|
+| 1ATP | 10.6 Å |
+| 7RPZ | 12.7 Å |
+| 1IGT | 19.3 Å |
+| 1BNA | 27.1 Å |
+| 1BL8 | 79.5 Å |
+| **6XOX** | **208.9 Å** |
+
+So the GPCR's slider threw the figure 209 Å out of frame **at its resting
+value**, before any drag, because rest emitted a pan to the origin. The
+row carries three sliders now — across the canvas, up the canvas, into the
+screen — taken from the camera's own basis, which is what the pan-left key
+has always done and why that gesture never had the bug.
+
+**Two more defects were mine, and neither shows in a screenshot or breaks
+a parse.** `replaceTrailingCamera` REPLACES a trailing pan rather than
+appending, so a row's three sliders write into one line: written an axis at
+a time, each sentence discarded the other two; measured against the live
+target rather than an anchor, each drag compounded the last — 10 then 20
+moved 30 while the handle read 20, and back to 0 moved nothing instead of
+returning. Found by reading that function, not by running anything.
+
+**The sliders could not be photographed at all** — a disclosure inside a
+card that starts as a pill, and `shots.sh` has no hand, which is how a
+translate row with one axis survived being looked at. `--navrow` opens
+both; the first capture with it photographed the pill.
+
+The test for *the panel starts as its pill* then went red on that fix: it
+matched the app's SOURCE for a literal, so it failed when the spelling
+moved and would have passed if the meaning had. It runs the decision now.
+
+Suite 3,518 → 3,535.
+
+## 1.90 — the examples open on what matters in them
+
+The six featured structures arrive with their functional regions coloured
+and a key naming them. The readers already ran `FamilyMotifs` at read time
+— which is why an antibody already stood in a Y and a channel already
+loaded filter-up, both offline — but the only thing that turned motifs
+into a COLOURING sat behind `fetchUniProtAnnotations`, which returns early
+for a file with no PDB accession, when air-gapped, and when the network is
+unreachable. The four families documented as *the only motif sources that
+work with no network at all* were reachable only down a path gated on the
+network.
+
+Measuring all six rather than assuming them found two more:
+`isComputed` answered false for every structure matching two rules
+(6XOX's source is a compound one, and it is on the opening screen), and
+`triadNucleophiles` held threonine's `OG1`, contributing exactly two
+findings over every committed fixture — both on 6XOX's Gβ propeller, which
+has no catalytic chemistry.
+
+**And the gate wrote one of the README's two test counts and checked the
+same one**, leaving 3,512 beside 3,518 in the file a reader meets first. A
+floor cannot catch that, because an under-claim clears a floor; the claims
+must agree before the floor applies.
+
+**`notarize.sh` shipped build 1 and called it a success.** Run without
+`GAWP_BUILD_NUMBER` it wrote `GAWP-1.1-notarized.zip` holding
+`CFBundleVersion` 1 and reported *accepted, stapled, strict, round-trips*,
+exit 0. Every word true. `publish-download.sh` reads the version from the
+manifest it writes, not from the binary, so the site and the manifest
+would have agreed on 1.90 while serving build 1. It refuses now.
+
 ## 1.89
 
 **THE ARROWHEAD'S TIP IS A BLADE, SO A CONE TO ITS MIDPOINT LEFT A SLIT.**
