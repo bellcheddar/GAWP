@@ -72,7 +72,7 @@ and is what lets the script sit over the structure without hiding it. The
 pre-26 approximations for both were tried and removed: a blurred rectangle is
 not Liquid Glass, and a cloud model is not an on-device one.
 
-**How it is tested.** 27 verbs, **3,502 tests green**, and acceptance checks
+**How it is tested.** 27 verbs, **3,513 tests green**, and acceptance checks
 that are not unit tests at all: they run the built binary, read what it prints,
 and compare it against what the figure actually contains:
 **85 on the language** and the data, **100 on the figures**. Sixteen of
@@ -312,7 +312,7 @@ flat and that the data is there.
 **Coverage.** 97.5% of the 323-sentence evaluation corpus is understood, 0.6%
 (2 sentences) selects nothing in any fixture, 1.9% (6) is refused. The six
 refusals were each reviewed and are correct, so 97.5% is the ceiling for this
-corpus rather than a number still being chased. **3,502 tests**, **85**
+corpus rather than a number still being chased. **3,513 tests**, **85**
 language and data acceptance checks, **100** on the figures.
 
 ---
@@ -380,7 +380,7 @@ decides what a word means, and never sees a structure.
 
 | | |
 |---|---|
-| **1. The parser tries first** | Canonical English parses with no model at all. 98% of a 323-sentence corpus takes this path, in microseconds |
+| **1. The parser tries first** | Canonical English parses with no model at all. 97% of a 323-sentence corpus takes this path, in microseconds |
 | **2. If it does not parse** | The sentence goes to the on-device model with GAWP's own vocabulary in the prompt — the 27 verbs, the nouns, the styles |
 | **3. The model proposes** | One line of canonical English. Nothing else; it is not asked to explain or to chat |
 | **4. The real parser checks it** | The same parser from step 1. A proposal that does not parse is discarded, not shown |
@@ -916,13 +916,13 @@ grammar — the sentences a structural biologist would actually type:
 
 | | | |
 |---|---|---|
-| **understood** | **97.5%** | the parser accepts it |
-| &nbsp;&nbsp;· of those, a selection resolved | 230 | it found atoms in a real structure |
+| **understood** | **96.9%** | the parser accepts it |
+| &nbsp;&nbsp;· of those, a selection resolved | 228 | it found atoms in a real structure |
 | &nbsp;&nbsp;· of those, the figure changed | 65 | it was rendered, and printed something the same figure without it did not |
 | &nbsp;&nbsp;· of those, **executed and did nothing** | **0** | six on the day the check was written; all six fixed |
 | &nbsp;&nbsp;· of those, not checkable here | 20 | each with its reason in the harness output, and a control where the reason is "no-op" |
 | **refused** | 1.9% | not understood, so it goes to the model and comes back as a suggestion |
-| **dead** | **0.6%** | parses but selects nothing in any structure |
+| **dead** | **1.2%** | parses but selects nothing in any structure |
 | **silently wrong** | **0** | — |
 
 **`colour the helices red and the sheets yellow`** is two statements, so it
@@ -1158,8 +1158,21 @@ that slot refused it honestly and the figure fell to 83.9%; making it a
 real colouring brought it back. The number is the same as it was and now
 means what it says.
 
+**And two sentences moved the other way on 2026-12-24, which is the whole
+point of measuring.** `invert the selection` and
+`expand the selection by 4 Å` used to resolve here, because the words
+`the selection` were read as
+the pronoun `that` and so followed whatever had last been mentioned. They
+name what you SELECTED now, and a sentence standing on its own in this
+corpus has selected nothing — so both fell from *resolved* into the dead
+band, which is why *understood* reads 96.9% where it read 97.5%. The
+behaviour improved and the figure went down. That direction is the one to
+trust: a metric that counts acceptances rewards accepting a sentence
+without making it work, and this project would rather publish the smaller
+true number.
+
 The last row is the one that matters. **Nothing in the dead band is silent:**
-in both cases GAWP says what it did not do, in terms that are true of the
+in all four cases GAWP says what it did not do, in terms that are true of the
 structure in front of you. A viewer that quietly selects nothing produces an
 empty figure and no reason; this one tells you, every time.
 
