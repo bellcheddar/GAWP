@@ -1,42 +1,41 @@
-Build 86 (1.86).
+Build 87 (1.87).
 
-THE NAVIGATION CARD, FIXED IN FOUR PLACES
+ELEVEN REPORTS FROM ONE MORNING, AND THREE OF THEM WERE ONE DEFECT
 
-Build 85 put every control on the canvas and got four things wrong with the
-card that holds them. All four are fixed here.
+A nucleotide base came with a rod across its bonds, gaps where its rings
+joined, and a selection outline drawn as a dozen parallel lines. All three
+had one cause: clicking a residue showed it as sticks without taking it out
+of the cartoon, so a filled ring and a glycosidic rung were drawn over the
+chemistry underneath. A residue is drawn one way at a time now, and the
+outline became a single line as a consequence.
 
-IT NO LONGER COVERS THE SPLASH SCREEN
+THE DNA DUPLEX STANDS ON ITS HELICAL AXIS
 
-The card was drawing over the opening doors, before there was any figure to
-navigate. It now appears only once a structure is loaded, on the same
-condition the splash screen itself uses, so the two cannot disagree again.
+Structures that carry DNA now load upright along the helix rather than lying
+diagonally, and the base-pairing hydrogen bonds are drawn and listed on load
+— 45 of them across the bundled dodecamer.
 
-IT STARTS AS A PILL
+ANTIBODIES STAND IN A Y, WITH ALL SIX CDRs
 
-The card opened at full height on every launch and again after every reset.
-It starts minimised now, and unfolds a group at a time when you want it.
-Closing a session and starting a new one returns it to the pill rather than
-reopening the whole card.
+An antibody loads Fc down and both arms up. CDR2 is found now as well as
+CDR1 and CDR3, on both chains, matching the published IMGT assignments.
 
-THE DRAG HANDLE IS VISIBLE
+SIX STRUCTURES ON THE OPENING SCREEN
 
-The grip in the header was drawing nothing at all: the glyph it asked for was
-not one macOS has, and an unknown glyph is not an error — it is empty space.
-The handle is drawn by GAWP now rather than named, so it cannot go missing,
-and there is a check that resolves every system glyph the app asks for.
+Kinase, channel, DNA, antibody, GPCR and KRAS, each a labelled button. The
+antibody, GPCR and KRAS examples are new. KRAS highlights switch I as well
+as switch II.
 
-THE VIEW CONTROLS HAVE SLIDERS
+A RULER THAT SAYS WHICH COLUMN IT MEANS
 
-This is the part the card was missing. The six rows under MOVE THE VIEW each
-open onto a slider in the figure's own units: degrees for turning and
-rolling, angstroms for zoom and for both slab controls. The sentence the
-slider is about to say is written under the track as you drag, and letting go
-leaves that sentence in the script margin, so moving the figure by hand still
-produces a line you can replay, edit or send to someone else.
+Numbers under the sequence now carry a tick, so a residue is never read as
+its neighbour.
 
-Every value each slider can reach was put through the grammar before
-shipping, not a sample of them, because a control that works at its default
-and fails at its extreme fails the first time you use it properly.
+ALSO
 
-Nothing else changed. No new verbs, no new nouns: the sliders write sentences
-GAWP already understood. 3,472 tests green.
+Arrows now meet the loops that leave them, with no gap between. A
+Hydrophobicity button sits beside Chemistry, colouring by Kyte-Doolittle.
+The Ramachandran plot fills its panel. A loading indicator shows while a map
+or structure is on its way. Reopening a closed window restores the session
+it had instead of an empty one, and nothing from the last structure shows
+through the opening screen.

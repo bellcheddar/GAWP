@@ -30454,3 +30454,78 @@ extreme breaks on first use. Inverted by changing `angstroms` to `parsecs`.
 "back to the default", and the default is now the pill; the inverted check
 fires on both the declaration and the reset, because the reset is the one
 that rots silently.
+
+## 1.87 — eleven reports, and the three that were one defect
+
+**Three complaints, one cause, and the third fixed itself.** A guanine in
+the bundled duplex carried a rod across its bonds, gaps where the rings
+joined, and a selection halo drawn as a dozen parallel lines. Clicking a
+residue writes `show residue 4 as sticks` and nothing took that residue out
+of the cartoon, so a filled ring, a sugar plate and a glycosidic rung were
+drawn in the figure colour over the element-coloured bonds underneath. The
+halo was never its own defect: the edge pass traces what is marked, and a
+body with another body inside it has as many silhouettes as it has edges.
+Removing the residue from the ribbon fixed all three and the halo became one
+outline with `Marking.edge` untouched. 16.15% of the frame changed.
+
+**And the first version of that rule was worse than the defect.** It took a
+residue out of the cartoon as soon as ANY of its atoms was bond-styled. The
+sidechains of 1CRN touch 42 of its 46 residues, so `show the protein as
+cartoon` with `show the sidechains as sticks` — a figure every viewer makes
+— would have lost almost its whole ribbon. Found by resolving the selection
+and counting while the suite was still running on the wrong version. Both
+figures are photographed now, the clean guanine and the intact 1CRN.
+
+**A number that does not move when its cause moves.** The arrow-to-loop gap
+fix changed 0.06% of a 26 Å view and I nearly discarded it. A census settled
+it instead: on 1ATP, 16 sheet-to-loop transitions, 11 of them breaking the
+strip, and the two sides 0.41 Å apart against a loop 0.40 Å across. Eleven
+holes one tube wide ARE 0.06% of that frame. PyMOL breaks the strip in the
+same places — `CheckExtrudeContigFlags` — but its two surfaces share a
+point; the fan's apex moved from the loop's own ring to the arrow's tip.
+
+**An absolute threshold was my guess, not a fact about the file.** The
+duplex-axis test asserted "every phosphate within 12 Å" and failed at 12.93
+— and 12.93 was the right axis. 1BNA is bent and its two 5' residues carry
+no P. Rewritten to compare the axis against the two perpendicular to it:
+37.1 Å of spread against 19.7 and 21.5, and 12.9 Å of scatter against 20.6
+and 20.2. Relaxing the number would have left a test measuring nothing.
+
+**A refusal that was right about its method and wrong about its conclusion.**
+CDR2 was refused by name because IMGT's framework 3 begins at position 66
+with no conserved residue, so a window anchored only at the start cannot
+find the end. True — and beside the point, because CDR2-IMGT's LENGTH is
+stereotyped where CDR1's and CDR3's are not: eight on a heavy chain, three
+on a light one. The earlier attempt failed because it calibrated on
+trastuzumab's CDR-H2 as ten residues, which is a Kabat-shaped span. Six of
+six against published IMGT now, and finding CDR2 exposed a tryptophan
+sitting inside CDR-L1 of the bundled IgG that the Trp41 anchor had been
+taking for framework since the Fv work began.
+
+**Specified, and never built.** `ANNOTATION.md` §2 has named this family's
+regions as "P-loop (G1), switch I (G2), switch II/DxxG (G3), NKxD (G4), SAK
+(G5)" since it was written, and four of the five were computed. Switch I now
+reports at residues 30-37 on both KRAS fixtures, beside G1 at 10-17 and
+switch II at 57-60 — the published Ras boxes.
+
+**The same gap, in the overlay four lines down.** The scale bar was gated on
+`structure != nil` on 2026-12-03 because it drew `10 Å` over the splash. The
+legend immediately below it was not, and `resetSession` clears thirty-odd
+fields and not `engine.legend` — so the last molecule's chain colours
+captioned the splash doors. Gated rather than cleared: a gate cannot be
+defeated by the next piece of state somebody forgets to reset.
+
+**Four call sites, and the fourth was found by grep.** `Defaults.scriptLines`
+is called twice in the app's load, once in its reload and once in
+`gawp-cli`. The base-pair default was wired into the app's three and would
+have shipped a headless render with no base pairs in it. A test counts
+`hasWater` against `hasBasePairs` per file so the next default cannot be
+wired into three paths of four.
+
+**And a compound command reported exit 0 on a red run again.**
+`./scripts/test-fast.sh > log; rc=$?; echo; grep; tail` was moved to the
+background, and the task notification read "exit code 0" — the exit status
+of `tail`. One bundle had failed. The log is the check; the status of a
+pipeline that ends in `tail` is not.
+
+3,502 tests, 0 failures, 0 skips.

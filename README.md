@@ -72,7 +72,7 @@ and is what lets the script sit over the structure without hiding it. The
 pre-26 approximations for both were tried and removed: a blurred rectangle is
 not Liquid Glass, and a cloud model is not an on-device one.
 
-**How it is tested.** 27 verbs, **3,473 tests green**, and acceptance checks
+**How it is tested.** 27 verbs, **3,502 tests green**, and acceptance checks
 that are not unit tests at all: they run the built binary, read what it prints,
 and compare it against what the figure actually contains:
 **85 on the language** and the data, **100 on the figures**. Sixteen of
@@ -109,7 +109,62 @@ let the structure show through the things written over it.</sup>
 
 ---
 
-## 🆕 What changed in 1.86
+## 🆕 What changed in 1.87
+
+**Eleven reports from one morning's use, and three of them turned out to be
+the same defect.**
+
+A guanine in the bundled DNA duplex came with a rod across its bonds, gaps
+where its rings joined, and a selection halo drawn as a dozen parallel
+lines. All three were one cause: clicking a residue writes `show residue N
+as sticks`, and nothing took that residue out of the cartoon, so a filled
+ring, a sugar plate and a glycosidic rung were drawn in the figure colour
+over the element-coloured bonds underneath. A residue is drawn one way at a
+time now, and the halo became a single outline without the marking code
+being touched. The rule is narrower than it sounds: a sidechain in sticks
+keeps its ribbon, because only a residue claimed *entirely* by a bond style
+leaves the cartoon.
+
+**The duplex stands up, and opens with its base pairs.** The rule that
+decides which way up a structure loads knew kinases, GPCRs and potassium
+channels, and every one of those reads an annotation. A B-DNA duplex has
+none, so the Drew–Dickerson dodecamer loaded diagonally. It is the one case
+where the shape is the answer: the helix axis is the principal axis of the
+phosphorus atoms, and 1BNA measures 37 Å along it against 20 across. The 45
+hydrogen bonds between its strands are drawn on load, and listed in the
+panel that used to say "no ligand" about a molecule made of base pairs.
+
+**An antibody stands in a Y**, Fc down and both Fab arms up, and carries all
+six CDRs. CDR2 had been refused by name since the Fv work began, on the
+grounds that IMGT's framework 3 has no conserved residue to measure back
+from — true, and beside the point, because CDR2's *length* is fixed by the
+chain type where CDR1's and CDR3's are not. Six of six on trastuzumab now,
+against the published IMGT assignments. Finding CDR2 then exposed a
+tryptophan sitting inside CDR-L1 of the bundled IgG, which the anchor had
+been taking for framework since the beginning.
+
+**Arrows meet the loops that leave them.** PyMOL breaks the strip where a
+cartoon changes type, and so does GAWP — but PyMOL's two surfaces share a
+point and GAWP's did not, so a hole exactly one tube wide opened at every
+sheet-to-loop junction. Eleven of them on a kinase.
+
+**The ruler under the sequence grew ticks.** A labelled column drew its
+number centred on a cell as narrow as 2.6 pt and nothing under it to say
+which cell, so serine 139 read as 140 and a selection that was right looked
+wrong.
+
+Also: the splash offers six structures as buttons with labels under them —
+kinase, channel, DNA, antibody, GPCR and KRAS — and the antibody, GPCR and
+KRAS entries are new. KRAS highlights switch I as well as switch II, which
+the annotation spec has asked for since it was written. A Hydrophobicity
+button sits beside Chemistry. The Ramachandran plot fills its panel. A
+loading indicator sits beside the light switch while a map or a structure
+is on its way. The Window menu reopens a closed window onto the session it
+had rather than a second empty one, Workspace and a new GAWP → Reset both
+raise it, and nothing from the last structure — margin or legend — shows
+through the splash any more.
+
+## What changed in 1.86
 
 **The navigation card starts folded, and its rows now drive the view.** Four
 things were wrong with the card 1.85 shipped, three of them visible only by
@@ -257,7 +312,7 @@ flat and that the data is there.
 **Coverage.** 97.5% of the 323-sentence evaluation corpus is understood, 0.6%
 (2 sentences) selects nothing in any fixture, 1.9% (6) is refused. The six
 refusals were each reviewed and are correct, so 97.5% is the ceiling for this
-corpus rather than a number still being chased. **3,473 tests**, **85**
+corpus rather than a number still being chased. **3,502 tests**, **85**
 language and data acceptance checks, **100** on the figures.
 
 ---

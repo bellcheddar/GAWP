@@ -86,7 +86,9 @@ SPELLED = {10: "Ten", 11: "Eleven", 12: "Twelve", 13: "Thirteen",
            14: "Fourteen", 15: "Fifteen", 16: "Sixteen", 17: "Seventeen",
            18: "Eighteen", 20: "Twenty", 24: "Twenty-four",
            25: "Twenty-five", 26: "Twenty-six", 27: "Twenty-seven",
-           28: "Twenty-eight", 29: "Twenty-nine", 30: "Thirty"}
+           28: "Twenty-eight", 29: "Twenty-nine", 30: "Thirty",
+           31: "Thirty-one", 32: "Thirty-two", 33: "Thirty-three",
+           34: "Thirty-four", 35: "Thirty-five", 36: "Thirty-six"}
 
 
 def spelled(n: int) -> str:
