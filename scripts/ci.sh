@@ -2181,11 +2181,21 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
     echo "  wanted  Return: $f_want" >&2
     grep -E '^find ' "$f_log" >&2
     exit 1
-  elif ! grep -qE "^find      script   select .* \| look at the selection$" \
+  elif ! grep -qE "^find      script   .*select [^|]*\| look at the selection" \
          "$f_log"; then
     # Return SELECTED and then LOOKED. A hit on the far side of the
     # protein that is outlined in the ruler and invisible in the figure
     # is the defect this half catches.
+    #
+    # **THE PAIR ANYWHERE, NOT THE PAIR AT THE END.** This anchored on
+    # `$` against a line that printed only the script's last two
+    # statements, so any statement appended afterwards turned a passing
+    # check into `look at the selection | colour the protein by motif`.
+    # 1ATP's motifs come from KLIFS, so the appending statement arrives
+    # over the network and whether it lands inside the probe's window is
+    # timing; the check went red once and three immediate re-runs were
+    # clean. The adjacency is the claim -- a select, then the look, next
+    # to each other -- and it holds wherever in the script it sits.
     #
     # NOT the literal sentence from $f_want, because the journal
     # NORMALISES it: the resolver computes "select residues 50 to 55 of

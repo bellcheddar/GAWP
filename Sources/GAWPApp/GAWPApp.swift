@@ -4410,9 +4410,26 @@ struct ShellView: View {
                     // ARE the highlight.
                     let fired = submitSearch()
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                        // **THE WHOLE SCRIPT, NOT ITS LAST TWO
+                        // STATEMENTS.** `suffix(2)` assumed the select
+                        // and the look would be the most recent pair,
+                        // which is true only while nothing else appends.
+                        // On 2026-12-24 a gate run printed
+                        // `look at the selection | colour the protein by
+                        // motif` and went red: 1ATP's motifs are KLIFS's,
+                        // so `fetchUniProtAnnotations` -> `adoptMotifs`
+                        // appended a statement of its own, and whether it
+                        // arrives inside this 0.4 s window is a matter of
+                        // network timing. Three immediate re-runs were
+                        // clean, which is what an intermittent check
+                        // looks like from the inside.
+                        //
+                        // The property being tested is that Return
+                        // SELECTED AND THEN LOOKED -- an adjacency in the
+                        // script, not a position at the end of it. So
+                        // print all of it and let the gate find the pair.
                         print("find      script   "
-                              + scene.scene.script.suffix(2)
-                                .joined(separator: " | "))
+                              + scene.scene.script.joined(separator: " | "))
                         if !CommandLine.arguments.contains("--storeshot") {
                             exit(r.columns.isEmpty || !fired ? 1 : 0)
                         }
