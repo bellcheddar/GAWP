@@ -90,7 +90,7 @@ public final class RibbonMesh {
         // `RibbonProfile.arrowProfile`.
         let shape = RibbonProfile.arrowProfile(
             style: style, kind: s.kind, nucleic: s.isNucleic,
-            tail: s.arrowTail, intoLoop: s.arrowIntoLoop, arrows: arrows,
+            tail: s.arrowTail, arrows: arrows,
             base: dimensions)
         let halfWidth = shape.halfWidth
         let halfThickness = shape.halfThickness
@@ -132,7 +132,7 @@ public final class RibbonMesh {
         // `RibbonProfile.arrowProfile`.
         let shape = RibbonProfile.arrowProfile(
             style: style, kind: s.kind, nucleic: s.isNucleic,
-            tail: s.arrowTail, intoLoop: s.arrowIntoLoop, arrows: arrows,
+            tail: s.arrowTail, arrows: arrows,
             base: dimensions)
         let halfWidth = shape.halfWidth
         let halfThickness = shape.halfThickness
@@ -413,8 +413,17 @@ public final class RibbonMesh {
         for segment in ribbon.segments {
             guard segment.count >= 2 else { continue }
             let base = UInt32(verts.count / 8)
-            var caps: [([SIMD3<Float>], SIMD3<Float>, SIMD3<Float>,
-                        Float, Float)] = []
+            // The arrow-to-loop joins of this segment: the arrow's last
+            // ring, the loop's first, and the colour to draw the band in.
+            //
+            // **DEFERRED, BECAUSE THE STRIP INDEXES BY ARITHMETIC.** Ring
+            // `offset` lives at `base + offset * m`, so geometry appended
+            // between two rings shifts every ring after it and the whole
+            // strand comes apart. This is collected here and emitted once
+            // the segment's rings are all down. The flat disc that used to
+            // be deferred here was replaced by the band on 2026-12-24; it
+            // closed the loop's open end and nothing closed the gap.
+            var joins: [([SIMD3<Float>], [SIMD3<Float>], Float, Float)] = []
 
             // **EVERY RING'S CORNERS FIRST, BECAUSE A NORMAL NEEDS ITS
             // NEIGHBOURS.** `crossSectionNormals` can only ever return a
@@ -492,49 +501,47 @@ public final class RibbonMesh {
                 // every extrusion with `cCylCap::Flat`; without it the
                 // loop leaving an arrowhead is a pipe you can see down,
                 // and the first photograph of this change showed exactly
-                // that — hollow boxes where the strands ended. The cap
-                // faces back along the tangent, into the arrow it is
-                // emerging from, so it is hidden by the head's own bulk
-                // and visible only where the head is edge on.
+                // that — hollow boxes where the strands ended.
                 //
-                // **DEFERRED, BECAUSE THE STRIP INDEXES BY ARITHMETIC.**
-                // Ring `offset` lives at `base + offset * m`, so a cap
-                // appended between two rings shifts every ring after it
-                // and the whole strand comes apart. The caps are collected
-                // here and emitted once the segment's rings are all down.
+                // Here the closing piece is the band itself: it runs the
+                // whole way from the arrow's last ring to the loop's
+                // first, so neither end is open and there is nothing
+                // between them. A flat disc at the loop's end would also
+                // close the pipe, and did, and left the gap.
                 if brokeAtTheTip {
-                    // **THE APEX IS THE ARROW'S TIP, NOT THIS RING'S OWN
-                    // CENTRE — which is what left the gap Marc
-                    // photographed.**
+                    // **AND THE ARROW'S TIP IS A KNIFE EDGE, NOT A POINT —
+                    // which is why a cone apexed on it still left a gap.**
                     //
-                    // Marc, 2026-12-23: *"There are gaps between arrows
-                    // and loops that shouldn't exist"*, with a picture of
-                    // a tube ending in a flat disc and black between it
-                    // and the strand.
+                    // Marc, 2026-12-24, with a second photograph: *"Still a
+                    // gap between arrows and loop... I want the arrow to go
+                    // straight into the cylindrical loop with no
+                    // artifacts"*.
                     //
-                    // Breaking the strip here is right and is what PyMOL
-                    // does — `CheckExtrudeContigFlags` raises
-                    // `extrudeFlag` wherever the cartoon type changes, so
-                    // a strand's surface and a loop's are two surfaces.
-                    // But PyMOL's two SHARE ONE POINT, and GAWP's did not:
-                    // the arrow ends at sample `i-1` and the loop's first
-                    // ring sits at sample `i`, a whole subdivision further
-                    // on. The disc drawn here closed the loop's end — "a
-                    // pipe you can see down" — and closed it AT the loop,
-                    // leaving the space between the two surfaces open.
+                    // The fix of 2026-12-23 ran a fan from the loop's ring
+                    // to a single apex at `samples[i-1].position`, on the
+                    // stated ground that the head "tapers to a true POINT".
+                    // Measured on 1ATP, it does not: `widthScale` tapers
+                    // only the WIDTH (`1.5 * tail`, zero at the tip) and
+                    // `arrowProfile` leaves the half-thickness at 0.40, so
+                    // the last ring's sixteen corners lie 0.133 to 0.400 Å
+                    // from the centreline — a blade 0.8 Å long. A fan to the
+                    // midpoint of that blade touches it at one point and
+                    // leaves a slit either side, which is exactly the wedge
+                    // of black in the photograph.
                     //
-                    // Putting the apex on the previous sample turns that
-                    // flat disc into a short cone spanning the join, so
-                    // the two surfaces meet at the arrow's tip exactly as
-                    // they do in PyMOL. It cannot flare into a second
-                    // arrowhead — the reason the strip was broken in the
-                    // first place — because it runs from a POINT out to
-                    // the loop's 0.20 Å tube and not from the arrow's
-                    // full width.
-                    let apex = offset > 0
-                        ? ribbon.samples[i - 1].position : sample.position
-                    caps.append((corners, apex, -sample.tangent,
-                                 colour, chosen))
+                    // So the two surfaces are joined by a BAND from the
+                    // arrow's last ring to the loop's first, with its own
+                    // vertices. Its own, because sharing them is what made
+                    // the arrows read soft: one vertex carries one normal,
+                    // and a shared ring would average the blade's flat face
+                    // into the tube's round one and round off the tip. A
+                    // separate band seals the join and keeps the crease.
+                    //
+                    // It cannot flare into a second arrowhead — the reason
+                    // the strip is broken at all — because it runs from a
+                    // ZERO-WIDTH edge out to a 0.20 Å tube: it opens from
+                    // nothing, it does not spread from the arrow's width.
+                    joins.append((rings[offset - 1], corners, colour, chosen))
                 }
                 // Stitch this ring to the previous one: four quads, eight
                 // triangles.
@@ -552,11 +559,11 @@ public final class RibbonMesh {
                 }
             }
             // Now that every ring of this segment is down and nothing
-            // else indexes by arithmetic, the cut faces.
-            for cap in caps {
-                Self.appendCap(cap.0, centre: cap.1, facing: cap.2,
-                               colour: cap.3, chosen: cap.4,
-                               into: &verts, &idx)
+            // else indexes by arithmetic, the arrow-to-loop bands.
+            for join in joins {
+                Self.appendJunctionBand(from: join.0, to: join.1,
+                                        colour: join.2, chosen: join.3,
+                                        into: &verts, &idx)
             }
         }
 
@@ -1606,25 +1613,79 @@ extension RibbonMesh {
     /// this. A zero-area ring — the arrowhead's tip — produces degenerate
     /// triangles rather than a visible disc, which is correct and is why
     /// there is no guard against it.
-    static func appendCap(_ ring: [SIMD3<Float>], centre: SIMD3<Float>,
-                          facing normal: SIMD3<Float>,
-                          colour: Float, chosen: Float,
-                          into verts: inout [Float],
-                          _ idx: inout [UInt32]) {
-        guard ring.count >= 3 else { return }
+    /// **THE BAND THAT TAKES AN ARROW INTO THE LOOP LEAVING IT.**
+    ///
+    /// Marc, 2026-12-24: *"I want the arrow to go straight into the
+    /// cylindrical loop with no artifacts"*. Two rings of the same corner
+    /// count, stitched with their OWN vertices, which is the whole point:
+    ///
+    ///   * the strip is broken here so the arrowhead keeps a hard crease —
+    ///     one vertex carries one normal, and sharing the rings would
+    ///     average the blade's flat face into the tube's round one and
+    ///     round the tip off;
+    ///   * but a break with nothing across it is a hole, and the arrow's
+    ///     last ring is a 0.8 Å knife edge rather than the point the first
+    ///     fix assumed, so a fan to its midpoint left a slit either side.
+    ///
+    /// Its own vertices give both: the join is sealed and the crease
+    /// survives. The normals are the BAND'S own surface, from the ring edge
+    /// crossed with the direction of travel, so it is shaded as the short
+    /// bevel it is and not as either of the things it joins.
+    static func appendJunctionBand(from tip: [SIMD3<Float>],
+                                   to loop: [SIMD3<Float>],
+                                   colour: Float, chosen: Float,
+                                   into verts: inout [Float],
+                                   _ idx: inout [UInt32]) {
+        let m = tip.count
+        guard m >= 3, loop.count == m else { return }
         let base = UInt32(verts.count / 8)
-        let n = simd_length(normal) > 1e-6
-            ? simd_normalize(normal) : SIMD3<Float>(0, 0, 1)
-        verts.append(contentsOf: [centre.x, centre.y, centre.z, colour,
-                                  n.x, n.y, n.z, chosen])
-        for c in ring {
-            verts.append(contentsOf: [c.x, c.y, c.z, colour,
+        // **A NORMAL PER CORNER, NOT PER RING.** The tip ring is
+        // degenerate — zero width — so several of its corners coincide and
+        // a cross product taken there is the zero vector. Each corner takes
+        // the normal of the quad it starts, and falls back along the band
+        // when that quad has no area.
+        let axis = (tip.reduce(SIMD3<Float>(repeating: 0), +)
+                    + loop.reduce(SIMD3<Float>(repeating: 0), +))
+            / Float(2 * m)
+        // **ONE ORIENTATION FOR BOTH RINGS**, taken from the band's own
+        // direction of travel. An earlier draft computed each ring's
+        // normal from its own neighbour and negated one of the two to put
+        // them back in agreement, which is the same answer by a route that
+        // invites a sign error. `along` is tip -> loop for every corner.
+        func normal(at k: Int, on ring: [SIMD3<Float>]) -> SIMD3<Float> {
+            let k2 = (k + 1) % m
+            let along = loop[k] - tip[k]
+            var edge = ring[k2] - ring[k]
+            // The tip ring is DEGENERATE — the head tapers to zero width —
+            // so corners coincide there and its own edge can be the zero
+            // vector. The other ring's edge is the same edge of the band.
+            if simd_length(edge) < 1e-6 { edge = loop[k2] - loop[k] }
+            if simd_length(edge) < 1e-6 { edge = tip[k2] - tip[k] }
+            let n = simd_cross(edge, along)
+            if simd_length(n) > 1e-6 { return simd_normalize(n) }
+            // Degenerate both ways: outwards from the band's axis, which is
+            // the best available answer and is never the zero vector.
+            let r = (ring[k] + loop[k]) * 0.5 - axis
+            return simd_length(r) > 1e-6 ? simd_normalize(r)
+                : SIMD3<Float>(0, 0, 1)
+        }
+        for k in 0..<m {
+            let n = normal(at: k, on: tip)
+            verts.append(contentsOf: [tip[k].x, tip[k].y, tip[k].z, colour,
                                       n.x, n.y, n.z, chosen])
         }
-        let m = UInt32(ring.count)
         for k in 0..<m {
-            idx.append(contentsOf: [base, base + 1 + k,
-                                    base + 1 + (k + 1) % m])
+            let n = normal(at: k, on: loop)
+            verts.append(contentsOf: [loop[k].x, loop[k].y, loop[k].z, colour,
+                                      n.x, n.y, n.z, chosen])
+        }
+        // Wound the same way as the strip's own rings, so the band faces
+        // out with them rather than being the one piece culled away.
+        let a = base, b = base + UInt32(m)
+        for k in 0..<m {
+            let k1 = UInt32(k), k2 = UInt32((k + 1) % m)
+            idx.append(contentsOf: [a + k1, b + k1, b + k2,
+                                    a + k1, b + k2, a + k2])
         }
     }
 

@@ -1526,11 +1526,21 @@ public enum RibbonProfile {
     /// 0.2 Å tube is not a flare, because there is no face between them.
     /// `RibbonMesh.build` now breaks its strip at the same place, which
     /// is what lets the point be a point. See `RibbonSample.arrowIntoLoop`.
+    /// **`intoLoop` WAS A PARAMETER NOTHING READ, so it is gone.** It was
+    /// live on 2026-12-13, when the head interpolated its half-thickness
+    /// and exponent to the loop's; `6ca4fd4` on 2026-12-15 replaced that
+    /// with PyMOL's own behaviour — the width scales, the thickness does
+    /// not — and left the argument in the signature, read by no line of
+    /// the body. Swift does not warn about that. Its own test asserted
+    /// that passing `false` and `true` gave the same answer, which is a
+    /// function compared with itself, and it passed for nine days.
+    /// `RibbonSample.arrowIntoLoop` stays: `ArrowRunTests` and
+    /// `RibbonMeshTests` use it to find which tips run into a loop, which
+    /// is what gets a junction band.
     public static func arrowProfile(style: Style,
                                     kind: SecondaryStructureKind,
                                     nucleic: Bool,
                                     tail: Float,
-                                    intoLoop: Bool,
                                     arrows: Bool = true,
                                     base given: (Float, Float)? = nil)
         -> (halfWidth: Float, halfThickness: Float, exponent: Float) {

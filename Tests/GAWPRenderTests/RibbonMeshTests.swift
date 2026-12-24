@@ -91,21 +91,25 @@ struct RibbonMeshTests {
         // ONE RING PER SAMPLE, of `defaultSides` points — not four corners.
         // These read `* 4` and `* 8 * 3` while the cross-section was a box.
         let sides = RibbonMesh.defaultSides
-        // **PLUS A CUT FACE WHEREVER THE STRIP BREAKS.** The arrowhead now
-        // tapers to a true point and the loop after it is a separate
-        // surface, exactly as PyMOL extrudes each secondary-structure run
-        // on its own. Each break costs one fan: a centre vertex, `sides`
-        // rim vertices and `sides` triangles, and loses the `sides * 2`
-        // triangles of the band that is no longer there.
+        // **PLUS A JUNCTION BAND WHEREVER THE STRIP BREAKS.** The strand
+        // and the loop after it are separate surfaces, exactly as PyMOL
+        // extrudes each secondary-structure run on its own — and since
+        // 2026-12-24 they are joined by a band with its OWN vertices:
+        // `sides` at the arrow's tip ring and `sides` at the loop's first.
+        // Its own, so the crease survives; see `appendJunctionBand`.
+        //
+        // It replaced a fan of `sides + 1` vertices and `sides` triangles,
+        // which closed the loop's end without reaching the arrow.
         let breaks = RibbonMeshTests.strandTips(ribbon)
         #expect(breaks > 0, "1UBQ has no arrowhead running into a loop")
         #expect(mesh.vertexCount
-                == ribbon.samples.count * sides + breaks * (sides + 1))
+                == ribbon.samples.count * sides + breaks * sides * 2)
         // Two triangles per quad, one quad per side, between each consecutive
-        // pair of rings.
+        // pair of rings — and the band puts back exactly the two triangles
+        // per side that the break took away, so the total is the same as if
+        // the strip had never broken. The vertices differ, not the faces.
         let spans = ribbon.segments.reduce(0) { $0 + max($1.count - 1, 0) }
-        #expect(mesh.indexCount
-                == (spans - breaks) * sides * 2 * 3 + breaks * sides * 3)
+        #expect(mesh.indexCount == spans * sides * 2 * 3)
         #expect(mesh.vertices != nil)
         #expect(mesh.indices != nil)
         // Small enough to rebuild per style change: a 76-residue chain is tens
@@ -385,7 +389,7 @@ struct RibbonMeshTests {
         let sides = RibbonMesh.defaultSides
         let breaks = RibbonMeshTests.strandTips(ribbon)
         #expect(withArrows.vertexCount
-                == ribbon.samples.count * sides + breaks * (sides + 1))
+                == ribbon.samples.count * sides + breaks * sides * 2)
 
         // **THE EXTENT ALONG THE BINORMAL, NOT THE DISTANCE BETWEEN TWO
         // CHOSEN POINTS.** This read `distance(p(0), p(sides/2))`, which

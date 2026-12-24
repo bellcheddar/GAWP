@@ -40,12 +40,11 @@ struct ArrowIntoLoopTests {
             style: .cartoon, kind: .betaStrand, nucleic: false)
     }
 
-    private func head(_ tail: Float, intoLoop: Bool = true,
-                      base: (Float, Float)? = nil)
+    private func head(_ tail: Float, base: (Float, Float)? = nil)
         -> (halfWidth: Float, halfThickness: Float, exponent: Float) {
         RibbonProfile.arrowProfile(
             style: .cartoon, kind: .betaStrand, nucleic: false,
-            tail: tail, intoLoop: intoLoop, base: base)
+            tail: tail, base: base)
     }
 
     /// `s0[2] * (1.5 * ((N-1) - a) / sampling)` is zero at `a == N-1`.
@@ -129,18 +128,22 @@ struct ArrowIntoLoopTests {
         #expect(head(0).halfWidth == 0)
     }
 
-    /// A strand that ends the chain has no loop to run into, and PyMOL
-    /// draws it exactly the same way — the arrow path does not consult
-    /// what follows at all.
-    @Test("a chain-end strand is the same arrowhead")
-    func chainEndIsTheSame() {
-        for i in 0...10 {
-            let t = Float(i) / 10
-            #expect(head(t, intoLoop: false).halfWidth
-                    == head(t, intoLoop: true).halfWidth,
-                    "intoLoop changed the head at tail \(t)")
-        }
-    }
+    // **`chainEndIsTheSame` WAS DELETED, NOT MOVED.** It read
+    //
+    //     #expect(head(t, intoLoop: false).halfWidth
+    //             == head(t, intoLoop: true).halfWidth)
+    //
+    // and `arrowProfile` stopped reading `intoLoop` on 2026-12-15, when
+    // `6ca4fd4` replaced the interpolation into the loop with PyMOL's own
+    // behaviour. From that day it compared a function with itself, for
+    // every tail from 0 to 1, and passed. The parameter is now gone.
+    //
+    // What it meant to say — that a strand ending a chain is drawn with
+    // the same head as one running into a loop, and differs only in
+    // getting no junction band — is asserted where it can fail:
+    // `ArrowRunTests` reads `RibbonSample.arrowIntoLoop` on real
+    // structures, and `RibbonMeshTests.builds` counts one band per tip
+    // that has a loop after it and none for the tips that do not.
 
     /// **THE CONTROL FOR THE BUG THAT SHIPPED NOTHING.** The first version
     /// recomputed the base from the kind, and the caller overrode it on
@@ -163,7 +166,7 @@ struct ArrowIntoLoopTests {
     func arrowsOff() {
         let off = RibbonProfile.arrowProfile(
             style: .cartoon, kind: .betaStrand, nucleic: false,
-            tail: 0, intoLoop: true, arrows: false)
+            tail: 0, arrows: false)
         #expect(abs(off.halfWidth - strand.halfWidth) < 1e-5)
         #expect(abs(off.halfThickness - strand.halfThickness) < 1e-5)
     }

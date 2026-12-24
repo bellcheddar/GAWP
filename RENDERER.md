@@ -634,6 +634,56 @@ ink, because local variance cannot tell noise from a crease and a figure
 is mostly creases. 64 scored 2.47 with a worst pixel of 28; 256 scores
 0.89 and 9, for 1.43 s against 0.53 s. The export now takes 256.
 
+### 2026-12-24 — the tip is a blade, and the metric could not see a notch
+
+Marc, with a second photograph of the same join: *"Still a gap between
+arrows and loop... I want the arrow to go straight into the cylindrical
+loop with no artifacts"*.
+
+**The fix before this one assumed the tip was a point. It is a blade.**
+On 2026-12-23 the junction's flat disc became a cone apexed on
+`samples[i-1].position`, on the stated ground that the head "tapers to a
+true POINT". Measured on 1ATP at all four of its sheet-to-loop breaks,
+the arrow's last ring has sixteen corners lying **0.133 to 0.400 Å** from
+the centreline, against the loop's circular **0.200**. `widthScale` takes
+the half-WIDTH to zero and `arrowProfile` leaves the half-thickness at
+0.40 — PyMOL's own behaviour, restored deliberately by `6ca4fd4` — so the
+tip is a knife edge 0.8 Å long. A cone to the midpoint of that edge
+touches it at one point, and the slit either side is the wedge of black
+in the photograph. The two rings are 0.398 Å apart.
+
+**The join is now a band** from the arrow's last ring to the loop's
+first, sixteen corners to sixteen, with its OWN vertices. Its own because
+that is why the strip is broken here at all: one vertex carries one
+normal, and sharing the rings averages the blade's flat face into the
+tube's round one and rounds the tip off — the "soft arrows" of
+2026-12-14. A separate band seals the join and keeps the crease. It
+cannot flare into a second arrowhead, the reason for the break, because
+it runs from a zero-width edge out to a 0.20 Å tube: it opens from
+nothing rather than spreading from the arrow's width. The index count
+goes back to exactly `spans * sides * 6`, as if the strip had never
+broken; the vertices differ, not the faces.
+
+**And the obvious metric was blind to it.** The first version of the test
+counted open edges — used by one triangle rather than two — and reported
+**zero with the defect in place**, because the cone is itself a closed
+surface. The arrow and the loop were two watertight solids touching at a
+point, with a notch between them, and topology cannot see a notch. Found
+only by inverting it. The test now asks the question the eye asks: on the
+straight line from each corner of the arrow's last ring to the matching
+corner of the loop's first, is there any surface? **0.1906 Å uncovered
+before — a whole tube radius — and 0.0000019 Å after.** Confirmed in a
+render of 1ATP: the black notch at the yellow and cyan arrow tips is
+gone, and 1,520 pixels of 5,184,000 changed, all of them at the eleven
+joins.
+
+**`intoLoop` went with it.** `arrowProfile` took the argument and no line
+of its body read it, from `6ca4fd4` on 2026-12-15 — Swift does not warn —
+and `ArrowIntoLoopTests.chainEndIsTheSame` asserted that `false` and
+`true` gave the same half-width, which is a function compared with
+itself. Both are deleted. `RibbonSample.arrowIntoLoop` stays: it is how
+`ArrowRunTests` and `RibbonMeshTests` find the tips that get a band.
+
 ### 2026-12-14 — the facet was arbitrary, and the normals were not
 
 Yesterday's silhouette fix uses the facet to tell a silhouette from the
