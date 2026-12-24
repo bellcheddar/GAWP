@@ -992,3 +992,37 @@ records separately.
 rejected submission, by submission ID, and tells the reviewer how to verify it
 in two steps — close the window, then Window › GAWP Window. A reviewer who has
 already rejected the app once should not have to find the fix.
+
+## notarize.sh shipped build 1 and called it a success, 2026-12-24
+
+Run for build 90 with `GAWP_BUILD_NUMBER` unset, `notarize.sh` wrote
+`build/dist/GAWP-1.1-notarized.zip` holding `CFBundleVersion` 1, and
+reported:
+
+    notarize  version 1.1 build 1
+    notarize  accepted, stapled, strict, and the shipped zip round-trips
+
+Every word of that is true. The zip was notarized by Apple, stapled,
+passes `--strict`, and survives the round trip. It was also the wrong
+build, and the exit code was 0.
+
+`version.sh` defaults `GAWP_BUILD_NUMBER` to 1, which is right there — a
+developer build needs some number — and wrong in a release script, where
+the number is the identity of the thing being shipped.
+
+**NOTHING DOWNSTREAM CATCHES IT.** `publish-download.sh` reads the
+version from the manifest it is writing, not from the binary inside the
+zip, so the website would have carried build 1 while the App Store
+carried build 90, both labelled 1.90. The version checks that exist
+compare the site against the manifest; both would have agreed, on the
+wrong number.
+
+The script had already made this exact argument one step short. Its
+`GAWP_NOTARY_CHECK_ONLY` guard refuses to run with a build number set,
+reasoning about "a stale zip to be published as the new one" — and then
+the release path ran with no build number at all. `listing.sh` is the one
+script in the release that already required it, in a line that says the
+version is derived from it.
+
+It refuses now. Verified by unsetting the variable: exit 1, naming the
+artifact it would otherwise have written.

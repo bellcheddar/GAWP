@@ -101,6 +101,33 @@ if [ -n "${GAWP_NOTARY_CHECK_ONLY-}" ]; then
   exit 0
 fi
 
+# **AND A REAL RELEASE MUST NAME ITS BUILD.** The block above is the same
+# argument one step short: it reasons about "a stale zip to be published
+# as the new one" and then lets the release path run with no build number
+# at all. `version.sh` defaults `GAWP_BUILD_NUMBER` to 1, so on
+# 2026-12-24 a notarize run for build 90 that omitted the variable
+# produced build/dist/GAWP-1.1-notarized.zip, holding CFBundleVersion 1 --
+# accepted, stapled, strict, round-tripping, and exit 0. Every word of
+# that was true and the artifact was the wrong build.
+#
+# It is not caught downstream. `publish-download.sh` reads the version
+# from the manifest it is writing, not from the binary, so it would have
+# shipped build 1 on the website beside build 90 on the App Store. The
+# one script that already refused this is `listing.sh`, whose own line
+# says the version is derived from it.
+#
+# A default of 1 is right for `version.sh` (a developer build needs
+# something) and wrong here, where the number is the identity of the
+# thing being shipped.
+if [ -z "${GAWP_BUILD_NUMBER-}" ]; then
+  echo "notarize  REFUSED: GAWP_BUILD_NUMBER is not set." >&2
+  echo "notarize  version.sh would default it to 1 and this would write" >&2
+  echo "notarize  build/dist/GAWP-1.1-notarized.zip -- notarized, stapled," >&2
+  echo "notarize  exit 0, and the wrong build. Set it to the build you" >&2
+  echo "notarize  are shipping." >&2
+  exit 1
+fi
+
 # `bundle.sh` signs in a staging copy outside the iCloud-synced tree and writes
 # the zip from there, because the signature does NOT survive the copy home:
 # iCloud re-stamps com.apple.FinderInfo and the artefact then fails
