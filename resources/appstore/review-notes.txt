@@ -1,7 +1,9 @@
-WHAT CHANGED SINCE SUBMISSION caa9346a-d410-4b44-9996-9f2d7d772e90
+WHAT CHANGED SINCE THE LAST SUBMISSION
 
-Build 84 (version 1.84) replaces build 83 and contains the Guideline 4
-window fix in full, plus three further corrections.
+Build 88 (version 1.88) replaces build 83, the last build this app had
+reviewed. Builds 84 to 87 were submitted and then withdrawn before review,
+each time because the work had moved on; nothing in them was rejected. This
+build contains the Guideline 4 window fix in full and everything since.
 
 THE WINDOW FIX YOU ASKED FOR — HOW TO VERIFY IT
 
@@ -9,16 +11,26 @@ THE WINDOW FIX YOU ASKED FOR — HOW TO VERIFY IT
 2. Open the Window menu. It now carries an item named "GAWP Window".
    Choosing it brings the window back, with the figure you were working on
    still in it. Clicking the Dock icon does the same.
+3. All four items in the Workspace menu raise that window too, and the GAWP
+   menu now carries "Reset", which returns the app to the opening screen.
 
-In build 84 the reopened window also keeps its session. In build 83 it came
-back carrying the welcome screen over the figure; the close button now puts
-the window away rather than destroying the scene behind it.
+The reopened window keeps its session. In build 83 it came back carrying the
+welcome screen over the figure; the close button now puts the window away
+rather than destroying the scene behind it, and an automated check launches
+the real app, closes the window, reopens it and fails the build if the
+welcome screen is on screen or the figure is gone.
 
-ALSO IN THIS BUILD
+ALSO SINCE BUILD 84
 
 Ordered crystallographic water is hidden when a structure loads, unless the
 user's script asks for it. Potassium channels load with the selectivity
-filter facing up. Neither needs any action from the reviewer.
+filter facing up. DNA loads upright on its helical axis with its base pairs
+drawn, and antibodies load in the classic Y with all six CDRs annotated.
+The opening screen offers six example structures - kinase, channel, DNA,
+antibody, GPCR and KRAS. Sentences naming "the selection" now mean what the
+user selected, and say so plainly when nothing is selected, rather than
+acting on whatever was last mentioned. None of this needs any action from
+the reviewer.
 
 Thank you for the review of 21 December 2026. Guideline 4 - Design: closing the main window left no menu item to reopen it. You were right, and it is fixed in this build.
 
