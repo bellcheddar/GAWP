@@ -293,8 +293,28 @@ echo "      $actual tests ran"
 # count itself is guarded for magnitude by `DocumentedCountTests` and for
 # correctness by `cite-counts.sh` at the moment it is written; what this adds
 # is that the README may not claim MORE than the run reported.
-claimed=$(grep -oE "(Over )?[0-9][0-9,]* tests green" README.md \
-          | grep -oE "[0-9][0-9,]*" | tr -d ',' | head -1 || true)
+# **EVERY CLAIM, AND THEY MUST AGREE WITH EACH OTHER.**
+#
+# This matched "N tests green" and took `head -1`, so the README's SECOND
+# statement of the count -- the one in the coverage paragraph, written
+# `**3,512 tests**` with no "green" after it -- was invisible both to
+# this check and to the rewriter below. On 2026-12-24 the gate rewrote
+# line 75 to 3,518, passed, and left line 315 saying 3,512: one number
+# written from the run, one drifting, in the file a reader meets first.
+#
+# A floor alone cannot catch that, because an UNDER-claim clears a floor.
+# So the claims are required to agree before the floor is applied, which
+# is the property that actually failed. Same shape as the two script
+# sources and the caller counted by grep.
+all_claims=$(grep -oE "[0-9][0-9,]{2,} tests" README.md \
+             | grep -oE "[0-9][0-9,]*" | tr -d ',' | sort -un || true)
+if [ "$(printf '%s\n' "$all_claims" | grep -c .)" -gt 1 ]; then
+  echo "error: README states more than one test count: $(printf '%s ' $all_claims)" >&2
+  echo "       a reader meeting two numbers for one suite cannot tell" >&2
+  echo "       which is the measurement and which is the leftover." >&2
+  exit 1
+fi
+claimed=$(printf '%s\n' "$all_claims" | head -1)
 if [ -z "$claimed" ]; then
   echo "error: README states no test count at all; the run reported $actual" >&2
   echo "       the number a reader sees first is absent, and nothing" >&2
@@ -372,6 +392,10 @@ if [ "$stated" -ne "$actual" ]; then
   # numbers, one of them unguarded, both now written from the run.
   perl -i -pe "s/\*\*[0-9][0-9,]* tests, 0 failures/**$(printf "%'d" "$actual" | tr -d '\n') tests, 0 failures/" RELEASE_REVIEW.md
   perl -i -pe "s/\*\*[0-9][0-9,]* tests green\*\*/**$(printf "%'d" "$actual" | tr -d '\n') tests green**/" README.md
+  # **AND THE SECOND ONE, which went unwritten for as long as it went
+  # unchecked.** `**N tests**` with no "green" is the coverage
+  # paragraph's own citation of the same suite.
+  perl -i -pe "s/\*\*[0-9][0-9,]* tests\*\*/**$(printf "%'d" "$actual" | tr -d '\n') tests**/" README.md
   echo "      cited test count updated: $stated → $actual (README and RELEASE_REVIEW)"
 fi
 # The BUNDLE is a separate artifact from the executable: `swift build` compiles
