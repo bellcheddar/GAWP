@@ -30457,6 +30457,43 @@ that rots silently.
 
 ## 1.87 — eleven reports, and the three that were one defect
 
+**And two checks that had stopped measuring, both broken by the fixes
+above.** Neither was a regression in the app, and both would have shipped
+a green gate that proved less than it claimed.
+
+`palette-check.sh` asks whether GAWP's two chrome palettes are both
+reachable, and it sampled the right-hand margin column to do it — the
+largest flat area of `theme.chromeGround` in the frame. Item 9a hides that
+column when no structure is open, and the renders it compares are splash
+snapshots, so the patch came down on bare background. `ImageRenderer`
+fills that with its systemYellow placeholder in both appearances: 0.7848
+against 0.7848, a difference of zero, reported as a broken palette. The
+splash frame has no stronger signal anywhere in it — the widest light/dark
+gap left is 0.13 against the margin's 0.73 — so the pair moved to
+`--storeshot`, which renders the same chrome with a figure in it and no
+placeholder at all, and the patch moved to the bottom command bar: 0.0824
+dark against 0.8196 light, a difference of 0.737. **The 0.3 threshold did
+not move.** The sample moved to chrome that exists; the bar it has to
+clear stayed where it was.
+
+The check named *a closed window comes back with its session* then
+failed on 1ubq with
+"the splash is on screen over a structure of 660 atoms". It was not — 660
+atoms, one ShellView, the same window alive. `splashFirstChip` is
+documented as "`.zero` unless the splash is on screen", and nothing kept
+that promise: the GeometryReader set it on appear and never on the way
+out, so the splash that flashes at launch set it once and the value
+outlived the view. It had never fired before because the probe sat on a
+chip inside a `ViewThatFits` that did not materialise; item 7's
+`FeaturedRow` put it on a chip that always draws. Item 7 had also left a
+second writer on the SMILES row, so the check that clicks this frame to
+open a structure could have clicked `aspirin`. Reset on disappear, one
+writer, and then inverted: with the doors' `structure == nil` guard
+removed the check reports the defect with a chip at (23.75, 326.0, 30.0,
+51.0) and 9/10; restored, 10/10 on 1ubq and 1atp with `chip=(0,0,0,0)`.
+
+Gate green at 3,502 tests across 8 bundles.
+
 **Three complaints, one cause, and the third fixed itself.** A guanine in
 the bundled duplex carried a rod across its bonds, gaps where the rings
 joined, and a selection halo drawn as a dozen parallel lines. Clicking a
