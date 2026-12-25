@@ -213,6 +213,35 @@ public struct Legend: Sendable, Equatable {
     public struct Entry: Sendable, Equatable {
         public let label: String
         public let colour: Colour
+        /// **What this row STANDS FOR, as an object phrase the grammar
+        /// already takes** — `the glycine-rich loop`, `chain A`.
+        ///
+        /// Marc, 2026-12-25: *"Let's brainstorm ways to make all legends
+        /// (motifs, domains, hydrophobicity, etc etc.) interactive with
+        /// structure on the canvas … click a legend to select range on
+        /// structure, show residue range"*, and then: *"Decision made,
+        /// combine all concepts"*.
+        ///
+        /// A row could not be clicked because a row was a label and a
+        /// colour and nothing else: there was no answer to "what would
+        /// clicking this select?". This is that answer, and it is a
+        /// SENTENCE FRAGMENT rather than a set of residue indices on
+        /// purpose — clicking a row has to produce a statement in the
+        /// script, or a figure built by clicking is not reproducible by
+        /// reading, which is the one promise the whole language rests on.
+        ///
+        /// Nil where a row names no selectable thing. A sequential ramp's
+        /// tick ("23 Å²") is a VALUE, not a set of atoms, and inventing a
+        /// band for it here would be deciding where to cut a continuum in
+        /// the layout code.
+        public var selection: String?
+
+        public init(label: String, colour: Colour,
+                    selection: String? = nil) {
+            self.label = label
+            self.colour = colour
+            self.selection = selection
+        }
     }
     public let title: String
     public let entries: [Entry]

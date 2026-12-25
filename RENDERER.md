@@ -1247,3 +1247,60 @@ one — a rod that passes through the plate's rim rather than dead through
 its middle is not counted, which is why "2 of 24" understates a picture in
 which every pentagon looked speared. The distance test is the one that
 describes all 24.
+
+### The legend became a control — 2026-12-25
+
+Marc: *"Let's brainstorm ways to make all legends (motifs, domains,
+hydrophobicity, etc etc.) interactive with structure on the canvas. I am
+thinking things like click a legend to select range on structure, show
+residue range etc etc. Provide 4 concepts via a single artifact."* Four
+concepts went out; his answer was *"Decision made, combine all concepts"*,
+with **A (the legend is a selector)** marked as the one to build first.
+All four are in:
+
+| | what a gesture means |
+|---|---|
+| A | a row IS a selection — click selects, ⇧-click adds, clicking the selected row drops it |
+| B | a row carries its own verbs — recolour (a menu of names), hide, frame |
+| C | a row reads back — hovering shows the residue range and atom count |
+| D | a row can solo — ⌥-click writes `hide everything except …` |
+
+**Every gesture writes a sentence**, through `onStatement`, the path the
+command bar and the menus already use. A figure built by clicking the key
+is therefore reproducible by reading the script, and the legend gets no
+private route to the figure.
+
+`Legend.Entry` gained `selection: String?`, an object phrase rather than a
+set of residue indices. A motif's label is already the phrase — `select
+the glycine-rich loop` has always parsed — so the row reuses it; the chain
+key is the one place a phrase is built, because `select A` is not a
+sentence and `chain A` is. A sequential ramp's tick is a VALUE, not a set
+of atoms, so those rows carry nil and offer no gesture.
+
+The highlight reads `CommandLayer.selected`, the property every other
+highlight in the app reads. **Not a set the overlay keeps for itself**: a
+key that remembers what was clicked HERE goes on claiming a row is
+selected after the command bar selects something else.
+
+**AND THE FIRST VERSION WAS COMPLETELY DEAD.** The row had an
+`onTapGesture`. `LegendSelectionTests` and `LegendStatementTests` were
+green — every phrase resolved, every sentence parsed — and clicking a row
+in the running app did nothing whatever. `--legendtest` posts a real click
+at the frame the row itself reports and counts taps *before* deciding
+anything about them, which is what `dragArrivals` was added for: it
+reported **0 taps arriving**, so the click never reached the row. The
+viewport this overlay sits on carries `.highPriorityGesture(panGesture)`,
+and a parent's high-priority gesture outranks a child's gesture. The row
+is a `Button` now — not a gesture, so the responder chain carries it — and
+the same click writes `select the G1 box`.
+
+Two harness mistakes on the way, both worth recording because both looked
+like the feature failing. The click was first posted in SwiftUI's
+coordinate space, top-left origin, while `NSEvent.mouseEvent` wants
+AppKit's bottom-left: `metalFrame` and `dragOnce` have carried that
+conversion one line apart since the drag test was written. And the first
+failure message said "the row is not wired to `run`" on a run where no
+click had arrived at all — one message for two different defects.
+
+`ci.sh` gained a `legend click` stage, because a control nothing presses
+is a control that stops working quietly.

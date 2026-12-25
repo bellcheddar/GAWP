@@ -11444,6 +11444,71 @@ struct ChipView: View {
 /// so there is exactly one copy of the draw sequence, and the on-screen one
 /// cannot drift from the one the 156 render tests exercise.
 struct CanvasWorkspace: View {
+    /// Hoisted out of the viewport's body: with the overlay's five
+    /// arguments inline, the type checker gave up on that expression
+    /// outright ("unable to type-check in reasonable time"). A view this
+    /// large has no slack left for another closure literal.
+    @ViewBuilder
+    private func legendOverlay(_ legend: Legend) -> some View {
+        ViewportLegendOverlay(
+            legend: legend, theme: theme,
+            // **WIRED AT THE ONE PLACE THE OVERLAY IS BUILT.**
+            // `onStatement` submits through the command layer, the path
+            // the command bar and the menus already write through, so a
+            // click on the key lands in the script exactly as a typed
+            // sentence does — undo, provenance and the margin's record
+            // all come for free, and the legend gets no private route to
+            // the figure.
+            run: {
+                InteractionTest.legendSentences += 1
+                InteractionTest.lastLegendSentence = $0
+                onStatement($0)
+            },
+            describe: { describeLegendPhrase($0) },
+            selected: sceneState.selected)
+    }
+
+    /// **WHAT A LEGEND ROW COVERS — 2026-12-25.**
+    ///
+    /// Marc asked a legend row to *"show residue range"*. This answers for
+    /// one object phrase, and it answers from the SELECTION ENGINE rather
+    /// than from the annotation the legend was built from: the key says
+    /// "switch I", the engine says which residues `the switch I` actually
+    /// picks, and if those two ever disagree the row shows the engine's
+    /// answer, which is the one the figure is coloured from.
+    ///
+    /// Nil when the phrase selects nothing, and the row then offers no
+    /// gesture at all — a control that writes a sentence selecting
+    /// nothing is the `look at the selection` defect wearing a legend.
+    private func describeLegendPhrase(_ phrase: String) -> String? {
+        guard let s = structure,
+              let st = try? Canon.parse("select \(phrase)"),
+              let object = st.object,
+              let sel = try? SelectionEngine(structure: s).resolve(object),
+              sel.count > 0 else { return nil }
+        let residues = s.residueIndices(of: sel)
+        guard let first = residues.first, let last = residues.last else {
+            return "\(sel.count) atoms"
+        }
+        let chains = Set(residues.map { s.residues[$0].chainIndex })
+        let lo = s.residues[first].authSeqID
+        let hi = s.residues[last].authSeqID
+        // **A RANGE IS ONLY A RANGE IN ONE CHAIN, AND ONLY IF IT IS
+        // CONTIGUOUS.** A CDR set spanning a light and a heavy chain has
+        // no single "50-57", and printing one would be a tidy lie. The
+        // count is always true, so that is what a discontinuous or
+        // multi-chain row shows.
+        let contiguous = residues.count > 1
+            && residues.last! - residues.first! == residues.count - 1
+        if chains.count == 1, contiguous, let lo, let hi, lo != hi {
+            return "\(lo)\u{2013}\(hi) \u{00B7} \(sel.count) atoms"
+        }
+        if residues.count == 1, let lo {
+            return "\(lo) \u{00B7} \(sel.count) atoms"
+        }
+        return "\(residues.count) residues \u{00B7} \(sel.count) atoms"
+    }
+
     /// **SAMPLES PER IDLE FRAME, which was one.**
     ///
     /// `ExportSampling.liveTraced` is 256 and its comment described the
@@ -16578,7 +16643,7 @@ struct CanvasWorkspace: View {
                 // reset.
                 if structure != nil, let legend = engine.legend,
                    !legend.entries.isEmpty, !legend.isSelfEvident {
-                    ViewportLegendOverlay(legend: legend, theme: theme)
+                    legendOverlay(legend)
                         .padding(.bottom, bottomInset)
                 }
             }
@@ -17018,7 +17083,8 @@ struct CanvasWorkspace: View {
                     }
                 }
                 if InteractionTest.dragTestSeconds != nil
-                    || InteractionTest.moveTestRequested {
+                    || InteractionTest.moveTestRequested
+                    || InteractionTest.legendTestRequested {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
                         // **WHERE THE PIVOT AND THE PICTURE ARE**, for
                         // `centreWhileTurning`. The pivot is the camera's
@@ -17092,7 +17158,10 @@ struct CanvasWorkspace: View {
                         InteractionTest.saveShownFrame = {
                             engine.renderer.saveShownTraced(to: $0)
                         }
-                        if let seconds = InteractionTest.dragTestSeconds {
+                        if InteractionTest.legendTestRequested {
+                            InteractionTest.runLegendTest()
+                        } else if let seconds =
+                                    InteractionTest.dragTestSeconds {
                             InteractionTest.runDragTest(
                                 seconds: seconds, camera: { engine.camera })
                         } else {
@@ -19786,6 +19855,46 @@ struct ViewportLegendOverlay: View {
     let legend: Legend
     let theme: Theme
 
+    // **THE KEY BECAME A CONTROL — 2026-12-25.**
+    //
+    // Marc: *"Let's brainstorm ways to make all legends (motifs, domains,
+    // hydrophobicity, etc etc.) interactive with structure on the canvas.
+    // I am thinking things like click a legend to select range on
+    // structure, show residue range etc etc."*, four concepts, and then
+    // *"Decision made, combine all concepts"*. So all four are here:
+    //
+    //   A  a row IS a selection — click selects, ⇧-click adds
+    //   B  a row carries its own verbs — recolour, hide, frame
+    //   C  a row reads back — hovering shows what it covers
+    //   D  a row can solo — ⌥-click hides everything else
+    //
+    // **EVERY GESTURE WRITES A SENTENCE** and goes through `submit`, the
+    // one path the command bar and the menus already use. A figure built
+    // by clicking the key is therefore reproducible by reading the
+    // script, which is the promise the whole language rests on, and the
+    // legend gets no private way to change the figure.
+
+    /// What a gesture writes. Nil where nothing can run it — a preview,
+    /// or the splash, where a legend may be drawn but is not live.
+    var run: ((String) -> Void)?
+
+    /// What the structure says about a phrase: `50–57 · 61 atoms`.
+    /// Nil answer means "nothing", and the row then offers no gesture.
+    var describe: ((String) -> String?)?
+
+    /// **THE CURRENT SELECTION, FROM `CommandLayer.selected`.**
+    ///
+    /// NOT a set this view keeps for itself. A highlight that remembers
+    /// what was clicked HERE goes on claiming a row is selected after the
+    /// command bar selects something else, and a key that lies about the
+    /// figure is worse than one that cannot be clicked. `selected` is the
+    /// property every other highlight in the app reads — the atom halo,
+    /// the cartoon rim, the sequence band — so the row lights with them
+    /// or not at all.
+    var selected: String?
+
+    @State private var hovered: String?
+
     /// **EVERY ENTRY, ALWAYS.**
     ///
     /// Marc, 2026-12-04: *"all eleven should be visible at all times"*.
@@ -19804,16 +19913,193 @@ struct ViewportLegendOverlay: View {
     /// because a chain's label is a single letter.
     static let rowsPerColumn = 10
 
+    /// The colours a row's swatch menu offers. **Checked, not assumed:**
+    /// `LegendStatementTests` parses `colour <phrase> in <name>` for every
+    /// one of these, because a menu entry that writes a sentence the
+    /// parser refuses is a dead control that looks alive.
+    static let colourNames = ["red", "blue", "green", "yellow",
+                              "orange", "violet", "grey", "white"]
+
+    /// Every sentence a row can write, for one phrase. **The test reads
+    /// this**, so a verb added to the row and not to this list — or the
+    /// reverse — is caught rather than shipped.
+    static func statements(for phrase: String) -> [String] {
+        ["select \(phrase)", "hide \(phrase)", "look at \(phrase)",
+         "hide everything except \(phrase)"]
+        + colourNames.map { "colour \(phrase) in \($0)" }
+    }
+
+    private func isOn(_ entry: Legend.Entry) -> Bool {
+        guard let phrase = entry.selection, let selected else { return false }
+        return selected == phrase
+    }
+
+    /// **⇧ ADDS, ⌥ SOLOS, A PLAIN CLICK SELECTS.**
+    ///
+    /// Read from `NSEvent.modifierFlags` at the moment of the tap rather
+    /// than from a SwiftUI modifier gesture: `onModifierKeysChanged` is
+    /// macOS 15 and this targets 14, which is the same reason the pan
+    /// gesture up in the viewport declares its own modifier.
+    private func tapped(_ phrase: String) {
+        // Counted BEFORE anything is decided — see
+        // `InteractionTest.legendTaps`, the control that told a click
+        // that never arrived from one the row swallowed.
+        InteractionTest.legendTaps += 1
+        InteractionTest.lastLegendTap = "pressed \(phrase)"
+        let flags = NSEvent.modifierFlags
+        if flags.contains(.option) {
+            run?("hide everything except \(phrase)")
+        } else if flags.contains(.shift) {
+            // ADDING, which needs the selection that is already there.
+            // With nothing selected "add" and "select" are the same act.
+            if let selected, selected != phrase {
+                run?("select \(selected) and \(phrase)")
+            } else {
+                run?("select \(phrase)")
+            }
+        } else if isOnPhrase(phrase) {
+            // Clicking the selected row again drops it, so the gesture
+            // that made a selection can undo it without finding another
+            // control. `select nothing` is §5's own spelling for that.
+            run?("select nothing")
+        } else {
+            run?("select \(phrase)")
+        }
+    }
+
+    private func isOnPhrase(_ phrase: String) -> Bool {
+        selected == phrase
+    }
+
+    @ViewBuilder
+    private func controls(_ phrase: String, unit: CGFloat) -> some View {
+        HStack(spacing: unit / 4) {
+            // **B — THE ROW'S OWN VERBS.** A menu rather than a colour
+            // well: a well opens a system picker that returns an RGB
+            // triple, and GAWP's sentences take a NAME. Writing
+            // `colour the hinge in #9B7BD4` would put a hex code in a
+            // script whose whole point is that it reads as English.
+            Menu {
+                ForEach(Self.colourNames, id: \.self) { name in
+                    Button(name) { run?("colour \(phrase) in \(name)") }
+                }
+            } label: {
+                Image(systemName: "paintpalette")
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("recolour \(phrase)")
+
+            Button { run?("hide \(phrase)") } label: {
+                Image(systemName: "eye.slash")
+            }
+            .buttonStyle(.plain)
+            .help("hide \(phrase)")
+
+            Button { run?("look at \(phrase)") } label: {
+                Image(systemName: "scope")
+            }
+            .buttonStyle(.plain)
+            .help("look at \(phrase)")
+        }
+        .font(.system(size: CGFloat(TypeScale.size(.secondary))))
+        .foregroundStyle(swiftUIColour(theme.text).opacity(0.75))
+    }
+
     private func row(_ entry: Legend.Entry, unit: CGFloat) -> some View {
-        HStack(spacing: unit / 2) {
-            RoundedRectangle(cornerRadius: unit / 4)
-                .fill(swiftUIColour(entry.colour))
-                .frame(width: unit * 1.5, height: unit)
-            Text(entry.label)
-                .font(.system(size: CGFloat(TypeScale.size(.secondary)),
-                              design: .monospaced))
-                .foregroundStyle(swiftUIColour(theme.text))
-                .fixedSize(horizontal: true, vertical: false)
+        let phrase = entry.selection
+        let live = phrase != nil && run != nil
+        let isHovered = hovered == entry.label
+        let on = isOn(entry)
+        return HStack(spacing: unit / 2) {
+            // **A BUTTON, NOT AN `onTapGesture` — 2026-12-25.**
+            //
+            // The row had a tap gesture and a click on it did nothing.
+            // `--legendtest` posted a real click at the row's own
+            // reported frame and counted **0 taps arriving**: the event
+            // never reached the row at all. The viewport this overlay
+            // sits on carries `.highPriorityGesture(panGesture)`, and a
+            // high-priority gesture on the PARENT outranks a gesture on
+            // a child — so the row's tap lost every time, silently, in a
+            // build whose unit tests were all green.
+            //
+            // A `Button` is not a gesture. It goes through AppKit's
+            // responder chain, which that modifier does not sit in front
+            // of, and it brings the affordances a tap gesture never had:
+            // keyboard focus, and an accessibility action something
+            // other than a mouse can press.
+            Button {
+                if let phrase, live { tapped(phrase) }
+            } label: {
+                HStack(spacing: unit / 2) {
+                    RoundedRectangle(cornerRadius: unit / 4)
+                        .fill(swiftUIColour(entry.colour))
+                        .frame(width: unit * 1.5, height: unit)
+                    Text(entry.label)
+                        .font(.system(
+                            size: CGFloat(TypeScale.size(.secondary)),
+                            design: .monospaced))
+                        .foregroundStyle(swiftUIColour(theme.text))
+                        .fixedSize(horizontal: true, vertical: false)
+                    // **C — THE READ-BACK.** What the row covers, in the
+                    // row, while the pointer is on it. Marc asked for the
+                    // residue range; `describe` answers from the
+                    // selection engine, so this view never computes a
+                    // range of its own and cannot disagree with the
+                    // figure about one.
+                    if isHovered, let phrase, let note = describe?(phrase) {
+                        Text(note)
+                            .font(.system(
+                                size: CGFloat(TypeScale.size(.secondary)),
+                                design: .monospaced))
+                            .foregroundStyle(
+                                swiftUIColour(theme.text).opacity(0.6))
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
+                }
+                // The whole row is the target, not the text's own bounds:
+                // an HStack hit-tests its children only, so the gaps
+                // between swatch and label were dead and a click there
+                // did nothing — a control that looks broken rather than
+                // absent.
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!live)
+            .accessibilityLabel(
+                phrase.map { "\(entry.label), selects \($0)" }
+                ?? entry.label)
+
+            // **B — THE ROW'S OWN VERBS**, outside the button: a menu and
+            // two buttons nested inside another button would be three
+            // controls the outer one swallows.
+            if isHovered, live, let phrase {
+                controls(phrase, unit: unit)
+            }
+        }
+        .padding(.horizontal, unit / 3)
+        .padding(.vertical, unit / 8)
+        .background(
+            RoundedRectangle(cornerRadius: unit / 3)
+                .fill(swiftUIColour(theme.text)
+                        .opacity(on ? 0.18 : (isHovered && live ? 0.08 : 0)))
+        )
+        // Reports where this row is, for `InteractionTest` to click. See
+        // `InteractionTest.legendRowFrames`.
+        .background(GeometryReader { geo in
+            Color.clear
+                .onAppear {
+                    InteractionTest.legendRowFrames[entry.label] =
+                        geo.frame(in: .global)
+                }
+                .onChange(of: geo.frame(in: .global)) { _, f in
+                    InteractionTest.legendRowFrames[entry.label] = f
+                }
+        })
+        .onHover { inside in
+            hovered = inside ? entry.label : (hovered == entry.label
+                                              ? nil : hovered)
         }
     }
 

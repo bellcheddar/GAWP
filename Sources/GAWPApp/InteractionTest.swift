@@ -553,6 +553,39 @@ extension InteractionTest {
     /// How many times a drag has written (or removed) its `turn` sentence.
     /// One per gesture, since 2026-12-02: see `scheduleDragSentence`.
     @MainActor static var dragSentences = 0
+
+    /// **WHERE THE LEGEND'S ROWS ARE, so a test can click one.**
+    ///
+    /// A control instrument, like `dragArrivals` above, and here for the
+    /// same reason: the legend became clickable on 2026-12-25 and nothing
+    /// could aim at it. The rows are SwiftUI views inside a stack inside
+    /// an overlay — there is no `NSView` to find and no AX action on a
+    /// `Text` carrying an `onTapGesture` — so the view reports its own
+    /// frames and the harness clicks the centre of one.
+    ///
+    /// Window coordinates, top-left origin: the same space `metalFrame`
+    /// returns, because this is clicked with the same `post`.
+    ///
+    /// **This is the only thing that can tell a wired row from an
+    /// unwired one.** `LegendStatementTests` proves every sentence a row
+    /// writes is live; it cannot prove a click reaches the code that
+    /// writes it, which is this project's commonest defect by a distance.
+    @MainActor static var legendRowFrames: [String: CGRect] = [:]
+
+    /// Sentences the legend has written, counted where `run` is called.
+    @MainActor static var legendSentences = 0
+    /// **THE CONTROL.** Taps ARRIVING at a row, counted before anything
+    /// is decided about them. Zero arrivals means the click never
+    /// reached the row — a fact about the harness or the hit-testing.
+    /// Arrivals with no sentence means the row swallowed it — a fact
+    /// about the wiring. Without this the two are indistinguishable,
+    /// which is the trap `dragArrivals` was added for.
+    @MainActor static var legendTaps = 0
+    /// What the row believed about itself at that tap.
+    @MainActor static var lastLegendTap: String?
+    /// The last one, so a failure can say what was written instead.
+    @MainActor static var lastLegendSentence: String?
+
     /// The camera's orientation at the moment the last drag was released,
     /// before its sentence was written or applied. Read here and not by the
     /// harness after its last event: a posted event is delivered a frame
@@ -4546,6 +4579,101 @@ extension InteractionTest {
     ///     a camera move, and a camera move discards the image.
     static var moveTestRequested: Bool {
         CommandLine.arguments.contains("--movetest")
+    }
+
+    /// **`--legendtest`: DOES CLICKING A LEGEND ROW WRITE A SENTENCE?**
+    ///
+    /// Marc, 2026-12-25, asked for legends that act on the structure, and
+    /// chose all four concepts. Every sentence a row can write is checked
+    /// by `LegendStatementTests`; what no unit test can reach is whether
+    /// a CLICK on the row arrives at the code that writes it —
+    /// `ViewportLegendOverlay` lives in an executable target, and a
+    /// `Text` with an `onTapGesture` exposes no accessibility action to
+    /// press. So this posts a real left click at the centre of a real
+    /// row, at the frame the view itself reported, and reads back what
+    /// was written.
+    ///
+    /// **It fails loudly on zero rows.** A harness that finds no rows and
+    /// reports success is the failure mode this whole file exists to
+    /// avoid: it would go green on a legend that had been deleted.
+    static var legendTestRequested: Bool {
+        CommandLine.arguments.contains("--legendtest")
+    }
+
+    static func runLegendTest() {
+        Task { @MainActor in await legendTest() }
+    }
+
+    private static func legendTest() async {
+        guard let window = NSApplication.shared.windows.first(
+                where: { $0.isVisible }) else {
+            print("legend    COULD NOT MEASURE — no visible window")
+            exit(2)
+        }
+        await settle(2.0)
+        let frames = legendRowFrames
+        guard !frames.isEmpty else {
+            print("legend    FAIL — no legend row reported a frame, so"
+                  + " nothing could be clicked")
+            exit(1)
+        }
+        // The first row in label order, so the run is repeatable.
+        let label = frames.keys.sorted().first!
+        let rect = frames[label]!
+        // **FLIP THE Y.** `geo.frame(in: .global)` is SwiftUI's space —
+        // top-left origin — and `post` hands the point to
+        // `NSEvent.mouseEvent`, which is AppKit's: bottom-left origin.
+        // Clicking without the flip put the pointer the same distance
+        // from the WRONG edge, which on a legend sitting low in the
+        // window lands on empty canvas. The first run of this test did
+        // exactly that and reported the row unwired; the row was fine
+        // and the harness was aiming at the sky. `metalFrame` and
+        // `dragOnce` have carried this conversion since the drag test
+        // was written, one line apart, and I still wrote it out again
+        // without it.
+        let height = window.contentView?.bounds.height ?? 0
+        let at = CGPoint(x: rect.midX, y: height - rect.midY)
+        print("legend    \(frames.count) row(s); clicking"
+              + " \u{201C}\(label)\u{201D} at"
+              + " \(Int(at.x)),\(Int(at.y)) (row top-left y"
+              + " \(Int(rect.midY)), window \(Int(height)) tall)")
+
+        let before = legendSentences
+        post(.leftMouseDown, at: at, in: window)
+        await settle(0.08)
+        post(.leftMouseUp, at: at, in: window)
+        await settle(1.2)
+
+        print("legend    taps arriving: \(legendTaps);"
+              + " row said: \(lastLegendTap ?? "nothing")")
+        let wrote = legendSentences - before
+        guard wrote > 0, let sentence = lastLegendSentence else {
+            // **SAY WHICH FAILURE IT IS.** These are different defects
+            // and the first version of this message named only one of
+            // them — it reported "not wired to `run`" on a run where
+            // the click never reached the row at all.
+            if legendTaps == 0 {
+                print("legend    FAIL — 0 taps arrived at"
+                      + " \u{201C}\(label)\u{201D}: the click never"
+                      + " reached the row. Hit-testing or the point,"
+                      + " not the wiring.")
+            } else {
+                print("legend    FAIL — \(legendTaps) tap(s) arrived at"
+                      + " \u{201C}\(label)\u{201D} and none wrote a"
+                      + " sentence; the row swallowed it. Row said:"
+                      + " \(lastLegendTap ?? "nothing").")
+            }
+            exit(1)
+        }
+        guard sentence.hasPrefix("select ") else {
+            print("legend    FAIL — the click wrote"
+                  + " \u{201C}\(sentence)\u{201D}, which is not a"
+                  + " selection")
+            exit(1)
+        }
+        print("legend    OK — clicking \u{201C}\(label)\u{201D} wrote"
+              + " \u{201C}\(sentence)\u{201D}")
+        exit(0)
     }
 
     static func runMoveTest() {

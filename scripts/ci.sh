@@ -1411,6 +1411,29 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   stage "launch"
   ./scripts/launch-check.sh || exit 1
 
+  # **THE LEGEND IS A CONTROL, AND A CONTROL MUST BE PRESSED.**
+  #
+  # Added 2026-12-25, with the legend itself. Every sentence a legend row
+  # can write is checked by `LegendStatementTests`, and that suite was
+  # green on a build where clicking a row did nothing at all: the row had
+  # an `onTapGesture`, the viewport it sits on carries
+  # `.highPriorityGesture`, and a parent's high-priority gesture outranks
+  # a child's — so the click was eaten before the row saw it. `0 taps
+  # arriving` is what found that, and nothing else could have.
+  #
+  # `--open 7rpz` rather than a script file: the app is sandboxed and
+  # cannot read a `.gawp` outside its own container, and a built-in
+  # accession loads its motifs and their legend without one.
+  stage "legend click"
+  if ! ./build/GAWP.app/Contents/MacOS/GAWP -ApplePersistenceIgnoreState YES \
+        --window 1440x900 --open 7rpz --legendtest \
+        > /tmp/gawp-ci-legend.log 2>&1; then
+    echo "ci        a click on a legend row did not select anything:"
+    grep "^legend" /tmp/gawp-ci-legend.log || tail -5 /tmp/gawp-ci-legend.log
+    exit 1
+  fi
+  grep "^legend    OK" /tmp/gawp-ci-legend.log
+
   # THE CHROME RENDER, which nothing exercised until now.
   #
   # **NOT THE STORE SCREENSHOT PATH**, whatever this comment used to say. It

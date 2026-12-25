@@ -637,8 +637,16 @@ public enum ColourScheme {
         let order = motifOrder(s)
         guard !order.isEmpty else { return nil }
         let entries = order.enumerated().map { i, m in
+            // **THE LABEL IS ALREADY THE PHRASE.** A motif's name is what
+            // the grammar calls it — `select the glycine-rich loop` has
+            // always worked — so the row's selection is its own label with
+            // an article, and NOT a residue range computed here. A range
+            // computed at legend-build time would be a second answer to a
+            // question the selection engine already answers, and the two
+            // would drift the first time a motif definition changed.
             Legend.Entry(label: m,
-                         colour: Palette.all[Int(motifSlot(i))].colour)
+                         colour: Palette.all[Int(motifSlot(i))].colour,
+                         selection: "the \(m)")
         }
         return Legend(
             title: s.motifSource.map { "\($0) motifs" } ?? "motifs",
@@ -696,8 +704,10 @@ public enum ColourScheme {
         }
 
         let entries = order.enumerated().map { i, d in
+            // Same as the motif key above: the domain's name is its phrase.
             Legend.Entry(label: d,
-                         colour: Palette.all[Int(motifSlot(i))].colour)
+                         colour: Palette.all[Int(motifSlot(i))].colour,
+                         selection: "the \(d)")
         }
         return Legend(
             title: base,
@@ -1010,7 +1020,12 @@ public enum ColourScheme {
                 let colour = slot >= 1 && slot <= Palette.all.count
                     ? Palette.all[slot - 1].colour
                     : Palette.grey(percent: 80)
-                return Legend.Entry(label: id, colour: colour)
+                // The chain key's label is the bare author id, "A", and
+                // `select A` is not a sentence. `chain A` is, so the
+                // phrase is built rather than reused — the one place in
+                // the three keys where the label is not already a phrase.
+                return Legend.Entry(label: id, colour: colour,
+                                    selection: "chain \(id)")
             },
             // THE WHEEL WRAPS AT TWELVE, and the legend must say so.
             //
