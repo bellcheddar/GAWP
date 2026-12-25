@@ -72,7 +72,7 @@ and is what lets the script sit over the structure without hiding it. The
 pre-26 approximations for both were tried and removed: a blurred rectangle is
 not Liquid Glass, and a cloud model is not an on-device one.
 
-**How it is tested.** 27 verbs, **3,553 tests green**, and acceptance checks
+**How it is tested.** 27 verbs, **3,557 tests green**, and acceptance checks
 that are not unit tests at all: they run the built binary, read what it prints,
 and compare it against what the figure actually contains:
 **85 on the language** and the data, **100 on the figures**. Sixteen of
@@ -312,7 +312,7 @@ flat and that the data is there.
 **Coverage.** 97.5% of the 323-sentence evaluation corpus is understood, 0.6%
 (2 sentences) selects nothing in any fixture, 1.9% (6) is refused. The six
 refusals were each reviewed and are correct, so 97.5% is the ceiling for this
-corpus rather than a number still being chased. **3,553 tests**, **85**
+corpus rather than a number still being chased. **3,557 tests**, **85**
 language and data acceptance checks, **100** on the figures.
 
 ---
