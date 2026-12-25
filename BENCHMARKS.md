@@ -30617,11 +30617,11 @@ every ring alike. `NucleicLadderTests` asserts an exact index count for a
 tube-rimmed plate and went red, correctly — it is the only test that looks
 at what a filled ring is made of — so the beads are counted there by name.
 
-Gate green at **3,539 tests**. Build 92 is uploaded to TestFlight and
-reads back VALID, IN_BETA_TESTING. **The site deploy and the GitHub push
-have NOT run** — both were refused at the permission prompt — so
-gawp.mdeller.com still serves 1.91 and the `build-1.92` tag is local only.
-1.90 stays in review with build 90.
+Gate green at **3,539 tests**. Build 92 reads back VALID and
+IN_BETA_TESTING on TestFlight, and gawp.mdeller.com serves 1.92 — the
+zip it actually serves was pulled back down and holds `CFBundleVersion`
+92, which is the check `notarize.sh` shipping build 1 exists to force.
+1.90 stays in review with build 90, untouched.
 
 **And `appstore.sh` dry-ran and exited 0** on the first attempt, because
 the signing identities were never sourced: it signed ad-hoc, wrote
