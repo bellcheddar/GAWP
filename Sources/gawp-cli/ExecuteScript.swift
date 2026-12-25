@@ -1658,13 +1658,13 @@ func executeScript(_ script: Script, to outPath: String,
     // `TracedFigure.render(reframe:)`.
     var cameraWasPlaced = false
     if let s = loaded {
-        let engine = SelectionEngine(structure: s)
-        let said = ViewStatements.apply(scene.script, to: &camera) { object in
-            guard let sel = try? engine.resolve(object), sel.count > 0 else {
-                return nil
-            }
-            return Camera.spheres(of: Array(sel.atomIndices), in: s)
-        }
+        // **`the selection` IS A BOUND NAME**, so the resolver has to
+        // watch the script's own `select` statements go past rather than
+        // answer from a fresh engine. See `SelectionBinding`.
+        let binding = SelectionBinding(s)
+        let said = ViewStatements.apply(
+            scene.script, to: &camera,
+            spheres: { binding.spheres($0) }, observe: binding.observe)
         for line in said { print("camera    \(line)") }
         cameraWasPlaced = !said.isEmpty
     }

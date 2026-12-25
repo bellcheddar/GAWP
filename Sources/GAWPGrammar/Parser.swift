@@ -836,6 +836,29 @@ struct Parser {
 
     mutating func parseObjectPhrase() throws -> ObjectPhrase {
         skipDeterminer()
+        // **AND THE ARTICLE IN FRONT OF A REFERENT — 2026-12-25.**
+        //
+        // `skipDeterminer` skips `all`/`every`/`any` and never an article;
+        // a noun phrase reads its own `the`, and the referent branch below
+        // did not. So the two verbs disagreed about one phrase:
+        //
+        //     colour the selection in red   -> reference("selection")
+        //     look at the selection         -> literal("the selection")
+        //
+        // because `colour`'s article is consumed before this is reached and
+        // `look at`'s is not. A literal goes to `reference(_:)`, which asks
+        // what the STRUCTURE calls a thing, so `look at the selection` came
+        // back *nothing in this structure is called 'the selection'* and
+        // the camera did not move — for a sentence ⌘J and ⌥⌘F's submit both
+        // write. The 2026-12-24 ruling that made `the selection` a referent
+        // rather than a pronoun reached one of the two paths.
+        //
+        // Stepped over only when a referent actually follows, so a literal
+        // whose name begins with an article is untouched.
+        if let a = cur, Vocab.articles.contains(a.lower),
+           let n = peek(1), Vocab.referents.contains(n.lower) {
+            _ = advanceWord()
+        }
         // Pronouns (GRAMMAR.md §5.3), and `selection`, which the rewrite
         // above collapses `the selection` into. It is parsed in the same
         // position and bound differently; see `Vocab.selectionNoun`.

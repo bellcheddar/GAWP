@@ -193,7 +193,21 @@ struct ControlGrammarAuditTests {
         var named: [String: Selection] = [:]
         if let obj = try? Canon.parse("select the ligand").object,
            let lig = try? bare.resolve(obj) {
-            named["the selection"] = lig
+            // **THE KEY IS THE REFERENT, NOT THE WORDS — 2026-12-25.**
+            //
+            // This read `named["the selection"] = lig`, and passed, because
+            // `look at the selection` parsed as a LITERAL carrying its own
+            // article: the resolver asked what the structure calls "the
+            // selection" and this line answered. Once the parser read the
+            // phrase as the referent it has been since 2026-12-24, the key
+            // stopped matching and the audit reported the real refusal —
+            // *nothing is selected, so `the selection` names nothing* — as
+            // a dead control.
+            //
+            // The test was holding the defect's spelling in place. Keyed on
+            // `selectionNoun` now, which is what `binding(selectionTo:)`
+            // writes, so the two cannot drift apart again.
+            named[SelectionEngine.selectionNoun] = lig
             named["the interactions"] = lig
         }
         return SelectionEngine(structure: s, named: named)

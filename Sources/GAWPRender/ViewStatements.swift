@@ -122,12 +122,24 @@ public enum ViewStatements {
                              aspect: Float = 4.0 / 3.0,
                              padding: Float = 0.06,
                              fit: Camera.Fit = .thisOrientation,
-                             spheres: (ObjectPhrase) -> [SIMD4<Float>]?)
+                             spheres: (ObjectPhrase) -> [SIMD4<Float>]?,
+                             observe: ((Statement) -> Void)? = nil)
         -> [String] {
         var said: [String] = []
         var saved: [String: Camera] = [:]
         for line in script {
             guard let st = try? Canon.parse(line) else { continue }
+            // **EVERY STATEMENT, NOT ONLY THE CAMERA'S.**
+            //
+            // The walk reads the WHOLE script and acts on the camera verbs,
+            // so it is the only place that knows what the script had already
+            // said by the time a `look at` ran. `the selection` needs
+            // exactly that, and before this hook existed nothing supplied
+            // it: see `SelectionBinding`.
+            //
+            // Called before the switch, so a `look at the selection` sees
+            // the selects that precede it and not the ones that follow.
+            observe?(st)
             switch st.verb {
             case .lookAt:
                 // `look along the x axis` — an ABSOLUTE orientation, and no
@@ -263,5 +275,78 @@ public enum ViewStatements {
             }
         }
         return said
+    }
+}
+
+import GAWPData
+
+/// **KEEPS `the selection` BOUND WHILE THE CAMERA WALK RUNS.**
+///
+/// Marc's item 1 list named three defects in the DNA figure and this is a
+/// fourth, found while photographing it: a script reading
+///
+///     select residue 4 of chain A
+///     look at the selection
+///
+/// left the camera exactly where it was, and `gawp-cli` said why —
+/// *"not applied — `look at the selection` — nothing in this structure is
+/// called 'the selection'"*.
+///
+/// **THE SELECT HAD RUN. THE RESOLVER COULD NOT SEE IT.** Every caller of
+/// `apply` built a `SelectionEngine(structure:)` of its own, fresh, purely
+/// to answer noun questions for the camera — three of them, in `GAWPApp`'s
+/// `applyCamera` and in the CLI's script and single-line paths. A fresh
+/// engine has nothing bound, and `the selection` is a BOUND name: it is
+/// written by `binding(selectionTo:)` when a `select` executes, and that
+/// execution happens somewhere else entirely.
+///
+/// So the statement parsed, canonicalised, was accepted, was written into
+/// the script by ⌘J and by ⌥⌘F's submit, and did nothing. GAWP's commonest
+/// defect — correct code reachable from one path and not the others — with
+/// the twist that here the two paths are the executor and the camera, and
+/// only one of them had ever been given the binding.
+///
+/// **WHY THE GATE WAS GREEN.** The ⌥⌘F check asserts the sentence pair is
+/// WRITTEN (`… select … | look at the selection`). A sentence being written
+/// is not a camera moving, and nothing downstream compared the two.
+///
+/// This type is the binding the walk needed, in one place so the three
+/// callers cannot drift: `spheres` answers the noun questions, `observe`
+/// goes to `apply`'s per-statement hook and rebinds on every `select`. The
+/// two share one engine, which is why they are one object and not two
+/// closures a caller could pass half of.
+public final class SelectionBinding {
+
+    private let structure: Structure
+    private var engine: SelectionEngine
+
+    public init(_ structure: Structure) {
+        self.structure = structure
+        self.engine = SelectionEngine(structure: structure)
+    }
+
+    /// Resolve a noun to the spheres the camera frames, or nil for a noun
+    /// that names nothing — which `apply` reports rather than passes over.
+    public func spheres(_ object: ObjectPhrase) -> [SIMD4<Float>]? {
+        guard let sel = try? engine.resolve(object), sel.count > 0 else {
+            return nil
+        }
+        return Camera.spheres(of: Array(sel.atomIndices), in: structure)
+    }
+
+    /// **REBINDS ON A `select`, AND ONLY ON A `select`.**
+    ///
+    /// `binding(selectionTo:)` exists separately from
+    /// `binding(pronounsTo:)` precisely so this word cannot be bound by
+    /// accident from an antecedent — Marc's ruling, after `colour the
+    /// selection in red` answered with whatever was last coloured. The
+    /// same discipline here: a `colour` or a `show` names atoms and does
+    /// not select them, so neither moves this binding.
+    public func observe(_ st: Statement) {
+        guard st.verb == .select, let object = st.object,
+              let sel = try? engine.resolve(object), sel.count > 0 else {
+            return
+        }
+        engine = engine.binding(selectionTo: sel)
     }
 }

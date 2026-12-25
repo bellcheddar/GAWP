@@ -14268,11 +14268,13 @@ struct CanvasWorkspace: View {
             trailing.insert(last, at: 0)
             lines.removeLast()
         }
-        let resolve: (ObjectPhrase) -> [SIMD4<Float>]? = { object in
-            guard let sel = try? selection.resolve(object),
-                  sel.count > 0 else { return nil }
-            return Camera.spheres(of: Array(sel.atomIndices), in: s)
-        }
+        // **AND `the selection` STAYS BOUND AS THE WALK GOES PAST THE
+        // `select` THAT MADE IT.** `selection` above is a fresh engine
+        // built to answer noun questions, so it had nothing bound and
+        // `look at the selection` — which ⌘J and ⌥⌘F's submit both write —
+        // framed nothing and moved no camera. See `SelectionBinding`.
+        let binding = SelectionBinding(s)
+        let resolve: (ObjectPhrase) -> [SIMD4<Float>]? = { binding.spheres($0) }
         // **THROUGH THE VISIBLE BOX, THE SAME ONE THE LOAD FRAMES TO.**
         //
         // Without this the walk took `apply`'s defaults — the whole
@@ -14284,7 +14286,8 @@ struct CanvasWorkspace: View {
         let box = engine.visibleFrame
         ViewStatements.apply(lines, to: &engine.camera,
                              aspect: box.aspect, padding: box.padding,
-                             fit: .sphereAboutPivot, spheres: resolve)
+                             fit: .sphereAboutPivot, spheres: resolve,
+                             observe: binding.observe)
         // **THE BASELINE A DRAG IS MEASURED FROM.**
         //
         // A drag writes `turn the view <angle> degrees about <axis>`, and
@@ -14299,7 +14302,8 @@ struct CanvasWorkspace: View {
         if !trailing.isEmpty {
             ViewStatements.apply(trailing, to: &engine.camera,
                                  aspect: box.aspect, padding: box.padding,
-                                 fit: .sphereAboutPivot, spheres: resolve)
+                                 fit: .sphereAboutPivot, spheres: resolve,
+                                 observe: binding.observe)
             dragSentenceAngle = trailing
                 .compactMap { try? Canon.parse($0) }
                 .first(where: { $0.verb == .turn })?.modifiers
