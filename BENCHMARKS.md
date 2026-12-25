@@ -30569,19 +30569,18 @@ pipeline that ends in `tail` is not.
 
 ## 1.93 — a rod ran through the ribose, and the legend became a control
 
-**Build 93 (1.93). Signed, notarized, on TestFlight, download manifest
-published. THE SITE AND GITHUB HAVE NOT BEEN UPDATED** — the deploy was
-refused and is outstanding at the time of writing. 1.90 remains
-WAITING_FOR_REVIEW with build 90, untouched; Apple submission stays
-paused per Marc's ruling of 2026-12-11.
+**Build 93 (1.93) is on all three surfaces.** Signed, notarized,
+TestFlight, the site and GitHub. 1.90 remains WAITING_FOR_REVIEW,
+submitted 2026-12-24, untouched; Apple submission stays paused per Marc's
+ruling of 2026-12-11.
 
 | surface | state |
 |---|---|
 | App Store Connect / TestFlight | build 93 uploaded, UPLOAD SUCCEEDED, 27,428,768 bytes |
 | download manifest | 1.93 (93), 27,376,406 bytes, sha256 `8129dcb4…` |
 | notarization | Accepted, stapled, strict; unzipped bundle reads CFBundleVersion 93 / 1.93 |
-| marcdeller.com | **not deployed** |
-| GitHub | **not pushed**; `build-1.93` tagged locally by `upload.sh` |
+| gawp.mdeller.com | deployed; homepage names only 1.93, and the zip the live server actually SERVES unzips to CFBundleVersion 93 / 1.93, 27,376,406 bytes |
+| GitHub | `7f3a5e04..8bf43046 main`, tag `build-1.93`, both verified by `ls-remote` |
 
 ### The rod through the sugar, and a correction
 
