@@ -968,3 +968,37 @@ in the command layer fires the two scene tests; and the refusal test passed
 EITHER WAY until it was sharpened — the pronoun's own message also says
 "nothing is selected" and also names `select the ligand`, so all it could
 tell was that something had refused. It now asserts this word's refusal.
+
+### An article turned a filter into the whole structure — 2026-12-25
+
+`select residues with a B-factor above 50` selected **all 3,070 atoms of
+1ATP**. `select residues with B-factor above 50` selected **643**. One
+indefinite article was the entire difference, and nothing reported it.
+
+`filterHead()` decided whether a `with` clause was a filter by looking for
+a comparator at `peek(2)` — the token after a one-word property. An
+article puts the property at `peek(2)` and the comparator at `peek(3)`, so
+the clause was not recognised as a filter at all; the statement-level
+`with` branch then took it as a **decoration**. Decorations GAWP cannot
+act on are recorded so they can say so, but a decoration on `select`
+narrows nothing and says nothing, so the sentence resolved as the bare
+noun.
+
+**A filter that fails open is worse than one that refuses.** A reader
+seeing the whole protein highlighted concludes every residue is above 50.
+
+Two fixes, because the clause was failing at two points. `filterHead()`
+now also accepts a comparator at `peek(3)` behind an article, and the
+`with` filter branch skips that article before reading the property —
+`consumeProperty` falls through to "any word", so it had been returning
+"a" *itself* as the property name and then failing on the missing
+comparator.
+
+Both spellings canonicalise to the article-less form, so the round-trip
+is unchanged and a script saved before this reads back the same.
+
+Found by the control, not by the case: a threshold of 10,000 returned the
+same 3,070 as one of 1.5. A number that does not move when its cause moves is
+measuring something else. The decoration spelling is unharmed: in
+`show the ligand with a label` nothing follows *label*, so neither branch
+fires and it stays a decoration, which a test asserts.

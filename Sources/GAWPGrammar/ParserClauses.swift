@@ -78,6 +78,34 @@ extension Parser {
             // `with ipTM below 0.7` is a filter; `with cyan carbons` is a modifier.
             if let c2 = peek(2), Vocab.comparators.contains(c2.lower) { return "with" }
             if let c2 = peek(2), c2.lower == "above" || c2.lower == "below" { return "with" }
+            // **AND THE SAME SENTENCE WITH AN ARTICLE IN IT — 2026-12-25.**
+            //
+            // The comparator sits at `peek(2)` only when the property is
+            // one token. `with a B-factor above 50` puts "a" there and
+            // the comparator at `peek(3)`, so this returned nil, the
+            // clause was not a filter, and the statement-level `with`
+            // took it as a DECORATION.
+            //
+            // The cost was silent and total: `select residues with a
+            // B-factor above 50` selected ALL 3,070 atoms of 1ATP, while
+            // `select residues with B-factor above 50` selected 643. A
+            // decoration on `select` narrows nothing and says nothing,
+            // so the sentence read as the bare noun. **A filter that
+            // fails OPEN is worse than one that refuses** — a reader
+            // seeing the whole protein highlighted concludes every
+            // residue is above 50.
+            //
+            // Found by the control rather than the case: `above 10000`
+            // returned the same 3,070 as `above 1.5`.
+            //
+            // `with a label` is unharmed: nothing follows "label", so
+            // neither branch here fires and it stays a decoration.
+            if let a = peek(1), Vocab.articles.contains(a.lower),
+               let c3 = peek(3),
+               Vocab.comparators.contains(c3.lower)
+                || c3.lower == "above" || c3.lower == "below" {
+                return "with"
+            }
             return nil
         case "at":
             guard let n = peek(1) else { return nil }
@@ -721,6 +749,40 @@ extension Parser {
 
         case "with":
             i += 1
+            // **AN ARTICLE HERE COST THE WHOLE STRUCTURE — 2026-12-25.**
+            //
+            // `select residues with a B-factor above 50` selected ALL
+            // 3,070 atoms of 1ATP, silently. `select residues with
+            // B-factor above 50` selected 643, correctly. One indefinite
+            // article was the whole difference, and nothing said so.
+            //
+            // Why it was silent rather than refused: `consumeProperty`
+            // falls through to `if c.kind == .word { return c.raw }`, so
+            // it took "a" ITSELF as the property name. The next token was
+            // `B-factor`, not a comparator, so this branch threw — and
+            // the statement-level `with` clause caught the sentence and
+            // made `a B-factor above 50` a `withDecoration`. Decorations
+            // GAWP cannot act on are recorded so they can SAY so, but a
+            // decoration on `select` says nothing and narrows nothing, so
+            // the selection stayed the unfiltered noun.
+            //
+            // **A filter that fails open is worse than one that refuses.**
+            // A reader seeing the whole protein highlighted concludes
+            // every residue is above 50.
+            //
+            // Found by the control, not the case: `above 10000` returned
+            // the same 3,070 as `above 1.5`, and a number that does not
+            // move when its cause moves is measuring something else.
+            //
+            // Skipped only HERE, where a comparator must follow. `show
+            // the ligand with a label` still reaches the decoration
+            // branch: `label` is not followed by `above` or `below`, so
+            // this throws exactly as it did before and the fallback
+            // takes it.
+            if let a = cur, Vocab.articles.contains(a.lower),
+               let next = peek(1), next.kind == .word || next.kind == .number {
+                i += 1
+            }
             let prop = try consumeProperty()
             guard let cmp = cur, Vocab.comparators.contains(cmp.lower) else {
                 throw GrammarError.expected("above or below", got: cur?.raw ?? "end")
