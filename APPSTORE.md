@@ -1026,3 +1026,34 @@ version is derived from it.
 
 It refuses now. Verified by unsetting the variable: exit 1, naming the
 artifact it would otherwise have written.
+
+## appstore.sh dry-ran and exited 0, 2026-12-25
+
+Cutting build 92 I ran `appstore.sh` without sourcing
+`. ./scripts/release-env.sh appstore` first. With no identities exported it
+signs ad-hoc, builds an unsigned package, names it `GAWP-1.92-DRYRUN.pkg`,
+prints that name, and **exits 0** — which is the right default, since a real
+submission should have to be asked for.
+
+I read `AS_RC=0` and the version line and moved on. Nothing between there and
+the store would have noticed: `notarize.sh` builds its own zip from the app
+and succeeded honestly, the binary really was build 92, and the download
+manifest and site really were 1.92. The dry run only affects the one artefact
+the store receives.
+
+**`upload.sh` caught it**, with the whole message being the point:
+
+    upload    REFUSED: GAWP-1.91.pkg is not build 92.
+              Pass the package explicitly, or re-run appstore.sh.
+
+It refuses a `-DRYRUN` package, finds the newest real one instead, and then
+checks that one's build number against the one being released — so a stale
+package from the previous release cannot pass as this one either. Two guards
+in one line, and the second is what fired.
+
+This is the `notarize.sh` defect of the day before in the other direction. That
+one had no guard and shipped build 1 while reporting success; this one had a
+guard and lost a cycle instead of a release. The lesson is the same both times:
+**a release script that exits 0 has not told you what it made.** `release-env.sh`'s
+own header already names this trap in full — I had read it and still skipped the
+line it exists to make unskippable.
