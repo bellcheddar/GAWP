@@ -631,10 +631,26 @@ public enum RibbonGesture: Sendable, Equatable {
     /// Select a range.
     case drag(RibbonSpan)
 
+    /// **A VERB AIMED AT A SPAN FROM THE ROW'S OWN MENU — 2026-12-25.**
+    ///
+    /// Marc: *"Add more right click or hoverover functionality to the
+    /// ruler sequence, so we have pallete, show/hide, center and select
+    /// like we have on the legend rows."*
+    ///
+    /// The verb travels, not the sentence. The row knows which COLUMNS
+    /// the pointer is over and nothing else: turning columns into
+    /// `residue 50 of chain A` needs the structure, and the handler that
+    /// owns the structure already does it for clicks and drags. A menu
+    /// that wrote its own phrases would be a second place where a span
+    /// becomes English, and the two would drift -- which is the defect
+    /// this project keeps producing.
+    case command(RibbonSpan, RibbonCommand)
+
     public var span: RibbonSpan {
         switch self {
         case .hover(let s), .drag(let s): s
         case .click(let c, _): RibbonSpan(from: c, to: c)
+        case .command(let s, _): s
         }
     }
 
@@ -644,7 +660,48 @@ public enum RibbonGesture: Sendable, Equatable {
     public var mutatesState: Bool {
         switch self {
         case .hover: false
-        case .click, .drag: true
+        // A menu verb is a deliberate act and always writes a sentence.
+        case .click, .drag, .command: true
+        }
+    }
+}
+
+/// **WHAT THE RULER'S CONTEXT MENU CAN ASK FOR.**
+///
+/// The same four verbs the legend rows carry, so a reader who learns the
+/// key already knows the ruler. `colour` names a PALETTE NAME rather than
+/// a colour value for the reason the legend's menu does: GAWP's sentences
+/// take names, and a hex code in a script defeats a language whose point
+/// is that it reads as English.
+public enum RibbonCommand: Sendable, Equatable {
+    case select
+    case colour(String)
+    case hide
+    case show
+    case look
+
+    /// **THE SENTENCE THIS VERB WRITES, FOR AN ALREADY-BUILT PHRASE.**
+    ///
+    /// Here rather than in the view for two reasons. A test can call it,
+    /// which the first version of `RulerMenuTests` could not -- it
+    /// RETYPED the five sentences and so proved only that the strings I
+    /// typed twice parse, the exact shape of test this project has been
+    /// burned by. And `ReachabilityTests` caught that nothing outside
+    /// this module ever named `RibbonCommand`: every use was an inferred
+    /// `.hide`, so the type could have been deleted and the build would
+    /// have stood. A type is not a feature.
+    ///
+    /// `select` returns nil on purpose: selecting from the ruler goes
+    /// through the click-and-drag path, which also opens the residues in
+    /// the margin and frames them. A bare `select` sentence here would be
+    /// a second, quieter kind of selecting.
+    public func sentence(for phrase: String) -> String? {
+        switch self {
+        case .select:           nil
+        case .colour(let name): "colour \(phrase) in \(name)"
+        case .hide:             "hide \(phrase)"
+        case .show:             "show \(phrase)"
+        case .look:             "look at \(phrase)"
         }
     }
 }

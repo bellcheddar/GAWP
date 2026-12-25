@@ -669,7 +669,11 @@ public enum ColourScheme {
         return Legend(
             title: s.motifSource.map { "\($0) motifs" } ?? "motifs",
             entries: entries,
-            note: "residues outside these keep the default colour")
+            // **NO NOTE — Marc, 2026-12-25: "Remove the text
+                  // 'residues outside these keep...'".** It said the same
+                  // thing under every key, and a reader works it out from
+                  // the figure: an uncoloured residue is not in the key.
+                  note: nil)
     }
 
     /// **THE DOMAIN KEY, for the same reason the motifs have one.**
@@ -705,9 +709,24 @@ public enum ColourScheme {
                     // to say which domain each shade belongs to, because
                     // the same three words appear under every hue.
                     let label = order.count == 1 ? sub : "\(d) · \(sub)"
+                    // **AND THIS BRANCH'S ROWS SELECT TOO — 2026-12-25.**
+                    //
+                    // Marc: *"B-factor and Domains legend does NOT have
+                    // the row icons."* The icons appear when a row has a
+                    // phrase, and the domain key has TWO branches: this
+                    // one, for a domain split into sub-levels, and the
+                    // plain one below. Only the one below was wired, so
+                    // whether the key acted depended on whether the
+                    // structure happened to have subdomains.
+                    //
+                    // The label may read `<domain> · <sub-level>`, which
+                    // is a caption rather than a name, so the phrase is
+                    // built from the SUB-LEVEL alone -- that is what the
+                    // swatch colours.
                     entries.append(Legend.Entry(
                         label: label,
-                        colour: Palette.all[Int(slot)].colour))
+                        colour: Palette.all[Int(slot)].colour,
+                        selection: "residues in the \(sub)"))
                 }
             }
             if !entries.isEmpty {
@@ -717,7 +736,7 @@ public enum ColourScheme {
                     title: s.subdomainSource.map { "\(title), by \($0)" }
                         ?? title,
                     entries: entries,
-                    note: "residues between domains keep the default colour")
+                    note: nil)   // removed with the others; see above
             }
         }
 
@@ -750,7 +769,7 @@ public enum ColourScheme {
         return Legend(
             title: base,
             entries: entries,
-            note: "residues between domains keep the default colour")
+            note: nil)   // removed with the others; see above
     }
 
     /// **ONE SECONDARY-STRUCTURE PALETTE, FOR THE FIGURE AND THE RULER.**

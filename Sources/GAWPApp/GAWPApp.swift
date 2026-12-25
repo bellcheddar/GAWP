@@ -3632,6 +3632,41 @@ struct ShellView: View {
         // different answers by two call sites. The decision itself is
         // `ResidueOpening`'s, shared with the canvas.
         guard let ribbon, let s = structure else { return }
+
+        // **A MENU VERB AIMED AT THE SPAN — 2026-12-25.** Marc asked the
+        // ruler for the legend row's verbs. The phrase is built HERE,
+        // from the same `residuePhrase` the click and drag paths use, so
+        // the ruler's menu and the ruler's click cannot come to disagree
+        // about what `residue 50 of chain A` is called.
+        //
+        // `select` is deliberately NOT handled here: it falls through to
+        // the click-and-drag path below, which also opens the residues in
+        // the margin and frames them. Writing a bare `select` sentence
+        // instead would have been a second, quieter kind of selecting.
+        if case .command(let span, let verb) = gesture, verb != .select {
+            let named: [String] = (span.from...max(span.from, span.to))
+                .compactMap { c -> String? in
+                    guard c >= 0, c < ribbon.columns.count,
+                          let r = ribbon.columns[c].residueIndex else {
+                        return nil
+                    }
+                    return CanvasWorkspace.residuePhrase(r, in: s)
+                }
+            guard !named.isEmpty else { return }
+            // One residue reads as itself; several join with `and`, the
+            // spelling §5 already uses for a dragged range.
+            let phrase = named.count == 1
+                ? named[0] : named.joined(separator: " and ")
+            // The mapping lives on `RibbonCommand` so a test can call
+            // the same code this does, rather than a copy of it.
+            let verbKind: RibbonCommand = verb
+            guard let sentence = verbKind.sentence(for: phrase) else {
+                return   // `select` falls through to the path below
+            }
+            submit(sentence)
+            return
+        }
+
         let span = gesture.span
         let phrases: [String] = (span.from...max(span.from, span.to))
             .compactMap { c -> String? in
@@ -11465,7 +11500,33 @@ struct CanvasWorkspace: View {
                 onStatement($0)
             },
             describe: { describeLegendPhrase($0) },
+            hidden: { legendPhraseHidden($0) },
             selected: sceneState.selected)
+    }
+
+    /// **IS EVERY ATOM THIS PHRASE NAMES HIDDEN RIGHT NOW?**
+    ///
+    /// For the eye toggle. Read from `hiddenAtoms`, the mask the renderer
+    /// drew with, so the icon describes the figure on screen rather than
+    /// what this view remembers clicking.
+    ///
+    /// **EVERY atom, not any.** A region half-hidden by some earlier
+    /// sentence is still partly visible, and offering `show` for it would
+    /// be wrong in the other direction; `hide` is the honest next step
+    /// until none of it is left.
+    ///
+    /// False when the phrase selects nothing, so an empty row offers
+    /// `hide` and does nothing rather than claiming to be hidden.
+    private func legendPhraseHidden(_ phrase: String) -> Bool {
+        guard let s = structure,
+              let st = try? Canon.parse("select \(phrase)"),
+              let object = st.object,
+              let sel = try? SelectionEngine(structure: s).resolve(object),
+              sel.count > 0 else { return false }
+        let hidden = engine?.scene?.hiddenAtoms ?? []
+        guard !hidden.isEmpty else { return false }
+        for a in sel.atomIndices where !hidden.contains(a) { return false }
+        return true
     }
 
     /// **WHAT A LEGEND ROW COVERS — 2026-12-25.**
@@ -17629,6 +17690,36 @@ struct RibbonView: View {
         InteractionTest.sequenceShown = shown
     }
 
+    /// **THE RULER'S CONTEXT MENU.** The same four verbs as a legend row,
+    /// in the same order, so the two surfaces teach each other.
+    ///
+    /// Nothing is computed here. Each button sends a verb and the span the
+    /// pointer is over; `handleRibbon` turns that into English.
+    @ViewBuilder private var rulerMenu: some View {
+        // `hovered` is optional: nothing is under the pointer until the
+        // row reports it. No span means no verbs, not a guessed one.
+        if let span = hovered, span.from >= 0 {
+            Button("Select") { onGesture(.command(span, .select)) }
+            Menu("Colour") {
+                ForEach(RibbonView.colourNames, id: \.self) { name in
+                    Button(name) { onGesture(.command(span, .colour(name))) }
+                }
+            }
+            Divider()
+            Button("Hide") { onGesture(.command(span, .hide)) }
+            Button("Show") { onGesture(.command(span, .show)) }
+            Divider()
+            Button("Centre on it") { onGesture(.command(span, .look)) }
+        } else {
+            // **NOT AN EMPTY MENU.** A menu with nothing in it looks
+            // broken; this says which gesture the verbs need.
+            Text("Point at a residue first")
+        }
+    }
+
+    /// The palette names the menu offers, matching the legend's own list.
+    static let colourNames = ViewportLegendOverlay.colourNames
+
     private func column(at point: CGPoint, width: CGFloat) -> Int? {
         SequenceRowGeometry.column(atX: point.x, shown: shown,
                               columns: ribbon.columns.count, width: width)
@@ -17892,6 +17983,22 @@ struct RibbonView: View {
                              hovered: hovered, selected: selected,
                              outlined: outlined, window: window)
                         .contentShape(Rectangle())
+                        // **THE ROW'S OWN VERBS — Marc, 2026-12-25:**
+                        // *"Add more right click or hoverover
+                        // functionality to the ruler sequence, so we have
+                        // pallete, show/hide, center and select like we
+                        // have on the legend rows."*
+                        //
+                        // It acts on whatever the pointer is over, which
+                        // is the span `onContinuousHover` and the drag
+                        // have already put in `hovered` -- so a menu
+                        // opened mid-drag covers the whole dragged range
+                        // and one opened on a letter covers that residue.
+                        //
+                        // Only the verb is sent. See `RibbonGesture
+                        // .command` for why the sentence is built by the
+                        // handler that owns the structure and not here.
+                        .contextMenu { rulerMenu }
                         // **MEASURED ON THE ROW, WHICH IS WHAT THE GESTURE
                         // REPORTS AGAINST.**
                         //
@@ -19888,6 +19995,14 @@ struct ViewportLegendOverlay: View {
     /// Nil answer means "nothing", and the row then offers no gesture.
     var describe: ((String) -> String?)?
 
+    /// **IS EVERY ATOM THIS ROW NAMES CURRENTLY HIDDEN?**
+    ///
+    /// Asked of the renderer's own mask, never of a set this view keeps.
+    /// Marc asked for the eye to be a toggle; a toggle that remembered
+    /// its own clicks would point the wrong way the moment a script, an
+    /// undo, or `show everything` changed what is on screen.
+    var hidden: ((String) -> Bool)?
+
     /// **THE CURRENT SELECTION, FROM `CommandLayer.selected`.**
     ///
     /// NOT a set this view keeps for itself. A highlight that remembers
@@ -19979,7 +20094,8 @@ struct ViewportLegendOverlay: View {
 
     @ViewBuilder
     private func controls(_ phrase: String, unit: CGFloat) -> some View {
-        HStack(spacing: unit / 4) {
+        let isHidden = hidden?(phrase) ?? false
+        return HStack(spacing: unit / 4) {
             // **B — THE ROW'S OWN VERBS.** A menu rather than a colour
             // well: a well opens a system picker that returns an RGB
             // triple, and GAWP's sentences take a NAME. Writing
@@ -19997,11 +20113,40 @@ struct ViewportLegendOverlay: View {
             .fixedSize()
             .help("recolour \(phrase)")
 
-            Button { run?("hide \(phrase)") } label: {
-                Image(systemName: "eye.slash")
+            // **THE EYE IS A TOGGLE — Marc, 2026-12-25:** *"The eye
+            // icon in the legend should function as a toggle, click once
+            // to hide, click a second time to show."*
+            //
+            // Which way it points is read from the renderer's mask, so
+            // the icon describes the FIGURE rather than this view's
+            // memory of its own clicks. Hide it from the command bar and
+            // the row's eye changes with it.
+            //
+            // `show` rather than `show everything`: the row names one
+            // region, and bringing the whole structure back because one
+            // row was clicked would undo work the user did not mention.
+            Button {
+                run?(isHidden ? "show \(phrase)" : "hide \(phrase)")
+            } label: {
+                Image(systemName: isHidden ? "eye" : "eye.slash")
             }
             .buttonStyle(.plain)
-            .help("hide \(phrase)")
+            .help(isHidden ? "show \(phrase)" : "hide \(phrase)")
+
+            // **AND AN EXPLICIT SELECT — Marc, 2026-12-25:** *"Add a
+            // select icon to the legend rows, which functions to select
+            // that legend range of residues."*
+            //
+            // The row body already selects on click, but that is a
+            // gesture a reader has to discover; an icon beside the other
+            // three says it. It goes through `tapped`, the same path the
+            // row body uses, so modifier-click still adds and solos and
+            // the two cannot come to mean different things.
+            Button { tapped(phrase) } label: {
+                Image(systemName: "cursorarrow.rays")
+            }
+            .buttonStyle(.plain)
+            .help("select \(phrase)")
 
             Button { run?("look at \(phrase)") } label: {
                 Image(systemName: "scope")

@@ -131,6 +131,21 @@ public struct SceneGPUState {
     /// which is what the camera frames and what a click can land on.
     public var drawnAtoms = 0
 
+    /// **WHICH ATOMS THE SCRIPT HAS HIDDEN — 2026-12-25.**
+    ///
+    /// Marc: *"The eye icon in the legend should function as a toggle,
+    /// click once to hide, click a second time to show."* A toggle has to
+    /// know which way it is pointing, and the only honest source for that
+    /// is the mask the renderer actually drew with. An overlay keeping
+    /// its own set of "rows I hid" would drift the moment a script, an
+    /// undo or another row changed visibility -- the eye would then
+    /// offer `show` for something already on screen.
+    ///
+    /// The HIDDEN atoms rather than the visible ones: hiding is the
+    /// exception a user has to ask for, so this is empty for most
+    /// figures and the common case costs nothing.
+    public var hiddenAtoms: Set<Int> = []
+
     /// 1 is opaque. Meaningful only with `transparentSurface`.
     public var surfaceAlpha: Float = 1
     /// A map contour, kept SEPARATE from `ribbon` so a density figure can
@@ -2464,6 +2479,11 @@ public enum SceneRenderer {
         // so a click can resolve to one. This is the draw list, and it is
         // the only number that answers "are there spheres in the picture".
         state.drawnAtoms = visible.filter { $0 }.count
+        // Set from the SAME mask in the same pass, so the two cannot
+        // disagree about what is on screen.
+        var hidden: Set<Int> = []
+        for (i, v) in visible.enumerated() where !v { hidden.insert(i) }
+        state.hiddenAtoms = hidden
 
         // ANNOTATION.md §7 — the model-honesty texture.
         //

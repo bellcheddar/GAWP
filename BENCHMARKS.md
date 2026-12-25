@@ -30604,12 +30604,12 @@ rows now write `residues in the <domain>`, which has always parsed.
 **I tried to widen the grammar instead, and the gate stopped it.**
 Letting a failed noun-phrase reading fall back to a literal name made
 that path a catch-all: **15 tests failed**, every one on a sentence GAWP
-exists to refuse — `the zinc module`, `count waters are lovely`, `hide
-water above`. Making a sentence parse without making it mean anything
+exists to refuse — "the zinc module", "count waters are lovely", "hide
+water above". Making a sentence parse without making it mean anything
 moves it from refused to wrong. Reverted.
 
-**`between X and Y` failed open.** `with a B-factor between 20 and 30`
-parsed and returned all 3,070 atoms of 1ATP — the same silent widening as
+**The "between X and Y" filter failed open.** `select residues with a
+B-factor between 20 and 30` parsed and returned all 3,070 atoms of 1ATP — the same silent widening as
 the article defect in 1.94, found the same way. It is 1,026 now, an
 impossible range returns 0, and reversed bounds give the same answer. It
 also revived hydrophobicity's *neutral* row, inert in 1.94 for want of

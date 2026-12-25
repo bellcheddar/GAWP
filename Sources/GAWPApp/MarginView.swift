@@ -1033,9 +1033,16 @@ struct MarginView: View {
                     // clips rather than vanishing, which is the honest
                     // failure of the two.
                     let gap = CGFloat(IconMetrics.gridUnit) / 2
-                    let side = max(80, min(space.size.width,
-                                           space.size.height
-                                               - ramaCaptionHeight - gap))
+                    // **THE ARITHMETIC MOVED SO IT COULD BE MEASURED.**
+                    // See `RamaLayout.plot` for the fourth report of this
+                    // and what the first three missed: the square took
+                    // `min(width, height)`, so with the panel COLLAPSED,
+                    // where height is the smaller of the two, half the
+                    // column's width went unused.
+                    let box = RamaLayout.plot(in: space.size,
+                                              caption: ramaCaptionHeight,
+                                              gap: gap)
+                    let side = box.width
                     RamachandranOverlay(
                         structure: s, placed: ramaPoints,
                         selected: ramaSelected, theme: theme,
@@ -1078,10 +1085,7 @@ struct MarginView: View {
                         // Same arithmetic the outlier list used, because
                         // it is the same space: the column less the
                         // caption, the φ row and the gaps.
-                        heightOverride: max(60, space.size.height
-                                              + RamachandranOverlay.axisGutter
-                                              - ramaCaptionHeight * 2
-                                              - gap * 3),
+                        heightOverride: box.height,
                         onCaptionHeight: { ramaCaptionHeight = $0 },
                         // **WHAT IS LEFT UNDER THE SQUARE**, from the same
                         // geometry the square comes from, so the panel and
