@@ -549,6 +549,99 @@ def testflight(auth):
     return 0
 
 
+EDITABLE_STATES = ("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED",
+                   "REJECTED", "METADATA_REJECTED", "INVALID_BINARY")
+
+
+def make_editable(auth, aid: str, rid: str) -> None:
+    """**WITHDRAW WHAT IS HOLDING THE QUEUE, AND WAIT FOR THE RECORD.**
+
+    A record in review cannot be renamed, given another build, or have
+    its review notes rewritten, so this comes first and is the step that
+    costs the queue position.
+
+    **A CANCELLATION IS NOT INSTANT.** The record stays WAITING_FOR_REVIEW
+    for a few seconds after the PATCH is accepted, and a rename sent into
+    that window is a 409 that leaves the queue position given up and the
+    record still carrying the old version -- the worst of both.
+
+    **SHARED WITH THE `withdraw` COMMAND ON PURPOSE.** It was inline in
+    `submit`, and `withdraw` exists because the review NOTES have to be
+    written while the record is editable and `submit` leaves no gap: it
+    withdraws and re-submits in one pass, so notes written after it are
+    refused and notes written before it never had an editable record to
+    land on. Two copies of this sequence would be two sequences; the
+    queue position is too expensive to give up twice because one of them
+    drifted.
+    """
+    holding = ("WAITING_FOR_REVIEW", "IN_REVIEW", "READY_FOR_REVIEW",
+               "UNRESOLVED_ISSUES")
+    subs = call("GET", f"/apps/{aid}/reviewSubmissions?limit=10",
+                auth=auth).get("data", [])
+    for sub in subs:
+        if sub["attributes"].get("state") in holding:
+            print(f"asc       withdrawing submission {sub['id']} "
+                  f"({sub['attributes'].get('state')}) — this gives up its "
+                  "place in the queue")
+            call("PATCH", f"/reviewSubmissions/{sub['id']}",
+                 {"data": {"type": "reviewSubmissions", "id": sub["id"],
+                           "attributes": {"canceled": True}}}, auth=auth)
+    if REHEARSE:
+        return
+    for attempt in range(30):
+        now = call("GET", f"/appStoreVersions/{rid}",
+                   auth=auth)["data"]["attributes"].get("appStoreState")
+        if now in EDITABLE_STATES:
+            print(f"asc       record is {now}; editable")
+            return
+        print(f"asc       record still {now}, waiting ({attempt + 1}/30)")
+        time.sleep(4)
+    sys.exit("asc       the record never became editable; the "
+             "submission was withdrawn and NOTHING ELSE CHANGED. "
+             "Re-run this command once it settles.")
+
+
+def one_open_record(auth, aid: str):
+    """The single version record not yet on the store, or a refusal."""
+    records = call("GET", f"/apps/{aid}/appStoreVersions?limit=10",
+                   auth=auth).get("data", [])
+    live = [r for r in records
+            if r["attributes"].get("appStoreState") == "READY_FOR_SALE"]
+    open_ = [r for r in records
+             if r["attributes"].get("appStoreState") != "READY_FOR_SALE"]
+    if len(open_) != 1:
+        sys.exit(f"asc       want exactly one record not yet on the store, "
+                 f"found {len(open_)} (and {len(live)} live)")
+    return open_[0]
+
+
+def withdraw(auth) -> int:
+    """**TAKE THE APP OUT OF THE REVIEW QUEUE AND STOP THERE.**
+
+    So the listing and the review notes can be written before the next
+    submission rather than after it, which is the order that works:
+    `listing.sh` refuses to write while a record is in review, and that
+    refusal exits 0, so nothing retries it and a stale note ships.
+
+    It gives up the queue position, which is why it is its own command
+    with its own invocation rather than a step inside something else.
+    """
+    apps = call("GET", f"/apps?filter[bundleId]={BUNDLE_ID}", auth=auth)
+    data = apps.get("data", [])
+    if not data:
+        sys.exit(f"asc       no app for {BUNDLE_ID}")
+    aid = data[0]["id"]
+    print(f"asc       {data[0]['attributes'].get('name')}  ({aid})")
+    rec = one_open_record(auth, aid)
+    state = rec["attributes"].get("appStoreState")
+    print(f"asc       record {rec['attributes'].get('versionString')}  {state}")
+    if state in EDITABLE_STATES:
+        print("asc       already editable; nothing withdrawn")
+        return 0
+    make_editable(auth, aid, rec["id"])
+    return 0
+
+
 def submit(auth, want: str):
     """**PUT A NAMED VERSION IN FRONT OF THE REVIEW QUEUE.**
 
@@ -627,42 +720,7 @@ def submit(auth, want: str):
     was = rec["attributes"].get("versionString")
     print(f"asc       record {was}  {rec['attributes'].get('appStoreState')}")
 
-    # **WITHDRAW WHAT IS HOLDING THE QUEUE.** A record in review cannot be
-    # renamed or given another build, so this comes first and is the step
-    # that costs the queue position.
-    holding = ("WAITING_FOR_REVIEW", "IN_REVIEW", "READY_FOR_REVIEW",
-               "UNRESOLVED_ISSUES")
-    subs = call("GET", f"/apps/{aid}/reviewSubmissions?limit=10",
-                auth=auth).get("data", [])
-    for sub in subs:
-        if sub["attributes"].get("state") in holding:
-            print(f"asc       withdrawing submission {sub['id']} "
-                  f"({sub['attributes'].get('state')}) — this gives up its "
-                  "place in the queue")
-            call("PATCH", f"/reviewSubmissions/{sub['id']}",
-                 {"data": {"type": "reviewSubmissions", "id": sub["id"],
-                           "attributes": {"canceled": True}}}, auth=auth)
-
-    # **A CANCELLATION IS NOT INSTANT.** The record stays WAITING_FOR_REVIEW
-    # for a few seconds after the PATCH above is accepted, and a rename sent
-    # into that window is a 409 that leaves the queue position given up and
-    # the record still saying 1.72 -- the worst of both. So wait for the
-    # state to actually move before touching it.
-    editable = ("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED",
-                "REJECTED", "METADATA_REJECTED", "INVALID_BINARY")
-    if not REHEARSE:
-        for attempt in range(30):
-            now = call("GET", f"/appStoreVersions/{rid}",
-                       auth=auth)["data"]["attributes"].get("appStoreState")
-            if now in editable:
-                print(f"asc       record is {now}; editable")
-                break
-            print(f"asc       record still {now}, waiting ({attempt + 1}/30)")
-            time.sleep(4)
-        else:
-            sys.exit("asc       the record never became editable; the "
-                     "submission was withdrawn and NOTHING ELSE CHANGED. "
-                     "Re-run this command once it settles.")
+    make_editable(auth, aid, rid)
 
     if was != want:
         print(f"asc       renaming the record {was} -> {want}")
@@ -721,7 +779,7 @@ def submit(auth, want: str):
     return 0
 
 
-USAGE = ("asc       commands: all, status, versions, testflight,\nasc                 submit <version>, bundle-id, certificates, profile\n"
+USAGE = ("asc       commands: all, status, versions, testflight,\nasc                 withdraw, submit <version>, bundle-id, certificates, profile\n"
          "asc       flags:    --dry-run (sends nothing), "
          "--rehearse (reads live, writes nothing)")
 
@@ -758,6 +816,8 @@ def main() -> int:
             sys.exit("asc       submit needs the version string, "
                      "e.g. 'submit 1.77'\n" + USAGE)
         return submit(auth, args[1])
+    if command == "withdraw":
+        return withdraw(auth)
     if command == "status":
         return status(auth)
     if command == "versions":
