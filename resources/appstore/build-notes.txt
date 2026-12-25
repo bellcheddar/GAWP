@@ -1,29 +1,32 @@
-GAWP 1.94 (94) — recent changes
+GAWP 1.95 (95) — recent changes
 
-Build 94 (1.94).
+Build 95 (1.95).
 
-THE LEGENDS NOW DRIVE THE FIGURE
+EVERY KEY ON THE CANVAS IS A CONTROL
 
-Every key on the canvas - motifs, domains, chains, chemistry, secondary
-structure and hydrophobicity - is a control. Click a row to select what it
-names; shift-click to add to the selection; option-click to hide everything
-else. Hovering a row shows the residue range and atom count it covers, and
-puts a recolour menu, a hide button and a frame button in the row itself.
+All nine legends a figure can carry now have rows you can click - motifs,
+domains, chains, chemistry, secondary structure, hydrophobicity, B-factor,
+pLDDT, and regions you coloured by name. Click a row to select what it names,
+shift-click to add, option-click to hide everything else. Hovering shows the
+residue range and atom count, with recolour, hide and frame buttons in the row.
 
-Every one of those gestures writes an ordinary sentence into the script, so a
-figure built by clicking the key is still reproducible by reading it, and undo
-works on all of it. Two rows stay deliberately inert: chemistry's "other" and
-hydrophobicity's "neutral" name no selectable set, so they offer no gesture
-rather than a misleading one.
+Every gesture writes an ordinary sentence into the script, so a figure built by
+clicking the key is still reproducible by reading it, and undo works on all of
+it. Three rows stay deliberately inert - chemistry's "other" and the two
+termini - because they name no selectable set.
 
-A SELECTION FILTER COULD SILENTLY SELECT EVERYTHING
+B-factor and pLDDT rows select their own band rather than everything above it,
+which needed a new way to say a range.
 
-"select residues with a B-factor above 50" returned the whole structure
-instead of the 643 atoms it should have. An indefinite article stopped the
-clause being read as a filter at all, and it was quietly treated as
-decoration. Any "with a <property> above/below <value>" sentence was affected.
-Both spellings now mean the same thing and read back the same way.
+RANGE SELECTION, AND TWO FILTERS THAT SELECTED TOO MUCH
 
-Hydrophobicity can also be selected on, not just coloured by: "select residues
-with a hydrophobicity above 1.5" works, on the Kyte-Doolittle scale the
-legend names.
+"select residues with a B-factor between 20 and 30" now works, and means that
+band. It previously returned the whole structure. So did any sentence of the
+form "with a <property> above <value>" when written with "a" - an article
+stopped the clause being read as a filter at all.
+
+Hydrophobicity can be selected on as well as coloured by, on the
+Kyte-Doolittle scale the legend names.
+
+Domain names are selectable for the first time: "select residues in the
+Protein kinase domain".
