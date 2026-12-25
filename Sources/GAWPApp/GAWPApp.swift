@@ -14292,7 +14292,6 @@ struct CanvasWorkspace: View {
         // symptom was absurd: typing any statement after a drag spun the
         // molecule by the same amount again.
         if let home = engine.home { engine.camera.orientation = home }
-        let selection = SelectionEngine(structure: s)
         // **THE TRAILING `turn` IS SPLIT OFF**, because it is the drag's own
         // sentence and the baseline a drag is measured from is the
         // orientation BEFORE it. Measuring from after it would make each
@@ -14334,10 +14333,17 @@ struct CanvasWorkspace: View {
             lines.removeLast()
         }
         // **AND `the selection` STAYS BOUND AS THE WALK GOES PAST THE
-        // `select` THAT MADE IT.** `selection` above is a fresh engine
-        // built to answer noun questions, so it had nothing bound and
-        // `look at the selection` — which ⌘J and ⌥⌘F's submit both write —
-        // framed nothing and moved no camera. See `SelectionBinding`.
+        // `select` THAT MADE IT.** This used to be a fresh
+        // `SelectionEngine`, built to answer noun questions, so it had
+        // nothing bound and `look at the selection` — which ⌘J and ⌥⌘F's
+        // submit both write — framed nothing and moved no camera. See
+        // `SelectionBinding`.
+        //
+        // **That engine survived the fix as a dead `let`**, read by
+        // nothing, for two commits: the line that used it went and the
+        // line that made it stayed. `ci.sh`'s "values computed and never
+        // read" caught it, which is exactly the case its message names —
+        // "either a feature that is not wired or a line to delete".
         let binding = SelectionBinding(s)
         let resolve: (ObjectPhrase) -> [SIMD4<Float>]? = { binding.spheres($0) }
         // **THROUGH THE VISIBLE BOX, THE SAME ONE THE LOAD FRAMES TO.**
