@@ -1270,11 +1270,11 @@ command bar and the menus already use. A figure built by clicking the key
 is therefore reproducible by reading the script, and the legend gets no
 private route to the figure.
 
-`Legend.Entry` gained `selection: String?`, an object phrase rather than a
-set of residue indices. A motif's label is already the phrase — `select
+`Legend.Entry` gained an optional *selection* string, an object phrase
+rather than a set of residue indices. A motif's label is already the phrase — `select
 the glycine-rich loop` has always parsed — so the row reuses it; the chain
-key is the one place a phrase is built, because `select A` is not a
-sentence and `chain A` is. A sequential ramp's tick is a VALUE, not a set
+key is the one place a phrase is built, because `select A` names no
+chain and `select chain A` does. A sequential ramp's tick is a VALUE, not a set
 of atoms, so those rows carry nil and offer no gesture.
 
 The highlight reads `CommandLayer.selected`, the property every other
@@ -1302,5 +1302,5 @@ conversion one line apart since the drag test was written. And the first
 failure message said "the row is not wired to `run`" on a run where no
 click had arrived at all — one message for two different defects.
 
-`ci.sh` gained a `legend click` stage, because a control nothing presses
+`ci.sh` gained a *legend click* stage, because a control nothing presses
 is a control that stops working quietly.
