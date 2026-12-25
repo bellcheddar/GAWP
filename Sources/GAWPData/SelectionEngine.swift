@@ -2098,6 +2098,35 @@ public struct SelectionEngine {
         // the mean over its atoms orders residues the same way.
         case "SASA", "sasa", "accessibility":
             values = (sasa ?? ShrakeRupley.compute(s)).perAtom
+        // **HYDROPHOBICITY, WHICH THE COLOURING HAD AND THE FILTER DID
+        // NOT — 2026-12-25.**
+        //
+        // `colour the protein by hydrophobicity` has worked for months.
+        // `select residues with hydrophobicity above 1.5` answered
+        // "hydrophobicity is not loaded" — false in exactly the way the
+        // SASA refusal above was false. Kyte–Doolittle needs nothing but
+        // the residue name, and GAWP already had the table; it was in
+        // `GAWPStyle`, which `GAWPData` cannot import, so the property
+        // existed on one side of a module boundary and not the other.
+        // The table now lives in `Hydrophobicity` and both read it.
+        //
+        // Marc asked for interactive legends including hydrophobicity's.
+        // Its rows are Kyte–Doolittle BANDS — "greasy, > +1.5" — so the
+        // only honest phrase for a row is the band itself. Giving the
+        // greasy row `the hydrophobic residues` instead would select the
+        // CHEMISTRY class, a different set from the one the row is
+        // coloured by, and the key would be pointing at the wrong atoms.
+        //
+        // **A residue with no Kyte–Doolittle value is EXCLUDED, not
+        // zero.** Zero would put every ligand, nucleotide, ion and water
+        // in the middle of the scale, so `below -1.5` would be honest and
+        // `above 1.5` would be honest while "neutral" quietly swept up
+        // the whole solvent. `-.infinity` fails `> threshold` and
+        // `.infinity` fails `< threshold`, so a residue off the scale is
+        // never selected by either direction.
+        case "hydrophobicity", "Kyte-Doolittle", "hydropathy":
+            let kd = Hydrophobicity.perAtom(s)
+            values = kd.map { $0 ?? (above ? -.infinity : .infinity) }
         default: throw SelectionError.propertyNotLoaded(name)
         }
 

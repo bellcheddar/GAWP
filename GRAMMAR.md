@@ -1002,3 +1002,34 @@ same 3,070 as one of 1.5. A number that does not move when its cause moves is
 measuring something else. The decoration spelling is unharmed: in
 `show the ligand with a label` nothing follows *label*, so neither branch
 fires and it stays a decoration, which a test asserts.
+
+### Hydrophobicity became a filter, not only a colour — 2026-12-25
+
+`colour the protein by hydrophobicity` has worked for months.
+`select residues with hydrophobicity above 1.5` answered *"hydrophobicity
+is not loaded"* — false in exactly the way the SASA refusal was false
+before it. Kyte–Doolittle needs nothing but the residue name, and GAWP
+already had the table; it sat in `GAWPStyle`, which `GAWPData` cannot
+import, so one property had two answers decided by which module happened
+to hold twenty numbers.
+
+The table moved to `GAWPData.Hydrophobicity` and `ColourScheme` forwards
+to it. Moved, not copied: two tables of the same numbers is one table that
+gets corrected and one that does not.
+
+**A residue with no Kyte–Doolittle value is excluded from both
+directions, not treated as zero.** Zero would place every ligand,
+nucleotide, ion and water in the middle of the scale, so the *neutral*
+band would quietly sweep up the whole solvent. A test counts 1ATP's
+off-scale atoms — it carries ATP, manganese and waters — and asserts none
+is selected by either band.
+
+This is what let the hydrophobicity key become clickable with an honest
+phrase. Its rows are *bands*, so a row's phrase has to be its own cut-off.
+Giving the greasy row the chemistry class instead was measured: **91
+atoms** then fell into both the greasy and polar bands at once, because
+the chemistry class and the Kyte–Doolittle cut are different sets. A row
+that selects a different set from the one it is coloured by points the
+reader at the wrong atoms, which is worse than a row that cannot be
+clicked. The *neutral* row carries no phrase at all: it is the band
+between two cuts, and the language has no single object phrase for it.

@@ -549,10 +549,22 @@ public enum ColourScheme {
             (.aromatic, "aromatic"), (.hydrophobic, "hydrophobic"),
             (.polar, "polar"), (.other, "other"),
         ]
+        // **THE ROW'S PHRASE IS ITS OWN CLASS, PLURALISED.**
+        //
+        // `select the positive residues`, `the aromatic residues` and the
+        // rest already resolve — checked, not assumed, by
+        // `LegendSelectionTests`. **`other` carries none**: it is the
+        // class a residue falls into by not being in the other five, and
+        // GAWP has no noun for "none of the above". A row with no phrase
+        // offers no gesture, which is the honest answer; giving it one
+        // that selects nothing would be a control that looks alive.
         return Legend(
             title: "chemistry",
             entries: classes.map {
-                Legend.Entry(label: $0.1, colour: ResidueColouring.colour($0.0))
+                Legend.Entry(label: $0.1,
+                             colour: ResidueColouring.colour($0.0),
+                             selection: $0.1 == "other"
+                                 ? nil : "the \($0.1) residues")
             },
             note: nil)
     }
@@ -765,9 +777,16 @@ public enum ColourScheme {
     public static func secondaryStructureLegend() -> Legend {
         Legend(title: "secondary structure",
                entries: [
-                .init(label: "helix", colour: Palette.colour(hue: "red")!),
-                .init(label: "strand", colour: Palette.colour(hue: "yellow")!),
-                .init(label: "loop", colour: Palette.colour(hue: "teal")!),
+                // The plural is the phrase GAWP takes: `select the
+                // helices` resolves, `select the helix` happens to as
+                // well, and the plural is what a key row means.
+                .init(label: "helix", colour: Palette.colour(hue: "red")!,
+                      selection: "the helices"),
+                .init(label: "strand",
+                      colour: Palette.colour(hue: "yellow")!,
+                      selection: "the strands"),
+                .init(label: "loop", colour: Palette.colour(hue: "teal")!,
+                      selection: "the loops"),
                ],
                note: nil)
     }
@@ -780,11 +799,43 @@ public enum ColourScheme {
     public static func hydrophobicityLegend() -> Legend {
         Legend(title: "hydrophobicity (Kyte–Doolittle)",
                entries: [
+                // **THE ROW'S PHRASE IS ITS OWN BAND, NOT A CHEMISTRY
+                // CLASS.**
+                //
+                // Marc asked for the hydrophobicity key to be clickable
+                // along with the others. The tempting phrase is `the
+                // hydrophobic residues` – it already resolved, and it
+                // is the wrong set: that is the CHEMISTRY class, while
+                // this row is coloured by a Kyte–Doolittle cut at
+                // +1.5. A row that selects a different set from the one
+                // it is coloured by points the reader at the wrong
+                // atoms, which is worse than a row that cannot be
+                // clicked at all.
+                //
+                // So the phrase is the band itself. That needed two
+                // things that did not exist this morning: the selection
+                // engine had no `hydrophobicity` property (the table was
+                // in this module, which `GAWPData` cannot import), and
+                // the `with a hydrophobicity above` spelling was parsed
+                // as a DECORATION and silently selected the whole
+                // structure. Both fixed; see `Hydrophobicity` and
+                // `GRAMMAR.md`.
+                //
+                // **`neutral` carries no phrase.** It is the band
+                // BETWEEN the two cuts, and GAWP has no conjunction for
+                // "above the lower cut and below the upper" in one
+                // object phrase. A row with no phrase offers no gesture,
+                // which is honest; either single-sided filter would
+                // select most of the protein and claim to mean neutral.
                 .init(label: "greasy, > +1.5",
-                      colour: Palette.colour(hue: "orange")!),
+                      colour: Palette.colour(hue: "orange")!,
+                      selection:
+                        "residues with a hydrophobicity above 1.5"),
                 .init(label: "neutral", colour: Palette.grey(percent: 80)),
                 .init(label: "polar, < −1.5",
-                      colour: Palette.colour(hue: "blue")!),
+                      colour: Palette.colour(hue: "blue")!,
+                      selection:
+                        "residues with a hydrophobicity below -1.5"),
                ],
                note: nil)
     }
@@ -865,12 +916,21 @@ public enum ColourScheme {
     }
 
     /// Kyte–Doolittle hydropathy indices.
-    static let kyteDoolittle: [String: Float] = [
-        "ILE": 4.5, "VAL": 4.2, "LEU": 3.8, "PHE": 2.8, "CYS": 2.5,
-        "MET": 1.9, "ALA": 1.8, "GLY": -0.4, "THR": -0.7, "SER": -0.8,
-        "TRP": -0.9, "TYR": -1.3, "PRO": -1.6, "HIS": -3.2, "GLU": -3.5,
-        "GLN": -3.5, "ASP": -3.5, "ASN": -3.5, "LYS": -3.9, "ARG": -4.5,
-    ]
+    /// **THE TABLE MOVED TO `GAWPData.Hydrophobicity` — 2026-12-25.**
+    ///
+    /// Not copied: forwarded. `GAWPStyle` depends on `GAWPData` and not
+    /// the reverse, so while these twenty numbers lived here the
+    /// SELECTION ENGINE could not see them — `colour the protein by
+    /// hydrophobicity` worked and `select residues with hydrophobicity
+    /// above 1.5` answered "hydrophobicity is not loaded". One property
+    /// with two answers, decided by which module held a table.
+    ///
+    /// Kept as a name here because the colouring and its tests read it,
+    /// and because two tables of the same numbers is one table that gets
+    /// corrected and one that does not.
+    public static var kyteDoolittle: [String: Float] {
+        Hydrophobicity.kyteDoolittle
+    }
 
     /// A BANDED ramp — pLDDT's four AlphaFold bins, not a continuous scale.
     ///
