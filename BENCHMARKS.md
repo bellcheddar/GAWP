@@ -30601,7 +30601,10 @@ ring_width_for_mode, 0x1f, …)`, and `CGO.h` gives the cap bits as
 both caps and both round bits: the frame is round-capped at both ends of
 every edge, and two round caps meeting at a shared ring atom are a sphere.
 
-**The second half of the complaint was not a defect.** The same call site
+**The second half of the complaint WAS a defect, and the paragraph that
+follows is wrong. It is kept, struck, because the reasoning in it is the
+kind that will be made again** — see the correction dated 2026-12-25
+below. ~~The same call site
 gives PyMOL's rung as `v_outer` — the 1/3 : 2/3 point on the phosphate
 chord — to `coord(bas)`, where `bas` is set only where the atom name is
 exactly `N1` or `N9`, at `ladder_radius = ring_width * 3`. Endpoint for
@@ -30609,7 +30612,31 @@ endpoint and radius for radius what GAWP already drew, and PyMOL fills the
 ribose too, so a rung crossing it is PyMOL's own geometry. What GAWP
 lacked at that end was the cap, which the bead now supplies. The third —
 *"the selection halo has multiple lines"* — was already closed: a
-photograph of 1BNA at 1 Å shows one outline.
+photograph of 1BNA at 1 Å shows one outline.~~
+
+**Correction, 2026-12-25.** `bas` is `base_at`, and `base_at` is NOT
+left at N1/N9 when a ring is filled. Fourteen lines before the cylinder
+is drawn, inside `if((ring_mode) && ((finder == 1) || (finder >= 3)))`,
+`RepCartoon.cpp` does `int save_at = sugar_at;` … `base_at = save_at;`
+— putting the SUGAR's C3' into the variable the rung reads. PyMOL's two
+bonds are therefore backbone-chord→C3' and C1'→N1/N9, and neither
+crosses the ribose. **I read where `base_at` is first assigned and
+never looked for a second assignment**, which is how a reassignment
+between the block I quoted and the call I quoted went unseen.
+
+Marc, looking at the picture rather than the source: *"the sugar is not
+connected to the backbone and the rod still goes through the sugar with
+multiple connectivity"*, then *"there should not be a rod going through
+the sugar"*. Both true. `Ribbon.rungEnd` now returns `rung.sugarAtom`
+for `.filled`; `.ladder` and `.blocks` keep the base, which is what
+PyMOL does without `ring_mode`.
+
+`SugarRungTests` measures it two ways and both fail when inverted: the
+worst rung ended **1.4950911 Å** from any atom of its own ribose, so no
+ribose was joined to anything, and 2 of 24 rungs pierced the ring
+polygon outright. The piercing count understates the picture — a rod
+through the plate's rim is not counted — so the distance is the figure
+that describes all 24.
 
 Four tests, including a positive control that checks the probe can tell a
 triangle from a decagon, since a metric blind to its own case would score

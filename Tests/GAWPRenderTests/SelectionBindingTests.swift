@@ -2,6 +2,7 @@ import Testing
 import Foundation
 import simd
 import GAWPGrammar
+import GAWPStyle
 @testable import GAWPData
 @testable import GAWPRender
 
@@ -13,12 +14,12 @@ import GAWPGrammar
 /// selection selects nothing"*.
 struct SelectionBindingTests {
 
-    static func structure() throws -> Structure {
+    static func structure(_ name: String = "1bna") throws -> Structure {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
         return try MMCIFReader().read(contentsOf: root
-            .appendingPathComponent("fixtures/cif/1bna.cif"))
+            .appendingPathComponent("fixtures/cif/\(name).cif"))
     }
 
     @Test("a select binds the selection for the camera walk")
@@ -77,5 +78,58 @@ struct SelectionBindingTests {
         let moved = "the walk said: \(joined)"
         #expect(said.contains { $0.contains("look at") }, "\(moved)")
         #expect(!said.contains { $0.contains("selects nothing") }, "\(moved)")
+    }
+
+    /// **EVERY CAMERA SENTENCE A MENU WRITES ACTUALLY MOVES THE CAMERA.**
+    ///
+    /// The generalisation of the defect above, and the control that was
+    /// missing. `ControlGrammarAuditTests` asks whether a control's
+    /// sentence RESOLVES, against an engine with the names pre-bound; the
+    /// gate's ⌥⌘F check asks whether the sentence was WRITTEN. Neither asks
+    /// whether the camera moved, and `look at the selection` passed both
+    /// while doing nothing at all.
+    ///
+    /// This walks each one through `ViewStatements.apply` — the same
+    /// function the app and `gawp-cli` call — with a selection bound the
+    /// way a user who pressed ⌘J would have had one, and fails on the
+    /// walk's own words for a sentence that framed nothing.
+    @Test("every camera sentence the menus write frames something")
+    func menuCameraSentencesFrame() throws {
+        // **1ATP, NOT 1BNA.** The first draft used the duplex and four
+        // sentences came back framing nothing — correctly, because a DNA
+        // duplex has no ligand. A test that read those as defects would
+        // have been measuring the fixture. 1ATP carries ATP, two metals
+        // and a peptide, so every noun the view menu names is present.
+        let s = try Self.structure("1atp")
+        var checked = 0
+        var dead: [String] = []
+        for sentence in MenuCatalogue.all.map(\.sentence) {
+            guard let st = try? Canon.parse(sentence),
+                  st.verb == .lookAt, st.object != nil else { continue }
+            // `look along the x axis` carries no object to frame.
+            if st.modifiers.contains(where: { $0.kind == .alongAxis }) {
+                continue
+            }
+            checked += 1
+            let binding = SelectionBinding(s)
+            // A selection, as a reader pressing the item would have.
+            if let sel = try? Canon.parse("select the ligand") {
+                binding.observe(sel)
+            }
+            var camera = Camera()
+            let said = ViewStatements.apply(
+                [sentence], to: &camera, spheres: { binding.spheres($0) },
+                observe: binding.observe)
+            if said.contains(where: { $0.contains("selects nothing") }) {
+                dead.append(sentence)
+            }
+        }
+        let ran = "only \(checked) camera sentence(s) were checked, so this"
+            + " test would pass on a catalogue with none"
+        #expect(checked > 0, "\(ran)")
+        let list = dead.joined(separator: ", ")
+        let said = "\(dead.count) of \(checked) camera sentence(s) the menus"
+            + " write frame nothing: \(list)"
+        #expect(dead.isEmpty, "\(said)")
     }
 }

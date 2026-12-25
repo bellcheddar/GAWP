@@ -360,10 +360,45 @@ public struct RibbonGeometry: Sendable {
     /// Everything else ends at its own glycosidic nitrogen.
     func rungEnd(_ rung: RibbonRung, bases: BaseStyle,
                  _ byResidue: [Int32: RibbonRung]) -> SIMD3<Float> {
-        guard bases == .ladder, let other = rung.partner,
-              let far = byResidue[other] else { return rung.glycosidic }
-        return (attachment(rung, bases: bases)
-                + attachment(far, bases: bases)) * 0.5
+        if bases == .ladder, let other = rung.partner,
+           let far = byResidue[other] {
+            return (attachment(rung, bases: bases)
+                    + attachment(far, bases: bases)) * 0.5
+        }
+        // **A FILLED RING'S RUNG STOPS AT THE SUGAR — 2026-12-25.**
+        //
+        // Marc, looking at 1BNA: *"the sugar is not connected to the
+        // backbone and the rod still goes through the sugar with multiple
+        // connectivity"*, and then plainly: *"there should not be a rod
+        // going through the sugar"*.
+        //
+        // Ending here at `glycosidic` sent ONE rod from the backbone past
+        // the ribose to the base, so the filled ribose was impaled rather
+        // than bonded: a pentagon floating on a rod that entered one side
+        // and came out the other, with nothing joining it to the tube.
+        //
+        // **`RepCartoon.cpp` ends this rod at the sugar, and the two lines
+        // that say so are easy to read past:**
+        //
+        //     int save_at = sugar_at;          // C3' (NUCLEIC_NORMAL2)
+        //     sugar_at = c1_at;
+        //       … cylinder C1' -> base_at …    // the glycosidic bond
+        //     base_at = save_at;               // <- BOTH become C3'
+        //     sugar_at = save_at;
+        //     … cylinder v_outer -> coordPtr(bas) …
+        //
+        // `bas` is `base_at`, which those two assignments have just made
+        // the SUGAR's C3'. So with a filled ring PyMOL draws two SHORT
+        // bonds — backbone chord to C3', and C1' to N1/N9 — and neither
+        // crosses the ribose. Without `ring_mode` the reassignment does
+        // not happen and the rod runs to the base, which is the ordinary
+        // ladder rung and is what `.blocks` and `.ladder` still want.
+        //
+        // `sugarAtom` is already C3': it was read for `v_outer`'s own
+        // fallback, which is why the atom this needs was in hand and the
+        // defect survived four rounds of looking at the bases.
+        if bases == .filled { return rung.sugarAtom }
+        return rung.glycosidic
     }
 }
 
