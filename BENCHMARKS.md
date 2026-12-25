@@ -30567,6 +30567,75 @@ pipeline that ends in `tail` is not.
 
 3,502 tests, 0 failures, 0 skips.
 
+## 1.93 — a rod ran through the ribose, and the legend became a control
+
+**Build 93 (1.93). Signed, notarized, on TestFlight, download manifest
+published. THE SITE AND GITHUB HAVE NOT BEEN UPDATED** — the deploy was
+refused and is outstanding at the time of writing. 1.90 remains
+WAITING_FOR_REVIEW with build 90, untouched; Apple submission stays
+paused per Marc's ruling of 2026-12-11.
+
+| surface | state |
+|---|---|
+| App Store Connect / TestFlight | build 93 uploaded, UPLOAD SUCCEEDED, 27,428,768 bytes |
+| download manifest | 1.93 (93), 27,376,406 bytes, sha256 `8129dcb4…` |
+| notarization | Accepted, stapled, strict; unzipped bundle reads CFBundleVersion 93 / 1.93 |
+| marcdeller.com | **not deployed** |
+| GitHub | **not pushed**; `build-1.93` tagged locally by `upload.sh` |
+
+### The rod through the sugar, and a correction
+
+Marc, on the filled nucleotide bases: *"the sugar is not connected to the
+backbone and the rod still goes through the sugar with multiple
+connectivity"*, and then, after I answered with PyMOL source instead of
+looking at the picture: *"there should not be a rod going through the
+sugar"*.
+
+He was right, and the 1.92 section above says the opposite. See the
+correction dated 2026-12-25 there: `base_at` is reassigned to the sugar's
+C3' fourteen lines before the cylinder is drawn, so PyMOL emits two short
+bonds and neither crosses the ring. I had read where `base_at` is FIRST
+set and never looked for a second assignment.
+
+Measured before the fix, on 1BNA: the worst rung ended **1.4950911 Å**
+from any atom of its own ribose — every pentagon was joined to nothing —
+and 2 of 24 pierced the ring polygon outright. The piercing count is the
+conservative figure, since a rod through the plate's rim is not counted;
+the distance is the one that describes all 24. Both fail when inverted.
+
+### The legend became a control
+
+Marc asked for concepts for interactive legends, got four, and chose
+*"combine all concepts"* with A marked first. Rows now select (⇧ adds,
+⌥ solos), carry recolour/hide/frame, and read back their residue range on
+hover. Every gesture writes a sentence through `onStatement`.
+
+**The first version was completely dead and two green test suites said
+otherwise.** Every phrase resolved; every sentence parsed; clicking a row
+in the running app did nothing. The viewport the overlay sits on carries
+`.highPriorityGesture(panGesture)`, which outranks a child's
+`onTapGesture`, so the click was eaten before the row saw it.
+
+`--legendtest` posts a real click at the frame the row reports and counts
+taps **before** deciding anything about them. It reported **0 taps
+arriving** — a fact about hit-testing, not wiring. Rows are `Button`s now
+and the same click writes `select the G1 box`. `ci.sh` runs it as a
+*legend click* stage.
+
+Two harness errors on the way, both of which looked like the feature
+failing: the click was posted in SwiftUI's top-left space while
+`NSEvent.mouseEvent` wants AppKit's bottom-left, and the first failure
+message blamed the wiring on a run where no click had arrived at all.
+
+### Also
+
+`applyCamera` had carried a dead `SelectionEngine` for two commits — the
+`look at the selection` fix deleted the line that used it and left the
+line that made it. `ci.sh`'s "values computed and never read" found it.
+
+Gate: **3,550 tests across 8 bundles, 0 failures, CI_RC=0**, with the
+legend click stage passing inside it.
+
 ## 1.92 — the ring frame was notched at every corner
 
 Marc, with a photograph of 1BNA: *"there are gaps where the bond corners
