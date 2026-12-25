@@ -30567,6 +30567,68 @@ pipeline that ends in `tail` is not.
 
 3,502 tests, 0 failures, 0 skips.
 
+## 1.94 — every legend acts, and a filter that failed open
+
+**Build 94 (1.94).** Signed and notarized; CFBundleVersion 94 / 1.94 read
+back from the unzipped bundle. Remaining surfaces recorded below as they
+land. 1.90 stays WAITING_FOR_REVIEW, untouched; Apple submission paused
+per Marc's ruling of 2026-12-11.
+
+### All six keys act now
+
+Motifs, domains and chains landed in 1.93. Chemistry, secondary structure
+and hydrophobicity complete the set Marc asked for — *"all legends
+(motifs, domains, hydrophobicity, etc etc.)"*.
+
+Chemistry and secondary structure were wiring: `select the positive
+residues` and `select the helices` already resolved. **Two rows carry no
+phrase on purpose** — chemistry's *other*, the class a residue falls into
+by not being in the others, and hydrophobicity's *neutral*, the band
+between two cuts. Neither has a noun in the language. They render dimmed
+and offer no gesture, which is visible in the running app.
+
+### Hydrophobicity was a colour and not a property
+
+`colour the protein by hydrophobicity` had worked for months;
+`select residues with hydrophobicity above 1.5` answered *"not loaded"*.
+The Kyte–Doolittle table sat in `GAWPStyle`, which `GAWPData` cannot
+import, so one property had two answers decided by which module held
+twenty numbers. Moved to `GAWPData.Hydrophobicity`, forwarded rather than
+copied.
+
+Off-scale residues are excluded from both directions rather than
+defaulted to zero, or the *neutral* band would sweep up every ligand, ion
+and water. 1ATP carries ATP, manganese and waters, and a test counts them.
+
+**Why the band and not the class.** The greasy row's tempting phrase is
+`the hydrophobic residues`, which already resolved — and is the wrong
+set. Measured: with that phrase **91 atoms fall into both the greasy and
+the polar band**, because the chemistry class and the Kyte–Doolittle cut
+disagree. That inversion is the test.
+
+### A filter that failed open
+
+`select residues with a B-factor above 50` selected **all 3,070 atoms of
+1ATP**; without the article, **643**. `filterHead()` looked for the
+comparator at `peek(2)`, the article pushed it to `peek(3)`, the clause
+stopped being a filter, and the statement-level `with` branch took it as
+a decoration — which on `select` narrows nothing and says nothing. Every
+property was affected.
+
+Found by the control, not the case: a threshold of 10,000 returned the
+same 3,070 as one of 1.5. Both spellings now canonicalise identically, so
+saved scripts read back unchanged.
+
+### Also
+
+A scratch diagnostic that asserts `Bool(false)` by design was swept into
+a commit by `git add -A` and failed the gate. A scratch test must live in
+`Tests/` to compile against `@testable`, so deleting it is a step, not a
+side effect.
+
+Gate: **3,557 tests across 8 bundles, 0 failures, CI_RC=0**, with the
+*legend click* stage passing inside it.
+
 ## 1.93 — a rod ran through the ribose, and the legend became a control
 
 **Build 93 (1.93) is on all three surfaces.** Signed, notarized,

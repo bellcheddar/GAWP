@@ -1,20 +1,29 @@
-GAWP 1.93 (93) — recent changes
+GAWP 1.94 (94) — recent changes
 
-Build 93 (1.93).
+Build 94 (1.94).
 
-A ROD RAN THROUGH THE RIBOSE
+THE LEGENDS NOW DRIVE THE FIGURE
 
-With bases drawn as filled rings, the rod leaving the backbone carried on
-past the sugar to the base, so the ribose pentagon was speared rather than
-bonded - it hung in the figure attached to nothing, with a rod entering one
-side and leaving the other. It now stops at C3', on the ring itself, and the
-base keeps its own bond from C1'. Two short bonds where there was one long
-one, which is both the chemistry and what PyMOL draws.
+Every key on the canvas - motifs, domains, chains, chemistry, secondary
+structure and hydrophobicity - is a control. Click a row to select what it
+names; shift-click to add to the selection; option-click to hide everything
+else. Hovering a row shows the residue range and atom count it covers, and
+puts a recolour menu, a hide button and a frame button in the row itself.
 
-"LOOK AT THE SELECTION" MOVED NO CAMERA
+Every one of those gestures writes an ordinary sentence into the script, so a
+figure built by clicking the key is still reproducible by reading it, and undo
+works on all of it. Two rows stay deliberately inert: chemistry's "other" and
+hydrophobicity's "neutral" name no selectable set, so they offer no gesture
+rather than a misleading one.
 
-Select something, then ask to look at it, and nothing happened. Two separate
-faults: the phrase was being read as a name rather than as a reference, and
-the camera was resolving it against a structure that had never been told what
-was selected. Both are fixed, and every camera sentence the menus write is
-now checked to frame something.
+A SELECTION FILTER COULD SILENTLY SELECT EVERYTHING
+
+"select residues with a B-factor above 50" returned the whole structure
+instead of the 643 atoms it should have. An indefinite article stopped the
+clause being read as a filter at all, and it was quietly treated as
+decoration. Any "with a <property> above/below <value>" sentence was affected.
+Both spellings now mean the same thing and read back the same way.
+
+Hydrophobicity can also be selected on, not just coloured by: "select residues
+with a hydrophobicity above 1.5" works, on the Kyte-Doolittle scale the
+legend names.
