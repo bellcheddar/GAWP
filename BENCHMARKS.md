@@ -30569,10 +30569,38 @@ pipeline that ends in `tail` is not.
 
 ## 1.94 — every legend acts, and a filter that failed open
 
-**Build 94 (1.94).** Signed and notarized; CFBundleVersion 94 / 1.94 read
-back from the unzipped bundle. Remaining surfaces recorded below as they
-land. 1.90 stays WAITING_FOR_REVIEW, untouched; Apple submission paused
-per Marc's ruling of 2026-12-11.
+**Build 94 (1.94), on all three surfaces.**
+
+| surface | state |
+|---|---|
+| gawp.mdeller.com | live; the page offers only 1.94, and the **served** zip re-downloaded from the site reads back CFBundleVersion 94 / 1.94 at 27,407,695 bytes |
+| TestFlight | build 94 VALID, internal IN_BETA_TESTING; notes for build 94 already current |
+| GitHub | `8bf43046..a0e154cc main`, tag `build-1.94`, both verified by `ls-remote` |
+
+The shipped, notarized, signed binary was itself run through the legend
+click test before release — not the dev build. It passed: one tap arrived,
+the row wrote `select the G1 box`.
+
+1.90 stays WAITING_FOR_REVIEW, submitted 2026-12-24, untouched; Apple
+submission remains paused per Marc's ruling of 2026-12-11.
+
+### Why every release step had been prompting
+
+Marc asked why permission prompts had started after ~90 builds. They had
+not started — builds 89, 90, 92 and 93 each needed per-command grants too.
+The cause was structural: `~/.claude/settings.json`, last written 27
+October, held **nine** allowlist rules and **two** auto-mode standing
+approvals, and *every one of them was for a different project*. GAWP had
+never had one. The auto-mode classifier's stored environment profile also
+described a repo with *"no tracked files"* and *"no git remotes"*, which
+is not GAWP, so an unknown outbound script was exactly what it is built to
+stop.
+
+Fixed at Marc's instruction: four standing approvals added to
+`autoMode.allow`, one per release script, each naming what it touches and
+what it does **not** cover. `scripts/asc.py submit` is deliberately
+excluded — it withdraws whatever holds the review queue, so it still asks.
+
 
 ### All six keys act now
 
