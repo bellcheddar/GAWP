@@ -30628,8 +30628,8 @@ Off-scale residues are excluded from both directions rather than
 defaulted to zero, or the *neutral* band would sweep up every ligand, ion
 and water. 1ATP carries ATP, manganese and waters, and a test counts them.
 
-**Why the band and not the class.** The greasy row's tempting phrase is
-`the hydrophobic residues`, which already resolved — and is the wrong
+**Why the band and not the class.** The greasy row's tempting phrase is the
+chemistry class, which already resolved — and is the wrong
 set. Measured: with that phrase **91 atoms fall into both the greasy and
 the polar band**, because the chemistry class and the Kyte–Doolittle cut
 disagree. That inversion is the test.

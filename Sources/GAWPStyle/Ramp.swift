@@ -90,6 +90,36 @@ public struct Ramp: Sendable, Equatable {
     /// unchanged and the memberwise initialiser still takes them.
     public var threshold: (value: Float, label: String)?
 
+    /// **THE PROPERTY A ROW OF THIS KEY SELECTS ON, SPELLED THE WAY THE
+    /// GRAMMAR SPELLS IT — 2026-12-25.**
+    ///
+    /// Marc: *"make sure all buttons above the ruler and their resulting
+    /// legends produce a legend item that is selectable, for example
+    /// b-factor by range"*. A continuous key's rows are TICKS, so a row
+    /// means the band from this tick to the next, and the sentence for a
+    /// band is `with <property> between <lo> and <hi>` -- which had to be
+    /// added to the language first, because it parsed and then selected
+    /// the whole structure.
+    ///
+    /// **Optional, and nil is the honest answer for most ramps.** PAE is
+    /// a matrix between residue PAIRS, not a per-residue value, so no
+    /// `select` sentence names it; conservation and depth are not loaded
+    /// by any path that also draws this key. A ramp with no property here
+    /// produces rows with no gesture rather than rows that write a
+    /// sentence GAWP will refuse.
+    public var selectProperty: String? = nil
+
+    /// A copy of this ramp that knows which property its rows select on.
+    /// Written as a method so the shipped ramps stay `let` declarations
+    /// with their arguments unchanged -- adding a parameter to the
+    /// initialiser would have touched every one of them, including the
+    /// four for which the answer is nil.
+    public func selecting(_ property: String) -> Ramp {
+        var copy = self
+        copy.selectProperty = property
+        return copy
+    }
+
     public static func == (a: Ramp, b: Ramp) -> Bool {
         a.name == b.name && a.kind == b.kind && a.stops == b.stops
             && a.bands == b.bands && a.domain?.min == b.domain?.min
@@ -269,14 +299,39 @@ public struct Legend: Sendable, Equatable {
 }
 
 public extension Ramp {
+    /// A bound written the way the LEXER reads numbers back.
+    ///
+    /// `String(Float)` gives `1e-05` for a small step and `20.0` for a
+    /// round one; the first does not lex as a number at all and the
+    /// second is noise in a sentence a reader sees. Trimmed to at most
+    /// three decimals with the trailing zeros removed.
+    internal func trim(_ v: Float) -> String {
+        var t = String(format: "%.3f", v)
+        while t.contains("."), t.hasSuffix("0") { t.removeLast() }
+        if t.hasSuffix(".") { t.removeLast() }
+        return t.isEmpty ? "0" : t
+    }
+
     /// Builds the legend. Banded ramps list their bands by name, which is the
     /// only honest form for pLDDT: the bands ARE the meaning.
     func legend(ticks: Int = 5) -> Legend {
         switch kind {
         case .banded:
+            // **A BAND ALREADY IS A RANGE**, so its row needs no
+            // arithmetic: `RampBand` carries `lower` and `upper`, and
+            // those are the two numbers the sentence wants. pLDDT's four
+            // AlphaFold bins are the case that matters -- *very low*,
+            // *low*, *confident*, *very high* -- and until the range
+            // filter existed none of them could be said at all.
             return Legend(
                 title: name,
-                entries: bands.map { .init(label: $0.label, colour: $0.colour) },
+                entries: bands.map { band in
+                    .init(label: band.label, colour: band.colour,
+                          selection: selectProperty.map {
+                              "residues with a \($0) between"
+                              + " \(trim(band.lower)) and \(trim(band.upper))"
+                          })
+                },
                 note: nil)
         case .categorical:
             return Legend(
@@ -351,6 +406,30 @@ public extension Ramp {
                 entries.append(.init(label: label, colour: colour(for: v)))
                 values.append(v)
             }
+            // **EACH TICK SELECTS ITS OWN BAND, not everything above it.**
+            //
+            // Done after the loop because a row's upper edge is the NEXT
+            // row's value, which is not known while the row is being
+            // made. The last tick has no next, so it takes `above`: the
+            // ramp clamps everything beyond the domain to the end stop,
+            // so that really is the set drawn in that colour.
+            //
+            // The hard-threshold marker inserted below gets none. It is a
+            // LINE, not a band -- it names where the cut falls, and a
+            // reader clicking it would have no way to know which side
+            // they were asking for.
+            if let prop = selectProperty {
+                for k in entries.indices where k < values.count {
+                    let lo = values[k]
+                    if k + 1 < values.count {
+                        entries[k].selection = "residues with a \(prop) "
+                            + "between \(trim(lo)) and \(trim(values[k + 1]))"
+                    } else {
+                        entries[k].selection =
+                            "residues with a \(prop) above \(trim(lo))"
+                    }
+                }
+            }
             // **THE HARD LINE, INSERTED IN ORDER**, for the ramps that have
             // one. `STYLE.md` §4 specifies RSCC as "sequential with a hard
             // threshold marker": the number means nothing to a reader
@@ -402,7 +481,7 @@ public enum Ramps {
                      colour: try! ColourParser.hex("#0053D6"), label: "> 90  very high"),
         ],
         domain: (0, 100), centre: nil, units: nil,
-        convention: "AlphaFold DB pLDDT bands")
+        convention: "AlphaFold DB pLDDT bands").selecting("pLDDT")
 
     /// **PAE: GREEN IS GOOD, RED IS BAD — AND THAT IS A DEPARTURE.**
     ///
@@ -477,7 +556,7 @@ public enum Ramps {
             RampStop(t: 1, colour: try! ColourParser.hex("#FDE725")),
         ],
         bands: [], domain: (0, 100), centre: nil, units: "Å²",
-        convention: nil)
+        convention: nil).selecting("B-factor")
 
     /// **OCCUPANCY, which was coloured and had no key.**
     ///
@@ -496,7 +575,7 @@ public enum Ramps {
         kind: .sequential,
         stops: bFactor.stops,
         bands: [], domain: (0, 1), centre: nil, units: nil,
-        convention: nil)
+        convention: nil).selecting("occupancy")
 
     /// ConSurf's nine bins, maroon (conserved) to cyan (variable).
     public static let conservation = Ramp(

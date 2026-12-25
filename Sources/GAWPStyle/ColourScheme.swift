@@ -594,8 +594,14 @@ public enum ColourScheme {
         _ base: Legend?,
         _ named: [(label: String, colour: Colour)]) -> Legend? {
         guard !named.isEmpty else { return base }
+        // **AND THESE ROWS SELECT TOO.** The label is the motif's
+        // CANONICAL name -- `SceneRenderer` puts it through
+        // `structure.motifNamed` before adding it here -- so `the
+        // <label>` is the same phrase the motif key's own rows use, and
+        // resolves by the same path.
         let extra = named.map {
-            Legend.Entry(label: $0.label, colour: $0.colour)
+            Legend.Entry(label: $0.label, colour: $0.colour,
+                         selection: "the \($0.label)")
         }
         guard let base else {
             return Legend(title: "coloured by name", entries: extra,
@@ -716,10 +722,30 @@ public enum ColourScheme {
         }
 
         let entries = order.enumerated().map { i, d in
-            // Same as the motif key above: the domain's name is its phrase.
+            // **`residues in X`, NOT `the X` — 2026-12-25.**
+            //
+            // A domain's name is its phrase, but `the Protein kinase
+            // domain` does not PARSE: `protein` is a noun, so the object
+            // reading finishes after two words and the sentence comes
+            // back *Expected end of statement, found "kinase"*. Pfam
+            // names start with an ordinary word constantly, so these rows
+            // shipped in builds 93 and 94 writing a sentence the grammar
+            // rejected -- dead controls.
+            //
+            // The fix is NOT to widen the object position. I tried that:
+            // letting a failed noun-phrase reading fall back to a literal
+            // name made the literal path a catch-all, and fifteen tests
+            // failed on sentences GAWP exists to refuse -- `the zinc
+            // module`, `count waters are lovely`, `hide water above`.
+            // Making a sentence parse without making it mean anything
+            // moves it from refused to WRONG.
+            //
+            // `in` is a filter head, and `consumeName` after one takes
+            // the whole run greedily, so this spelling has always worked
+            // and needs no grammar change at all.
             Legend.Entry(label: d,
                          colour: Palette.all[Int(motifSlot(i))].colour,
-                         selection: "the \(d)")
+                         selection: "residues in the \(d)")
         }
         return Legend(
             title: base,
@@ -821,17 +847,23 @@ public enum ColourScheme {
                 // structure. Both fixed; see `Hydrophobicity` and
                 // `GRAMMAR.md`.
                 //
-                // **`neutral` carries no phrase.** It is the band
-                // BETWEEN the two cuts, and GAWP has no conjunction for
-                // "above the lower cut and below the upper" in one
-                // object phrase. A row with no phrase offers no gesture,
-                // which is honest; either single-sided filter would
-                // select most of the protein and claim to mean neutral.
+                // **`neutral` HAS a phrase now.** It is the band BETWEEN
+                // the two cuts, and this morning the language had no way
+                // to say that -- the row carried nothing rather than a
+                // single-sided filter that would select most of the
+                // protein and claim to mean neutral.
+                //
+                // `between <lo> and <hi>` was added the same day, for the
+                // B-factor key's rows, which have the same shape: a tick
+                // on a continuous ramp means the band to the next tick.
+                // The inert row was the first thing it fixed.
                 .init(label: "greasy, > +1.5",
                       colour: Palette.colour(hue: "orange")!,
                       selection:
                         "residues with a hydrophobicity above 1.5"),
-                .init(label: "neutral", colour: Palette.grey(percent: 80)),
+                .init(label: "neutral", colour: Palette.grey(percent: 80),
+                      selection:
+                        "residues with a hydrophobicity between -1.5 and 1.5"),
                 .init(label: "polar, < −1.5",
                       colour: Palette.colour(hue: "blue")!,
                       selection:

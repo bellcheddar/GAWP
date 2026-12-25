@@ -1,7 +1,7 @@
 WHAT CHANGED SINCE THE LAST SUBMISSION
 
-Build 90 (version 1.90) replaces build 83, the last build this app had
-reviewed. Builds 84 to 89 were submitted and then withdrawn before review,
+Build 95 (version 1.95) replaces build 83, the last build this app had
+reviewed. Builds 84 to 94 were submitted and then withdrawn before review,
 each time because the work had moved on; nothing in them was rejected. This
 build contains the Guideline 4 window fix in full and everything since.
 
@@ -46,11 +46,12 @@ coloured and a key naming them, read from the sequence with no network
 involved. Ordered crystallographic water is hidden on load unless the
 script asks for it. Channels load with the selectivity filter up, DNA
 upright on its helical axis with its base pairs drawn, and antibodies in
-the classic Y with every CDR annotated. Sentences naming "the selection"
-now mean what the user selected, and say so when nothing is. Where a
-beta-strand's arrowhead met the loop after it, background showed through
-the join; the two surfaces are now joined along their whole shared edge.
-None of this needs any action from the reviewer.
+the classic Y with every CDR annotated.
+
+Every key on the canvas is now a control: click a row to select what it
+names, and the sentence for it is written into the script, so a figure
+built by clicking is still reproducible by reading. None of this needs any
+action from the reviewer.
 
 Thank you for the review of 21 December 2026. Guideline 4 - Design:
 closing the main window left no menu item to reopen it. You were right,

@@ -103,9 +103,15 @@ extension Parser {
             if let a = peek(1), Vocab.articles.contains(a.lower),
                let c3 = peek(3),
                Vocab.comparators.contains(c3.lower)
-                || c3.lower == "above" || c3.lower == "below" {
+                || c3.lower == "above" || c3.lower == "below"
+                || c3.lower == "between" {
                 return "with"
             }
+            // The same clause without an article: the comparator sits one
+            // token earlier. `between` has to be named in BOTH places or
+            // the range form falls through to the decoration branch and
+            // fails open, which is the defect it was added to fix.
+            if let c2 = peek(2), c2.lower == "between" { return "with" }
             return nil
         case "at":
             guard let n = peek(1) else { return nil }
@@ -784,8 +790,47 @@ extension Parser {
                 i += 1
             }
             let prop = try consumeProperty()
+
+            // **A RANGE, BECAUSE A BAND IS NOT TWO HALVES — 2026-12-25.**
+            //
+            // `with a B-factor between 20 and 30` PARSED and selected all
+            // 3,070 atoms of 1ATP: the same fail-open path the article bug
+            // took, found the same way, by comparing the count against the
+            // whole structure. `between` was in the continuation tables
+            // for `measure`, so the sentence looked accepted.
+            //
+            // It is what a legend ROW means. A continuous ramp's key is a
+            // set of bands -- 20 to 30 is one colour -- and a row that
+            // selected `above 20` would hand back every warmer band too.
+            // The hydrophobicity key's `neutral` row had no phrase at all
+            // for exactly this reason, and now has one.
+            //
+            // Bounds are sorted, so `between 30 and 20` means what a
+            // reader intends rather than nothing. The interval is
+            // INCLUSIVE at both ends: a reader clicking the 20 row expects
+            // the residues drawn in that colour, and the ramp puts 20
+            // itself in it.
+            if let b = cur, b.lower == "between" {
+                i += 1
+                guard let lo = cur, lo.kind == .number || lo.kind == .measure
+                else {
+                    throw GrammarError.expected("a value", got: cur?.raw ?? "end")
+                }
+                i += 1
+                try expect("and")
+                guard let hi = cur, hi.kind == .number || hi.kind == .measure
+                else {
+                    throw GrammarError.expected("a value", got: cur?.raw ?? "end")
+                }
+                i += 1
+                return Filter(kind: .withProperty, negated: negated,
+                              canonical: "with \(prop) between \(lo.raw) and \(hi.raw)",
+                              operands: [prop, "between", lo.raw, hi.raw])
+            }
+
             guard let cmp = cur, Vocab.comparators.contains(cmp.lower) else {
-                throw GrammarError.expected("above or below", got: cur?.raw ?? "end")
+                throw GrammarError.expected("above, below or between",
+                                            got: cur?.raw ?? "end")
             }
             i += 1
             guard let v = cur, v.kind == .number || v.kind == .measure else {

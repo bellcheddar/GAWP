@@ -87,10 +87,23 @@ struct LegendBandTests {
         let polarRow = legend.entries.first { $0.label.hasPrefix("polar") }
         let neutralRow = legend.entries.first { $0.label == "neutral" }
 
+        // **THE NEUTRAL ROW HAS A PHRASE NOW.** It is the band BETWEEN
+        // the two cuts; this morning the language could not say that and
+        // the row carried nothing. `between <lo> and <hi>` was added the
+        // same day -- for the B-factor key, whose rows have the same
+        // shape -- and this was the first row it revived. It must select
+        // SOMETHING and not everything, which is what the band checks
+        // below already assert for its two neighbours.
         let saidNeutral = "the neutral row carries"
-            + " \(neutralRow?.selection ?? "nil"); it is the band BETWEEN"
-            + " two cuts and the language has no single phrase for it"
-        #expect(neutralRow?.selection == nil, "\(saidNeutral)")
+            + " \(neutralRow?.selection ?? "nil")"
+        #expect(neutralRow?.selection != nil, "\(saidNeutral)")
+        if let np = neutralRow?.selection {
+            let mid = Self.atoms(np, in: s)
+            let all = Self.atoms("all the atoms", in: s)
+            let saidMid = "the neutral band selects \(mid.count) of"
+                + " \(all.count) atoms"
+            #expect(!mid.isEmpty && mid.count < all.count, "\(saidMid)")
+        }
 
         guard let gp = greasyRow?.selection, let pp = polarRow?.selection
         else {

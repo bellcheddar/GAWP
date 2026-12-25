@@ -2069,11 +2069,35 @@ public struct SelectionEngine {
     private func property(_ f: Filter, granular: Bool) throws -> Selection {
         let s = structure
         let name = f.operands[0]
+
+        // **A RANGE IS A THIRD COMPARISON, NOT TWO FILTERS — 2026-12-25.**
+        //
+        // `with <property> between <lo> and <hi>`, which is what a
+        // continuous legend's ROW means: one band of the ramp, not
+        // everything warmer than its lower edge.
+        //
+        // Both ends INCLUSIVE, and the bounds sorted so a reader who
+        // writes them the other way round gets the band rather than
+        // nothing. `below` stays strict, as it always was -- changing it
+        // would move a count in every existing script.
+        let isRange = f.operands.count >= 4 && f.operands[1] == "between"
         let above = f.operands[1] == "above"
-        guard let threshold = Float(f.operands[2].split(separator: " ").first.map(String.init)
-                                    ?? f.operands[2]) else {
-            throw SelectionError.malformedOperand(filter: f.canonical, operand: f.operands[2])
+
+        func number(_ k: Int) throws -> Float {
+            let raw = f.operands[k]
+            guard let v = Float(raw.split(separator: " ").first.map(String.init)
+                                ?? raw) else {
+                throw SelectionError.malformedOperand(filter: f.canonical,
+                                                      operand: raw)
+            }
+            return v
         }
+        var rangeLo: Float = 0, rangeHi: Float = 0
+        if isRange {
+            let a = try number(2), b = try number(3)
+            rangeLo = min(a, b); rangeHi = max(a, b)
+        }
+        let threshold = isRange ? rangeLo : try number(2)
 
         // pLDDT is written into the B-factor column by AlphaFold, so the two
         // share a source but NOT a meaning: high B is bad, high pLDDT is good.
@@ -2126,12 +2150,25 @@ public struct SelectionEngine {
         // never selected by either direction.
         case "hydrophobicity", "Kyte-Doolittle", "hydropathy":
             let kd = Hydrophobicity.perAtom(s)
-            values = kd.map { $0 ?? (above ? -.infinity : .infinity) }
+            // A residue off the scale must fail EVERY comparison, the
+            // range included -- `.nan` loses all three, which is exactly
+            // the wanted answer and the reason it is used rather than an
+            // infinity picked to suit one direction.
+            values = kd.map { $0 ?? (isRange ? .nan : (above ? -.infinity : .infinity)) }
         default: throw SelectionError.propertyNotLoaded(name)
         }
 
+        // **ONE PREDICATE, BOTH PATHS.** The atom-granular branch below
+        // and the residue-granular branch after it each had their own
+        // copy of the comparison; adding the range to one and not the
+        // other is the defect this project finds in itself most often.
+        func passes(_ v: Float) -> Bool {
+            if isRange { return v >= rangeLo && v <= rangeHi }
+            return above ? v > threshold : v < threshold
+        }
+
         if !granular {
-            return s.selection { above ? values[$0] > threshold : values[$0] < threshold }
+            return s.selection { passes(values[$0]) }
         }
         // For a residue-granular noun the residue's MEAN is compared, not each
         // atom: "residues with B-factor above 50" is a statement about residues.
@@ -2152,7 +2189,7 @@ public struct SelectionEngine {
             var sum: Float = 0
             for a in r.atoms { sum += values[a] }
             let v = sums ? sum : sum / Float(r.atoms.count)
-            if above ? v > threshold : v < threshold {
+            if passes(v) {
                 for a in r.atoms { out.insert(a) }
             }
         }
@@ -2327,6 +2364,37 @@ public struct SelectionEngine {
             // A motif is a set of RESIDUES, so the answer is in residues:
             // every atom of every residue the source named, never the
             // subset that happens to carry the motif's own atoms.
+            return hit
+        }
+
+        // **DOMAINS AND TOPOLOGY BANDS ARE NAMED REGIONS TOO, AND NOTHING
+        // COULD SELECT ONE — 2026-12-25.**
+        //
+        // `assignedMotifs` is `motifs` merged with `sites`. `domains` and
+        // `subdomains` are the same shape -- residue index to name -- and
+        // were in neither, so `select the kinase domain` could not resolve
+        // on any structure, however complete its annotation. The figure
+        // could be COLOURED by domain and the sentence could not name one.
+        //
+        // Found through a defect of my own: build 93 gave every legend row
+        // a selection phrase, and the domain legend's rows got
+        // `the <domain>`. Those rows shipped as DEAD CONTROLS -- they
+        // wrote a sentence that selected nothing. The motif and chain rows
+        // had tests; the domain rows had none, which is the whole reason
+        // nothing said so. See `LegendDomainRowTests`.
+        //
+        // **ORDER: narrower first.** A motif is narrower than a topology
+        // band, which is narrower than the domain containing it, so a name
+        // that two layers somehow share resolves to the smaller region --
+        // the same precedence `MotifPrecedence` applies between sources.
+        for layer in [s.subdomains, s.domains] {
+            guard let layer, !layer.isEmpty,
+                  let name = MotifNames.match(text, in: layer) else { continue }
+            var hit = Selection(universe: s.atomCount)
+            for r in MotifNames.residues(named: name, in: layer)
+            where r >= 0 && r < s.residues.count {
+                for a in s.residues[r].atoms { hit.insert(a) }
+            }
             return hit
         }
 
