@@ -30567,6 +30567,77 @@ pipeline that ends in `tail` is not.
 
 3,502 tests, 0 failures, 0 skips.
 
+## 1.95 — every legend row acts, on all four surfaces
+
+**Build 95 (1.95).**
+
+| surface | state |
+|---|---|
+| gawp.mdeller.com | live; the **served** zip reads back CFBundleVersion 95 at 27,417,831 bytes |
+| TestFlight | build 95 VALID, internal IN_BETA_TESTING |
+| GitHub | `0a5900c5..44791d37 main`, tag `build-1.95`, verified by `ls-remote` |
+| **App Store review** | **1.95 WAITING_FOR_REVIEW**, submitted 2026-12-25T21:17:43, submission `84bce922` |
+
+Marc cleared superseding 1.90 — *"supersede of the apple store version is
+fine because it's the holiday and little reviewing will be done anyways"*
+— so the record went 1.90 → 1.95 and 1.90's queue position was given up.
+
+### Every row of all nine legends selects
+
+Marc: *"make sure all buttons above the ruler and their resulting legends
+produce a legend item that is selectable"*, and *"the button itself
+shouldn't lead to the selection, but the legend click"*.
+
+`EveryLegendRowTests` reads `SceneRenderer`'s own `pendingLegend`
+assignments and **fails if a tenth appears**, so a new key cannot ship
+with dead rows. Three rows stay inert by name — chemistry's *other* and
+the two termini — and any other row without a working phrase fails.
+
+### Four defects, three of them in what I had already shipped
+
+**Domain rows were dead in builds 93 and 94.** `select the Protein kinase
+domain` does not parse: *protein* is a noun, the object reading finishes
+after two words, and the sentence returns *Expected end of statement,
+found "kinase"*. Pfam names begin with an ordinary word constantly. The
+rows now write `residues in the <domain>`, which has always parsed.
+
+**I tried to widen the grammar instead, and the gate stopped it.**
+Letting a failed noun-phrase reading fall back to a literal name made
+that path a catch-all: **15 tests failed**, every one on a sentence GAWP
+exists to refuse — `the zinc module`, `count waters are lovely`, `hide
+water above`. Making a sentence parse without making it mean anything
+moves it from refused to wrong. Reverted.
+
+**`between X and Y` failed open.** `with a B-factor between 20 and 30`
+parsed and returned all 3,070 atoms of 1ATP — the same silent widening as
+the article defect in 1.94, found the same way. It is 1,026 now, an
+impossible range returns 0, and reversed bounds give the same answer. It
+also revived hydrophobicity's *neutral* row, inert in 1.94 for want of
+exactly this form.
+
+**The residue-granular path had its own copy of the comparison**, so a
+range would have worked on atoms and not residues. One predicate now.
+
+**And my own new test covered 8 of 10 legends while reporting success** —
+1ATP has no motifs offline, so the motif and coloured-by-name keys were
+silently skipped. It uses 7RPZ for those, each row resolving against its
+own structure.
+
+### `asc.py withdraw`
+
+`listing.sh` refuses to write review notes while a record is in review,
+**and that refusal exits 0**. `submit` withdraws and re-submits in one
+pass, so there was no editable window: notes written before it had no
+record to land on, notes written after were refused. `withdraw` is that
+missing step, and the withdraw-and-wait sequence is now one function both
+commands call.
+
+The notes were then **read back from Apple** and checked claim by claim:
+all seven reopen routes, the Guideline 4 acknowledgement, the stated
+cause, and the two automated checks — 3,885 characters, all present.
+
+Gate: **3,561 tests across 8 bundles, 0 failures, CI_RC=0.**
+
 ## 1.94 — every legend acts, and a filter that failed open
 
 **Build 94 (1.94), on all three surfaces.**
