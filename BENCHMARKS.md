@@ -30567,6 +30567,68 @@ pipeline that ends in `tail` is not.
 
 3,502 tests, 0 failures, 0 skips.
 
+## 1.92 — the ring frame was notched at every corner
+
+Marc, with a photograph of 1BNA: *"there are gaps where the bond corners
+join in the ring groups"*, and in the same item *"read the PyMOL code to
+see how it does DNA bases"*.
+
+A filled base is framed with one tube per ring bond, and `appendStick`
+draws them **open at both ends**, under a comment saying the ends are
+hidden inside the sugar and the plate. True of the glycosidic rung, whose
+ends are buried; false of the rim, whose ends sit on the ring's outer
+corners in full view. Two open tubes meeting at a hexagon's 120° interior
+angle leave a wedge of background at every vertex — nine per purine, on
+every base in a duplex. One comment covering two callers, written for one.
+
+| probe at a ring corner | distance to the nearest surface |
+|------------------------|--------------------------------|
+| six-ring, open tubes   | **0.0966 Å** — half the rim radius |
+| nine-ring, open tubes  | 0.0650 Å |
+| either, with the bead  | **0.000 Å**, on the surface |
+
+**Measured as a gap, not as a topology.** The arrow-to-loop notch of the
+day before had already been caught by exactly that mistake: an open-edge
+count read 0 there while the notch was still in the photograph. The probe
+here is the point a reader sees through — the outward bisector at a
+corner, one rim radius out.
+
+**And the fix is PyMOL's, not one invented for it.** `RepCartoon.cpp`
+emits each rim edge as `shadercylinder2ndcolor(cgo, v_i[i], axis,
+ring_width_for_mode, 0x1f, …)`, and `CGO.h` gives the cap bits as
+`cCylShaderCap1Flat` 0x01, `cCylShaderCap2Flat` 0x02,
+`cCylShaderCap1RoundBit` 0x04, `cCylShaderCap2RoundBit` 0x08. 0x1f sets
+both caps and both round bits: the frame is round-capped at both ends of
+every edge, and two round caps meeting at a shared ring atom are a sphere.
+
+**The second half of the complaint was not a defect.** The same call site
+gives PyMOL's rung as `v_outer` — the 1/3 : 2/3 point on the phosphate
+chord — to `coord(bas)`, where `bas` is set only where the atom name is
+exactly `N1` or `N9`, at `ladder_radius = ring_width * 3`. Endpoint for
+endpoint and radius for radius what GAWP already drew, and PyMOL fills the
+ribose too, so a rung crossing it is PyMOL's own geometry. What GAWP
+lacked at that end was the cap, which the bead now supplies. The third —
+*"the selection halo has multiple lines"* — was already closed: a
+photograph of 1BNA at 1 Å shows one outline.
+
+Four tests, including a positive control that checks the probe can tell a
+triangle from a decagon, since a metric blind to its own case would score
+every ring alike. `NucleicLadderTests` asserts an exact index count for a
+tube-rimmed plate and went red, correctly — it is the only test that looks
+at what a filled ring is made of — so the beads are counted there by name.
+
+Gate green at **3,539 tests**. Build 92 is uploaded to TestFlight and
+reads back VALID, IN_BETA_TESTING. **The site deploy and the GitHub push
+have NOT run** — both were refused at the permission prompt — so
+gawp.mdeller.com still serves 1.91 and the `build-1.92` tag is local only.
+1.90 stays in review with build 90.
+
+**And `appstore.sh` dry-ran and exited 0** on the first attempt, because
+the signing identities were never sourced: it signed ad-hoc, wrote
+`GAWP-1.92-DRYRUN.pkg`, and reported the correct version. `upload.sh`
+refused it — *"GAWP-1.91.pkg is not build 92"* — which is the guard the
+`notarize.sh` defect of the day before did not have. See `APPSTORE.md`.
+
 ## 1.91 — the panel's xyz was the crystallographer's
 
 Marc: *"the translation sliders y and z need adding, and some of the
