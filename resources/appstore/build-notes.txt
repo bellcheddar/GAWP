@@ -1,21 +1,19 @@
-GAWP 1.91 (91) — recent changes
+GAWP 1.92 (92) — recent changes
 
-Build 91 (1.91).
+Build 92 (1.92).
 
-THE NAVIGATION PANEL'S SLIDERS MOVE ALONG THE SCREEN
+THE FILLED BASE RINGS WERE NOTCHED AT EVERY CORNER
 
-The Navigate card's "Move the figure" row had one slider, and it moved the
-figure along an axis of the crystallographer's coordinate file rather than
-along the screen - so after turning the figure, the slider labelled as moving
-it sideways sent it off in some other direction entirely.
+A nucleic acid drawn as a cartoon fills each base ring and frames it with a
+tube along every ring bond. Those tubes were open at both ends, so where two
+of them met at a corner of the ring there was a small wedge of background
+between them - nine per purine, on every base in a duplex. At a close zoom the
+bases read as panes with chipped corners rather than as solid rings.
 
-It also set the other two axes to zero every time it was touched, which threw
-the figure across the screen diagonally. How far depended on where the
-depositors had placed the molecule: for the GPCR example, 209 angstroms, at
-the slider's resting value, before it had been dragged at all.
+Each corner now carries a bead of the frame's own radius, which meets both
+tubes along their whole ends and closes the wedge exactly. This is what PyMOL
+draws: its ring frame is round-capped at both ends of every edge, and two
+round caps meeting at a shared ring atom are a sphere.
 
-That row now carries three sliders - across the canvas, up the canvas, and
-into the screen - and each one moves along itself alone, measured from where
-the camera was when the row was opened. The slab's depth slider moves along
-the direction you are looking, and the two roll sliders turn about the axis
-you are looking along rather than about a fixed axis of the file.
+The same bead caps the two rods that join a base to its strand, which converge
+on the same ring atom at the same radius.
