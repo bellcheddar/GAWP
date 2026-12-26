@@ -18192,67 +18192,98 @@ struct TrackRow: View {
 
 
     /// The author-numbering ruler along the top of the sequence row.
+    /// **THE NUMBERS, ANCHORED BY THEIR FIRST DIGIT. NO TICKS.**
+    ///
+    /// Marc, 2026-12-26: *"I don't like the ticks, see if we can align the
+    /// first digit to identify the residue as PyMOL does."* Both kinds are
+    /// gone -- the full-height one under each label and the half-height one
+    /// at every fifth column -- because the digit is the pointer now.
+    ///
+    /// The rule itself is `RulerLabels`, in `GAWPStyle`, where a test can
+    /// call it. This function draws what that function returns and decides
+    /// nothing: the stride, the priority, the collisions and the edges are
+    /// all there. Everything this one knows is how wide a digit is.
     static func drawRuler(context: GraphicsContext, size: CGSize, w: CGFloat,
                           shown: ClosedRange<Int>,
-                          ribbon: AnnotationRibbon, theme: Theme) {
-        // The label interval: every 10 residues when they fit, otherwise
-        // the next multiple of 10 that does. 26 pt is about the width of
-        // "1234" at 9 pt plus a gap.
-        var step = 10
-        while CGFloat(step) * w < 26, step < 1000 { step *= 10 }
+                          ribbon: AnnotationRibbon, theme: Theme,
+                          live: Int? = nil) {
+        let size9 = CGFloat(TypeScale.size(.caption))
+        let font = Font.system(size: size9, design: .monospaced)
+        // **MEASURED, NOT ASSUMED.** The advance of one digit decides where
+        // every number sits, so it is taken from the font actually in use
+        // rather than from a constant that would quietly stop matching it.
+        let digit = Self.digitAdvance(size: size9)
         let ink = swiftUIColour(theme.secondaryText)
-        for i in shown where i >= 0 && i < ribbon.columns.count {
-            let column = ribbon.columns[i]
-            guard let n = column.authorNumber else { continue }
-            guard n % step == 0 else {
-                // A tick at every fifth, with no label, so the eye can count
-                // between the numbers.
-                if n % max(step / 2, 1) == 0, w >= 4 {
-                    let x = SequenceRowGeometry.centreX(
-                        ofColumn: i, shown: shown, width: size.width)
-                    context.stroke(
-                        Path { $0.move(to: CGPoint(x: x, y: size.height - 3))
-                               $0.addLine(to: CGPoint(x: x, y: size.height)) },
-                        with: .color(ink.opacity(0.6)), lineWidth: 0.5)
-                }
-                continue
-            }
-            // Window-relative, like the glyphs and the hit test. See the
-            // note on the colour band: this line is why clicking residue 50
-            // selected residue 81.
-            let x = SequenceRowGeometry.centreX(ofColumn: i, shown: shown,
-                                           width: size.width)
-            // **THE LABEL IS CENTRED, SO WITHOUT A TICK IT NAMES NOTHING.**
-            //
-            // Marc, 2026-12-23: *"SER 139 is residue 140 according to the
-            // ruler (aligned with the 1 of 140)"*. He read the ruler
-            // correctly and the ruler was wrong to let him: a number was
-            // drawn centred on its cell and the only ticks went to the
-            // UNLABELLED half-step columns, so a label had no mark under
-            // it at all. "140" is three characters over a cell that the
-            // step rule only guarantees is 2.6 pt wide — at that width the
-            // string spans eight residues, and even at a comfortable ten
-            // it covers three. Its first digit lands on the residue
-            // BEFORE the one it names, which is exactly the serine he
-            // typed and the app correctly refused.
-            //
-            // A full-height tick at the labelled column answers it at
-            // every cell width, because it marks the cell rather than
-            // hoping the string's centre reads as its anchor. Drawn
-            // before the text so the digits sit over it, and taller and
-            // firmer than the half-step ticks so the two cannot be
-            // confused for one another.
-            context.stroke(
-                Path { $0.move(to: CGPoint(x: x, y: size.height - 5))
-                       $0.addLine(to: CGPoint(x: x, y: size.height)) },
-                with: .color(ink), lineWidth: 1)
-            context.draw(
-                Text("\(n)")
-                    .font(.system(size: CGFloat(TypeScale.size(.caption)),
-                                  design: .monospaced))
-                    .foregroundStyle(ink),
-                at: CGPoint(x: x, y: size.height / 2))
+
+        let columns = shown.compactMap { i -> Int? in
+            i >= 0 && i < ribbon.columns.count ? i : nil
         }
+        guard let first = columns.first else { return }
+        let numbers = columns.map { ribbon.columns[$0].authorNumber }
+        // The widest number in the WHOLE chain, so the rhythm does not
+        // change as a pan crosses the 999/1000 boundary.
+        let widest = ribbon.columns.reduce(1) { acc, c in
+            max(acc, c.authorNumber.map { String($0).count } ?? 1)
+        }
+        let labels = RulerLabels.labels(
+            numbers: numbers,
+            centreX: { k in
+                SequenceRowGeometry.centreX(ofColumn: first + k,
+                                            shown: shown, width: size.width)
+            },
+            cellWidth: w, digitWidth: digit, width: size.width,
+            widestDigits: widest)
+
+        // **THE LIVE LABEL IS WHAT REPLACES THE TICK'S PRECISION.**
+        //
+        // The ruler under the pointer names the residue under the pointer,
+        // in the accent, by the same anchoring rule. A static label it
+        // would collide with fades while it is there rather than both
+        // being drawn over one another.
+        var liveBox: (lo: CGFloat, hi: CGFloat)?
+        var liveDraw: (text: String, x: CGFloat)?
+        if let live, shown.contains(live), live < ribbon.columns.count,
+           let n = ribbon.columns[live].authorNumber {
+            let text = String(n)
+            let x = RulerLabels.leadingX(
+                centreOfCell: SequenceRowGeometry.centreX(
+                    ofColumn: live, shown: shown, width: size.width),
+                text: text, digitWidth: digit)
+            if x >= 0, x + CGFloat(text.count) * digit <= size.width {
+                liveBox = (x, x + CGFloat(text.count) * digit)
+                liveDraw = (text, x)
+            }
+        }
+
+        for label in labels {
+            var colour = ink
+            if let b = liveBox {
+                let right = label.x + CGFloat(label.text.count) * digit
+                if label.x < b.hi && right > b.lo { colour = ink.opacity(0.15) }
+            }
+            context.draw(
+                Text(label.text).font(font).foregroundStyle(colour),
+                at: CGPoint(x: label.x, y: size.height / 2),
+                anchor: .leading)
+        }
+        if let d = liveDraw {
+            context.draw(
+                Text(d.text).font(font)
+                    .foregroundStyle(swiftUIColour(theme.accent)),
+                at: CGPoint(x: d.x, y: size.height / 2), anchor: .leading)
+        }
+    }
+
+    /// The advance of one digit in the ruler's monospaced font.
+    ///
+    /// `NSFont.monospacedSystemFont` is what `Font.system(design:
+    /// .monospaced)` resolves to, and every digit in it advances the same,
+    /// which is the property the whole anchoring rule rests on.
+    static func digitAdvance(size: CGFloat) -> CGFloat {
+        let f = NSFont.monospacedSystemFont(ofSize: size, weight: .regular)
+        let w = ("0" as NSString)
+            .size(withAttributes: [.font: f]).width
+        return w > 0 ? w : size * 0.6
     }
 
     /// The letters and numbers, drawn over the colour band.
@@ -18427,14 +18458,18 @@ struct TrackRow: View {
             // Sequential position is not, and a panel that showed one while
             // the grammar used the other would be a trap.
             //
-            // Every tenth labelled, every fifth ticked, and only when there
-            // is room — the labels are drawn at whatever interval keeps them
-            // from colliding, so zooming out thins them rather than
-            // overprinting.
+            // Labelled at whatever stride keeps the numbers from
+            // colliding, so zooming out thins them rather than
+            // overprinting, and anchored by the first digit so each one
+            // names its own cell. `RulerLabels` decides all of it.
+            //
+            // The pointer's own residue is named too, in the accent: that
+            // is what replaces the precision the ticks used to give.
             if track == .ruler {
                 Self.drawRuler(context: context, size: size, w: w,
                                shown: shown,
-                               ribbon: ribbon, theme: theme)
+                               ribbon: ribbon, theme: theme,
+                               live: hovered.map { max($0.from, $0.to) })
             }
             // THE HOVER, drawn as an outline rather than a fill.
             //
