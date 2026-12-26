@@ -1223,6 +1223,33 @@ one that proves the pattern for item 1's audit.
 
 ## 3. The Ramachandran plot still does not fill its panel
 
+**REOPENED TWICE AFTER BEING MARKED DONE, AND ACTUALLY FIXED IN 1.96 —
+2026-12-25, `d402c0d2`.** Marc reported it a third time, then a fourth:
+*"Ramachandran is still NOT filling the panel; this is the 4th time I have
+reported this."* The heading below said DONE through all of it.
+
+The plot was a square taking `min(width, height - caption - gap)`. With the
+feature panel EXPANDED, height is the larger dimension, so the square filled
+the column and every check anyone ran — including the photograph cited below
+— was taken in the one state where the bug is invisible. COLLAPSED, with the
+rama tab sharing the column, height is the smaller dimension and `min` threw
+the width away: measured at 1200x1000, a 130 pt plot in a 270 pt column.
+
+Three previous fixes all addressed the HEIGHT. None could have worked, and
+none could be tested: the arithmetic lived inside a `GeometryReader` in an
+executable target, where no test can call it. It is `RamaLayout.plot` in
+`GAWPStyle` now, with both axes independent per Marc's 2026-12-23 ruling that
+it *"doesnt need to be square"*; restoring the `min` fails three assertions
+in `RamaLayoutTests`.
+
+**The lesson is the one this section already contains and did not apply to
+itself: a DONE heading is a claim, and nothing re-read it for ten days while
+Marc reported the same defect twice more.** A fix verified in one window
+state is verified in one window state.
+
+What follows is the 2026-12-15 entry, which is true about the canvas overlay
+and wrong about the panel filling.
+
 **ANSWERED AND DONE, 2026-12-15 — `599bb01`.** Marc: *"Delete canvas
 overlay, Rama tab remains."* The margin panel's `rama` tab is the only plot
 now and it fills its panel — 74 residues on 1UBQ, 67 favoured, 0 outliers,
