@@ -30567,6 +30567,51 @@ pipeline that ends in `tail` is not.
 
 3,502 tests, 0 failures, 0 skips.
 
+## 1.97 — the key the app draws is not the key the tests asked
+
+**Item 5 of Marc's eight shipped broken in 1.96.** *"B-factor and Domains
+legend does NOT have the row icons."* The Domains half was wired on
+2026-12-25. The B-factor half was not, and the fix for it is one line.
+
+`Ramps.bFactor` declares `.selecting("B-factor")`, so every row of
+`Ramps.bFactor.legend()` carries a phrase and `EveryLegendRowTests` found
+all of them live. **The app never draws that object.** `SceneRenderer`
+calls `withDomain` to put the ramp on the structure's measured range
+first, and `withDomain` rebuilt the ramp through the memberwise
+initialiser — which has no `selectProperty` parameter. The copy came back
+with nil on every row, `live` was false, and the key showed no icon on
+hover at all.
+
+A field added to a type after its initialiser is written is dropped
+silently by every explicit construction of it. The compiler cannot warn:
+the default makes the call legal.
+
+### How it survived a green gate
+
+| check | what it asked | why it passed |
+|---|---|---|
+| `EveryLegendRowTests` | `Ramps.bFactor.legend()` | the CONSTANT, which no figure contains |
+| `ci.sh` legend click | 7rpz's MOTIF key | a different object, built by different code |
+
+Both now ask the other thing: the suite carries the rebound copies as
+cases of their own, and the gate has a second stage clicking a ramp key.
+Removing the one line fails three `RampDomainSelectionTests`, the suite,
+and the new gate stage — the last verified by rebuilding the app without
+the fix and watching it exit 1.
+
+### And the harness named the wrong cause
+
+Running the broken build it said *"0 taps arrived: Hit-testing or the
+point, not the wiring"*. The point was right. The row was `.disabled`
+because it had no phrase, and a disabled row refuses a click exactly like
+a click that missed. `InteractionTest.legendRowLive` records what the view
+computed, so the two read differently now.
+
+**Verified by LOOKING**, which is what found it: hovering the `0 Å²` row of
+a real 1440x900 window now shows `103 residues · 731 atoms` and four
+icons. The same hover before the fix, with the cursor photographed on the
+row, showed nothing.
+
 ## 1.96 — the margin folds, and the Ramachandran finally fills it
 
 Marc sent eight items on 2026-12-25. Six fixed, one (a surface artifact
