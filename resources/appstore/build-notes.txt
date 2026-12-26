@@ -1,34 +1,29 @@
-GAWP 1.97 (97) — recent changes
+GAWP 1.98 (98) — recent changes
 
-Build 97 (1.97).
+THE RULER'S FIRST DIGIT NOW POINTS AT THE RESIDUE IT NAMES
 
-THE LEGEND ROWS ACT, AND THIS TIME THEY WERE CHECKED BY PRESSING THEM
+The ticks are gone, both kinds. They were there to rescue a number that
+was not pointing at anything: drawn centred on its cell, a three-digit
+label spans several cells at the widths this panel uses, so the 1 of 140
+sat over residue 139. A tick underneath said which cell was meant.
 
-Two of the legend controls announced in build 96 did not work. Both are
-fixed here, and both now have a check that drives the real button in the
-real window and fails if it stops working.
+PyMOL does not need one, and now neither does this. Each number is
+anchored by its own first digit, so the digit is the pointer. The ruler
+also labels more often where there is room, and names the residue under
+your pointer in the accent colour as you move along it.
 
-The eye is a toggle. Click to hide, click again to show. In build 96 it
-wrote "hide" both times: it asks the renderer which way round it should
-be, deliberately, so that hiding a region from the command line flips the
-row's eye with it - and the mask it was asking held the atoms drawn as
-spheres rather than the atoms in the figure. A cartooned protein draws no
-spheres, so the answer was always "not hidden".
+THE TEN BUTTONS ABOVE THE SEQUENCE PANEL ARE GONE TOO
 
-The B-factor key had no row controls at all. The ramp the app draws is a
-copy of the shipped one with its range rebound to the structure, and the
-copy was losing the property its rows select on. Every row of that key
-came back inert: no palette, no eye, no select, no centre, and nothing on
-hover. The occupancy and pLDDT keys were affected the same way.
+They named the same things the rows underneath already named. The row
+labels are the controls now: click "secondary" to colour by secondary
+structure, "B-factor" to colour by B-factor, "sequence" to choose between
+chemistry and hydrophobicity. The label turns blue while the panel is in
+its scheme, and underlines when you point at it.
 
-WHAT ELSE IS IN THIS BUILD
+Surface, Pocket, Density and Figure Colours have no row of their own, so
+they live in a strip that opens from the pill at the top left of the
+panel. Nothing was removed: every row, every tooltip, every click, drag
+and right-click verb is where it was, and the panel is 28 points shorter.
 
-Everything from build 96: the right margin is an accordion, one section
-open at a time, which takes the multifunction panel on a 1000-point window
-from about 145 points to about 700. The Ramachandran plot fills its panel
-on both axes. The sequence ruler carries the same five verbs on
-right-click. Domain legends are selectable in both of the ways they are
-drawn.
-
-Every one of these controls writes an ordinary sentence into the script,
-so a figure built by clicking is still reproducible by reading.
+Clicking a colour still changes the panel and not the figure, exactly as
+the buttons did.
