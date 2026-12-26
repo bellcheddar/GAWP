@@ -30569,7 +30569,19 @@ pipeline that ends in `tail` is not.
 
 ## 1.98 — the digit is the pointer, and the caption is the control
 
-**Unreleased.** Marc asked for four concepts for the sequence panel in a
+**Build 98 (1.98), on three surfaces.** Site, TestFlight and GitHub.
+**Not sent to Apple:** 1.96 has been WAITING_FOR_REVIEW since
+2026-12-26T09:06, and submitting 1.98 would withdraw it — the ninth
+withdrawal of a build that was never looked at. The version record still
+reads 1.96 and still carries build 96.
+
+| surface | state |
+|---|---|
+| gawp.mdeller.com | `/download/GAWP-1.98.zip` 200, 27,494,705 bytes, digest matched after re-downloading, `CFBundleVersion` 98 |
+| TestFlight | build 98 VALID, IN_BETA_TESTING, installable now |
+| GitHub | `build-1.98` on origin at `12f8c917` |
+| App Store | untouched: 1.96 still WAITING_FOR_REVIEW |
+ Marc asked for four concepts for the sequence panel in a
 single artifact and picked one, and asked separately for the ruler's ticks
 to go.
 
