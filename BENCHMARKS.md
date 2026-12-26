@@ -30569,6 +30569,24 @@ pipeline that ends in `tail` is not.
 
 ## 1.97 — the key the app draws is not the key the tests asked
 
+**Build 97 (1.97).**
+
+| surface | state |
+|---|---|
+| gawp.mdeller.com | live; the **served** zip reads back CFBundleVersion 97 / 1.97 at 27,461,039 bytes, sha256 `eb2eb7f8…` |
+| TestFlight | build 97 VALID, internal IN_BETA_TESTING |
+| GitHub | `59aac514..e9d36f7c main`, tag `build-1.97`, verified by `ls-remote` |
+| **App Store review** | **left alone on purpose**: 1.96 is WAITING_FOR_REVIEW since 2026-12-26T09:06 and submitting 1.97 would withdraw it |
+
+Marc asked for 96 to go up this morning and it did. Superseding it hours
+later to ship two legend fixes would spend the queue place he just bought;
+the fixes are on the site and on TestFlight today, and go to Apple with
+the next submission.
+
+Gate: **3,575 tests across 8 bundles, 0 failures**, plus three legend
+stages where there was one.
+
+
 **Item 5 of Marc's eight shipped broken in 1.96.** *"B-factor and Domains
 legend does NOT have the row icons."* The Domains half was wired on
 2026-12-25. The B-factor half was not, and the fix for it is one line.
