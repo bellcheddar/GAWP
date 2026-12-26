@@ -30612,6 +30612,45 @@ a real 1440x900 window now shows `103 residues · 731 atoms` and four
 icons. The same hover before the fix, with the cursor photographed on the
 row, showed nothing.
 
+### Item 1 shipped broken too: the eye was not a toggle
+
+*"Click once to hide, click a second time to show."* 1.96 wrote `hide`
+both times.
+
+The button asks `hiddenAtoms` which way round it is — deliberately, so the
+icon describes the figure rather than remembering its own clicks. That
+mask was filled one line below `drawnAtoms`, from the same array, on the
+reasoning that two numbers from one mask cannot disagree. They cannot.
+**But by that line `visible` is the impostor draw list** — the comment
+immediately above it says exactly that — and a cartooned protein draws no
+spheres. The eye was asking which atoms happen to be balls.
+
+It reads `inFigure` now: taken after the hides and before any style, the
+one point where the array means "in the figure".
+
+| press | mask before 1.96's fix | after |
+|---|---|---|
+| 1 | 698 of 731 named atoms hidden, mask of 3037 | 13 of 731, mask of 103 → `hide` |
+| 2 | **identical**, so `hide` again | 731 of 731, mask of 821 → `show` |
+
+### A harness that can press an icon
+
+`--legendtest` clicks the row BODY. Nothing could reach the four icons:
+they exist only while the row is hovered, and a synthetic `CGEvent` click
+posted from a script never arrives at this app — the row-body click,
+tried the same way as a control, did nothing either, while the in-app
+harness clicking the same point succeeds.
+
+`--eyetest` draws the row verbs without a pointer and presses the eye
+twice through the real responder chain. **Only the visibility gate
+differs from the shipped build**; the button, its action, the sentence,
+the mask it reads and the glyph it picks are the shipped code. It found
+the defect on its first run and printed the mask that proved it.
+
+The gate had ONE legend stage, on 7rpz's motif key. It has three now: a
+motif key, a ramp key, and the eye. Each fails when its fix is removed and
+the app rebuilt.
+
 ## 1.96 — the margin folds, and the Ramachandran finally fills it
 
 Marc sent eight items on 2026-12-25. Six fixed, one (a surface artifact
