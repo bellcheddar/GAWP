@@ -4059,9 +4059,36 @@ struct ShellView: View {
                                    selected: selectedSpan,
                                    outlined: Set(searchResult?.columns ?? []),
                                    window: seqWindow,
-                                   header: GAWPApp.isRenderingSnapshot
+                                   schemePill: GAWPApp.isRenderingSnapshot
                                            ? nil
                                            : AnyView(sequenceColouringToggle),
+                                   // **A ROW OF THE PANEL, NOT AN OVERLAY
+                                   // OVER THE VIEWPORT.** The first build
+                                   // of this floated the strip above the
+                                   // panel, and the harness caught what
+                                   // that costs: the first click reached
+                                   // the surface chip and the second, two
+                                   // points away, reached nothing. A
+                                   // SwiftUI overlay drawn outside its
+                                   // parent's bounds renders but does not
+                                   // reliably hit-test, so half a control
+                                   // worked. It is a row now, and the
+                                   // panel's height carries it.
+                                   schemeStrip: GAWPApp.isRenderingSnapshot
+                                           || !schemesOpen
+                                       ? nil : AnyView(schemeStrip),
+                                   onChooseColouring:
+                                       GAWPApp.isRenderingSnapshot ? nil
+                                       : { c in
+                                           // **THE CHOICE IS RECORDED**,
+                                           // so `adoptMotifs` cannot
+                                           // overwrite it when KLIFS
+                                           // answers. Same two lines the
+                                           // chip ran.
+                                           requests
+                                               .sequenceColouringChosen = true
+                                           requests.sequenceColouring = c
+                                       },
                                    onScrub: { f in
                                        seqWindow = seqWindow?.centred(
                                            on: seqWindow?.column(
@@ -4088,11 +4115,17 @@ struct ShellView: View {
                             // draw. Nothing is added in a snapshot, where
                             // the header is `nil`, or the stored figure
                             // carries a band of empty glass.
+                            // **AND NOTHING FOR A HEADER ANY MORE.** The
+                            // header row went when the row labels became
+                            // the controls, so the 28 pt it reserved went
+                            // with it -- that is the clutter Marc asked to
+                            // lose, measured.
                             .frame(height: CGFloat(IconMetrics.gridUnit)
                                    * (seqWindow.map { !$0.isWholeChain }
                                       == true ? 14 : 10)
-                                   + (GAWPApp.isRenderingSnapshot
-                                      ? 0 : RibbonView.headerHeight))
+                                   + (schemesOpen && !GAWPApp
+                                        .isRenderingSnapshot
+                                      ? RibbonView.stripHeight : 0))
                             // **THE WINDOW IS ESTABLISHED FROM A REAL
                             // WIDTH**, not guessed: how many residues read
                             // at a readable size is a question about the
@@ -5085,6 +5118,9 @@ struct ShellView: View {
     /// Whether the span on screen is one the user asked for rather than
     /// one the panel fitted. See the zoom handlers.
     @State private var seqWindowZoomed = false
+    /// **IS THE SCHEME STRIP OPEN?** The ten chips that were a permanent
+    /// header row now appear only while the ruler row's pill is pressed.
+    @State private var schemesOpen = false
 
     @State private var searchQuery = ""
     @FocusState private var searchFocused: Bool
@@ -6225,86 +6261,100 @@ struct ShellView: View {
     /// not on and off: they are two different questions the row can answer,
     /// and a switch labelled "chemistry" would imply the other state has no
     /// name.
-    /// **THE PANEL'S HEADER ROW, INSIDE THE PANEL.**
+    /// **THE SCHEME PILL, AND THE STRIP IT OPENS.**
     ///
-    /// This was a right-aligned picker in the stack BELOW `RibbonView`,
-    /// which is outside the panel's glass, carrying its own 16 across and 4
-    /// down — a padding nothing else in the app used. Fable's review of
-    /// 2026-11-28 counted it among the "inconsistent border shapes and
-    /// sizes, wasted space, different padding": a control that belongs to
-    /// this panel, floating on the canvas under it.
+    /// Marc, 2026-12-26, chose "Labels Are Lenses" from the four concepts.
+    /// The header row this replaces held the word `sequence` and ten chips
+    /// above six rows whose own left-hand labels named four of the same
+    /// things. The labels are the controls now — see `RibbonView.gutter`
+    /// — and this is where the four that have no row of their own live:
+    /// Surface, Pocket and Density, which are verbs rather than
+    /// colourings, and Figure Colours.
     ///
-    /// It is a header now, inside the glass, taking the panel's own inset
-    /// like every row it sits above — a titled surface rather than a box
-    /// with something stuck to its underside. The title earns its place
-    /// twice: the panel had nothing naming it, and a lone segmented control
-    /// does not say what it is choosing between.
+    /// **THE STRIP IS NOT AN `NSMenu`, AND THE REASON IS A CHECK.**
+    /// `InteractionTest.theSurfaceChipShowsAndHides` clicks the surface
+    /// chip at the frame the chip itself reports and asserts that `as
+    /// surface` and then `hide the surface` reach the script. Inside a
+    /// SwiftUI `Menu` the chips become `NSMenuItem`s: no frame, no click,
+    /// and a check that has been exercising a real button since it was
+    /// written would start returning INCONCLUSIVE — which is a check
+    /// quietly measuring nothing, in a change whose whole subject is
+    /// controls moving. So the strip is an overlay in this window, drawn
+    /// from the same chip views, and every frame it reports is still a
+    /// frame a click can reach. The check gained one step: press the pill
+    /// first, which is now also a check that the pill opens.
     ///
-    /// The property keeps its name because `SequenceRowColourTests` asks
-    /// for it by name, which is the check that there is a control at all
-    /// and not only a `--seqcolour` flag.
-    ///
-    /// STILL CHROME, so it still writes no sentence: the exported figure
-    /// and the reloaded session are identical either way, which is the test
-    /// §1 applies to everything that is not a statement. Hence the snapshot
-    /// guard, and `RibbonView.headerHeight` is added to the panel's frame
-    /// under the SAME condition — a reserved 28 pt for a header that is not
-    /// drawn would be a band of empty glass across every stored figure.
+    /// The property keeps a name `SequenceRowColourTests` can grep for.
     @ViewBuilder private var sequenceColouringToggle: some View {
         if !GAWPApp.isRenderingSnapshot {
-            HStack(spacing: CGFloat(IconMetrics.gridUnit)) {
-                Text("sequence")
-                    .font(.system(size: CGFloat(TypeScale.size(.caption)),
-                                  weight: .semibold))
-                    .foregroundStyle(swiftUIColour(theme.accent))
-                Spacer(minLength: 0)
-                // **GLASS CHIPS, AND NOT A SEGMENTED PICKER PINNED TO 288
-                // POINTS.**
-                //
-                // Marc, 2026-12-04: *"make the buttons above the ruler
-                // glass"* — and the picker had a second problem the store
-                // screenshots made plain. It was `.frame(width: gridUnit *
-                // 36)`, which is 288 pt for four labels one of which is
-                // "Secondary Structure", so at 1440x900 — the size the App
-                // Store takes its screenshots at — the last one read
-                // "Figure Col" with the rest of the word outside the
-                // panel. A control that names the colouring in force, with
-                // its name cut in half.
-                //
-                // Sized by its contents now, so the labels decide the
-                // width instead of a number decided before the fourth
-                // label existed. The row has about 850 pt to sit in and
-                // wants a little over 400.
+            Button {
+                schemesOpen.toggle()
+            } label: {
                 HStack(spacing: Chrome.hair) {
-                    // **DENSITY, LEFT OF B-FACTOR.** Marc, 2026-12-12:
-                    // *"Add a 'Density' button to the left of the
-                    // 'B-factor' button which displays the 2mFo-DFc at 1
-                    // sigma; make the button toggle to show the
-                    // 'Difference' (mFo-Fc) on a second click."*
-                    //
-                    // **NOT A `SequenceColouring` CASE**, though the row
-                    // it sits in is built from that enum. Every case there
-                    // answers "what are these residues coloured BY" and
-                    // owns a `colour the protein by …` sentence; density
-                    // is a thing shown, not a colouring, and forcing it
-                    // into the enum would put a `show` verb behind a
-                    // property name in `scriptColourMode`'s reverse
-                    // lookup — which reads `structureStatement` back by
-                    // exact string equality and would then match a
-                    // sentence that colours nothing.
-                    surfaceChip
-                    pocketChip
-                    densityChip
-                    ForEach(SequenceColouring.allCases, id: \.self) { c in
-                        sequenceColourChip(c)
-                    }
+                    Text(requests.sequenceColouring.label)
+                        .font(.system(
+                            size: CGFloat(TypeScale.size(.caption)),
+                            weight: .semibold))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    Image(systemName: schemesOpen
+                          ? "chevron.down" : "chevron.right")
+                        .font(.system(size: CGFloat(
+                            TypeScale.size(.caption)) * 0.7))
                 }
-                .help("What the sequence row's colours mean, and what the "
-                      + "figure is put into: the motifs a database assigned, "
-                      + "residue chemistry, secondary structure, or the "
-                      + "colours the figure is already using.")
+                .foregroundStyle(swiftUIColour(theme.accent))
+                .padding(.horizontal, Chrome.hair)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("What the panel's colours mean, and what to put in the "
+                  + "figure: a surface, a pocket, a density map, or one of "
+                  + "the colour schemes. The rows below carry the rest — "
+                  + "click a row's name to colour by it.")
+            .background(GeometryReader { geo in
+                Color.clear
+                    .onAppear {
+                        InteractionTest.schemePillRect =
+                            geo.frame(in: .global)
+                    }
+                    .onChange(of: geo.frame(in: .global)) { _, f in
+                        InteractionTest.schemePillRect = f
+                    }
+            })
+        }
+    }
+
+    /// The ten chips, unchanged, in the strip the pill opens.
+    @ViewBuilder private var schemeStrip: some View {
+        HStack(spacing: Chrome.hair) {
+            // **DENSITY, LEFT OF B-FACTOR.** Marc, 2026-12-12: *"Add a
+            // 'Density' button to the left of the 'B-factor' button which
+            // displays the 2mFo-DFc at 1 sigma; make the button toggle to
+            // show the 'Difference' (mFo-Fc) on a second click."*
+            //
+            // **NOT A `SequenceColouring` CASE**, though the row it sits
+            // in is built from that enum. Every case there answers "what
+            // are these residues coloured BY" and owns a `colour the
+            // protein by …` sentence; density is a thing shown, not a
+            // colouring, and forcing it into the enum would put a `show`
+            // verb behind a property name in `scriptColourMode`'s reverse
+            // lookup — which reads `structureStatement` back by exact
+            // string equality and would then match a sentence that
+            // colours nothing.
+            surfaceChip
+            pocketChip
+            densityChip
+            ForEach(SequenceColouring.allCases, id: \.self) { c in
+                sequenceColourChip(c)
             }
         }
+        .padding(Chrome.inner)
+        .glassSurface(theme, radius: Chrome.wellRadius)
+        .fixedSize()
+        .help("What the sequence row's colours mean, and what the "
+              + "figure is put into: the motifs a database assigned, "
+              + "residue chemistry, secondary structure, or the "
+              + "colours the figure is already using.")
     }
 
     /// **THE POCKET BUTTON — three sentences, one click.**
@@ -6475,6 +6525,19 @@ struct ShellView: View {
                 .fixedSize(horizontal: true, vertical: false)
         }
         .buttonStyle(.plain)
+        // **WHAT THE CHIP IS SAYING ABOUT THE FIGURE**, for the harness.
+        //
+        // The check that clicks this used to require the sentence `hide
+        // the surface` on the way off, and the way off is usually not a
+        // sentence at all: `SurfaceToggle.next` WITHDRAWS the card that
+        // added the surface when the figure still has it, and writes
+        // `hide the surface` only when the card is gone. Both end with no
+        // surface, which is the thing worth asserting -- and asserting
+        // the sentence instead would have made a correct undo look like a
+        // dead button. Nobody found that out, because the check had no
+        // caller until 2026-12-26.
+        .onAppear { InteractionTest.surfaceShown = on }
+        .onChange(of: on) { _, v in InteractionTest.surfaceShown = v }
         .glassSurface(theme, radius: Chrome.wellRadius)
         .overlay(
             RoundedRectangle(cornerRadius: Chrome.wellRadius,
@@ -11004,6 +11067,11 @@ struct ShellView: View {
         // `FileRequests` precisely because which hand is on the desk is a
         // fact about the desk, not about the session.
         navigationMinimised = true
+        // **AND THE SCHEME STRIP GOES BACK TO SHUT**, for the same reason
+        // and by the same test, which named it within the hour of its
+        // being written: the strip is open only while somebody is choosing,
+        // and a fresh session has nobody choosing.
+        schemesOpen = false
         // **AND THE NAVIGATION HINT GOES BACK TO UNSEEN.** `SessionResetTests`
         // named all four within the hour of their being added — *"a fresh
         // session would inherit them from the old one"* — which is exactly
@@ -17648,28 +17716,73 @@ struct RibbonView: View {
     /// which is what a chain short enough to read whole gets.
     var window: SequenceWindow?
     /// A click or drag along the minimap, as a fraction of its width.
-    /// **THE PANEL'S OWN HEADER, DRAWN INSIDE THE PANEL.**
+    /// **THE SCHEME MENU, IN THE RULER ROW'S OWN LABEL CELL.**
     ///
-    /// `AnyView` because the header belongs to `ShellView` — it drives
-    /// `requests.sequenceColouring`, which this view only reads — and there
-    /// is one call site. Making the whole view generic to carry one
-    /// optional row would cost more than it buys.
+    /// Marc, 2026-12-26, chose "Labels Are Lenses": *"The current panel is
+    /// a little busy, I want to make it more intuitive and less cluttered
+    /// without losing any key information."*
     ///
-    /// `nil` while `ImageRenderer` is drawing: the header is chrome, and the
-    /// caller drops `headerHeight` from the frame under the same condition.
-    var header: AnyView?
+    /// The panel carried a header row — the word `sequence` and ten chips
+    /// — above six rows whose left-hand labels NAMED THE SAME THINGS:
+    /// `secondary`, `B-factor`, `domains`, `motifs`. The list was written
+    /// twice, once as a control and once as a caption, and the caption was
+    /// the one sitting beside the data it describes.
+    ///
+    /// So the labels became the controls, and the four chips that have no
+    /// row of their own — Surface, Pocket, Density, Figure Colours — moved
+    /// into this menu, which sits in the ruler row's label cell where the
+    /// ruler needs no caption. The header row is gone: 28 pt of panel and
+    /// ten chips, for nothing removed.
+    ///
+    /// `AnyView` because the actions belong to `ShellView` — three of them
+    /// write sentences through its handlers and the rest drive
+    /// `requests.sequenceColouring`, which this view only reads — and
+    /// there is one call site.
+    ///
+    /// `nil` while `ImageRenderer` is drawing, as the header was: a menu
+    /// is chrome and has no business in a stored figure.
+    var schemePill: AnyView?
 
-    /// What the header costs the panel: a segmented control is 24 pt, plus
-    /// this stack's own 4 pt gap. The caller adds it to the panel's height,
-    /// because that height is fixed there — and a fixed height with a new
-    /// row inside it is how the whole-chain row came to be drawn clipped
-    /// rather than absent, which is the mistake this constant exists to not
-    /// repeat.
-    static let headerHeight: CGFloat = 28
+    /// **THE TEN CHIPS, WHILE THE PILL IS OPEN.** Nil when it is closed,
+    /// which is most of the time and all of the time in a stored figure.
+    var schemeStrip: AnyView?
+
+    /// What the strip costs the panel while it is open. The caller adds it
+    /// to the panel's fixed height, because a fixed height with a new row
+    /// inside it is how the whole-chain row came to be honoured in the
+    /// layout and squeezed in the draw.
+    static let stripHeight: CGFloat = 32
+
+    /// **WHAT A ROW LABEL DOES WHEN IT IS CLICKED.**
+    ///
+    /// Nil in a snapshot and wherever no caller offers one, and then the
+    /// labels draw exactly as they did before — plain grey captions. A
+    /// label is only a control where something is listening.
+    var onChooseColouring: ((SequenceColouring) -> Void)?
+
+    /// **WHICH SCHEME EACH ROW IS THE LENS FOR.**
+    ///
+    /// The row that draws secondary structure is the control for colouring
+    /// BY secondary structure; the B-factor row is the control for the
+    /// B-factor ramp. `sites`, `conservation`, `variants` and `asserted`
+    /// answer questions no colour scheme asks, so they stay captions —
+    /// their label is not a control and must not look like one.
+    static func scheme(forTrack t: RibbonTrack) -> SequenceColouring? {
+        switch t {
+        case .secondary: .secondary
+        case .domains: .domain
+        case .motifs: .motif
+        case .confidence: .bfactor
+        case .sequence: .chemistry
+        default: nil
+        }
+    }
 
     var onScrub: (Double) -> Void = { _ in }
     /// The span under the pointer, highlighted but not selected.
     @State private var hovered: RibbonSpan?
+    /// Which row LABEL the pointer is on, for the underline.
+    @State private var hoveredLabel: String?
     @State private var dragStart: Int?
 
     /// Tracks in a fixed reading order, filtered to those with data.
@@ -17944,6 +18057,98 @@ struct RibbonView: View {
     /// gesture that had not changed. The third view in this file to hit
     /// that wall, and the fix is the same each time: a `@ViewBuilder`
     /// method is a separate expression however it reads to a person.
+    /// **THE ROW'S LABEL, WHICH IS ALSO THE ROW'S CONTROL.**
+    ///
+    /// Three shapes, in order of how much the row has to say:
+    ///
+    /// - the RULER's cell holds the scheme menu, because a ruler needs no
+    ///   caption and the four schemes with no row of their own need
+    ///   somewhere to live;
+    /// - a row that IS a lens — secondary, domains, motifs, B-factor,
+    ///   sequence — draws its name as a button, accent while the panel is
+    ///   coloured by it;
+    /// - every other row draws the caption it always drew.
+    ///
+    /// **THE CLICK DOES WHAT THE CHIP DID, EXACTLY.** The chips set
+    /// `requests.sequenceColouring`, which is chrome: the panel recolours
+    /// and the figure does not, and an exported figure is identical either
+    /// way. Moving a control is not the moment to change what it means, so
+    /// this moves it and nothing else. The `low = ordered` tooltip and
+    /// every row's `.help` are untouched.
+    @ViewBuilder private func gutter(for track: RibbonTrack) -> some View {
+        let name = track == .confidence ? ribbon.confidenceKind.label
+                                        : track.rawValue
+        if track == .ruler, let schemePill {
+            schemePill
+        } else if let scheme = Self.scheme(forTrack: track),
+                  let choose = onChooseColouring {
+            // **THE SEQUENCE ROW CARRIES TWO**, because chemistry and
+            // hydrophobicity are both ways of colouring the same letters
+            // and neither has a row of its own to be the lens for.
+            if track == .sequence {
+                Menu {
+                    ForEach([SequenceColouring.chemistry,
+                             .hydrophobicity], id: \.self) { c in
+                        Button {
+                            choose(c)
+                        } label: {
+                            Label(c.label, systemImage:
+                                    colouring == c ? "checkmark" : "")
+                        }
+                    }
+                } label: {
+                    lensLabel(name, on: colouring == .chemistry
+                                     || colouring == .hydrophobicity)
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+            } else {
+                Button { choose(scheme) } label: {
+                    lensLabel(name, on: colouring == scheme)
+                }
+                .buttonStyle(.plain)
+            }
+        } else {
+            Text(name)
+                .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                .foregroundStyle(swiftUIColour(theme.secondaryText))
+        }
+    }
+
+    /// A row label that is a control: accent and semibold while the panel
+    /// is in its scheme, and underlined on hover so it reads as something
+    /// you can press.
+    ///
+    /// **THE UNDERLINE IS THE ANSWER TO THE ONE ARGUMENT AGAINST THIS
+    /// LAYOUT** — that a grey caption does not look clickable. It appears
+    /// under the pointer, which is where the question gets asked.
+    @ViewBuilder private func lensLabel(_ name: String,
+                                        on: Bool) -> some View {
+        Text(name)
+            .font(.system(size: CGFloat(TypeScale.size(.caption)),
+                          weight: on ? .semibold : .regular))
+            .foregroundStyle(swiftUIColour(on ? theme.accent
+                                              : theme.secondaryText))
+            .underline(hoveredLabel == name, color:
+                        swiftUIColour(theme.secondaryText).opacity(0.6))
+            .onHover { hoveredLabel = $0 ? name : nil }
+            .fixedSize()
+            // **WHERE THE LABEL IS, SO THE GATE CAN PRESS IT.** A control
+            // whose whole claim is that a caption became a button has to
+            // be pressed by something other than the person who wrote it.
+            .background(GeometryReader { geo in
+                Color.clear
+                    .onAppear {
+                        InteractionTest.lensLabelFrames[name] =
+                            geo.frame(in: .global)
+                    }
+                    .onChange(of: geo.frame(in: .global)) { _, f in
+                        InteractionTest.lensLabelFrames[name] = f
+                    }
+            })
+    }
+
     @ViewBuilder private func trackRow(_ track: RibbonTrack) -> some View {
         HStack(spacing: CGFloat(IconMetrics.gridUnit)) {
 
@@ -17954,21 +18159,7 @@ struct RibbonView: View {
                     // low B is a well-ordered atom, a high pLDDT is a
                     // confident prediction — so one label for both would
                     // have inverted one of them.
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(track == .confidence
-                             ? ribbon.confidenceKind.label
-                             : track.rawValue)
-                            .font(.system(
-                                size: CGFloat(TypeScale.size(.caption))))
-                            .foregroundStyle(swiftUIColour(theme.secondaryText))
-                        // **`low = ordered` IS A TOOLTIP NOW, NOT A
-                        // SUBTITLE.** Marc, 2026-11-25: *"remove 'low =
-                        // ordered'"*. It is true and it is worth knowing
-                        // once; a permanent second line under one row of
-                        // six is a caption competing with the data it
-                        // explains. It moved into the row's `.help`, which
-                        // is also what item 9 asked for.
-                    }
+                    gutter(for: track)
                     .frame(width: CGFloat(IconMetrics.gridUnit * 10),
                            alignment: .leading)
                     // **ITEM 9: EVERY ROW SAYS WHAT IT IS.** Six rows of
@@ -18137,8 +18328,8 @@ struct RibbonView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: CGFloat(IconMetrics.gridUnit / 2)) {
-            if let header {
-                header.frame(maxWidth: .infinity, alignment: .leading)
+            if let schemeStrip {
+                schemeStrip.frame(maxWidth: .infinity, alignment: .leading)
             }
             ForEach(tracks, id: \.self) { track in
                 trackRow(track)
@@ -18163,6 +18354,15 @@ struct RibbonView: View {
         // inside a `glassEffect`, and the sequence panel is in every stored
         // figure and every screenshot.
         .glassSurface(theme)
+        // **WHAT THE ROWS ARE ACTUALLY DRAWN BY**, recorded where they are
+        // drawn rather than where the choice is stored: the chips reached
+        // `requests.sequenceColouring` for weeks while `TrackRow` kept its
+        // own default and drew chemistry regardless, and every check then
+        // written asked the stored value.
+        .onAppear { InteractionTest.panelColouring = colouring }
+        .onChange(of: colouring) { _, c in
+            InteractionTest.panelColouring = c
+        }
     }
 }
 

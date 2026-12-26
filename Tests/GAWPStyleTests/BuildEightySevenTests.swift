@@ -1,5 +1,6 @@
 import Testing
 import Foundation
+import CoreGraphics
 @testable import GAWPStyle
 
 /// **THE FIXES MARC REPORTED ON 2026-12-23, EACH HELD BY THE CLAIM IT
@@ -20,41 +21,56 @@ struct BuildEightySevenTests {
     // ------------------------------------------------------------------
     // ITEM 5 — THE RULER.
 
-    /// **A LABELLED COLUMN IS TICKED.**
+    /// **A LABELLED COLUMN IS NAMED BY ITS OWN FIRST DIGIT.**
     ///
     /// Marc, 2026-12-23: *"SER 139 is residue 140 according to the ruler
     /// (aligned with the '1' of '140')"*. He was reading it correctly:
-    /// `drawRuler` centred the number on its cell and gave ticks only to
-    /// the UNLABELLED half-step columns, so a three-character label — over
-    /// a cell the step rule only guarantees is 2.6 pt wide — had no mark
-    /// under it and its first digit sat on the previous residue.
+    /// `drawRuler` centred the number on its cell, so a three-character
+    /// label — over a cell the step rule only guarantees is 2.6 pt wide —
+    /// put its first digit on the residue BEFORE the one it names.
     ///
     /// The selection engine was never wrong: `all SER` finds 90 atoms on
     /// 1ATP and `SER 139` finds 6. `SER 140` finds none because 140 is a
     /// glutamate. The ruler was what sent him to the wrong number.
-    @Test("every labelled ruler column carries a tick of its own")
-    func labelledColumnsAreTicked() throws {
+    ///
+    /// **THE FIRST ANSWER WAS A TICK UNDER EACH LABEL**, and this test
+    /// required one. On 2026-12-26 Marc asked for the ticks to go and for
+    /// PyMOL's rule instead — *"align the first digit to identify the
+    /// residue"* — so requiring a tick would now be requiring the patch
+    /// over the fix. The claim this test exists to hold has not changed:
+    /// **a labelled column is identifiable from the label alone.** What
+    /// satisfies it has.
+    ///
+    /// It asks `RulerLabels` rather than the source now, because the rule
+    /// moved out of the `Canvas` closure and into a function a test can
+    /// call. That is the point of the move: this assertion used to be a
+    /// string match on a drawing call, and it is arithmetic now.
+    @Test("a labelled ruler column is named by its own first digit")
+    func labelledColumnsNameThemselves() throws {
+        let digit: CGFloat = 5.5
+        let cell: CGFloat = 2.6   // the width Marc's report was made at
+        let centre: CGFloat = 400
+        let x = RulerLabels.leadingX(centreOfCell: centre, text: "140",
+                                     digitWidth: digit)
+        let firstDigitCentre = x + digit / 2
+        #expect(abs(firstDigitCentre - centre) < 0.001,
+                "the first digit of `140` sits at \(firstDigitCentre) and the cell it names is centred on \(centre)")
+        // **AND THE DEFECT ITSELF, STATED AS A CONTROL.** Centring the
+        // string is what Marc photographed: at a 2.6 pt cell it moves the
+        // first digit more than two cells to the left, which is why 140
+        // was sitting over 139 and 138.
+        let centredFirstDigit = centre - CGFloat("140".count) * digit / 2
+            + digit / 2
+        let cellsWrong = (centre - centredFirstDigit) / cell
+        #expect(cellsWrong > 2,
+                "centring the string should put the first digit more than two cells off, and it is \(cellsWrong) cells")
+        // **AND NO TICKS, WHICH IS THE 2026-12-26 HALF.**
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
         let ruler = src.components(separatedBy: "static func drawRuler")
         #expect(ruler.count == 2, "drawRuler is not where this test looks")
         let body = ruler.last?.components(separatedBy: "static func").first ?? ""
-        // **THE LABELLED PATH ONLY, WHICH THE FIRST VERSION OF THIS TEST
-        // DID NOT ISOLATE.** It asked for a `context.stroke` anywhere
-        // before the number — and the UNLABELLED half-step tick is drawn
-        // earlier in the same function, so the check passed with the
-        // labelled tick deleted. Caught by inverting it, which is the only
-        // reason it is written this way.
-        //
-        // The guard over unlabelled columns ends in `continue`, so
-        // everything after the last one is the path a LABELLED column
-        // takes, and the tick has to be in there.
-        let labelled = body.components(separatedBy: "continue").last ?? ""
-        let unticked = "a labelled ruler column draws its number with no"
-            + " tick under it, so the string's centre is the only anchor"
-            + " a reader gets — which is how SER 139 read as 140"
-        #expect(body.contains("Text(\"\\(n)\")"),
-                "the ruler no longer draws its numbers")
-        #expect(labelled.contains("context.stroke"), "\(unticked)")
+        #expect(!body.contains("context.stroke"),
+                "the ruler strokes something: the ticks were asked for by name on 2026-12-26 and the digit is the pointer now")
     }
 
     // ------------------------------------------------------------------

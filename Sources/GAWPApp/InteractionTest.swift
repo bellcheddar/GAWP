@@ -497,6 +497,16 @@ enum InteractionTest {
             await theRamachandranDrawsWhenAskedFor(window: window),
             await theCanvasFollowsTheAppearance(),
             await theWindowComesBackWithItsSession(window: window),
+            // **WRITTEN, NEVER CALLED.** Found on 2026-12-26 while moving
+            // the chips it clicks: `theSurfaceChipShowsAndHides` has been
+            // in this file with no caller, so the control it proves has
+            // never once been pressed by the gate. A check nobody runs is
+            // not a weaker check than one that fails -- it is not a check.
+            //
+            // It runs last because it leaves a surface in the figure, and
+            // the checks above read a cartoon.
+            await aRowLabelIsItsOwnColourControl(window: window),
+            await theSurfaceChipShowsAndHides(window: window),
         ]
         for r in results {
             print("\(r.passed ? "ok  " : "FAIL") \(r.name) — \(r.note)")
@@ -1316,13 +1326,35 @@ extension InteractionTest {
     static func theSurfaceChipShowsAndHides(window: NSWindow)
         async -> Result {
         let name = "the surface chip shows a surface and hides it again"
+        let height = window.contentView?.bounds.height ?? 0
+        // **THE CHIPS LIVE BEHIND A PILL NOW**, so this opens the strip
+        // before it looks for one. Marc chose "Labels Are Lenses" on
+        // 2026-12-26: the header row of ten chips went, the row labels
+        // became the colour controls, and the four with no row of their
+        // own moved into a strip the ruler row's pill opens.
+        //
+        // The press is not scaffolding around the real check -- it IS
+        // part of it. If the pill stops opening, no chip is reachable at
+        // all, and this is the thing that would say so.
+        let pill = schemePillRect
+        guard pill != .zero else {
+            return Result(name: name, passed: false,
+                          note: "INCONCLUSIVE: the scheme pill reported no "
+                              + "frame, so the chips cannot be opened")
+        }
+        if surfaceChipRect == .zero {
+            await clickOnce(at: CGPoint(x: pill.midX, y: height - pill.midY),
+                            in: window)
+        }
         let rect = surfaceChipRect
         guard rect != .zero else {
             return Result(name: name, passed: false,
-                          note: "INCONCLUSIVE: the chip reported no frame, "
-                              + "so it is not on screen to click")
+                          note: "pressing the scheme pill at "
+                              + "\(Int(pill.midX)),\(Int(pill.midY)) did "
+                              + "not put the surface chip on screen: the "
+                              + "strip did not open, or it opened without "
+                              + "the chip")
         }
-        let height = window.contentView?.bounds.height ?? 0
         let at = CGPoint(x: rect.midX, y: height - rect.midY)
         statements.removeAll()
         await clickOnce(at: at, in: window)
@@ -1332,19 +1364,86 @@ extension InteractionTest {
                           note: "the first click wrote \(afterOn) — no "
                               + "statement asking for a surface")
         }
-        statements.removeAll()
-        await clickOnce(at: at, in: window)
-        let afterOff = statements
-        guard afterOff.contains(where: { $0.contains("hide the surface") })
-        else {
+        guard surfaceShown else {
             return Result(name: name, passed: false,
-                          note: "the second click wrote \(afterOff) — the "
-                              + "chip did not turn the surface off, which "
-                              + "is half of what was asked for")
+                          note: "the first click wrote \(afterOn) and the "
+                              + "figure still has no surface in it: the "
+                              + "sentence was said and nothing drew it")
+        }
+        // **THE FRAME IS READ AGAIN**, because the first click changed the
+        // figure and anything that reflows the strip moves the chip under
+        // the pointer. Clicking a remembered rectangle twice is how a
+        // harness ends up reporting "the control does nothing" when what
+        // happened is that the control moved.
+        let rect2 = surfaceChipRect
+        let at2 = CGPoint(x: rect2.midX, y: height - rect2.midY)
+        statements.removeAll()
+        await clickOnce(at: at2, in: window)
+        let afterOff = statements
+        // **THE FIGURE, NOT THE SENTENCE.** Off takes two routes and only
+        // one of them says anything: with the card still in the script
+        // `SurfaceToggle.next` withdraws it, and `hide the surface` is
+        // written only when there is no card to withdraw.
+        guard !surfaceShown else {
+            return Result(name: name, passed: false,
+                          note: "the second click, at "
+                              + "\(Int(at2.x)),\(Int(at2.y)) "
+                              + (rect2 == rect ? "(the same place as the "
+                                 + "first)" : "(the chip moved after the "
+                                 + "first click)")
+                              + ", wrote \(afterOff) and left the surface "
+                              + "in the figure — the chip did not turn it "
+                              + "off, which is half of what was asked for")
+        }
+        let how = afterOff.contains(where: { $0.contains("hide the surface") })
+            ? "by saying `hide the surface`"
+            : "by withdrawing the sentence that drew it"
+        return Result(name: name, passed: true,
+                      note: "the scheme pill opened the strip, one click on "
+                          + "the chip wrote `\(afterOn.first ?? "")` and put "
+                          + "a surface in the figure, and a second took it "
+                          + "out again \(how)")
+    }
+
+    /// **A ROW'S NAME IS THE CONTROL FOR COLOURING BY IT.**
+    ///
+    /// Marc, 2026-12-26, picked "Labels Are Lenses" from four concepts:
+    /// *"more intuitive and less cluttered without losing any key
+    /// information."* The header row of ten chips went, and the left-hand
+    /// captions the rows already carried became the controls.
+    ///
+    /// **THE CLAIM IS THAT A CAPTION TURNED INTO A BUTTON**, and the only
+    /// way to know is to press it. This clicks the word `secondary` at
+    /// the frame the label itself reports, and asks the view that DRAWS
+    /// the rows what it is drawing them by -- not the stored request,
+    /// which is the value that was already correct for weeks while
+    /// `TrackRow` ignored it and drew chemistry.
+    static func aRowLabelIsItsOwnColourControl(window: NSWindow)
+        async -> Result {
+        let name = "a row's name colours the panel by that row"
+        let before = panelColouring
+        guard let rect = lensLabelFrames["secondary"] else {
+            return Result(name: name, passed: false,
+                          note: "INCONCLUSIVE: no row label called "
+                              + "`secondary` reported a frame, so there is "
+                              + "nothing to press. Labels seen: "
+                              + "\(lensLabelFrames.keys.sorted())")
+        }
+        let height = window.contentView?.bounds.height ?? 0
+        await clickOnce(at: CGPoint(x: rect.midX, y: height - rect.midY),
+                        in: window)
+        guard panelColouring == .secondary else {
+            return Result(name: name, passed: false,
+                          note: "clicking `secondary` at "
+                              + "\(Int(rect.midX)),\(Int(rect.midY)) left "
+                              + "the rows drawn by \(panelColouring.label) "
+                              + "(they were \(before.label) before): the "
+                              + "label is a caption, not a control")
         }
         return Result(name: name, passed: true,
-                      note: "one click wrote `\(afterOn.first ?? "")`, a "
-                          + "second wrote `\(afterOff.first ?? "")`")
+                      note: "clicking the word `secondary` moved the panel "
+                          + "from \(before.label) to "
+                          + "\(panelColouring.label)")
     }
 
     static func aSplashDoorOpensAStructure(window: NSWindow) async -> Result {
@@ -2748,6 +2847,24 @@ extension InteractionTest {
     /// chip's own drawn frame, so a chip that stops being drawn stops
     /// reporting and the check says so rather than clicking a guess.
     @MainActor static var surfaceChipRect: CGRect = .zero
+
+    /// **THE PILL THAT OPENS THE SCHEME STRIP**, in the ruler row's label
+    /// cell. The chips only exist while it is open, so every check that
+    /// clicks one has to press this first.
+    @MainActor static var schemePillRect: CGRect = .zero
+
+    /// **IS THERE A SURFACE IN THE FIGURE RIGHT NOW**, as the chip itself
+    /// reads it. The chip's two states are not symmetrical in the script
+    /// -- on writes a sentence, off usually withdraws the card that
+    /// sentence made -- so this is what both ends have in common.
+    @MainActor static var surfaceShown = false
+
+    /// Where each row's label sits, keyed by the word it draws.
+    @MainActor static var lensLabelFrames: [String: CGRect] = [:]
+
+    /// The colouring the panel's rows are being drawn by, read off the
+    /// view that draws them.
+    @MainActor static var panelColouring: SequenceColouring = .chemistry
 
     /// How many points the Ramachandran overlay last drew. Zero means the
     /// overlay never ran. See where it is written.

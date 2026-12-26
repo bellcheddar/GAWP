@@ -30567,6 +30567,80 @@ pipeline that ends in `tail` is not.
 
 3,502 tests, 0 failures, 0 skips.
 
+## 1.98 — the digit is the pointer, and the caption is the control
+
+**Unreleased.** Marc asked for four concepts for the sequence panel in a
+single artifact and picked one, and asked separately for the ruler's ticks
+to go.
+
+**THE TICKS ARE GONE.** Both of them: the full-height one under each
+label and the half-height one at every fifth column. They were a patch on
+2026-12-23's *"SER 139 is residue 140 according to the ruler (aligned with
+the 1 of 140)"* — a number drawn centred on its cell spans several cells
+at this panel's widths, so its first digit lands on the residue before the
+one it names. PyMOL's answer is that the first digit IS the pointer, and
+that is what the ruler does now: the digit's own advance box is centred on
+the cell. Not the string's centre, which is the bug, and not the cell's
+leading edge, which at a 3 pt cell and a 5.5 pt digit is the same bug
+mirrored.
+
+| what | before | after |
+|---|---|---|
+| ticks per labelled column | 1 full + 1 half every 5 | 0 |
+| first digit of `140`, at a 3 pt cell | over residue 139 | over residue 140 |
+| residues named, 115-residue window | every 10th | every 5th |
+| the number under the pointer | not drawn | drawn, in the accent |
+
+The rule is `RulerLabels` in `GAWPStyle`, not the `Canvas` closure it
+replaced — the arithmetic it supersedes was in an executable target where
+no test could reach it, which is where the Ramachandran's square sat
+through three repairs. Nine tests, inverted by restoring centred
+anchoring: the anchor and hanging-minus tests fail, the other seven hold.
+
+**AND THE HEADER ROW IS GONE.** Marc chose "Labels Are Lenses" from the
+four concepts. The row labels are the colour controls now, and the four
+schemes with no row of their own live in a strip that the ruler row's pill
+opens.
+
+| the panel | before | after |
+|---|---|---|
+| always-on controls | 10 chips + a title | 1 pill |
+| header row | 28 pt | none |
+| rows, interactions, tooltips | every one | every one |
+| what a colour click means | chrome, no sentence | unchanged |
+
+**THE FIRST BUILD FLOATED THE STRIP OVER THE VIEWPORT**, and the harness
+caught what that costs: the first click reached the surface chip and the
+second, two points away, reached nothing — a SwiftUI overlay outside its
+parent's bounds renders but does not reliably hit-test. Half a control
+worked, and a photograph of it would have shown nothing wrong.
+
+**THE CHECK THAT CAUGHT IT HAD NEVER RUN ONCE.**
+`theSurfaceChipShowsAndHides` sat in `InteractionTest.swift` with no
+caller. Wired in, it failed for a third reason again: it demanded the
+sentence `hide the surface` on the way off, and the way off is usually not
+a sentence — `SurfaceToggle.next` withdraws the card that drew the
+surface. It asserts the figure now, by either route. Two interaction
+checks here, each inverted by building the app without its fix. 12/12 on
+1ATP and on 1UBQ.
+
+**AND THE GATE FOUND TWO MORE ON THE WAY THROUGH**, both of them checks
+that had started describing something else:
+
+- `SessionResetTests` named `schemesOpen` within the hour of its being
+  written. A fresh session would have opened with the strip still down.
+- `SequenceLettersTests` read the first **1400 characters** of `drawRuler`
+  looking for `authorNumber`, and the doc comment explaining why the ticks
+  went pushed the code past it. The numbers were author numbers the whole
+  time. It reads the whole function now — a character count is not a unit
+  of code.
+- `BuildEightySevenTests` required a tick under every label, which was the
+  2026-12-23 patch. The claim it holds is unchanged — *a labelled column is
+  identifiable from the label alone* — and it is arithmetic now rather
+  than a string match on a drawing call.
+
+3,584 tests, 0 failures, CI_RC=0 in 2,028 s.
+
 ## 1.97 — the key the app draws is not the key the tests asked
 
 **Build 97 (1.97).**

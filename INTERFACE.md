@@ -668,3 +668,90 @@ The harness check is the one with teeth: delete `openRama()`'s callers and
 it fails with *"the rama tab never opened"*; restored, 20/20 on 1UBQ. The
 source greps that pinned the old overlay now pin the real wiring, and say
 in their own comment that they have little teeth.
+
+## 2026-12-26 — the ticks went, and the row labels became the controls
+
+Two changes to the sequence panel, from one sitting: Marc asked for four
+concepts in a single artifact — *"The current panel is a little busy, I
+want to make it more intuitive and less cluttered without losing any key
+information. Also, I don't like the ticks, so see if we can align the
+first digit to identify the residue as PyMOL does"*, and then *"Also
+identify ways to make it more interactive with rest of app"*. He read the
+four and chose **Labels Are Lenses**.
+
+**THE NUMBERING RULE SHIPPED FIRST, ON ITS OWN**, because it is the same
+rule under all four concepts. Both ticks are gone — the full-height one
+under each label and the half-height one at every fifth column. They were
+a patch on the defect Marc reported on 2026-12-23: *"SER 139 is residue
+140 according to the ruler (aligned with the 1 of 140)."* A number drawn
+CENTRED on its cell spans several cells at the widths this panel uses, so
+its first digit lands on the residue before the one it names, and a tick
+was added to say which cell was meant. PyMOL does not need one: the first
+digit IS the pointer. `RulerLabels.leadingX` centres the first digit's own
+advance box on the cell, which is not the same as aligning the string's
+leading edge to the cell's — at a 3 pt cell and a 5.5 pt digit, that puts
+the digit's centre 0.4 of a cell to the right and recreates the complaint
+mirrored.
+
+**THE RULE IS IN `GAWPStyle`, NOT IN THE `Canvas` CLOSURE IT REPLACED.**
+The arithmetic it supersedes lived inside `drawRuler`, in an executable
+target, where no test could call it — which is exactly where the
+Ramachandran's square sat through three repairs and four reports.
+`RulerLabelsTests` asks it directly: the anchor, the hanging minus, the
+stride ladder at five widths, a chain starting at 237, a chain starting at
+1 (labelled `1, 10, 20`, not PyMOL's `1, 11, 21`, because round numbers
+are what a paper cites), a numbering break, an insertion code, overlaps at
+five cell widths, and both edges. Inverted by restoring centred anchoring:
+the anchor and minus tests fail, the rest hold.
+
+What replaces the tick's precision is the live label — the ruler under the
+pointer names the residue under the pointer, in the accent, by the same
+rule, and a static label it would overlap fades while it is there.
+
+**THEN THE PANEL.** The header row held the word `sequence` and ten chips
+above six rows whose own left-hand captions named four of the same
+things: `secondary`, `domains`, `motifs`, `B-factor`. The list was written
+twice, once as a control and once as a caption, and the caption was the
+one sitting beside the data it describes. So the captions became the
+controls, the header row went with its 28 pt, and the four schemes with no
+row of their own — Surface, Pocket, Density, Figure Colours — moved into a
+strip that the ruler row's pill opens.
+
+**THE CLICK DOES WHAT THE CHIP DID, EXACTLY.** The chips set
+`requests.sequenceColouring`, which is chrome: the panel recolours and the
+figure does not, and an exported figure is identical either way. Moving a
+control is not the moment to change what it means.
+
+**A ROW IS A LENS ONLY WHERE THE ROW EXISTS**, and that turns out to be
+the right condition rather than a limitation: `tracks` filters to the
+tracks with data, so a structure with no Pfam domains has no `domains` row
+and no way to colour by domain — which would have coloured nothing.
+
+**THE STRIP IS A ROW OF THE PANEL, AND THE FIRST BUILD HAD IT FLOATING.**
+It opened upward over the viewport as an overlay, and the harness caught
+what that costs: the first click reached the surface chip and the second,
+two points away, reached nothing. A SwiftUI overlay drawn outside its
+parent's bounds renders but does not reliably hit-test, so half a control
+worked and a photograph would have shown nothing wrong.
+
+**AND THE CHECK THAT CAUGHT IT HAD NEVER RUN.**
+`InteractionTest.theSurfaceChipShowsAndHides` has been in the file with no
+caller since it was written — a check nobody runs is not a weaker check
+than one that fails, it is not a check. Wired into the suite, it failed
+immediately, and for a third reason again: it required the sentence `hide
+the surface` on the way off, and the way off is usually not a sentence at
+all. `SurfaceToggle.next` WITHDRAWS the card that drew the surface when
+the card is still in the script, and says `hide the surface` only when
+there is none to withdraw. The check asserts the figure now — no surface,
+by either route — and reports which route it took. Asserting the sentence
+would have made a correct undo look like a dead button.
+
+Two checks run in the gate's interaction suite, each inverted by building
+the app without its fix: pressing the pill opens the strip and the chip in
+it both shows and removes a surface; and clicking the word `secondary`
+moves the rows from Motifs to Secondary Structure. The second asks the
+view that DRAWS the rows what it is drawing them by, not the stored
+request — the value that was already correct for weeks in 2026-11 while
+`TrackRow` ignored it and drew chemistry regardless.
+
+12/12 on 1ATP.

@@ -45,8 +45,16 @@ struct SequenceLettersTests {
             Issue.record("the ruler is gone")
             return
         }
-        let body = String(app[r.lowerBound...].prefix(1400))
-        #expect(body.contains("column.authorNumber"),
+        // **THE WHOLE FUNCTION, NOT ITS FIRST 1400 CHARACTERS.** The
+        // window was the test: on 2026-12-26 the ruler's doc comment grew
+        // past it when the ticks came out, and this failed while the
+        // numbers it checks were still author numbers and still correct.
+        // A character count is not a unit of code -- see
+        // `tests-that-measure-the-source`.
+        let after = String(app[r.lowerBound...].dropFirst(
+            "static func drawRuler".count))
+        let body = after.components(separatedBy: "static func").first ?? ""
+        #expect(body.contains("authorNumber"),
                 "the ruler numbers by position, which is not what the grammar resolves")
         #expect(!body.contains("i + 1"),
                 "the ruler looks like it is numbering by index")
