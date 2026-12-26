@@ -1,30 +1,35 @@
-Build 95 (1.95).
+Build 96 (1.96).
 
-EVERY KEY ON THE CANVAS IS A CONTROL
+THE RIGHT MARGIN IS AN ACCORDION
 
-All nine legends a figure can carry now have rows you can click - motifs,
-domains, chains, chemistry, secondary structure, hydrophobicity, B-factor,
-pLDDT, and regions you coloured by name. Click a row to select what it names,
-shift-click to add, option-click to hide everything else. Hovering shows the
-residue range and atom count, with recolour, hide and frame buttons in the row.
+Every section of the right-hand column is now a header row carrying its own
+one-line summary, and one opens at a time. The on-device model, the GPU
+reading and the "in force" summary cost about 230 points of column between
+them before; they cost three lines now.
 
-Every gesture writes an ordinary sentence into the script, so a figure built by
-clicking the key is still reproducible by reading it, and undo works on all of
-it. Three rows stay deliberately inert - chemistry's "other" and the two
-termini - because they name no selectable set.
+What that buys is room for the panel underneath. On a 1000-point window the
+multifunction panel - the Ramachandran plot, the contact matrix, the header,
+the ligands - goes from about 145 points to about 700.
 
-B-factor and pLDDT rows select their own band rather than everything above it,
-which needed a new way to say a range.
+THE RAMACHANDRAN FILLS ITS PANEL
 
-RANGE SELECTION, AND TWO FILTERS THAT SELECTED TOO MUCH
+Reported four times, and the first three repairs each addressed the height.
+The plot was drawn as a square taking whichever dimension was smaller, so
+with the panel expanded it looked right, and with the panel sharing the
+column it threw the width away: a 130-point plot in a 270-point column.
+Both axes are independent now.
 
-"select residues with a B-factor between 20 and 30" now works, and means that
-band. It previously returned the whole structure. So did any sentence of the
-form "with a <property> above <value>" when written with "a" - an article
-stopped the clause being read as a filter at all.
+LEGEND ROWS AND THE SEQUENCE RULER
 
-Hydrophobicity can be selected on as well as coloured by, on the
-Kyte-Doolittle scale the legend names.
+The eye on a legend row is a toggle - click to hide, click again to show -
+and it reads the figure's own state, so hiding something from the command
+line flips the row's eye with it. Each row also has an explicit select
+button beside the palette, hide and centre controls.
 
-Domain names are selectable for the first time: "select residues in the
-Protein kinase domain".
+Domain legends were not selectable in one of the two ways they are drawn.
+They are now.
+
+Right-click any row of the sequence ruler for the same five verbs: select,
+colour, hide, show, and centre on it. It acts on whatever the pointer is
+over, so a right-click part-way through a drag covers the whole range.
+Every one of them writes an ordinary sentence into the script.

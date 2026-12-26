@@ -30567,6 +30567,77 @@ pipeline that ends in `tail` is not.
 
 3,502 tests, 0 failures, 0 skips.
 
+## 1.96 — the margin folds, and the Ramachandran finally fills it
+
+Marc sent eight items on 2026-12-25. Six fixed, one (a surface artifact
+on internal structure) parked at his word — *"Ignore 4 for this build,
+I'll investigate later"* — and one was a design decision.
+
+### The Ramachandran, on its fourth report
+
+The plot was a square taking `min(width, height - caption - gap)`.
+**Expanded, height is the LARGER dimension, so all three previous fixes
+looked right in the state they were tested in.** Collapsed — the rama tab
+sharing the column with annotations, interactions and the model panel —
+height is the smaller, so `min` threw the width away. Measured in the
+real window at 1200x1000: a 130 pt plot in a 270 pt column, 140 pt of it
+black.
+
+The arithmetic is `RamaLayout.plot` now, a free function in `GAWPStyle`,
+because the first three lived inside a `GeometryReader` in an executable
+target where nothing could call them — the only check that could fail was
+a screenshot nobody took of the state that was wrong. Inverting the fix
+fails three assertions.
+
+### The accordion, and a warning that nearly vanished with it
+
+Marc picked Concept 3 of six right-margin layouts. Measured at
+1200x1000, the multifunction panel goes from **about 145 pt to about
+700 pt**.
+
+`MarginState` appends `· not drawn` to a colour row when the figure could
+not draw what was asked. It is the only thing the app says when a
+colouring silently does nothing, **and it had no test** — folding the in
+force box into a header would have taken it off screen with nothing
+failing anywhere. The guard went in first; the shut row carries the
+warning ahead of anything else.
+
+Finding a genuinely unrenderable colouring took two tries. `pLDDT` reads
+the B-factor COLUMN, which 1ATP has, so it draws something meaningless
+rather than nothing. `RMSF` needs several models and 1ATP is single-model
+X-ray.
+
+### Rows and the ruler
+
+The legend eye is a toggle reading `SceneGPUState.hiddenAtoms`, the mask
+the renderer drew with, so it describes the figure rather than the
+overlay's memory of its own clicks. Rows gained an explicit select
+button. Domain legends were dead in ONE OF THEIR TWO BRANCHES — the key
+acted or not depending on whether the structure had subdomains.
+
+The sequence ruler carries the same five verbs on right-click. Only the
+verb travels; `handleRibbon` builds the sentence, because it already
+turns columns into English for clicks and drags.
+
+### Three times I was caught by my own tests
+
+`ReachabilityTests` found nothing outside `GAWPStyle` ever NAMED
+`RibbonCommand` — every use was an inferred `.hide`, so the type could
+have been deleted and the build would have stood. Fixing it exposed worse:
+`RulerMenuTests` RETYPED its five sentences as literals, proving only
+that strings typed twice parse.
+
+Then **I did it again an hour later.** The first `AccordionTests`
+declared its own copy of the enum and the rule. Both now call the shipped
+code.
+
+And `spec-statements.sh` rejected three backticked spans in the 1.95
+entry of this file — written AFTER 1.95's gate went green and committed
+without re-running it, so the check never saw them. Harmless prose; the
+ordering is the defect.
+
+Gate: **3,572 tests across 8 bundles, 0 failures.**
+
 ## 1.95 — every legend row acts, on all four surfaces
 
 **Build 95 (1.95).**
