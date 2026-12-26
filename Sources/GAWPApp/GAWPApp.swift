@@ -11522,8 +11522,29 @@ struct CanvasWorkspace: View {
               let st = try? Canon.parse("select \(phrase)"),
               let object = st.object,
               let sel = try? SelectionEngine(structure: s).resolve(object),
-              sel.count > 0 else { return false }
+              sel.count > 0 else {
+            if InteractionTest.eyeTestRequested {
+                InteractionTest.lastHiddenReading =
+                    "the phrase selects nothing"
+            }
+            return false
+        }
         let hidden = engine?.scene?.hiddenAtoms ?? []
+        // Only under `--eyetest`: this runs for every row of every
+        // legend on every layout pass, and a string built there is
+        // wasted work in a shipped build.
+        if InteractionTest.eyeTestRequested {
+            var covered = 0, total = 0, missing = -1
+            for a in sel.atomIndices {
+                total += 1
+                if hidden.contains(a) { covered += 1 }
+                else if missing < 0 { missing = a }
+            }
+            InteractionTest.lastHiddenReading =
+                "\(covered) of \(total) atom(s) named are in a mask of"
+                + " \(hidden.count); first atom not in the mask:"
+                + " \(missing)"
+        }
         guard !hidden.isEmpty else { return false }
         for a in sel.atomIndices where !hidden.contains(a) { return false }
         return true
@@ -17151,7 +17172,8 @@ struct CanvasWorkspace: View {
                 }
                 if InteractionTest.dragTestSeconds != nil
                     || InteractionTest.moveTestRequested
-                    || InteractionTest.legendTestRequested {
+                    || InteractionTest.legendTestRequested
+                    || InteractionTest.eyeTestRequested {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
                         // **WHERE THE PIVOT AND THE PICTURE ARE**, for
                         // `centreWhileTurning`. The pivot is the camera's
@@ -17225,7 +17247,9 @@ struct CanvasWorkspace: View {
                         InteractionTest.saveShownFrame = {
                             engine.renderer.saveShownTraced(to: $0)
                         }
-                        if InteractionTest.legendTestRequested {
+                        if InteractionTest.eyeTestRequested {
+                            InteractionTest.runEyeTest()
+                        } else if InteractionTest.legendTestRequested {
                             InteractionTest.runLegendTest()
                         } else if let seconds =
                                     InteractionTest.dragTestSeconds {
@@ -20126,12 +20150,46 @@ struct ViewportLegendOverlay: View {
             // region, and bringing the whole structure back because one
             // row was clicked would undo work the user did not mention.
             Button {
-                run?(isHidden ? "show \(phrase)" : "hide \(phrase)")
+                // **ASKED AT THE CLICK, NOT ONLY AT THE RENDER.**
+                //
+                // `isHidden` below is computed while the row is BUILT,
+                // and chooses the glyph. The action asks again, so the
+                // sentence follows the figure as it stands when the
+                // button is pressed rather than as it stood when the row
+                // was last laid out. The two agree in every case
+                // `--eyetest` has produced; where they could not, the
+                // sentence is the one that matters.
+                let nowHidden = hidden?(phrase) ?? false
+                if InteractionTest.eyeTestRequested {
+                    InteractionTest.eyeDecisions.append(
+                        "built isHidden=\(isHidden), at the click"
+                        + " \(nowHidden) — "
+                        + InteractionTest.lastHiddenReading)
+                }
+                run?(nowHidden ? "show \(phrase)" : "hide \(phrase)")
             } label: {
                 Image(systemName: isHidden ? "eye" : "eye.slash")
             }
             .buttonStyle(.plain)
             .help(isHidden ? "show \(phrase)" : "hide \(phrase)")
+            // **WHERE THE EYE IS, SO SOMETHING CAN PRESS IT.**
+            //
+            // Marc asked for a toggle. A toggle has a SECOND click, and
+            // nothing in the project could reach the first: `--legendtest`
+            // clicks the row body, and a synthetic CGEvent click posted
+            // from a script never arrives at all. Without a frame the
+            // only check available was a photograph of the icon, which
+            // shows the glyph and not what pressing it does.
+            .background(GeometryReader { geo in
+                Color.clear
+                    .onAppear {
+                        InteractionTest.legendEyeFrames[phrase] =
+                            geo.frame(in: .global)
+                    }
+                    .onChange(of: geo.frame(in: .global)) { _, f in
+                        InteractionTest.legendEyeFrames[phrase] = f
+                    }
+            })
 
             // **AND AN EXPLICIT SELECT — Marc, 2026-12-25:** *"Add a
             // select icon to the legend rows, which functions to select
@@ -20225,7 +20283,8 @@ struct ViewportLegendOverlay: View {
             // **B — THE ROW'S OWN VERBS**, outside the button: a menu and
             // two buttons nested inside another button would be three
             // controls the outer one swallows.
-            if isHovered, live, let phrase {
+            if isHovered || InteractionTest.showAllLegendControls,
+               live, let phrase {
                 controls(phrase, unit: unit)
             }
         }
@@ -20264,6 +20323,12 @@ struct ViewportLegendOverlay: View {
                 Array(legend.entries[start ..<
                     min(start + Self.rowsPerColumn, legend.entries.count)])
             }
+    }
+
+    /// The phrases this legend's rows can act on, in row order. Written
+    /// where the legend is drawn so it describes what is ON SCREEN.
+    private var livePhrases: [String] {
+        run == nil ? [] : legend.entries.compactMap { $0.selection }
     }
 
     var body: some View {
@@ -20310,6 +20375,13 @@ struct ViewportLegendOverlay: View {
             RoundedRectangle(cornerRadius: unit / 2)
                 .fill(swiftUIColour(theme.chromeGround).opacity(0.9)))
         .padding(unit * 1.5)
+        // Which rows are on screen NOW. `InteractionTest.legendEyeFrames`
+        // accumulates across recolourings, so without this a harness
+        // presses whichever legend was drawn first.
+        .onAppear { InteractionTest.legendPhrasesInView = livePhrases }
+        .onChange(of: livePhrases) { _, p in
+            InteractionTest.legendPhrasesInView = p
+        }
     }
 }
 

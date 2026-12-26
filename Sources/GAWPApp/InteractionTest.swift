@@ -584,6 +584,49 @@ extension InteractionTest {
     /// property and every row came back inert.
     @MainActor static var legendRowLive: [String: Bool] = [:]
 
+    /// Where each row's EYE button is, keyed by the row's phrase.
+    ///
+    /// Recorded for the same reason as `legendRowFrames`: a button that
+    /// nothing can press is a button nothing has checked.
+    @MainActor static var legendEyeFrames: [String: CGRect] = [:]
+
+    /// The live phrases of the legend CURRENTLY on screen, in row order.
+    ///
+    /// `legendEyeFrames` accumulates: a figure recoloured from chain to
+    /// B-factor leaves the chain rows' frames behind, and the first run of
+    /// `--eyetest` duly pressed `chain E` -- a button that had not existed
+    /// for several seconds -- and reported that the click never arrived.
+    /// A frame store with no sense of which legend is showing measures
+    /// whichever legend was showing FIRST.
+    @MainActor static var legendPhrasesInView: [String] = []
+
+    /// What the eye's own question answered last time it was asked.
+    /// A FAIL that says only "the icon did not turn round" names the
+    /// symptom; this names which of the three ways it can fail.
+    @MainActor static var lastHiddenReading = "never asked"
+
+    /// What the eye decided, each time it was pressed, and what it knew
+    /// when it decided. A failure that prints only the final state cannot
+    /// say whether the button was stale or the mask was late.
+    @MainActor static var eyeDecisions: [String] = []
+
+    /// **DRAWS EVERY ROW'S VERBS WITHOUT A POINTER.**
+    ///
+    /// The row's four icons appear on hover, and hover needs a real
+    /// cursor over a real window. This machine cannot provide one -- see
+    /// `runChecks`, which deleted eleven pointer-dependent checks for
+    /// exactly that reason -- and warping the user's own cursor during a
+    /// gate run is not an acceptable substitute.
+    ///
+    /// So `--eyetest` renders them unconditionally. **Only the VISIBILITY
+    /// gate differs from the shipped build**: the button, its action, the
+    /// sentence it writes, the hidden-atom mask it reads back and the
+    /// glyph it chooses are all the real code, pressed through the real
+    /// responder chain.
+    @MainActor static var showAllLegendControls: Bool {
+        CommandLine.arguments.contains("--eyetest")
+    }
+
     /// Sentences the legend has written, counted where `run` is called.
     @MainActor static var legendSentences = 0
     /// **THE CONTROL.** Taps ARRIVING at a row, counted before anything
@@ -4690,6 +4733,101 @@ extension InteractionTest {
         }
         print("legend    OK — clicking \u{201C}\(label)\u{201D} wrote"
               + " \u{201C}\(sentence)\u{201D}")
+        exit(0)
+    }
+
+    /// **`--eyetest`: IS THE EYE A TOGGLE?**
+    ///
+    /// Marc, 2026-12-25: *"The eye icon in the legend should function as
+    /// a toggle, click once to hide, click a second time to show."*
+    ///
+    /// The first click is easy to believe and easy to get wrong; the
+    /// SECOND is the whole request, and it cannot be faked. The button
+    /// chooses its sentence from `hidden?(phrase)`, which asks the
+    /// renderer's own `hiddenAtoms` mask rather than any memory this view
+    /// keeps of its own clicks. So a second click that writes `show` is
+    /// proof that the first click's `hide` reached the renderer, that the
+    /// mask came back, and that the icon turned round. A toggle that
+    /// remembered its clicks would pass a weaker check and still point
+    /// the wrong way after `show everything`.
+    static var eyeTestRequested: Bool {
+        CommandLine.arguments.contains("--eyetest")
+    }
+
+    static func runEyeTest() {
+        Task { @MainActor in await eyeTest() }
+    }
+
+    private static func eyeTest() async {
+        guard let window = NSApplication.shared.windows.first(
+                where: { $0.isVisible }) else {
+            print("eye       COULD NOT MEASURE — no visible window")
+            exit(2)
+        }
+        await settle(2.0)
+        guard !legendEyeFrames.isEmpty else {
+            print("eye       FAIL — no legend row reported an eye button,"
+                  + " so there was nothing to press")
+            exit(1)
+        }
+        // The first row of the legend ON SCREEN that reported an eye,
+        // never merely the first key in the store.
+        guard let phrase = legendPhrasesInView.first(
+                  where: { legendEyeFrames[$0] != nil }),
+              let rect = legendEyeFrames[phrase] else {
+            print("eye       FAIL — none of the \(legendPhrasesInView.count)"
+                  + " row(s) on screen reported an eye button; the"
+                  + " \(legendEyeFrames.count) frame(s) on record all"
+                  + " belong to a legend that is no longer showing")
+            exit(1)
+        }
+        // Flip the y: SwiftUI reports top-left origin, `NSEvent.mouseEvent`
+        // wants bottom-left. The legend test was written once without this
+        // and clicked the sky.
+        let height = window.contentView?.bounds.height ?? 0
+        let at = CGPoint(x: rect.midX, y: height - rect.midY)
+        print("eye       \(legendEyeFrames.count) eye button(s); pressing"
+              + " the one for \u{201C}\(phrase)\u{201D} at"
+              + " \(Int(at.x)),\(Int(at.y))")
+
+        func press() async -> String? {
+            let before = legendSentences
+            post(.leftMouseDown, at: at, in: window)
+            await settle(0.08)
+            post(.leftMouseUp, at: at, in: window)
+            await settle(1.5)
+            return legendSentences > before ? lastLegendSentence : nil
+        }
+
+        guard let first = await press() else {
+            print("eye       FAIL — the first press wrote no sentence at"
+                  + " all; the click never reached the button")
+            exit(1)
+        }
+        guard first == "hide \(phrase)" else {
+            print("eye       FAIL — the first press wrote"
+                  + " \u{201C}\(first)\u{201D}, not"
+                  + " \u{201C}hide \(phrase)\u{201D}")
+            exit(1)
+        }
+        guard let second = await press() else {
+            print("eye       FAIL — the second press wrote nothing. The"
+                  + " eye hid the region and then stopped being a"
+                  + " control, which is the defect Marc reported.")
+            exit(1)
+        }
+        for (i, d) in eyeDecisions.enumerated() {
+            print("eye       press \(i + 1): \(d)")
+        }
+        guard second == "show \(phrase)" else {
+            print("eye       FAIL — the second press wrote"
+                  + " \u{201C}\(second)\u{201D}. The icon did not turn"
+                  + " round. The mask says: \(lastHiddenReading)")
+            exit(1)
+        }
+        print("eye       OK — two presses wrote"
+              + " \u{201C}\(first)\u{201D} then"
+              + " \u{201C}\(second)\u{201D}")
         exit(0)
     }
 

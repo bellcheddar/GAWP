@@ -1456,6 +1456,27 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   fi
   grep "^legend    OK" /tmp/gawp-ci-legend-ramp.log
 
+  # **AND THE EYE IS A TOGGLE, WHICH TAKES TWO PRESSES TO SHOW.**
+  #
+  # Marc, 2026-12-25: "click once to hide, click a second time to show."
+  # The first press is easy to believe. The second cannot be faked: the
+  # button chooses its sentence from the renderer's hidden-atom mask, so a
+  # second press that writes `show` proves the first press reached the
+  # renderer and the answer came back.
+  #
+  # It shipped in 1.96 writing `hide` twice, because the mask was taken
+  # from the IMPOSTOR DRAW LIST -- which atoms are drawn as balls -- rather
+  # than from `inFigure`. A cartooned protein draws no balls.
+  stage "legend eye toggles"
+  if ! ./build/GAWP.app/Contents/MacOS/GAWP -ApplePersistenceIgnoreState YES \
+        --window 1440x900 --open 1atp --run "colour the protein by B-factor" \
+        --eyetest > /tmp/gawp-ci-eye.log 2>&1; then
+    echo "ci        the legend eye is not a toggle:"
+    grep "^eye" /tmp/gawp-ci-eye.log || tail -5 /tmp/gawp-ci-eye.log
+    exit 1
+  fi
+  grep "^eye       OK" /tmp/gawp-ci-eye.log
+
   # THE CHROME RENDER, which nothing exercised until now.
   #
   # **NOT THE STORE SCREENSHOT PATH**, whatever this comment used to say. It

@@ -630,6 +630,16 @@ public enum SceneRenderer {
             }
         }
         let inFigure = visible
+        // **WHAT THE EYE READS.**
+        //
+        // Taken here, with the hides applied and no style yet, because
+        // this is the only point where the mask answers "is this atom in
+        // the figure" rather than "is it drawn by the pass I am writing".
+        // Marc asked the legend's eye to be a toggle; a toggle has to ask
+        // the figure which way round it is, and `--eyetest` found it
+        // asking the wrong array.
+        var hiddenNow: Set<Int> = []
+        for (i, v) in inFigure.enumerated() where !v { hiddenNow.insert(i) }
 
         /// Atoms a surface was built over, for framing.
         ///
@@ -2479,11 +2489,20 @@ public enum SceneRenderer {
         // so a click can resolve to one. This is the draw list, and it is
         // the only number that answers "are there spheres in the picture".
         state.drawnAtoms = visible.filter { $0 }.count
-        // Set from the SAME mask in the same pass, so the two cannot
-        // disagree about what is on screen.
-        var hidden: Set<Int> = []
-        for (i, v) in visible.enumerated() where !v { hidden.insert(i) }
-        state.hiddenAtoms = hidden
+        // **`hiddenAtoms` IS SET FROM `inFigure`, NOT FROM HERE.**
+        //
+        // It was set from this mask, one line below `drawnAtoms`, on the
+        // reasoning that two numbers from one mask cannot disagree. They
+        // cannot -- but `visible` has stopped meaning "in the figure" by
+        // this point: the comment directly above says so, and this is the
+        // IMPOSTOR DRAW LIST. A cartooned protein draws no spheres, so
+        // every residue in it counted as hidden and the eye's question
+        // was answered by which atoms happen to be balls.
+        //
+        // See where `inFigure` is taken: right after the hides and before
+        // any style, the one point at which the array means what was
+        // asked for.
+        state.hiddenAtoms = hiddenNow
 
         // ANNOTATION.md §7 — the model-honesty texture.
         //
