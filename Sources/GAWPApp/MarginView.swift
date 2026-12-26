@@ -302,6 +302,21 @@ struct MarginView: View {
     @State private var featureOpen =
         CommandLine.arguments.contains("--expand")
 
+    /// **ONE SECTION OPEN AT A TIME — Marc, 2026-12-25.**
+    ///
+    /// He chose the accordion from the six right-margin concepts, asking
+    /// for *"better organization, more minimized sections so there is
+    /// more room for the multifunction panel"*.
+    ///
+    /// It starts on `.features`, so the multifunction panel is what the
+    /// column shows at rest -- that is the panel the room is being freed
+    /// FOR, so it is the one that gets it by default.
+    ///
+    /// Not optional: shutting the open section falls back to `.features`
+    /// rather than to nothing. A column with every section shut is a
+    /// column of headings, which is less use than any one of them open.
+    @State private var openSection: MarginSection = .features
+
     @ViewBuilder private var lines: some View {
         // **LAZY ONLY WHEN THERE IS A SCROLL VIEW TO BE LAZY IN.**
         //
@@ -388,6 +403,74 @@ struct MarginView: View {
     /// glowing "ready" in those cases would be the plausible wrong answer
     /// R2 forbids, about the one feature a user cannot check for
     /// themselves, so an unavailable model says so and the cells stay dark.
+    /// **WHAT THE `in force` ROW SAYS WHEN IT IS SHUT.**
+    ///
+    /// **THE WARNING COMES FIRST.** `MarginState` marks a colouring the
+    /// figure could not draw with `· not drawn`, and it is the only thing
+    /// the app says when a colouring silently did nothing. Folding the
+    /// box into a header would have taken it off the screen -- and when
+    /// this was planned it had NO TEST, so nothing would have failed.
+    /// `NotDrawnWarningTests` guards the warning itself; this carries it
+    /// into the one line that is left when the box is shut.
+    ///
+    /// A count would have been the regression wearing a feature's face.
+    private var inForceSummary: String {
+        if state.contains(where: { $0.detail.contains("not drawn") }) {
+            return "· not drawn"
+        }
+        // Otherwise the shortest true thing: what is being shown.
+        return state.first { $0.label == "shown" }?.detail
+            ?? "\(state.count) in force"
+    }
+
+    /// The meters already compute their own reading; the summary is the
+    /// same text their open header shows, so shut and open cannot
+    /// disagree about what the model or the GPU is doing.
+    /// What the on-device model row says, open or shut.
+    static func meterSummary() -> String {
+        let reading = meterReading()
+        if reading.activity > 0.99 { return "asking" }
+        if reading.calls == 0 {
+            return OnDeviceTranslator.isAvailable ? "ready" : "unavailable"
+        }
+        return String(format: "%.0f ms", reading.duration * 1000)
+    }
+
+    /// What the GPU row says, open or shut. `gpuText` already builds it.
+    static func gpuSummary() -> String { gpuText(gpuReading()).label }
+
+    /// **ONE SECTION, OPEN OR SHUT.**
+    ///
+    /// Built on `marginPanelHead`, the header every other panel in this
+    /// column already uses, rather than a second header style -- two ways
+    /// of drawing the same row is how a margin stops looking like one
+    /// thing.
+    @ViewBuilder
+    private func accordion<Content: View>(
+        _ section: MarginSection, _ title: String, _ summary: String,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        let open = openSection == section
+        VStack(alignment: .leading, spacing: 5) {
+            Button {
+                openSection = MarginSection.open(tapping: section,
+                                                 open: openSection)
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: open ? "chevron.down" : "chevron.right")
+                        .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                        .foregroundStyle(swiftUIColour(theme.secondaryText))
+                    marginPanelHead(title, open ? nil : summary, theme: theme)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(title), \(summary)")
+            .accessibilityValue(open ? "expanded" : "collapsed")
+            if open { content() }
+        }
+    }
+
     @ViewBuilder private var modelMeter: some View {
         // Read through a function because a `@ViewBuilder` takes views,
         // not statements: `_ = meter.pulse` on its own line is a `()` the
@@ -405,12 +488,10 @@ struct MarginView: View {
                                       weight: .semibold))
                         .foregroundStyle(swiftUIColour(theme.accent))
                     Spacer(minLength: 0)
-                    Text(activity > 0.99
-                         ? "asking"
-                         : reading.calls == 0
-                           ? (ready ? "ready" : "unavailable")
-                           : String(format: "%.0f ms",
-                                    reading.duration * 1000))
+                    // **ONE SPELLING.** The accordion's shut row shows
+                    // this same text, so open and shut cannot disagree
+                    // about what the model is doing.
+                    Text(Self.meterSummary())
                         .font(.system(size: CGFloat(TypeScale.size(.caption))))
                         .monospacedDigit()
                         .foregroundStyle(swiftUIColour(theme.secondaryText))
@@ -753,9 +834,24 @@ struct MarginView: View {
             // it: it sits exactly where it sat when it scrolled.
             VStack(alignment: .leading,
                    spacing: CGFloat(IconMetrics.gridUnit)) {
-                modelMeter
-                gpuMeter
-                stateSection
+                // **THE THREE PINNED BOXES ARE HEADER ROWS NOW.** Marc
+                // chose the accordion on 2026-12-25, asking for *"more
+                // minimized sections so there is more room for the
+                // multifunction panel"*. These three cost about 230 pt of
+                // column between them and were the bulk of what the
+                // multifunction panel was missing; each is one line until
+                // it is asked for.
+                accordion(.model, "on-device model", Self.meterSummary()) {
+                    modelMeter
+                }
+                accordion(.gpu, "GPU", Self.gpuSummary()) {
+                    gpuMeter
+                }
+                if !state.isEmpty {
+                    accordion(.inForce, "in force", inForceSummary) {
+                        stateSection
+                    }
+                }
             }
             .padding(.top, CGFloat(IconMetrics.gridUnit))
             // **FOUR PANELS, A QUARTER EACH.** Marc, 2026-11-29, after
@@ -800,19 +896,30 @@ struct MarginView: View {
                 // child because the margin divides the column between
                 // greedy siblings, and a child holding all three takes one
                 // share and stacks them inside it.
-                AnnotationsPanel(theme: theme, annotations: annotations,
-                                 offline: offline, onOpen: onOpen,
-                                 onStatement: onStatement)
-                    .equatable()
-                    .frame(maxHeight: featureOpen ? 0 : .infinity)
-                    .opacity(featureOpen ? 0 : 1)
-                    .clipped()
-                InteractionsPanel(theme: theme, interactions: interactions,
-                                  onOpen: onOpen)
-                    .equatable()
-                    .frame(maxHeight: featureOpen ? 0 : .infinity)
-                    .opacity(featureOpen ? 0 : 1)
-                    .clipped()
+                accordion(.annotations, "annotations",
+                          annotations.isEmpty ? "no structure"
+                            : "\(annotations.filter(\.isLive).count) of \(annotations.count)") {
+                    // **NO `featureOpen` GATE ANY MORE.** It hid these
+                    // two whenever the feature panel was expanded, which
+                    // the accordion now decides: a section is drawn when
+                    // it is the open one and not otherwise. Two rules for
+                    // one question is how a panel ends up both hidden and
+                    // shown.
+                    AnnotationsPanel(head: false,
+                                     theme: theme, annotations: annotations,
+                                     offline: offline, onOpen: onOpen,
+                                     onStatement: onStatement)
+                        .equatable()
+                }
+                accordion(.interactions, "interactions",
+                          interactions.isEmpty ? "no ligand"
+                            : "\(interactions.count) kinds") {
+                    InteractionsPanel(head: false,
+                                      theme: theme,
+                                      interactions: interactions,
+                                      onOpen: onOpen)
+                        .equatable()
+                }
                 // **THE MODEL PANEL IS PINNED TO THE BOTTOM.** Marc,
                 // 2026-12-10: *"the model panel at the bottom (with
                 // padding), and fill the remaining space with the other
@@ -1879,6 +1986,12 @@ private func marginPanelHead(_ title: String, _ trailing: String?,
                     .font(.system(size: CGFloat(TypeScale.size(.caption))))
                     .monospacedDigit()
                     .foregroundStyle(swiftUIColour(theme.secondaryText))
+                    // **ONE LINE.** `in force` summarises to the whole
+                    // styles clause, which wrapped to two lines and gave
+                    // back some of the room the accordion had just freed.
+                    // A summary that grows is not a summary.
+                    .lineLimit(1)
+                    .truncationMode(.tail)
             }
         }
     }
@@ -1926,6 +2039,10 @@ private func marginPanelHead(_ title: String, _ trailing: String?,
 /// reason they never did — folding changes what the reader can see and
 /// nothing about the figure, so §1 has no claim on it.
 private struct AnnotationsPanel: View, Equatable {
+    /// False when an accordion row above is already naming this section,
+    /// so one section never carries two headers.
+    var head: Bool = true
+
     let theme: Theme
     let annotations: [MarginPanels.Chip]
     let offline: Bool
@@ -2065,6 +2182,10 @@ private struct AnnotationsPanel: View, Equatable {
 /// The contacts a chosen ligand makes. See `AnnotationsPanel` for why this
 /// is a view of its own and what it cost not to be.
 private struct InteractionsPanel: View, Equatable {
+    /// False when an accordion row above is already naming this section,
+    /// so one section never carries two headers.
+    var head: Bool = true
+
     let theme: Theme
     let interactions: [Interactions.Kind]
     let onOpen: ([String]) -> Void
@@ -2076,9 +2197,11 @@ private struct InteractionsPanel: View, Equatable {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            marginPanelHead("interactions",
-                      interactions.isEmpty ? "no ligand" : nil,
-                            theme: theme)
+            if head {
+                marginPanelHead("interactions",
+                                interactions.isEmpty ? "no ligand" : nil,
+                                theme: theme)
+            }
             ScrollView {
                 VStack(alignment: .leading, spacing: 3) {
                     ForEach(interactions) { kind in

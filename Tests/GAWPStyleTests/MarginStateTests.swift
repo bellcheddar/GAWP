@@ -2,6 +2,7 @@
 import Testing
 import Foundation
 import GAWPGrammar
+import GAWPData
 @testable import GAWPStyle
 
 @Suite("the state header, derived from the scene")
@@ -176,5 +177,58 @@ struct MarginStateWiringTests {
         let view = try AppSurfaceTests.code(at: "Sources/GAWPApp/MarginView.swift")
         #expect(view.contains("if !subjects.isEmpty && !snapshot {"),
                 "the filter chips would appear in an exported figure")
+    }
+}
+
+/// **THE ONLY PLACE THE APP SAYS A COLOURING DID NOT TAKE — 2026-12-25.**
+///
+/// `MarginState` appends `· not drawn` to a colour row when
+/// `ColourScheme.indices(for:in:)` cannot produce indices, which is the
+/// app's whole answer to "I asked for that colouring and the figure did
+/// not change". Nothing else says it.
+///
+/// **IT HAD NO TEST.** Found while planning the right-margin accordion
+/// Marc chose on 2026-12-25: collapsing the in-force box into a header
+/// would have taken this warning off the screen and NOTHING WOULD HAVE
+/// FAILED. The guard goes in before the box can be collapsed, so the
+/// collapsed summary has to carry it.
+@Suite("a colouring that did not take says so")
+struct NotDrawnWarningTests {
+    /// A structure with no B-factors at all, so colouring by them cannot
+    /// produce indices and the figure does not change.
+    static func structure() throws -> Structure {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        return try MMCIFReader().read(contentsOf: root
+            .appendingPathComponent("fixtures/cif/1atp.cif"))
+    }
+
+    @Test("a colouring the figure cannot draw is marked, not reported as done")
+    func unrenderableColouringIsMarked() throws {
+        let s = try Self.structure()
+        // **NOT pLDDT.** That reads the B-factor COLUMN, which 1ATP has,
+        // so it draws something -- meaningless, but drawn. RMSF needs
+        // several models and 1ATP is single-model X-ray, so
+        // `RMSF.perResidue` returns nil and the figure cannot change.
+        let scene = MarginStateTests.scene(["colour the protein by RMSF"])
+        let rows = MarginState.rows(of: scene, in: s)
+        let colour = rows.first { $0.label == "colour" }
+        let detail = colour?.detail ?? "(no colour row at all)"
+        #expect(detail.contains("not drawn"),
+                "the margin says `\(detail)` for a colouring 1ATP cannot draw; a reader is told it worked")
+    }
+
+    /// **THE POSITIVE CONTROL.** A metric blind to its own case would
+    /// mark everything, which is no more useful than marking nothing.
+    @Test("a colouring that does draw is not marked")
+    func renderableColouringIsNotMarked() throws {
+        let s = try Self.structure()
+        let scene = MarginStateTests.scene(["colour the protein by B-factor"])
+        let rows = MarginState.rows(of: scene, in: s)
+        let colour = rows.first { $0.label == "colour" }
+        let detail = colour?.detail ?? ""
+        #expect(!detail.contains("not drawn"),
+                "1ATP has B-factors and the margin still says `\(detail)`")
     }
 }
