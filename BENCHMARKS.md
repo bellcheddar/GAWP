@@ -30638,6 +30638,21 @@ ordering is the defect.
 
 Gate: **3,572 tests across 8 bundles, 0 failures.**
 
+**Build 96 (1.96).**
+
+| surface | state |
+|---|---|
+| gawp.mdeller.com | live; the **served** zip reads back CFBundleVersion 96 at 27,444,164 bytes |
+| TestFlight | build 96 VALID, internal IN_BETA_TESTING |
+| GitHub | `main` at `50209482`, tag `build-1.96` |
+| **App Store review** | **1.96 WAITING_FOR_REVIEW**, submitted 2026-12-26T09:06:05, submission `81df728f` |
+
+Marc: *"Put 96 for review"*. 1.95 had been waiting since 21:17 the night
+before and had to be withdrawn to make the record editable; the review
+notes were rewritten to name build 96 and read back from Apple at 3,885
+characters before the submission went in, because `listing.sh` refuses
+the write while a record is in review AND EXITS 0, so nothing retries it.
+
 ## 1.95 — every legend row acts, on all four surfaces
 
 **Build 95 (1.95).**
