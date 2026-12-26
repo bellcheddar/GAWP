@@ -1434,6 +1434,28 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   fi
   grep "^legend    OK" /tmp/gawp-ci-legend.log
 
+  # **AND A RAMP LEGEND, WHICH IS A DIFFERENT OBJECT.**
+  #
+  # 7rpz above draws a MOTIF key, built by `ColourScheme` and handed to the
+  # overlay as it stands. A continuous key is built by `Ramp.legend()` on a
+  # copy with the domain rebound to the structure, and that copy dropped
+  # `selectProperty` for the whole of 1.96: every row of the B-factor key had
+  # no phrase, so no row offered a gesture and hovering one showed nothing.
+  #
+  # The gate was green throughout, because this stage only ever clicked the
+  # motif key and `EveryLegendRowTests` only ever asked the ramp CONSTANT,
+  # which no figure contains. One stage per KIND of legend, not one stage.
+  stage "legend click, ramp"
+  if ! ./build/GAWP.app/Contents/MacOS/GAWP -ApplePersistenceIgnoreState YES \
+        --window 1440x900 --open 1atp --run "colour the protein by B-factor" \
+        --legendtest > /tmp/gawp-ci-legend-ramp.log 2>&1; then
+    echo "ci        a click on a ramp legend row did not select anything:"
+    grep "^legend" /tmp/gawp-ci-legend-ramp.log \
+      || tail -5 /tmp/gawp-ci-legend-ramp.log
+    exit 1
+  fi
+  grep "^legend    OK" /tmp/gawp-ci-legend-ramp.log
+
   # THE CHROME RENDER, which nothing exercised until now.
   #
   # **NOT THE STORE SCREENSHOT PATH**, whatever this comment used to say. It

@@ -572,6 +572,18 @@ extension InteractionTest {
     /// writes it, which is this project's commonest defect by a distance.
     @MainActor static var legendRowFrames: [String: CGRect] = [:]
 
+    /// **WHETHER EACH ROW CAN BE CLICKED AT ALL**, recorded where the
+    /// view computes it.
+    ///
+    /// A row with no phrase is `.disabled`, so the Button refuses the
+    /// click and `legendTaps` stays at zero -- which reads exactly like a
+    /// click that missed. On 2026-12-26 it took a rebuild and a sequence
+    /// of photographs to tell the two apart, because the harness reported
+    /// *"Hit-testing or the point, not the wiring"* for a row whose real
+    /// defect was that `withDomain` had dropped the ramp's select
+    /// property and every row came back inert.
+    @MainActor static var legendRowLive: [String: Bool] = [:]
+
     /// Sentences the legend has written, counted where `run` is called.
     @MainActor static var legendSentences = 0
     /// **THE CONTROL.** Taps ARRIVING at a row, counted before anything
@@ -4652,11 +4664,16 @@ extension InteractionTest {
             // and the first version of this message named only one of
             // them — it reported "not wired to `run`" on a run where
             // the click never reached the row at all.
-            if legendTaps == 0 {
+            if legendTaps == 0, legendRowLive[label] == false {
+                print("legend    FAIL — \u{201C}\(label)\u{201D} carries"
+                      + " no phrase, so the row is disabled and the click"
+                      + " was refused. The legend was built without"
+                      + " selections; the click path is fine.")
+            } else if legendTaps == 0 {
                 print("legend    FAIL — 0 taps arrived at"
-                      + " \u{201C}\(label)\u{201D}: the click never"
-                      + " reached the row. Hit-testing or the point,"
-                      + " not the wiring.")
+                      + " \u{201C}\(label)\u{201D}, which IS live: the"
+                      + " click never reached the row. Hit-testing or the"
+                      + " point, not the wiring.")
             } else {
                 print("legend    FAIL — \(legendTaps) tap(s) arrived at"
                       + " \u{201C}\(label)\u{201D} and none wrote a"

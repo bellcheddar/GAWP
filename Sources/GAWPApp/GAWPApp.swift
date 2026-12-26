@@ -20243,6 +20243,7 @@ struct ViewportLegendOverlay: View {
                 .onAppear {
                     InteractionTest.legendRowFrames[entry.label] =
                         geo.frame(in: .global)
+                    InteractionTest.legendRowLive[entry.label] = live
                 }
                 .onChange(of: geo.frame(in: .global)) { _, f in
                     InteractionTest.legendRowFrames[entry.label] = f
