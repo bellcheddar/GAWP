@@ -113,6 +113,20 @@ struct EveryLegendRowTests {
             .init(which: "B-factor ramp",
                   legend: Ramps.bFactor.legend(), s: s),
             .init(which: "pLDDT ramp", legend: Ramps.pLDDT.legend(), s: s),
+            // **AND THE REBOUND COPIES, WHICH ARE WHAT THE APP DRAWS.**
+            //
+            // `SceneRenderer` calls `withDomain` to put the ramp on the
+            // structure's measured range before it builds a legend, so the
+            // two cases above describe an object no figure contains. They
+            // passed through the whole of 1.96 while the B-factor key on
+            // screen offered no row gesture at all, because `withDomain`
+            // dropped `selectProperty`. See `RampDomainSelectionTests`.
+            .init(which: "B-factor ramp, domain rebound",
+                  legend: Ramps.bFactor.withDomain(min: 1, max: 100)
+                      .legend(), s: s),
+            .init(which: "pLDDT ramp, domain rebound",
+                  legend: Ramps.pLDDT.withDomain(min: 0, max: 100)
+                      .legend(), s: s),
         ]
         if let ml = ColourScheme.motifLegend(m) {
             out.append(.init(which: "motif", legend: ml, s: m))
@@ -175,9 +189,12 @@ struct EveryLegendRowTests {
                 // is below 100, so `above 100` correctly selects nothing.
                 // Narrowed to the LAST row of a ramp whose phrase is
                 // open-ended, so an empty row anywhere else still fails.
+                // `contains`, not `hasSuffix`: the rebound copies are
+                // named "... ramp, domain rebound" and are ramps for this
+                // purpose too.
                 case .atoms(0) where phrase.contains(" above ")
                     && e.label == legend.entries.last?.label
-                    && which.hasSuffix("ramp"):
+                    && which.contains("ramp"):
                     inert += 1
                 case .atoms(let n) where n == c.s.atomCount:
                     broken.append("\(which)/\(e.label): `\(phrase)` selects"

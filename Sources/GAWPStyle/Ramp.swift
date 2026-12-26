@@ -210,10 +210,29 @@ public struct Ramp: Sendable, Equatable {
 
     /// Rebinds the domain, which is how `colour by PAE from 0 to 30` works and
     /// how two structures are forced onto one shared scale.
+    ///
+    /// **IT CARRIES `selectProperty` ACROSS, and for ten days it did not.**
+    ///
+    /// Marc, 2026-12-25: *"B-factor and Domains legend does NOT have the
+    /// row icons."* The shipped `Ramps.bFactor` says `.selecting("B-factor")`
+    /// and `EveryLegendRowTests` asked `Ramps.bFactor.legend()` and found
+    /// every row selectable. **The app never draws that ramp.** It rebinds
+    /// the domain to the structure's real range first, and this method
+    /// built a fresh `Ramp` through the memberwise initialiser, which has
+    /// no `selectProperty` parameter — so the legend the user saw had nil
+    /// on every row, `live` was false, and no row ever showed an icon.
+    ///
+    /// A field added after an initialiser is written is dropped silently by
+    /// every explicit construction of that type, and the compiler says
+    /// nothing because the default makes the call legal. The test was green
+    /// the whole time because it measured the CONSTANT and the figure is
+    /// drawn from a COPY.
     public func withDomain(min lo: Float, max hi: Float) -> Ramp {
-        Ramp(name: name, kind: kind, stops: stops, bands: bands,
-             domain: (lo, hi), centre: centre, units: units,
-             convention: convention, threshold: threshold)
+        var copy = Ramp(name: name, kind: kind, stops: stops, bands: bands,
+                        domain: (lo, hi), centre: centre, units: units,
+                        convention: convention, threshold: threshold)
+        copy.selectProperty = selectProperty
+        return copy
     }
 
     /// Whether perceived lightness rises or falls monotonically along the ramp.
