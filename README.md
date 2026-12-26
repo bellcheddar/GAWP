@@ -321,7 +321,7 @@ language and data acceptance checks, **100** on the figures.
 
 ### Download it
 
-**[Download GAWP 1.96 for macOS](https://gawp.mdeller.com/download/GAWP-latest.zip)** — 27 MB,
+**[Download GAWP 1.97 for macOS](https://gawp.mdeller.com/download/GAWP-latest.zip)** — 27 MB,
 signed and **notarized by Apple**, no account of any kind needed. The same link
 and a per-version one live on
 **[gawp.mdeller.com](https://gawp.mdeller.com)**.
@@ -333,11 +333,11 @@ without any right-click trick.
 
 | | |
 |---|---|
-| version | 1.96 (build 96) |
-| file | `GAWP-1.96.zip` |
-| SHA-256 | `1f88926995fbc98d15e7ba0da2f70b173a2f96546b0a9cdaa2f1b4af987daf43` |
+| version | 1.97 (build 97) |
+| file | `GAWP-1.97.zip` |
+| SHA-256 | `eb2eb7f8dc73edefdfa65e3fead8b4c328cb027225cf1dd622fad3a1953f771b` |
 
-Verify it before you open it if you like: `shasum -a 256 GAWP-1.96.zip`.
+Verify it before you open it if you like: `shasum -a 256 GAWP-1.97.zip`.
 
 ### Or from the App Store
 

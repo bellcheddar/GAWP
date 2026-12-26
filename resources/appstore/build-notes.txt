@@ -1,37 +1,34 @@
-GAWP 1.96 (96) — recent changes
+GAWP 1.97 (97) — recent changes
 
-Build 96 (1.96).
+Build 97 (1.97).
 
-THE RIGHT MARGIN IS AN ACCORDION
+THE LEGEND ROWS ACT, AND THIS TIME THEY WERE CHECKED BY PRESSING THEM
 
-Every section of the right-hand column is now a header row carrying its own
-one-line summary, and one opens at a time. The on-device model, the GPU
-reading and the "in force" summary cost about 230 points of column between
-them before; they cost three lines now.
+Two of the legend controls announced in build 96 did not work. Both are
+fixed here, and both now have a check that drives the real button in the
+real window and fails if it stops working.
 
-What that buys is room for the panel underneath. On a 1000-point window the
-multifunction panel - the Ramachandran plot, the contact matrix, the header,
-the ligands - goes from about 145 points to about 700.
+The eye is a toggle. Click to hide, click again to show. In build 96 it
+wrote "hide" both times: it asks the renderer which way round it should
+be, deliberately, so that hiding a region from the command line flips the
+row's eye with it - and the mask it was asking held the atoms drawn as
+spheres rather than the atoms in the figure. A cartooned protein draws no
+spheres, so the answer was always "not hidden".
 
-THE RAMACHANDRAN FILLS ITS PANEL
+The B-factor key had no row controls at all. The ramp the app draws is a
+copy of the shipped one with its range rebound to the structure, and the
+copy was losing the property its rows select on. Every row of that key
+came back inert: no palette, no eye, no select, no centre, and nothing on
+hover. The occupancy and pLDDT keys were affected the same way.
 
-Reported four times, and the first three repairs each addressed the height.
-The plot was drawn as a square taking whichever dimension was smaller, so
-with the panel expanded it looked right, and with the panel sharing the
-column it threw the width away: a 130-point plot in a 270-point column.
-Both axes are independent now.
+WHAT ELSE IS IN THIS BUILD
 
-LEGEND ROWS AND THE SEQUENCE RULER
+Everything from build 96: the right margin is an accordion, one section
+open at a time, which takes the multifunction panel on a 1000-point window
+from about 145 points to about 700. The Ramachandran plot fills its panel
+on both axes. The sequence ruler carries the same five verbs on
+right-click. Domain legends are selectable in both of the ways they are
+drawn.
 
-The eye on a legend row is a toggle - click to hide, click again to show -
-and it reads the figure's own state, so hiding something from the command
-line flips the row's eye with it. Each row also has an explicit select
-button beside the palette, hide and centre controls.
-
-Domain legends were not selectable in one of the two ways they are drawn.
-They are now.
-
-Right-click any row of the sequence ruler for the same five verbs: select,
-colour, hide, show, and centre on it. It acts on whatever the pointer is
-over, so a right-click part-way through a drag covers the whole range.
-Every one of them writes an ordinary sentence into the script.
+Every one of these controls writes an ordinary sentence into the script,
+so a figure built by clicking is still reproducible by reading.

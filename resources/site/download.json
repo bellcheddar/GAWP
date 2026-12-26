@@ -1,10 +1,10 @@
 {
-  "version": "1.96",
-  "build": 96,
-  "file": "GAWP-1.96.zip",
+  "version": "1.97",
+  "build": 97,
+  "file": "GAWP-1.97.zip",
   "latest": "GAWP-latest.zip",
-  "bytes": 27444164,
-  "sha256": "1f88926995fbc98d15e7ba0da2f70b173a2f96546b0a9cdaa2f1b4af987daf43",
+  "bytes": 27461039,
+  "sha256": "eb2eb7f8dc73edefdfa65e3fead8b4c328cb027225cf1dd622fad3a1953f771b",
   "notarized": true,
   "requires": "macOS 26 or later, Apple silicon"
 }
