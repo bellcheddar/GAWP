@@ -1,29 +1,29 @@
-GAWP 1.98 (98) — recent changes
+GAWP 1.99 (99) — recent changes
 
-THE RULER'S FIRST DIGIT NOW POINTS AT THE RESIDUE IT NAMES
+Build 99 (1.99).
 
-The ticks are gone, both kinds. They were there to rescue a number that
-was not pointing at anything: drawn centred on its cell, a three-digit
-label spans several cells at the widths this panel uses, so the 1 of 140
-sat over residue 139. A tick underneath said which cell was meant.
+THE BUTTONS ABOVE THE SEQUENCE PANEL ARE NOW ONE PULL-DOWN
 
-PyMOL does not need one, and now neither does this. Each number is
-anchored by its own first digit, so the digit is the pointer. The ruler
-also labels more often where there is room, and names the residue under
-your pointer in the accent colour as you move along it.
+Build 98 removed the row of ten buttons above the sequence panel and put
+the same ten behind a label, where they opened as a strip. That is the
+same row with one click in front of it, and the panel grew to make room
+for it every time it opened.
 
-THE TEN BUTTONS ABOVE THE SEQUENCE PANEL ARE GONE TOO
+The label beside the ruler is a pull-down menu now. It lists all ten:
+Surface, Pocket and Density at the top, then the seven colour schemes,
+with a tick beside whatever is in force and Pocket greyed out on a
+structure with no ligand. Every item does exactly what its button did.
+The panel no longer changes height, and the strip is gone.
 
-They named the same things the rows underneath already named. The row
-labels are the controls now: click "secondary" to colour by secondary
-structure, "B-factor" to colour by B-factor, "sequence" to choose between
-chemistry and hydrophobicity. The label turns blue while the panel is in
-its scheme, and underlines when you point at it.
+The row labels are still controls, as they became in build 98: click
+"secondary" to colour by secondary structure, "B-factor" to colour by
+B-factor, "sequence" to choose between chemistry and hydrophobicity. The
+pull-down is the complete list, so nothing is reachable from a row label
+and nowhere else.
 
-Surface, Pocket, Density and Figure Colours have no row of their own, so
-they live in a strip that opens from the pill at the top left of the
-panel. Nothing was removed: every row, every tooltip, every click, drag
-and right-click verb is where it was, and the panel is 28 points shorter.
+ALSO IN THIS BUILD
 
-Clicking a colour still changes the panel and not the figure, exactly as
-the buttons did.
+The ruler's numbering and the row-label controls from build 1.98 are
+unchanged. Each ruler number is anchored by its own first digit, so the
+digit points at the residue it names, and the residue under your pointer
+is named in the accent colour as you move along the panel.
