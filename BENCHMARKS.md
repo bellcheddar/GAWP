@@ -30567,6 +30567,94 @@ pipeline that ends in `tail` is not.
 
 3,502 tests, 0 failures, 0 skips.
 
+## 1.99 — the ten chips are a pull-down, and the strip is gone
+
+**Build 99 (1.99), on three surfaces.** Site, TestFlight and GitHub.
+**Not sent to Apple:** 1.96 has been WAITING_FOR_REVIEW since
+2026-12-26T09:06 and submitting 1.99 would withdraw it, which is how
+builds 84 through 95 each became "withdrawn, not reviewed". The version
+record still reads 1.96 and still carries build 96.
+
+| surface | state |
+|---|---|
+| gawp.mdeller.com | `/download/GAWP-1.99.zip` 200, 27,483,612 bytes, digest `36c527d8…21c29c` matched after re-downloading, and the served zip unpacks to `CFBundleVersion` 99 |
+| TestFlight | build 99 VALID, IN_BETA_TESTING, installable now |
+| GitHub | `build-1.99` on origin at `f2b37def` |
+| App Store | untouched: 1.96 still WAITING_FOR_REVIEW |
+
+Marc, one day after choosing "Labels Are Lenses": *"The ten chips come
+back after clicking the label next to the sequence ruler, let['s] remove
+them and make the label a pull down that exposes all ten chip
+functions."*
+
+**HE IS RIGHT, AND 1.98 IS WHAT HE IS RIGHT ABOUT.** That build removed
+a header row of ten chips and put the same ten behind a pill in the
+ruler row's label cell, as a strip that opened as a row of the panel.
+Less clutter at rest; the same clutter in use; and 32 pt of viewport
+taken whenever it opened. The fix for a control that was in the way was
+a control that is in the way one click later.
+
+| what | 1.98 | 1.99 |
+|---|---|---|
+| chips on screen at rest | 0 | 0 |
+| chips on screen while choosing | 10, in a strip | 0 — a menu, over the window |
+| panel height while choosing | +32 pt | unchanged |
+| chip views in `GAWPApp.swift` | 4 (`surfaceChip`, `pocketChip`, `densityChip`, `sequenceColourChip`) + `schemeStrip` | none |
+| `ShellView` state for it | `schemesOpen`, reset by `resetSession` | none |
+| what builds the colour items | 7 chips in a `ForEach` | `SequenceColouring.allCases.map` |
+
+**DELETED, NOT HIDDEN.** The chip views are gone from the source, with
+`RibbonView.schemeStrip` and `RibbonView.stripHeight` and the term that
+grew the panel. One list — `ShellView.schemeItems` — builds the menu:
+three verbs that put something in the figure and seven colourings mapped
+from the enum, so an eighth case is in the menu the day it is written. A
+`SequenceRowColourTests` case holds both halves, inverted by re-adding a
+`schemeStrip` and by hand-listing one colouring.
+
+**THE ARGUMENT AGAINST A MENU WAS ABOUT A CHECK, AND THE CHECK WAS
+RE-AIMED.** 1.98 wrote in the source that the strip could not be an
+`NSMenu` because `theSurfaceChipShowsAndHides` clicks the chip at the
+frame it reports, and an `NSMenuItem` has no frame — so the check would
+start returning INCONCLUSIVE. That is a reason to keep an
+implementation, not a reason to keep a claim, and the claim is *the
+surface control shows a surface and hides it again*. `schemeItems` is
+published to `InteractionTest.schemeMenuItems` with each item's title,
+tick, greying and **the closure the item runs**; the check runs it,
+asserts the figure, re-reads the item and runs it again. Inverted by
+emptying the action: *"the first choice wrote []"*.
+
+What has no check any more is AppKit popping the menu open on a click.
+That is stated where it is true rather than left for a reader to notice,
+it is the same bet the sequence row's lens menu already made, and the
+label's own frame is still asserted so a label nothing draws still
+fails.
+
+**AND A SECOND CHECK HOLDS THE WORD "ALL".** Nine items look exactly as
+finished as ten, and the missing one is a function reachable yesterday
+and not today. `theSchemeMenuCarriesEveryChip` names all ten rather than
+counting them. Inverted by renaming one: *"missing [\"Pocket\"]"*.
+
+**THE CHEVRON CAME OUT ON THE WRONG SIDE, AND A PHOTOGRAPH SAID SO.**
+The first build drew its own `chevron.down` after the word and hid the
+menu indicator, which is what the sequence row's lens menu does.
+Captured at 1440×900 on 1ATP it read `⌄ Motifs` — the glyph before the
+word, and no second one after it. The hand-drawn chevron went and the
+system's indicator stayed: `Motifs ⌄`. Two minutes of looking against an
+argument about why that could not be happening.
+
+**AND A RED THE GATE FOUND THAT HAD NOTHING TO DO WITH ANY OF THIS.**
+`ListingClaimsTests` compares the version in the first 120 characters of
+`release-notes.txt` with the privacy policy's lede. Build 98's notes
+dropped the `Build NN (1.NN).` first line every earlier release carried,
+so there was no version to find and the suite went red. The notes were
+committed in `fbbeb454` — **after** the gate that went green — so
+nothing ever looked at them. A file the gate checks, changed once there
+was nothing left to check it. They also still described the strip they
+had outlived. Rewritten for build 99, with the policy following to 1.99.
+
+Gate: **3,585 tests across 8 bundles**, 0 failures, 1,680 s. Interaction
+suite **13/13 on 1ATP and 13/13 on 1UBQ**.
+
 ## 1.98 — the digit is the pointer, and the caption is the control
 
 **Build 98 (1.98), on three surfaces.** Site, TestFlight and GitHub.
