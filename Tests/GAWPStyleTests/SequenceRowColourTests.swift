@@ -95,4 +95,50 @@ struct SequenceRowColourTests {
         #expect(src.contains("requests.sequenceColouring"),
                 "the toggle does not reach the row")
     }
+
+    /// **THE CHIPS ARE A PULL-DOWN NOW, AND THEY ARE DELETED, NOT
+    /// HIDDEN.**
+    ///
+    /// Marc, 2026-12-27: *"The ten chips come back after clicking the
+    /// label next to the sequence ruler, let[']s remove them and make the
+    /// label a pull down that exposes all ten chip functions."* They came
+    /// back because the label opened a strip of the same ten chips, which
+    /// is the header row he had just asked to lose, one click away.
+    ///
+    /// **WHAT THE PULL-DOWN OFFERS IS CHECKED BY PRESSING IT**, in
+    /// `InteractionTest.theSchemeMenuCarriesEveryChip` and
+    /// `theSurfaceChipShowsAndHides` — an `NSMenuItem` has no frame to
+    /// click, so the items are published with the closures they run and
+    /// the gate runs them. This holds the one thing a running app cannot
+    /// show: that the views the chips were are GONE from the source, not
+    /// merely unreferenced somewhere a later edit could draw again.
+    @Test("the chip views are gone and the menu is built from the enum")
+    func chipsAreAPullDown() throws {
+        let src = try Self.app()
+        for dead in ["var schemeStrip", "func sequenceColourChip",
+                     "var surfaceChip", "var pocketChip",
+                     "var densityChip", "schemesOpen"] {
+            #expect(!src.contains(dead),
+                    "`\(dead)` is still in GAWPApp.swift: the strip was hidden rather than removed")
+        }
+        // **AN ELEVENTH SCHEME MUST NOT NEED A MENU EDIT.** The seven
+        // colourings are mapped from the enum, so the day a case is added
+        // it is in the pull-down. A hand-written list of seven items is
+        // the shape that leaves a scheme reachable from a row label and
+        // from nowhere else.
+        guard let r = src.range(of: "private var schemeItems") else {
+            Issue.record("there is no schemeItems: nothing builds the menu")
+            return
+        }
+        let body = String(src[r.upperBound...].prefix(6000))
+        #expect(body.contains("SequenceColouring.allCases.map"),
+                "the menu lists its colourings by hand, so a new case would not appear in it")
+        // The three that are verbs rather than colourings, named: they
+        // have no enum to come from and are the ones a hand-written list
+        // loses.
+        for verb in ["\"Surface\"", "\"Pocket\"", "\"Density\""] {
+            #expect(body.contains(verb),
+                    "the pull-down has no \(verb) item")
+        }
+    }
 }

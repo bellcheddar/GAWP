@@ -506,6 +506,7 @@ enum InteractionTest {
             // It runs last because it leaves a surface in the figure, and
             // the checks above read a cartoon.
             await aRowLabelIsItsOwnColourControl(window: window),
+            await theSchemeMenuCarriesEveryChip(window: window),
             await theSurfaceChipShowsAndHides(window: window),
         ]
         for r in results {
@@ -1312,97 +1313,142 @@ extension InteractionTest {
         return Result(name: name, passed: true, note: "\(good)")
     }
 
-    /// **THE SURFACE BUTTON, CLICKED.**
+    /// **THE SURFACE CONTROL, RUN.**
     ///
     /// Marc, 2026-12-14: *"add a \"Surface\" button to the left of the
     /// pocket button, which shows the surface in the color currently
     /// displayed, a second click hides the surface"*. It was built and
-    /// nothing clicked it.
+    /// nothing clicked it until 2026-12-26.
     ///
-    /// **BOTH CLICKS, because the second is half the request** and a chip
-    /// that only ever turns on passes any check that stops after one. The
-    /// off switch says `hide the surface` rather than naming a style,
-    /// because only the author knows what the figure was before.
+    /// **BOTH ENDS, because the second is half the request** and a
+    /// control that only ever turns on passes any check that stops after
+    /// one. The off switch says `hide the surface` only when there is no
+    /// card to withdraw, so the figure is what gets asserted and not the
+    /// sentence -- asserting the sentence made a correct undo look like a
+    /// dead button, which is how this check failed the day it first ran.
+    ///
+    /// **IT RUNS THE ITEM'S CLOSURE RATHER THAN CLICKING A FRAME**, since
+    /// Marc asked for the chips to become a pull-down on 2026-12-27 and
+    /// an `NSMenuItem` has no frame to click. The closure is the one the
+    /// menu item runs, published by the view that builds the menu, so
+    /// what this exercises is the control and not a copy of it. What it
+    /// no longer covers is AppKit opening the menu; the label's own frame
+    /// is checked instead, which at least fails if nothing draws it.
     static func theSurfaceChipShowsAndHides(window: NSWindow)
         async -> Result {
-        let name = "the surface chip shows a surface and hides it again"
-        let height = window.contentView?.bounds.height ?? 0
-        // **THE CHIPS LIVE BEHIND A PILL NOW**, so this opens the strip
-        // before it looks for one. Marc chose "Labels Are Lenses" on
-        // 2026-12-26: the header row of ten chips went, the row labels
-        // became the colour controls, and the four with no row of their
-        // own moved into a strip the ruler row's pill opens.
-        //
-        // The press is not scaffolding around the real check -- it IS
-        // part of it. If the pill stops opening, no chip is reachable at
-        // all, and this is the thing that would say so.
-        let pill = schemePillRect
-        guard pill != .zero else {
+        let name = "the surface control shows a surface and hides it again"
+        _ = window
+        guard schemePillRect != .zero else {
             return Result(name: name, passed: false,
-                          note: "INCONCLUSIVE: the scheme pill reported no "
-                              + "frame, so the chips cannot be opened")
+                          note: "INCONCLUSIVE: the scheme pull-down "
+                              + "reported no frame, so nothing drew the "
+                              + "label the menu hangs from")
         }
-        if surfaceChipRect == .zero {
-            await clickOnce(at: CGPoint(x: pill.midX, y: height - pill.midY),
-                            in: window)
-        }
-        let rect = surfaceChipRect
-        guard rect != .zero else {
+        guard let item = schemeMenuItems.first(where: {
+            $0.title == "Surface"
+        }) else {
             return Result(name: name, passed: false,
-                          note: "pressing the scheme pill at "
-                              + "\(Int(pill.midX)),\(Int(pill.midY)) did "
-                              + "not put the surface chip on screen: the "
-                              + "strip did not open, or it opened without "
-                              + "the chip")
+                          note: "the pull-down offers no `Surface` item. "
+                              + "Items: \(schemeMenuItems.map(\.title))")
         }
-        let at = CGPoint(x: rect.midX, y: height - rect.midY)
+        guard item.enabled else {
+            return Result(name: name, passed: false,
+                          note: "the `Surface` item is greyed out, so "
+                              + "there is nothing to choose")
+        }
+        func surfaced() -> Bool {
+            schemeMenuItems.first { $0.title == "Surface" }?.on ?? false
+        }
         statements.removeAll()
-        await clickOnce(at: at, in: window)
+        item.act()
+        await settle(1.2)
         let afterOn = statements
         guard afterOn.contains(where: { $0.contains("as surface") }) else {
             return Result(name: name, passed: false,
-                          note: "the first click wrote \(afterOn) — no "
+                          note: "the first choice wrote \(afterOn) — no "
                               + "statement asking for a surface")
         }
-        guard surfaceShown else {
+        guard surfaced() else {
             return Result(name: name, passed: false,
-                          note: "the first click wrote \(afterOn) and the "
+                          note: "the first choice wrote \(afterOn) and the "
                               + "figure still has no surface in it: the "
                               + "sentence was said and nothing drew it")
         }
-        // **THE FRAME IS READ AGAIN**, because the first click changed the
-        // figure and anything that reflows the strip moves the chip under
-        // the pointer. Clicking a remembered rectangle twice is how a
-        // harness ends up reporting "the control does nothing" when what
-        // happened is that the control moved.
-        let rect2 = surfaceChipRect
-        let at2 = CGPoint(x: rect2.midX, y: height - rect2.midY)
-        statements.removeAll()
-        await clickOnce(at: at2, in: window)
-        let afterOff = statements
-        // **THE FIGURE, NOT THE SENTENCE.** Off takes two routes and only
-        // one of them says anything: with the card still in the script
-        // `SurfaceToggle.next` withdraws it, and `hide the surface` is
-        // written only when there is no card to withdraw.
-        guard !surfaceShown else {
+        // **THE ITEM IS READ AGAIN**, because the first choice changed the
+        // figure and the item's own action depends on it: `Surface` off is
+        // a withdrawal of the card the first one made, and running a
+        // remembered closure from before that is how a harness ends up
+        // reporting that a control does nothing.
+        guard let again = schemeMenuItems.first(where: {
+            $0.title == "Surface"
+        }) else {
             return Result(name: name, passed: false,
-                          note: "the second click, at "
-                              + "\(Int(at2.x)),\(Int(at2.y)) "
-                              + (rect2 == rect ? "(the same place as the "
-                                 + "first)" : "(the chip moved after the "
-                                 + "first click)")
-                              + ", wrote \(afterOff) and left the surface "
-                              + "in the figure — the chip did not turn it "
-                              + "off, which is half of what was asked for")
+                          note: "the `Surface` item vanished from the "
+                              + "pull-down once the surface was drawn")
+        }
+        statements.removeAll()
+        again.act()
+        await settle(1.2)
+        let afterOff = statements
+        guard !surfaced() else {
+            return Result(name: name, passed: false,
+                          note: "the second choice wrote \(afterOff) and "
+                              + "left the surface in the figure — the "
+                              + "control did not turn it off, which is "
+                              + "half of what was asked for")
         }
         let how = afterOff.contains(where: { $0.contains("hide the surface") })
             ? "by saying `hide the surface`"
             : "by withdrawing the sentence that drew it"
         return Result(name: name, passed: true,
-                      note: "the scheme pill opened the strip, one click on "
-                          + "the chip wrote `\(afterOn.first ?? "")` and put "
-                          + "a surface in the figure, and a second took it "
-                          + "out again \(how)")
+                      note: "the pull-down's `Surface` item wrote "
+                          + "`\(afterOn.first ?? "")` and put a surface in "
+                          + "the figure, and choosing it again took it out "
+                          + "\(how)")
+    }
+
+    /// **ALL TEN, IN THE PULL-DOWN.**
+    ///
+    /// Marc, 2026-12-27: *"The ten chips come back after clicking the
+    /// label next to the sequence ruler, let[']s remove them and make the
+    /// label a pull down that exposes all ten chip functions."*
+    ///
+    /// **THE WORD THAT MAKES THIS A CHECK IS "ALL".** A pull-down with
+    /// nine items looks exactly as finished as one with ten, and the
+    /// missing one is a function somebody could reach yesterday and
+    /// cannot reach today. Named rather than counted: `count == 10`
+    /// breaks the day Marc asks for an eleventh, which is a check
+    /// fighting an addition rather than protecting anything.
+    static func theSchemeMenuCarriesEveryChip(window: NSWindow)
+        async -> Result {
+        let name = "the ruler label's pull-down carries all ten chips"
+        _ = window
+        let titles = schemeMenuItems.map(\.title)
+        guard !titles.isEmpty else {
+            return Result(name: name, passed: false,
+                          note: "INCONCLUSIVE: the pull-down published no "
+                              + "items, so either nothing built it or "
+                              + "nothing drew it")
+        }
+        // `Density` reads `Difference` once the difference map is up, and
+        // this runs before anything asks for one.
+        let wanted = ["Surface", "Pocket", "Density"]
+            + SequenceColouring.allCases.map(\.label)
+        let missing = wanted.filter { !titles.contains($0) }
+        guard missing.isEmpty else {
+            return Result(name: name, passed: false,
+                          note: "the pull-down is missing \(missing) — it "
+                              + "offers \(titles)")
+        }
+        // **AND THE STRIP IT REPLACED IS GONE.** The ten chips were a
+        // strip this same label opened for one day; leaving both would be
+        // the clutter Marc asked twice to lose.
+        let ticked = schemeMenuItems.filter(\.on).map(\.title)
+        return Result(name: name, passed: true,
+                      note: "the pull-down offers \(titles.count) items, "
+                          + "all ten chips among them"
+                          + (ticked.isEmpty ? ""
+                             : ", ticked: \(ticked)"))
     }
 
     /// **A ROW'S NAME IS THE CONTROL FOR COLOURING BY IT.**
@@ -2837,27 +2883,25 @@ extension InteractionTest {
     /// How many `ShellView`s this launch has built. See `onShellAppear`.
     @MainActor static var shellsBuilt = 0
 
-    /// **WHERE THE SURFACE CHIP IS, so a check can click the real one.**
-    ///
-    /// Marc asked for it on 2026-12-14: *"add a \"Surface\" button to the
-    /// left of the pocket button, which shows the surface in the color
-    /// currently displayed, a second click hides the surface"*. It was
-    /// built, and nothing clicked it — the project's commonest defect
-    /// aimed at the button that answers a request. Reported from the
-    /// chip's own drawn frame, so a chip that stops being drawn stops
-    /// reporting and the check says so rather than clicking a guess.
-    @MainActor static var surfaceChipRect: CGRect = .zero
-
-    /// **THE PILL THAT OPENS THE SCHEME STRIP**, in the ruler row's label
-    /// cell. The chips only exist while it is open, so every check that
-    /// clicks one has to press this first.
+    /// **WHERE THE SCHEME PULL-DOWN'S LABEL IS**, in the ruler row's own
+    /// label cell. Zero means nothing drew it, which is the one thing
+    /// about a native menu a frame can still say.
     @MainActor static var schemePillRect: CGRect = .zero
 
-    /// **IS THERE A SURFACE IN THE FIGURE RIGHT NOW**, as the chip itself
-    /// reads it. The chip's two states are not symmetrical in the script
-    /// -- on writes a sentence, off usually withdraws the card that
-    /// sentence made -- so this is what both ends have in common.
-    @MainActor static var surfaceShown = false
+    /// **WHAT THE SCHEME PULL-DOWN OFFERS, AND WHAT EACH ITEM DOES.**
+    ///
+    /// Published by the view from the same list the `Menu` is built from,
+    /// and republished whenever an item's title, tick or greying changes.
+    ///
+    /// **THIS IS HOW A MENU IS CHECKED AT ALL.** Marc, 2026-12-27, asked
+    /// for the ten chips to become a pull-down, and an `NSMenuItem` has
+    /// no frame for `clickOnce` to aim at: a check that clicked the
+    /// surface chip would have started returning INCONCLUSIVE, which is a
+    /// check quietly measuring nothing. The items carry `act` — the very
+    /// closure the item runs — so the claim the old check held, *the
+    /// surface control shows a surface and hides it again*, is still
+    /// held, by running that closure and reading the figure afterwards.
+    @MainActor static var schemeMenuItems: [ShellView.SchemeMenuItem] = []
 
     /// Where each row's label sits, keyed by the word it draws.
     @MainActor static var lensLabelFrames: [String: CGRect] = [:]

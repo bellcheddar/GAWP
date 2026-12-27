@@ -755,3 +755,74 @@ request — the value that was already correct for weeks in 2026-11 while
 `TrackRow` ignored it and drew chemistry regardless.
 
 12/12 on 1ATP.
+
+## 2026-12-27 — the chips are a pull-down, and the strip is gone
+
+Marc, within a day of choosing "Labels Are Lenses": *"The ten chips come
+back after clicking the label next to the sequence ruler, let[']s remove
+them and make the label a pull down that exposes all ten chip
+functions."*
+
+He is right, and the fault is in yesterday's entry above. The header row
+of ten chips was removed, and then the same ten chips were put behind a
+pill in the ruler row's label cell — a strip that opened as a row of the
+panel and took 32 pt of viewport while it was open. That is the header
+row with one click in front of it. Less clutter at rest, the same clutter
+in use, and a panel that changes height when you ask it a question.
+
+**THE TEN CHIP VIEWS ARE DELETED, NOT HIDDEN.** `surfaceChip`,
+`pocketChip`, `densityChip`, `sequenceColourChip` and `schemeStrip` are
+gone from `GAWPApp.swift`, with `schemesOpen`, `RibbonView.schemeStrip`
+and `RibbonView.stripHeight`. The panel's fixed height lost the term that
+grew it. What replaces them is one list — `ShellView.schemeItems` — that
+the `Menu` is built from: three verbs that put something in the figure
+(Surface, Pocket, Density) and the seven colourings, mapped from
+`SequenceColouring.allCases` so an eighth case is in the menu the day it
+is written. Every action is the chip's own, unchanged: the verbs write
+sentences through `submit`, the colourings set
+`requests.sequenceColouring`, and the handler on it writes the `colour
+the protein by …` line that makes the figure agree.
+
+The row labels are still the controls for the five schemes that have a
+row. The pull-down is the complete list, which is what makes the labels
+an accelerator rather than the only way in.
+
+**THE ARGUMENT THAT KEPT THIS FROM BEING A MENU YESTERDAY WAS ABOUT A
+CHECK, AND THE CHECK HAS BEEN RE-AIMED.** The note in the source said the
+strip could not be an `NSMenu` because the gate clicks the surface chip
+at the frame the chip reports, and an `NSMenuItem` has no frame to click
+— a check that has been exercising a real button would start returning
+INCONCLUSIVE. That was a reason to keep an implementation, not a reason
+to keep a claim, and the claim is *the surface control shows a surface
+and hides it again*. `schemeItems` is published to
+`InteractionTest.schemeMenuItems` with each item's title, its tick, its
+greying and **the very closure the menu item runs**; the check runs that
+closure, asserts the figure, re-reads the item and runs it again. Off
+takes two routes — a withdrawal of the card that drew the surface, or
+`hide the surface` when there is no card — and it reports which.
+
+What no longer has a check is AppKit popping the menu open on a click.
+That is AppKit's own job, it is the same bet the sequence row's lens menu
+has made since yesterday, and it is the price of the pull-down. The
+label's frame is still asserted, so a label nothing draws still fails.
+
+**A SECOND CHECK HOLDS THE WORD "ALL".** A pull-down with nine items
+looks exactly as finished as one with ten, and the missing one is a
+function reachable yesterday and not today.
+`theSchemeMenuCarriesEveryChip` names all ten rather than counting them,
+because `count == 10` is a check that fights the eleventh.
+
+**AND THE CHEVRON CAME OUT ON THE WRONG SIDE.** The first build drew its
+own `chevron.down` after the word and hid the system indicator, which is
+what the sequence row's lens menu does. Photographed at 1440×900 on 1ATP,
+it read `⌄ Motifs` — the glyph before the word, not after it. The
+hand-drawn chevron went and the system's indicator stayed: `Motifs ⌄`,
+one chevron, trailing. Two minutes of looking, against an argument about
+why that could not be happening.
+
+Three checks in the gate's interaction suite, each inverted by building
+the app without its fix: the pull-down carries all ten (inverted by
+renaming one item: *"missing [\"Pocket\"]"*), the Surface item both draws
+a surface and removes it (inverted by emptying its action: *"the first
+choice wrote []"*), and the row label still colours by its row. 13/13 on
+1ATP.
