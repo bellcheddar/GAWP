@@ -30724,6 +30724,32 @@ one check named — the gate said "the interaction harness failed on 1atp"
 and the evidence for which check was slow was exactly nothing. Checks now
 print as they finish, with their seconds.
 
+## 2026-12-28 (later) — the mesher rewritten: 27%, and a golden that was blind
+
+| 1ATP, through the density key | before | after |
+|---|---|---|
+| move the sigma slider one step | 30.3 s | **22.1 s** |
+| switch to the difference map | 32.6 s | 25.7 s |
+| the whole density-key check | 85.6 s | 63.2 s |
+| the clip-speckle check | 40.0 s | 29.1 s |
+| the same check on 1UBQ | 13.0 s | 11.3 s |
+
+Both meshes proved identical: 8,239 vertices / 16,278 triangles for the
+map, 27,636 / 55,384 for 1UBQ's solvent-excluded surface, each with a
+summed-position checksum, pinned before a line moved.
+
+**An intermediate version read 7.5 s and was wrong.** It reduced the
+lattice sample to an integer-division corner read, which is right in a
+brick's interior and wrong on its faces. The map golden passed it. The
+app did not: the 1UBQ clip-speckle reading went 0.9 to 6.3 fireflies per
+1000 px against an allowance of 3.0. `SurfaceMeshGoldenTests` was added
+for the path the first golden could not see, and inverted against this
+exact bug before being trusted.
+
+17/17 interaction checks on 1ATP and 1UBQ after the fix. The gate's
+interaction timeout went 180 to 300 while the stall existed and is back
+at 180.
+
 ## 1.99 — the ten chips are a pull-down, and the strip is gone
 
 **Build 99 (1.99), on three surfaces.** Site, TestFlight and GitHub.

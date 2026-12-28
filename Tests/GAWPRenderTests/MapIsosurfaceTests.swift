@@ -231,3 +231,83 @@ struct MapWireframeTests {
     }
 }
 
+
+/// **THE MESH A MAP PRODUCES, PINNED — 2026-12-28.**
+///
+/// `MarchingCubes.mesh` is about to be rewritten for speed: the σ slider
+/// costs ~30 s a nudge on a deposited map and the profile puts almost all
+/// of it in this function (`RENDERER.md`, 2026-12-28). The rewrite touches
+/// an exact numerical loop, so the mesh it produces has to be pinned
+/// BEFORE a line moves, not compared against a memory of it afterwards.
+///
+/// Counts alone would not do it — a change that moved every vertex by a
+/// voxel keeps them — so this also sums the positions. The sum is taken in
+/// a fixed order (the mesh's own) and rounded, because a reordering of
+/// floating-point additions is a legitimate difference of the last bit and
+/// a MOVED SURFACE is not: see [[byte-exact-gpu-render]].
+@Suite("the mesh a map produces does not move")
+struct MapMeshGoldenTests {
+
+    @Test("1crn at 1.5 sigma meshes to the same surface")
+    func mapMeshIsPinned() throws {
+        let m = try MapIsosurfaceTests.map()
+        let r = try #require(MapIsosurface.mesh(from: m, sigmaLevel: 1.5))
+        let mesh = r.mesh
+
+        var sum = SIMD3<Double>(0, 0, 0)
+        for p in mesh.positions { sum += SIMD3<Double>(p) }
+        let rounded = SIMD3<Int>(sum.rounded(.toNearestOrEven))
+        let reading = "\(mesh.positions.count) vertices, "
+            + "\(mesh.triangleCount) triangles, position sum \(rounded)"
+
+        #expect(mesh.positions.count == 8239, "\(reading)")
+        #expect(mesh.triangleCount == 16278, "\(reading)")
+        #expect(rounded == SIMD3<Int>(89718, 82870, 75590), "\(reading)")
+    }
+}
+
+/// **AND THE SAME FOR AN ATOM SURFACE, WHICH THE MAP GOLDEN DID NOT SEE.**
+///
+/// `MapMeshGoldenTests` above pinned the mesh of a deposited map through
+/// the 2026-12-28 rewrite of `MarchingCubes.mesh`, and it passed on a
+/// version of that rewrite which MOVED THE SOLVENT-EXCLUDED SURFACE. The
+/// two paths put their lattice points in different places relative to a
+/// brick's faces, and the bug was only on faces — so one fixture agreed
+/// and the other did not. `a clip into a surface settles without speckle`
+/// on 1UBQ went from 0.9 to 6.3 fireflies per 1000 px and is what caught
+/// it, in the app, after the unit tests were green.
+///
+/// A golden over one caller is a golden over one caller. This is the
+/// other one. See [[metric-blind-to-its-own-case]].
+@Suite("the mesh an atom surface produces does not move")
+struct SurfaceMeshGoldenTests {
+
+    static func structure(_ name: String) throws -> Structure {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+        return try MMCIFReader().read(contentsOf: root
+            .appendingPathComponent("fixtures/cif/\(name).cif"))
+    }
+
+    @Test("1ubq's solvent-excluded surface meshes to the same surface")
+    func surfaceMeshIsPinned() throws {
+        let s = try Self.structure("1ubq")
+        let mesh = SurfaceBuilder.mesh(for: s, atoms: Array(0..<s.atomCount))
+        // x y z slot nx ny nz pad — `InterleavedMesh.floatsPerVertex`.
+        let w = InterleavedMesh.floatsPerVertex
+        let count = mesh.vertices.count / w
+        var sum = SIMD3<Double>(0, 0, 0)
+        for v in 0..<count {
+            sum += SIMD3<Double>(Double(mesh.vertices[v * w]),
+                                 Double(mesh.vertices[v * w + 1]),
+                                 Double(mesh.vertices[v * w + 2]))
+        }
+        let rounded = SIMD3<Int>(sum.rounded(.toNearestOrEven))
+        let reading = "\(count) vertices, "
+            + "\(mesh.indices.count / 3) triangles, position sum \(rounded)"
+        #expect(count == 27636, "\(reading)")
+        #expect(mesh.indices.count / 3 == 55384, "\(reading)")
+        #expect(rounded == SIMD3<Int>(850094, 808775, 421542), "\(reading)")
+    }
+}

@@ -1444,3 +1444,51 @@ known 60 s stall. It is 300 s with the reason written beside it. The number
 is a hang detector and raising it cannot turn a failing check green — but a
 detector that loose is a worse instrument, and it comes back down with the
 fix.
+
+## 2026-12-28 (later) — the mesher, rewritten, and what it actually bought
+
+The walk in `MarchingCubes.mesh` no longer builds a `Set` of every voxel in
+every brick and sorts it. Bricks go into a dense array over their own
+bounding box — thousands of entries against millions of voxels — and both
+the cell walk and the corner reads became arithmetic.
+
+**The honest numbers**, 1ATP through the density key's own σ slider:
+
+| | before | after |
+|---|---|---|
+| move the σ slider one step | 30.3 s | **22.1 s** |
+| switch to the difference map | 32.6 s | 25.7 s |
+| the whole density-key check | 85.6 s | 63.2 s |
+| the clip-speckle check | 40.0 s | 29.1 s |
+| the same check on 1UBQ | 13.0 s | 11.3 s |
+
+About 27%. **It is not the 4× an intermediate version showed**, and that
+is worth writing down, because the fast version was wrong.
+
+**The wrong version, and what caught it.** The first `field(_:)` here was
+reasoned out rather than transcribed: a lattice point sits on a voxel
+centre, so the trilinear weights are 0 or 1 and the sample reduces to a
+corner read by integer division. True in a brick's interior, false on its
+faces — `SparseSDF.sample(at:)` picks the brick by a float floor and then
+CLAMPS the corner reads into it, so a point on the far face of brick *k*
+reads *k*'s own edge sample where integer division picks *k+1* and reads a
+real one.
+
+`MapMeshGoldenTests`, written before a line moved precisely to catch this,
+**passed it**. The map's lattice happens to agree. The solvent-excluded
+surface does not, and the app said so: the clip-speckle check on 1UBQ
+went from 0.9 to 6.3 fireflies per 1000 px, over an allowance of 3.0. A golden over one caller is a golden over one caller.
+`SurfaceMeshGoldenTests` now pins the other one, and it was inverted
+against this exact bug — 27,706 vertices where there should be 27,636,
+while the map golden sailed through.
+
+So `field(_:)` is now a transcription of `sample(at:)` with the dictionary
+lookup swapped for the grid, plus one exact shortcut: when the weights are
+all zero, `lerp(a, b, 0)` is `a + (b - a) * 0`, which is `a` exactly in
+IEEE arithmetic, so the corner is taken directly. The face case still goes
+the long way, which is the whole reason the long way is still there.
+
+**Still 22 s, and still the mesher.** `vertexAt` is a dictionary keyed by
+cell, written per crossed cell, and the per-cell union-find and edge
+bookkeeping run over every cell a brick covers. That is the next place to
+look, and the two goldens are in place for whoever looks.

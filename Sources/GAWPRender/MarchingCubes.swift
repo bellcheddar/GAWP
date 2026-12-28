@@ -171,26 +171,138 @@ public enum MarchingCubes {
         var vertexAt: [SIMD3<Int32>: [UInt32]] = [:]
         var crossed: [SIMD3<Int32>] = []
 
+        // **A DENSE GRID OVER THE BRICKS, AND NO HASHING IN THE WALK —
+        // 2026-12-28.**
+        //
+        // What was here: a `Set<SIMD3<Int32>>` holding EVERY VOXEL of
+        // every brick, built by inserting them one at a time; that set
+        // sorted; and then `sdf.sample(at:)` per cell corner, which does
+        // its own dictionary lookup and recomputes the brick index with a
+        // float floor and an integer conversion each time. Eight lookups
+        // a cell, millions of cells.
+        //
+        // It is fine on an atom surface and it is not fine on a deposited
+        // map: profiled on 2026-12-28, the σ slider cost 30 s a nudge on
+        // 1ATP and `Hasher._combine`, `_merge` and
+        // `__RawDictionaryStorage.find` were the top of the stack.
+        // `RENDERER.md` has the profile.
+        //
+        // Bricks are few — thousands, against millions of voxels — so
+        // their indices go into a dense array over their own bounding
+        // box, and both the walk and the corner reads become arithmetic.
+        //
+        // **THE ORDER AND THE VALUES ARE THE OLD ONES.** The walk is
+        // z, then y, then x over the same cells, which is exactly what
+        // `cells.sorted(by:)` produced; a cell whose brick is absent is
+        // skipped here and was never in the set there. `fieldAt` is
+        // `SparseSDF.sample(at:)`'s arithmetic with the lookup hoisted —
+        // same clamp, same trilinear weights, same order of operations.
+        // `MapMeshGoldenTests` pins the mesh of a real map through this
+        // change.
+        let d = Int32(SDFBrick.dimension)
+        var lo = SIMD3<Int32>(repeating: .max)
+        var hi = SIMD3<Int32>(repeating: .min)
+        for key in sdf.bricks.keys {
+            lo = SIMD3(min(lo.x, key.x), min(lo.y, key.y), min(lo.z, key.z))
+            hi = SIMD3(max(hi.x, key.x), max(hi.y, key.y), max(hi.z, key.z))
+        }
+        guard hi.x >= lo.x else { return mesh }
+        let span = SIMD3<Int>(Int(hi.x - lo.x) + 1,
+                              Int(hi.y - lo.y) + 1,
+                              Int(hi.z - lo.z) + 1)
+        var grid = [SDFBrick?](repeating: nil,
+                               count: span.x * span.y * span.z)
+        for (key, brick) in sdf.bricks {
+            let i = Int(key.x - lo.x)
+                + span.x * (Int(key.y - lo.y) + span.y * Int(key.z - lo.z))
+            grid[i] = brick
+        }
+        func brick(_ bx: Int32, _ by: Int32, _ bz: Int32) -> SDFBrick? {
+            let x = Int(bx - lo.x), y = Int(by - lo.y), z = Int(bz - lo.z)
+            guard x >= 0, y >= 0, z >= 0,
+                  x < span.x, y < span.y, z < span.z else { return nil }
+            return grid[x + span.x * (y + span.y * z)]
+        }
+
+        /// The field at a lattice point — `SparseSDF.sample(at:)`'s own
+        /// arithmetic, with the dictionary lookup replaced by the grid.
+        ///
+        /// **IT IS A TRANSCRIPTION, AND IT HAS TO BE.** The first version
+        /// here was "worked out": a lattice point sits on a voxel centre,
+        /// so the trilinear weights are 0 or 1 and it reduces to a corner
+        /// read by integer division. That is true of the centre and false
+        /// at a BRICK BOUNDARY. `sample(at:)` picks the brick by a float
+        /// floor and then CLAMPS the corner reads into that brick, so a
+        /// point on the far face of brick *k* reads *k*'s own edge
+        /// sample; integer division picks brick *k+1* and reads its real
+        /// one. The two agree in the interior and differ on every face.
+        ///
+        /// They agreed on the map this change was pinned against, and
+        /// disagreed on an atom surface — `a clip into a surface settles
+        /// without speckle` on 1UBQ went from 0.9 to 6.3 fireflies per
+        /// 1000 px. The golden test measured one path and the defect was
+        /// in the other: see [[metric-blind-to-its-own-case]].
         func field(_ g: SIMD3<Int32>) -> Float? {
             let p = sdf.origin + SIMD3<Float>(g) * sdf.voxelSize
-            return sdf.sample(at: p)
-        }
-
-        // Every cell that any brick covers.
-        let d = Int32(SDFBrick.dimension)
-        var cells = Set<SIMD3<Int32>>()
-        for key in sdf.bricks.keys {
-            let base = key &* SIMD3<Int32>(repeating: d)
-            for z in 0..<d {
-                for y in 0..<d {
-                    for x in 0..<d {
-                        cells.insert(base &+ SIMD3<Int32>(x, y, z))
-                    }
-                }
+            let brickSpan = sdf.voxelSize * Float(SDFBrick.dimension)
+            let k = SIMD3<Int32>(((p - sdf.origin) / brickSpan)
+                                     .rounded(.down))
+            guard let hit = brick(k.x, k.y, k.z) else { return nil }
+            let world = sdf.origin + SIMD3<Float>(k) * brickSpan
+            let local = (p - world) / sdf.voxelSize
+            let i = SIMD3<Int>(local.rounded(.down))
+            let f = local - local.rounded(.down)
+            func at(_ x: Int, _ y: Int, _ z: Int) -> Float {
+                let cx = min(max(x, 0), SDFBrick.dimension - 1)
+                let cy = min(max(y, 0), SDFBrick.dimension - 1)
+                let cz = min(max(z, 0), SDFBrick.dimension - 1)
+                let o = (cz * SDFBrick.dimension + cy)
+                    * SDFBrick.dimension + cx
+                return hit.samples[o]
             }
+            // **THE WEIGHTS ARE ZERO ALMOST EVERYWHERE, and zero
+            // weights are exactly one corner read.**
+            //
+            // `g` is a LATTICE point, so `local` lands on a voxel centre
+            // and `f` is (0,0,0) everywhere but at a brick face, where
+            // float error in the division leaves it at 0.9999995 and the
+            // interpolation matters. `lerp(a, b, 0)` is `a + (b - a) * 0`,
+            // which is `a` EXACTLY in IEEE arithmetic — not nearly — so
+            // taking the corner directly is the same number and not an
+            // approximation of it. It skips seven reads and seven
+            // multiply-adds on every one of the eight corners of every
+            // cell.
+            //
+            // The face case still goes the long way round, which is the
+            // whole reason the long way is still here: that is where this
+            // function and `SparseSDF.sample(at:)` have to agree, and
+            // where a shortcut moved the surface once already today.
+            if f.x == 0, f.y == 0, f.z == 0 {
+                return at(i.x, i.y, i.z)
+            }
+            func lerp(_ a: Float, _ b: Float, _ t: Float) -> Float {
+                a + (b - a) * t
+            }
+            let c00 = lerp(at(i.x, i.y, i.z), at(i.x + 1, i.y, i.z), f.x)
+            let c10 = lerp(at(i.x, i.y + 1, i.z),
+                           at(i.x + 1, i.y + 1, i.z), f.x)
+            let c01 = lerp(at(i.x, i.y, i.z + 1),
+                           at(i.x + 1, i.y, i.z + 1), f.x)
+            let c11 = lerp(at(i.x, i.y + 1, i.z + 1),
+                           at(i.x + 1, i.y + 1, i.z + 1), f.x)
+            return lerp(lerp(c00, c10, f.y), lerp(c01, c11, f.y), f.z)
         }
 
-        for cell in cells.sorted(by: { ($0.z, $0.y, $0.x) < ($1.z, $1.y, $1.x) }) {
+        // Every cell that any brick covers, in z, y, x order — the order
+        // the sorted set produced, without the set or the sort.
+        for cz in (lo.z * d)..<((hi.z + 1) * d) {
+        for cy in (lo.y * d)..<((hi.y + 1) * d) {
+        for cx in (lo.x * d)..<((hi.x + 1) * d) {
+            let cell = SIMD3<Int32>(cx, cy, cz)
+            guard brick(cx >= 0 ? cx / d : (cx - d + 1) / d,
+                        cy >= 0 ? cy / d : (cy - d + 1) / d,
+                        cz >= 0 ? cz / d : (cz - d + 1) / d) != nil
+            else { continue }
             var values = [Float](repeating: 0, count: 8)
             var complete = true
             for (i, off) in cornerOffsets.enumerated() {
@@ -360,7 +472,7 @@ public enum MarchingCubes {
             }
             vertexAt[cell] = slots
             crossed.append(cell)
-        }
+        } } }
 
         // Quads between adjacent crossed cells, two triangles each.
         // **A QUAD BELONGS TO A LATTICE EDGE THAT CROSSES THE SURFACE,
