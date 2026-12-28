@@ -1,53 +1,25 @@
-GAWP 1.100 (100) — since 1.99
+GAWP 1.101 (101) - since 1.100
 
-Build 100 (1.100).
+Build 101 (1.101).
 
-A CLIP NO LONGER SPECKLES THE SURFACE
+MAP AND SURFACE WORK IS FASTER
 
-Clipping into a shadowed figure left a field of coloured dots across
-whatever the cut exposed. The slab was taking material out of the
-PICTURE and leaving it in the WORLD: the half you had cut away went on
-casting shadows and swallowing light, so the cartoon inside a cut was
-lit by nothing at all, and the few rays that escaped the molecule
-entirely were the only brightness reaching it.
+Contouring a density map, switching between 2mFo-DFc and the difference
+map, and moving the sigma slider all walked a list containing every voxel
+of the map, sorted it, and then looked each cell up in a dictionary eight
+times over. That is reasonable for an atom surface and far too much for a
+deposited map over a whole unit cell.
 
-Shadow rays and bounce rays now stop where the slab ends. A cut cavity
-is lit like any other surface, and the speckle is gone — eight dots per
-thousand pixels down to one, on the figure that showed it worst.
+On 1ATP, through the density key's own controls: moving the contour one
+step went from 30.3 to 22.1 seconds, switching map type from 32.6 to
+25.7, and clipping into a surface from 40.0 to 29.1. The meshes are
+unchanged, pinned vertex for vertex before any of it was touched.
 
-ONE KEY IN THE CORNER, WITH A TAB FOR EACH LEGEND
+A STILL-OPEN DEFECT, SAID PLAINLY
 
-The colour key and the new density key are tabs of one panel rather
-than two boxes stacked up the side of the viewport. Click a tab to
-switch; the figure is untouched either way.
-
-A KEY FOR ELECTRON DENSITY
-
-Open a map and the key names what each mesh means — 2mFo−DFc in blue,
-mFo−DFc as a green and red pair — with an eye beside each to show or
-hide it, and sliders under `settings` for the contour level, the carve
-radius and sharpening. Every control writes an ordinary GAWP sentence,
-so the script records what you did.
-
-TWO CONTROLS THAT SAID YES AND DID NOTHING
-
-"hide the map" never hid the map. The sentence went into the script and
-the card accepted it, and the contours stayed on screen. And the
-`Contour` menu wrote "show the map at N sigma" whatever was in the
-figure, so choosing a level while looking at a difference map silently
-replaced it with the 2mFo−DFc one. Both fixed.
-
-CHANGING THE FIGURE NO LONGER RECOMPILES A SHADER
-
-Every statement that changed the figure rebuilt the ray tracer from
-source — twelve hundred lines of Metal and four pipelines, on the main
-thread, in the middle of drawing. Six statements compiled six copies.
-They now compile none, which is the beachball Marc was seeing on
-ordinary edits.
-
-THE TWO METERS ARE VISIBLE AGAIN
-
-"on-device model" and "GPU" show their readings on load, with no
-repeated title inside the panel and a chevron to hide them. They are
-also out of the one-at-a-time group, so opening another section no
-longer shuts the meter you were watching.
+Clipping into a figure that has a surface in it still produces the
+speckle Marc reported, about half the time. The earlier fix in this
+release line is real — a clipped cartoon with no surface is clean on
+every run — but it is not the whole cause. The investigation so far, and
+the three explanations already ruled out by measurement, are written up
+in RENDERER.md.
