@@ -190,8 +190,9 @@ RELEASE_TAG="build-$MANIFEST_VERSION"
 
 if ! git rev-parse -q --verify "refs/tags/$RELEASE_TAG" >/dev/null 2>&1; then
   echo "github    REFUSED: no local tag $RELEASE_TAG for the build the" >&2
-  echo "          manifest describes. upload.sh writes it; this release" >&2
-  echo "          either did not reach Apple or the tag was deleted." >&2
+  echo "          manifest describes. publish-download.sh writes it on" >&2
+  echo "          every release and upload.sh writes it on the Apple" >&2
+  echo "          path, so either neither ran or the tag was deleted." >&2
   exit 1
 fi
 

@@ -89,4 +89,31 @@ python3 -I "$ROOT/scripts/readme-download.py"
 echo "download  $VERSION ($BUILD_NUMBER), $BYTES bytes"
 echo "download  sha256 $SHA"
 echo "download  wrote $MANIFEST and two copies in resources/site/web/download"
+# **THE RELEASE TAG, because Apple no longer writes it.**
+#
+# `publish-github.sh` refuses to push a release whose `build-*` tag is
+# missing, and that refusal is right: an untagged release leaves the notes
+# for the NEXT build with no range to describe. Its message said upload.sh
+# writes the tag, and until 2026-12-11 that was true, because every release
+# went to Apple.
+#
+# Marc paused Apple that day. Since then a release ships on two surfaces
+# and never passes through upload.sh, so nothing wrote the tag and the
+# GitHub publish refused 1.101 outright — the pause broke a path that had
+# no reason to care about it.
+#
+# This script is the right writer: it is the one that writes the manifest
+# the tag is derived FROM, so the two cannot disagree. upload.sh still
+# writes it on the Apple path and still leaves an existing tag alone, so
+# whichever runs first wins and the other is a no-op.
+RELEASE_TAG="build-$VERSION"
+if git -C "$ROOT" rev-parse -q --verify "refs/tags/$RELEASE_TAG" >/dev/null 2>&1; then
+  echo "download  tag $RELEASE_TAG exists already, left alone"
+elif git -C "$ROOT" tag "$RELEASE_TAG" 2>/dev/null; then
+  echo "download  tagged $RELEASE_TAG — publish-github.sh pushes it"
+else
+  echo "download  COULD NOT write tag $RELEASE_TAG; publish-github.sh" >&2
+  echo "download  will refuse this release until it exists" >&2
+fi
+
 echo "download  next: python3 scripts/make-site.py && ./scripts/deploy-site.sh"
