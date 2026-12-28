@@ -58,6 +58,38 @@ public final class RayTracedTierC {
         ///
         /// LAST in the struct, as the raster copy's is.
         var seam: SIMD4<Float> = .zero
+
+        /// **WHETHER A SLAB IS CUTTING THE FIGURE OPEN, x = 1 or 0.**
+        ///
+        /// The kernel cannot work this out for itself. Its camera ray
+        /// starts at the near plane — `inverseViewProjection` with z = 0 —
+        /// so a slab is already baked into the origin and there is nothing
+        /// left in the matrix that says a cut happened. What the kernel
+        /// needs it for is the one test it must not get wrong by accident:
+        /// a first hit whose facet faces AWAY from the eye is a cut face
+        /// when the camera is inside the molecule, and the other side of a
+        /// two-sided ribbon when it is not. Asking the camera is exact;
+        /// inferring it from the geometry is a guess that would re-shade
+        /// every strand's underside the day a mesh came out open.
+        ///
+        /// `ByteExactRenderTests` holds the other half of that: with no
+        /// slab this is zero and the branch below is unreachable, so an
+        /// unclipped figure renders byte for byte as it did.
+        var slab: SIMD4<Float> = .zero
+
+        /// **THE SLAB'S FRONT PLANE: xyz the view direction, w how far
+        /// along it the plane sits from the eye.**
+        ///
+        /// A shadow ray needs it. See the kernel: the material the slab
+        /// took OUT OF THE PICTURE was still stopping the light, so a
+        /// cavity opened by `clip the view to 6 angstroms` was lit by
+        /// nothing at all and came back black with fireflies on it —
+        /// which is the speckle Marc photographed on 2026-12-28, and the
+        /// half of it that painting the cut face flat did not touch.
+        ///
+        /// Zero with no slab, and every use of it is gated on `slab.x`,
+        /// so an unclipped figure cannot move.
+        var slabPlane: SIMD4<Float> = .zero
     }
 
     /// **THE RIG IS FIXED TO THE CAMERA, as the rasteriser's is.**
@@ -131,6 +163,53 @@ public final class RayTracedTierC {
     /// history — is not a picture of this one.
     public private(set) var buildCount = 0
 
+    /// **HOW MANY TIMES THIS TYPE HAS COMPILED ITS SHADER.**
+    ///
+    /// `buildCount` counts geometry rebuilds, which are cheap and must
+    /// happen on every figure-changing statement. This counts Metal
+    /// LIBRARY COMPILES — ~1,200 lines of source and four compute
+    /// pipelines, two with linked intersection functions — which must
+    /// happen about once per device. Until 2026-12-28 every
+    /// figure-changing statement did one, on the main thread, inside the
+    /// draw loop: the beachball Marc reported that morning. A counter
+    /// rather than a comment, because the difference between the two
+    /// builds is invisible in a screenshot and a frame report shows only
+    /// the total.
+    nonisolated(unsafe) public static var librariesCompiled = 0
+
+    /// **THE COMPILED HALF, KEPT; THE SCENE'S HALF, NEVER.**
+    ///
+    /// The first attempt at this kept the whole `RayTracedTierC` alive
+    /// across statements, and `--interactiontest` caught it in one run:
+    /// the clipped-surface check went from 0.4 fireflies per 1000 px to
+    /// 5.0 while the unclipped figure was unchanged, so something this
+    /// object carries and `build` does not reset was still describing the
+    /// previous scene. (`functionTable.setBuffer` at index 1 is one
+    /// candidate — it is written only inside the bond branch — but the
+    /// measurement is the finding and the cause is not yet named.)
+    ///
+    /// So the object is still rebuilt per statement and every buffer,
+    /// acceleration structure and function table in it is new. Only the
+    /// library and the four pipelines are shared, and those are immutable
+    /// once compiled: there is no scene state in them to carry over, so
+    /// the pixels cannot move. That is the whole of the cost Fable's read
+    /// of the stall paths put at 50–400 ms a statement.
+    ///
+    /// Keyed by device, because a pipeline belongs to the device that
+    /// made it. Built on the main thread, in the draw loop, like
+    /// everything else on this path.
+    private struct Compiled {
+        let library: MTLLibrary
+        let pipeline: MTLComputePipelineState
+        let coveragePipeline: MTLComputePipelineState
+        let coverageFindPipeline: MTLComputePipelineState
+        let coverageCountPipeline: MTLComputePipelineState
+        let sphereFn: MTLFunction
+        let cylinderFn: MTLFunction
+    }
+    nonisolated(unsafe)
+    private static var compiled: [ObjectIdentifier: Compiled] = [:]
+
     private let device: MTLDevice
     private let queue: MTLCommandQueue
     private let pipeline: MTLComputePipelineState
@@ -164,6 +243,48 @@ public final class RayTracedTierC {
 
     public var isAvailable: Bool { structure != nil }
 
+    /// Compiles the library and the four pipelines, or hands back the
+    /// ones this device already has. See `compiled`.
+    private static func programs(for device: MTLDevice) throws -> Compiled {
+        if let c = compiled[ObjectIdentifier(device)] { return c }
+        librariesCompiled += 1
+        let library = try device.makeLibrary(source: Self.shader, options: nil)
+        guard let kernel = library.makeFunction(name: "trace"),
+              let sphereFn = library.makeFunction(name: "sphereIntersection"),
+              let cylinderFn = library.makeFunction(
+                name: "cylinderIntersection"),
+              let coverFn = library.makeFunction(name: "coverage"),
+              let findFn = library.makeFunction(name: "coverageFind"),
+              let countFn = library.makeFunction(name: "coverageCount")
+        else { throw RayTraceError.unsupported }
+        // The intersection function is linked into the pipeline, not called
+        // from it: Metal RT dispatches it from inside the intersector when a
+        // ray enters a bounding box.
+        let linked = MTLLinkedFunctions()
+        linked.functions = [sphereFn, cylinderFn]
+        let desc = MTLComputePipelineDescriptor()
+        desc.computeFunction = kernel
+        desc.linkedFunctions = linked
+        desc.threadGroupSizeIsMultipleOfThreadExecutionWidth = true
+        let coverDesc = MTLComputePipelineDescriptor()
+        coverDesc.computeFunction = coverFn
+        coverDesc.linkedFunctions = linked
+        coverDesc.threadGroupSizeIsMultipleOfThreadExecutionWidth = true
+        let c = Compiled(
+            library: library,
+            pipeline: try device.makeComputePipelineState(
+                descriptor: desc, options: [], reflection: nil),
+            coveragePipeline: try device.makeComputePipelineState(
+                descriptor: coverDesc, options: [], reflection: nil),
+            coverageFindPipeline: try device.makeComputePipelineState(
+                function: findFn),
+            coverageCountPipeline: try device.makeComputePipelineState(
+                function: countFn),
+            sphereFn: sphereFn, cylinderFn: cylinderFn)
+        compiled[ObjectIdentifier(device)] = c
+        return c
+    }
+
     public init(device: MTLDevice) throws {
         guard device.supportsRaytracing else {
             throw RayTraceError.unsupported
@@ -174,24 +295,10 @@ public final class RayTracedTierC {
         }
         self.queue = q
 
-        let library = try device.makeLibrary(source: Self.shader, options: nil)
-        guard let kernel = library.makeFunction(name: "trace"),
-              let sphereFn = library.makeFunction(name: "sphereIntersection"),
-              let cylinderFn = library.makeFunction(
-                name: "cylinderIntersection")
-        else { throw RayTraceError.unsupported }
-
-        // The intersection function is linked into the pipeline, not called
-        // from it: Metal RT dispatches it from inside the intersector when a
-        // ray enters a bounding box.
-        let linked = MTLLinkedFunctions()
-        linked.functions = [sphereFn, cylinderFn]
-        let desc = MTLComputePipelineDescriptor()
-        desc.computeFunction = kernel
-        desc.linkedFunctions = linked
-        desc.threadGroupSizeIsMultipleOfThreadExecutionWidth = true
-        pipeline = try device.makeComputePipelineState(
-            descriptor: desc, options: [], reflection: nil)
+        let programs = try Self.programs(for: device)
+        let sphereFn = programs.sphereFn
+        let cylinderFn = programs.cylinderFn
+        pipeline = programs.pipeline
 
         let tableDesc = MTLIntersectionFunctionTableDescriptor()
         tableDesc.functionCount = 2
@@ -204,15 +311,7 @@ public final class RayTracedTierC {
                           index: 1)
         functionTable = table
 
-        guard let coverFn = library.makeFunction(name: "coverage") else {
-            throw RayTraceError.unsupported
-        }
-        let coverDesc = MTLComputePipelineDescriptor()
-        coverDesc.computeFunction = coverFn
-        coverDesc.linkedFunctions = linked
-        coverDesc.threadGroupSizeIsMultipleOfThreadExecutionWidth = true
-        coveragePipeline = try device.makeComputePipelineState(
-            descriptor: coverDesc, options: [], reflection: nil)
+        coveragePipeline = programs.coveragePipeline
         guard let coverTable = coveragePipeline.makeIntersectionFunctionTable(
             descriptor: tableDesc) else { throw RayTraceError.unsupported }
         coverTable.setFunction(
@@ -220,13 +319,8 @@ public final class RayTracedTierC {
         coverTable.setFunction(
             coveragePipeline.functionHandle(function: cylinderFn), index: 1)
         coverageTable = coverTable
-        guard let findFn = library.makeFunction(name: "coverageFind"),
-              let countFn = library.makeFunction(name: "coverageCount")
-        else { throw RayTraceError.unsupported }
-        coverageFindPipeline = try device.makeComputePipelineState(
-            function: findFn)
-        coverageCountPipeline = try device.makeComputePipelineState(
-            function: countFn)
+        coverageFindPipeline = programs.coverageFindPipeline
+        coverageCountPipeline = programs.coverageCountPipeline
     }
 
     /// Builds the acceleration structure from the same spheres tier A draws.
@@ -744,7 +838,17 @@ public final class RayTracedTierC {
                             i.rim / total),
             ground: SIMD4(background.x, background.y, background.z, 1),
             sky: SIMD4(skyLevel, skyLevel, skyLevel, 1),
-            seam: SIMD4(seamBand, seamBand > 0 ? 1 : 0, 0, 0))
+            seam: SIMD4(seamBand, seamBand > 0 ? 1 : 0, 0, 0),
+            // THE CAMERA'S OWN ANSWER, not the matrix's. See `slab` above.
+            slab: SIMD4(camera.slab == nil ? 0 : 1,
+                        camera.slab == nil ? 0 : camera.effectiveFar, 0, 0),
+            // **THE CAMERA'S OWN PLANES**, not the matrix's, for the same
+            // reason the flag beside it is: `effectiveNear` is where the
+            // slab's front actually is, and reconstructing it from the
+            // projection would be a second opinion about one number.
+            slabPlane: camera.slab == nil ? .zero
+                : SIMD4(camera.forward.x, camera.forward.y,
+                        camera.forward.z, camera.effectiveNear))
 
         // The traced sample itself. `PassTimer` is nil unless a
         // harness asked for per-pass timing, and the descriptor form is
@@ -1034,7 +1138,45 @@ public final class RayTracedTierC {
         float4 ground;   // background rgb, w exposure
         float4 sky;      // what a bounce that escapes collects
         float4 seam;     // x band width, y on
+        float4 slab;     // x: 1 when a slab cuts the figure, y: its back plane
+        float4 slabPlane; // xyz view direction, w the slab front
     };
+
+    // **HOW FAR A RAY GETS BEFORE THE SLAB RUNS OUT.**
+    //
+    // `1e4` — no limit — when nothing is cutting, so an unclipped figure
+    // cannot move and every byte-exact render still holds. Otherwise the
+    // distance at which the ray crosses whichever slab plane it is heading
+    // for: past that point every occluder is material the clip took out of
+    // the picture, and material nobody can see must not cast a shadow or
+    // swallow a bounce.
+    //
+    // **THAT IS THE WHOLE MODEL A CLIP IMPLIES** — the removed half is GONE,
+    // not merely undrawn — and the figure was not consistent with it until
+    // 2026-12-28. Before that, `clip the view to 6 angstroms` on a surfaced
+    // 1ATP lit the exposed cartoon with nothing at all: every shadow ray hit
+    // the half that is no longer there, so the direct term was the ambient
+    // floor, and every bounce was swallowed by the same invisible material,
+    // so the only brightness on those pixels came from the rare path that
+    // escaped. 256 samples of that is a field of red and blue dots over the
+    // strands, which is what Marc photographed.
+    //
+    // One function for all three ray kinds, so they cannot disagree about
+    // where the slab ends.
+    static float slabReach(constant Uniforms &u, float3 o, float3 d) {
+    if (u.slab.x <= 0.5) { return 1e4; }
+    float3 fwd = u.slabPlane.xyz;
+    float along = dot(d, fwd);
+    float here = dot(o - u.eye.xyz, fwd);
+    float exitAt = -1.0;
+    if (along < -1e-4) {
+        exitAt = (u.slabPlane.w - here) / along;   // out through the front
+    } else if (along > 1e-4) {
+        exitAt = (u.slab.y - here) / along;        // out through the back
+    }
+    return exitAt > 0.0 ? min(exitAt, 1e4) : 1e4;
+    }
+
 
     // The result a bounding-box intersection function must return: Metal
     // identifies the fields by attribute, not by name, and there is no
@@ -1294,7 +1436,19 @@ public final class RayTracedTierC {
             r.origin = origin;
             r.direction = dir;
             r.min_distance = 1e-3;
-            r.max_distance = 1e4;
+            // **THE EYE RAY SEES THE WHOLE SLAB; A BOUNCE LEAVES IT.**
+            //
+            // At depth 0 the ray starts on the front plane and the
+            // projection's own far plane is the back one, so there is
+            // nothing to clamp. A BOUNCE starts inside the cut and goes
+            // wherever the hemisphere sends it — and when it leaves the
+            // slab it is leaving the figure, so what it collects is the
+            // sky, exactly as a bounce that escapes an unclipped molecule
+            // does. Without this it kept traversing the half the clip
+            // removed, came back dark almost always and blinding once in
+            // a few hundred samples, and that variance is the speckle.
+            r.max_distance = depth == 0
+                ? 1e4 : slabReach(u, r.origin, r.direction);
             auto hit = isect.intersect(r, accel, table);
             if (hit.type == intersection_type::none) {
                 // The eye sees the GROUND; a bounce collects the SKY. They
@@ -1342,6 +1496,14 @@ public final class RayTracedTierC {
             // On a ribbon triangle whose corners are not all one colour.
             bool band = false;
             bool selected = false;
+            // **THE EYE IS LOOKING AT A CUT, not at a surface.**
+            //
+            // Set by each geometry branch when the thing it hit is facing
+            // away from the ray — the inside of a sphere, the far wall of
+            // a bond, the back of a surface triangle. With no slab that
+            // cannot happen to a camera ray, which is why `u.slab.x` gates
+            // it: see the block below the branches.
+            bool cutFace = false;
             if (hit.type == intersection_type::triangle
                 && ribGeometry >= 0
                 && int(hit.instance_id) == ribGeometry) {
@@ -1421,6 +1583,10 @@ public final class RayTracedTierC {
                         n = normalize(n - dir * (dot(n, dir) + 1e-3));
                     } else {
                         n = -n;
+                        // The facet itself faces away. Under a slab that
+                        // is the cut; with no slab it is the far side of a
+                        // sheet and nothing changes. `u.slab.x` decides.
+                        cutFace = true;
                     }
                 }
                 // **THE INDEX IS NOT INTERPOLATED; THE COLOUR IS.**
@@ -1553,34 +1719,40 @@ public final class RayTracedTierC {
                 axis /= len;
                 float along = dot(p - a, axis);
                 n = normalize(p - (a + axis * along));
-                // Seen from inside, which a bounce can do.
-                if (dot(n, dir) > 0.0) { n = -n; }
+                // Seen from inside, which a bounce can do — and which a
+                // camera ray does only when a slab starts it inside the
+                // cylinder. See `cutFace`.
+                if (dot(n, dir) > 0.0) { n = -n; cutFace = true; }
                 idx = uint(bondColours[hit.primitive_id * 2u
                                        + (along < len * 0.5 ? 0u : 1u)]);
             } else {
                 float4 s = spheres[hit.primitive_id];
                 n = normalize(p - s.xyz);
-                // **THE SPHERE BRANCH DOES NOT FLIP ITS NORMAL WHEN HIT
-                // FROM INSIDE, and the cylinder branch above does. That is
-                // a real difference, it was tried, and it made the picture
-                // worse.**
+                // **MARC RULED ON 2026-12-28, and this is the ruling.**
                 //
-                // `clip the view to 8 angstroms` cuts spheres open, so a
-                // camera ray lands on an interior surface for the first
-                // time. Adding the cylinder's `if (dot(n, dir) > 0) n = -n;`
-                // here is physically consistent and turned 1UBQ's clipped
-                // interiors from dark crescents into most of the figure
-                // being brown-black: a cut face sits inside a molecule where
-                // every light is occluded, so it is unlit whichever way its
-                // normal points. Both renders are in BENCHMARKS.md.
+                // This comment used to say the sphere branch deliberately
+                // did not flip its normal when hit from inside, because
+                // flipping it turned 1UBQ's clipped interiors brown-black:
+                // a cut face sits where every light is occluded, so it is
+                // unlit whichever way its normal points. It then said that
+                // what viewers really do — PyMOL paints an interior colour
+                // rather than shading the cut at all — was a decision about
+                // GAWP's figures and so Marc's to make, and left the two
+                // tiers disagreeing until he made it.
                 //
-                // What viewers actually do is NOT shade a cut face with the
-                // scene's lighting at all — PyMOL paints an interior colour.
-                // That is a decision about what GAWP's figures look like,
-                // so it is Marc's; the impostor path takes the camera-facing
-                // approximation meanwhile (`ImpostorShaders`), and the two
-                // differ until he rules. Left alone here rather than
-                // "fixed" into a darker figure.
+                // He made it: *"I am seeing a speckled mess inside the
+                // surface"*, with a photograph of 1ATP clipped at 6 Å. Not
+                // dark — SPECKLED, and permanently so, because the figure
+                // stops at `ExportSampling.liveTraced` samples and a pixel
+                // whose only light is a bounce that escapes the molecule
+                // has not converged by then and never will.
+                //
+                // So the flip happens here now, and `cutFace` carries the
+                // rest: the cut is shaded as a wall facing the camera, in
+                // the atom's own colour, with no shadow ray and no bounce —
+                // which is what `ImpostorShaders` has painted all along,
+                // so tier A and tier C finally draw the same cut.
+                if (dot(n, dir) > 0.0) { n = -n; cutFace = true; }
                 // Albedo from the SAME palette index tier A uses, so a traced
                 // figure is the same colours as the one it was approved from.
                 idx = uint(colours[hit.primitive_id]);
@@ -1602,6 +1774,63 @@ public final class RayTracedTierC {
                 albedo = mix(albedo, toward, 0.10 + rim * 0.25);
                 radiance += float3(0.25, 0.85, 1.0)
                     * pow(1.0 - facing, 1.5) * 1.35;
+            }
+
+            // **A CUT IS A WALL, AND A WALL IS NOT INTEGRATED.**
+            //
+            // `clip the view to 6 angstroms` on a surfaced 1ATP put the eye
+            // inside the molecule, so the camera ray's first hit is the far
+            // wall of a cavity. Every light there is occluded: the shadow
+            // ray hits the material the slab did not remove, so the direct
+            // term is the floor alone, and ALL of the pixel's brightness
+            // arrives through a bounce that has to escape the molecule to
+            // find the sky. Those escapes are rare and each one is worth a
+            // lot, which is a path tracer's definition of a firefly — and
+            // the view stops at `ExportSampling.liveTraced` samples, so the
+            // fireflies are not averaged out later. They are the picture.
+            // That is the "speckled mess" Marc photographed, and it is
+            // permanent: a capture 45 s after the camera settled is the
+            // same image as one taken immediately.
+            //
+            // There is no sample count that fixes it, because the variance
+            // is in the integrand. What fixes it is not integrating: a cut
+            // face is not a surface of the molecule, it is where the slab
+            // passed through, and the honest thing to draw is a wall. So
+            // the normal faces the eye, the key lights it unshadowed (a cut
+            // is not in the shade of the material that was taken away), and
+            // the path STOPS — no bounce, no second ray, nothing random.
+            // The same pixel comes back the same value every sample, which
+            // is why the speckle cannot survive this.
+            //
+            // `-dir` and the key's own rig are exactly what
+            // `ImpostorShaders` paints on a clipped sphere, so this is also
+            // the two tiers agreeing for the first time.
+            //
+            // GATED ON `u.slab.x`: with no slab a camera ray never meets a
+            // facet that faces away, so this is unreachable and an
+            // unclipped figure is untouched — `ByteExactRenderTests`.
+            if (cutFace && depth == 0 && u.slab.x > 0.5) {
+                n = -dir;
+                float3 keyDir = normalize(u.light.xyz);
+                float cutRim = max(dot(n, u.rimLight.xyz), 0.0)
+                             * u.rimLight.w;
+                float3 wall = albedo * (u.rig.w
+                                        + u.rig.x * max(dot(n, keyDir), 0.0)
+                                        + cutRim);
+                if (writeGuides) {
+                    // Not a colour boundary: a wall is one flat colour, so
+                    // `coverage` has nothing to soften here.
+                    gNormal.write(float4(n, 1.0), tid);
+                    gAlbedo.write(float4(albedo, length(p - u.eye.xyz)), tid);
+                }
+                if (writeDirect) {
+                    // 1 + 1, as the miss branch writes: nothing was
+                    // shadowed and there is no bounce to skip, so this
+                    // pixel is complete whatever the indirect phase.
+                    gDirect.write(float4(wall, 2.0), tid);
+                }
+                radiance += throughput * wall;
+                break;
             }
 
             // Written from the FIRST hit only. Later bounces are where the
@@ -1660,6 +1889,33 @@ public final class RayTracedTierC {
                 ? L : normalize(mix(L, jl, u.light.w));
             sr.min_distance = eps;
             sr.max_distance = 1e4;
+            // **A SHADOW RAY STOPS WHERE THE SLAB DOES — 2026-12-28.**
+            //
+            // Material in FRONT of the slab's near plane is material the
+            // clip took out of the picture, and it was still stopping the
+            // light. So `clip the view to 6 angstroms` opened a cavity
+            // whose every shadow ray hit the half of the molecule that is
+            // no longer drawn: the direct term was the ambient floor
+            // alone, the cartoon inside the cut came back BLACK, and the
+            // only brightness anywhere on it arrived through a bounce
+            // that escaped the molecule — one sample in hundreds,
+            // enormous when it lands. That is what the red and blue dots
+            // over the exposed strands are in the photograph, and
+            // painting the cut FACE flat does not touch them, because
+            // those pixels are not cut faces.
+            //
+            // The ray leaves the slab where `dot(q - eye, fwd)` falls
+            // below the front plane; past that point the occluders are
+            // invisible, so traversal is told to stop there. Occluders
+            // between the shading point and that crossing are inside the
+            // slab, are on screen, and still cast — a clipped figure
+            // keeps its own shadows, which is the whole reason this is a
+            // ray cast and not an ambient term.
+            //
+            // Gated on `u.slab.x`, so an unclipped figure's shadow rays
+            // are untouched and `ByteExactRenderTests` still holds.
+            sr.max_distance = min(sr.max_distance,
+                                  slabReach(u, sr.origin, sr.direction));
             auto shadow = shadowIsect.intersect(sr, accel, table);
             float lit = shadow.type == intersection_type::none
                 ? max(dot(n, L), 0.0) : 0.0;

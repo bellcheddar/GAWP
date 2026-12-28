@@ -1608,6 +1608,93 @@ public final class ImpostorRenderer {
     nonisolated(unsafe) public static var lastGrainPixels = 0
     nonisolated(unsafe) public static var lastGrainWindow = 0
 
+    /// **FIREFLIES PER THOUSAND PIXELS, which `shownGrain` cannot count.**
+    ///
+    /// `shownGrain` is the mean distance of a pixel from the average of
+    /// its eight neighbours. An EDGE moves that number as surely as
+    /// speckle does, and the comment beside its only caller has said so
+    /// for weeks: *"One grain number cannot separate speckle from ambient
+    /// occlusion."* Measured, on 1ATP surfaced and clipped to 6 Å: the
+    /// build full of speckle read 1.50 and the build that paints its cut
+    /// faces flat read 2.74 — the right answer scored WORSE, because a
+    /// flat cut face meets its neighbour at a hard edge while a field of
+    /// noise is a soft mush. A check built on it would have been a check
+    /// that fights the fix.
+    ///
+    /// A firefly has a shape a grain figure does not see: it is a STRICT
+    /// LOCAL EXTREMUM. One Monte Carlo sample found a path the pixels
+    /// either side of it did not, so the pixel is brighter (or darker)
+    /// than ALL EIGHT of its neighbours, by a lot. An edge never is:
+    /// along the edge a pixel has neighbours of its own brightness, so at
+    /// most it ties with them. A corner can be, which is why this counts
+    /// them rather than taking a maximum — a figure has a few hundred
+    /// corners and a speckled one has tens of thousands of fireflies.
+    ///
+    /// `margin` is in luminance of 255. 8 is about 3%, well above the
+    /// dither and the 16-bit-to-8-bit rounding and well below anything a
+    /// reader would call a dot.
+    public func shownSpeckle(window: Int = 0,
+                             margin: Double = 8) -> Double? {
+        shownTracedWriter?.waitUntilCompleted()
+        shownTracedWriter = nil
+        guard let tex = shownTraced, tex.width > 2, tex.height > 2
+        else { return nil }
+        // **THE WHOLE FRAME, 2026-12-28.**
+        //
+        // This read a 600 px square at the centre, and on a clipped 1ATP
+        // framed on the whole protein it reported 0.4 fireflies per 1000
+        // px for a picture with a dense field of them across the exposed
+        // cartoon — which is in the upper left, outside the window. A
+        // check whose instrument cannot see the defect it is named for
+        // is worse than no check: it says the thing is fixed.
+        //
+        // `window` is kept for a caller that genuinely wants a region;
+        // 0 means all of it, which is the default because the figure can
+        // be anywhere in the viewport.
+        let side = window > 0
+            ? min(window, min(tex.width, tex.height))
+            : min(tex.width, tex.height)
+        let wide = window > 0 ? side : tex.width
+        let tall = window > 0 ? side : tex.height
+        let x0 = (tex.width - wide) / 2, y0 = (tex.height - tall) / 2
+        var raw = [UInt8](repeating: 0, count: wide * tall * 4)
+        raw.withUnsafeMutableBytes {
+            tex.getBytes($0.baseAddress!, bytesPerRow: wide * 4,
+                         from: MTLRegionMake2D(x0, y0, wide, tall),
+                         mipmapLevel: 0)
+        }
+        func lum(_ x: Int, _ y: Int) -> Double {
+            let i = (y * wide + x) * 4
+            return (Double(raw[i + 2]) * 299 + Double(raw[i + 1]) * 587
+                    + Double(raw[i]) * 114) / 1000
+        }
+        var fireflies = 0, n = 0
+        for y in 1..<(tall - 1) {
+            for x in 1..<(wide - 1) {
+                let c = lum(x, y)
+                var high = -1.0, low = 256.0
+                for dy in -1...1 {
+                    for dx in -1...1 where dx != 0 || dy != 0 {
+                        let v = lum(x + dx, y + dy)
+                        high = max(high, v)
+                        low = min(low, v)
+                    }
+                }
+                // The background is flat and carries neither fireflies
+                // nor edges; counting it would only dilute the rate.
+                // Same test `shownGrain` applies, same reason.
+                guard max(c, high) >= 12 else { continue }
+                n += 1
+                if c > high + margin || c < low - margin { fireflies += 1 }
+            }
+        }
+        Self.lastSpecklePixels = n
+        return n > 0 ? Double(fireflies) * 1000 / Double(n) : nil
+    }
+
+    /// How many pixels the last `shownSpeckle` measured over.
+    nonisolated(unsafe) public static var lastSpecklePixels = 0
+
     func tracedTarget(width: Int, height: Int) throws -> MTLTexture {
         if let t = liveTracedTarget, t.width == width, t.height == height {
             return t

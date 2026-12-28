@@ -1529,9 +1529,18 @@ public enum SceneRenderer {
             // not say "and also contour it at minus three and colour that
             // one red", and a crystallographer who had to would notice.
             let residual = scene.mapKind.isResidual
-            let positiveSlot = PaletteSlots.hue(residual ? 4 : 7,
-                                                step: .base)   // green/blue
-            let negativeSlot = PaletteSlots.hue(0, step: .base) // red
+            // **THE HUES COME FROM `MapContourColour`, not from indices
+            // counted here.** They were `hue(residual ? 4 : 7)` and
+            // `hue(0)`, with `// green/blue` beside them — correct, and a
+            // second opinion about what colour the density is. The legend
+            // Marc asked for on 2026-12-28 draws a swatch per contour, and
+            // a swatch picked independently of the mesh is the two-sources
+            // defect wearing a key.
+            let positiveSlot = MapContourColour.slot(
+                residual ? MapContourColour.positive
+                         : MapContourColour.twoFoFc)
+            let negativeSlot = MapContourColour.slot(
+                MapContourColour.negative)
             if let (m, contour) = MapIsosurface.mesh(
                 from: map, sigmaLevel: mapSigma,
                 near: carveAround, carve: carveRadius) {

@@ -508,6 +508,19 @@ enum InteractionTest {
             await aRowLabelIsItsOwnColourControl(window: window),
             await theSchemeMenuCarriesEveryChip(window: window),
             await theSurfaceChipShowsAndHides(window: window),
+            // It fetches a map, so it goes after everything that reads a
+            // bare cartoon — and it takes the density off again before it
+            // returns, so the speckle check below meets the figure it
+            // expects.
+            // Before the map arrives: it says six statements of its own
+            // and must meet a figure nothing else has surfaced.
+            await noStatementCompilesAShader(window: window),
+            await theOneKeyTogglesBetweenItsTabs(window: window),
+            await theMapKeyTogglesAndSlides(window: window),
+            // Last of all: it surfaces the figure and leaves it surfaced,
+            // and `theSurfaceChipShowsAndHides` above needs to find no
+            // surface when it starts.
+            await aClipDoesNotSpeckleTheSurface(window: window),
         ]
         for r in results {
             print("\(r.passed ? "ok  " : "FAIL") \(r.name) — \(r.note)")
@@ -1334,6 +1347,297 @@ extension InteractionTest {
     /// what this exercises is the control and not a copy of it. What it
     /// no longer covers is AppKit opening the menu; the label's own frame
     /// is checked instead, which at least fails if nothing draws it.
+    /// **THE DENSITY KEY'S OWN EYES AND SLIDERS, DRIVEN.**
+    ///
+    /// Marc, 2026-12-28: *"On loading density, let[']s add an interactive
+    /// legend with colors to denote map types, toggles them on/off and
+    /// drop down sliders to change sigma, radius and any other obvious
+    /// settings"*.
+    ///
+    /// `MapLegendTests` proves every sentence the key can write parses and
+    /// keeps the map's kind. It cannot prove the key is ON SCREEN, that
+    /// the eye runs its sentence, or that the figure changes — and this
+    /// project's commonest defect is a control that is built, tested in
+    /// its own module, and wired to nothing. The first thing this check
+    /// found was `hide the map` setting no flag at all: the sentence went
+    /// into the script, the card said yes, and the density stayed.
+    ///
+    /// It runs on a scene with no map, so it must put one there itself —
+    /// which also means a failure here can be the MAP FETCH rather than
+    /// the key, and the note says which.
+    /// **ONE PANEL, TWO TABS, AND THE TAB THAT IS NOT LIVE IS NOT THERE.**
+    ///
+    /// Marc, 2026-12-28: *"I want only a single legend panel and not 2,
+    /// add a toggle to switch between density legend and current coloring
+    /// mode legend"*.
+    ///
+    /// **THE WORD THAT MAKES THIS A CHECK IS "SINGLE".** Two keys drawn
+    /// one above the other look exactly like a tab strip in a screenshot
+    /// taken on the right tab, and a strip that draws and does not switch
+    /// looks exactly like one that does. So this reads what each tab
+    /// PUBLISHES: the colour tab's rows and the density tab's rows are
+    /// filled by the two views as they draw, so exactly one of them being
+    /// non-empty is the panel being single, measured rather than looked
+    /// at.
+    /// **A STATEMENT MUST NOT COMPILE A SHADER.**
+    ///
+    /// Marc, 2026-12-28: *"I am noticing some slight delays and
+    /// performance issues with the beachball occasionally showing"*.
+    ///
+    /// Two causes, both of the same shape and both found by reading the
+    /// stall paths rather than by profiling: `Engine.prepareTracer` built
+    /// a new `RayTracedTierC` whenever `tracedRevision` was -1, which
+    /// `show` and `apply` both set, so every figure-changing statement
+    /// compiled ~1,200 lines of Metal and four compute pipelines on the
+    /// MAIN THREAD inside the draw loop; and `Engine.apply` dropped a
+    /// stale surface field by replacing the whole `SurfaceRaymarch`,
+    /// which compiled that shader on every statement WITHOUT a surface —
+    /// most of them.
+    ///
+    /// **THE TRACER OBJECT IS STILL REBUILT PER STATEMENT**, and
+    /// deliberately: keeping it moved this suite's clipped-surface
+    /// reading from 0.4 fireflies per 1000 px to 5.0 with the unclipped
+    /// figure unchanged, so something that object carries and `build`
+    /// does not reset was still describing the previous scene. Only the
+    /// compiled library and the four pipelines are shared now, and those
+    /// are immutable once compiled; see `RayTracedTierC.compiled`.
+    ///
+    /// **COUNTED, NOT TIMED.** A millisecond budget on this machine is a
+    /// budget for this machine, and one reading is one frame; the number
+    /// of times a shader is compiled is exact, is the same everywhere,
+    /// and goes to zero rather than down. Before the fix this check
+    /// would have read six and six.
+    static func noStatementCompilesAShader(window: NSWindow)
+        async -> Result {
+        let name = "a statement does not recompile a shader"
+        _ = window
+        let said = ["colour the protein in blue",
+                    "colour the protein by chain",
+                    "show the protein as cartoon",
+                    "label the ligand",
+                    "hide the labels",
+                    "colour the protein by motif"]
+        let tracerBefore = RayTracedTierC.librariesCompiled
+        let surfaceBefore = SurfaceRaymarch.librariesCompiled
+        for line in said {
+            say(line)
+            await settle(0.9)
+        }
+        let tracerMade = RayTracedTierC.librariesCompiled - tracerBefore
+        let surfaceMade = SurfaceRaymarch.librariesCompiled - surfaceBefore
+        guard tracerMade == 0, surfaceMade == 0 else {
+            return Result(name: name, passed: false,
+                          note: "\(said.count) statements compiled the "
+                              + "tier C shader \(tracerMade) time(s) and "
+                              + "the raymarch shader \(surfaceMade) "
+                              + "time(s) — each one is a Metal library "
+                              + "built on the main thread inside the draw "
+                              + "loop")
+        }
+        return Result(name: name, passed: true,
+                      note: "\(said.count) figure-changing statements "
+                          + "compiled no shader at all: the tracer and "
+                          + "the raymarch pass are built once and their "
+                          + "geometry is rebuilt instead")
+    }
+
+    /// Which tab the one key has in front, for a failure note that names
+    /// it rather than saying one is wrong.
+    @MainActor static var liveKeyTab: String {
+        keyTabs.first { $0.live }?.title ?? "nothing"
+    }
+
+    static func theOneKeyTogglesBetweenItsTabs(window: NSWindow)
+        async -> Result {
+        let name = "one key in the corner, with a tab for each legend"
+        _ = window
+        // **A COLOUR KEY FIRST, because not every structure has one.**
+        // 1UBQ has no KLIFS motifs, so the figure it opens with offers
+        // nothing to switch BETWEEN and the check reported INCONCLUSIVE
+        // on a panel that was working. A scheme every structure can
+        // carry gives the strip its second tab on any of them.
+        say("colour the protein by secondary structure")
+        await settle(1.2)
+        say("show the map")
+        await settle(2.5)
+        guard keyTabs.count == 2 else {
+            return Result(name: name, passed: false,
+                          note: "INCONCLUSIVE: with a figure coloured by "
+                              + "motif and a map in it the key offers "
+                              + "\(keyTabs.map(\.title)) — either the map "
+                              + "did not arrive or there is no strip")
+        }
+        guard keyTabStrip != .zero else {
+            return Result(name: name, passed: false,
+                          note: "the strip published \(keyTabs.count) tabs "
+                              + "and no frame: it is in the view hierarchy "
+                              + "with nothing on screen")
+        }
+        guard let density = keyTabs.first(where: { $0.live }),
+              density.title == "density" else {
+            return Result(name: name, passed: false,
+                          note: "`show the map` left \(liveKeyTab) live "
+                              + "— the key the sentence just asked for is "
+                              + "not the one in front")
+        }
+        guard !mapLegendRows.isEmpty, legendPhrasesInView.isEmpty else {
+            return Result(name: name, passed: false,
+                          note: "the density tab is live and the colour "
+                              + "key is publishing "
+                              + "\(legendPhrasesInView.count) rows — both "
+                              + "keys are on screen, which is the two "
+                              + "panels this replaced")
+        }
+        guard let colour = keyTabs.first(where: { !$0.live }) else {
+            return Result(name: name, passed: false,
+                          note: "no second tab to switch to")
+        }
+        let other = colour.title
+        colour.act()
+        await settle(1.2)
+        guard keyTabs.first(where: { $0.live })?.title == other else {
+            return Result(name: name, passed: false,
+                          note: "tapping `\(other)` left \(liveKeyTab) "
+                              + "live: the strip draws and does not switch")
+        }
+        guard !legendPhrasesInView.isEmpty, mapLegendRows.isEmpty else {
+            return Result(name: name, passed: false,
+                          note: "after switching to `\(other)` the colour "
+                              + "key publishes \(legendPhrasesInView.count) "
+                              + "rows and the density key still publishes "
+                              + "\(mapLegendRows.count) — the tab that is "
+                              + "not live is still drawn")
+        }
+        // **AND THE DENSITY GOES AWAY WITH ITS MAP.** A strip offering a
+        // tab for a key with nothing in it is the furniture §2 refuses.
+        say("hide the map")
+        await settle(2.0)
+        guard keyTabs.count <= 1 || !keyTabs.contains(where: {
+            $0.title == "density"
+        }) else {
+            return Result(name: name, passed: false,
+                          note: "`hide the map` left the strip offering "
+                              + "\(keyTabs.map(\.title)) — a tab for a "
+                              + "density that is not in the figure")
+        }
+        return Result(name: name, passed: true,
+                      note: "the map put a `density` tab in front of "
+                          + "`\(other)`, tapping `\(other)` brought its "
+                          + "rows back and took the density key's away, "
+                          + "and hiding the map took the tab with it")
+    }
+
+    /// `2mFo−DFc=true, mFo−DFc=false` — the key's own answer, for a
+    /// failure note that says which row is lit rather than that one is.
+    @MainActor static var mapKeyReading: String {
+        mapLegendRows.map { $0.title + "=" + ($0.shown ? "on" : "off") }
+            .joined(separator: ", ")
+    }
+
+    static func theMapKeyTogglesAndSlides(window: NSWindow)
+        async -> Result {
+        let name = "the density key's eyes and sliders change the figure"
+        _ = window
+        say("show the map")
+        await settle(2.5)
+        guard !mapLegendRows.isEmpty else {
+            return Result(name: name, passed: false,
+                          note: "INCONCLUSIVE: `show the map` drew no "
+                              + "density key, so either the map did not "
+                              + "arrive or the key is not in the view")
+        }
+        guard mapLegendRect != .zero else {
+            return Result(name: name, passed: false,
+                          note: "the key published \(mapLegendRows.count) "
+                              + "rows and no frame: it is in the view "
+                              + "hierarchy with nothing on screen")
+        }
+        guard let plain = mapLegendRows.first(where: {
+            $0.title.contains("2mFo")
+        }), plain.shown else {
+            return Result(name: name, passed: false,
+                          note: "`show the map` left the 2mFo−DFc row off: "
+                              + "\(mapKeyReading)")
+        }
+        guard let other = mapLegendRows.first(where: {
+            $0.title.contains("mFo") && !$0.title.contains("2mFo")
+        }) else {
+            return Result(name: name, passed: false,
+                          note: "the key offers no difference-map row: "
+                              + "\(mapLegendRows.map(\.title))")
+        }
+        // **THE OTHER ROW SWITCHES, because GAWP contours one map.**
+        statements.removeAll()
+        other.act()
+        await settle(2.5)
+        let afterSwitch = statements
+        guard let nowOn = mapLegendRows.first(where: {
+            $0.title.contains("mFo") && !$0.title.contains("2mFo")
+        }), nowOn.shown else {
+            return Result(name: name, passed: false,
+                          note: "choosing the difference row wrote "
+                              + "\(afterSwitch) and the key still reports "
+                              + "\(mapKeyReading) — the sentence was said "
+                              + "and the figure did not follow")
+        }
+        // **A SLIDER MUST NOT SWITCH THE MAP BACK.** `show the map at 3
+        // sigma` sets the kind from the NOUN, so a σ control that said
+        // `the map` here would silently replace the difference map.
+        guard let sigma = mapLegendControls.first(where: {
+            $0.label == "contour"
+        }) else {
+            return Result(name: name, passed: false,
+                          note: "the key's settings carry no `contour` "
+                              + "slider: \(mapLegendControls.map(\.label))")
+        }
+        let moved = min(sigma.highest, sigma.at + 1.0)
+        statements.removeAll()
+        sigma.act(moved)
+        await settle(2.5)
+        let afterSlide = statements
+        guard afterSlide.contains(where: { $0.contains("difference map") })
+        else {
+            return Result(name: name, passed: false,
+                          note: "the contour slider wrote \(afterSlide) on "
+                              + "a difference map — it does not name the "
+                              + "map in the figure, so dragging it swaps "
+                              + "the map out")
+        }
+        guard let stillResidual = mapLegendRows.first(where: {
+            $0.title.contains("mFo") && !$0.title.contains("2mFo")
+        }), stillResidual.shown else {
+            return Result(name: name, passed: false,
+                          note: "the contour slider wrote \(afterSlide) "
+                              + "and the key now reads \(mapKeyReading) — "
+                              + "moving σ changed which map is drawn")
+        }
+        // **AND THE EYE TAKES IT OFF.** `hide the map` set no flag when
+        // this was written, so the key reported the map gone and the mesh
+        // stayed; `SceneRenderer` gates on `mapShown` and `hidden` is a
+        // set of selection keys it never reads.
+        guard let live = mapLegendRows.first(where: { $0.shown }) else {
+            return Result(name: name, passed: false,
+                          note: "no row reports itself shown after the "
+                              + "slide, so there is no eye to click")
+        }
+        statements.removeAll()
+        live.act()
+        await settle(2.5)
+        let afterHide = statements
+        guard mapLegendRows.isEmpty else {
+            return Result(name: name, passed: false,
+                          note: "the eye wrote \(afterHide) and the key "
+                              + "is still drawn with \(mapKeyReading) — "
+                              + "the sentence was said and the density is "
+                              + "still in the figure")
+        }
+        return Result(name: name, passed: true,
+                      note: "the key switched to the difference map, moved "
+                          + "its contour with \(afterSlide.first ?? "") "
+                          + "without changing which map is drawn, and the "
+                          + "eye took it off with \(afterHide.first ?? "")")
+    }
+
     static func theSurfaceChipShowsAndHides(window: NSWindow)
         async -> Result {
         let name = "the surface control shows a surface and hides it again"
@@ -1450,6 +1754,132 @@ extension InteractionTest {
                           + (ticked.isEmpty ? ""
                              : ", ticked: \(ticked)"))
     }
+
+    /// **A CLIP INTO A SURFACE IS NOT A FIELD OF SPECKLE.**
+    ///
+    /// Marc, 2026-12-28: *"I am seeing a speckled mess inside the
+    /// surface"*, with 1ATP surfaced, traced and clipped.
+    ///
+    /// **WHY THE SETTLED PICTURE IS THE ONE TO MEASURE.** Every other
+    /// grain rule in this file is about a TRANSIENT — `SettleSpeckle`
+    /// compares a frame part-way through a settle with the converged one,
+    /// and passes anything the converged picture also has. This defect is
+    /// IN the converged picture: the view stops at
+    /// `ExportSampling.liveTraced` samples and the interior pixels have
+    /// not converged by then, so there is no later frame to compare
+    /// against and nothing in `SettleSpeckle` can see it. A capture 45 s
+    /// after the camera stopped was the same speckled image as one taken
+    /// immediately.
+    ///
+    /// So the reference is the SAME SCENE WITHOUT THE CLIP. Both are
+    /// settled, both are the same molecule at the same size in the same
+    /// colours, and the only difference between them is the one thing
+    /// being tested.
+    ///
+    /// **AND IT IS COUNTED, NOT WEIGHED.** The first build of this check
+    /// used `shownGrain`, the number every other speckle rule here uses,
+    /// and it ranked the two builds BACKWARDS: 1.50 for the speckled
+    /// figure and 2.74 for the flat one, because a mean distance from
+    /// the neighbours cannot tell a firefly from an edge and a flat cut
+    /// face has hard edges where a field of noise has none. See
+    /// `ImpostorRenderer.shownSpeckle`, which counts strict local
+    /// extrema instead — the shape a firefly has and an edge does not.
+    static func aClipDoesNotSpeckleTheSurface(window: NSWindow)
+        async -> Result {
+        let name = "a clip into a surface settles without speckle"
+        _ = window
+        /// Waits for the tracer to stop adding samples, then reads how
+        /// much of what is on screen is fireflies. Nil when nothing
+        /// traced.
+        func settled(_ tag: String) async
+            -> (speckle: Double, grain: Double, samples: Int)? {
+            // **THE RESET IS WAITED FOR FIRST.** A statement reaches the
+            // accumulator a frame or two later, so reading the count
+            // straight away returns the PREVIOUS scene's 256 and the
+            // loop below exits at once — measuring the picture this
+            // check just replaced. The same trap `--dragtest` fell into.
+            let resetBy = CACurrentMediaTime() + 3
+            while tracedSamples() > 32, CACurrentMediaTime() < resetBy {
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+            let until = CACurrentMediaTime() + 20
+            while CACurrentMediaTime() < until {
+                if tracedSamples() >= ExportSampling.liveTraced { break }
+                try? await Task.sleep(for: .milliseconds(20))
+            }
+            let n = tracedSamples()
+            guard n > 0, let s = shownSpeckle(), let g = shownGrain()
+            else { return nil }
+            // **AND THE PICTURE, when a harness asks for it.** A rate
+            // per thousand pixels says there is speckle; it does not say
+            // what the figure looks like, and this defect was found by
+            // looking at one.
+            if let dir = ProcessInfo.processInfo
+                .environment["GAWP_SPECKLE_SHOTS"] {
+                _ = saveShownFrame("\(dir)/clip-\(tag).png")
+            }
+            return (s, g, n)
+        }
+        // **THE VIEW IS PINNED FIRST, and this check is worthless
+        // without it.**
+        //
+        // It measured whatever camera the checks above happened to leave,
+        // and on 2026-12-28 three runs of ONE BINARY read 0.4, 3.6 and
+        // 0.5 fireflies per 1000 px. I had already blamed that spread on
+        // a renderer change and reverted a correct fix on the strength of
+        // a single reading — the instrument was varying, not the
+        // subject. A clipped figure's speckle depends on exactly which
+        // geometry the slab plane cuts through, so the view has to be the
+        // same view every time or the number means nothing.
+        say("look at the protein")
+        await settle(1.0)
+        say("show the protein as surface")
+        await settle(1.0)
+        guard let open = await settled("open") else {
+            return Result(name: name, passed: false,
+                          note: "INCONCLUSIVE: no traced frame to measure "
+                              + "with a surface on and no clip, so there "
+                              + "is nothing to compare a clipped one with")
+        }
+        // Six ångströms, which is what Marc clipped to. Deep enough that
+        // the eye is inside the molecule and the whole middle of the
+        // picture is cut face — a shallower slab leaves the surface's
+        // outside in the measuring window and dilutes the reading.
+        say("clip the view to 6 angstroms")
+        await settle(1.0)
+        guard let cut = await settled("cut") else {
+            return Result(name: name, passed: false,
+                          note: "INCONCLUSIVE: no traced frame to measure "
+                              + "once the view was clipped")
+        }
+        // Put the figure back for whatever runs after: re-framing clears
+        // the slab (`Camera.frame`, Marc's `slabOnLookAt: "clear"`).
+        say("look at the protein")
+        let how = String(format:
+            "%.1f fireflies per 1000 px clipped against %.1f open "
+            + "(grain %.2f and %.2f, %d and %d samples)",
+            cut.speckle, open.speckle, cut.grain, open.grain,
+            cut.samples, open.samples)
+        guard cut.speckle <= open.speckle + Self.clipSpeckleAllowance else {
+            return Result(name: name, passed: false,
+                          note: "the clipped figure has \(how) — the cut "
+                              + "faces are being integrated rather than "
+                              + "painted, and the fireflies never average "
+                              + "out because the view stops at "
+                              + "\(ExportSampling.liveTraced) samples")
+        }
+        return Result(name: name, passed: true, note: how)
+    }
+
+    /// How many more fireflies per thousand pixels a clipped figure may
+    /// carry than the same figure unclipped.
+    ///
+    /// **AN ALLOWANCE AND NOT A RATIO**, because the unclipped figure's
+    /// own rate is near zero and everything is a large multiple of near
+    /// zero. The pair it sits between is in `BENCHMARKS.md`, measured on
+    /// 1ATP surfaced and clipped to 6 Å on the same machine in the same
+    /// window.
+    static let clipSpeckleAllowance = 3.0
 
     /// **A ROW'S NAME IS THE CONTROL FOR COLOURING BY IT.**
     ///
@@ -2611,6 +3041,81 @@ extension InteractionTest {
     /// real pinch cannot be posted, so this exercises the same function from
     /// the same thread rather than pretending to be a trackpad.
     @MainActor static var zoomBy: (Float) -> Void = { _ in }
+
+    /// **A SENTENCE, THROUGH THE COMMAND LAYER THE APP USES.**
+    ///
+    /// `CanvasWorkspace.onStatement`, which is the same closure the menu
+    /// bar, the command bar and every chip submit through. A check that
+    /// changed the scene directly would be measuring a code path nothing
+    /// in the application takes — §1's whole rule.
+    @MainActor static var say: (String) -> Void = { _ in }
+
+    /// How grainy the traced frame on screen is, or nil when the frame
+    /// was not traced. `ImpostorRenderer.shownGrain` over the middle of
+    /// the picture; see there for what the number counts.
+    @MainActor static var shownGrain: () -> Double? = { nil }
+
+    /// Fireflies per thousand measured pixels of the traced frame on
+    /// screen. `ImpostorRenderer.shownSpeckle`, which counts the thing a
+    /// grain figure cannot separate from an edge.
+    @MainActor static var shownSpeckle: () -> Double? = { nil }
+
+    /// How many traced samples are behind the picture on screen.
+    @MainActor static var tracedSamples: () -> Int = { 0 }
+
+    /// **WHAT THE DENSITY KEY OFFERS, AND THE CLOSURES ITS ROWS RUN.**
+    ///
+    /// Published rather than clicked, for the reason the scheme
+    /// pull-down's items are: the viewport carries a high-priority pan
+    /// gesture and `--legendtest` measured **0 taps arriving** at a row
+    /// that reported a frame. A check that posts a click there is
+    /// measuring the gesture recogniser, not the control.
+    struct MapLegendRow: Identifiable {
+        let title: String
+        let shown: Bool
+        /// The contour labels the row draws a swatch for: one for a
+        /// 2mFo−DFc map, the signed pair for a difference map.
+        let swatches: [String]
+        let act: () -> Void
+        var id: String { title }
+    }
+    @MainActor static var mapLegendRows: [MapLegendRow] = []
+
+    /// One slider of the density key: what it is, where it can go, and
+    /// the sentence it would write at a value.
+    struct MapLegendControl: Identifiable {
+        let label: String
+        let lowest: Double
+        let highest: Double
+        let at: Double
+        let sentence: (Double) -> String
+        let act: (Double) -> Void
+        var id: String { label }
+    }
+    @MainActor static var mapLegendControls: [MapLegendControl] = []
+
+    /// Zero means nothing drew the density key.
+    @MainActor static var mapLegendRect: CGRect = .zero
+
+    /// **THE ONE KEY'S TAB STRIP.**
+    ///
+    /// Marc, 2026-12-28: *"I want only a single legend panel and not 2,
+    /// add a toggle to switch between density legend and current coloring
+    /// mode legend"*. A tab strip that draws and does not switch looks
+    /// exactly like one that does, so the harness runs the tabs' own
+    /// closures and reads which key published its rows afterwards.
+    struct KeyTab: Identifiable {
+        let title: String
+        let live: Bool
+        let act: () -> Void
+        var id: String { title }
+    }
+    @MainActor static var keyTabs: [KeyTab] = []
+    /// Where the strip is, so a check can say the switch is on screen
+    /// rather than only in the view hierarchy.
+    @MainActor static var keyTabStrip: CGRect = .zero
+    @MainActor static var keyTabTaps = 0
+    @MainActor static var lastKeyTab: String?
 
     /// **ZOOMING MUST NOT EMPTY THE CANVAS.**
     ///

@@ -892,6 +892,30 @@ public struct SceneState: Sendable {
             if key.lowercased().contains("unit cell") {
                 unitCellShown = false
             }
+            // **`hide the map` TAKES THE DENSITY OFF — 2026-12-28.**
+            //
+            // The fourth time this exact gap has been found, and it was the
+            // one still open: `show` sets `mapShown` and nothing cleared
+            // it, so `hide the map` fell through to `hidden.insert("the
+            // map")` — a set of SELECTION keys that `SceneRenderer`'s map
+            // branch never consults (it gates on `mapShown` alone). The
+            // sentence went into the script, the card reported success and
+            // the contour stayed on screen.
+            //
+            // Found by `MapLegendTests.noKeyWithoutAMap`, writing the key
+            // Marc asked for on 2026-12-28: its eye writes `hide the map`,
+            // and a control whose sentence does nothing is the dead
+            // control this project keeps paying for. `hide the surface`,
+            // `hide the labels`, the ramachandran and the unit cell are
+            // the same defect found four times before this one.
+            //
+            // `contains("map")` is the SHOW branch's own test, so the two
+            // halves agree about what a map is by construction — and
+            // `the difference map` is turned off by it for the same
+            // reason it is turned on by it.
+            if key.lowercased().contains("map") {
+                mapShown = false
+            }
             // **`hide the labels` TAKES THE LABELS OFF**, for exactly the
             // reason above and found the same way: a label is a decoration
             // rather than atoms, so `hidden.insert("the labels")` hid

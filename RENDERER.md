@@ -1304,3 +1304,79 @@ click had arrived at all — one message for two different defects.
 
 `ci.sh` gained a *legend click* stage, because a control nothing presses
 is a control that stops working quietly.
+
+## 2026-12-28 — a clip removes material from the WORLD, not just the picture
+
+Marc: *"I am seeing a speckled mess inside the surface… `load 1atp, show
+the protein as cartoon with shadows, followed by a clip`"*.
+
+A slab takes the material in front of its near plane and behind its far
+plane out of the picture. It did not take them out of the SHADING. Every
+shadow ray fired from inside the cut hit the half of the molecule that is
+no longer drawn, so the direct term was the ambient floor alone; every
+bounce was swallowed by the same invisible material, so the pixel's only
+brightness came from the rare path that escaped. That is an estimator
+with unbounded variance, sampled 256 times — and 256 is where the live
+view stops, so the outliers never average out. The photograph shows the
+result: the exposed cartoon black, with red and blue dots all over it.
+
+**`slabReach(u, origin, direction)` is the fix**, and it is one function
+so the three ray kinds cannot disagree about where the slab ends. It
+returns `1e4` — no limit — when nothing is cutting, and otherwise the
+distance at which the ray crosses whichever plane it is heading for. The
+shadow ray and every bounce are clamped to it; the eye ray is not,
+because it already starts on the front plane and the projection's own far
+plane is the back one.
+
+**Two things make this safe.** It is gated on `u.slab.x`, so an unclipped
+figure's rays are untouched and `ByteExactRenderTests` still holds. And a
+bounce that leaves the slab now collects the sky, which is exactly what a
+bounce escaping an unclipped molecule does — there is no new term, only a
+shorter ray.
+
+**A cut FACE is still painted flat** (`cutFace`, 2026-12-27, Marc's
+ruling): `-dir` and the key's own rig, which is what `ImpostorShaders`
+paints on a clipped sphere, so the two tiers agree. That branch fixed the
+zoomed-in figure and none of the whole-protein one; the two are different
+halves of the same report.
+
+**A firefly clamp was written and removed.** Bounding the radiance inside
+a cut to twice the rig is a bias, and once the rays respected the slab it
+bought nothing measurable. An unbiased tracer is worth more than the last
+half a firefly per thousand pixels.
+
+### the measuring instrument was wrong twice before the subject was
+
+`shownSpeckle` read a 600 px square at the centre of the frame and
+reported 0.4 on a picture with a dense field of fireflies in the upper
+left — a check that cannot see the defect it is named for is worse than
+no check, because it says the thing is fixed. It reads the whole frame
+now.
+
+And the check that calls it measured whatever camera the checks above it
+left: three runs of one binary read 0.4, 3.6 and 0.5. A clipped figure's
+speckle depends on exactly which geometry the slab plane cuts, so the
+view has to be pinned or the number means nothing. It says `look at the
+protein` first.
+
+## 2026-12-28 — a statement no longer compiles a shader
+
+`Engine.prepareTracer` built a new `RayTracedTierC` whenever
+`tracedRevision` was -1, and both `show` and `apply` set it — so every
+figure-changing statement compiled ~1,200 lines of Metal and four compute
+pipelines, two of them with linked intersection functions, on the main
+thread inside the draw loop. `Engine.apply` dropped a stale surface field
+by replacing the whole `SurfaceRaymarch`, compiling that shader on every
+statement WITHOUT a surface, which is most of them.
+
+Six figure-changing statements now compile **zero** Metal libraries,
+where they compiled six. `RayTracedTierC.compiled` keeps the library and
+the pipelines per device; `SurfaceRaymarch.clearField()` drops the field
+without rebuilding the object.
+
+**The tracer OBJECT is still rebuilt per statement, deliberately.**
+Keeping it moved the clipped-surface reading while the unclipped figure
+stood still, so something it carries and `build` does not reset was
+describing the previous scene — `functionTable.setBuffer` at index 1 is
+written only inside the bond branch, which is one candidate, but the
+cause is not yet named. Only immutable compiled objects are shared.

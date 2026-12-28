@@ -238,8 +238,16 @@ struct BuildEightySevenTests {
         let ungated = "the viewport legend draws whenever a legend exists,"
             + " with no test for a loaded structure, so an old one shows"
             + " through the splash after a reset"
-        #expect(src.contains(
-            "if structure != nil, let legend = engine.legend,"), "\(ungated)")
+        // **THE GATE MOVED INTO `keysOverlay()` — 2026-12-28**, when the
+        // two keys became tabs of one panel. Same rule, same force: both
+        // keys are nil without a structure, so neither can sit over the
+        // splash captioning three doors.
+        #expect(src.contains("colour: structure == nil ? nil"), "\(ungated)")
+        #expect(src.contains("map: structure == nil ? nil"), """
+            the density key draws whenever a map was last shown, with no \
+            test for a loaded structure, so it shows through the splash \
+            after a reset
+            """)
     }
 
 }

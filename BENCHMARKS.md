@@ -30567,6 +30567,124 @@ pipeline that ends in `tail` is not.
 
 3,502 tests, 0 failures, 0 skips.
 
+## 2026-12-28 — a clip removes material from the WORLD, not just the picture
+
+Marc: *"I am seeing a speckled mess inside the surface, see attached, I
+did `load 1atp, show the protein as cartoon with shadows, followed by a
+clip`"*.
+
+**One defect, four measurements, and the first three were measuring the
+wrong thing.**
+
+| What was changed | fireflies / 1000 px, clipped | open |
+|---|---|---|
+| as shipped in 1.99 | 8.1 | 0.0 |
+| cut FACES painted flat (`cutFace` wall) | 0.3 | 0.0 |
+| …the same build, whole-frame metric, pinned view | **3.7 / 2.5** | 0.1 |
+| shadow rays stop at the slab's front plane | 0.8 / 4.0 | 0.0 |
+| …and at its back plane | 2.2 / 0.8 | 0.0 |
+| bounce rays stop there too | **1.0 / 1.0** | 0.1 |
+| firefly clamp removed again | **1.8 / 0.5** | 0.0 |
+
+Read the third row before anything else. The wall branch really did fix
+the figure Marc photographed, and the check really did say 0.3 — because
+`shownSpeckle` read a 600 px square at the centre of the frame and the
+remaining speckle was in the upper left. **The instrument could not see
+the defect it was named for**, and said the thing was fixed. It now
+reads the whole frame.
+
+The fourth row is the second instrument failure. Three runs of ONE
+binary read 0.4, 3.6 and 0.5, because the check measured whatever camera
+the checks above it happened to leave. I had already blamed that spread
+on a performance change and reverted a correct fix on the strength of a
+single reading. The check now says `look at the protein` first.
+
+**What was actually wrong.** A slab removes material in front of it and
+behind it from the PICTURE, and that material went on casting shadows
+and swallowing bounces. So a cavity opened by `clip the view to
+6 angstroms` was lit by nothing: every shadow ray hit the half that is
+no longer drawn, the direct term was the ambient floor alone, the
+exposed cartoon came back black, and the only brightness on those pixels
+arrived through a bounce that escaped the molecule — one sample in
+hundreds, enormous when it lands. 256 samples of that is a field of red
+and blue dots over the strands, which is what the photograph shows.
+
+`slabReach` is the whole fix: one function, used by the shadow ray and
+by every bounce, returning the distance at which the ray leaves the
+slab. Gated on `u.slab.x`, so an unclipped figure's rays are untouched
+and the byte-exact renders still hold.
+
+**A firefly clamp was written and then removed.** It bounded the
+radiance inside a cut to twice the rig, which is a bias, and the
+physical fix left nothing for it to do: 1.0 with it, 1.8 and 0.5
+without. An unbiased tracer is worth more than the last half a firefly.
+
+### the same day — a statement stopped compiling a shader
+
+Marc: *"I am noticing some slight delays and performance issues with the
+beachball occasionally showing"*. A Fable pass over the stall paths
+ranked eleven causes; these are the two that were confirmed by
+measurement rather than by reading.
+
+| Measurement | Before | After |
+|---|---|---|
+| Metal libraries compiled by 6 figure-changing statements | **6** | **0** |
+| …`SurfaceRaymarch` libraries, same six | 0 | 0 |
+
+`Engine.prepareTracer` built a new `RayTracedTierC` whenever
+`tracedRevision` was -1, which both `show` and `apply` set — so every
+figure-changing statement compiled ~1,200 lines of Metal and four
+compute pipelines on the main thread inside the draw loop. `Engine.apply`
+dropped a stale surface field by replacing the whole `SurfaceRaymarch`,
+compiling that shader on every statement WITHOUT a surface, which is
+most of them; it now calls `clearField()`.
+
+**Keeping the tracer object across statements was tried and rejected.**
+The clipped-surface reading went from 0.4 to 5.0 while the unclipped
+figure was unchanged, so something it carries and `build` does not reset
+was still describing the previous scene. Only the compiled library and
+pipelines are shared now, and those are immutable. (That 0.4-to-5.0 was
+read before the pinned view landed, so part of it was the instrument —
+but the object reuse has not been re-tried, and the counter guards the
+compile either way.)
+
+### the same day — one key in the corner, and a density key in it
+
+Marc: *"On loading density, let[']s add an interactive legend with
+colors to denote map types, toggles them on/off and drop down sliders to
+change sigma, radius and any other obvious settings"*, then *"I want
+only a single legend panel and not 2, add a toggle to switch between
+density legend and current coloring mode legend"*.
+
+| Measurement | Value |
+|---|---|
+| `MapLegendTests` | 10 tests, every sentence the key can write parsed |
+| Slider values walked, each replayed into a scene | every step of all three controls, both map kinds |
+| Interaction checks on 1ATP / 1UBQ | **17 / 17** both |
+
+**`hide the map` did nothing, and had never done anything.** `show` set
+`mapShown` and nothing cleared it, so the sentence fell through to
+`hidden` — a set of SELECTION keys that `SceneRenderer`'s map branch
+never reads. The script recorded it, the card reported success and the
+contour stayed on screen. Found by the key's first test, because the
+key's eye writes that sentence. It is the fifth time this exact gap has
+been found (`hide the surface`, `hide the labels`, the ramachandran, the
+unit cell) and the one that was still open.
+
+The `Contour ▾` menu on the overlay line had the matching defect: it
+wrote `show the map at 3 sigma` whatever was on screen, so choosing a
+level on a difference map replaced it with the 2mFo−DFc one and said
+nothing. Both now go through `MapLegend.noun(for:)`.
+
+### the same day — the meters are visible again
+
+Marc: *"restore the 'on device model' and 'GPU' meters so they are
+visible on load, remove the duplicate title but add a small arrow to
+make it hideable"*. They were in the one-at-a-time accordion group, so
+opening any other section shut them; they now stand apart, open on load,
+and their bodies no longer repeat the title and reading the header
+already carries.
+
 ## 1.99 — the ten chips are a pull-down, and the strip is gone
 
 **Build 99 (1.99), on three surfaces.** Site, TestFlight and GitHub.

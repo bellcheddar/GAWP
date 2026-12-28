@@ -1789,8 +1789,23 @@ struct ViewportLoadTests {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
         #expect(src.contains("legend = built.legend"),
                 "the engine discards the legend the scene built")
-        #expect(src.contains("ViewportLegendOverlay("),
-                "nothing draws the legend over the viewport")
+        // **THE KEY MOVED INTO A TAB — 2026-12-28.** Marc: *"I want only
+        // a single legend panel and not 2, add a toggle to switch between
+        // density legend and current coloring mode legend"*. So the
+        // viewport builds `ViewportKeysOverlay`, and the colour key is
+        // constructed inside it. Both halves are asserted, because
+        // checking only the call site would pass on a panel that offers
+        // the density tab and never the colours.
+        #expect(src.contains("keysOverlay()"),
+                "nothing draws the key over the viewport")
+        let keys = try AppSurfaceTests.code(
+            at: "Sources/GAWPApp/MapLegendView.swift")
+        #expect(keys.contains("ViewportLegendOverlay("), """
+            the one key has no colour tab: the panel draws the density \
+            key and nothing that names the figure's colours
+            """)
+        #expect(keys.contains("MapLegendOverlay("),
+                "the one key has no density tab")
         // ONE PRODUCER. The export path and the viewport must not each decide
         // what the legend says; `SceneRenderer` decides and both read it.
         let builders = src.components(separatedBy: "Legend(title:").count - 1
@@ -3025,8 +3040,21 @@ struct ContourControlTests {
             at: "Sources/GAWPApp/OverlayLineView.swift")
         #expect(view.contains("ContextBar.offeredContours"),
                 "the contour levels are a second copy, or gone")
-        #expect(view.contains("show the map at %.1f sigma"),
-                "the contour menu writes no statement")
+        // **AND IT NAMES THE MAP IN THE FIGURE — 2026-12-28.** The
+        // literal was `show the map at %.1f sigma` whatever was on
+        // screen, so choosing a level on a difference map replaced it
+        // with the 2mFo−DFc one and said nothing: the scene reads the
+        // NOUN. `MapLegend.noun(for:)` is the one place that decides,
+        // and the density key's σ slider reads it too.
+        #expect(view.contains("show \\(mapNoun) at %.1f sigma"),
+                """
+                the contour menu writes no statement, or names a map of \
+                its own choosing rather than the one in the figure
+                """)
+        #expect(src.contains("MapLegend.noun("), """
+            the app never tells the line which map is in the figure, so \
+            `Contour` writes `the map` over a difference map and swaps it
+            """)
     }
 }
 

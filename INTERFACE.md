@@ -826,3 +826,60 @@ renaming one item: *"missing [\"Pocket\"]"*), the Surface item both draws
 a surface and removes it (inverted by emptying its action: *"the first
 choice wrote []"*), and the row label still colours by its row. 13/13 on
 1ATP.
+
+## 2026-12-28 — one key in the corner, with a tab for each legend
+
+Marc asked for a density key — *"an interactive legend with colors to
+denote map types, toggles them on/off and drop down sliders to change
+sigma, radius and any other obvious settings"* — and, once it was drawn
+beneath the structure key, for the two to become one: *"I want only a
+single legend panel and not 2, add a toggle to switch between density
+legend and current coloring mode legend"*.
+
+`ViewportKeysOverlay` owns the box and the tab strip; the colour key and
+the density key keep their own content and their own sentences. The tab
+labels are the keys' own titles rather than invented words, and the
+strip is drawn only when there is more than one tab — a figure with no
+map shows the colour key with no chrome above it, exactly as before.
+
+**Every control on the density key writes a sentence**, through the same
+`onStatement` the command bar and the menus use: an eye writes `show the
+map` or `hide the map`, choosing the other row writes `show the
+difference map`, and each slider writes the σ, carve or sharpening
+sentence at the value it was dragged to. The model and every one of
+those sentences live in `GAWPStyle.MapLegend`, where `MapLegendTests`
+can walk each slider's whole range and parse what it would say.
+
+**Two rules the key made explicit.**
+
+A σ control must name the map that is ON SCREEN. `show the map at 3
+sigma` sets the kind from the noun, so a slider saying "the map" on a
+difference map would replace it and say nothing. `MapLegend.noun(for:)`
+is the one place that decides, and the `Contour ▾` menu on the overlay
+line — which had exactly that defect since it was written — now reads it
+too.
+
+A row that is OFF shows its own convention. Both rows were built from
+`scene.mapSigma`, so beside a 2mFo−DFc map at 1 σ the difference row
+read `+1 σ · −1 σ` — advertising a screen of noise as the thing clicking
+it would get. Each row now reads the level that kind would arrive at.
+
+And `hide the map` now takes the density out of the figure. It never had:
+`show` set `mapShown`, nothing cleared it, and the sentence fell through
+to `hidden`, which the renderer's map branch does not read.
+
+## 2026-12-28 — the two meters stand apart from the accordion
+
+Marc: *"restore the 'on device model' and 'GPU' meters so they are
+visible on load, remove the duplicate title but add a small arrow to
+make it hideable"*.
+
+They were members of the one-at-a-time group, so opening the "in force"
+section or the annotations shut them — and a meter you have to go and open tells
+you nothing while you work, which is the whole of what a meter is for.
+`accordion(standing:)` gives those two an open state of their own:
+visible on load, shut only by their own chevron, and shutting one opens
+nothing else. Their bodies no longer draw a title row, because the
+header above already carries the name and the same reading; a standing
+section keeps its summary in the header when open, where the other
+sections hide it.

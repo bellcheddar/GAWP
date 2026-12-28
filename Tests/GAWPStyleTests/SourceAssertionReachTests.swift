@@ -243,6 +243,30 @@ struct SourceAssertionReachTests {
         // file here — and caught the first version using 9 and 10 pt text,
         // which `TypeScale` forbids on glass.
         "NavigationPanelView.swift",
+
+        // **THE ONE KEY IN THE VIEWPORT'S CORNER, and the density key
+        // inside it.** Added 2026-12-28, when Marc asked for a key for
+        // density and then for the two keys to become one panel.
+        //
+        // No §1 assertion reaches it directly and none should: every
+        // sentence it writes lives in `GAWPStyle.MapLegend`, which
+        // `MapLegendTests` walks in full — each slider's whole range
+        // parsed, and each sentence replayed into a scene to prove it
+        // does not swap the map it is adjusting.
+        //
+        // Two checks DO read this file by name. `AppSurfaceTests
+        // .viewportCarriesTheLegend` asserts it constructs BOTH
+        // `ViewportLegendOverlay(` and `MapLegendOverlay(`, because a
+        // tab strip that offers the density key and never the colours
+        // looks exactly like one that offers both. And
+        // `AppSurfaceTests.allAppSource` reads it as it reads every file
+        // here.
+        //
+        // What neither can see is whether the tabs switch: that is
+        // `InteractionTest.theOneKeyTogglesBetweenItsTabs`, which runs
+        // the tabs' own closures in the real window and reads which key
+        // published its rows afterwards.
+        "MapLegendView.swift",
     ]
 
     @Test("the app target has not gained a file the assertions cannot see")

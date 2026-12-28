@@ -155,7 +155,14 @@ public final class SurfaceRaymarch {
     public private(set) var voxelSize: Float = 0.5
     public private(set) var voxelCounts: SIMD3<Int> = .zero
 
+    /// How many times this type has compiled its shader. See
+    /// `RayTracedTierC.librariesCompiled`: `Engine.apply` replaced the whole
+    /// object to drop a stale field, which recompiled this file's shader
+    /// on every statement that had no surface in it — most of them.
+    nonisolated(unsafe) public static var librariesCompiled = 0
+
     public init(device: MTLDevice) throws {
+        Self.librariesCompiled += 1
         self.device = device
         let library = try device.makeLibrary(source: Self.shader, options: nil)
         let d = MTLRenderPipelineDescriptor()
@@ -176,6 +183,27 @@ public final class SurfaceRaymarch {
         ds.depthCompareFunction = .less
         ds.isDepthWriteEnabled = true
         depthState = device.makeDepthStencilState(descriptor: ds)!
+    }
+
+    /// **DROPS THE FIELD AND KEEPS THE PIPELINE.**
+    ///
+    /// `Engine.apply` used to drop a stale field by replacing the whole
+    /// object — `surface = try? SurfaceRaymarch(device:)` — which runs
+    /// `makeLibrary(source:)` over this file's shader and builds a render
+    /// pipeline, on the MAIN THREAD, on every statement that has no
+    /// surface in it. That is most statements: a colour change, a camera
+    /// sentence, a label. Fable's 2026-12-28 read of the stall paths put
+    /// it at 10–80 ms each, for the sole purpose of setting one texture
+    /// reference to nil.
+    ///
+    /// Everything `encode` reads about the field is reset here, not just
+    /// the texture: a stale origin or voxel count beside a nil field is a
+    /// half-cleared object waiting to be read by the next upload.
+    public func clearField() {
+        field = nil
+        fieldOrigin = .zero
+        voxelSize = 0.5
+        voxelCounts = .zero
     }
 
     /// Uploads a dense scalar field directly — a density map, or anything

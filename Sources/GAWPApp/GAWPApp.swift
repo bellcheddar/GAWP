@@ -4222,7 +4222,9 @@ struct ShellView: View {
                                         pendingMeasurement = nil
                                     }
                                 },
-                                sites: marginAnnotations)
+                                sites: marginAnnotations,
+                                mapNoun: MapLegend.noun(
+                                    for: scene.scene.mapKind))
                             Divider().opacity(0.4)
                         }
                         HStack(alignment: .center,
@@ -11474,17 +11476,29 @@ struct CanvasWorkspace: View {
     /// arguments inline, the type checker gave up on that expression
     /// outright ("unable to type-check in reasonable time"). A view this
     /// large has no slack left for another closure literal.
+    /// **THE ONE KEY IN THE VIEWPORT'S CORNER.**
+    ///
+    /// Hoisted out of the viewport's body for the reason the two helpers
+    /// it replaces were: with the arguments inline the type checker gave
+    /// up on that expression outright ("unable to type-check in
+    /// reasonable time"). A view this large has no slack left for another
+    /// closure literal.
+    ///
+    /// **WIRED AT THE ONE PLACE THE KEYS ARE BUILT.** `onStatement`
+    /// submits through the command layer, the path the command bar and
+    /// the menus already write through, so a click on either key lands in
+    /// the script exactly as a typed sentence does — undo, provenance and
+    /// the margin's record all come for free, and neither key gets a
+    /// private route to the figure.
     @ViewBuilder
-    private func legendOverlay(_ legend: Legend) -> some View {
-        ViewportLegendOverlay(
-            legend: legend, theme: theme,
-            // **WIRED AT THE ONE PLACE THE OVERLAY IS BUILT.**
-            // `onStatement` submits through the command layer, the path
-            // the command bar and the menus already write through, so a
-            // click on the key lands in the script exactly as a typed
-            // sentence does — undo, provenance and the margin's record
-            // all come for free, and the legend gets no private route to
-            // the figure.
+    private func keysOverlay() -> some View {
+        ViewportKeysOverlay(
+            colour: structure == nil ? nil
+                : engine?.legend.flatMap {
+                    $0.entries.isEmpty || $0.isSelfEvident ? nil : $0
+                },
+            map: structure == nil ? nil : MapLegend.of(sceneState),
+            theme: theme,
             run: {
                 InteractionTest.legendSentences += 1
                 InteractionTest.lastLegendSentence = $0
@@ -12920,6 +12934,25 @@ struct CanvasWorkspace: View {
             // *"0 of 153 frames traced, and nothing recorded a reason"* —
             // written that morning for exactly this shape, and firing on
             // 1HHO within the hour.
+            //
+            // **THE TRACER IS KEPT, AND ONLY ITS GEOMETRY IS REBUILT.**
+            //
+            // This read `try? RayTracedTierC(device:)` until 2026-12-28,
+            // and `tracedRevision` is set to -1 by both `show` and
+            // `apply` — so EVERY figure-changing statement compiled the
+            // ~1,200-line tier C Metal source and four compute pipelines,
+            // two of them with linked intersection functions, on the main
+            // thread inside the draw loop. Fable's read of the stall
+            // paths put it at 50–400 ms a statement and ranked it first;
+            // `RayTracedTierC.build` reassigns every buffer and
+            // acceleration structure it owns and resets all three
+            // instance indices, so the object carries nothing from the
+            // previous scene. `buildCount` is how you tell the two apart
+            // in a frame report.
+            //
+            // `Engine.show` still sets `tracer = nil` when it empties the
+            // figure, which is the one place the object genuinely has to
+            // go: a new device, a new everything.
             guard let t = try? RayTracedTierC(device: renderer.device) else {
                 tracedRevision = 0
                 if !tracerRefused {
@@ -13165,7 +13198,16 @@ struct CanvasWorkspace: View {
                 // No surface in the script: drop the field rather than leave
                 // the last one on screen under a scene that no longer asks
                 // for it.
-                surface = try? SurfaceRaymarch(device: renderer.device)
+                //
+                // **BY CLEARING IT, NOT BY REBUILDING THE OBJECT.** This
+                // line read `surface = try? SurfaceRaymarch(device:)`
+                // until 2026-12-28, which recompiled the raymarch shader
+                // on the main thread on every statement with no surface
+                // in it — most of them — to achieve exactly what
+                // `clearField()` does. Marc, the same day: *"I am
+                // noticing some slight delays and performance issues with
+                // the beachball occasionally showing"*.
+                surface?.clearField()
             }
             // **ONLY WHEN THE SCRIPT SAYS NOTHING ABOUT THE CAMERA.**
             //
@@ -16720,11 +16762,25 @@ struct CanvasWorkspace: View {
                 // whether a structure is open", and a gate cannot be
                 // defeated by the next piece of state somebody forgets to
                 // reset.
-                if structure != nil, let legend = engine.legend,
-                   !legend.entries.isEmpty, !legend.isSelfEvident {
-                    legendOverlay(legend)
-                        .padding(.bottom, bottomInset)
-                }
+                // **TWO KEYS, STACKED, AND THE MAP'S ON TOP.** The
+                // structure's key explains colours a reader has to look
+                // up; the map's carries controls somebody is about to
+                // drag, so it sits nearer the hand and away from the
+                // bottom strip. Same corner, because they are the same
+                // kind of thing and §4 rule ② puts a key by its figure.
+                // **ONE KEY IN THE CORNER, WITH A TAB STRIP.**
+                //
+                // Marc, 2026-12-28: *"I want only a single legend panel
+                // and not 2, add a toggle to switch between density
+                // legend and current coloring mode legend"*. They were
+                // stacked here for a few hours, which on a kinase is a
+                // density key sitting on nineteen KLIFS motifs.
+                //
+                // `ViewportKeysOverlay` draws the box and decides which
+                // tab is live; both keys keep their own content and their
+                // own sentences.
+                keysOverlay()
+                .padding(.bottom, bottomInset)
             }
             // THE CHIP IS GONE, AND SO IS THE INSPECTOR THAT REPLACED IT.
             //
@@ -17145,6 +17201,27 @@ struct CanvasWorkspace: View {
                         // actually does.
                         InteractionTest.zoomBy = { f in
                             zoomBy(f, engine)
+                        }
+                        // **THE COMMAND LAYER, not the scene.** See
+                        // `InteractionTest.say`: a check that set a
+                        // style directly would prove a path no click
+                        // takes.
+                        InteractionTest.say = { onStatement($0) }
+                        InteractionTest.shownGrain = {
+                            engine.renderer.shownGrain()
+                        }
+                        InteractionTest.shownSpeckle = {
+                            engine.renderer.shownSpeckle()
+                        }
+                        // Wired here as well as in the drag harness
+                        // below: `--interactiontest` never reaches that
+                        // block, so a check there asking for the picture
+                        // got the default closure and wrote no file.
+                        InteractionTest.saveShownFrame = {
+                            engine.renderer.saveShownTraced(to: $0)
+                        }
+                        InteractionTest.tracedSamples = {
+                            engine.accumulation?.samples ?? 0
                         }
                         InteractionTest.selectedAtoms = {
                             engine.geometry.selectedAtomIndices().count
@@ -20185,6 +20262,16 @@ struct ViewportLegendOverlay: View {
     /// or not at all.
     var selected: String?
 
+    /// **FALSE WHEN IT IS A TAB OF THE ONE KEY.** See
+    /// `ViewportKeysOverlay`, which owns the box and the tab strip after
+    /// Marc asked on 2026-12-28 for one panel rather than two stacked in
+    /// the same corner.
+    var standalone = true
+    /// The title is the tab's label when there is a tab strip, so drawing
+    /// it here as well would print `KLIFS motifs` twice, once as a tab and
+    /// once under it.
+    var showsTitle = true
+
     @State private var hovered: String?
 
     /// **EVERY ENTRY, ALWAYS.**
@@ -20481,10 +20568,12 @@ struct ViewportLegendOverlay: View {
     var body: some View {
         let unit = CGFloat(IconMetrics.gridUnit)
         VStack(alignment: .leading, spacing: unit / 2) {
-            Text(legend.title)
-                .font(.system(size: CGFloat(TypeScale.size(.secondary)),
-                              weight: .semibold))
-                .foregroundStyle(swiftUIColour(theme.text))
+            if showsTitle {
+                Text(legend.title)
+                    .font(.system(size: CGFloat(TypeScale.size(.secondary)),
+                                  weight: .semibold))
+                    .foregroundStyle(swiftUIColour(theme.text))
+            }
             HStack(alignment: .top, spacing: unit * 2) {
                 ForEach(Array(columns.enumerated()), id: \.offset) { _, column in
                     VStack(alignment: .leading, spacing: unit / 2) {
@@ -20517,11 +20606,7 @@ struct ViewportLegendOverlay: View {
                     .frame(maxWidth: unit * 45, alignment: .leading)
             }
         }
-        .padding(unit)
-        .background(
-            RoundedRectangle(cornerRadius: unit / 2)
-                .fill(swiftUIColour(theme.chromeGround).opacity(0.9)))
-        .padding(unit * 1.5)
+        .keyBox(unit: unit, theme: theme, on: standalone)
         // Which rows are on screen NOW. `InteractionTest.legendEyeFrames`
         // accumulates across recolourings, so without this a harness
         // presses whichever legend was drawn first.

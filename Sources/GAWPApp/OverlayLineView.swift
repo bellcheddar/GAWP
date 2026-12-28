@@ -34,6 +34,12 @@ struct OverlayLineView: View {
     var onDismiss: () -> Void = { }
     /// The structure's derived sites, for `Sites ▾`.
     var sites: [(label: String, evidence: String, statement: String)] = []
+    /// **WHICH MAP `Contour ▾` IS CONTOURING.** See `MapLegend.noun`: the
+    /// menu wrote `show the map at N sigma` whatever was on screen, so
+    /// choosing a level on a difference map replaced it with the 2mFo−DFc
+    /// one and said nothing. Defaulted, so a preview that has no scene
+    /// still draws the menu.
+    var mapNoun: String = "the map"
 
     var body: some View {
         HStack(alignment: .firstTextBaseline,
@@ -117,7 +123,8 @@ struct OverlayLineView: View {
                         ForEach(ContextBar.offeredContours, id: \.self) { c in
                             Button(String(format: "%.1f σ", c)) {
                                 onStatement(String(
-                                    format: "show the map at %.1f sigma", c))
+                                    format: "show \(mapNoun) at %.1f sigma",
+                                    c))
                             }
                         }
                     }

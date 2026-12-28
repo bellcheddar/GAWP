@@ -316,6 +316,11 @@ struct MarginView: View {
     /// rather than to nothing. A column with every section shut is a
     /// column of headings, which is less use than any one of them open.
     @State private var openSection: MarginSection = .features
+    /// **SHUT, not open.** The two meters are visible on load (Marc,
+    /// 2026-12-28), so the set that is empty by default has to be the one
+    /// that means "hidden" — a `Set` of open sections starting empty
+    /// would have restored exactly the behaviour being replaced.
+    @State private var meterShut: Set<MarginSection> = []
 
     @ViewBuilder private var lines: some View {
         // **LAZY ONLY WHEN THERE IS A SCROLL VIEW TO BE LAZY IN.**
@@ -448,19 +453,49 @@ struct MarginView: View {
     @ViewBuilder
     private func accordion<Content: View>(
         _ section: MarginSection, _ title: String, _ summary: String,
+        /// **TRUE FOR THE TWO METERS, 2026-12-28.**
+        ///
+        /// Marc: *"restore the 'on device model' and 'GPU' meters so they
+        /// are visible on load, remove the duplicate title but add a
+        /// small arrow to make it hideable"*.
+        ///
+        /// They were in the one-at-a-time group with `in force`, the
+        /// annotations and the interactions, so opening any other section
+        /// shut them — and a meter you have to go and open is a meter
+        /// that tells you nothing while you work, which is the whole of
+        /// what a meter is for. These two stand apart: open on load,
+        /// shut only by their own arrow, and shutting one does not open
+        /// anything else.
+        standing: Bool = false,
         @ViewBuilder content: () -> Content
     ) -> some View {
-        let open = openSection == section
+        let open = standing ? !meterShut.contains(section)
+                            : openSection == section
         VStack(alignment: .leading, spacing: 5) {
             Button {
-                openSection = MarginSection.open(tapping: section,
-                                                 open: openSection)
+                if standing {
+                    if meterShut.contains(section) {
+                        meterShut.remove(section)
+                    } else {
+                        meterShut.insert(section)
+                    }
+                } else {
+                    openSection = MarginSection.open(tapping: section,
+                                                     open: openSection)
+                }
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: open ? "chevron.down" : "chevron.right")
                         .font(.system(size: CGFloat(TypeScale.size(.caption))))
                         .foregroundStyle(swiftUIColour(theme.secondaryText))
-                    marginPanelHead(title, open ? nil : summary, theme: theme)
+                    // **THE SUMMARY STAYS WHEN A STANDING SECTION IS
+                    // OPEN.** The other sections hide it because their
+                    // open body repeats it; the meters' bodies no longer
+                    // carry a title row of their own, so hiding it here
+                    // would leave the reading nowhere.
+                    marginPanelHead(title,
+                                    open && !standing ? nil : summary,
+                                    theme: theme)
                 }
                 .contentShape(Rectangle())
             }
@@ -481,21 +516,14 @@ struct MarginView: View {
         let activity = reading.activity
         let ready = OnDeviceTranslator.isAvailable
         if ready || reading.calls > 0 || activity > 0 {
+            // **NO TITLE ROW HERE — 2026-12-28.** Marc: *"remove the
+            // duplicate title"*. The accordion's own header above this
+            // already reads `on-device model` with the same summary
+            // beside it, so this printed both twice, one line apart, on
+            // every open meter. The header now keeps its summary when a
+            // standing section is open, which is where that reading
+            // went.
             VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text("on-device model")
-                        .font(.system(size: CGFloat(TypeScale.size(.caption)),
-                                      weight: .semibold))
-                        .foregroundStyle(swiftUIColour(theme.accent))
-                    Spacer(minLength: 0)
-                    // **ONE SPELLING.** The accordion's shut row shows
-                    // this same text, so open and shut cannot disagree
-                    // about what the model is doing.
-                    Text(Self.meterSummary())
-                        .font(.system(size: CGFloat(TypeScale.size(.caption))))
-                        .monospacedDigit()
-                        .foregroundStyle(swiftUIColour(theme.secondaryText))
-                }
                 // **STEPPED, NOT A GRADIENT.** `AppSurfaceTests` bans every
                 // gradient in the app — tell 2 of §7's "does it look
                 // generated" list — and a meter made of discrete cells reads
@@ -565,18 +593,10 @@ struct MarginView: View {
         let reading = Self.gpuReading()
         let shown = Self.gpuText(reading)
         let load = shown.load
+        // **NO TITLE ROW HERE**, for the reason the model meter has
+        // none: the accordion header above already says `GPU` and the
+        // same reading. See `accordion(standing:)`.
         VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 6) {
-                Text("GPU")
-                    .font(.system(size: CGFloat(TypeScale.size(.caption)),
-                                  weight: .semibold))
-                    .foregroundStyle(swiftUIColour(theme.accent))
-                Spacer(minLength: 0)
-                Text(shown.label)
-                    .font(.system(size: CGFloat(TypeScale.size(.caption))))
-                    .monospacedDigit()
-                    .foregroundStyle(swiftUIColour(theme.secondaryText))
-            }
             HStack(spacing: 1) {
                 ForEach(0..<Self.meterCells, id: \.self) { i in
                     let lit = Double(i) < load * Double(Self.meterCells)
@@ -841,10 +861,12 @@ struct MarginView: View {
                 // column between them and were the bulk of what the
                 // multifunction panel was missing; each is one line until
                 // it is asked for.
-                accordion(.model, "on-device model", Self.meterSummary()) {
+                accordion(.model, "on-device model", Self.meterSummary(),
+                          standing: true) {
                     modelMeter
                 }
-                accordion(.gpu, "GPU", Self.gpuSummary()) {
+                accordion(.gpu, "GPU", Self.gpuSummary(),
+                          standing: true) {
                     gpuMeter
                 }
                 if !state.isEmpty {
