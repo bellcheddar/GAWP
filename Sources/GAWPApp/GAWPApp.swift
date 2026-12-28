@@ -17223,6 +17223,27 @@ struct CanvasWorkspace: View {
                         InteractionTest.tracedSamples = {
                             engine.accumulation?.samples ?? 0
                         }
+                        InteractionTest.surfaceMeshReading = {
+                            guard let m = engine.scene?.surfaceMesh,
+                                  !m.indices.isEmpty else { return "none" }
+                            let w = InterleavedMesh.floatsPerVertex
+                            let n = m.vertices.count / w
+                            var sum = SIMD3<Double>(0, 0, 0)
+                            for v in 0..<n {
+                                sum += SIMD3<Double>(
+                                    Double(m.vertices[v * w]),
+                                    Double(m.vertices[v * w + 1]),
+                                    Double(m.vertices[v * w + 2]))
+                            }
+                            let r = SIMD3<Int>(sum.rounded(.toNearestOrEven))
+                            return "\(n)v \(m.indices.count / 3)t "
+                                + "(\(r.x), \(r.y), \(r.z))"
+                        }
+                        InteractionTest.slabPlanes = {
+                            (engine.camera.slab?.thickness ?? 0,
+                             engine.camera.effectiveNear,
+                             engine.camera.effectiveFar)
+                        }
                         InteractionTest.tracedObstacles = {
                             TracedFigure.obstacles(sceneState,
                                                    state: engine.scene)

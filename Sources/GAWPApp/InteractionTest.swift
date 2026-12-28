@@ -1826,6 +1826,19 @@ extension InteractionTest {
         // Why the renderer declined to trace each reading, if it did.
         var obstaclesSeen: [String: [String]] = [:]
         var slabFrames: [String: (Int, Int)] = [:]
+        var planes: [String: (Float, Float, Float)] = [:]
+        var meshes: [String: String] = [:]
+        func meshReading(_ seen: [String: String]) -> String {
+            seen.keys.sorted().map { "\($0) mesh \(seen[$0] ?? "none")" }
+                .joined(separator: "; ")
+        }
+        func planeReading(_ seen: [String: (Float, Float, Float)]) -> String {
+            seen.keys.sorted().map { tag in
+                let (t, n, f) = seen[tag] ?? (0, 0, 0)
+                return "\(tag) slab "
+                    + String(format: "%.3f near %.3f far %.3f", t, n, f)
+            }.joined(separator: "; ")
+        }
         func slabReading(_ seen: [String: (Int, Int)]) -> String {
             seen.keys.sorted().map { tag in
                 let (with, without) = seen[tag] ?? (0, 0)
@@ -1863,6 +1876,8 @@ extension InteractionTest {
             obstaclesSeen[tag] = tracedObstacles()
             slabFrames[tag] = (RayTracedTierC.framesWithSlab,
                                RayTracedTierC.framesWithoutSlab)
+            planes[tag] = slabPlanes()
+            meshes[tag] = surfaceMeshReading()
             guard n > 0, let s = shownSpeckle(), let g = shownGrain()
             else { return nil }
             // **AND THE PICTURE, when a harness asks for it.** A rate
@@ -1925,7 +1940,7 @@ extension InteractionTest {
         guard cut.speckle <= open.speckle + Self.clipSpeckleAllowance else {
             return Result(name: name, passed: false,
                           note: "the clipped figure has \(how) "
-                              + "[\(obstacleReading(obstaclesSeen)); \(slabReading(slabFrames))] — the cut "
+                              + "[\(obstacleReading(obstaclesSeen)); \(slabReading(slabFrames)); \(planeReading(planes)); \(meshReading(meshes))] — the cut "
                               + "faces are being integrated rather than "
                               + "painted, and the fireflies never average "
                               + "out because the view stops at "
@@ -1933,7 +1948,9 @@ extension InteractionTest {
         }
         return Result(name: name, passed: true,
                       note: how + "; " + obstacleReading(obstaclesSeen)
-                          + "; " + slabReading(slabFrames))
+                          + "; " + slabReading(slabFrames)
+                          + "; " + planeReading(planes)
+                          + "; " + meshReading(meshes))
     }
 
     /// How many more fireflies per thousand pixels a clipped figure may
@@ -3143,6 +3160,31 @@ extension InteractionTest {
     /// question. Asking it is one more counter of the kind that settled
     /// the slider — see [[move-the-cause-not-the-theory]].
     @MainActor static var tracedObstacles: () -> [String] = { [] }
+
+    /// **IS THE APP'S SURFACE MESH THE SAME MESH EVERY RUN?**
+    ///
+    /// `SurfaceMeshGoldenTests` pins what `SurfaceBuilder.mesh` returns,
+    /// and that golden is green — but it calls the builder directly. The
+    /// app reaches the same geometry down a different path, and a golden
+    /// over one caller says nothing about the other. The cut plane, the
+    /// slab uniform, the traced path and the hash seed are all now known
+    /// to be identical across the two renders, so the thing being traced
+    /// is the remaining difference that has never been measured in the
+    /// app itself.
+    @MainActor static var surfaceMeshReading: () -> String = { "none" }
+
+    /// **WHERE THE CUT PLANE ACTUALLY LANDS.**
+    ///
+    /// The clean render's grain is 1.87 every single time; the speckled
+    /// one varies (3.73, 3.81, 3.91, 4.58). Deterministic against
+    /// stochastic is painted against integrated, so the flat-wall branch
+    /// runs in one and not the other — and it is not the slab uniform,
+    /// which is carried in both. The remaining way that branch is missed
+    /// is for the cut to land somewhere else, exposing a front face
+    /// where the other run exposes a back face. So: report the plane.
+    @MainActor static var slabPlanes: () -> (Float, Float, Float) = {
+        (0, 0, 0)
+    }
 
     /// **WHAT THE DENSITY KEY OFFERS, AND THE CLOSURES ITS ROWS RUN.**
     ///

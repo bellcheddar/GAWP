@@ -1567,12 +1567,30 @@ dots over the cartoon exposed inside the cut — Marc's photograph.
 | the accumulator is not reset when the clip lands | `Camera`'s own `==` covers `slab`, so `cameraMovedSinceLastFrame` resets | no |
 | the slab uniform is missing on the bad frames | counted in `RayTracedTierC.trace`: ~256 frames with a slab at the cut reading, in BOTH states | no |
 
+Four more theories died the same way after the first three:
+
+| theory | measurement | verdict |
+|---|---|---|
+| Swift's per-process hash seed changes the mesh or BVH ordering | six runs under SWIFT_DETERMINISTIC_HASHING: still bimodal | no |
+| the cut plane lands in a different place from run to run | reported from the live camera: slab 6.000, near 119.756, far 125.756, identical to three decimals in both states | no |
+| the app builds a different surface mesh from the one the golden pins | reported from the live scene: 71261 vertices, 52088 triangles, centroid sum identical to the integer in both states | no |
+| the reading catches the fade to the final picture, measuring a blend | an extra 1.5 s wait after the sample target: still bimodal | no |
+
 **What it does need: a surface.** Drop `show the protein as surface` from
 the check and the clipped figure reads 0.2 fireflies four times out of
 four, with grain 5.94 every run — deterministic. Put it back and the
 reading is bimodal. So the defect lives where the raymarched SDF surface
 and the traced geometry meet inside a cut, and something about that is
 decided differently from run to run.
+
+One asymmetry is worth handing on. The clean grain is **exactly 1.87**
+every time it occurs, across every run in every experiment above; the
+speckled grain varies (3.71, 3.73, 3.80, 3.81, 3.84, 3.85, 3.89, 3.91,
+4.58, 4.63). Deterministic against stochastic is painted against
+integrated, which says the flat-wall branch runs in one state and not the
+other — and the three things that branch depends on, the slab uniform,
+the cut plane and the geometry, are all now measured as identical. That
+narrows what is left to the GPU side.
 
 The mechanism is NOT established and nothing here should be read as if it
 were. The instruments are in the check's own output now — which path drew
