@@ -1471,6 +1471,26 @@ public final class ImpostorRenderer {
         fadeStartedAt = CACurrentMediaTime()
     }
 
+    /// **FRESH FRAME OR HELD FRAME.**
+    ///
+    /// Everything that feeds the trace is now measured as identical
+    /// across the clipped figure's two renders: the slab uniform, the cut
+    /// plane, the surface mesh, the ribbon mesh, the hash seed, the
+    /// traced path. Identical inputs cannot give two pictures, so the two
+    /// states are not two traces — they are two FRAMES.
+    ///
+    /// The clean reading's grain is exactly 1.87 every time, which is
+    /// what a single held frame re-presented would give, and the speckled
+    /// one never repeats a value, which is what live integration gives.
+    /// `copyShownTraced` is the one path that re-presents. So count it.
+    static func countRepeat(_ reused: Bool) -> Bool {
+        if reused { framesRepeated += 1 }
+        return !reused
+    }
+
+    nonisolated(unsafe) public static var framesFresh = 0
+    nonisolated(unsafe) public static var framesRepeated = 0
+
     private func keepShownTraced(_ drawable: CAMetalDrawable,
                                  in cmd: MTLCommandBuffer) {
         let w = drawable.texture.width, h = drawable.texture.height
@@ -3074,7 +3094,8 @@ public extension ImpostorRenderer {
             // it. The one scene already spending 22 ms a frame is where
             // an extra 41 MB of copy shows.
             if sampleIndex > 0 { keepShownTraced(drawable, in: cmd) }
-        } else if !copyShownTraced(onto: drawable, in: cmd) {
+            Self.framesFresh += 1
+        } else if Self.countRepeat(copyShownTraced(onto: drawable, in: cmd)) {
             // Nothing kept yet — the first frame after a reset. It shows,
             // whatever the rule said, because the alternative is leaving
             // the view the camera has already left on screen.

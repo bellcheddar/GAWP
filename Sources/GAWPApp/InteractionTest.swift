@@ -1828,8 +1828,17 @@ extension InteractionTest {
         var slabFrames: [String: (Int, Int)] = [:]
         var planes: [String: (Float, Float, Float)] = [:]
         var meshes: [String: String] = [:]
-        func meshReading(_ seen: [String: String]) -> String {
-            seen.keys.sorted().map { "\($0) mesh \(seen[$0] ?? "none")" }
+        var ribbons: [String: String] = [:]
+        var frames: [String: (Int, Int)] = [:]
+        func frameReading(_ seen: [String: (Int, Int)]) -> String {
+            seen.keys.sorted().map { tag in
+                let (f, r) = seen[tag] ?? (0, 0)
+                return "\(tag) \(f) fresh, \(r) held"
+            }.joined(separator: "; ")
+        }
+        func meshReading(_ seen: [String: String],
+                         _ what: String = "mesh") -> String {
+            seen.keys.sorted().map { "\($0) \(what) \(seen[$0] ?? "none")" }
                 .joined(separator: "; ")
         }
         func planeReading(_ seen: [String: (Float, Float, Float)]) -> String {
@@ -1878,6 +1887,9 @@ extension InteractionTest {
                                RayTracedTierC.framesWithoutSlab)
             planes[tag] = slabPlanes()
             meshes[tag] = surfaceMeshReading()
+            ribbons[tag] = ribbonMeshReading()
+            frames[tag] = (ImpostorRenderer.framesFresh,
+                           ImpostorRenderer.framesRepeated)
             guard n > 0, let s = shownSpeckle(), let g = shownGrain()
             else { return nil }
             // **AND THE PICTURE, when a harness asks for it.** A rate
@@ -1940,7 +1952,7 @@ extension InteractionTest {
         guard cut.speckle <= open.speckle + Self.clipSpeckleAllowance else {
             return Result(name: name, passed: false,
                           note: "the clipped figure has \(how) "
-                              + "[\(obstacleReading(obstaclesSeen)); \(slabReading(slabFrames)); \(planeReading(planes)); \(meshReading(meshes))] — the cut "
+                              + "[\(obstacleReading(obstaclesSeen)); \(slabReading(slabFrames)); \(planeReading(planes)); \(meshReading(meshes)); \(meshReading(ribbons, "ribbon")); \(frameReading(frames))] — the cut "
                               + "faces are being integrated rather than "
                               + "painted, and the fireflies never average "
                               + "out because the view stops at "
@@ -1950,7 +1962,9 @@ extension InteractionTest {
                       note: how + "; " + obstacleReading(obstaclesSeen)
                           + "; " + slabReading(slabFrames)
                           + "; " + planeReading(planes)
-                          + "; " + meshReading(meshes))
+                          + "; " + meshReading(meshes)
+                          + "; " + meshReading(ribbons, "ribbon")
+                          + "; " + frameReading(frames))
     }
 
     /// How many more fireflies per thousand pixels a clipped figure may
@@ -3172,6 +3186,15 @@ extension InteractionTest {
     /// is the remaining difference that has never been measured in the
     /// app itself.
     @MainActor static var surfaceMeshReading: () -> String = { "none" }
+
+    /// **AND THE CARTOON, which is what the fireflies are actually ON.**
+    ///
+    /// The saved frames show the speckle over the ribbons exposed inside
+    /// the cut, not over the surface — and the surface mesh is what got
+    /// measured, because that is the mesh with a golden. Measuring the
+    /// wrong geometry and reporting it as identical is the same mistake
+    /// as a golden over one caller: see [[golden-over-one-caller]].
+    @MainActor static var ribbonMeshReading: () -> String = { "none" }
 
     /// **WHERE THE CUT PLANE ACTUALLY LANDS.**
     ///

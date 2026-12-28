@@ -17223,6 +17223,25 @@ struct CanvasWorkspace: View {
                         InteractionTest.tracedSamples = {
                             engine.accumulation?.samples ?? 0
                         }
+                        InteractionTest.ribbonMeshReading = {
+                            guard let r = engine.scene?.ribbon,
+                                  let vb = r.vertices, r.vertexCount > 0
+                            else { return "none" }
+                            let floats = vb.length / 4
+                            let w = floats / r.vertexCount
+                            guard w >= 3 else { return "stride \(w)" }
+                            let p = vb.contents()
+                                .bindMemory(to: Float.self, capacity: floats)
+                            var sum = SIMD3<Double>(0, 0, 0)
+                            for v in 0..<r.vertexCount {
+                                sum += SIMD3<Double>(Double(p[v * w]),
+                                                     Double(p[v * w + 1]),
+                                                     Double(p[v * w + 2]))
+                            }
+                            let q = SIMD3<Int>(sum.rounded(.toNearestOrEven))
+                            return "\(r.vertexCount)v \(r.indexCount / 3)t "
+                                + "(\(q.x), \(q.y), \(q.z))"
+                        }
                         InteractionTest.surfaceMeshReading = {
                             guard let m = engine.scene?.surfaceMesh,
                                   !m.indices.isEmpty else { return "none" }

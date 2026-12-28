@@ -1583,6 +1583,33 @@ reading is bimodal. So the defect lives where the raymarched SDF surface
 and the traced geometry meet inside a cut, and something about that is
 decided differently from run to run.
 
+Two more, and then a decision to stop:
+
+| theory | measurement | verdict |
+|---|---|---|
+| the cartoon mesh differs, which is the geometry the fireflies are actually ON | reported from the live ribbon buffer: 81037 vertices, 71288 triangles, centroid sum identical to the integer across five runs | no |
+| the clean state is a single held frame re-presented, which would explain its exactness | counted: about 815 fresh and 278 held frames at the cut reading, with no difference between the two states | no |
+
+The ribbon was measured because the saved frames put the speckle on the
+ribbons inside the cut, not on the surface — and the surface was what had
+been measured, because the surface is the mesh with a golden. Measuring
+the wrong geometry and reporting it identical is the same error as a
+golden over one caller.
+
+**The odds move with measurement timing.** Roughly half the runs speckled
+across most batches; five of five with the ribbon reading added before the
+measurement; one of five with an extra 1.5 s wait. Nothing was changed in
+the renderer between those batches — only when the picture was read. That
+is worth knowing before anyone counts runs to decide whether a change
+helped: this check's pass rate responds to things that cannot affect the
+image.
+
+**Stopping here, deliberately.** Eleven explanations have been closed by
+measurement and the mechanism is no nearer. Each new one costs a build and
+five runs, and the theories were arriving faster than they could be
+tested, which is how a guess gets mistaken for a finding. What is left is
+on the GPU side and wants a frame capture, not another counter.
+
 One asymmetry is worth handing on. The clean grain is **exactly 1.87**
 every time it occurs, across every run in every experiment above; the
 speckled grain varies (3.71, 3.73, 3.80, 3.81, 3.84, 3.85, 3.89, 3.91,
