@@ -1823,6 +1823,22 @@ extension InteractionTest {
     static func aClipDoesNotSpeckleTheSurface(window: NSWindow)
         async -> Result {
         let name = "a clip into a surface settles without speckle"
+        // Why the renderer declined to trace each reading, if it did.
+        var obstaclesSeen: [String: [String]] = [:]
+        var slabFrames: [String: (Int, Int)] = [:]
+        func slabReading(_ seen: [String: (Int, Int)]) -> String {
+            seen.keys.sorted().map { tag in
+                let (with, without) = seen[tag] ?? (0, 0)
+                return "\(tag) \(with) frame(s) with a slab, \(without) without"
+            }.joined(separator: "; ")
+        }
+        func obstacleReading(_ seen: [String: [String]]) -> String {
+            seen.keys.sorted().map { tag in
+                let o = seen[tag] ?? []
+                return "\(tag): " + (o.isEmpty ? "traced"
+                                               : "not traced (\(o.joined(separator: ", ")))")
+            }.joined(separator: "; ")
+        }
         _ = window
         /// Waits for the tracer to stop adding samples, then reads how
         /// much of what is on screen is fireflies. Nil when nothing
@@ -1844,6 +1860,9 @@ extension InteractionTest {
                 try? await Task.sleep(for: .milliseconds(20))
             }
             let n = tracedSamples()
+            obstaclesSeen[tag] = tracedObstacles()
+            slabFrames[tag] = (RayTracedTierC.framesWithSlab,
+                               RayTracedTierC.framesWithoutSlab)
             guard n > 0, let s = shownSpeckle(), let g = shownGrain()
             else { return nil }
             // **AND THE PICTURE, when a harness asks for it.** A rate
@@ -1869,6 +1888,13 @@ extension InteractionTest {
         // same view every time or the number means nothing.
         say("look at the protein")
         await settle(1.0)
+        // **THE SURFACE IS WHAT THE DEFECT NEEDS, measured 2026-12-28.**
+        // With this line removed the clipped figure reads 0.2 fireflies
+        // per 1000 px four times out of four and the grain is 5.94 every
+        // run — deterministic. With it, the same binary gives either 0.3
+        // or ~7.3. The flag that proved it is NOT kept: an environment
+        // variable that quietly drops a statement is a harness flag whose
+        // green means nothing, which this project has been bitten by.
         say("show the protein as surface")
         await settle(1.0)
         guard let open = await settled("open") else {
@@ -1898,13 +1924,16 @@ extension InteractionTest {
             cut.samples, open.samples)
         guard cut.speckle <= open.speckle + Self.clipSpeckleAllowance else {
             return Result(name: name, passed: false,
-                          note: "the clipped figure has \(how) — the cut "
+                          note: "the clipped figure has \(how) "
+                              + "[\(obstacleReading(obstaclesSeen)); \(slabReading(slabFrames))] — the cut "
                               + "faces are being integrated rather than "
                               + "painted, and the fireflies never average "
                               + "out because the view stops at "
                               + "\(ExportSampling.liveTraced) samples")
         }
-        return Result(name: name, passed: true, note: how)
+        return Result(name: name, passed: true,
+                      note: how + "; " + obstacleReading(obstaclesSeen)
+                          + "; " + slabReading(slabFrames))
     }
 
     /// How many more fireflies per thousand pixels a clipped figure may
@@ -3098,6 +3127,22 @@ extension InteractionTest {
 
     /// How many traced samples are behind the picture on screen.
     @MainActor static var tracedSamples: () -> Int = { 0 }
+
+    /// **WHY A FIGURE WAS NOT PATH-TRACED, if it was not.**
+    ///
+    /// Added 2026-12-28 to tell two renders apart. A clipped surface on
+    /// 1UBQ comes out one of two ways from one binary and one script —
+    /// grain 1.87 and clean, or grain ~3.9 with a field of red and blue
+    /// fireflies over the cartoon inside the cut, which is the picture
+    /// Marc sent. Both report ~256 accumulated samples, so "traced or
+    /// not" could not be read off the sample count, and every guess at
+    /// the cause so far has been wrong: the camera's own equality covers
+    /// the slab, so the accumulator does reset when the clip lands.
+    ///
+    /// `TracedFigure.obstacles` is the renderer's own answer to that
+    /// question. Asking it is one more counter of the kind that settled
+    /// the slider — see [[move-the-cause-not-the-theory]].
+    @MainActor static var tracedObstacles: () -> [String] = { [] }
 
     /// **WHAT THE DENSITY KEY OFFERS, AND THE CLOSURES ITS ROWS RUN.**
     ///

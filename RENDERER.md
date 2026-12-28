@@ -1492,3 +1492,95 @@ the long way, which is the whole reason the long way is still there.
 cell, written per crossed cell, and the per-cell union-find and edge
 bookkeeping run over every cell a brick covers. That is the next place to
 look, and the two goldens are in place for whoever looks.
+
+## 2026-12-28 (later still) — a clipped surface renders two ways, and the check was right
+
+`Palette.all` is a computed `var`. Every one of its 59 call sites rebuilds
+the whole table — each entry a linear string search through `hueAngles`
+and a full `OKLab.resolve`, which is a `pow` and a `sincos`. And
+`ColourScheme.nearestPaletteIndex` walks that table to choose a slot, per
+residue. Profiling the density slider put `OKLab.resolve` at the top of
+the GAWP symbols, three times the next one, under `nearestPaletteIndex`.
+
+Making it a stored constant is a one line change, and a large win:
+
+| 1ATP | mesher only | with the stored palette |
+|---|---|---|
+| move the sigma slider one step | 22.1 s | **15.4 s** |
+| the whole density-key check | 63.2 s | 46.8 s |
+| the clip-speckle check | 29.1 s | **13.6 s** |
+
+**It is reverted, and the reason I first wrote down was wrong.**
+
+The 1UBQ clip-speckle check went bimodal with it in — six runs of one
+binary read 7.3, 0.3, 0.2, 7.1, 7.1, 0.3. Not scatter: two states. The
+high readings carry grain 4.5–4.6 where the low ones carry 1.87, so the
+RENDER is different, not the reading of it. I reverted the line, ran it
+three times, got 0.3, 0.3, 0.2, and concluded the change caused it.
+
+Then the gate ran the same reverted build and read **6.6, grain 3.94**.
+
+So the bimodality is there without the change. Three passing runs are not
+evidence of a fix when the failure is intermittent — that is the same
+mistake as reverting a correct fix on one flaky reading, made earlier the
+same day and written up two sections above. The palette change may shift
+how often each state comes up; nothing here shows even that.
+
+**What is actually established:** a clipped figure on 1UBQ renders in one
+of two states. One is grain ~1.87 and essentially no fireflies; the other
+is grain ~3.9–4.6 and 6–7 fireflies per 1000 px, over an allowance of 3.
+Both come out of one binary with one script.
+
+**That is Marc's original complaint, not an artefact of the check.** He
+reported a speckled clipped surface on 2026-12-28 and the slab-shadow fix
+above is one cause of it. This is a second, intermittent one, and the
+check is doing its job by reporting it. It is not to be quietened: grain
+tells the two states apart cleanly and is the handle for finding the race.
+
+The stored palette waits on that, because its measurement is unreadable
+until the figure renders the same way twice.
+
+## 2026-12-28 — the clipped surface still speckles, half the time
+
+Marc's original report on 2026-12-28 was a speckled clipped surface. The
+slab-shadow fix above is one cause and it is real — it took the whole-frame
+reading on a clipped cartoon from 8.1 fireflies per 1000 px to ~1.0. **It
+is not the only cause, and the figure he photographed still happens.**
+
+On 1UBQ, one binary and one script give one of two renders, roughly half
+each:
+
+| | grain | fireflies per 1000 px |
+|---|---|---|
+| clean | 1.87, the same value every time | 0.2–0.3 |
+| speckled | 3.75–4.6 | 6.3–7.3 |
+
+Both frames were saved and looked at. Same camera, same cut, same surface.
+The speckled one carries a dense field of saturated red, blue and magenta
+dots over the cartoon exposed inside the cut — Marc's photograph.
+
+**What was ruled out, each by measurement rather than by reading code:**
+
+| theory | measurement | verdict |
+|---|---|---|
+| one render is path-traced and the other is not | `TracedFigure.obstacles` asked at the moment of measurement: it reported the cut as traced in both | no |
+| the accumulator is not reset when the clip lands | `Camera`'s own `==` covers `slab`, so `cameraMovedSinceLastFrame` resets | no |
+| the slab uniform is missing on the bad frames | counted in `RayTracedTierC.trace`: ~256 frames with a slab at the cut reading, in BOTH states | no |
+
+**What it does need: a surface.** Drop `show the protein as surface` from
+the check and the clipped figure reads 0.2 fireflies four times out of
+four, with grain 5.94 every run — deterministic. Put it back and the
+reading is bimodal. So the defect lives where the raymarched SDF surface
+and the traced geometry meet inside a cut, and something about that is
+decided differently from run to run.
+
+The mechanism is NOT established and nothing here should be read as if it
+were. The instruments are in the check's own output now — which path drew
+it, and how many traced frames carried a slab — so whoever picks this up
+starts with the three dead ends already closed.
+
+**The check is not to be quietened.** It is reporting a defect the user
+reported first, it tells the two states apart cleanly by grain, and it has
+caught two real regressions today besides this one. It will fail
+intermittently in the gate until this is fixed, and that is the correct
+behaviour for a check whose subject is intermittent.

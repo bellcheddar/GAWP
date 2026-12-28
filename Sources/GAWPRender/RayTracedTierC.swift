@@ -177,6 +177,28 @@ public final class RayTracedTierC {
     /// the total.
     nonisolated(unsafe) public static var librariesCompiled = 0
 
+    /// How many traced frames carried a slab, and how many did not.
+    ///
+    /// **A CLIPPED FIGURE COMES OUT TWO WAYS, 2026-12-28.** On 1UBQ, one
+    /// binary and one script give either grain 1.87 and no speckle, or
+    /// grain ~4.5 with a field of red and blue fireflies over the cartoon
+    /// inside the cut — the picture Marc sent. Both are path-traced to
+    /// ~256 samples, so it is not a choice of renderer, and the kernel
+    /// paints a cut face flat only when `u.slab.x > 0.5`.
+    ///
+    /// So the question is whether the frames in a bad run carried the
+    /// slab at all. Counting is the way to find out; every guess before
+    /// this one was wrong, including a confident one about the
+    /// accumulator, which does reset because `Camera`'s own equality
+    /// covers the slab.
+    nonisolated(unsafe) public static var framesWithSlab = 0
+    nonisolated(unsafe) public static var framesWithoutSlab = 0
+
+    static func countSlab(_ has: Bool) -> Bool {
+        if has { framesWithSlab += 1 } else { framesWithoutSlab += 1 }
+        return has
+    }
+
     /// **THE COMPILED HALF, KEPT; THE SCENE'S HALF, NEVER.**
     ///
     /// The first attempt at this kept the whole `RayTracedTierC` alive
@@ -840,7 +862,7 @@ public final class RayTracedTierC {
             sky: SIMD4(skyLevel, skyLevel, skyLevel, 1),
             seam: SIMD4(seamBand, seamBand > 0 ? 1 : 0, 0, 0),
             // THE CAMERA'S OWN ANSWER, not the matrix's. See `slab` above.
-            slab: SIMD4(camera.slab == nil ? 0 : 1,
+            slab: SIMD4(Self.countSlab(camera.slab != nil) ? 1 : 0,
                         camera.slab == nil ? 0 : camera.effectiveFar, 0, 0),
             // **THE CAMERA'S OWN PLANES**, not the matrix's, for the same
             // reason the flag beside it is: `effectiveNear` is where the

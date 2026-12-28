@@ -17223,6 +17223,10 @@ struct CanvasWorkspace: View {
                         InteractionTest.tracedSamples = {
                             engine.accumulation?.samples ?? 0
                         }
+                        InteractionTest.tracedObstacles = {
+                            TracedFigure.obstacles(sceneState,
+                                                   state: engine.scene)
+                        }
                         InteractionTest.selectedAtoms = {
                             engine.geometry.selectedAtomIndices().count
                         }
