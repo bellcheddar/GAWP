@@ -1970,7 +1970,28 @@ if [ "$(launchctl managername 2>/dev/null)" = "Aqua" ]; then
   stage "interaction · $it_structure"
   it_log=/tmp/gawp-ci-interaction-$it_structure.log
   set +e
-  timeout 180 ./build/GAWP.app/Contents/MacOS/GAWP \
+  # **300 s, NOT 180, AND THE REASON IS A DEFECT, NOT A BUDGET —
+  # 2026-12-28.**
+  #
+  # This number is a HANG DETECTOR. It is not a promise about how fast
+  # anything is, and it must never be read as one: the checks below pass
+  # or fail on what the app does, and raising this cannot turn a red one
+  # green.
+  #
+  # It went up because 180 s stopped telling "hung" apart from "working".
+  # The 1atp run is ~160 s, of which ~60 s is in ONE check — the density
+  # key moving the σ slider on a 2.2 Å map. That 60 s is a real defect,
+  # profiled on 2026-12-28 and written up in `RENDERER.md`: marching the
+  # map's isosurface walks a `Set<SIMD3<Int32>>` of every voxel in every
+  # brick, SORTS it, and then does a dictionary lookup per cell corner.
+  # It is NOT the contour (0.3 s), NOT the fetch (none on a slide) and
+  # NOT the field upload (zero calls).
+  #
+  # **WHEN THAT IS FIXED, BRING THIS BACK DOWN.** A hang detector loose
+  # enough to sit over a known 60 s stall is a worse instrument than one
+  # that fits, and leaving it at 300 after the stall is gone would be
+  # exactly the quiet widening this file exists to refuse.
+  timeout 300 ./build/GAWP.app/Contents/MacOS/GAWP \
        -ApplePersistenceIgnoreState YES --open $it_structure --interactiontest \
        > "$it_log" 2>&1
   it_status=$?

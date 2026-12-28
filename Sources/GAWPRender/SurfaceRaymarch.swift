@@ -251,9 +251,23 @@ public final class SurfaceRaymarch {
     /// surface that takes a minute and tens of gigabytes is not a feature, and
     /// silently falling back to a mesh would reintroduce the second
     /// implementation this exists to remove.
+    /// How many field uploads have happened, and what they cost.
+    ///
+    /// The same instrument as `MapIsosurface.fieldCalls`, and here for the
+    /// same reason: the σ slider costs ~30 s a nudge on 1ATP, the contour
+    /// itself is 0.1 s of that, and the next thing the field passes
+    /// through is this. A suspect is not a cause until the number moves.
+    nonisolated(unsafe) public static var uploadCalls = 0
+    nonisolated(unsafe) public static var uploadSeconds: Double = 0
+
     @discardableResult
     public func upload(_ sdf: SparseSDF,
                        maximumVoxels: Int = 200_000_000) throws -> Bool {
+        let uploadClock = Date()
+        defer {
+            Self.uploadCalls += 1
+            Self.uploadSeconds += Date().timeIntervalSince(uploadClock)
+        }
         let d = SDFBrick.dimension
         guard !sdf.bricks.isEmpty else { field = nil; return false }
 

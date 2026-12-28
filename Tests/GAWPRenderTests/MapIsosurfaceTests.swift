@@ -230,3 +230,4 @@ struct MapWireframeTests {
         #expect(MapIsosurface.wireIndices([]).isEmpty)
     }
 }
+

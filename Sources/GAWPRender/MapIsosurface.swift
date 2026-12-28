@@ -45,9 +45,30 @@ public enum MapIsosurface {
     /// Returns nil when the map has no σ (a flat map has no contour) or when
     /// `value(at:)` can sample nothing — a triclinic cell, which the reader
     /// refuses rather than deorthogonalising wrongly.
+    /// How many fields have been built, and how long they took in total.
+    ///
+    /// **WRITTEN TO KILL A THEORY, and it did.** The σ slider on 1ATP was
+    /// measured at 33.1 s a nudge, and this loop — one thread over every
+    /// voxel of the cell — was the obvious suspect. Building the bricks on
+    /// every core moved it to 28.6 s, which is inside the run-to-run
+    /// spread: not a fix, a coincidence. These counters then said why. A
+    /// slide builds **2 fields in 0.1 s**. The contour was never the cost.
+    ///
+    /// See [[move-the-cause-not-the-theory]]. The parallel version is in
+    /// `git log` for 2026-12-28 along with the test that proved it
+    /// identical; it was reverted because concurrency that buys 0.3% of a
+    /// statement is risk with nothing on the other side.
+    nonisolated(unsafe) public static var fieldCalls = 0
+    nonisolated(unsafe) public static var fieldSeconds: Double = 0
+
     public static func field(from map: VolumeMap, sigmaLevel: Float,
                              voxelSize: Float = 0.6)
         -> (sdf: SparseSDF, contour: Contour)? {
+        let fieldClock = Date()
+        defer {
+            fieldCalls += 1
+            fieldSeconds += Date().timeIntervalSince(fieldClock)
+        }
         guard map.sigma > 0, voxelSize > 0 else { return nil }
         let threshold = map.absolute(fromSigma: sigmaLevel)
 

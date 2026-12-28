@@ -1,29 +1,53 @@
-GAWP 1.99 (99) — recent changes
+GAWP 1.100 (100) — since 1.99
 
-Build 99 (1.99).
+Build 100 (1.100).
 
-THE BUTTONS ABOVE THE SEQUENCE PANEL ARE NOW ONE PULL-DOWN
+A CLIP NO LONGER SPECKLES THE SURFACE
 
-Build 98 removed the row of ten buttons above the sequence panel and put
-the same ten behind a label, where they opened as a strip. That is the
-same row with one click in front of it, and the panel grew to make room
-for it every time it opened.
+Clipping into a shadowed figure left a field of coloured dots across
+whatever the cut exposed. The slab was taking material out of the
+PICTURE and leaving it in the WORLD: the half you had cut away went on
+casting shadows and swallowing light, so the cartoon inside a cut was
+lit by nothing at all, and the few rays that escaped the molecule
+entirely were the only brightness reaching it.
 
-The label beside the ruler is a pull-down menu now. It lists all ten:
-Surface, Pocket and Density at the top, then the seven colour schemes,
-with a tick beside whatever is in force and Pocket greyed out on a
-structure with no ligand. Every item does exactly what its button did.
-The panel no longer changes height, and the strip is gone.
+Shadow rays and bounce rays now stop where the slab ends. A cut cavity
+is lit like any other surface, and the speckle is gone — eight dots per
+thousand pixels down to one, on the figure that showed it worst.
 
-The row labels are still controls, as they became in build 98: click
-"secondary" to colour by secondary structure, "B-factor" to colour by
-B-factor, "sequence" to choose between chemistry and hydrophobicity. The
-pull-down is the complete list, so nothing is reachable from a row label
-and nowhere else.
+ONE KEY IN THE CORNER, WITH A TAB FOR EACH LEGEND
 
-ALSO IN THIS BUILD
+The colour key and the new density key are tabs of one panel rather
+than two boxes stacked up the side of the viewport. Click a tab to
+switch; the figure is untouched either way.
 
-The ruler's numbering and the row-label controls from build 1.98 are
-unchanged. Each ruler number is anchored by its own first digit, so the
-digit points at the residue it names, and the residue under your pointer
-is named in the accent colour as you move along the panel.
+A KEY FOR ELECTRON DENSITY
+
+Open a map and the key names what each mesh means — 2mFo−DFc in blue,
+mFo−DFc as a green and red pair — with an eye beside each to show or
+hide it, and sliders under `settings` for the contour level, the carve
+radius and sharpening. Every control writes an ordinary GAWP sentence,
+so the script records what you did.
+
+TWO CONTROLS THAT SAID YES AND DID NOTHING
+
+"hide the map" never hid the map. The sentence went into the script and
+the card accepted it, and the contours stayed on screen. And the
+`Contour` menu wrote "show the map at N sigma" whatever was in the
+figure, so choosing a level while looking at a difference map silently
+replaced it with the 2mFo−DFc one. Both fixed.
+
+CHANGING THE FIGURE NO LONGER RECOMPILES A SHADER
+
+Every statement that changed the figure rebuilt the ray tracer from
+source — twelve hundred lines of Metal and four pipelines, on the main
+thread, in the middle of drawing. Six statements compiled six copies.
+They now compile none, which is the beachball Marc was seeing on
+ordinary edits.
+
+THE TWO METERS ARE VISIBLE AGAIN
+
+"on-device model" and "GPU" show their readings on load, with no
+repeated title inside the panel and a chevron to hide them. They are
+also out of the one-at-a-time group, so opening another section no
+longer shuts the meter you were watching.

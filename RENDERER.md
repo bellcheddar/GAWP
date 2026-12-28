@@ -1380,3 +1380,67 @@ stood still, so something it carries and `build` does not reset was
 describing the previous scene — `functionTable.setBuffer` at index 1 is
 written only inside the bond branch, which is one candidate, but the
 cause is not yet named. Only immutable compiled objects are shared.
+
+## 2026-12-28 — the σ slider costs 30 s, and it is none of the things I fixed
+
+Marc, 2026-12-28: *"I am noticing some slight delays and performance issues
+with the beachball occasionally showing"*. The density key shipped the same
+day put a σ slider in front of that, and the interaction harness measured
+what moving it costs on 1ATP: **30 s a nudge**, with no download in it.
+
+**Three suspects were measured and all three were innocent.**
+
+| suspect | measured | verdict |
+|---|---|---|
+| the map download | no fetch at all on a slide — `fetchMapIfNeeded` returns early when the kind is unchanged | not it |
+| `MapIsosurface.field` — bricking the cell voxel by voxel | **2 fields in 0.1–0.3 s** | not it |
+| `SurfaceRaymarch.upload` — the field to a 3D texture | **0 calls** | not it |
+
+The first of those was fixed before it was measured. Building the bricks on
+every core moved the slide from 33.1 s to 28.6 s, which is inside the
+run-to-run spread, and the counters then showed why: the contour is 0.3% of
+the statement. The parallel loop was reverted — it was identical in output,
+proved so by a serial-rebuild control, and bought nothing. What stayed are
+the counters, because they are what killed the theory.
+
+**It is `MarchingCubes.mesh`, and the profile is unambiguous.** Sampling the
+real process during the slide (`sample`, 30 s, 1ATP):
+
+```
+Hasher._combine                                 2157
+SIMD3<>.init<A>(_:rounding:)                    1500
+FixedWidthInteger._convert<A>(from:)            1189
+SparseSDF.sample(at:)                           1029
+_merge<A>(low:mid:high:buffer:by:)              1011
+MarchingCubes.mesh(_:_:)                         888
+__RawDictionaryStorage.find<A>(_:hashValue:)     738
+```
+
+Four dictionary-bound steps over a volume that is far larger than the
+protein surfaces this mesher was written for:
+
+- `cells` is a `Set<SIMD3<Int32>>` built by inserting **every voxel of every
+  brick** — one hash each.
+- that set is then `sorted(by:)` — the `_merge` above.
+- `vertexAt` is a `[SIMD3<Int32>: [UInt32]]`, a dictionary with an array
+  value, written per crossed cell.
+- `field(_:)` calls `SparseSDF.sample(at:)`, which does **its own
+  dictionary lookup per sample** — eight per cell — and recomputes the
+  brick index with `rounded(.down)` and an integer conversion each time.
+
+None of that is wrong for an atom surface. A deposited map at 0.6 Å over a
+whole unit cell is a different order of volume, and the mesher has no path
+that knows it.
+
+**Not fixed here, and deliberately so.** It is a careful rewrite of a
+numerically exact hot loop — the mesh has to come out identical, which
+means a positive control before a single line moves, not after. It is the
+next piece of work, and `ci.sh`'s interaction timeout carries a note saying
+to bring it back down when this lands.
+
+**What this cost in the meantime:** the gate's 180-second timeout on the
+interaction stage stopped fitting, because one check now sits inside a
+known 60 s stall. It is 300 s with the reason written beside it. The number
+is a hang detector and raising it cannot turn a failing check green — but a
+detector that loose is a worse instrument, and it comes back down with the
+fix.

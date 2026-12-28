@@ -30685,6 +30685,45 @@ opening any other section shut them; they now stand apart, open on load,
 and their bodies no longer repeat the title and reading the header
 already carries.
 
+## 2026-12-28 — what the density slider costs, and three theories it killed
+
+| phase of the density key's slider check, 1ATP | cost |
+|---|---|
+| `show the map` (fetch, decode, contour, replay) | 18.0 s |
+| switch to the difference map (a second fetch) | 32.6 s |
+| **move the σ slider one step — no I/O at all** | **30.3 s** |
+| `hide the map` (same replay, no map in the scene) | 3.7 s |
+| fields built during the slide | **2, in 0.3 s** |
+| field uploads during the slide | **0** |
+
+The slide is the reading that matters: same map, same kind, nothing
+fetched, and it costs thirty seconds. `hide` runs the identical statement
+path with no map in the scene and costs 3.7 s, which bounds the script
+replay at under four seconds. Everything else is meshing.
+
+**Three fixes aimed at it, two of them before it was measured.**
+
+| change | slide before | after | kept? |
+|---|---|---|---|
+| parallel brick loop in `MapIsosurface.field` | 33.1 s | 28.6 s | **no** — inside the spread, and the counters then showed the contour is 0.3 s of the statement |
+| per-check timing in the interaction harness | — | — | yes — a `timeout` used to produce a log naming no check at all |
+| `fieldCalls` / `uploadCalls` counters | — | — | yes — they are what killed the theory |
+
+The parallel loop was proved output-identical by a serial rebuild of every
+brick and every sample before it was reverted, so the revert is not a
+retreat from an unknown. It was simply aimed at 0.3% of the problem.
+
+See `RENDERER.md` for the profile. The cause is `MarchingCubes.mesh`:
+a `Set` insert per voxel, a sort over the result, and a dictionary lookup
+per cell corner.
+
+**And the instrument was blind before any of this.** The gate's interaction
+stage prints each check's line only after all of them have run, so its
+180-second timeout produced a log that ended after the default script with not
+one check named — the gate said "the interaction harness failed on 1atp"
+and the evidence for which check was slow was exactly nothing. Checks now
+print as they finish, with their seconds.
+
 ## 1.99 — the ten chips are a pull-down, and the strip is gone
 
 **Build 99 (1.99), on three surfaces.** Site, TestFlight and GitHub.

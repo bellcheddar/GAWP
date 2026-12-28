@@ -485,18 +485,41 @@ enum InteractionTest {
                   + "`--open <id> --interactiontest`.")
             exit(3)
         }
+        // **EACH CHECK PRINTS AS IT FINISHES, WITH WHAT IT COST —
+        // 2026-12-28.**
+        //
+        // The whole list used to be built first and printed afterwards, so
+        // `ci.sh`'s `timeout 180` on this stage produced a log that ended
+        // after the default script with not one check named. The gate said
+        // "the interaction harness failed on 1atp" and the evidence for
+        // WHICH check was slow was exactly nothing — a timeout is the one
+        // failure where the output you keep is the output you have, and
+        // this instrument threw it away.
+        //
+        // Printing as we go also means the seconds are per check, so the
+        // stage that is closest to its cap can say what is eating it
+        // instead of leaving it to be guessed at. See
+        // [[tail-is-not-a-check]]: a window on the end of a log is not a
+        // reading, and neither is a log with nothing in it.
+        func timed(_ body: () async -> Result) async -> Result {
+            let t0 = Date()
+            let r = await body()
+            let took = String(format: "%.1f", Date().timeIntervalSince(t0))
+            print("\(r.passed ? "ok  " : "FAIL") \(r.name) — \(r.note) "
+                  + "[\(took) s]")
+            return r
+        }
         let results = [
-            await theModelMeterLights(window: window),
-            await theFigureIsCentredOnTheCanvas(window: window),
-            await aSelectionReachesTheRenderer(window: window),
-            await aZoomSurvivesTheNextStatement(window: window,
-                                                camera: camera),
-            await zoomKeepsTheFigure(window: window),
-            await theCommandBarFitsTheWindow(window: window),
-            await theTwoEntryBoxesAreDistinct(window: window),
-            await theRamachandranDrawsWhenAskedFor(window: window),
-            await theCanvasFollowsTheAppearance(),
-            await theWindowComesBackWithItsSession(window: window),
+            await timed { await theModelMeterLights(window: window) },
+            await timed { await theFigureIsCentredOnTheCanvas(window: window) },
+            await timed { await aSelectionReachesTheRenderer(window: window) },
+            await timed { await aZoomSurvivesTheNextStatement(window: window, camera: camera) },
+            await timed { await zoomKeepsTheFigure(window: window) },
+            await timed { await theCommandBarFitsTheWindow(window: window) },
+            await timed { await theTwoEntryBoxesAreDistinct(window: window) },
+            await timed { await theRamachandranDrawsWhenAskedFor(window: window) },
+            await timed { await theCanvasFollowsTheAppearance() },
+            await timed { await theWindowComesBackWithItsSession(window: window) },
             // **WRITTEN, NEVER CALLED.** Found on 2026-12-26 while moving
             // the chips it clicks: `theSurfaceChipShowsAndHides` has been
             // in this file with no caller, so the control it proves has
@@ -505,26 +528,23 @@ enum InteractionTest {
             //
             // It runs last because it leaves a surface in the figure, and
             // the checks above read a cartoon.
-            await aRowLabelIsItsOwnColourControl(window: window),
-            await theSchemeMenuCarriesEveryChip(window: window),
-            await theSurfaceChipShowsAndHides(window: window),
+            await timed { await aRowLabelIsItsOwnColourControl(window: window) },
+            await timed { await theSchemeMenuCarriesEveryChip(window: window) },
+            await timed { await theSurfaceChipShowsAndHides(window: window) },
             // It fetches a map, so it goes after everything that reads a
             // bare cartoon — and it takes the density off again before it
             // returns, so the speckle check below meets the figure it
             // expects.
             // Before the map arrives: it says six statements of its own
             // and must meet a figure nothing else has surfaced.
-            await noStatementCompilesAShader(window: window),
-            await theOneKeyTogglesBetweenItsTabs(window: window),
-            await theMapKeyTogglesAndSlides(window: window),
+            await timed { await noStatementCompilesAShader(window: window) },
+            await timed { await theOneKeyTogglesBetweenItsTabs(window: window) },
+            await timed { await theMapKeyTogglesAndSlides(window: window) },
             // Last of all: it surfaces the figure and leaves it surfaced,
             // and `theSurfaceChipShowsAndHides` above needs to find no
             // surface when it starts.
-            await aClipDoesNotSpeckleTheSurface(window: window),
+            await timed { await aClipDoesNotSpeckleTheSurface(window: window) },
         ]
-        for r in results {
-            print("\(r.passed ? "ok  " : "FAIL") \(r.name) — \(r.note)")
-        }
         let failed = results.filter { !$0.passed }.count
         let total = results.count
         print("interaction \(total - failed)/\(total) passed on "
@@ -1538,8 +1558,17 @@ extension InteractionTest {
         async -> Result {
         let name = "the density key's eyes and sliders change the figure"
         _ = window
-        say("show the map")
-        await settle(2.5)
+        // **WHAT EACH PHASE COSTS, because this check is the slowest in
+        // the file by a factor of five and nothing said which part.**
+        // `settle` waits a fixed 2.5 s; anything above that is GAWP
+        // working. See the `timed` helper in `run`.
+        var cost: [String] = []
+        func phase(_ label: String, _ body: () async -> Void) async {
+            let t0 = Date()
+            await body()
+            cost.append("\(label) \(String(format: "%.1f", Date().timeIntervalSince(t0))) s")
+        }
+        await phase("show") { say("show the map"); await settle(2.5) }
         guard !mapLegendRows.isEmpty else {
             return Result(name: name, passed: false,
                           note: "INCONCLUSIVE: `show the map` drew no "
@@ -1568,8 +1597,7 @@ extension InteractionTest {
         }
         // **THE OTHER ROW SWITCHES, because GAWP contours one map.**
         statements.removeAll()
-        other.act()
-        await settle(2.5)
+        await phase("switch") { other.act(); await settle(2.5) }
         let afterSwitch = statements
         guard let nowOn = mapLegendRows.first(where: {
             $0.title.contains("mFo") && !$0.title.contains("2mFo")
@@ -1592,8 +1620,15 @@ extension InteractionTest {
         }
         let moved = min(sigma.highest, sigma.at + 1.0)
         statements.removeAll()
-        sigma.act(moved)
-        await settle(2.5)
+        MapIsosurface.fieldCalls = 0
+        MapIsosurface.fieldSeconds = 0
+        SurfaceRaymarch.uploadCalls = 0
+        SurfaceRaymarch.uploadSeconds = 0
+        await phase("slide") { sigma.act(moved); await settle(2.5) }
+        let slideFields = "\(MapIsosurface.fieldCalls) field(s) in "
+            + String(format: "%.1f s", MapIsosurface.fieldSeconds)
+            + ", \(SurfaceRaymarch.uploadCalls) upload(s) in "
+            + String(format: "%.1f s", SurfaceRaymarch.uploadSeconds)
         let afterSlide = statements
         guard afterSlide.contains(where: { $0.contains("difference map") })
         else {
@@ -1621,8 +1656,7 @@ extension InteractionTest {
                               + "slide, so there is no eye to click")
         }
         statements.removeAll()
-        live.act()
-        await settle(2.5)
+        await phase("hide") { live.act(); await settle(2.5) }
         let afterHide = statements
         guard mapLegendRows.isEmpty else {
             return Result(name: name, passed: false,
@@ -1635,7 +1669,9 @@ extension InteractionTest {
                       note: "the key switched to the difference map, moved "
                           + "its contour with \(afterSlide.first ?? "") "
                           + "without changing which map is drawn, and the "
-                          + "eye took it off with \(afterHide.first ?? "")")
+                          + "eye took it off with \(afterHide.first ?? "") "
+                          + "(\(cost.joined(separator: ", ")); the slide "
+                          + "built \(slideFields))")
     }
 
     static func theSurfaceChipShowsAndHides(window: NSWindow)
