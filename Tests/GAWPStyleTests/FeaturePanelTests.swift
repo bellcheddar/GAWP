@@ -258,8 +258,26 @@ struct FeaturePanelTests {
     @Test("the chat box is not drawn into a snapshot")
     func noInputInSnapshot() throws {
         let margin = try Self.source("MarginView.swift")
-        #expect(margin.contains("if !snapshot { askBox }"),
-                "the chat box is drawn in snapshots, where ImageRenderer paints it as a placeholder")
+        // **DRAWN, BUT NOT AS A `TextField` — 2026-12-29.**
+        //
+        // It used to be dropped outright, which was right while a snapshot
+        // meant a figure. A STORE shot is a picture of the app, and an app
+        // with no ask box in it is not the app — so the box is drawn, as
+        // text, and the thing that must never reach `ImageRenderer` is the
+        // `TextField` itself.
+        //
+        // The real guard is in `ci.sh`, which counts the placeholder's two
+        // exact colours in the shipped screenshot and refuses anything
+        // above 0.0002. This asserts the structure that keeps that number
+        // at zero: the ask box branches on `snapshot` before it builds
+        // anything, so the editable control is unreachable in a render.
+        let box = margin.components(separatedBy: "private var askBox")
+        #expect(box.count == 2, "the ask box moved")
+        let body = String(box.last?.prefix(400) ?? "")
+        #expect(body.contains("if snapshot {"), """
+            the ask box no longer branches on `snapshot`, so ImageRenderer \
+            reaches a TextField and paints it as a yellow placeholder
+            """)
     }
 
     /// **EVERY CLICKABLE THING IN THE PANEL TAKES THE RULER'S PATH.**

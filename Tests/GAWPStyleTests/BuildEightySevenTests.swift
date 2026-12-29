@@ -116,12 +116,38 @@ struct BuildEightySevenTests {
         let gate = src.components(separatedBy: "if workspace == .canvas, scriptVisible")
         #expect(gate.count == 2, "the margin's own guard moved")
         let after = gate.last?.prefix(120) ?? ""
-        #expect(after.contains("structure != nil"),
+        // **`shownStructure`, NOT `structure` — 2026-12-29.** The margin
+        // reads the snapshot fallback that four other surfaces already
+        // read; keying on the raw `@State` is why the right-hand column
+        // was absent from every offscreen render of the app.
+        #expect(after.contains("shownStructure != nil"),
                 "the right margin draws over the splash screen")
         let doorsMoved = "the splash doors no longer key on an absent"
             + " structure, so the margin's guard is no longer their complement"
         #expect(src.contains("if structure == nil, GAWPApp.snapshotFigure == nil {"),
                 "\(doorsMoved)")
+
+        // **AND THE COMPLEMENT SURVIVES THE FALLBACK, because of this.**
+        //
+        // `shownStructure` is `structure ?? GAWPApp.snapshotStructure`, so
+        // the two gates are strict complements only while they were equal
+        // — which they are in the running app, where `snapshotStructure`
+        // is nil. In a STORE SHOT it is not nil, and the margin draws on a
+        // structure the doors cannot see.
+        //
+        // What stops both drawing there is the doors' SECOND clause: a
+        // store shot always has a figure. Both branches below assign one,
+        // and a figure that will not render exits non-zero rather than
+        // falling back — so `snapshotStructure != nil` implies
+        // `snapshotFigure != nil`, and the doors stay shut. If that ever
+        // stops being true, the splash will appear behind the store
+        // screenshots and this is the line that says why.
+        let app = src.components(separatedBy: "GAWPApp.snapshotFigure = ")
+        #expect(app.count == 3, """
+            a store shot no longer sets the snapshot figure on exactly two \
+            paths (supplied and canned), so the splash doors may now draw \
+            underneath a store screenshot
+            """)
     }
 
     // ------------------------------------------------------------------
