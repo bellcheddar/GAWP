@@ -413,6 +413,17 @@ if [ "$stated" -ne "$actual" ]; then
   # unchecked.** `**N tests**` with no "green" is the coverage
   # paragraph's own citation of the same suite.
   perl -i -pe "s/\*\*[0-9][0-9,]* tests\*\*/**$(printf "%'d" "$actual" | tr -d '\n') tests**/" README.md
+  # **AND THE THIRD: THE BADGE, which is the first number a reader meets.**
+  #
+  # It was never rewritten because it does not look like the others --
+  # shields.io spells the comma %2C and the space %20, so the badge reads
+  # `tests-3%2C446%20green`. It drifted 160 tests behind the prose, and the
+  # duplicate-count scan above could not see it either.
+  #
+  # Rewriting the prose and not the badge is worse than rewriting neither:
+  # every green run would re-open the gap this run has just closed.
+  badge_count=$(printf "%'d" "$actual" | tr -d '\n' | sed 's/,/%2C/g')
+  perl -i -pe "s/tests-[0-9][0-9%C]*%20green/tests-${badge_count}%20green/" README.md
   echo "      cited test count updated: $stated → $actual (README and RELEASE_REVIEW)"
 fi
 # The BUNDLE is a separate artifact from the executable: `swift build` compiles

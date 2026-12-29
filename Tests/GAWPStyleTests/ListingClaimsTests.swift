@@ -36,6 +36,43 @@ struct ListingClaimsTests {
         try String(contentsOf: root.appendingPathComponent(rel), encoding: .utf8)
     }
 
+    /// **THE BADGE IS A CLAIM, AND IT SPELLS ITS SPACE `%20`.**
+    ///
+    /// The README states the verb count eight times, once of them in the
+    /// shields.io badge on line 5 as `27%20verbs`. That badge is the first
+    /// number a reader meets and the last one anybody checks: the test
+    /// count beside it sat 160 behind the prose for months, invisible to
+    /// the gate's own duplicate-count scan because `3%2C446%20green`
+    /// matches nothing looking for "3,446 tests".
+    ///
+    /// So the escapes are decoded before counting, and the figure is taken
+    /// from `HelpContent.grammar()` — the same call the help page counts
+    /// for its own heading — rather than from a list kept by hand. Add a
+    /// verb with an example and this fails until the README says so.
+    @Test("every verb count in the README is the number of verbs")
+    func readmeVerbCountIsReal() throws {
+        let verbs = HelpContent.grammar().count
+        let decoded = try Self.read("README.md")
+            .replacingOccurrences(of: "%2C", with: ",")
+            .replacingOccurrences(of: "%20", with: " ")
+        let pattern = try NSRegularExpression(pattern: "([0-9]+) verbs")
+        let range = NSRange(decoded.startIndex..., in: decoded)
+        var claims: Set<Int> = []
+        for m in pattern.matches(in: decoded, range: range) {
+            guard let r = Range(m.range(at: 1), in: decoded),
+                  let n = Int(decoded[r]) else { continue }
+            claims.insert(n)
+        }
+        #expect(!claims.isEmpty, "the README states no verb count at all")
+        let listed = claims.sorted().map(String.init).joined(separator: ", ")
+        #expect(claims == [verbs], """
+            the README says \(listed) verbs; HelpContent.grammar() has \
+            \(verbs). The badge on line 5 counts here too — it spells its \
+            space %20, which is how the test-count badge drifted 160 \
+            behind the prose without anything noticing.
+            """)
+    }
+
     /// Each phrase in the listing, and a token in the code that must exist
     /// for it to be true.
     static let claims: [(phrase: String, file: String, token: String)] = [
