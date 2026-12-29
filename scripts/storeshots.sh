@@ -7,7 +7,7 @@
 #
 # `shots.sh` captures a real window. That needs a session that is unlocked
 # and a display at scale 2, and it had neither: `resources/appstore/
-# screenshots/STALE.md` has recorded `04-gpcr-helices.png` as blocked on
+# screenshots/HOW.md` records; `STALE.md` had `04-gpcr-helices.png` blocked on
 # exactly this since 2026-12-10, and the panel here is 1920x1080 at scale 1,
 # so a window capture could not reach 2880x1800 even unlocked.
 #

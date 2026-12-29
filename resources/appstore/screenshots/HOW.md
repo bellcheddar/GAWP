@@ -1,8 +1,15 @@
-# What still needs re-shooting, and why it stopped
+# How the store captures are made, and what that cost
 
-Rewritten 2026-12-29. The 2026-12-10 entry said every capture was blocked
-behind a locked Mac. That is no longer the constraint, and the fix was not
-to wait for the screen.
+Written 2026-12-29, replacing `STALE.md`. That file's 2026-12-10 entry
+said every capture was blocked behind a locked Mac; that is no longer the
+constraint, and the fix was not to wait for the screen.
+
+**The name mattered.** `screenshots.sh` prints a warning on every App Store
+upload whenever a `STALE.md` sits in this directory, because its presence
+means the set is known to be stale. The set is current, so the record of
+how it is made lives under a name that says so. What IS still stale — the
+hand-cut README images — is recorded in `docs/images/STALE.md`, where the
+files it describes actually live.
 
 ## Done — all ten captures, with the screen off
 
@@ -48,18 +55,3 @@ app:
   generator copied the previous shot — a picture of 4AMJ that was the right
   size, not a flat field, and passed `shot-check.sh`. The generator now
   deletes its output first and fails loudly if it does not reappear.
-
-## Still not done — the README images
-
-`docs/images/gawp-splash.png`, `docs/images/gawp-1atp.png` and the six
-under `docs/images/panels/`. All dated 2026-12-04, all showing the old
-column, and **nothing scripts them**: they were cut by hand, which is why
-they rot.
-
-The 2026-12-10 note said the hard part was the per-tab panel crops, because
-a `.gawp` script cannot choose a feature tab, and that the honest answer was
-*"the app gains a flag that opens a named tab"*. That flag now exists:
-`--panel <name>` takes a `MarginSection` and is what makes `03-contacts.png`
-a picture of the contacts rather than a second copy of `02-ligand.png`. A
-README generator can be written on top of it and `storeshots.sh`, which
-already takes `OUT` and `SCRIPTS`.
