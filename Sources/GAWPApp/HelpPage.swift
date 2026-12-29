@@ -66,32 +66,15 @@ struct HelpPage: View {
             // Clipped to the frame either way, so what a reader sees is
             // the top of the page, which is what the scroller would have
             // shown them.
-            Group {
-                if GAWPApp.isRenderingSnapshot {
-                    // **PINNED TO THE TOP, or the page starts in the
-                    // middle.**
-                    //
-                    // The body is taller than the space it is given, and
-                    // SwiftUI CENTRES an oversized child: the first
-                    // screenshot opened half way down the verb table with
-                    // the title strip off the top, and a `maxHeight`
-                    // frame with `.top` did not move it, because the
-                    // child was still choosing its own height. Giving it
-                    // the container's exact height makes the alignment
-                    // bite and sends the overflow downwards, where
-                    // `.clipped()` takes it — the same view a reader
-                    // would see before scrolling.
-                    GeometryReader { geo in
-                        helpBody
-                            .frame(width: geo.size.width,
-                                   height: geo.size.height,
-                                   alignment: .top)
-                            .clipped()
-                    }
-                } else {
-                    ScrollView { helpBody }
-                }
-            }
+            // **ONE CONTAINER, SHARED.** This branch was written here
+            // first — drop the `ScrollView` offscreen, then pin the
+            // oversized body to the top so the page does not open half way
+            // down the verb table. `ScrollViewOrNot` now does exactly
+            // that for the six panels that needed the same thing, so
+            // keeping a second copy here is the two-script-sources defect
+            // waiting to happen: a fix to one would not be a fix to the
+            // other.
+            ScrollViewOrNot { helpBody }
             .clipped()
         }
         // **OPAQUE, AND THE WHOLE CANVAS.**

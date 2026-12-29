@@ -106,7 +106,18 @@ struct NavigationPanelView: View {
     var body: some View {
         // **GONE, NOT FLATTENED.** See the file header: the rejection this
         // card had to answer was that a legend exports.
-        if GAWPApp.isRenderingSnapshot {
+        // **GONE FROM A FIGURE, PRESENT IN A PICTURE OF THE APP.**
+        //
+        // The rejection this card had to answer was that a legend exports:
+        // ⌘E must not bake it into the user's PNG, and `--storeshot` is
+        // not that. It is a photograph of the window, where the card is
+        // part of what the window has — and gated on the snapshot flag
+        // alone it was the one piece of chrome no capture could show, so
+        // the README had no picture of it to put in.
+        //
+        // Same distinction `MarginView.drawsFurniture` makes, in the same
+        // words: not a snapshot, or a store shot.
+        if GAWPApp.isRenderingSnapshot, !GAWPApp.isStoreShot {
             EmptyView()
         } else if minimised {
             pill
@@ -153,7 +164,11 @@ struct NavigationPanelView: View {
             // measured — a row's height depends on the type scale, the
             // grid and how a cell wraps, and a number derived from those
             // here would be a second place for the layout to live.
-            ScrollView { rows.background(measure) }
+            // **THE SIXTH CONTAINER.** `ImageRenderer` lays out no
+            // `ScrollView`'s contents, so the card drew its header, its
+            // KEY/TRACKPAD columns and nothing else — an empty box with a
+            // title, which is what a store shot would have published.
+            ScrollViewOrNot { rows.background(measure) }
                 .frame(height: min(max(contentHeight, 1), 452))
                 .onPreferenceChange(NavigationPanelHeightKey.self) {
                     contentHeight = $0

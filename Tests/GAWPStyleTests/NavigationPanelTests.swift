@@ -411,9 +411,23 @@ extension NavigationPanelTests {
         #expect(opened.count == 2, "\(notOne)")
         let guardText = opened.last?
             .components(separatedBy: "NavigationPanelView(").first ?? ""
+        // **`shownStructure`, NOT `structure` — 2026-12-29.**
+        //
+        // The card is gated on a structure being loaded, and that is still
+        // what this asserts; what changed is WHICH structure it reads. The
+        // raw `@State` is nil in an offscreen render, so the card was the
+        // one piece of chrome no capture could show. `shownStructure` is
+        // the same value in a live session and the snapshot's fallback in
+        // a render, so the complement with the splash doors holds either
+        // way: a store shot has a figure, so the doors stay away, and
+        // `--splash` has neither, so the card does.
+        //
+        // Asserted on the capital S, because "shownStructure != nil"
+        // contains neither "structure != nil" nor the old spelling — a
+        // matcher that passed on both would be measuring nothing.
         let ungated = "the navigation card is not gated on a loaded"
             + " structure, so it draws over the splash doors as 1.85 did"
-        #expect(guardText.contains("structure != nil"), "\(ungated)")
+        #expect(guardText.contains("shownStructure != nil"), "\(ungated)")
     }
 }
 

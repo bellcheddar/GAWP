@@ -3416,8 +3416,13 @@ struct ShellView: View {
                 // "furniture in the wrong room" the note above describes,
                 // one room further in.
                 .overlay(alignment: .topLeading) {
+                    // `shownStructure`, so an offscreen render draws it
+                    // too. Gated on the raw `@State` it was invisible in
+                    // every snapshot — the fifth surface found reading
+                    // `structure` while its neighbours read the fallback,
+                    // and the reason the card had never been photographed.
                     if workspace == .canvas, !requests.showingHelp,
-                       structure != nil {
+                       shownStructure != nil {
                         NavigationPanelView(
                             theme: theme,
                             device: $requests.pointingDevice,
@@ -18111,7 +18116,7 @@ struct ScriptWorkspaceView: View {
                     .foregroundStyle(swiftUIColour(theme.secondaryText))
             }
 
-            ScrollView {
+            ScrollViewOrNot {
                 VStack(alignment: .leading,
                        spacing: CGFloat(IconMetrics.gridUnit)) {
                     ForEach(workspace.cards) { card in
@@ -20672,7 +20677,7 @@ struct SheetWorkspace: View {
     let theme: Theme
 
     var body: some View {
-        ScrollView {
+        ScrollViewOrNot {
             VStack(alignment: .leading, spacing: 0) {
                 header
                 ForEach(Array(measurements.enumerated()), id: \.offset) { i, m in

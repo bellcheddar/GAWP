@@ -267,7 +267,65 @@ struct SourceAssertionReachTests {
         // the tabs' own closures in the real window and reads which key
         // published its rows afterwards.
         "MapLegendView.swift",
+
+        // **THE CONTAINER THAT DECIDES WHETHER A PANEL HAS CONTENTS.**
+        //
+        // `ImageRenderer` does not lay out a `ScrollView`'s contents: the
+        // container draws, everything inside it is absent, and nothing
+        // warns. Six surfaces shipped a picture with a hole in it that way
+        // — the margin's script column, the help page, the interactions
+        // panel, the contacts tab, the matrix tab and the navigation card.
+        //
+        // It is read by name by `snapshotSurfacesUseTheSafeContainer`
+        // below, which is the check that notices a seventh.
+        "ScrollViewOrNot.swift",
     ]
+
+    /// **A `ScrollView` IS A HOLE IN EVERY OFFSCREEN RENDER.**
+    ///
+    /// `ImageRenderer` does not lay out a `ScrollView`'s contents. The
+    /// container draws, everything inside it is absent, nothing warns, and
+    /// the result is a screenshot of GAWP with an empty panel in it. Six
+    /// surfaces shipped that way before anyone looked at the pictures: the
+    /// margin's script column, the help page, the interactions panel, the
+    /// contacts tab, the matrix tab and the navigation card. One of them
+    /// carried a comment anticipating the same trap for `LazyVStack` and
+    /// left the `ScrollView` around it unbranched.
+    ///
+    /// So the rule is the whole target, not the panels found so far:
+    /// `ScrollViewOrNot` everywhere, or an explicit snapshot guard within
+    /// a dozen lines above. The helper itself is the one exemption,
+    /// because it is where the real `ScrollView` lives.
+    @Test("no snapshot surface wraps its contents in a bare ScrollView")
+    func snapshotSurfacesUseTheSafeContainer() throws {
+        let dir = Self.root.appendingPathComponent("Sources/GAWPApp")
+        let names = try FileManager.default
+            .contentsOfDirectory(atPath: dir.path)
+            .filter { $0.hasSuffix(".swift") }
+            .sorted()
+        var offenders: [String] = []
+        for name in names where name != "ScrollViewOrNot.swift" {
+            let text = try String(
+                contentsOf: dir.appendingPathComponent(name),
+                encoding: .utf8)
+            let lines = text.components(separatedBy: "\n")
+            for (i, line) in lines.enumerated()
+            where line.contains("ScrollView {") {
+                let from = max(0, i - 12)
+                let window = lines[from..<i].joined(separator: "\n")
+                let guarded = window.contains("isRenderingSnapshot")
+                    || window.contains("!snapshot")
+                if !guarded { offenders.append("\(name):\(i + 1)") }
+            }
+        }
+        #expect(offenders.isEmpty, """
+            bare ScrollView(s) on a snapshot surface: \
+            \(offenders.joined(separator: ", ")). ImageRenderer lays out \
+            no ScrollView's contents, so every one of these renders as an \
+            empty box in a store shot or a README capture, with nothing \
+            raised. Use ScrollViewOrNot, or guard it on the snapshot flag.
+            """)
+    }
 
     @Test("the app target has not gained a file the assertions cannot see")
     func appTargetShapeIsKnown() throws {

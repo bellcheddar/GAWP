@@ -2262,38 +2262,6 @@ private /// A `ScrollView` on screen and a plain container in a snapshot.
 /// inside one is simply absent from the image. Three surfaces have hit
 /// this — the margin's script column, the help page, and the interactions
 /// panel — so the substitution has a name rather than a fourth copy.
-struct ScrollViewOrNot<Content: View>: View {
-    @ViewBuilder var content: () -> Content
-
-    var body: some View {
-        if GAWPApp.isRenderingSnapshot {
-            // **PINNED TO THE TOP, NOT MERELY UNWRAPPED.**
-            //
-            // Dropping the `ScrollView` is only half of it. A child taller
-            // than its parent CENTRES itself in SwiftUI, so the contacts
-            // tab — 29 hydrogen bonds, well past the column's height —
-            // came out with its heading and tab bar cut off above the
-            // frame and its last rows cut off below. The same thing the
-            // help page did, and `.frame(maxHeight:.infinity,
-            // alignment:.top)` does NOT fix it: the child has to be given
-            // the container's own height before the alignment can bite.
-            //
-            // Overflow below is then clipped, which is honest — on screen
-            // that content is reached by scrolling, and a still picture
-            // has no scrolling.
-            GeometryReader { geo in
-                content()
-                    .frame(width: geo.size.width,
-                           height: geo.size.height,
-                           alignment: .top)
-                    .clipped()
-            }
-        } else {
-            ScrollView { content() }
-        }
-    }
-}
-
 struct InteractionsPanel: View, Equatable {
     /// False when an accordion row above is already naming this section,
     /// so one section never carries two headers.

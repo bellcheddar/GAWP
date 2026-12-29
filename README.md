@@ -72,7 +72,7 @@ and is what lets the script sit over the structure without hiding it. The
 pre-26 approximations for both were tried and removed: a blurred rectangle is
 not Liquid Glass, and a cloud model is not an on-device one.
 
-**How it is tested.** 27 verbs, **3,605 tests green**, and acceptance checks
+**How it is tested.** 27 verbs, **3,606 tests green**, and acceptance checks
 that are not unit tests at all: they run the built binary, read what it prints,
 and compare it against what the figure actually contains:
 **85 on the language** and the data, **100 on the figures**. Sixteen of
@@ -84,20 +84,23 @@ figures cannot be either.
 
 <img src="docs/images/gawp-splash.png" alt="GAWP's opening window: four doors — a PDB accession, an AlphaFold DB accession, a file on this Mac, or a SMILES string typed in — and four example sentences that open the built-in 1ATP and run on it." width="100%">
 
-<sup>What GAWP opens to. Three ways in — a deposited structure by accession, a
-predicted model by UniProt accession, or a file on this Mac — and four
-sentences you can click to see what one does. Fourteen structures ship inside
-the app, so it works with the network off.</sup>
+<sup>What GAWP opens to. Four ways in — a deposited structure by accession,
+a predicted model by UniProt accession, a file on this Mac, or a SMILES string
+you type — six example structures as buttons, and four sentences you can click
+to see what one does. Thirty-four structures ship inside the app, and the six
+examples carry their own electron density, so it works with the network
+off.</sup>
 </p>
 
 <p align="center">
-<img src="docs/images/gawp-1atp.png" alt="GAWP showing protein kinase A (1ATP) as a cartoon, N-lobe at the top, coloured by its KLIFS motifs with the legend bottom left. The ATP is drawn as sticks and the residues within 4 angstroms of it carry a continuous selection outline. The right margin shows the multifunction panel on its chat tab, the annotations GAWP found, and the interaction counts; the sequence panel along the bottom shows the ruler, sites, sequence, secondary structure and B-factor tracks." width="100%">
+<img src="docs/images/gawp-1atp.png" alt="GAWP showing protein kinase A (1ATP) as a cartoon, N-lobe at the top, coloured by its KLIFS motifs with the legend bottom left. The ATP is drawn as sticks. The right margin shows the multifunction panel on its chat tab with the seven sentences that built the figure, and the annotation and interaction counts beneath it; the sequence panel along the bottom shows the ruler, sites, sequence, secondary structure and B-factor tracks, with the selected span boxed on the whole-chain row." width="100%">
 
 <sup>Protein kinase A (1ATP), waters hidden, after four sentences. **It came
 up like this.** GAWP asked KLIFS what this entry is, and a kinase loads with
 its N-lobe at the top and its pocket motifs coloured — the legend bottom left
-names them. The pink outline is the selection: every residue within 4 Å of the
-ATP, drawn as a continuous line round the atoms *and* their bonds.
+names them. The selection is every residue within 4 Å of the ATP — 36 residues,
+248 atoms, counted in the bar under the figure and boxed on the whole-chain
+row at the bottom.
 
 Top right is the on-device model, idle and ready; under it, what is in force.
 The margin below them is the script — it *is* the figure's definition, not a
@@ -107,213 +110,35 @@ bottom is the sequence, with the ruler, the sites GAWP found by itself, the
 secondary structure and the B-factors; the glass is doing its job, which is to
 let the structure show through the things written over it.</sup>
 
----
+<p align="center">
+<img src="docs/images/gawp-help.png" alt="GAWP's help page open over a loaded structure: a START HERE panel explaining that the script is the figure, then THE GRAMMAR listing all 27 verbs down the left with a clickable example sentence beside each one. The right margin still shows the script that built the figure underneath." width="100%">
 
-## 🆕 What changed in 1.87
+<sup>The help page, opened over a working session. **Every verb the language
+has, on one page**, each with an example you can click to put straight into
+the script — so the way to learn GAWP is to press a sentence and watch the
+figure change. It replaces the figure rather than floating over it, and
+`close` puts back exactly what it covered: the margin on the right is still
+the script of the figure underneath.</sup>
+</p>
 
-**Eleven reports from one morning's use, and three of them turned out to be
-the same defect.**
+<p align="center">
+<img src="docs/images/gawp-sequence.png" alt="The sequence panel across the bottom of GAWP's window on 1ATP: a numbered ruler, a sites row marking ligand and metal contacts, the one-letter sequence coloured by KLIFS motif, a secondary-structure row of helices and strands, a B-factor row, and a whole-chain overview of all 350 residues with the visible span boxed." width="100%">
 
-A guanine in the bundled DNA duplex came with a rod across its bonds, gaps
-where its rings joined, and a selection halo drawn as a dozen parallel
-lines. All three were one cause: clicking a residue writes `show residue N
-as sticks`, and nothing took that residue out of the cartoon, so a filled
-ring, a sugar plate and a glycosidic rung were drawn in the figure colour
-over the element-coloured bonds underneath. A residue is drawn one way at a
-time now, and the halo became a single outline without the marking code
-being touched. The rule is narrower than it sounds: a sidechain in sticks
-keeps its ribbon, because only a residue claimed *entirely* by a bond style
-leaves the cartoon.
-
-**The duplex stands up, and opens with its base pairs.** The rule that
-decides which way up a structure loads knew kinases, GPCRs and potassium
-channels, and every one of those reads an annotation. A B-DNA duplex has
-none, so the Drew–Dickerson dodecamer loaded diagonally. It is the one case
-where the shape is the answer: the helix axis is the principal axis of the
-phosphorus atoms, and 1BNA measures 37 Å along it against 20 across. The 45
-hydrogen bonds between its strands are drawn on load, and listed in the
-panel that used to say "no ligand" about a molecule made of base pairs.
-
-**An antibody stands in a Y**, Fc down and both Fab arms up, and carries all
-six CDRs. CDR2 had been refused by name since the Fv work began, on the
-grounds that IMGT's framework 3 has no conserved residue to measure back
-from — true, and beside the point, because CDR2's *length* is fixed by the
-chain type where CDR1's and CDR3's are not. Six of six on trastuzumab now,
-against the published IMGT assignments. Finding CDR2 then exposed a
-tryptophan sitting inside CDR-L1 of the bundled IgG, which the anchor had
-been taking for framework since the beginning.
-
-**Arrows meet the loops that leave them.** PyMOL breaks the strip where a
-cartoon changes type, and so does GAWP — but PyMOL's two surfaces share a
-point and GAWP's did not, so a hole exactly one tube wide opened at every
-sheet-to-loop junction. Eleven of them on a kinase.
-
-**The ruler under the sequence grew ticks.** A labelled column drew its
-number centred on a cell as narrow as 2.6 pt and nothing under it to say
-which cell, so serine 139 read as 140 and a selection that was right looked
-wrong.
-
-Also: the splash offers six structures as buttons with labels under them —
-kinase, channel, DNA, antibody, GPCR and KRAS — and the antibody, GPCR and
-KRAS entries are new. KRAS highlights switch I as well as switch II, which
-the annotation spec has asked for since it was written. A Hydrophobicity
-button sits beside Chemistry. The Ramachandran plot fills its panel. A
-loading indicator sits beside the light switch while a map or a structure
-is on its way. The Window menu reopens a closed window onto the session it
-had rather than a second empty one, Workspace and a new GAWP → Reset both
-raise it, and nothing from the last structure — margin or legend — shows
-through the splash any more.
-
-## What changed in 1.86
-
-**The navigation card starts folded, and its rows now drive the view.** Four
-things were wrong with the card 1.85 shipped, three of them visible only by
-opening the app.
-
-It drew on top of the splash doors, because the overlay asked whether the
-canvas was the active workspace and the splash is not a workspace — it is the
-absence of a structure. It now draws on the same condition the splash itself
-draws on, inverted.
-
-It opened at full height on every launch and after every reset. It starts as
-a pill now, and a reset returns it to the pill, because reset has to mean back
-to the default and the default is folded.
-
-Its drag handle drew nothing at all. The glyph it named is not one the system
-has, and an unknown glyph is not an error: SwiftUI draws empty space, silently,
-and no test can see the difference. The handle is six drawn dots now, and there
-is a check that resolves every system glyph the app names, so the next one
-cannot disappear quietly.
-
-And the six rows under MOVE THE VIEW now open onto a slider. Turning, moving,
-zooming, rolling and both slab controls each have one, with the figure's own
-units on it — degrees for a turn, angstroms for a zoom or a slab — and the
-sentence the slider is about to say is written under the track as it moves.
-Dragging one emits that sentence, so it lands in the margin as a line you can
-replay or edit, exactly as if you had typed it. Every value each slider can
-reach was put through the grammar, not a sample of them, because a template
-that works at its default and fails at its extreme breaks on first use.
-
-## What changed in 1.85
-
-**Every binding and shortcut is on the canvas now.** A glass card sits at the
-top left of the viewport listing what the hand does and what the keyboard
-does, in two columns, grouped and foldable. Two glyphs in its header choose
-between a trackpad and a Magic Mouse, because the app cannot tell: a Magic
-Mouse and a trackpad send the same precise scroll, which is also why two
-bindings in the table are still marked as planned. A trackpad can be proven by
-a pinch or a twist, which no mouse sends; a mouse cannot be proven at all. So
-the panel asks rather than guesses, and the cell shape follows the answer — a
-rounded pill for a trackpad, a dashed box for a mouse — so a cropped
-screenshot still reads correctly.
-
-The card draws no gesture and no key of its own. Every row is assembled from
-the two tables that already existed, and the test that matters asserts the
-panel shows exactly the shortcuts the menus hold: neither fewer nor more. It
-also disappears entirely while a figure is being exported. A legend baked into
-your PNG is a defect, and this card was rejected once for being one.
-
-**Space steps to the next residue.** The first keyboard binding GAWP has ever
-shipped. Every other one is marked planned for the same reason, and that
-reason still holds: no view in the app is ever the first responder, because
-the command field keeps the focus. Space gets around it rather than overturning
-it, taking the key only while that field is empty — where it would have
-inserted a leading space, and no sentence begins with one. Type a single
-character and space belongs to the field again. The arrows cannot borrow the
-argument, because arrows move the insertion point in text you are editing, so
-they stay planned.
-
-It writes `pan the view to 24.1 6.8 -11.2`, the same sentence a double-tap writes, so
-stepping along a chain leaves a replayable script and not a special case. A
-residue with no atoms — a disordered loop — is stepped over rather than
-stopped on, and the walk stops at the last residue instead of flying back to
-the first.
-
-**Two gestures were being described two ways.** On a trackpad, turning was
-listed as `click-drag` and moving as `⇧-drag`, which read as two different
-gestures for one hand; moving is "⇧-click-drag" now, because a trackpad has no
-dragging without a click. And re-centring said "two-finger double-tap" on a
-trackpad against "double-click it" on a mouse — dropping the word that marks a
-binding needing something under the pointer, and naming a finger count the
-code never checks, since a one-finger double-tap always arrived on the same
-event. It is "double-tap it". Putting the bindings in columns beside each
-other is what made both visible.
-
-**No new sentences.** The panel teaches the language and adds nothing to it:
-the 27 verbs, the nouns and the qualifiers are unchanged, and the space key
-writes a sentence that already existed.
-
-## What changed in 1.84
-
-**The water you did not ask for is gone.** Loading a structure now hides its
-ordered water unless your script says otherwise — emitted as a declared
-`hide the water` line, so it is visible in the margin, replayable, and
-replaced by any sentence of yours that names the water. The bundled DNA
-duplex ships with 80 of them and came up with more spheres than bases. The
-evidence this was the wrong default was already in the repository: every
-figure script here, including the two bundled examples, opens by hiding the
-water by hand.
-
-Three checks had something to say about it, and all three were worth more
-than the fix. The acceptance audit caught the first version overriding an
-author's own `show the water as spheres`, because the suppression keys on
-verb *and* object and those two differ by verb. The surface check reported
-13.58% of pixels changed with no surface among them — 58 water atoms, because
-visibility resolves in statement order and `show atoms as surface` names
-every atom. And a Phase 4 check had asserted 660 atoms traced for a script
-that says `show the protein as spheres`; ubiquitin's protein is 602.
-
-**A potassium channel loads with its filter up.** KcsA kept its deposited
-frame because the orientation rule knew KLIFS and GPCRdb and nothing else,
-while the channel is annotated by GAWP's own pore measurement. The
-selectivity filter sits at the outer mouth, so that is the extracellular
-direction. Structures with no family assignment are still not turned: a rule
-guessing from shape alone would quietly rotate the ones it had misread.
-
-**A reopened window keeps its session.** The window fix below restored the
-canvas but built a fresh session behind it, so a reopened window showed the
-splash over your figure. The close button now puts the window away instead of
-tearing the scene down.
-
-## What changed in 1.83
-
-**A window you closed comes back.** Window › GAWP Window reopens the main
-window, and the Dock icon does too. Before this, closing the window left GAWP
-running with every menu still in the bar and no canvas to act on — found by
-App Store review, not by any check here, for a reason worth reading:
-`menu-check.sh` had three claims about the menu bar and all three were built
-from a regex that only matches an item carrying a *keyboard shortcut*. The
-item that was missing had none. There is now a fourth claim that asserts
-presence instead, and it fails the gate when that item goes away.
-
-**Three sentences the parser accepted and no executor read.** Each parsed,
-canonicalised, and came back in the caption while changing nothing about the
-figure — and each is an example from this repository's own grammar document:
-
-| sentence | before | now |
-|---|---|---|
-| `align A to B by their CA atoms` | always superposed on Cα, whatever atom set you named — four spellings, one RMSD | `backbone atoms` gives 185, `all atoms` 267, `CA atoms` 46; an atom set with no answer is refused by name |
-| `load file.pdb with run.dcd` | the clause parsed and attached nothing; the DCD reader was reachable only by dropping a file on the window | the trajectory is attached and read as models, and a file that is not there is named |
-| `compute RMSF over the first 5 frames` | silently drew the whole ensemble while the sentence claimed a subset | says v1 uses every frame it has, and points at *at model 1*, which does narrow |
-
-They were found by a sweep across all 27 verbs. The method that worked was not
-the one I started with: comparing each sentence's canonical form against the
-same sentence without its clause found nothing, because the canon echoes the
-clause back whether or not anything reads it. What found all three was
-grepping every `Modifier.Kind` across `Sources/` and looking for the ones
-mentioned *only* where they are created.
-
-**And a refusal that denied holding its own data.** `colour by RMSF` on a
-three-model structure said it needed at least two models and that the file had
-one. The computation had succeeded — every residue simply fluctuated by the
-same amount, so there was no range to ramp. It now says the property came out
-flat and that the data is there.
-
-**Coverage.** 97.5% of the 323-sentence evaluation corpus is understood, 0.6%
-(2 sentences) selects nothing in any fixture, 1.9% (6) is refused. The six
-refusals were each reviewed and are correct, so 97.5% is the ceiling for this
-corpus rather than a number still being chased. **3,605 tests**, **85**
-language and data acceptance checks, **100** on the figures.
+<sup>The sequence panel — the fastest way to get somewhere in a structure.
+**It is a map and a control at once.** The top row is the residue ruler and
+the row under it marks the sites GAWP found by itself. The sequence row is
+coloured by whatever the figure is coloured by — here the kinase's KLIFS
+motifs, and equally domains, chains, chemistry, secondary structure,
+hydrophobicity, B-factor or pLDDT — so the colours in the 3D figure and the
+colours along the chain are the same colours, and finding the pink hinge in
+one finds it in the other. Click a residue to select it, drag to select a
+range, and double-click to centre the camera on it. The bottom row is the
+whole chain at a glance, all 350 residues, with the part you are looking at
+boxed; drag the box to move along the chain. Every one of those gestures
+writes an ordinary sentence into the script, so a figure you built by
+clicking is still a figure you can read, replay and send to someone
+else.</sup>
+</p>
 
 ---
 
@@ -470,14 +295,36 @@ meter shows.
 | **Next residue** | space (keyboard) |
 
 The app's help page lists the same rows, generated from the same table — so
-neither can claim a gesture that does not work. **And since 1.85 the app puts
-them on the canvas**: a glass card at the top left of the viewport, two
-columns, every gesture and every keyboard shortcut, folded into groups. Two
-glyphs in its header choose between a trackpad and a Magic Mouse, because the
-app genuinely cannot tell — both send the same precise scroll, which is why
-two rows in the table above are still marked as planned rather than shipped.
-The card is generated from this table and the menu catalogue, holds no
-gesture of its own, and vanishes while a figure is exporting.
+neither can claim a gesture that does not work.
+
+---
+
+## 🧭 Navigation
+
+<p align="center">
+<img src="docs/images/panels/navigation.png" alt="GAWP's navigation card at the top left of the canvas: a Navigate header reading 18 bindings with a trackpad and a mouse glyph to choose between, then KEY and TRACKPAD columns over the MOVE THE VIEW group — turn the figure, move the figure, zoom, thicken the slab, move the slab, centre on a residue, roll and next residue, each with its key and its gesture. Three further groups, FRAME IT, SELECT and SHOW, are collapsed below." width="340">
+</p>
+
+**Every gesture and every shortcut, on the canvas.** A glass card at the top
+left of the viewport lists all 18 bindings in two columns — what the keyboard
+does and what the hand does — grouped and foldable. It opens as a pill and
+expands to this; a reset returns it to the pill.
+
+Two glyphs in its header choose between a trackpad and a Magic Mouse, because
+the app genuinely cannot tell: both send the same precise scroll. A trackpad
+can be proven by a pinch or a twist, which no mouse sends; a mouse cannot be
+proven at all. So the card asks rather than guesses, and the rows follow the
+answer — greyed where a binding does not exist for the device you chose.
+
+Each row in **MOVE THE VIEW** opens onto a slider carrying the figure's own
+units — degrees for a turn, ångströms for a zoom or a slab — and the sentence
+it is about to say is written under the track as it moves. Dragging one emits
+that sentence, so it lands in the script as a line you can replay or edit,
+exactly as if you had typed it.
+
+The card is generated from the bindings table above and the menu catalogue,
+holds no gesture of its own, and vanishes while a figure is exporting: a
+legend baked into your PNG is a defect.
 
 ---
 
@@ -496,7 +343,7 @@ saves it.
 ### 💬 Chat — ask about the structure, in its own words
 
 <p align="center">
-<img src="docs/images/panels/chat.png" alt="The chat tab on 1ATP: the sentences that built the figure, then the question is the DFG in or out, its answer DFG-in, and the source it came from, KLIFS structure 5902." width="300">
+<img src="docs/images/panels/chat.png" alt="The chat tab on 1ATP: the seven numbered sentences that built the figure, the first of them carrying 11 notes, with the on-device model and GPU meters above the panel and an ask-or-type field below it." width="300">
 </p>
 
 Ask `how many chains are there`, `who deposited this`, `what is the molecular
@@ -518,7 +365,7 @@ four to four in four.
 ### 📐 Ramachandran — φ/ψ for every residue, clickable
 
 <p align="center">
-<img src="docs/images/panels/rama.png" alt="The Ramachandran tab on 1ATP: 352 residues, 294 favoured, four outliers in red, with the caption naming the regions as published broad boundaries rather than MolProbity contours." width="300">
+<img src="docs/images/panels/rama.png" alt="The Ramachandran tab on 1ATP, filling the panel: phi against psi from minus 180 to 180, the alpha and beta regions dense with grey points and four outliers drawn in red." width="300">
 </p>
 
 Clicking a point selects that residue and takes the view to it. Outliers are
@@ -528,15 +375,16 @@ finding the plot exists for.
 
 *How it works.* Dihedrals computed from the coordinates; the regions are the
 **published broad φ/ψ boundaries, not MolProbity's smoothed contours**, and
-the caption says so — a reader who took these for MolProbity would report an
-outlier count nobody else could reproduce. An NMR ensemble puts a point per
+the app prints that under the plot — a reader who took these for MolProbity
+would report an outlier count nobody else could reproduce. (The line sits
+below the square and is cropped out of the capture above.) An NMR ensemble puts a point per
 residue *per model*, and the caption counts points rather than calling them
 residues.
 
 ### 🔲 Matrix — predicted aligned error, or fit to density
 
 <p align="center">
-<img src="docs/images/panels/matrix.png" alt="The matrix tab on AlphaFold's P69905, haemoglobin alpha: a 142 by 142 predicted aligned error heatmap, dark along the diagonal where the model is most confident." width="300">
+<img src="docs/images/panels/matrix.png" alt="The matrix tab on AlphaFold's P69905, haemoglobin alpha: a 142 by 142 predicted aligned error heatmap, green along the diagonal where the expected position error is lowest, with a 0 to 32 angstrom scale beneath it." width="300">
 </p>
 
 For a predicted model, AlphaFold's **PAE matrix**: for every ordered pair of
@@ -919,282 +767,61 @@ grammar — the sentences a structural biologist would actually type:
 | **understood** | **96.9%** | the parser accepts it |
 | &nbsp;&nbsp;· of those, a selection resolved | 228 | it found atoms in a real structure |
 | &nbsp;&nbsp;· of those, the figure changed | 65 | it was rendered, and printed something the same figure without it did not |
-| &nbsp;&nbsp;· of those, **executed and did nothing** | **0** | six on the day the check was written; all six fixed |
-| &nbsp;&nbsp;· of those, not checkable here | 20 | each with its reason in the harness output, and a control where the reason is "no-op" |
-| **refused** | 1.9% | not understood, so it goes to the model and comes back as a suggestion |
+| &nbsp;&nbsp;· of those, **executed and did nothing** | **0** | nothing accepted is inert |
+| &nbsp;&nbsp;· of those, not checkable here | 20 | each with its reason in the harness output |
+| **refused** | 1.9% | not understood, so it goes to the on-device model and comes back as a suggestion |
 | **dead** | **1.2%** | parses but selects nothing in any structure |
 | **silently wrong** | **0** | — |
 
-**`colour the helices red and the sheets yellow`** is two statements, so it
-lives beside `show only` in the command layer: the command bar expands it
-into two colourings, and a script file is told to write both. On 1UBQ the
-helices line colours 118 atoms and the sheets line a further 217.
+**One meaning, one line in the script.** Many spellings reach the same
+statement, and the script records the canonical one whichever you typed — so
+a figure built by two people who write differently is still one text they can
+compare. Every row below is what the canonicaliser prints today:
 
-**`from N to C terminus` is the rainbow** — established from
-`ColourScheme.byRainbow`, which ramps residue ordinal from a chain's first
-residue to its last. The reverse, `from C to N`, keeps its refusal: GAWP has
-no reversed ramp, and handing back the forward one would colour the figure
-the opposite way from the sentence.
+| you type | the script records |
+|---|---|
+| `white background`, `bg_color white` | `colour the background in white` |
+| `set cartoon transparency to 0.5` | `show the cartoon, 50% transparent` |
+| `rotate 180 degrees` | `turn the view 180 degrees about y` |
+| `zoom in` | `zoom the view by 0.8` |
+| `what is the distance between A and B` | `measure the distance between A and B` |
+| `recall the front view`, `restore front` | `use the front view` |
+| `close 1ubq` | `hide 1ubq` |
+| `select residues named ASP, GLU and HIS` | the three noun phrases, joined |
 
-**`the ligand and nearby residues`** — the commonest figure in structural
-biology — was refused with *Expected end of statement, found "and"*. `nearby`
-takes its referent from the conjunct in front of it, so the word means
-nothing on its own and the bare `show nearby residues` is still left to
-refuse. 3.98% of pixels change against the ligand alone.
+**A sentence that leaves something out is obeyed and told what was assumed.**
+`rotate 180 degrees` names no axis, so GAWP turns about y *and says so*;
+`zoom in` gives no distance, so the camera moves a fifth closer and says so;
+`show hydrogen bonds` names no two sides, so it measures them across the whole
+structure and says so. What makes a default safe is that the canonical form
+records it — the script says `turn the view 180 degrees about y`, so it
+replays exactly and a reader sees which axis turned.
 
-**PyMOL sets transparency per representation** — `cartoon_transparency`,
-`sphere_transparency`, `stick_transparency` — and GAWP's target spelling for
-every one of them already parsed, so only the setting's own phrasing was
-missing. `set cartoon transparency to 0.5` is byte-identical to `show the
-cartoon, 50% transparent`, and changes 19.27% of the pixels.
+**What the bands mean.** *Understood* is the parser accepting a sentence.
+*Resolved* is stronger: the harness puts the sentence to a real structure and
+counts the atoms it matched, so a line that quietly matches nothing cannot
+pass. That check only applies to the five verbs whose object IS a selection —
+`select`, `show`, `hide`, `colour`, `label` — which is why 20 sentences are
+marked not checkable: a camera move, an export or a map load selects no atoms
+by its nature. The figure is reported this way rather than as one number
+because a metric that counts acceptances rewards accepting a sentence without
+making it work.
 
-**`around` is a distance now**, which took a rule rather than a table line:
-the word already names an axis (`spin the protein around x`) and a carve's
-own operand. The rule excludes camera verbs, carves and maps — and with the
-camera exclusion removed, `roll the protein around x` becomes `spin the
-protein within 5 Å of x`, nonsense that parses, which is what the word was
-held back from for a month.
+**The check is differential.** Every render prints `wrote <file>`, so grepping
+for hopeful prefixes would "verify" everything. Instead the same script is
+rendered twice, once without the sentence and once with it, and the sentence
+has to produce something the baseline did not.
 
-**`close 1ubq` hides it**, because GAWP has no unload by design — a script
-has to regenerate its figure from the file it names, so `remove` and `delete`
-have meant `hide` since 2026-11-26 and `close` is the same request. `start
-over` stays refused for the same reason read the other way: the statements
-ARE the session, so starting over means emptying the script, which no
-statement can say.
+**Nothing in the dead band is silent:** in all four cases GAWP says what it
+did not do, in terms that are true of the structure in front of you. A viewer
+that quietly selects nothing produces an empty figure and no reason; this one
+tells you, every time.
 
-**A structure the user named was silently dropped.** `Canon` turned `load the
-map` into `show the map` by re-parsing a literal string, discarding every
-modifier — so `load the density for 1atp` lost the accession while `show the
-density for 1atp` kept it. Two spellings of one request disagreed about
-whether the structure mattered. Only the verb was ever wrong, so only the
-verb changes now.
-
-**"The selection" was not a noun in this language**, though it is how people
-refer to what they just selected — GAWP knew only `that` and `those`. One
-missing word blocked three corpus sentences, and `clear the selection` turned
-out to be `select nothing`, which `deselect` has meant all along.
-
-**You could save a view and never get it back.** `save the view as front`
-has recorded a named camera since `ViewStatements` was written and `use the
-front view` restores it — but `restore` was not a word GAWP knew, and it is
-the one most people reach for. `restore`, `recall` and the reversed `restore
-the view front` all resolve now. And `flip it over` is a half turn: `it` is
-the only object `turn`, `rotate`, `pan` and `clip` take, so the pronoun can
-mean nothing else.
-
-**`with` takes a list.** `show the protein with outlines and labels` is the
-English; only `with outlines with labels` — the repeated preposition nobody
-types — had ever parsed. The canonical form is still that one, so the list
-teaches nothing downstream a new shape.
-
-**`add shadows` and `turn on outlines` work**, because the rule that handles
-them had been written and never called — four corpus sentences were refused
-by code that was reached from nowhere. Under Marc's default-not-refusal
-ruling the object is everything, and the script records that a specific one
-was not named.
-
-**A comma joins noun phrases**, so `select residues named ASP, GLU and HIS`
-works — it used to answer *"Expected a transparency percentage, found GLU"*,
-naming a clause the user had not typed. Nothing distributes a head: a bare
-residue code is itself a noun phrase, so the conjunction was only ever
-joining phrases parsed on their own, and the comma needed to join them too.
-Measured against its parts on 1ATP — ASP draws 85 non-carbon atoms, GLU 96,
-HIS 36, and the list draws 217.
-
-**A question is a measurement.** `what is the distance between A and B` is
-`measure the distance between A and B`, the same shape `how many residues are
-there` has had all along — and only in front of a real measurement kind, so
-`what is the ligand` stays refused.
-
-**Nineteen more spellings whose only missing word was the verb** went in on
-2026-12-19, taking understood past 90%. `white background`, `bg_color white`
-and seven other spellings are `colour the background in white`; `rainbow`,
-`b-factor` and `hydrophobicity` alone are colourings; `make the surface 50%
-transparent` and `set the transparency to 0.5` are the figure they describe.
-Each rewrites to the form that already worked, so the script records one
-spelling whichever was typed.
-
-The background rule only REORDERS, and the real colour clause decides —
-writing a second colour list beside `matchColour` is the defect twice fixed
-that morning. It makes the refusals better too: `background shadows` comes
-back *nothing in this structure is called 'shadows'* rather than
-*"background" is not one of the 27 verbs*.
-
-**`show hydrogen bonds` is the measurement**, and so is every other
-two-sided kind. That rule held seven hand-written spellings covering three
-kinds, so `show hydrogen bonds` was refused by name while `show salt
-bridges` parsed as a show of a thing *called* "salt bridges". It reads
-`Vocab.measureKinds` now, filtered by the same function the `measure`
-default uses, so a kind added to the vocabulary reaches both at once.
-
-Without named sides it takes the whole structure and says so, which retired
-the refusal entirely — its message said GAWP "will not choose" the two
-sides, and Marc's ruling chose them.
-
-**`zoom in` works in a script file now**, which is the last of Marc's five
-rulings and the one that needed a new sentence rather than a new spelling.
-GAWP's camera statements are absolute on purpose — a figure's script has to
-reproduce the figure — and that principle has one clause which is false of a
-script: *"a relative step only means something if you know where the camera
-already was"*. In a script you do know, because everything above the line
-runs first. So `zoom in` canonicalises to `zoom the view by 0.8` — a
-definite factor, recorded in the script, which replays exactly. `zoom in a
-bit` is a tenth rather than a fifth, and `zoom out` is ×1.25, the exact
-inverse, so in and out cancel rather than drifting to 0.96.
-
-**`pan left` did not come with it.** A zoom has a defensible default and a
-direction does not: "left" needs a number of ångströms nobody has chosen.
-
-**Three verbs the parser already half-knew went in on 2026-12-19**, taking
-understood to 88.2%: `render the ligand as sticks`, `view the ligand`, and
-`find` — which is a measurement or a selection depending on what follows,
-decided by the grammar's own list of measurement kinds rather than by a
-second list.
-
-**That list was missing the eight PLIP kinds.** `MeasureKind` has
-implemented them since 2026-12-12 and `measure salt bridges between X and
-Y` has drawn the whole time, but `Vocab.measureKinds` never listed them —
-and it feeds the on-device translator's prompt, autocomplete and the
-constrained-decoding mask. So `gawp-cli allowed measure` offered 440
-continuations and not one of `interactions`, `salt bridges`, `water
-bridges`, `halogen bonds` or `metal coordination`: the kinds existed and
-nothing could lead anyone to them.
-
-**Marc ruled on five more the same day**, taking understood to 86.4% and
-refused to 13.0%: `bound to X` is `touching X` always, the bare `at the
-interface` filter is the biological one, `turn the protein blue` colours
-it, and `make it publication quality` names an export preset. The zoom step
-size was the fifth and is deliberately not built yet — `by N` on `look at`
-currently reaches the modifier meant for `sharpen by −50 Å²`, so a factor
-would parse and draw nothing, which is the silent-statement shape this
-whole band exists to stop.
-
-**And the ruling's own third part was not being delivered.** A default, a
-canonical form that records it, and the user being told — the third shipped
-as a field read by nothing but its test file, so six defaults were supplied
-on every path and no user could see one. Four consumers print it now, the
-script path with line numbers.
-
-**Three spellings came out of the refused band on 2026-12-18**, taking
-understood from 84.2% to 85.1%: `surrounding X` and `interacting with X`,
-and the relative clause `residues that contact X`. None is a new
-capability — each reaches a filter GAWP has had since 2026-11-26, and the
-canonical form is unchanged, so a figure's script still records one
-spelling per meaning.
-
-**`around` was NOT added, and the suite is the reason it stays out.** It
-already names an axis in `spin the protein around x` and a decoration's
-operand in `with 2 Å carve around the ligand`; a table line for it turns
-the first into `spin the protein within 5 Å of x`, which parses and is
-nonsense. That attempt and its revert are recorded in the parser, and a
-test now asserts the refusal so the next person to reach for the word
-finds the reason rather than repeating the experiment.
-
-**THE SIX WERE REAL, AND THEY WERE FIXED THE DAY THEY WERE FOUND.**
-`zoom` and `orient` (both `look at` with nothing to look at), `rotate 180
-degrees` (no axis, while `turn y 90` worked), `save the session`, `save the
-structure as a PDB file`, and `mutate residue 45 to alanine`. Each was
-confirmed by hand, not inferred from the count. The last was the worst of
-them: a figure records its own script so it can be regenerated, so a script
-saying `mutate residue 45 to tryptophan` produced a **wild-type figure
-carrying a provenance record that claimed a mutant**. Proved by rendering
-wild type twice and the mutant once — the only difference was 29 bytes for
-`alanine` and 32 for `tryptophan`, exactly the length of the statement text
-stored in the file. **The same control is how the repair was proved:** wild
-type still renders identically twice at 433,903 bytes, while alanine now
-gives 432,735 — 1,168 smaller, because the atoms are gone — and tryptophan
-542,690, because its ring is not.
-
-**Five of the six now WORK rather than refusing, which is Marc's ruling of
-2026-12-18** (`default-not-refusal`): a sentence that leaves out something
-the field already agrees on should be obeyed and told what was assumed. So
-`rotate 180 degrees` turns about y and says the axis was not named, `zoom`
-and `orient` frame the whole structure, and the two saves take their
-filename from the figure's own. What makes a default safe is that **the
-canonical form records it** — the script a figure carries says `turn the
-view 180 degrees about y`, so it replays exactly and a reader sees which
-axis turned. Refusing would have taught the user nothing and cost the
-coverage figure three tenths of a point; this kept it at 84.2% and fixed
-all six.
-
-The row above them is not a different reading of the same thing. **"Silently
-wrong: 0" is true of what it measures** — a SELECTION that reports success
-having matched no atoms — and these six are non-selection verbs that do
-nothing at all. Two bands, two definitions, and the second one existed for
-one day before it found six.
-
-**THE CHECK IS DIFFERENTIAL, which is what stops it passing vacuously.**
-Every render prints `wrote <file>`, so a list of hopeful prefixes to grep
-for would have "verified" all seventy. Instead the same script is rendered
-without the sentence and with it, and the sentence has to produce a line
-the baseline did not. Run with the `count` repair of that morning backed
-out, the band goes from six to eight and names both count sentences —
-including one no hand-probe had tried.
-
-**THE SECOND ROW IS THE HONEST ONE, and it used to be missing.** The
-harness resolves a selection against a real structure and counts the atoms
-— so it can tell `select the disulfides` from a line that quietly matches
-nothing. That check only works on the five verbs whose object IS a
-selection: `select`, `show`, `hide`, `colour` and `label`. A `measure`, a
-camera move, a map load or a session command selects no atoms by its
-nature, so for 70 of the 272 the harness asked whether the sentence PARSED
-and nothing more. Those 70 are mostly camera (26), export (16), measure
-(8), compute (5) and load (4).
-
-This row says so because the alternative is a figure that reads as more
-than it is. The table used to describe the understood band as "the parser
-accepts it and it does what it says", and for a quarter of it that second
-clause was not being tested. Closing the gap means a behavioural check per
-verb — a measurement that returns a number, a camera that moves, a file
-that arrives — which is real work; naming its size is the first step, and
-it is the reason this project reports a band for "silently wrong" at all.
-
-**One sentence moved out and back on 2026-12-18, which is worth a line.**
-`color by heteroatom` used to parse and colour nothing — `heteroatom` was
-not a colouring GAWP drew, and the open `by` slot wrote the line into the
-script and moved on. It was being counted *understood* while the figure
-ignored it, which is the one thing this table exists to rule out. Closing
-that slot refused it honestly and the figure fell to 83.9%; making it a
-real colouring brought it back. The number is the same as it was and now
-means what it says.
-
-**And two sentences moved the other way on 2026-12-24, which is the whole
-point of measuring.** `invert the selection` and
-`expand the selection by 4 Å` used to resolve here, because the words
-`the selection` were read as
-the pronoun `that` and so followed whatever had last been mentioned. They
-name what you SELECTED now, and a sentence standing on its own in this
-corpus has selected nothing — so both fell from *resolved* into the dead
-band, which is why *understood* reads 96.9% where it read 97.5%. The
-behaviour improved and the figure went down. That direction is the one to
-trust: a metric that counts acceptances rewards accepting a sentence
-without making it work, and this project would rather publish the smaller
-true number.
-
-The last row is the one that matters. **Nothing in the dead band is silent:**
-in all four cases GAWP says what it did not do, in terms that are true of the
-structure in front of you. A viewer that quietly selects nothing produces an
-empty figure and no reason; this one tells you, every time.
-
-**How it got there.** The 323 sentences were run through the real parser
-against every committed structure, and each one was put in one of those four
-bands by what it actually did — not by whether it looked plausible. Then every
-sentence in the dead band was read, and the cause fixed: usually a noun the
-grammar knew and the selector did not, or a refusal that was true but useless
-("nothing in this structure is called 'the unit cell'" — about a crystal
-structure that plainly has one). The cell was the third such case and it is
-drawn now, as twelve edges from the six numbers its refusal used to print
-back at the reader; the band fell from three sentences to two on
-2026-12-13.
-
-**The numbers above are re-measured by the gate, not remembered.** This
-paragraph used to promise exactly that, and nothing kept the promise: the
-harness existed, `scripts/ci.sh` never called it, and the figures sat here for
-twelve days while the parser changed under them. `ci.sh` now runs
-`scripts/language-coverage.sh` on every build, and refuses the build if the
-four numbers, the corpus size, or the count of dead sentences spelled out
-above disagree with what the harness has just measured. If you are reading
-this, they agreed.
+**The numbers above are re-measured by the gate, not remembered.**
+`scripts/ci.sh` runs `scripts/language-coverage.sh` on every build and refuses
+the build if the four percentages, the corpus size, the row counts or the
+number of dead sentences disagree with what the harness has just measured. If
+you are reading this, they agreed.
 
 ---
 
@@ -1489,6 +1116,174 @@ reaches any of them, so a reference structure costs no request at all.
 scripts/ci.sh                 # build, the whole suite, the acceptance checks
 GAWP_SKIP_PERF=1 swift test   # skips the GPU timing tests, which need the GPU
 ```
+
+---
+
+## 📜 What changed, version by version
+
+Only what a user would notice. Builds that carried nothing but release
+plumbing are folded into their neighbour.
+
+**1.103** — The install went from 104 MB to 55 MB, almost all of it a folder
+of structure files nothing in the interface could reach. What went in instead
+is the electron density for the six built-in examples, so pressing Density on
+one draws immediately with the network off. Two examples changed: the antibody
+is now 5DK3, pembrolizumab, and the receptor 4AMJ, the β1 adrenoceptor with
+carvedilol bound — both chosen because they have experimental data small
+enough to ship, which the pair they replaced did not.
+
+**1.101–1.102** — Map and surface work is faster. The mesher walks the grid it
+is given rather than sorting every voxel in the map first.
+
+**1.100** — One key in the corner of the canvas with a tab for each legend,
+including a new one for electron density. Changing the figure no longer
+recompiles a shader, so a colour change is immediate, and the two meters in
+the margin are visible again.
+
+**1.99** — The row of buttons above the sequence panel became a single
+pull-down, giving the sequence its full width back.
+
+**1.98** — The sequence panel's row labels are the controls now, and its
+separate header row is gone. The ruler lost its tick marks: the first digit of
+each number is the pointer, which is what you were reading anyway.
+
+**1.97** — Every legend row acts when pressed — and this time each was checked
+by pressing it rather than by asserting it could be. The eye beside a row is a
+real toggle.
+
+**1.96** — The right margin became an accordion, so the script, the
+annotations and the interactions are open or shut independently instead of
+competing for one column. The Ramachandran plot fills its panel. Legend rows
+and the sequence ruler each got their own menu.
+
+**1.95** — Every key on the canvas is a control. All nine legends a figure can
+carry have rows you can click: motifs, domains, chains, chemistry, secondary
+structure, hydrophobicity, B-factor, pLDDT, and anything you coloured by name.
+Click to select what a row names, shift-click to add, option-click to hide
+everything else. Range selection arrived with it: *select residues with a
+B-factor between 20 and 30* means that band.
+
+**1.94** — The legends drive the figure rather than describing it, and
+hydrophobicity became a property the whole language can reach rather than a
+menu item.
+
+**1.92–1.93** — Nucleotides draw correctly. The filled base rings were notched
+at every corner and a rod ran through the ribose; both are gone. *look at the
+selection* moves the camera.
+
+**1.91** — The navigation card's sliders move along the screen rather than
+along the molecule's own axes, which is what a hand expects.
+
+**1.90** — The built-in examples open on what matters in them rather than on
+whatever orientation the file was deposited in.
+
+**1.89** — Arrows run straight into the loops that follow them. A cartoon
+arrow's tip is a blade, so a cone drawn to its midpoint left a slit.
+
+**1.88** — *the selection* means what you have selected, and *that* still
+means the last thing said. They were the same word to the parser before, so a
+sentence about the selection followed whatever had last been mentioned.
+
+**1.87** — Nucleotide bases are drawn one way at a time, which fixed a rod
+across their bonds, gaps where their rings join and a selection halo drawn as
+a dozen parallel lines — all one cause. DNA stands up on its helical axis and
+opens with its base pairs drawn. An antibody stands in the classic Y with all
+six CDRs found. Arrows meet the loops that leave them. The splash offers six
+structures as buttons with labels, a Hydrophobicity button sits beside
+Chemistry, and a loading indicator sits beside the light switch while
+something is on its way.
+
+**1.86** — The navigation card starts folded, and each of its rows opens onto
+a slider carrying the figure's own units — degrees for a turn, ångströms for a
+zoom or a slab. Dragging one writes the sentence it is about to say into the
+script, so a figure built by dragging is still a figure you can read.
+
+**1.85** — Every binding and shortcut is on the canvas, in a card listing what
+the hand does and what the keyboard does. Two glyphs in its header choose
+between a trackpad and a Magic Mouse, because the two send the same scroll and
+the app cannot tell them apart. The card never appears in an exported figure.
+
+**1.84** — Loading a structure hides its ordered water unless the script says
+otherwise, written as a declared `hide the water` line so it is visible in the
+margin and replayable.
+
+**1.83** — A window you closed comes back. Window › GAWP Window reopens the
+main window onto the session it had, and the Dock icon does too.
+
+---
+
+## ☑️ To do
+
+Checked items shipped in the builds above. Unchecked ones are what this
+project thinks it owes next, in roughly the order they matter.
+
+- [x] **Every picture in this README regenerates from the real app**, offscreen,
+      with no window and no unlocked screen — and doing it found six defects
+      that had each been published as a picture of GAWP.
+- [x] **The install is a third of its old size**, 104 MB down to 55 MB, and the
+      six built-in examples carry their own electron density, so Density draws
+      with the network off.
+- [x] **Every legend on the canvas is a control.** All nine — motifs, domains,
+      chains, chemistry, secondary structure, hydrophobicity, B-factor, pLDDT,
+      and anything coloured by name — have rows you can click, and every click
+      writes an ordinary sentence into the script.
+- [x] **The right margin is an accordion** over six feature panels: chat,
+      Ramachandran, matrix, PDB header, ligands and contacts.
+- [x] **The sequence panel is a control, not a picture** — click a residue,
+      drag a range, double-click to centre, drag the viewport box to travel.
+- [x] **Nucleic acids draw correctly and stand up.** Bases are drawn one way at
+      a time, DNA loads on its helical axis, and its base pairs are drawn.
+- [x] **Antibodies stand in the classic Y with all six CDRs found**, against the
+      published IMGT assignments.
+- [x] **A sentence that leaves something out is obeyed and told what was
+      assumed**, with the assumption recorded in the canonical form so the
+      script still replays exactly.
+- [x] **The language figures are re-measured on every build** and the gate
+      refuses the build if the README disagrees with the harness.
+- [x] **A release lands on four surfaces** — notarized download, website,
+      GitHub and App Store review — each read back after it is written.
+- [x] **Map and surface work is faster**: the mesher walks the grid it is given
+      rather than sorting every voxel in the map first.
+
+- [ ] **Close the refused and dead bands.** 1.9% of the corpus is refused and
+      1.2% parses but selects nothing. Neither is silent, but both are a
+      sentence a structural biologist wrote that GAWP would not draw.
+- [ ] **A behavioural check for every verb.** 20 understood sentences are
+      counted on the parser's word alone, because the resolve check only
+      applies to the five verbs whose object is a selection. A measurement that
+      returns a number, a camera that moves, a file that arrives — one check
+      per verb is what closes this, and it is real work.
+- [ ] **Annotation for the families that have none.** Kinases (KLIFS), GPCRs
+      (GPCRdb), antibodies (IMGT), G proteins and nuclear-receptor boxes are
+      covered. Proteases want MEROPS, nuclear receptors want NucleaRDB generic
+      numbering, and everything else falls back to Pfam domains.
+- [ ] **Electron density is the slow path.** Moving the sigma slider one step
+      takes about 22 seconds and switching to the difference map about 26 —
+      both already a third faster than they were, and both still far too slow
+      to explore a map by feel.
+- [ ] **Large cryo-EM maps.** The density work above is measured on
+      crystallographic maps; multi-gigabyte EM maps are the case that decides
+      whether a session is pleasant.
+- [ ] **The speckle on a clipped surface.** Bounded at the sample so it cannot
+      spread, but the cause is still not found and it is recorded here rather
+      than quietly carried.
+- [ ] **Difference maps on demand without a download.** The 2mFo−DFc maps ship
+      with the examples; Fo−Fc still fetches, and the predicate that tells the
+      two apart does not reliably tell them apart.
+- [ ] **The Ramachandran caption in a capture.** Its height is measured by
+      `onAppear`, which does not fire offscreen, so the line naming the regions
+      as published broad boundaries falls off the bottom of every screenshot.
+- [ ] **The Timeline workspace.** `spin the protein for 5 seconds` is a
+      sentence GAWP parses and then says it did not carry out, because a still
+      export cannot. Animation is the workspace that makes it true.
+- [ ] **VoiceOver on the canvas.** The panels, menus and legends carry labels;
+      the figure itself is barely described to a screen reader.
+- [ ] **A second corpus, written by somebody else.** The 323 sentences come
+      from one author. A figure measured against one person's phrasing is a
+      figure about that person as much as about the grammar.
+- [ ] **Measure the model's suggestions.** A refused sentence goes to the
+      on-device model and comes back as a suggestion; how often that suggestion
+      is the one the user meant is not yet a number anybody tracks.
 
 ---
 

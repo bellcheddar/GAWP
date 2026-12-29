@@ -161,6 +161,35 @@ panel() {   # panel <tab> <script> [extra app args]
   python3 -I "$ROOT/scripts/trim-bottom.py" "$PANELS/$tab.png"
 }
 
+# **THE NAVIGATION CARD AND THE SEQUENCE PANEL.**
+#
+# Two crops of the canvas rather than of the column. The card's width is
+# read from its own view so a change there is a changed crop; its left edge
+# and the sequence panel's are both `Chrome.tight` in, and the panel runs
+# to where the margin column begins.
+#
+# The sequence panel's TOP cannot be read from a constant — it floats above
+# the selection bar and its height follows how many tracks the structure
+# has — so that one number was measured off a render (662 pt of 900, with
+# the panel 146 pt tall) and `trim-bottom.py` tidies what is left under it.
+NAV_W=$(grep -m1 '\.frame(width: ' Sources/GAWPApp/NavigationPanelView.swift \
+        | grep -oE '[0-9]+' | head -1)
+[ -n "$NAV_W" ] || { echo "readme    REFUSED: no width for the navigation" >&2
+                     echo "          card, so its crop would be a guess." >&2
+                     exit 1; }
+NAV_X=$(( TIGHT * 2 * SCALE ))
+NAV_CROP_W=$(( NAV_W * SCALE ))
+SEQ_X=$(( TIGHT * SCALE ))
+SEQ_W=$(( (W_PT - COL_W - TIGHT * 3) * SCALE ))
+SEQ_Y=1316
+SEQ_H=308
+
+card() {    # card <name> <script> [extra app args] — a canvas crop
+  local name="$1" script="$2"; shift 2
+  echo "readme    card $name"
+  shoot "$name" "$script" ${*:-}
+}
+
 full() {    # full <name> <script> [extra app args] — whole window, 1x
   local name="$1" script="$2"; shift 2
   echo "readme    window $name"
@@ -221,5 +250,25 @@ PICK=gawp-splash; want $ALL && full gawp-splash "$SCRIPTS/splash.gawp" --splash
 # page covers the canvas and not the column: a reader sees the page in the
 # window they will actually have open behind it.
 PICK=gawp-help; want $ALL && full gawp-help "$SCRIPTS/1atp.gawp" --helppage
+
+# **THE SEQUENCE PANEL, FULL WIDTH.** The one piece of chrome that is about
+# moving around the structure rather than about the figure, so it gets a
+# picture of its own rather than a corner of the window shot.
+if PICK=gawp-sequence; want $ALL; then
+  card seq-full "$SCRIPTS/1atp.gawp"
+  sips -c "$SEQ_H" "$SEQ_W" --cropOffset "$SEQ_Y" "$SEQ_X" \
+       "$TMP/seq-full.png" --out "$OUT/gawp-sequence.png" >/dev/null
+  python3 -I "$ROOT/scripts/trim-bottom.py" "$OUT/gawp-sequence.png"
+fi
+
+# **THE NAVIGATION CARD, EVERY ROW CLOSED.** `--navrow` un-minimises the
+# card; a name no row answers to leaves all of them shut, which is the
+# state the card opens in.
+if PICK=navigation; want $ALL; then
+  card nav-full "$SCRIPTS/1atp.gawp" --navrow none
+  sips -c 820 "$NAV_CROP_W" --cropOffset "$NAV_X" "$NAV_X" \
+       "$TMP/nav-full.png" --out "$PANELS/navigation.png" >/dev/null
+  python3 -I "$ROOT/scripts/trim-bottom.py" "$PANELS/navigation.png"
+fi
 
 echo "readme    done — docs/images"
