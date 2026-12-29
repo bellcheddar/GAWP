@@ -1052,7 +1052,8 @@ struct GAWPApp: App {
             // `MMCIFReader` assigns a family's motifs at read time, but a
             // kinase's are KLIFS's. Without this the figure beside the
             // column was coloured by nineteen pocket motifs while `in
-            // force` read `colour the protein by motif · not drawn` —
+            // force` showed `colour the protein by motif` with "not
+            // drawn" against it —
             // and the margin was RIGHT: `ColourScheme.indices` asks the
             // structure, and this structure had none.
             //

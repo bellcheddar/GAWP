@@ -170,13 +170,27 @@ struct MarginStateWiringTests {
                 "the filter note is not shown with the lines it describes")
     }
 
-    /// Chips are controls, so they have no business in an exported figure
+    /// Chips are controls, so they have no business in an exported FIGURE
     /// — the rule the search field and the selection popover follow.
+    ///
+    /// **BUT A STORE SHOT IS NOT A FIGURE — 2026-12-29.** It is a picture
+    /// of the application, and an application with no chips, no panels and
+    /// no ask box in it is not the one being sold. The furniture rule now
+    /// has two readings, and `drawsFurniture` is where they are told apart:
+    /// `!snapshot || storeShot`. An exported figure is still a figure.
     @Test("the chips are absent from a snapshot")
     func chipsAreChrome() throws {
         let view = try AppSurfaceTests.code(at: "Sources/GAWPApp/MarginView.swift")
-        #expect(view.contains("if !subjects.isEmpty && !snapshot {"),
+        #expect(view.contains("if !subjects.isEmpty, drawsFurniture {"),
                 "the filter chips would appear in an exported figure")
+        // The reading that must not drift: furniture is suppressed in a
+        // snapshot UNLESS this is a store shot. If `drawsFurniture` ever
+        // stops naming both halves, every figure GAWP exports starts
+        // carrying the app's controls baked into it.
+        #expect(view.contains("!snapshot || storeShot"), """
+            `drawsFurniture` no longer suppresses furniture in an exported \
+            figure, so chips and panels will be drawn into one
+            """)
     }
 }
 

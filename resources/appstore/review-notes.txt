@@ -1,9 +1,10 @@
 WHAT CHANGED SINCE THE LAST SUBMISSION
 
-Build 96 (version 1.96) replaces build 83, the last build this app had
-reviewed. Builds 84 to 95 were submitted and then withdrawn before review,
-each time because the work had moved on; nothing in them was rejected. This
-build contains the Guideline 4 window fix in full and everything since.
+Build 103 (version 1.103) replaces build 83, the last build this app had
+reviewed. Builds 84 to 96 were submitted and then withdrawn before review,
+each time because the work had moved on; nothing in them was rejected, and
+builds 97 to 102 were never submitted. This build contains the Guideline 4
+window fix in full and everything since.
 
 THE WINDOW FIX YOU ASKED FOR — HOW TO VERIFY IT
 
