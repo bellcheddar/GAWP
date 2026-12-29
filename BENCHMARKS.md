@@ -31594,3 +31594,74 @@ recommendation put to Marc said the general fix would let the
 it showed otherwise: `reset` is a synonym for `look at everything`, so the
 carve-out carries a meaning nothing else supplies. The plan was wrong in a
 way that would have shipped a worse sentence than the one being fixed.
+
+---
+
+## 1.103 on all four surfaces — the screenshots are taken with the screen off
+
+Marc was travelling with the Mac locked: *"i want full independency from the
+screen going forward, also the network is on, so the screenshots should
+reflect network on"*, and *"make sure all screenshots are in dark mode with
+a black canvas background"*.
+
+| measurement | 1.102 | 1.103 |
+|---|---|---|
+| Install size | 104 MB | **55.1 MB** |
+| Download zip | 27.6 MB | **24.75 MB** (24,750,270 bytes) |
+| Bundled maps | 12 files, 26.9 MB | **6 files, 13.5 MB** (2mFo-DFc only) |
+| 1ATP interaction stage | 175.3 s against a 180 s detector | **133.1 / 132.2 / 125.7 s**, 17/17 each |
+| Bundled structures | 33 | **34** |
+| Tests | 3,603 | **3,605** |
+| Store captures | 7 of 8 current, taken by hand | **8 of 8 generated, no screen** |
+
+**THE 1ATP NUMBER WAS A GATE FAILURE, NOT A SAVING.** Bundling the
+difference maps made the density check build six isosurface fields instead
+of two, and the stage ran 175.3 s against a hang detector at 180 — five
+seconds of margin, reached by adding data. Shipping only the 2mFo-DFc maps
+put it at 130.2 s, below the 137 s it had before any of this. The budget was
+not touched.
+
+### What the offscreen route cost, and what it caught
+
+`scripts/storeshots.sh` renders the whole application through
+`ImageRenderer`, which draws at scale 2 regardless of the display: 1440x900
+points is 2880x1800 pixels on a 1920x1080 scale-1 panel, with no window and
+no unlock. Five defects fell out of making it work, every one real in the
+shipping app and none visible to a green gate:
+
+* the margin column never drew in a snapshot — its gate read the raw
+  `@State` structure while four other surfaces read the snapshot fallback;
+* `ScrollView` draws nothing under `ImageRenderer`, in three places;
+* `motifSource` was set by neither annotate path, so no fetched annotation
+  could orient anything and no legend could name its database;
+* `gawp-cli` never asked for the biological up direction and the app did;
+* `--script` meant two things that raced, and `05-surface.png` lost: it
+  exited 0, wrote nothing, and the generator published the PREVIOUS shot —
+  a picture of 4AMJ at the right size that passed `shot-check.sh`.
+
+### Four surfaces, each read back rather than reported
+
+1. **Notarized download** — accepted, stapled, strict, zip round-trips.
+2. **gawp.mdeller.com** — live; the server serves `/download/GAWP-1.103.zip`
+   at 24,750,270 bytes, the same count as the file here.
+3. **GitHub** — `a45e8cfc..744d52bc`, tag `build-1.103`, both verified by
+   `ls-remote`.
+4. **App Store** — 1.103 `WAITING_FOR_REVIEW`, build 103 VALID, submission
+   `66e17a9f-cd50-4d2d-bbc9-f4067683778e`.
+
+`publish-download.sh` REFUSED the first attempt: the app inside the zip said
+1.103 and the release said 1.1, because `GAWP_BUILD_NUMBER` was unset and
+`version.sh` defaults it to 1. That refusal is why the version is read from
+the artefact and not the command line.
+
+`publish-github.sh` refused too — "README says 24.8 MB, the manifest says
+25 MB", two spellings of one byte count. The comment directly above the
+offending line promised it used the canonical formula "rather than a second
+convention invented here"; beneath it, written by hand, `:.0f` against
+`:.1f`. It had agreed for every size that happened to round the same way.
+It imports `download_manifest.megabytes` now instead of promising it does.
+
+**The review notes were read back from Apple, not from the repo.** 3,931
+characters on the live record containing `Guideline 4`, `21 December 2026`,
+`GAWP Window`, `SEVEN ways` and `Build 103` — and each of the seven restore
+routes was checked against the code before the claim was allowed to stand.
