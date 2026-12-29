@@ -31,25 +31,68 @@ struct HelpPage: View {
 
     private var unit: CGFloat { CGFloat(IconMetrics.gridUnit) }
 
+    /// The page itself, lifted out of the scroller so a snapshot can draw
+    /// it directly. See `body`.
+    @ViewBuilder private var helpBody: some View {
+        VStack(alignment: .leading, spacing: unit * 3) {
+            section("start here", "The script is the figure",
+                    HelpContent.introduction)
+            grammarSection
+            movingSection
+            section("a molecule you type", "SMILES, read on "
+                    + "this Mac", HelpContent.molecules)
+            section("the chat tab", "Asking, as opposed to telling",
+                    HelpContent.chat)
+            panelsSection
+        }
+        .padding(.horizontal, unit * 4)
+        .padding(.vertical, unit * 3)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             topStrip
             Divider().overlay(swiftUIColour(theme.border))
-            ScrollView {
-                VStack(alignment: .leading, spacing: unit * 3) {
-                    section("start here", "The script is the figure",
-                            HelpContent.introduction)
-                    grammarSection
-                    movingSection
-                    section("a molecule you type", "SMILES, read on "
-                            + "this Mac", HelpContent.molecules)
-                    section("the chat tab", "Asking, as opposed to telling",
-                            HelpContent.chat)
-                    panelsSection
+            // **A SNAPSHOT GETS THE PAGE, NOT THE SCROLLER.**
+            //
+            // `ImageRenderer` does not lay out a `ScrollView`'s contents,
+            // so the eighth store screenshot came out as the help page's
+            // header strip over an empty black panel: the title, the
+            // subtitle, a `close` link, and none of the help. The margin
+            // has carried the same substitution since the column had the
+            // same problem — see `MarginView.column`.
+            //
+            // Clipped to the frame either way, so what a reader sees is
+            // the top of the page, which is what the scroller would have
+            // shown them.
+            Group {
+                if GAWPApp.isRenderingSnapshot {
+                    // **PINNED TO THE TOP, or the page starts in the
+                    // middle.**
+                    //
+                    // The body is taller than the space it is given, and
+                    // SwiftUI CENTRES an oversized child: the first
+                    // screenshot opened half way down the verb table with
+                    // the title strip off the top, and a `maxHeight`
+                    // frame with `.top` did not move it, because the
+                    // child was still choosing its own height. Giving it
+                    // the container's exact height makes the alignment
+                    // bite and sends the overflow downwards, where
+                    // `.clipped()` takes it — the same view a reader
+                    // would see before scrolling.
+                    GeometryReader { geo in
+                        helpBody
+                            .frame(width: geo.size.width,
+                                   height: geo.size.height,
+                                   alignment: .top)
+                            .clipped()
+                    }
+                } else {
+                    ScrollView { helpBody }
                 }
-                .padding(.horizontal, unit * 4)
-                .padding(.vertical, unit * 3)
             }
+            .clipped()
         }
         // **OPAQUE, AND THE WHOLE CANVAS.**
         //

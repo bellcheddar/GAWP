@@ -104,8 +104,14 @@ public enum ComputedFamilies {
     /// cryo-EM construct carries, plus an arrangement on the Gβ subunit —
     /// and it was reported as not computed, so `computedAnswer` never
     /// offered it to `MotifPrecedence` and the figure lost every CDR it
-    /// had already found. One structure in the fixtures hits this, and it
-    /// is one of the six on the opening screen.
+    /// had already found. One structure in the fixtures hits this.
+    ///
+    /// **IT WAS one of the six on the opening screen; since 2026-12-29 it
+    /// is not.** 6XOX was replaced by 4AMJ, a receptor with no Fab in it,
+    /// so no built-in carries a compound motif source any more. The bug is
+    /// still real and `6xox.cif` still covers it — but it is now covered
+    /// only by the fixture, which is worth knowing before anyone drops
+    /// that fixture on the grounds that nothing on the splash loads it.
     ///
     /// Every part must be computed, not merely one: a source that mixed a
     /// database answer with a sequence one is not "from the sequence", and

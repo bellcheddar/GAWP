@@ -1089,6 +1089,7 @@ struct FeaturedMotifTests {
     @Test("the four that annotate offline, and the two that do not",
           arguments: [("1bl8.cif", "K⁺ channel pore"),
                       ("1igt.cif", "Fv (IMGT)"),
+                      ("5dk3.cif", "Fv (IMGT)"),
                       ("7rpz.cif", "G domain")])
     func annotatesOffline(file: String, family: String) throws {
         let s = try st(file)
@@ -1139,7 +1140,8 @@ struct FeaturedMotifTests {
     func noThreonineTriads() throws {
         for file in ["1atp.cif", "1bl8.cif", "1bna.cif", "1igt.cif",
                      "6xox.cif", "7rpz.cif", "6vxx.cif", "4cha.cif",
-                     "1sup.cif", "9pap.cif", "1ppn.cif"] {
+                     "1sup.cif", "9pap.cif", "1ppn.cif",
+                     "5dk3.cif", "4amj.cif"] {
             guard let s = try? st(file) else { continue }
             let found = FamilyMotifs.catalyticTriads(in: s)
             // Three regions per triad, nucleophile first.

@@ -570,6 +570,18 @@ if ! python3 ./scripts/make-site.py --check >/dev/null 2>&1; then
   exit 1
 fi
 echo "site      gawp.mdeller.com is generated from the grammar and the connectors, and current"
+# **AND THE README, which nothing checked.** The page above is generated,
+# so `--check` catches it going stale. The README's download block is
+# WRITTEN by `readme-download.py` during a release and read by no test, so
+# its size, version and SHA-256 could sit a release behind while this stage
+# stayed green -- and the size was wrong by rounding in both surfaces at
+# once until 2026-12-29.
+if ! python3 ./scripts/readme-download.py --check; then
+  echo "readme    README.md or privacy-policy.md disagrees with" >&2
+  echo "          resources/site/download.json. Run" >&2
+  echo "          python3 scripts/readme-download.py and commit it." >&2
+  exit 1
+fi
 
 stage "appstore"
 # `set -o pipefail` IS ON, SO AN ASSIGNMENT FROM A PIPELINE CAN END THE RUN

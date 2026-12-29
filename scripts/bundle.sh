@@ -247,16 +247,69 @@ cp -R fixtures/cif "$APP/Contents/Resources/fixtures/"
 # bundle to demonstrate it -- and the parity corpus for PDB could not run at
 # all, because the sandboxed app may read only its own container and the
 # fixture lived in the checkout.
+#
+# **THE EXAMPLES, NOT THE DIRECTORY.** `cp -R fixtures/pdb` shipped all 111
+# files in it, and only two are PDB files: `fixtures/pdb` holds 109 `.cif`
+# files besides, a corpus the TESTS read out of the checkout and the product
+# has never needed. That was 64.8 MB of a 104 MB install, ten structures
+# shipped twice over (they are in `fixtures/cif` as well), and the reason
+# TestFlight reported build 1.99 at 105.9 MB against a 27.6 MB download.
+#
+# Marc, 2026-12-29: *"why is build 1.99 105.9MB on testflight?"* and then
+# *"trim the bundle as long as we dont need them for testing"*. Nothing
+# needs them: every accession the parity corpora load (1atp, 1ubi, 1ubq,
+# 1ubq.pdb) and every one the app-level checks open (1atp, 1bna, 1hho,
+# 1ubq, 7rpz) is in `fixtures/cif` or is one of the two below, and the
+# tests that name the other 109 resolve them from `#filePath` — the
+# checkout — never from `Bundle.main`.
 if [ ! -d fixtures/pdb ]; then
   echo "error: fixtures/pdb is missing; the app reads legacy PDB and ships an example" >&2
   exit 1
 fi
-cp -R fixtures/pdb "$APP/Contents/Resources/fixtures/"
+mkdir -p "$APP/Contents/Resources/fixtures/pdb"
+for f in fixtures/pdb/*.pdb; do
+  [ -f "$f" ] || continue
+  cp "$f" "$APP/Contents/Resources/fixtures/pdb/"
+done
+# LOUDLY, like every other copy here: an empty glob above would leave the
+# legacy reader with nothing to demonstrate and the PDB parity corpus with
+# nothing to run on, and `cp` in a loop cannot fail the script by itself.
+pdbs=$(ls "$APP/Contents/Resources/fixtures/pdb"/*.pdb 2>/dev/null | wc -l | tr -d ' ')
+if [ "$pdbs" -lt 1 ]; then
+  echo "error: no .pdb example reached the bundle" >&2
+  exit 1
+fi
 shipped=$(ls "$APP/Contents/Resources/fixtures/cif" | wc -l | tr -d ' ')
 if [ "$shipped" -lt 1 ]; then
   echo "error: no reference structures reached the bundle" >&2
   exit 1
 fi
+# **THE DEPOSITED MAPS FOR THE BUILT-IN EXAMPLES.**
+#
+# Marc, 2026-12-29: *"Keep the built-in examples with the electron density
+# data so they load faster."* 13.5 MB for the six 2mFo-DFc maps (the
+# difference maps do not ship: with both of an entry local the 1ATP
+# interaction stage ran 175 s against a 180 s hang detector, and 130 s
+# with the main map alone), against a map
+# that otherwise runs to seconds of download on first use -- and the app
+# reads these before it builds a network policy at all, so Density on a
+# built-in works air-gapped. Only `deposited/` ships: the rest of
+# `fixtures/maps` is test apparatus (a synthetic MTZ and a calculated
+# control map) that the product has no use for.
+if [ ! -d fixtures/maps/deposited ]; then
+  echo "error: fixtures/maps/deposited is missing; the bundle ships the" >&2
+  echo "       built-in examples' electron density" >&2
+  exit 1
+fi
+mkdir -p "$APP/Contents/Resources/fixtures/maps"
+cp -R fixtures/maps/deposited "$APP/Contents/Resources/fixtures/maps/"
+maps=$(ls "$APP/Contents/Resources/fixtures/maps/deposited"/*.ccp4 2>/dev/null \
+       | wc -l | tr -d ' ')
+if [ "$maps" -lt 1 ]; then
+  echo "error: no deposited map reached the bundle" >&2
+  exit 1
+fi
+
 # THE DEMO SCRIPT, for the same reason the structures ship.
 #
 # The app declares itself the OWNER of `.gawp` in Info.plist — the highest

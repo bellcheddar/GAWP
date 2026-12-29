@@ -1830,6 +1830,17 @@ extension InteractionTest {
         var meshes: [String: String] = [:]
         var ribbons: [String: String] = [:]
         var frames: [String: (Int, Int)] = [:]
+        var trails: [String: [(Int, Double)]] = [:]
+        var traced: [String: String] = [:]
+        var faults: [String: String] = [:]
+        func trailReading(_ seen: [String: [(Int, Double)]]) -> String {
+            seen.keys.sorted().map { tag in
+                let t = seen[tag] ?? []
+                return "\(tag) trail " + (t.isEmpty ? "none" : t.map {
+                    String(format: "%d:%.1f", $0.0, $0.1)
+                }.joined(separator: " "))
+            }.joined(separator: "; ")
+        }
         func frameReading(_ seen: [String: (Int, Int)]) -> String {
             seen.keys.sorted().map { tag in
                 let (f, r) = seen[tag] ?? (0, 0)
@@ -1876,11 +1887,29 @@ extension InteractionTest {
             while tracedSamples() > 32, CACurrentMediaTime() < resetBy {
                 try? await Task.sleep(for: .milliseconds(10))
             }
+            // **WHERE IN THE SETTLE THE SPECKLE ARRIVES.**
+            //
+            // Fifteen explanations have been closed by comparing the two
+            // states at the END of the settle, where every input to the
+            // trace is now measured as identical. This reads the speckle
+            // rate AS the samples accumulate, which answers a question
+            // none of those could: is the bad render already bad at one
+            // sample, which makes it a difference in setup, or does it
+            // turn bad at some sample along the way, which names the
+            // event to go and look at.
+            var trail: [(Int, Double)] = []
+            var nextMark = 1
             let until = CACurrentMediaTime() + 20
             while CACurrentMediaTime() < until {
-                if tracedSamples() >= ExportSampling.liveTraced { break }
+                let seen = tracedSamples()
+                if seen >= nextMark {
+                    if let s = shownSpeckle() { trail.append((seen, s)) }
+                    while nextMark <= seen { nextMark *= 2 }
+                }
+                if seen >= ExportSampling.liveTraced { break }
                 try? await Task.sleep(for: .milliseconds(20))
             }
+            trails[tag] = trail
             let n = tracedSamples()
             obstaclesSeen[tag] = tracedObstacles()
             slabFrames[tag] = (RayTracedTierC.framesWithSlab,
@@ -1888,6 +1917,8 @@ extension InteractionTest {
             planes[tag] = slabPlanes()
             meshes[tag] = surfaceMeshReading()
             ribbons[tag] = ribbonMeshReading()
+            traced[tag] = tracedGeometryReading()
+            faults[tag] = faultReading()
             frames[tag] = (ImpostorRenderer.framesFresh,
                            ImpostorRenderer.framesRepeated)
             guard n > 0, let s = shownSpeckle(), let g = shownGrain()
@@ -1949,10 +1980,26 @@ extension InteractionTest {
             + "(grain %.2f and %.2f, %d and %d samples)",
             cut.speckle, open.speckle, cut.grain, open.grain,
             cut.samples, open.samples)
+        // **AN INVARIANT, NOT A READING.** The speckle rate above says
+        // the picture is wrong; this says WHY, and it is the thing that
+        // went unmeasured from the first traced surface until
+        // 2026-12-29. Checked before the rate, because a run with a
+        // non-finite sample in it has not measured anything.
+        let faultTotal = faultCount()
+        guard faultTotal == 0 else {
+            return Result(name: name, passed: false,
+                          note: "the traced figure produced \(faultTotal) "
+                              + "faults it should not be able to produce "
+                              + "[\(meshReading(faults, "radiance"))] — a "
+                              + "palette slot out of range reads memory the "
+                              + "palette does not own, and a sample that is "
+                              + "not a number poisons its pixel in the "
+                              + "accumulator for every sample after it")
+        }
         guard cut.speckle <= open.speckle + Self.clipSpeckleAllowance else {
             return Result(name: name, passed: false,
                           note: "the clipped figure has \(how) "
-                              + "[\(obstacleReading(obstaclesSeen)); \(slabReading(slabFrames)); \(planeReading(planes)); \(meshReading(meshes)); \(meshReading(ribbons, "ribbon")); \(frameReading(frames))] — the cut "
+                              + "[\(obstacleReading(obstaclesSeen)); \(slabReading(slabFrames)); \(planeReading(planes)); \(meshReading(meshes)); \(meshReading(ribbons, "ribbon")); \(frameReading(frames)); \(meshReading(traced, "traced")); \(meshReading(faults, "radiance")); \(trailReading(trails))] — the cut "
                               + "faces are being integrated rather than "
                               + "painted, and the fireflies never average "
                               + "out because the view stops at "
@@ -1964,7 +2011,10 @@ extension InteractionTest {
                           + "; " + planeReading(planes)
                           + "; " + meshReading(meshes)
                           + "; " + meshReading(ribbons, "ribbon")
-                          + "; " + frameReading(frames))
+                          + "; " + frameReading(frames)
+                          + "; " + meshReading(traced, "traced")
+                          + "; " + meshReading(faults, "radiance")
+                          + "; " + trailReading(trails))
     }
 
     /// How many more fireflies per thousand pixels a clipped figure may
@@ -3195,6 +3245,30 @@ extension InteractionTest {
     /// wrong geometry and reporting it as identical is the same mistake
     /// as a golden over one caller: see [[golden-over-one-caller]].
     @MainActor static var ribbonMeshReading: () -> String = { "none" }
+
+    /// **WHAT THE TRACER HOLDS, not what the scene holds.**
+    ///
+    /// `ribbonMeshReading` reads `engine.scene?.ribbon` — the mesh the
+    /// rasteriser draws. The acceleration structure is built from a
+    /// SNAPSHOT of that mesh taken inside `RayTracedTierC.build`, and
+    /// nothing has ever read the snapshot back. With a polymer style
+    /// underneath, the surface is APPENDED to the cartoon's own
+    /// `RibbonMesh`, so a structure built before the append holds the
+    /// cartoon alone while the picture shows both — and a shadow ray
+    /// would then pass straight through a surface that is on screen.
+    @MainActor static var tracedGeometryReading: () -> String = { "none" }
+
+    /// **WHETHER ANY SAMPLE'S RADIANCE WAS NOT A NUMBER.**
+    /// See `RayTracedTierC.faultCounts`.
+    @MainActor static var faultReading: () -> String = { "none" }
+
+    /// The same thing as a number, so a check can REFUSE on it rather
+    /// than print it. Every palette slot GAWP writes comes from a `UInt8`
+    /// and the buffer is padded to 256, so the only correct count is nought
+    /// — and when it was not nought it was 1.5 million a run, reported by
+    /// nobody, for as long as the tracer has drawn a surface over a
+    /// cartoon.
+    @MainActor static var faultCount: () -> Int = { 0 }
 
     /// **WHERE THE CUT PLANE ACTUALLY LANDS.**
     ///

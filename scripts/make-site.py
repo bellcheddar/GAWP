@@ -77,8 +77,12 @@ def download() -> dict | None:
     return d
 
 
-def megabytes(n: int) -> str:
-    return f"{n / 1_000_000:.0f} MB"
+# **THE SIZE IS NOT SPELLED HERE ANY MORE.** It was, and so was the same
+# number in `readme-download.py`, which is how the button said 28 MB of a
+# 27.6 MB file. `download_manifest.megabytes` is the only definition now,
+# and `readme-download.py --check` is what keeps the README honest to it.
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from download_manifest import megabytes  # noqa: E402
 REPO = "https://github.com/bellcheddar/GAWP"
 EMAIL = "marc@marcdeller.com"
 
@@ -812,9 +816,11 @@ def tab_start(bundled: int, bindings: list[dict],
   <section class="wrap">
     <span class="eyebrow">Quickstart</span>
     <h2 style="margin-top:8px">Your first figure, in under a minute</h2>
-    <p class="lede" style="margin-top:12px">{spelled(bundled)} structures ship
-      inside the app, so this works before you have downloaded anything or
-      connected to anything.</p>
+    <p class="lede" style="margin-top:12px">Six worked examples ship inside the
+      app &mdash; a kinase, an ion channel, a DNA duplex, an antibody, a GPCR
+      and KRAS &mdash; so this works before you have downloaded anything or
+      connected to anything. Each of them carries its own electron density, so
+      the map draws instantly and with the network off.</p>
     <div class="steps">
       <div class="step"><i></i><div>
         <h4>Install and open it</h4>
@@ -1194,6 +1200,41 @@ def tab_annotation(g: dict, sources: list[dict]) -> str:
             you to notice. The pocket motifs are the ones a kinase chemist
             works in: the glycine-rich loop, the &alpha;C helix, the hinge, the
             gatekeeper, xDFG.</p>
+        </div>
+      </div>
+
+      <h3 style="margin-top:34px">And it knows what kind of molecule it is
+        looking at</h3>
+      <div class="grid2 top" style="margin-top:14px">
+        <div>
+          <h4 style="margin-top:0">Antibodies</h4>
+          <p style="color:var(--ink-2);font-size:15px">The six CDRs are found
+            from IMGT&rsquo;s own anchor positions rather than by counting
+            residues from the start of the chain, so they survive the
+            insertions and deletions that make one antibody&rsquo;s loops a
+            different length from another&rsquo;s. Where the anchors cannot be
+            placed GAWP says so and draws nothing, instead of putting a
+            confident label on the wrong loop. An intact antibody is also
+            stood up in the classic Y, with the CDRs at the top.</p>
+          <h4>Nucleic acids</h4>
+          <p style="color:var(--ink-2);font-size:15px">A duplex is aligned to
+            its own helical axis on loading, so it stands vertically rather
+            than lying at whatever angle the depositors chose, and the
+            base-pair hydrogen bonds are drawn without being asked
+            for.</p>
+        </div>
+        <div>
+          <h4 style="margin-top:0">KRAS and the G&nbsp;domain</h4>
+          <p style="color:var(--ink-2);font-size:15px">Switch&nbsp;I and
+            switch&nbsp;II are named, along with the rest of the G1&ndash;G5
+            boxes &mdash; the loops whose position is the whole question in a
+            KRAS figure.</p>
+          <h4>Colour by what matters</h4>
+          <p style="color:var(--ink-2);font-size:15px">A
+            <strong>Hydrophobicity</strong> button sits beside Chemistry and
+            colours by the Kyte&ndash;Doolittle scale. And selection reads
+            residue names, so <span class="mono">select all SER</span> and
+            <span class="mono">select SER 140</span> both work.</p>
         </div>
       </div>
     </section>

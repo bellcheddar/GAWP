@@ -1954,13 +1954,21 @@ extension CommandLayer {
     ///
     /// The zeroing is the diagonal. A camera frames the molecule, so its
     /// target sits at the molecule's centre, and a centre is only at the
-    /// world origin by coincidence. Measured over the six featured
-    /// structures: 1ATP 10.6 Å from the origin, 7RPZ 12.7, 1IGT 19.3, 1BNA
-    /// 27.1, 1BL8 79.5, and 6XOX **208.9**. So touching the pan slider on
+    /// world origin by coincidence. Measured over the six structures
+    /// featured then: 1ATP 10.6 Å from the origin, 7RPZ 12.7, 1IGT 19.3,
+    /// 1BNA 27.1, 1BL8 79.5, and 6XOX **208.9**. So touching the pan slider on
     /// the GPCR — at its RESTING value, before any drag, because the resting
     /// value emits `pan the view to 0 0 0` — threw the molecule 209 Å out of
     /// frame. On the others it jumped the view sideways and downwards at
     /// once, which is what a user sees as diagonal.
+    ///
+    /// **THE 209 Å CASE IS NO LONGER ON THE SPLASH SCREEN.** The numbers
+    /// above are kept rather than restated, because they are what this fix
+    /// was measured against — but 6XOX and 1IGT were replaced on 2026-12-29
+    /// by 4AMJ (26.7 Å) and 5DK3 (42.2 Å), so the worst a featured
+    /// structure now does is 1BL8 at 79.5 Å. That still reproduces this,
+    /// as any non-zero distance does; nobody should read the list above
+    /// and go looking for a 209 Å button to test with.
     ///
     /// And `x` meant the file's x. After any orbit the depositors' x is not
     /// across the screen, so the slider labelled across the canvas moved the

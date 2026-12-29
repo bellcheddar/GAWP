@@ -1,50 +1,65 @@
 # What still needs re-shooting, and why it stopped
 
-Written 2026-12-10, after the right-column change (switch at the top, model
-panel pinned to the foot, three equal multifunction panels, a Ramachandran
-plot that fills its panel). Every capture of the app made before today
-shows the OLD column and is wrong in a way a reader will notice.
+Rewritten 2026-12-29. The 2026-12-10 entry said every capture was blocked
+behind a locked Mac. That is no longer the constraint, and the fix was not
+to wait for the screen.
 
-## Done — 7 of 8 App Store captures
+## Done — all ten captures, with the screen off
 
-01, 02, 03, 05, 06, 07, 08 were re-shot at 12:23–12:27 and show the new
-column. Checked by eye, not just by exit code.
+Marc, 2026-12-29: *"i want full independency from the screen going
+forward"*.
 
-## Not done — and NOT because of the app
+`scripts/storeshots.sh` renders the whole application offscreen through
+`ImageRenderer`, which draws at scale 2 regardless of the physical display:
+1440x900 points comes out 2880x1800 pixels on a 1920x1080 scale-1 panel,
+with no window, no focus and no unlock. The eight App Store captures and
+the website's own two (`resources/site/full`, GLP-1R) are all generated
+that way and all re-made on 2026-12-29.
 
-**`04-gpcr-helices.png` is still the 09:07 capture.** `shots.sh` reports:
+`shots.sh` — which drives a real window and reports `the session is LOCKED`
+— is no longer how either set is taken.
 
-    screen    the session is LOCKED, so no application can take
-              focus and anything needing the window will decline
-              to measure.
+### What that cost, and what it caught
 
-That is the whole of it. The script is correct, the app is correct, and the
-shot fails reproducibly for as long as the Mac is locked. Unlock it and
-run:
+The old captures were a window photographed by hand. The new ones are the
+same application rendered twice per shot, and making the second route work
+exposed defects the first route hid, every one of them real in the shipping
+app:
 
-    GAWP_SHOTS_DIR="$PWD/resources/appstore/screenshots" \
-      ./scripts/shots.sh 04-gpcr-helices \
-      resources/appstore/screenshots/scripts/04-gpcr-helices.gawp
+* **The margin column never drew.** Its gate read the raw `@State`
+  structure while four other surfaces read the snapshot fallback — one
+  surface out of step with four.
+* **`ScrollView` draws nothing under `ImageRenderer`.** Three surfaces had
+  it: the script column, the help page, and the interactions panel. The
+  third is why `03-contacts.png` had an empty box where its contact list
+  belongs. The substitution now has a name — `ScrollViewOrNot` — instead of
+  a fourth copy.
+* **`motifSource` was never set** on either annotate path. `LoadOrientation`
+  branches on it, so no fetched annotation could orient anything: 7LCJ came
+  out lying on its side under a caption promising its extracellular domain
+  was at the top. The legend read `motifs` where it should have read
+  `KLIFS motifs`.
+* **`gawp-cli` never asked for the biological up direction.** The app did.
+  One structure, two binaries, two different figures — 1BNA stood upright
+  in the window and lay across the diagonal in the tool.
+* **`--script` meant two different things**, and they raced: the margin's
+  script for a snapshot, and a harness mode that runs the script and exits.
+  `05-surface.png` lost the race, wrote nothing, exited 0, and the
+  generator copied the previous shot — a picture of 4AMJ that was the right
+  size, not a flat field, and passed `shot-check.sh`. The generator now
+  deletes its output first and fails loudly if it does not reappear.
 
-## Also waiting on the same unlock
+## Still not done — the README images
 
-* **The web copies** under `resources/site/web/img/`. They are derived from
-  the eight captures above, and deriving seven new ones and one from this
-  morning would put a picture of the old column on the live site next to
-  seven of the new one. That is worse than leaving all eight alone, so the
-  derivation and the deploy wait for 04.
+`docs/images/gawp-splash.png`, `docs/images/gawp-1atp.png` and the six
+under `docs/images/panels/`. All dated 2026-12-04, all showing the old
+column, and **nothing scripts them**: they were cut by hand, which is why
+they rot.
 
-* **The eight README images** — `docs/images/gawp-splash.png`,
-  `docs/images/gawp-1atp.png` and the six under `docs/images/panels/`. All
-  dated 2026-12-04, all showing the old column, and **nothing scripts
-  them**: they were cut by hand, which is exactly why they are six days
-  stale and why the site copies rotted the same way before them.
-
-  They need a generator before they need a re-shoot. Writing one blind,
-  while the screen is locked and it cannot be run even once, is how an
-  untested script gets committed and believed — so it is written down here
-  instead of guessed at. The hard part is the per-tab panel crops: a
-  `.gawp` script cannot choose a feature tab, so the generator either
-  drives the tab bar by click (the `osascript … click at` path used to
-  check the layout today) or the app gains a flag that opens a named tab,
-  which is the more honest of the two and testable from the gate.
+The 2026-12-10 note said the hard part was the per-tab panel crops, because
+a `.gawp` script cannot choose a feature tab, and that the honest answer was
+*"the app gains a flag that opens a named tab"*. That flag now exists:
+`--panel <name>` takes a `MarginSection` and is what makes `03-contacts.png`
+a picture of the contacts rather than a second copy of `02-ligand.png`. A
+README generator can be written on top of it and `storeshots.sh`, which
+already takes `OUT` and `SCRIPTS`.

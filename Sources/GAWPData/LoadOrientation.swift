@@ -451,3 +451,30 @@ public enum LoadOrientation {
         return simd_quatf(angle: acos(max(-1, min(1, dot))), axis: axis)
     }
 }
+
+extension Structure {
+    /// Apply a fetched annotation: the residue map AND the database that
+    /// named it, together.
+    ///
+    /// **BECAUSE SETTING ONE WITHOUT THE OTHER IS SILENT.** Both store-shot
+    /// annotate paths — `gawp-cli`'s `--annotate` and the app's — assigned
+    /// `motifs` alone. Nothing failed: the figure coloured correctly, the
+    /// selection engine answered, the gate was green. But `motifSource`
+    /// was nil, so `LoadOrientation.upDirection` fell through every branch
+    /// and returned nil, and the website's 7LCJ was published lying on its
+    /// side under a caption promising its extracellular domain was at the
+    /// top. The legend read `motifs` where it should have read
+    /// `GPCRdb motifs` — the one visible symptom, and it reads like a
+    /// style choice.
+    ///
+    /// `MMCIFReader` and `PDBReader` already set both, each with a comment
+    /// recording the same bug found a different way. This is the third
+    /// time, so it stops being a thing callers remember.
+    public mutating func apply(
+        annotation: (motifs: [Int: String], source: String)
+    ) {
+        guard !annotation.motifs.isEmpty else { return }
+        motifs = annotation.motifs
+        motifSource = annotation.source
+    }
+}

@@ -72,7 +72,7 @@ and is what lets the script sit over the structure without hiding it. The
 pre-26 approximations for both were tried and removed: a blurred rectangle is
 not Liquid Glass, and a cloud model is not an on-device one.
 
-**How it is tested.** 27 verbs, **3,597 tests green**, and acceptance checks
+**How it is tested.** 27 verbs, **3,603 tests green**, and acceptance checks
 that are not unit tests at all: they run the built binary, read what it prints,
 and compare it against what the figure actually contains:
 **85 on the language** and the data, **100 on the figures**. Sixteen of
@@ -312,7 +312,7 @@ flat and that the data is there.
 **Coverage.** 97.5% of the 323-sentence evaluation corpus is understood, 0.6%
 (2 sentences) selects nothing in any fixture, 1.9% (6) is refused. The six
 refusals were each reviewed and are correct, so 97.5% is the ceiling for this
-corpus rather than a number still being chased. **3,597 tests**, **85**
+corpus rather than a number still being chased. **3,603 tests**, **85**
 language and data acceptance checks, **100** on the figures.
 
 ---
@@ -321,7 +321,7 @@ language and data acceptance checks, **100** on the figures.
 
 ### Download it
 
-**[Download GAWP 1.102 for macOS](https://gawp.mdeller.com/download/GAWP-latest.zip)** — 28 MB,
+**[Download GAWP 1.102 for macOS](https://gawp.mdeller.com/download/GAWP-latest.zip)** — 27.6 MB,
 signed and **notarized by Apple**, no account of any kind needed. The same link
 and a per-version one live on
 **[gawp.mdeller.com](https://gawp.mdeller.com)**.

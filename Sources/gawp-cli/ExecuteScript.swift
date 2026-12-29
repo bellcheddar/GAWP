@@ -106,6 +106,24 @@ func executeScript(_ script: Script, to outPath: String,
                    figure figureIn: FigureAppearance,
                    stamp: ScriptStamp,
                    reportParity: Bool = false,
+                   // **`--annotate` FETCHES WHAT THE READER CANNOT COMPUTE.**
+                   //
+                   // Off by default, and that is not timidity: `ci.sh`
+                   // renders figures through this function, and `BUILD.md`
+                   // R7 is *"No network in tests. Fixtures are committed."*
+                   // Default-on would have put a KLIFS request in the
+                   // middle of the gate. See `FamilyAnnotations`.
+                   annotate: Bool = false,
+                   // **`--bare` LEAVES THE FURNITURE TO WHOEVER SHOWS IT.**
+                   //
+                   // The scale bar below is inked for the preset's ground,
+                   // which is white. Composited into the app's dark canvas
+                   // for a store screenshot it came out near-black on
+                   // black, magnified by the fit, and sitting under the
+                   // sequence panel — beside the app's own bar, which is
+                   // drawn for that canvas and in the right place. Two
+                   // bars, one of them unreadable.
+                   bare: Bool = false,
                    // **A REGENERATED SCRIPT IS A TRANSCRIPT, NOT AN
                    // AUTHOR.** The embedded script carries the opening
                    // default's `with shadows` already grafted onto the
@@ -131,6 +149,19 @@ func executeScript(_ script: Script, to outPath: String,
     // of the whole figure and the last statement wins, like every other
     // property, so there is nothing to interleave.
     var figure = figureIn
+    // **A BARE FIGURE IS GOING ONTO THE APP'S DARK CANVAS.**
+    //
+    // The preset's ground is white, because journals want white. The
+    // path-traced route leaves the ground transparent and composited
+    // cleanly; the RASTER route fills it, so `05-surface` — which tier C
+    // declines to trace, being an assembly — arrived as a white slab in a
+    // dark-mode screenshot. Two routes, two grounds, and only one of them
+    // showed up in a picture.
+    //
+    // `#0a0a0b` is the exact colour the composite puts behind the figure,
+    // so the letterbox and the figure's own ground are one continuous
+    // black rather than two blacks a few counts apart.
+    if bare { figure.background = "#0a0a0b" }
     var scene = SceneState()
     var loaded: Structure?
     var frozenBindings = 0
@@ -433,6 +464,31 @@ func executeScript(_ script: Script, to outPath: String,
                       + "and .mtz. The reader said: \(error)", to: &stdErr)
                 refusedAloud = true
                 continue
+            }
+            // **THE MOTIFS A KINASE KEEPS AT KLIFS.**
+            //
+            // `MMCIFReader` has already assigned motifs for every family
+            // GAWP reads out of the sequence; a kinase's live at a web
+            // service, so without this `colour the protein by motif` drew
+            // a grey cartoon here and nineteen coloured motifs in the app.
+            // One sentence, two surfaces, different pictures — found on
+            // 2026-12-29 making the store screenshots offscreen.
+            //
+            // Silent when it finds nothing: most structures are not
+            // kinases, and `klifsMotifs` returns nil rather than throwing
+            // for exactly that reason.
+            if annotate, read.motifs == nil {
+                let code = url.deletingPathExtension()
+                    .lastPathComponent.lowercased()
+                let chain = read.chains.first?.authAsymID ?? "A"
+                if let got = FamilyAnnotations.motifsSync(
+                    for: read, pdb: code, chain: chain) {
+                    read.apply(annotation: got)
+                    let kinds = Set(got.motifs.values).count
+                    print("motifs    \(kinds) \(got.source) motif(s) over "
+                          + "\(got.motifs.count) residue(s) for "
+                          + "\(code.uppercased())")
+                }
             }
             // EVERY STRUCTURE THE SCRIPT LOADS, KEYED BY ITS NAME.
             //
@@ -1617,7 +1673,19 @@ func executeScript(_ script: Script, to outPath: String,
     // ORIENT BEFORE FRAMING. The extent a camera must cover does not depend
     // on the direction it looks from; reading it the other way round would be
     // a trap to leave for later.
-    camera.orient(state.visiblePoints.map { SIMD3($0.x, $0.y, $0.z) })
+    // **AND THE BIOLOGY SAYS WHICH WAY IS UP.**
+    //
+    // The app orients with `LoadOrientation.upDirection` — Marc,
+    // 2026-12-23: *"The built-in 1bna structure should be vertically
+    // aligned with the DNA helical axis"* — and this called the overload
+    // WITHOUT the hint, so the tool framed by shape alone. 1BNA came out
+    // of `gawp-cli` lying across the diagonal while the same structure
+    // stood upright in the window: one structure, two binaries,
+    // different figures, and the store screenshot was rendered by this
+    // one. The same divergence as the motifs, found the same way.
+    let up = loaded.flatMap { LoadOrientation.upDirection($0) }
+    camera.orient(state.visiblePoints.map { SIMD3($0.x, $0.y, $0.z) },
+                  up: up)
     // Framed on the SCREEN extents, not on a bounding sphere: every figure
     // this tool exports is 4:3 (`height = width * 0.75` below), and fitting a
     // sphere to the height left the width mostly empty.
@@ -2728,7 +2796,12 @@ func executeScript(_ script: Script, to outPath: String,
         print("decoration \(phrase): \(why)", to: &stdErr)
     }
 
-    if let legend = state.legend {
+    // **`--bare` DROPS THE LEGEND TOO.** It is drawn as a filled box inked
+    // for the preset's white ground; composited into the dark canvas for a
+    // store screenshot it came through as a white slab over the figure,
+    // magnified by the fit and overhanging the sequence panel, beside the
+    // app's own legend saying the same three things. See `bare`.
+    if let legend = state.legend, !bare {
         // 7 pt, checked against §8 rather than assumed. The exporter already
         // refuses a label below the minimum; its own legend must not be the
         // one thing that bypasses the check.
@@ -2906,7 +2979,7 @@ func executeScript(_ script: Script, to outPath: String,
     //
     // From the same camera the figure was rendered with, so the bar
     // measures the figure rather than an assumption about it.
-    if loaded != nil, pointsPerAngstrom > 0 {
+    if loaded != nil, pointsPerAngstrom > 0, !bare {
         ScaleBarRenderer.draw(
             into: &pixels, width: plan.pixelWidth, height: height,
             pointsPerAngstrom: pointsPerAngstrom,
@@ -3078,6 +3151,27 @@ func locateStructure(_ name: String) -> URL? {
         for ext in readable {
             let u = root.appendingPathComponent(sub)
                 .appendingPathComponent("\(lower).\(ext)")
+            if fm.fileExists(atPath: u.path) { return u }
+        }
+    }
+    // **`GAWP_EXTRA_CIF` — A STRUCTURE THAT IS NOT A SAMPLE.**
+    //
+    // `fixtures/cif` is not merely where files live: it IS the advertised
+    // samples list, counted in the App Store description and shown in the
+    // app, so putting a structure there to make one picture adds a sample
+    // nobody asked for. The website's GLP-1R figures need 7LCJ, which is
+    // not a sample and should not become one, and `gawp-cli` does not
+    // fetch — it reads what is on disk, which is what keeps the gate
+    // offline (R7).
+    //
+    // So: one extra root, named by the environment, searched LAST, so it
+    // can never shadow a shipped fixture. Empty or unset and nothing
+    // changes, which is every run but the website's.
+    if let extra = ProcessInfo.processInfo.environment["GAWP_EXTRA_CIF"],
+       !extra.isEmpty {
+        let dir = URL(fileURLWithPath: extra)
+        for ext in readable {
+            let u = dir.appendingPathComponent("\(lower).\(ext)")
             if fm.fileExists(atPath: u.path) { return u }
         }
     }

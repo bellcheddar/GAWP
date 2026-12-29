@@ -742,6 +742,60 @@ struct GAWPApp: App {
     /// run, so what a user sees is always the real material.
     nonisolated(unsafe) static var isRenderingSnapshot = false
 
+    /// **A STORE SHOT IS A PICTURE OF THE APP, not a figure with context.**
+    ///
+    /// `isRenderingSnapshot` came to mean two unrelated things, and the
+    /// margin acted on both with one flag:
+    ///
+    /// 1. things `ImageRenderer` genuinely cannot draw — a `ScrollView`'s
+    ///    lazy contents, a `TextField`, real glass. Those must stand down
+    ///    to something the rasteriser can paint, in every snapshot.
+    /// 2. things judged to be *furniture* in a stored figure — the
+    ///    annotations, interactions and model panels, the subject chips,
+    ///    the ask box, the light/dark row. `MarginView` dropped all of
+    ///    them on the reasoning that *"a control nobody can click is
+    ///    furniture in a stored figure"*.
+    ///
+    /// Sound for a figure. Wrong for the App Store screenshots, which are
+    /// pictures of the whole app and had to be taken with a window capture
+    /// because of it — and a window capture needs an unlocked screen at
+    /// scale 2, which is why `04-gpcr-helices.png` sat blocked in
+    /// `STALE.md` from 2026-12-10.
+    ///
+    /// Marc, 2026-12-29, travelling with the screen off: *"i want full
+    /// independency from the screen going forward"*. So case 2 is now its
+    /// own flag and a store shot draws the furniture. Case 1 still keys
+    /// off `isRenderingSnapshot` and is unchanged.
+    nonisolated(unsafe) static var isStoreShot = false
+
+    /// **THE FIGURE CAME FROM A FILE, so it brought its own scale bar.**
+    ///
+    /// `storeFigure` renders inside this process and draws no furniture,
+    /// so the canvas overlay supplies the bar. A figure written by
+    /// `gawp-cli run --export` has already had one drawn into it, by a
+    /// renderer that knows the actual points-per-angstrom of those pixels
+    /// — and the overlay's own number comes from `engine`'s camera, which
+    /// an `ImageRenderer` pass does not have. Two bars, and the one the
+    /// app drew was the guess.
+    nonisolated(unsafe) static var snapshotFigureIsSupplied = false
+
+    /// **WHICH MARGIN PANEL A STORE SHOT OPENS — `--panel <name>`.**
+    ///
+    /// The column is an accordion: one section at a time, `features` by
+    /// default. A reader opens the one they want; a snapshot has no
+    /// reader, so every store shot came out with the chat open and the
+    /// rest collapsed to headings.
+    ///
+    /// That is what `03-contacts.png` IS. Its script is `02`'s with a
+    /// different `look at` — the picture is not the difference, the open
+    /// **interactions** panel is, listing 29 hydrogen bonds, 9
+    /// hydrophobic contacts, 3 salt bridges and a π-cation. Without this
+    /// the third screenshot was the second one again.
+    ///
+    /// A `MarginSection` name, so the flag cannot ask for a panel that
+    /// does not exist.
+    nonisolated(unsafe) static var snapshotPanel: MarginSection?
+
     /// The command line to draw as TEXT during a snapshot, since a
     /// `TextField` is a representable `ImageRenderer` cannot draw either.
     /// Nil in every normal run; empty string means "show the placeholder".
@@ -778,6 +832,21 @@ struct GAWPApp: App {
               i + 1 < args.count else { return }
         let path = args[i + 1]
         GAWPApp.isRenderingSnapshot = true
+        GAWPApp.isStoreShot = wantsStore
+        if let p = args.firstIndex(of: "--panel"), p + 1 < args.count {
+            guard let section = MarginSection(rawValue: args[p + 1]) else {
+                let names = MarginSection.allCases
+                    .map(\.rawValue).joined(separator: ", ")
+                let why = """
+                    '\(args[p + 1])' is not a margin panel. It is one of: \
+                    \(names).
+
+                    """
+                FileHandle.standardError.write(Data(why.utf8))
+                exit(1)
+            }
+            GAWPApp.snapshotPanel = section
+        }
         // **THE MARGIN GETS THE SCRIPT A SNAPSHOT WAS GIVEN.** `--script` is
         // handled by the live app in `onAppear`, which never runs for an
         // `ImageRenderer` pass, so without this the column is empty in every
@@ -790,6 +859,13 @@ struct GAWPApp: App {
                 .split(separator: "\n", omittingEmptySubsequences: false)
                 .map(String.init)
                 .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+                // **A COMMENT IS NOT A STATEMENT.** `03-contacts.gawp`
+                // opens with `# shots: --panel interactions`, and the
+                // margin printed it as line 1 of the script: a store
+                // screenshot showing the app being told how to take the
+                // screenshot.
+                .filter { !$0.trimmingCharacters(in: .whitespaces)
+                              .hasPrefix("#") }
             if ProcessInfo.processInfo.environment["GAWP_ARGV_DEBUG"] != nil {
                 FileHandle.standardError.write(Data(
                     "margin \(GAWPApp.snapshotScript?.count ?? -1) line(s)\n"
@@ -880,6 +956,33 @@ struct GAWPApp: App {
             size = parsed
         }
         if wantsStore {
+            // **`--figure <png>` MAKES THIS A GENERATOR INSTEAD OF ONE
+            // PICTURE — 2026-12-29.**
+            //
+            // Marc, travelling: *"the screen is off, do the screenshots
+            // using another method"*. There was no other method: every
+            // store capture came from `shots.sh`, which needs a window that
+            // can take focus, and `resources/appstore/screenshots/STALE.md`
+            // had been recording that exact blocker since 2026-12-10.
+            //
+            // This path never needed the screen. `ImageRenderer` draws the
+            // real view tree at scale 2 whatever the display is, so
+            // 1440x900 points is the 2880x1800 the store asks for even on a
+            // 1920x1080 panel at scale 1. What it could not do is draw a
+            // DIFFERENT figure: the script and the structure below were
+            // hard-coded, so the flag could only ever produce the same
+            // image of 1UBQ.
+            //
+            // So the figure is rendered by the CLI — `gawp-cli run
+            // <shot>.gawp --export …`, the path the gate already exercises
+            // — and handed here. That matters for fidelity, not just
+            // convenience: `storeFigure` below applies statements to a
+            // `SceneState` and knows nothing of `look at …` or `select …`,
+            // so rendering 02-ligand here would frame the whole kinase
+            // where the shot wants the pocket, and silently drop 01's
+            // selection. The CLI runs the whole script through the real
+            // executor.
+            //
             // **THE MARGIN SHOWS THE SCRIPT THAT MADE THE FIGURE.**
             //
             // `storeFigure` renders from `storeShotScript`, so feeding the
@@ -887,15 +990,96 @@ struct GAWPApp: App {
             // image: the column read "show the protein as cartoon in light
             // grey" beside a figure coloured by rainbow. A screenshot whose
             // words contradict its picture is worse than one with no words.
-            GAWPApp.snapshotScript = Self.storeShotScript
+            // That hazard is what made the hard-coding look deliberate —
+            // and the fix for it is not to pin one script, it is to take
+            // BOTH from the same file, which is what happens below.
+            //
+            // `--figure` is read by NAME and must come after the three
+            // positionals (`<path> <scheme> <size>`), because the size is
+            // still `args[i + 3]`.
+            let figureArg: String? = args.firstIndex(of: "--figure").flatMap {
+                $0 + 1 < args.count ? args[$0 + 1] : nil
+            }
+            let supplied = GAWPApp.snapshotScript ?? []
+            let usingSupplied = figureArg != nil && !supplied.isEmpty
+            // The `load` line names the structure and is not a scene
+            // statement; the rest are.
+            func isLoad(_ line: String) -> Bool {
+                line.trimmingCharacters(in: .whitespaces)
+                    .lowercased().hasPrefix("load ")
+            }
+            let shotLines: [String] = usingSupplied
+                ? supplied.filter { !isLoad($0) }
+                : Self.storeShotScript
+            // Broken out because the compiler would not type-check it as
+            // one chained expression.
+            func loadedStructureID() -> String {
+                guard usingSupplied,
+                      let line = supplied.first(where: isLoad)
+                else { return "1ubq" }
+                let trimmed = line.trimmingCharacters(in: .whitespaces)
+                let after = String(trimmed.dropFirst(5))
+                let name = after.trimmingCharacters(in: .whitespaces)
+                return name.isEmpty ? "1ubq" : name.lowercased()
+            }
+            let structureID: String = loadedStructureID()
+            if !usingSupplied { GAWPApp.snapshotScript = Self.storeShotScript }
             // The PANEL's structure must be the one the FIGURE was rendered
             // from, or the image puts one chain's sequence under another's
             // picture.
-            GAWPApp.snapshotStructure = try? StructureFile.read(
-                contentsOf: URL(fileURLWithPath: "fixtures/cif/1ubq.cif"))
+            // `GAWP_EXTRA_CIF` is searched LAST, so it can never shadow a
+            // shipped fixture. It exists because the website's GLP-1R
+            // figures need 7LCJ and 7LCJ is not a sample: `fixtures/cif`
+            // IS the advertised samples list, counted in the store
+            // description. Same hook as `locateStructure` in `gawp-cli`,
+            // and the generator stages the file inside the container,
+            // because a sandboxed app cannot read the project tree.
+            let extraRoot = ProcessInfo.processInfo
+                .environment["GAWP_EXTRA_CIF"]
+                .flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
+            let fixtureRoots = [
+                Bundle.main.resourceURL?
+                    .appendingPathComponent("fixtures/cif"),
+                URL(fileURLWithPath: "fixtures/cif"),
+                extraRoot,
+            ].compactMap { $0 }
+            GAWPApp.snapshotStructure = fixtureRoots.lazy
+                .map { $0.appendingPathComponent("\(structureID).cif") }
+                .first { FileManager.default.fileExists(atPath: $0.path) }
+                .flatMap { try? StructureFile.read(contentsOf: $0) }
+            // **AND THE MOTIFS, so the margin agrees with the figure.**
+            //
+            // `MMCIFReader` assigns a family's motifs at read time, but a
+            // kinase's are KLIFS's. Without this the figure beside the
+            // column was coloured by nineteen pocket motifs while `in
+            // force` read `colour the protein by motif · not drawn` —
+            // and the margin was RIGHT: `ColourScheme.indices` asks the
+            // structure, and this structure had none.
+            //
+            // Behind `--annotate`, as in the tool, so no test reaches the
+            // network. See `FamilyAnnotations`.
+            if args.contains("--annotate"),
+               var st = GAWPApp.snapshotStructure, st.motifs == nil {
+                let chain = st.chains.first?.authAsymID ?? "A"
+                if let got = FamilyAnnotations.motifsSync(
+                    for: st, pdb: structureID, chain: chain) {
+                    st.apply(annotation: got)
+                    GAWPApp.snapshotStructure = st
+                }
+            }
+            if GAWPApp.snapshotStructure == nil {
+                let why = """
+                    no bundled structure '\(structureID)' for the store \
+                    shot: the script's `load` line must name a structure in \
+                    fixtures/cif, because this renders with no network.
+
+                    """
+                FileHandle.standardError.write(Data(why.utf8))
+                exit(1)
+            }
             if let st = GAWPApp.snapshotStructure {
                 var built = JournalledScene()
-                let shot = Self.storeShotScript.compactMap {
+                let shot = shotLines.compactMap {
                     try? Canon.parse($0)
                 }
                 for parsed in shot { built.apply(parsed) }
@@ -916,15 +1100,41 @@ struct GAWPApp: App {
                 }
                 applyGrafts(look.graft, to: shot, in: &built)
                 GAWPApp.snapshotScene = built
+                if ProcessInfo.processInfo.environment["GAWP_ARGV_DEBUG"]
+                    != nil {
+                    let a = shotLines.count
+                    let b = shot.count
+                    let c = built.scene.script.count
+                    let d = "shotlines=\(a) parsed=\(b) scene=\(c) id=\(structureID)\n"
+                    FileHandle.standardError.write(Data(d.utf8))
+                }
             }
             // THE FIGURE FIRST, because the chrome render reads the static.
             // A failure here is reported and NOT papered over: a store
             // screenshot with a placeholder in it is exactly what this flag
             // exists to stop, so it must not be written at all.
             do {
-                GAWPApp.snapshotFigure = try GAWPApp.storeFigure(
-                    size: size, scheme: scheme)
-                GAWPApp.snapshotUtterance = GAWPApp.storeShotScript.last ?? ""
+                if let fp = figureArg {
+                    guard let img = GAWPApp.figureImage(atPath: fp) else {
+                        let why = """
+                            could not read the figure '\(fp)' for the \
+                            store shot. It is written by `gawp-cli run \
+                            <shot>.gawp --export … --out <png>`; a missing \
+                            or unreadable one must not be papered over \
+                            with the canned figure, which would publish a \
+                            picture of the wrong structure.
+
+                            """
+                        FileHandle.standardError.write(Data(why.utf8))
+                        exit(1)
+                    }
+                    GAWPApp.snapshotFigure = img
+                    GAWPApp.snapshotFigureIsSupplied = true
+                } else {
+                    GAWPApp.snapshotFigure = try GAWPApp.storeFigure(
+                        size: size, scheme: scheme)
+                }
+                GAWPApp.snapshotUtterance = shotLines.last ?? ""
             } catch {
                 FileHandle.standardError.write(Data((
                     "could not render the figure for the store shot: "
@@ -935,6 +1145,19 @@ struct GAWPApp: App {
         let wrote = GAWPApp.renderChrome(to: path, scheme: scheme,
                                          size: size)
         exit(wrote ? 0 : 1)
+    }
+
+    /// A figure rendered elsewhere, for `--storeshot --figure`.
+    ///
+    /// Returns nil rather than a blank image for anything that is not a
+    /// readable bitmap: the caller exits on nil, because a store screenshot
+    /// with an empty canvas in it is the failure `--storeshot` exists to
+    /// prevent.
+    static func figureImage(atPath path: String) -> CGImage? {
+        guard let src = CGImageSourceCreateWithURL(
+                  URL(fileURLWithPath: path) as CFURL, nil),
+              CGImageSourceGetCount(src) > 0 else { return nil }
+        return CGImageSourceCreateImageAtIndex(src, 0, nil)
     }
 
     /// `WxH` in points, or nil. Rejects zero and negative dimensions, since a
@@ -2201,8 +2424,28 @@ struct ShellView: View {
     }
 
     /// `--script <file>` runs each line through `submit(_:)` and exits.
+    ///
+    /// **NOT WHEN A SNAPSHOT IS BEING RENDERED, because `--script` means
+    /// two different things and they were racing each other.**
+    ///
+    /// To `--screenshot` and `--storeshot`, `--script` is the script the
+    /// MARGIN shows. To this, it is a harness instruction: run every line
+    /// and exit with the number that did nothing. Both read the same flag,
+    /// and `renderChrome` renders a `ShellView`, whose `onAppear` starts
+    /// the second one — so the snapshot was in a race with an `exit()`.
+    ///
+    /// It was won by whichever finished first, which is why it looked
+    /// fine. `05-surface` is slower to build than the others, lost the
+    /// race on 2026-12-29, and the app exited 0 having written no image;
+    /// the generator then copied the PREVIOUS shot still in the container
+    /// and published a picture of 4AMJ as `05-surface.png`, at the right
+    /// size and past every check.
+    ///
+    /// The snapshot wins by construction now, rather than by being quick.
     private var scriptPath: String? {
         let args = CommandLine.arguments
+        guard !args.contains("--storeshot"),
+              !args.contains("--screenshot") else { return nil }
         guard let i = args.firstIndex(of: "--script"), i + 1 < args.count
         else { return nil }
         return args[i + 1]
@@ -3166,8 +3409,25 @@ struct ShellView: View {
                     // mentions it. It is the ABSENCE of a structure, and
                     // `SplashDoors` draws on exactly that — so this is its
                     // complement and the two cannot disagree.
+                    // **`shownStructure`, NOT `structure` — 2026-12-29.**
+                    //
+                    // This read the raw `@State`, which an `ImageRenderer`
+                    // pass never fills, so the ENTIRE right-hand column was
+                    // absent from every chrome render: no on-device model,
+                    // no GPU meter, no `in force`, no annotations, no
+                    // interactions. The store screenshots were taken with a
+                    // window capture, so nobody saw it there; what it broke
+                    // was the instrument this project uses to look at its
+                    // own interface, and it broke it silently, by drawing a
+                    // narrower app instead of failing.
+                    //
+                    // `shownStructure` is the same fallback the sequence
+                    // panel, the ribbon and the sites row have used since
+                    // 2026-11-26 — which is why those DID appear in a
+                    // snapshot and this did not. One surface out of step
+                    // with four.
                     if workspace == .canvas, scriptVisible,
-                       structure != nil {
+                       shownStructure != nil {
                         marginColumn
                             // **UP TO THE TOP OF THE CANVAS, which it did
                             // not reach.** Marc, 2026-12-02: *"increase
@@ -6830,12 +7090,13 @@ struct ShellView: View {
             script: GAWPApp.snapshotScript ?? scene.scene.script,
             theme: theme,
             snapshot: GAWPApp.isRenderingSnapshot,
+            storeShot: GAWPApp.isStoreShot,
             notices: rendererNotices,
             // **DERIVED ON EVERY DRAW.** Item 10, option E: never stored,
             // because a stored summary is a second copy of the truth and
             // disagrees the first time something changes without going
             // through it.
-            state: MarginState.rows(of: shownScene, in: structure),
+            state: MarginState.rows(of: shownScene, in: shownStructure),
             // **THE STATEMENT OPENS THE TAB.** The canvas overlay it
             // used to drive is deleted; this is what keeps `show the
             // ramachandran` meaning something. See `ramachandranAsked`.
@@ -6857,15 +7118,16 @@ struct ShellView: View {
             onNotice: { recordNotices($0) },
             annotations: marginAnnotationChips,
             interactions: marginInteractions,
-            modelRows: structure.map { ModelDetails.all(of: $0) } ?? [],
-            modelSummary: structure.map { ModelDetails.summary(of: $0) } ?? "",
+            modelRows: shownStructure.map { ModelDetails.all(of: $0) } ?? [],
+            modelSummary: shownStructure
+                .map { ModelDetails.summary(of: $0) } ?? "",
             offline: !FileRequests.shared.networkReachable,
             // **THE SIX-FEATURE PANEL'S DATA.** Marc, 2026-12-02. The
             // header comes with the structure — `MMCIFReader` has set it
             // since Phase 1 — and the contact rows come from the same
             // `marginInteractions` the panel above already draws the
             // counts of, so neither costs a second computation.
-            header: structure?.header,
+            header: shownStructure?.header,
             contacts: marginContacts,
             ligandHalos: marginLigandHalos,
             // The same points the ⌘R overlay draws, already computed and
@@ -6954,8 +7216,12 @@ struct ShellView: View {
     @State private var defaultColourLine: String?
 
     private var marginAnnotationChips: [MarginPanels.Chip] {
-        guard let s = structure else { return [] }
-        return MarginPanels.structureChips(derivedSites, in: s)
+        // `shownStructure`/`shownSites`, so a chrome render draws these.
+        // See the margin's own gate: the raw `@State` is empty in an
+        // `ImageRenderer` pass, which is why the annotations panel was
+        // blank in every store screenshot taken offscreen.
+        guard let s = shownStructure else { return [] }
+        return MarginPanels.structureChips(shownSites, in: s)
             + MarginPanels.pdbChips(s.depositedSites, in: s)
             // **THE SEQUENCE-COMPUTED FAMILIES, which had no row at all.**
             // Empty unless a computed family won, so this never competes
@@ -7470,7 +7736,7 @@ struct ShellView: View {
     /// the crystallisation additives rather than hiding them, because any
     /// of them can be the subject of a structure.
     private var marginLigands: [LigandChoice.Candidate] {
-        guard let s = structure else { return [] }
+        guard let s = shownStructure else { return [] }
         if interactionCache.ligandRevision == structureRevision {
             return interactionCache.ligands
         }
@@ -7500,7 +7766,7 @@ struct ShellView: View {
     /// all of them at once; `LigandContacts.halos` keeps only the residue
     /// being drawn, which is why it takes the number and the chain.
     private var marginLigandHalos: [LigandContacts.Halo] {
-        guard let s = structure else { return [] }
+        guard let s = shownStructure else { return [] }
         let ranked = marginLigands
         guard !ranked.isEmpty else { return [] }
         let shown = ranked[min(ligandIndex, ranked.count - 1)]
@@ -7510,7 +7776,7 @@ struct ShellView: View {
     }
 
     private var marginContacts: [ContactTable.Row] {
-        guard let s = structure else { return [] }
+        guard let s = shownStructure else { return [] }
         return ContactTable.rows(of: marginInteractions, in: s)
     }
 
@@ -7525,7 +7791,7 @@ struct ShellView: View {
     }
 
     private func computeInteractions() -> [Interactions.Kind] {
-        guard let s = structure else { return [] }
+        guard let s = shownStructure else { return [] }
         var ligand = Selection(universe: s.atomCount)
         var environment = Selection(universe: s.atomCount)
         for i in 0..<s.atomCount {
@@ -8182,6 +8448,33 @@ struct ShellView: View {
     /// with it, through `Structure.annotateRSCC`.
     private func annotateDensity() {
         guard let v = volumeMap else {
+            structures.clearRSCC()
+            return
+        }
+        // **RSCC IS NOT DEFINED AGAINST A DIFFERENCE MAP, and it was being
+        // computed against one.**
+        //
+        // There was no guard on WHICH map this is, so clicking the density
+        // key's difference row recomputed every residue's real-space
+        // correlation against mFo-DFc. That is not a slower answer, it is a
+        // WRONG one, and wrong in the direction that matters: a difference
+        // map is near zero exactly where the model already explains the
+        // data, so a residue the evidence supports best correlates with
+        // nothing and scores LOWEST. The selection `residues not well
+        // supported by density` and the colouring `colour the protein by
+        // RSCC` both read this, so a good model looked unsupported for as
+        // long as the difference map was the one on screen.
+        //
+        // Found while chasing 38 s that bundling 1ATP's maps added to the
+        // interaction stage: with both maps local, the switch to the
+        // difference map reliably fired a million-point lattice walk that a
+        // flaky network fetch had been hiding. The cost is what drew
+        // attention; the number is the defect.
+        //
+        // A map the USER opened is left alone: `mapURL` says where it came
+        // from and nothing says what it contains, so refusing to score it
+        // would be guessing about their file.
+        if fetchedMapKind == .difference, mapURL == nil {
             structures.clearRSCC()
             return
         }
@@ -9130,9 +9423,94 @@ struct ShellView: View {
                  + "its id, or open a CCP4, MRC or MTZ file.")
             return
         }
-        guard let cache = Self.structureCache() else { return }
         let kind = wanted
         let endpoint = kind == .difference ? "difference" : "2fofc"
+        // **THE BUILT-IN EXAMPLES CARRY THEIR OWN MAPS, so Density on one
+        // is instant and works with the network off.**
+        //
+        // Marc, 2026-12-29: *"Keep the built-in examples with the electron
+        // density data so they load faster."* All six front-page examples
+        // ship their 2mFo-DFc map, 13.5 MB in total, paid for many times
+        // over by the 64.8 MB of unused corpus that came out of the bundle
+        // the same day. 1IGT and 6XOX could not be given one at all, which
+        // is why they are no longer the antibody and the GPCR — see
+        // `SplashDoors.featuredStructures`.
+        //
+        // **THE DIFFERENCE MAPS DO NOT SHIP, and that is a measurement
+        // rather than a preference.** They did at first. With both maps of
+        // an entry local, the 1ATP interaction stage went from 137 s to
+        // 175 s against a 180 s hang detector and the gate killed it under
+        // load: the density check reliably built six isosurface fields
+        // where an unreliable fetch had let it build two. Main map alone,
+        // that stage is 130 s — under the original baseline, because
+        // `show` is now instant while the switch still fetches. So the
+        // difference map takes the `kind == .difference` path below, as it
+        // always did.
+        //
+        // Read BEFORE the policy and the fetcher are built, because the
+        // point is to do no network work at all, not to do it from a cache.
+        if let res = Bundle.main.resourceURL {
+            let name = kind == .difference ? "\(id.lowercased())_diff"
+                                           : id.lowercased()
+            let local = res
+                .appendingPathComponent("fixtures/maps/deposited")
+                .appendingPathComponent("\(name).ccp4")
+            if FileManager.default.fileExists(atPath: local.path) {
+                // **OFF THIS TURN OF THE MAIN ACTOR, which is not a
+                // nicety — it is the difference between two fields and
+                // four.**
+                //
+                // The first version did the read and the `rebuildFromScript`
+                // RIGHT HERE, synchronously. The fetched path below reaches
+                // its rebuild only after an `await`, so by then
+                // `fetchMapIfNeeded` has returned; doing it inline instead
+                // re-enters the rebuild from inside the function the rebuild
+                // itself reaches, and every density field was built twice.
+                //
+                // Measured on 1ATP's interaction checks: bundled and inline,
+                // "the slide built 4 field(s)" with show 12.7 s, switch
+                // 59.1 s, slide 42.7 s; with the maps taken back out, 2
+                // fields and 6.6 / 6.1 / 15.2. It read as the 60 s
+                // `MarchingCubes` stall coming back and was nothing of the
+                // kind -- the same work, done twice, in a path that had
+                // just become fast enough for the doubling to fit inside
+                // the 180 s hang detector instead of tripping it.
+                //
+                // `mapFetchInFlight` is set before the hop for the same
+                // reason the fetched path sets it: the guards above are on
+                // the MAP, and between this turn and the next there is no
+                // map yet.
+                mapFetchInFlight = true
+                Task { @MainActor in
+                    defer { mapFetchInFlight = false }
+                    guard let data = try? Data(contentsOf: local),
+                          let v = try? MapReader().read(data) else {
+                        // A bundled file that will not parse is a broken
+                        // build, not an entry without a map, and saying so
+                        // is better than silently falling through to a
+                        // download that will succeed and hide it.
+                        note("The bundled \(kind.rawValue) map for "
+                             + "\(id.uppercased()) did not read. This is a "
+                             + "packaging fault rather than a fact about "
+                             + "the entry.")
+                        return
+                    }
+                    volumeMap = v
+                    fetchedMapKind = kind
+                    annotateDensity()
+                    // The same replay the fetched path needs, and for the
+                    // same reason: the scene was built before the map
+                    // existed.
+                    rebuildFromScript()
+                    note("\(kind.rawValue) map for \(id.uppercased()), "
+                         + "bundled · \(v.columns)×\(v.rows)×\(v.sections) "
+                         + "grid, σ \(String(format: "%.3f", v.sigma))")
+                    structureRevision += 1
+                }
+                return
+            }
+        }
+        guard let cache = Self.structureCache() else { return }
         let fetching = "\(kind.rawValue) map"
         mapFetchInFlight = true
         Task { @MainActor in
@@ -16271,9 +16649,25 @@ struct CanvasWorkspace: View {
                     ZStack {
                         Color(.sRGB, red: 10 / 255, green: 10 / 255,
                               blue: 11 / 255)
+                        // **FITTED TO WHAT IS VISIBLE, not to the window.**
+                        //
+                        // The canvas is full bleed: it runs under the
+                        // floating strip at the bottom, so fitting the
+                        // figure to the frame centred it behind the
+                        // sequence panel. A third of 1HHO's surface was
+                        // under the ribbon and the rest read as a crop,
+                        // where the figure itself is the whole molecule
+                        // with room around it.
+                        //
+                        // `bottomInset` is the strip's own measured height
+                        // — the same number the scale bar and the zoom
+                        // control are placed by, so the figure cannot come
+                        // to disagree with them about where the canvas
+                        // ends.
                         Image(decorative: shot, scale: 2)
                             .resizable()
                             .aspectRatio(contentMode: .fit)
+                            .padding(.bottom, bottomInset)
                     }
                     .clipped()
                 } else {
@@ -16657,6 +17051,12 @@ struct CanvasWorkspace: View {
                 // **AND NOT UNDER THE HELP PAGE.** Help covers the
                 // canvas; a scale bar and a colour legend drawn over it
                 // describe a figure the reader cannot see.
+                // **THE APP DRAWS THE BAR, THE FIGURE DOES NOT.** A
+                // supplied figure is rendered with `--bare` for exactly
+                // this reason: its own bar is inked for the export's white
+                // ground and placed by the figure's bounds, so on a dark
+                // canvas it came out black-on-black and under the sequence
+                // panel. See `snapshotFigureIsSupplied`.
                 if !requests.showingHelp,
                    structure != nil || GAWPApp.snapshotFigure != nil {
                 GeometryReader { geo in
@@ -17223,6 +17623,38 @@ struct CanvasWorkspace: View {
                         InteractionTest.tracedSamples = {
                             engine.accumulation?.samples ?? 0
                         }
+                        // **THE GEOMETRY THE TRACER ACTUALLY HOLDS.**
+                        // Read back from the acceleration structure's own
+                        // counts, which is the one reading the speckle hunt
+                        // never took: every mesh figure so far came from
+                        // the scene, which is the rasteriser's side.
+                        // **HOW MANY SAMPLER INDICES THE SETTLE USED, and
+                        // whether any arrived twice.** A repeated index is
+                        // a repeated pixel jitter, lamp point and first
+                        // bounce: the accumulator averages it in as though
+                        // it were new information, and it is not.
+                        // **WHETHER ANY SAMPLE CAME BACK NOT-A-NUMBER.**
+                        // See `RayTracedTierC.faultCounts`.
+                        InteractionTest.faultReading = {
+                            guard let t = engine.tracer else { return "none" }
+                            let f = t.faultCounts
+                            let sl = t.slotFaults
+                            return "\(f.total) non-finite "
+                                + "(r \(f.r), g \(f.g), b \(f.b)), "
+                                + "slots \(sl.over) over 255, \(sl.nan) NaN"
+                        }
+                        InteractionTest.faultCount = {
+                            guard let t = engine.tracer else { return 0 }
+                            let f = t.faultCounts
+                            let sl = t.slotFaults
+                            return f.total + sl.over + sl.nan
+                        }
+                        InteractionTest.tracedGeometryReading = {
+                            guard let t = engine.tracer else { return "none" }
+                            return "\(t.ribbonTriangles)t ribbon, "
+                                + "\(t.atomCount) atoms, \(t.bondCount) bonds, "
+                                + "build \(t.buildCount)"
+                        }
                         InteractionTest.ribbonMeshReading = {
                             guard let r = engine.scene?.ribbon,
                                   let vb = r.vertices, r.vertexCount > 0
@@ -17448,15 +17880,25 @@ struct CanvasWorkspace: View {
             // Last in the chain rather than a guard on each of those: one
             // rule in one place, and a seventh overlay added tomorrow
             // cannot forget to hide itself.
+            // **A SNAPSHOT MAY SHOW THESE TWO, because only a flag can
+            // have asked for them — 2026-12-29.**
+            //
+            // Both were suppressed whenever a snapshot figure existed, and
+            // `--storeshot` ALWAYS makes one, so `08-help.png` could not
+            // be taken by the store-shot path at all: it came out as the
+            // canned figure with no help page over it. In a snapshot
+            // nobody can click, so `showingHelp` is true only because
+            // `--helppage` was passed — which is the eighth screenshot
+            // asking for exactly this. See `FileRequests.showingHelp`,
+            // whose own header records that 08's script was EMPTY and the
+            // picture had been taken by hand.
             .overlay {
-                if requests.showingAbout,
-                   GAWPApp.snapshotFigure == nil {
+                if requests.showingAbout {
                     AboutCard(theme: theme,
                               onClose: { requests.showingAbout = false })
                         .frame(maxWidth: .infinity, maxHeight: .infinity,
                                alignment: .center)
-                } else if requests.showingHelp,
-                          GAWPApp.snapshotFigure == nil {
+                } else if requests.showingHelp {
                     HelpPage(theme: theme, onStatement: {
                         requests.showingHelp = false
                         onStatement($0)

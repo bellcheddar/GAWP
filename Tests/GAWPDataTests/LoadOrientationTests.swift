@@ -193,3 +193,61 @@ struct PoreOrientationTests {
                 "crambin gained an up direction, so the rule is now guessing from shape")
     }
 }
+
+/// **A FETCHED ANNOTATION CARRIES ITS SOURCE, or it orients nothing.**
+///
+/// The defect these cover shipped in two places at once and was invisible
+/// to every existing test, because every existing test sets `motifs` and
+/// `motifSource` together — which is exactly what the production paths did
+/// not do. See `Structure.apply(annotation:)`.
+@Suite("a fetched annotation carries its source")
+struct AnnotationSourceTests {
+    /// The same six KLIFS positions the kinase test uses, so this measures
+    /// the assignment and not the mapping.
+    static func motifs(in s: Structure) -> [Int: String] {
+        MotifGrouping.map(klifs: [
+            KlifsPosition(label: "I.1", residue: 47),
+            KlifsPosition(label: "g.l.4", residue: 50),
+            KlifsPosition(label: "αC.28", residue: 84),
+            KlifsPosition(label: "hinge.46", residue: 121),
+            KlifsPosition(label: "DFG.81", residue: 184),
+            KlifsPosition(label: "xDFG.80", residue: 183),
+        ], in: s, chain: "E")
+    }
+
+    @Test("applying an annotation sets both fields, so orientation works")
+    func applySetsBoth() throws {
+        var s = try LoadOrientationTests.kinase()
+        let got = (motifs: Self.motifs(in: s), source: "KLIFS")
+        try #require(!got.motifs.isEmpty, "the fixture named no motifs")
+
+        // **THE INVERTED CHECK FIRST.** Assign the residues the way both
+        // store-shot paths used to, and nothing orients — the bug as it
+        // shipped, reproduced, so the assertion below cannot pass for some
+        // other reason.
+        var wrong = s
+        wrong.motifs = got.motifs
+        #expect(LoadOrientation.upDirection(wrong) == nil,
+                """
+                motifs without a source oriented something, so this no \
+                longer reproduces the defect it was written for
+                """)
+
+        s.apply(annotation: got)
+        #expect(s.motifSource == "KLIFS")
+        #expect(s.motifs?.count == got.motifs.count)
+        _ = try #require(LoadOrientation.upDirection(s),
+                         "a sourced annotation did not orient")
+    }
+
+    /// An empty map must not claim a source: a failed fetch returning no
+    /// residues would otherwise label the structure as annotated by a
+    /// database that said nothing.
+    @Test("an empty annotation changes nothing")
+    func emptyChangesNothing() throws {
+        var s = try LoadOrientationTests.kinase()
+        s.apply(annotation: (motifs: [:], source: "KLIFS"))
+        #expect(s.motifSource == nil)
+        #expect(s.motifs == nil)
+    }
+}

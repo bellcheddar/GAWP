@@ -118,6 +118,55 @@ struct BuildEightySevenMotifTests {
         }
     }
 
+    /// **AND THE SAME OF THE ONE THAT REPLACED IT — 2026-12-29.**
+    ///
+    /// 5DK3 is pembrolizumab, a full-length IgG4, and it became the
+    /// built-in antibody because 1IGT has no deposited structure factors
+    /// and so can never show its own density. The Y and the CDRs are what
+    /// Marc asked the antibody example for, so both are checked here
+    /// rather than assumed to carry over from a different isotype.
+    ///
+    /// **THE COUNT AND THE PLACEMENT, NOT A REMEMBERED SEQUENCE.** 1IGT's
+    /// test above pins six letter strings because they were checked
+    /// against IMGT's published assignment. Pinning whatever this code
+    /// currently emits for 5DK3 would assert nothing except that it has
+    /// not changed, so what is asserted is the thing that would actually
+    /// be wrong: three CDRs on each of the four chains of the two Fvs, and
+    /// each one a plausible loop rather than an empty region.
+    @Test("5DK3's four chains each carry their three CDRs")
+    func theNewBuiltInAntibody() throws {
+        let s = try Self.read("5dk3")
+        let source = try #require(s.motifSource,
+                                  "5DK3 carries no motif source at all")
+        #expect(source.contains("Fv (IMGT)"),
+                "5DK3 is pembrolizumab and its source reads \(source)")
+        var perChain: [Int: Set<String>] = [:]
+        let motifs = s.motifs ?? [:]
+        for (i, name) in motifs where name.hasPrefix("CDR-") {
+            guard s.residues.indices.contains(i) else { continue }
+            perChain[s.residues[i].chainIndex, default: []].insert(name)
+        }
+        let carrying = perChain.filter { $0.value.count == 3 }
+        let tally = perChain
+            .sorted { $0.key < $1.key }
+            .map { "chain \($0.key): \($0.value.sorted().joined(separator: " "))" }
+            .joined(separator: ", ")
+        #expect(carrying.count == 4,
+                """
+                5DK3 is an intact IgG — two Fvs, so four chains with three \
+                CDRs each. Found \(carrying.count) such chains: \(tally)
+                """)
+        for (chain, names) in perChain {
+            let light = names.allSatisfy { $0.hasPrefix("CDR-L") }
+            let heavy = names.allSatisfy { $0.hasPrefix("CDR-H") }
+            #expect(light || heavy,
+                    """
+                    5DK3 chain \(chain) carries \(names.sorted()), which \
+                    mixes heavy and light CDRs on one chain
+                    """)
+        }
+    }
+
     /// **CDR2 IS NO LONGER REFUSED BY NAME.** The refusal table answered
     /// `select CDR-H2` with a paragraph about why GAWP would not guess it.
     /// A name that is now computed must not still be refused, or the
@@ -180,6 +229,74 @@ struct AntibodyOrientationTests {
     /// Fab — the entry's computed family reads `Fv (IMGT) + charge-relay
     /// triad`. Standing that structure on its antibody would be a rule
     /// turning the subject to suit an accessory.
+    /// **THE SAME MEASUREMENT ON THE ANTIBODY THAT SHIPS — 2026-12-29.**
+    ///
+    /// Identical in method to the 1IGT test above, and deliberately not
+    /// merged with it: when the built-in changed, the question "does the
+    /// Y still stand up" had to be answered for the new entry rather than
+    /// inherited from the old one's green test.
+    @Test("5DK3's axis puts the CDRs at the top")
+    func theNewYStandsUp() throws {
+        let s = try Self.read("5dk3")
+        let axis = try #require(LoadOrientation.upDirection(s),
+                                "5DK3 got no up direction at all")
+        var cdr: [Float] = [], all: [Float] = []
+        let motifs = s.motifs ?? [:]
+        for i in 0..<s.residues.count {
+            guard let ca = LoadOrientation.alphaCarbon(of: i, in: s)
+            else { continue }
+            let t = simd_dot(ca, axis)
+            all.append(t)
+            if motifs[i]?.hasPrefix("CDR-") == true { cdr.append(t) }
+        }
+        #expect(!cdr.isEmpty, "5DK3's axis test found no CDRs to place")
+        let lo = all.min() ?? 0, hi = all.max() ?? 1
+        let mean = cdr.reduce(0, +) / Float(max(cdr.count, 1))
+        let where_ = (mean - lo) / max(hi - lo, 1e-6)
+        #expect(where_ > 0.7,
+                """
+                5DK3's CDRs sit \(where_) of the way up the axis this \
+                returned; in a Y they are at the top, so pembrolizumab \
+                loads on its side or upside down
+                """)
+    }
+
+    /// **THE GPCR BUILT-IN IS ONLY A GPCR, which is the whole reason it
+    /// is 4AMJ and not one of the better-known entries.**
+    ///
+    /// Marc, 2026-12-29: *"a GPCR with drug bound that is GPCR only?"*
+    /// Nearly every crystallised receptor carries a fusion partner spliced
+    /// into the chain to make it crystallise, and the entity NAME does not
+    /// say so — 2RH1 is listed as "Beta-2 adrenergic receptor" and is 500
+    /// residues, because T4 lysozyme is inside that one chain. 4DKL lists
+    /// "Endolysin" first and is the same trick. The count is what gives it
+    /// away, so the count is what this asserts: a class A receptor is
+    /// ~300 residues, and anything approaching 450 has a lysozyme or a
+    /// BRIL in it that will draw as a second domain hanging off the
+    /// receptor in every figure.
+    @Test("the GPCR built-in has no fusion partner in its chain")
+    func theReceptorIsAlone() throws {
+        let s = try Self.read("4amj")
+        var perChain: [Int: Int] = [:]
+        for r in s.residues
+        where ComponentRef.aminoAcids.contains(r.compID) {
+            perChain[r.chainIndex, default: 0] += 1
+        }
+        let longest = perChain.values.max() ?? 0
+        #expect(longest > 250,
+                """
+                4AMJ's longest polymer chain is \(longest) residues, which \
+                is too short to be a seven-transmembrane receptor
+                """)
+        #expect(longest < 400,
+                """
+                4AMJ's longest polymer chain is \(longest) residues. A \
+                thermostabilised β1AR is about 315; at this length there \
+                is a fusion partner in the chain, which draws as a second \
+                domain beside the receptor
+                """)
+    }
+
     @Test("a GPCR with a Fab bound is not stood up as an antibody")
     func theAccessoryDoesNotWin() throws {
         let s = try Self.read("6xox")

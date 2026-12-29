@@ -1,23 +1,77 @@
-Build 102 (1.102).
+Build 103 (1.103).
 
-THE SPECKLE INSIDE A CLIPPED SURFACE IS BOUNDED
+THE APP IS A THIRD SMALLER, AND THE EXAMPLES CARRY THEIR OWN DENSITY
+
+The install was 104 MB and is now 55 MB. Nearly all of the difference
+was a folder of 109 structure files that nobody could reach from the
+interface: it was there to ship two legacy-format examples, and the rest
+came along because they sat in the same directory. Every structure the
+app advertises, and every one its own tests open, is still inside it.
+
+What went in instead is the electron density for the six built-in
+examples. Pressing Density on one of them now draws immediately and
+works with no network at all, where before it downloaded a map of
+several megabytes first. The difference map is not included and is
+still downloaded when asked for.
+
+TWO OF THE SIX EXAMPLES HAVE CHANGED
+
+The antibody is now 5DK3, pembrolizumab, and the receptor is now 4AMJ,
+the beta-1 adrenoceptor with carvedilol bound.
+
+Both were chosen for a reason the old pair could not meet. 1IGT has no
+deposited experimental data, so no electron density for it exists or can
+be computed; 6XOX is a cryo-EM structure whose map alone is as large as
+this whole application, and it was
+never a receptor on its own -- it is a receptor-G protein complex with
+two antibody fragments in it, which is why it needed special handling to
+stop it being stood up as an antibody.
+
+4AMJ is a receptor and nothing else. Most crystallised receptors carry a
+second protein spliced into the middle of the chain to make them
+crystallise, which draws as an extra lump beside the receptor; this one
+does not have it. It is a thermostabilised turkey receptor and the third
+intracellular loop is not present, which is usual for this series.
+
+Both new entries are annotated as before: the antibody's six CDRs are
+found and it stands in the classic Y, and both ship their density.
+
+THE DOWNLOAD SIZE ON THE WEBSITE WAS ROUNDED WRONG
+
+The button said 28 MB of a 27.6 MB file, because the page and the README
+each computed the figure themselves and both rounded to whole megabytes.
+There is now one definition of it, and the release gate fails if the
+README stops matching the file that was published.
+
+THE SPECKLE INSIDE A CLIPPED SURFACE IS FIXED
 
 Clipping into a figure that has a surface in it could produce a field of
-saturated dots over the cartoon exposed inside the cut. It happened on
-about half of all runs, from the same figure and the same script.
+saturated red, blue and magenta dots over the cartoon exposed inside the
+cut. It happened on about half of all runs, from the same figure and the
+same script, and build 102 could only bound it.
 
-A single traced sample that returns far more light than its neighbours
-survives averaging: at 256 samples the picture still carries a 255th of
-it, which reads as a dot rather than as grain. That sample is now
-bounded. On the affected render the speckle falls from 6.3-7.3 dots per
-1000 pixels to 2.4; on every unaffected render the picture is unchanged,
-measured to the same grain figure it has always had.
+The cause is found. Where a surface and a cartoon share one mesh, the
+renderer blends colours across a surface seam, and it identified a seam
+by a value that the cartoon stores something else in. Cartoon triangles
+spanning two residues were read as seams, which sent the colour lookup
+past the end of the palette and returned whatever happened to be in
+memory next. On about half of launches part of that memory was not a
+number, and a pixel that receives one keeps it for every sample
+afterwards, which is why the dots never faded and why more samples never
+helped.
 
-SAID PLAINLY: THIS IS NOT A CURE
+Both the traced and the drawn path now test whether a triangle really is
+a seam instead of assuming it. The clipped figure renders the same way
+every time: the dot rate is 0.3 per 1000 pixels and the grain figure is
+1.80 on every run, where before it was one of two values. Unclipped
+figures and figures without a surface are unchanged.
 
-The clipped figure still renders two ways. The bounded version is much
-closer to the clean one, and both are now within tolerance, but the
-underlying cause is not fixed and the two renders are not identical.
-Fourteen explanations have been ruled out by measurement; every input to
-the render is identical between the good and bad cases. The
-investigation, including what to try next, is written up in RENDERER.md.
+The sample bound added in build 102 has been removed. With the cause
+fixed it was measured to make no difference to any figure, and it was
+justified by an explanation that has since been disproved.
+
+A FIGURE THAT USED TO BE DRAWN SLIGHTLY DARK
+
+The same mistake affected the picture while the view moves, less
+visibly: a cartoon under a surface was blended toward a clamped palette
+colour rather than its own. That is fixed by the same change.

@@ -61,6 +61,18 @@ struct MarginView: View {
     /// real glass. `--storeshot` exists for exactly this class of problem.
     var snapshot: Bool = false
 
+    /// **THIS SNAPSHOT IS A PICTURE OF THE APP.** See `GAWPApp.isStoreShot`.
+    ///
+    /// `snapshot` means two things here: what `ImageRenderer` cannot draw,
+    /// and what was judged furniture in a stored figure. The App Store
+    /// screenshots are pictures of the whole app, so the second kind has to
+    /// come back — without it the shots show an app with no annotations, no
+    /// interactions, no model panel and no chips, which is not what ships.
+    var storeShot: Bool = false
+
+    /// The panels and controls that a figure drops and a screenshot keeps.
+    private var drawsFurniture: Bool { !snapshot || storeShot }
+
     /// **WHAT THE RENDERER SAID ABOUT A LINE**, keyed by its index.
     ///
     /// These were cards stacked over the top-left of the figure. A notice
@@ -315,7 +327,11 @@ struct MarginView: View {
     /// Not optional: shutting the open section falls back to `.features`
     /// rather than to nothing. A column with every section shut is a
     /// column of headings, which is less use than any one of them open.
-    @State private var openSection: MarginSection = .features
+    /// Defaults to the multifunction panel, or to whatever `--panel`
+    /// asked for when a store shot is being rendered. See
+    /// `GAWPApp.snapshotPanel`.
+    @State private var openSection: MarginSection =
+        GAWPApp.snapshotPanel ?? .features
     /// **SHUT, not open.** The two meters are visible on load (Marc,
     /// 2026-12-28), so the set that is empty by default has to be the one
     /// that means "hidden" — a `Set` of open sections starting empty
@@ -732,7 +748,7 @@ struct MarginView: View {
             .entryWell(theme)
             .padding(.bottom, Chrome.tight)
         }
-        if !subjects.isEmpty && !snapshot {
+        if !subjects.isEmpty, drawsFurniture {
             // Chips are controls, so they have no business in an exported
             // figure — hence `!snapshot`, the same rule the search field
             // and the popover follow.
@@ -826,9 +842,10 @@ struct MarginView: View {
             // Trailing, which is where it has always been on screen, so
             // moving it into the column did not move it under the pointer.
             //
-            // Not in a snapshot: `--storeshot` draws no chrome, and a
-            // control nobody can click is furniture in a stored figure.
-            if !snapshot {
+            // Not in a plain `--screenshot` figure: a control nobody can
+            // click is furniture there. A STORE shot is a picture of the
+            // app and keeps it — see `storeShot`.
+            if drawsFurniture {
                 HStack(spacing: 0) {
                     // **THE DOWNLOAD INDICATOR, LEFT OF THE SWITCH.**
                     //
@@ -910,7 +927,7 @@ struct MarginView: View {
             // would stop being at the first window that is not this one.
             featurePanel
                 .frame(maxHeight: .infinity)
-            if !snapshot {
+            if drawsFurniture {
                 // **THREE SIBLINGS, EACH COMPARING ITS OWN INPUTS.**
                 // See `AnnotationsPanel`: these cost two display frames on
                 // every script change, and a camera sentence changes
@@ -1082,7 +1099,7 @@ struct MarginView: View {
                 // It is the right behaviour regardless: a stored figure
                 // has no keyboard, and a box nobody can type into is a
                 // strip of chrome in a picture meant to show a molecule.
-                if !snapshot { askBox }
+                if drawsFurniture { askBox }
             }
         case .header:
             if let header { headerTab(header) } else {
@@ -1292,6 +1309,28 @@ struct MarginView: View {
     /// own closed verb list rather than a copy of it.
     @ViewBuilder private var askBox: some View {
         HStack(spacing: 4) {
+            if snapshot {
+                // **A `TextField` RASTERISES AS A YELLOW BAR, and a
+                // disabled `Button` as a no-entry sign.**
+                //
+                // `ImageRenderer` paints any representable it cannot draw
+                // as a yellow placeholder — `AppSurfaceTests` guards the
+                // shipped shots at 0.000 of it for that reason. The ask
+                // box was simply dropped from snapshots, which was fine
+                // while a snapshot was a figure; a STORE shot is a picture
+                // of the app, and the app has an ask box.
+                //
+                // So it is drawn as TEXT, the same answer `snapshotUtterance`
+                // gives for the command line, and the arrow is a plain
+                // `Image` rather than a `Button` around one.
+                Text("ask, or type a statement")
+                    .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                    .foregroundStyle(swiftUIColour(theme.secondaryText))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "arrow.up.circle.fill")
+                    .font(.system(size: CGFloat(TypeScale.size(.secondary))))
+                    .foregroundStyle(swiftUIColour(theme.secondaryText))
+            } else {
             TextField("ask, or type a statement", text: $asking)
                 .textFieldStyle(.plain)
                 .font(.system(size: CGFloat(TypeScale.size(.caption))))
@@ -1318,6 +1357,7 @@ struct MarginView: View {
             }
             .buttonStyle(.plain)
             .disabled(asking.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
         }
         .padding(.horizontal, 6)
         .padding(.vertical, 3)
@@ -2203,7 +2243,25 @@ private struct AnnotationsPanel: View, Equatable {
 
 /// The contacts a chosen ligand makes. See `AnnotationsPanel` for why this
 /// is a view of its own and what it cost not to be.
-private struct InteractionsPanel: View, Equatable {
+private /// A `ScrollView` on screen and a plain container in a snapshot.
+///
+/// `ImageRenderer` does not lay out a `ScrollView`'s contents: whatever is
+/// inside one is simply absent from the image. Three surfaces have hit
+/// this — the margin's script column, the help page, and the interactions
+/// panel — so the substitution has a name rather than a fourth copy.
+struct ScrollViewOrNot<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        if GAWPApp.isRenderingSnapshot {
+            content()
+        } else {
+            ScrollView { content() }
+        }
+    }
+}
+
+struct InteractionsPanel: View, Equatable {
     /// False when an accordion row above is already naming this section,
     /// so one section never carries two headers.
     var head: Bool = true
@@ -2224,7 +2282,13 @@ private struct InteractionsPanel: View, Equatable {
                                 interactions.isEmpty ? "no ligand" : nil,
                                 theme: theme)
             }
-            ScrollView {
+            // **NOT A SCROLLER IN A SNAPSHOT.** `ImageRenderer` does not
+            // lay out a `ScrollView`'s contents, so `03-contacts.png` —
+            // whose whole subject is this panel open, listing 29 hydrogen
+            // bonds and the rest — came out as an empty box with a
+            // heading. The margin's own column and the help page carry the
+            // same substitution for the same reason.
+            ScrollViewOrNot {
                 VStack(alignment: .leading, spacing: 3) {
                     ForEach(interactions) { kind in
                         Button {

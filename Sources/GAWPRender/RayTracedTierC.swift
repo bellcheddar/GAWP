@@ -246,6 +246,32 @@ public final class RayTracedTierC {
     private var spheres: MTLBuffer?
     private var colours: MTLBuffer?
     private var paletteBuffer: MTLBuffer?
+
+    /// **HOW MANY SAMPLES CAME BACK WITH A RADIANCE THAT IS NOT A NUMBER.**
+    ///
+    /// Four words, written by the kernel with atomics: total non-finite
+    /// samples, and one each for the red, green and blue channel. A
+    /// firefly is a large number and averages out; a NaN or an infinity
+    /// does NOT — it poisons its pixel in the accumulator for every
+    /// sample that follows, which is exactly what a speckle that 2048
+    /// samples cannot remove looks like.
+    private var faultBuffer: MTLBuffer?
+
+    /// The four counts, read back from `faultBuffer`. Shared storage, so
+    /// this is a frame or two behind: it is an instrument, not a gate.
+    public var faultCounts: (total: Int, r: Int, g: Int, b: Int) {
+        guard let f = faultBuffer else { return (0, 0, 0, 0) }
+        let p = f.contents().bindMemory(to: UInt32.self, capacity: 8)
+        return (Int(p[0]), Int(p[1]), Int(p[2]), Int(p[3]))
+    }
+
+    /// Palette slots the ribbon path asked for that the buffer does not
+    /// hold, and slots that were not a number. See `faultBuffer`.
+    public var slotFaults: (over: Int, nan: Int) {
+        guard let f = faultBuffer else { return (0, 0) }
+        let p = f.contents().bindMemory(to: UInt32.self, capacity: 8)
+        return (Int(p[4]), Int(p[5]))
+    }
     private var ribbonVertices: MTLBuffer?
     private var ribbonIndices: MTLBuffer?
     /// The per-type structures the instance structure is built over. Held
@@ -465,6 +491,11 @@ public final class RayTracedTierC {
         paletteBuffer = device.makeBuffer(
             bytes: rgb, length: 256 * MemoryLayout<SIMD4<Float>>.stride,
             options: .storageModeShared)
+        if faultBuffer == nil {
+            faultBuffer = device.makeBuffer(
+                length: 8 * MemoryLayout<UInt32>.stride,
+                options: .storageModeShared)
+        }
 
         // **METAL WILL NOT MIX GEOMETRY TYPES IN ONE PRIMITIVE STRUCTURE.**
         //
@@ -885,6 +916,7 @@ public final class RayTracedTierC {
         enc.setBuffer(spheres, offset: 0, index: 0)
         enc.setBuffer(colours, offset: 0, index: 1)
         enc.setBuffer(paletteBuffer, offset: 0, index: 6)
+        enc.setBuffer(faultBuffer, offset: 0, index: 14)
         enc.setBytes(&u, length: MemoryLayout<Uniforms>.stride, index: 2)
         if let guides {
             enc.setTexture(guides.normal, index: 1)
@@ -1307,6 +1339,29 @@ public final class RayTracedTierC {
         3859688306u, 3468523226u, 3117001274u,
         2801104767u, 2517223199u, 2262111973u
     };
+    // **THE PALETTE IS A BUFFER HERE AND A TEXTURE ON THE RASTER SIDE.**
+    //
+    // `RibbonShaders` reads the same per-vertex slot with
+    // `palette.read(uint(v.positionColour.w))`, and a texture read is
+    // bounds-safe: an index past the end comes back clamped. This kernel
+    // reads `palette[uint(slot)]` out of a 256-entry buffer with nothing
+    // between it and the rest of the address space, so the two tiers do
+    // NOT fail the same way on the same bad slot — the rasteriser draws an
+    // edge colour and the tracer reads whatever is next in memory, which
+    // can be any float at all, in any one channel.
+    static float3 paletteAt(device const float4 *palette, float slot,
+                            device atomic_uint *faults) {
+        if (!isfinite(slot)) {
+            atomic_fetch_add_explicit(&faults[5], 1u, memory_order_relaxed);
+            return float3(0.70, 0.71, 0.74);
+        }
+        if (slot < 0.0 || slot >= 256.0) {
+            atomic_fetch_add_explicit(&faults[4], 1u, memory_order_relaxed);
+            return float3(0.70, 0.71, 0.74);
+        }
+        return palette[uint(slot)].rgb;
+    }
+
     static float sequence(uint pixelKey, uint index, uint dim) {
         // A different rotation for every pixel AND every dimension, or the
         // six coordinates would be the same sequence six times.
@@ -1348,7 +1403,8 @@ public final class RayTracedTierC {
                       constant bool &writeDirect [[buffer(10)]],
                       device const float4 *bonds [[buffer(11)]],
                       device const uchar *bondColours [[buffer(12)]],
-                      constant int &bondGeometry [[buffer(13)]]) {
+                      constant int &bondGeometry [[buffer(13)]],
+                      device atomic_uint *faults [[buffer(14)]]) {
         uint w = out.get_width(), h = out.get_height();
         if (tid.x >= w || tid.y >= h) { return; }
 
@@ -1648,7 +1704,7 @@ public final class RayTracedTierC {
                     // difference from the other. See `boundaryAA`.
                     uint pick = (w0 >= bc.x && w0 >= bc.y) ? i0
                               : (bc.x >= bc.y ? i1 : i2);
-                    albedo = palette[uint(ribVerts[pick * 2u].w)].rgb;
+                    albedo = paletteAt(palette, ribVerts[pick * 2u].w, faults);
                 } else {
                     // **THE LARGEST WEIGHT WAS NOT THE RASTERISER'S CHOICE,
                     // and the difference is the sawtooth Marc sent on
@@ -1659,7 +1715,7 @@ public final class RayTracedTierC {
                                          ribVerts[i2 * 2u].w);
                     // ONE COLOUR AT ALL THREE CORNERS, which is nearly every
                     // triangle there is, and nothing below is needed.
-                    albedo = palette[uint(slot.x)].rgb;
+                    albedo = paletteAt(palette, slot.x, faults);
                     if (slot.x != slot.y || slot.x != slot.z) {
                         // The line is hard here, and for every sample. A
                         // dragged frame's is made a pixel soft afterwards,
@@ -1671,7 +1727,7 @@ public final class RayTracedTierC {
                             slot, float3(w0, bc.x, bc.y), float3(0.0),
                             float3(0.0), false);
                         band = true;
-                        albedo = palette[uint(slot[c.first])].rgb;
+                        albedo = paletteAt(palette, slot[c.first], faults);
                     }
                 }
                 albedoSet = true;
@@ -1721,13 +1777,44 @@ public final class RayTracedTierC {
                 // `floor` is constant across it and only the distance
                 // varies. See the unshared triangles in `SurfaceBuilder`.
                 float sw0 = 1.0 - bc.x - bc.y;
-                float packedSeam = sw0 * ribVerts[i0 * 2u + 1u].w
-                                 + bc.x * ribVerts[i1 * 2u + 1u].w
-                                 + bc.y * ribVerts[i2 * 2u + 1u].w;
-                if (u.seam.y > 0.5 && packedSeam != floor(packedSeam)) {
+                float ps0 = ribVerts[i0 * 2u + 1u].w;
+                float ps1 = ribVerts[i1 * 2u + 1u].w;
+                float ps2 = ribVerts[i2 * 2u + 1u].w;
+                float packedSeam = sw0 * ps0 + bc.x * ps1 + bc.y * ps2;
+                // **THE INVARIANT ABOVE IS TESTED, NOT ASSUMED — and
+                // until 2026-12-29 it was assumed and false.**
+                //
+                // "A cartoon packs a whole number here and a surface packs
+                // a fraction, so a fraction IS the test" is true of each
+                // CORNER and false of the interpolation of three of them.
+                // A cartoon triangle whose corners belong to different
+                // residues carries three different whole numbers, and a
+                // barycentric blend of those is fractional nearly
+                // everywhere — so every such triangle entered this branch,
+                // took `floor(packedSeam)` (half a residue pick id, in the
+                // thousands) as a palette slot, and read a 256-entry
+                // BUFFER out of bounds. The rasiteriser reads the same slot
+                // from a texture, which clamps, so only the traced picture
+                // showed it: saturated dots on the cartoon inside a cut,
+                // in whichever channels the memory past the palette
+                // happened to make not-a-number. Measured on 1UBQ at
+                // ~1.5 million out-of-range reads a run, and 4237
+                // non-finite samples on a run that speckled against 0 on
+                // one that did not. See `RENDERER.md`.
+                //
+                // So all three corners must be fractional AND name the
+                // same other slot, which is exactly what `SurfaceBuilder`
+                // writes on a band triangle and what a cartoon can never
+                // write.
+                bool bandTriangle = ps0 != floor(ps0)
+                                 && ps1 != floor(ps1)
+                                 && ps2 != floor(ps2)
+                                 && floor(ps0) == floor(ps1)
+                                 && floor(ps0) == floor(ps2);
+                if (u.seam.y > 0.5 && bandTriangle) {
                     float otherSlot = floor(packedSeam);
                     float t = clamp(packedSeam - otherSlot, 0.0, 1.0);
-                    float3 across = palette[uint(otherSlot)].rgb;
+                    float3 across = paletteAt(palette, otherSlot, faults);
                     albedo = mix(across, albedo, 0.5 + 0.5 * t);
                 }
             } else if (bondGeometry >= 0
@@ -2040,7 +2127,21 @@ public final class RayTracedTierC {
         // The ceiling is far above anything a lit surface returns, so an
         // ordinary figure is untouched; what it removes is the single
         // sample that no number of later ones can outvote.
-        out.write(float4(min(radiance, float3(3.0)), 1.0), tid);
+        // **A NaN IS NOT A FIREFLY, AND THE DIFFERENCE IS THE WHOLE
+        // DEFECT.** Counted before it is scrubbed, per channel, so that a
+        // run which speckles has to SAY it produced one: a fix that cannot
+        // prove it fired is the trap this hunt has fallen into twice.
+        bool3 bad = !isfinite(radiance);
+        if (any(bad)) {
+            atomic_fetch_add_explicit(&faults[0], 1u, memory_order_relaxed);
+            if (bad.x) { atomic_fetch_add_explicit(&faults[1], 1u,
+                                                   memory_order_relaxed); }
+            if (bad.y) { atomic_fetch_add_explicit(&faults[2], 1u,
+                                                   memory_order_relaxed); }
+            if (bad.z) { atomic_fetch_add_explicit(&faults[3], 1u,
+                                                   memory_order_relaxed); }
+        }
+        out.write(float4(radiance, 1.0), tid);
     }
 
     // ---- `coverage`: see `RayTracedTierC.coverage` on the Swift side. ----

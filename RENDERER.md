@@ -1680,3 +1680,165 @@ between the two states in ORDER rather than in count, with GAWPApp's
 `show` branch and the `mapSignature` path interleaving differently. That
 is the last unexplained divergence and the only one left that is upstream
 of the trace.
+
+## 2026-12-29 — the speckle was a palette read out of bounds
+
+Marc, 2026-12-29: *"Find the speckle root cause."* It is found, and every
+link in it is a number rather than an argument.
+
+**`RayTracedTierC`, at the ribbon's colour-boundary blend:**
+
+    float packedSeam = sw0 * ps0 + bc.x * ps1 + bc.y * ps2;
+    if (u.seam.y > 0.5 && packedSeam != floor(packedSeam)) {
+        float otherSlot = floor(packedSeam);
+        float3 across = palette[uint(otherSlot)].rgb;
+
+That float holds two different things. On a surface vertex it is the
+other slot plus a distance; on a cartoon vertex it is the residue pick id,
+packed as `(atom + 1) * 2 + selected`, a whole number in the thousands.
+The branch told them apart by "a cartoon packs a whole number here and a
+surface packs a fraction, so a fraction IS the test" — which is true of
+each CORNER and false of a barycentric blend of three of them. A cartoon
+triangle whose corners belong to different residues carries three
+different whole numbers, and their blend is fractional nearly everywhere.
+So every such triangle entered the branch, took half a pick id as a
+palette slot, and indexed a 256-entry BUFFER with it.
+
+The comment above that line asserted the invariant that would have made it
+safe: *"All three corners of a band triangle carry the SAME `otherSlot`,
+so interpolating the whole float is safe"*. True of a band triangle. The
+line was also reached by cartoon triangles, which are not band triangles,
+and nothing tested the claim.
+
+**Why only the traced picture.** `RibbonShaders` reads the same slot with
+`palette.read(uint(v.positionColour.w))` — a TEXTURE read, which clamps an
+index past the end. The kernel reads `palette[uint(slot)]` out of a buffer
+with nothing between it and the rest of the address space. Two tiers, one
+bad slot, two different failures: the rasteriser draws a clamped edge
+colour and the tracer reads whatever is next in memory.
+
+**Why it needed a surface.** `u.seam.y` is set only when `seamBand` is,
+and `ImpostorRenderer.seamBand` says of itself *"Zero everywhere but the
+surface layer, because the channel it turns on — `normal.w` — is the
+cartoon's pick ID. Set around the one draw that wants it."* The hazard was
+known and the guard was "only enable it around the surface draw". But a
+surface is APPENDED to the cartoon's own `RibbonMesh`, so the one draw
+that wants it draws the cartoon too. `GAWPApp` sets it from
+`built.surfaceInRibbon`, and `SceneRenderer` sets that flag from
+`m.append(...)`, which returns true both when the surface goes in alone
+and when it is merged over a cartoon. The comment beside it calls that
+*"the surface alone in the ribbon buffer"*. It never meant that.
+
+**Why it was permanent.** The garbage read can be any float in any one
+channel. When it is not a number the pixel's radiance is not a number, and
+a NaN entering a running average stays there for every sample that
+follows. That is why 2048 samples removed a quarter of it and no more, and
+why pinning the seed changed nothing: no part of this is random.
+
+**Why last night's clamp bounded it without curing it.** Metal's `min` is
+`y < x ? y : x`, so `min(NaN, 3.0)` is NaN and `min(Inf, 3.0)` is 3.0. The
+clamp caught the finite garbage and passed the NaN, which is exactly the
+measured result: 6.3–7.3 fireflies down to 2.4–2.5, and still two states.
+The clamp has been removed and the figure measured without it: 0.3
+fireflies and grain 1.80, identical to the clamped build. It was doing no
+work once the cause was gone, and a mitigation justified by a disproved
+theory does not get to stay on the strength of having once looked useful.
+
+### What measured it, after nineteen theories had not
+
+Every earlier instrument compared the two states at the END of the settle,
+where every input is identical, and closed a theory a build. The reading
+that broke it open cost nothing: the speckle rate AS the samples
+accumulate.
+
+| run | grain | speckle against sample count |
+|---|---|---|
+| clean | 1.87 | 14:5.0 → 44:1.1 → 164:0.3 → 260:0.3 |
+| clean | 1.87 | 21:3.8 → 65:0.9 → 129:0.5 → 259:0.3 |
+| speckled | 2.32 | 16:5.3 → 70:3.4 → 138:2.6 → 260:2.4 |
+| speckled | 2.43 | 20:6.6 → 70:3.8 → 146:2.8 → 258:2.7 |
+
+Both states start equally speckled. One converges away and the other
+stalls at a floor. Dilution of a fixed early contribution would take 2.6
+at 138 samples to 1.4 at 260; it read 2.4. Raising the ceiling to 2048
+settled it: a speckled run went 2.7 at 136 samples to 2.0 at 2048, while
+clean runs sat at 0.2. **Fifteen times the samples removed a quarter of
+it, so the bad pixels were being re-contributed at every sample and were
+never fireflies at all.** That one fact killed the premise the whole hunt
+had been built on.
+
+The picture named the mechanism. The saved frames, counted for strict
+local maxima: the clean frame has NONE, the speckled frame has 199, all
+199 with a channel at 250 or above and not one of them near-grey. Against
+the clean frame at the same coordinates:
+
+    (607,220)  255,40,1    ->  42,37,1
+    (537,230)  255,48,0    ->  53,46,0
+    (411,234)  255,67,57   ->  0,58,50
+    (621,234)  255,36,255  ->  32,36,6
+
+Green is identical between the two frames and red jumps by 213. Extra
+light scales every channel; this does not. A single channel pinned at the
+maximum while its neighbours arrive correct is a per-channel value, which
+is a memory read and not a lamp.
+
+Then the counters, which is where it stopped being an argument:
+
+| build | out-of-range slots a run | non-finite samples | grain |
+|---|---|---|---|
+| before | ~1,500,000 | 4237 on the run that speckled, 0 on each that did not | 1.87 or 2.3x |
+| slot read bounded | ~1,500,000 | 0 | 1.84 every run |
+| branch fixed | 0 | 0 | 1.80 every run |
+
+The non-finite count broke down as r 1446, g 0, b 2864 — green exactly
+nought, which is the same per-channel signature the frames showed.
+
+### What ships
+
+**The test the comment asserted.** All three corners must be fractional
+AND name the same other slot, which is what `SurfaceBuilder` writes on a
+band triangle and what a cartoon cannot write. No new uniform: the
+invariant was always checkable from the three values already to hand.
+
+**The same test in the vertex shader**, because the raster path has the
+same overload and drew the cartoon blended toward a clamped palette edge
+whenever a surface was present. A cartoon vertex packs a whole number, so
+its own value is the test, and deciding the branch on it rather than on
+the uniform fixes a second thing at the same time: a cartoon vertex that
+reached the seam branch also lost its selection flag and its pick id to
+the two zeroes inside it, so a selected residue under a surface drew no
+glow while the view moved and drew one the moment the traced frame took
+over. The tracer tested `floor` and this did not. Picking itself was
+never affected — the pick pass sets the band to zero and says why.
+
+**A bounded palette read that counts what it had to bound**, and an
+interaction check that REFUSES on a non-nought count rather than printing
+it. Every slot GAWP writes comes from a `UInt8` and the buffer is padded
+to 256, so nought is the only correct answer — and when the answer was 1.5
+million a run, nothing asked. Proved capable of failing: with the old
+condition restored the check refuses at 1,525,567.
+
+### What this cost, and the lesson that is not about ribbons
+
+Nineteen explanations closed by measurement over two days, two "fixes" that
+did nothing, one of them green ten runs running. The defect was in a line
+whose own comment stated the invariant it violated, three lines above a
+buffer index with no bound on it, in a branch whose enabling flag was
+documented as dangerous and guarded by a condition that did not mean what
+its comment said.
+
+Three of this project's own rules would each have found it on day one.
+**Invert every check** — the slot index had never been inverted, and one
+positive control reported 1.5 million faults. **Guards that cannot fail** —
+"told apart by the draw that set the uniform" is a guard, and nothing ever
+asked whether that draw was only the surface. **Read the file named for
+it** — the defect is in the colour-boundary blend, and `ColourBoundary`
+was read for its arithmetic and never for who reaches it.
+
+And one new one. Every instrument until the trail measured the FINISHED
+picture, because that is where the defect is visible. The finished picture
+is where a defect is *least* distinguishable: fourteen mechanisms produce
+the same end state and one of them produces a different path to it.
+Measuring the approach rather than the arrival separated noise that
+averages out from a value that never does, and that distinction was the
+whole answer.

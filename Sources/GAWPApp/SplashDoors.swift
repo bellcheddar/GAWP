@@ -76,7 +76,7 @@ struct SplashDoors: View {
     /// with a button that cannot work.
     static let featuredStructures: [(accession: String, label: String)] = [
         ("1atp", "Kinase"), ("1bl8", "Channel"), ("1bna", "DNA"),
-        ("1igt", "Antibody"), ("6xox", "GPCR"), ("7rpz", "KRAS"),
+        ("5dk3", "Antibody"), ("4amj", "GPCR"), ("7rpz", "KRAS"),
     ]
 
     private var featured: [(accession: String, label: String)] {
@@ -702,6 +702,42 @@ private struct AccessionField: View {
 /// built-in antibody example"*. A capital I and a lowercase l are the same
 /// glyph in most sans faces, which is how it got typed twice.
 ///
+/// **BOTH OF THOSE TWO WERE REPLACED ON 2026-12-29, because neither
+/// could show its own electron density and one was not what it claimed
+/// to be.**
+///
+/// Marc asked whether the missing maps could be precomputed. They could
+/// not. PDBe serves no map for either, and the reason differs: 1IGT has
+/// NO DEPOSITED STRUCTURE FACTORS AT ALL — `1igt-sf.cif` is a 404 where
+/// `7rpz-sf.cif` is a 200, so the spelling is not the problem and there
+/// is no experimental data to transform. The only map derivable from
+/// coordinates alone is an Fcalc map, which is the model rather than
+/// evidence for it: contour it and every atom sits in perfect density.
+/// 6XOX is cryo-EM, so its density is EMD-22283 — a 240³ volume, 55.3 MB
+/// at float32, more than the whole application.
+///
+/// 6XOX was also never a GPCR on its own. It is a GLP-1R–Gs complex
+/// carrying scFv16 and Nb35, which is why `LoadOrientation.fvAxis` needs
+/// a guard against standing a receptor up on its Fab, and why it sat
+/// **208.9 Å** from the origin and broke the pan slider.
+///
+/// Marc, 2026-12-29: *"suggest a gold standard antibody structure for
+/// which a map exists and a GPCR with drug bound that is GPCR only?"*
+/// and then *"yes, swap the built-ins"*.
+///
+/// | | | map | why |
+/// |---|---|---|---|
+/// | `5dk3` | pembrolizumab, full-length IgG4 | 5.8 MB | intact Y, and a drug people have heard of |
+/// | `4amj` | β1-adrenoceptor + carvedilol | 1.7 MB | 315 aa — the receptor ALONE |
+///
+/// **`4amj` is the GPCR that is only a GPCR.** Every other candidate with
+/// a deposited map carries a fusion partner spliced into the chain, which
+/// is visible in the residue count rather than the entity name: 2RH1 and
+/// 5X7D are 500 aa (T4 lysozyme), 4EIY 447 and 6CM4 430 (BRIL). The
+/// thermostabilised β1AR series carries nothing, and 4AMJ has carvedilol
+/// — a marketed beta-blocker — in the pocket. It is turkey β1AR with
+/// stabilising mutations and no ICL3, which is the price of the series.
+///
 /// An accession is not a description. `1atp` means kinase to the person who
 /// chose it and nothing at all to a new user, which is the one this screen
 /// is for — so the word under the button is what makes the row a menu
@@ -720,7 +756,7 @@ private struct FeaturedRow: View {
                     }
                     // **UNDER THE BUTTON, NOT INSIDE IT.** Marc asked for
                     // the labels below, and that is also the only place
-                    // they fit: "Antibody" is twice the width of `1igt`,
+                    // they fit: "Antibody" is twice the width of `5dk3`,
                     // so a chip sized to hold both would make a row of six
                     // that no longer fits the bay.
                     Text(it.label)

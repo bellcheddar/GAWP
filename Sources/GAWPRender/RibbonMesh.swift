@@ -1146,12 +1146,28 @@ public enum RibbonShaders {
         out.colour = palette.read(uint(v.positionColour.w));
         // Unpacked; see the note where it is written.
         float packed = v.normal.w;
-        if (cam.seam.y > 0.5) {
+        // **AND THE TEST IS THE VERTEX'S OWN VALUE, not the uniform.**
+        // A cartoon vertex reaching the seam branch also lost its
+        // selection flag and its pick id to the two zeroes below, so a
+        // selected residue under a surface drew no glow on this path while
+        // the tracer drew one — the tracer tests `floor` and this did not.
+        // Deciding the branch here instead of inside it fixes both.
+        if (cam.seam.y > 0.5 && packed != floor(packed)) {
             // **A SURFACE PACKS SOMETHING ELSE IN THERE.** The cartoon
             // stores `(atom + 1) * 2 + selected`; a surface has no atom to
             // pick and stores the seam instead. One channel, two meanings,
             // told apart by the draw that set the uniform — which is why
             // the uniform exists at all.
+            // **A CARTOON VERTEX IS NOT A SEAM, and the uniform cannot
+            // tell them apart.** `seamBand` is set whenever a surface
+            // rides in the ribbon buffer, and a surface is APPENDED to
+            // the cartoon's own mesh — so the draw that "wants" the
+            // uniform draws the cartoon too, and every cartoon vertex
+            // arrived here with its pick id read as a seam. A pick id is
+            // a whole number and a seam is `slot + distance`, so the
+            // vertex's own value is the test. The tracer makes the same
+            // test across all three corners; see `RayTracedTierC` and
+            // `RENDERER.md` for what it cost there.
             out.seam = packed;
             out.selected = 0.0;
             out.pickID = 0.0;

@@ -1,25 +1,30 @@
-GAWP 1.102 (102) - since 1.101
+Build 103 (1.103) — the clipped-surface speckle, root cause and fix.
 
-Build 102 (1.102).
+The defect Marc reported on 2026-12-28 is fixed rather than bounded.
 
-THE SPECKLE INSIDE A CLIPPED SURFACE IS BOUNDED
+`RayTracedTierC`'s ribbon colour-boundary blend identified a surface seam
+by testing whether the barycentric interpolation of three corners' packed
+values was fractional. That float holds a seam on a surface vertex and the
+residue pick id on a cartoon vertex, and three distinct whole numbers
+interpolate to a fraction nearly everywhere — so cartoon triangles took
+the branch and indexed a 256-entry palette buffer with half a pick id.
+The rasteriser reads the same slot from a texture, which clamps, so only
+the traced picture failed.
 
-Clipping into a figure that has a surface in it could produce a field of
-saturated dots over the cartoon exposed inside the cut. It happened on
-about half of all runs, from the same figure and the same script.
+Measured, before and after: out-of-range palette reads ~1,500,000 a run
+then nought; non-finite samples 4237 on a run that speckled and nought on
+one that did not, then nought on both; grain one of 1.87 or 2.3x, then
+1.80 on every run.
 
-A single traced sample that returns far more light than its neighbours
-survives averaging: at 256 samples the picture still carries a 255th of
-it, which reads as a dot rather than as grain. That sample is now
-bounded. On the affected render the speckle falls from 6.3-7.3 dots per
-1000 pixels to 2.4; on every unaffected render the picture is unchanged,
-measured to the same grain figure it has always had.
+The fix tests the invariant the code's own comment asserted — all three
+corners fractional and naming the same slot — in both the kernel and the
+vertex shader. The palette read is bounded and counts what it bounds, and
+the interaction check now refuses on a non-nought count; with the old
+condition restored it refuses at 1,525,567, so the guard is not vacuous.
 
-SAID PLAINLY: THIS IS NOT A CURE
+Build 102's radiance clamp is removed: with the cause fixed, the figure
+measures identically without it.
 
-The clipped figure still renders two ways. The bounded version is much
-closer to the clean one, and both are now within tolerance, but the
-underlying cause is not fixed and the two renders are not identical.
-Fourteen explanations have been ruled out by measurement; every input to
-the render is identical between the good and bad cases. The
-investigation, including what to try next, is written up in RENDERER.md.
+`RENDERER.md` carries the full account, including the nineteen
+explanations closed by measurement and the reading that finally separated
+noise that averages out from a value that never does.

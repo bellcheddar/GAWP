@@ -72,7 +72,8 @@ func describe(_ action: CommandLayer.TypedAction) -> String {
 }
 
 let knownFlags: Set<String> = [
-    "--air-gap", "--all", "--ao", "--as-typed", "--backbone", "--bounces",
+    "--air-gap", "--all", "--annotate", "--ao", "--as-typed", "--backbone",
+    "--bare", "--bounces",
     "--check", "--cli", "--denoise", "--depict", "--dpi", "--dry-run",
     "--no-denoise", "--endpoint", "--export", "--grid", "--ground", "--help", "--lighting", "--simulate",
     "--material", "--model", "--offline", "--out", "--outliers", "--preset", "--print", "--report", "--resolution", "--sample", "--samples", "--sigma",
@@ -138,7 +139,12 @@ let commandFlags: [String: Set<String>] = [
     "run": ["--export", "--out", "--samples", "--dpi", "--lighting",
             "--report", "--trace", "--simulate", "--ground", "--material",
             "--air-gap", "--offline", "--print", "--check", "--dry-run",
-            "--bounces", "--no-denoise"],
+            // **`--annotate` FETCHES A KINASE'S MOTIFS.** Off by default
+            // so the gate stays offline; see `FamilyAnnotations`.
+            "--bounces", "--no-denoise", "--annotate",
+            // **`--bare` DRAWS NO SCALE BAR.** For a figure that will be
+            // composited into something that draws its own.
+            "--bare"],
 
     // The rest, read from each command's own `case` block. These do NOT
     // delegate to `ExecuteScript` — only `run` and `regenerate` do — so
@@ -962,7 +968,9 @@ do {
                 try executeScript(script, to: out, plan: plan,
                                   preset: preset, figure: figure,
                                   stamp: stamp,
-                                  reportParity: rest.contains("--report"))
+                                  reportParity: rest.contains("--report"),
+                                  annotate: rest.contains("--annotate"),
+                                  bare: rest.contains("--bare"))
             } else {
                 print("      (no --out given; nothing written)", to: &stdErr)
             }
