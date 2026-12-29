@@ -1,0 +1,831 @@
+# docs-775 — a second corpus, in two other communities' words. 2026-12-29.
+#
+# WHY. `fable-323.txt` is one author's idea of what a structural biologist
+# types. A figure measured against one person's phrasing is a figure about
+# that person as much as about the grammar, so this corpus takes its TASKS
+# and its VOCABULARY from the documentation of the two viewers most
+# structural biologists already drive:
+#
+#   pw-*   the PyMOL Wiki — Practical PyMOL for Beginners, the Biochemistry
+#          student intro, Selection Algebra, and the command pages for show,
+#          hide, color, spectrum, zoom, orient, turn, label, ray, png,
+#          distance, align, isomesh, symexp and the rest.
+#   cx-*   the UCSF ChimeraX User Guide — the command index, Target
+#          Specification, the Quick Start, and the Protein-Ligand Binding
+#          Sites tutorial.
+#
+# THREE STRATA, reported separately, because they answer different questions:
+#
+#   EN   a plain-English sentence for a task those pages set, in their own
+#        nouns and verbs: ribbons, heteroatom, H-bonds, contacts, clashes,
+#        lipophilicity, silhouettes, polar contacts, chainbows, ray trace.
+#        This is the stratum the plain-English claim stands on.
+#   PML  the literal PyMOL command the page gives. What happens when a
+#        PyMOL user types what their hands know.
+#   CXC  the literal ChimeraX command, likewise.
+#
+# WHAT WAS CHANGED FROM THE SOURCE, AND ONLY THIS. The tutorials are about
+# imatinib in 2hyy, F6P in 1lev and so on; the resolve check runs against
+# committed fixtures, so the OBJECT of a sentence is the fixture's — ATP,
+# MN, chains E and I of 1atp — and the task and its wording are the page's.
+# A sentence scored dead because no fixture holds imatinib would be this
+# file's defect published as the grammar's.
+#
+# WHAT THIS IS NOT. The English sentences were written by the same model
+# family that wrote fable-323, reading those pages. They are other people's
+# tasks and other people's vocabulary; they are not other people's typing.
+# A corpus collected from users is still the real thing and is still owed.
+#
+# HOW IT WAS KEPT HONEST. Written from the pages without consulting GAWP's
+# grammar, and frozen before any grammar change made against it: the
+# baseline in BENCHMARKS.md is this file's first run. 66 sentences that
+# fable-323 already holds were dropped, so nothing here is counted twice.
+# Sentences are never removed to improve the figure; one that turns out to
+# be wrong about the SOURCE is corrected in place and logged.
+#
+# FORMAT: number <TAB> stratum:source <TAB> sentence.
+# ── A. opening and closing ─────────────────────────────────────────────
+1	EN:pw-practical	open the PDB file
+2	EN:pw-practical	fetch 1bl8 from the Protein Data Bank
+3	EN:pw-bsi	fetch the structure 1lev
+4	EN:pw-bsi	download the PDB file 1lev and open it
+5	EN:cx-binding	open 2hyy
+6	EN:cx-binding	fetch the Abl kinase structure 2hyy from the PDB
+7	EN:cx-quick	open the EMDB map 1080
+8	EN:cx-quick	open the density for 1atp from the Electron Density Server
+9	EN:cx-index	fetch the AlphaFold prediction for P69905
+10	EN:pw-fetch	fetch 1atp as mmCIF
+11	EN:pw-load	load 1atp.cif
+12	EN:pw-load	load the coordinates from mutant.pdb
+13	EN:cx-binding	close the structure
+14	EN:cx-binding	close the session
+15	EN:cx-binding	close model 1
+16	EN:pw-practical	reinitialize
+17	EN:pw-practical	reset PyMOL to its initial state
+18	EN:pw-bsi	start from fresh
+19	EN:cx-index	exit
+20	EN:cx-index	quit
+21	PML:pw-practical	fetch 1bl8
+22	PML:pw-bsi	fetch 1lev, async=0
+23	PML:pw-fetch	fetch 1atp, type=cif
+24	PML:pw-load	load mutant.pdb, mutant
+25	PML:pw-commands	delete all
+26	PML:pw-commands	delete 1atp
+27	CXC:cx-quick	open 1080 from emdb
+28	CXC:cx-quick	open 1a0m from eds
+29	CXC:cx-index	alphafold fetch P69905
+30	CXC:cx-binding	close
+31	CXC:cx-binding	close #1
+32	CXC:cx-binding	close session
+# ── B. representations ─────────────────────────────────────────────────
+33	EN:pw-practical	show the protein's secondary structure as a cartoon
+34	EN:pw-practical	hide the lines
+35	EN:pw-practical	hide lines
+36	EN:pw-bsi	show the molecule in the cartoon representation
+37	EN:pw-bsi	show the molecule as ribbon
+38	EN:pw-bsi	show the molecule as sticks
+39	EN:pw-bsi	show the molecule as surface
+40	EN:pw-bsi	show the protein only in cartoon mode
+41	EN:pw-bsi	show the manganese as spheres
+42	EN:pw-bsi	show the active site as sticks
+43	EN:pw-bsi	show the substrate as sticks
+44	EN:pw-show	show the ligand as lines
+45	EN:pw-show	show the waters as nonbonded spheres
+46	EN:pw-show	show dots on the ligand
+47	EN:pw-show	show the protein as mesh
+48	EN:pw-show	show the side chains as sticks
+49	EN:pw-show	show only the backbone
+50	EN:pw-show	show the alpha carbon trace
+51	EN:pw-show	show everything as lines
+52	EN:pw-show	show ATP as ball and stick
+53	EN:pw-preset	apply the publication preset
+54	EN:pw-preset	apply the pretty preset
+55	EN:pw-preset	apply the ball-and-stick preset
+56	EN:pw-preset	apply the ligand sites preset
+57	EN:pw-preset	show the B-factor putty
+58	EN:cx-binding	show all atoms as sticks
+59	EN:cx-binding	restore the original look
+60	EN:cx-binding	show all atoms in ball style
+61	EN:cx-binding	show the ligand in sphere style
+62	EN:cx-binding	set the style back to sticks
+63	EN:cx-binding	show the backbone atoms along with the ribbon
+64	EN:cx-binding	hide the water
+65	EN:cx-binding	hide the solvent
+66	EN:cx-binding	hide everything except the ligand
+67	EN:cx-binding	hide everything that is not selected
+68	EN:cx-binding	hide the protein atoms
+69	EN:cx-binding	hide the glycerol
+70	EN:cx-binding	show the residues near the ligand
+71	EN:cx-binding	show the molecular surface
+72	EN:cx-binding	show the surface only around the ligand
+73	EN:cx-binding	show the surface within 8 Å of ATP
+74	EN:cx-binding	make the ligand sticks thicker
+75	EN:cx-quick	show chain I as sticks
+76	EN:cx-quick	hide the atoms of chain I
+77	EN:cx-quick	show chain I as a ribbon
+78	EN:cx-quick	show the solvent as spheres
+79	EN:cx-quick	hide the atoms and show the ribbon
+80	EN:cx-quick	hide the ribbon and show the atoms
+81	EN:cx-index	show the ribbons
+82	EN:cx-index	hide the ribbons
+83	EN:cx-index	show the cartoons
+84	EN:cx-index	show the protein as a worm
+85	EN:cx-index	show the protein as a tube
+86	EN:cx-index	show the nucleotides as a ladder
+87	EN:cx-binding	show the DNA as a round tube
+88	EN:cx-binding	show the nucleotide bases as stubs
+89	EN:cx-index	show the ions
+90	EN:cx-index	show the ligand and the ions
+91	EN:cx-index	show the helices only
+92	EN:cx-index	show the strands as ribbons
+93	EN:cx-index	show the hydrogens
+94	EN:cx-index	hide the nonpolar hydrogens
+95	PML:pw-show	show sticks, resn ATP
+96	PML:pw-show	show spheres, name MN
+97	PML:pw-show	show lines
+98	PML:pw-show	show mesh, chain E
+99	PML:pw-show	show ribbon
+100	PML:pw-show	show dots, resn ATP
+101	PML:pw-show	show sticks, chain E and resi 72
+102	PML:pw-show	show spheres, solvent and chain E
+103	PML:pw-show	show_as cartoon
+104	PML:pw-show	show_as sticks, organic
+105	PML:pw-show	as cartoon
+106	PML:pw-hide	hide everything, solvent
+107	PML:pw-hide	hide sticks, resn ATP
+108	PML:pw-hide	hide (hydro)
+109	PML:pw-preset	preset.publication(selection='all')
+110	PML:pw-preset	preset.pretty('all')
+111	PML:pw-preset	preset.ball_and_stick('all')
+112	PML:pw-show	set cartoon_transparency, 0.5
+113	PML:pw-show	set sphere_scale, 0.5
+114	PML:pw-show	set stick_radius, 0.3
+115	PML:pw-show	cartoon tube
+116	PML:pw-show	cartoon loop, chain I
+117	PML:pw-show	set cartoon_fancy_helices, 1
+118	CXC:cx-binding	preset sticks
+119	CXC:cx-binding	preset original
+120	CXC:cx-binding	style ball
+121	CXC:cx-binding	style :ATP sphere
+122	CXC:cx-binding	style stick
+123	CXC:cx-binding	cartoon suppress false
+124	CXC:cx-binding	hide ~sel
+125	CXC:cx-binding	hide protein
+126	CXC:cx-binding	hide ~:ATP target ar
+127	CXC:cx-binding	surface
+128	CXC:cx-binding	surface zone #1 near :ATP dist 8 max 1
+129	CXC:cx-binding	size :ATP stickrad .7
+130	CXC:cx-binding	nuc stubs
+131	CXC:cx-binding	cartoon style nucleic xsection round width 1.5 thick 1.5
+132	CXC:cx-quick	style /I stick
+133	CXC:cx-quick	hide /I
+134	CXC:cx-quick	ribbon /I
+135	CXC:cx-quick	style solvent sphere
+136	CXC:cx-quick	hide atoms; show ribbon
+137	CXC:cx-quick	hide ribbon; show
+138	CXC:cx-index	show cartoons
+139	CXC:cx-index	hide cartoons
+140	CXC:cx-index	show :ATP :<5
+141	CXC:cx-index	show protein surfaces
+142	CXC:cx-index	hide H
+# ── C. colouring ───────────────────────────────────────────────────────
+143	EN:pw-practical	color each protein chain as a rainbow
+144	EN:pw-practical	color by chainbows
+145	EN:pw-practical	assign a single color to each chain
+146	EN:pw-practical	highlight the active-site residues in another color
+147	EN:pw-bsi	color everything white
+148	EN:pw-bsi	color the substrate by element
+149	EN:pw-bsi	color the substrate by element with carbons not green
+150	EN:pw-bsi	color the sulfurs of the cysteines yellow
+151	EN:pw-color	color the protein grey
+152	EN:pw-color	color chain E marine
+153	EN:pw-color	color the helices red and the sheets yellow
+154	EN:pw-color	color the loops green
+155	EN:pw-color	color ATP by atom type
+156	EN:pw-color	color the carbons of the ligand cyan
+157	EN:pw-spectrum	color the protein by B-factor from blue to red
+158	EN:pw-spectrum	color the chain as a rainbow from N to C terminus
+159	EN:pw-spectrum	color by secondary structure
+160	EN:pw-spectrum	color the residues by their B-factors with a blue white red spectrum
+161	EN:pw-color	color the surface white
+162	EN:pw-color	make the cartoon half transparent
+163	EN:pw-color	set the background color to black
+164	EN:cx-binding	color the ligand's carbon atoms salmon
+165	EN:cx-binding	color the carbons of ATP salmon
+166	EN:cx-binding	color the selection gold
+167	EN:cx-binding	color the carbons of the resistance residues gold
+168	EN:cx-binding	color the ligand carbons green
+169	EN:cx-binding	color the DNA tan
+170	EN:cx-binding	color the nucleotides tan
+171	EN:cx-binding	color the surface by lipophilicity
+172	EN:cx-binding	color the protein surface by hydrophobicity
+173	EN:cx-binding	color the surface by electrostatic potential
+174	EN:cx-binding	color the surface by Coulombic potential
+175	EN:cx-binding	make the surface 30% transparent
+176	EN:cx-binding	add a color key
+177	EN:cx-binding	list the color names
+178	EN:cx-quick	color chain I teal
+179	EN:cx-quick	color the surface to match the atoms
+180	EN:cx-quick	color the solvent red
+181	EN:cx-quick	color the map tan
+182	EN:cx-index	color the ribbons by chain
+183	EN:cx-index	rainbow color the chain
+184	EN:cx-index	rainbow color by residue number
+185	EN:cx-index	color the atoms by pLDDT
+186	EN:cx-index	color the helices in pink
+187	EN:cx-index	color the lysines and arginines blue
+188	EN:cx-index	color the hydrophobic residues orange
+189	EN:cx-index	color the ions purple
+190	PML:pw-color	color white
+191	PML:pw-color	color red, chain E
+192	PML:pw-color	color marine, ss h
+193	PML:pw-color	color yellow, ss s
+194	PML:pw-color	color green, ss l+''
+195	PML:pw-color	color salmon, resn ATP and elem C
+196	PML:pw-color	color sulfur, elem S
+197	PML:pw-color	util.cbc
+198	PML:pw-color	util.cbag
+199	PML:pw-color	util.cbac('resn ATP')
+200	PML:pw-color	util.cnc
+201	PML:pw-color	util.chainbow
+202	PML:pw-color	util.rainbow
+203	PML:pw-color	util.ss
+204	PML:pw-spectrum	spectrum b
+205	PML:pw-spectrum	spectrum b, blue_white_red, chain E
+206	PML:pw-spectrum	spectrum count, rainbow, chain E and name CA
+207	PML:pw-color	bg_color black
+208	PML:pw-color	set transparency, 0.5
+209	PML:pw-color	set surface_color, white
+210	PML:pw-color	set cartoon_color, grey80
+211	PML:pw-color	set_color mycolor, [0.2, 0.4, 0.8]
+212	CXC:cx-binding	color :ATP & C salmon
+213	CXC:cx-binding	color list
+214	CXC:cx-binding	color sel gold
+215	CXC:cx-binding	color nucleic tan
+216	CXC:cx-binding	color C & :ATP limegreen
+217	CXC:cx-binding	mlp
+218	CXC:cx-binding	coulombic protein
+219	CXC:cx-binding	coulombic protein key true
+220	CXC:cx-binding	transparency 30
+221	CXC:cx-binding	key red:-10 white:0 blue:10
+222	CXC:cx-quick	color /I teal
+223	CXC:cx-quick	color /I fromatoms
+224	CXC:cx-quick	color solvent red
+225	CXC:cx-quick	set bg white
+226	CXC:cx-quick	set bg black
+227	CXC:cx-index	color byhetero
+228	CXC:cx-index	color byelement
+229	CXC:cx-index	color bfactor
+230	CXC:cx-index	rainbow chain
+231	CXC:cx-index	color helix pink
+232	CXC:cx-index	color :lys,arg blue
+# ── D. selection ───────────────────────────────────────────────────────
+233	EN:pw-practical	select the active-site residues
+234	EN:pw-practical	save the selection
+235	EN:pw-practical	rename the selection to site
+236	EN:pw-bsi	select the substrate
+237	EN:pw-bsi	select the manganese
+238	EN:pw-bsi	select the residues within 3.5 Å of the substrate
+239	EN:pw-bsi	select the whole residues around ATP within 3.5 Å
+240	EN:pw-bsi	select the organic molecules
+241	EN:pw-bsi	select the inorganic atoms
+242	EN:pw-bsi	select the water
+243	EN:pw-bsi	remove chain I
+244	EN:pw-bsi	remove the selected atoms
+245	EN:pw-bsi	select the cysteines without their backbone atoms
+246	EN:pw-selalg	select residues 1 to 10
+247	EN:pw-selalg	select residues 1, 2 and 3
+248	EN:pw-selalg	select the N-terminal ten residues
+249	EN:pw-selalg	select the oxygens and nitrogens
+250	EN:pw-selalg	select the atoms named CA, CB, CG and CD
+251	EN:pw-selalg	select the aspartates, glutamates, asparagines and glutamines
+252	EN:pw-selalg	select the atoms with a B-factor above 10
+253	EN:pw-selalg	select the atoms with B-factors below 20
+254	EN:pw-selalg	select atoms with occupancy less than 0.5
+255	EN:pw-selalg	select the residues with no secondary structure
+256	EN:pw-selalg	select the helices and the sheets
+257	EN:pw-selalg	select chain E but not residue 125
+258	EN:pw-selalg	select everything within 5 Å of chain I
+259	EN:pw-selalg	select the atoms around the ligand within 4 Å
+260	EN:pw-selalg	select the residues of chain E within 5 Å of chain I
+261	EN:pw-selalg	select the alternate conformation A
+262	EN:pw-selalg	select the atoms with alternate locations
+263	EN:pw-selalg	select the atoms bound to the manganese
+264	EN:pw-selalg	select the neighbors of the ligand
+265	EN:pw-selalg	extend the selection by one bond
+266	EN:pw-selalg	expand the selection to complete residues
+267	EN:pw-selalg	select the whole chain containing the selection
+268	EN:pw-selalg	select the sidechains
+269	EN:pw-selalg	select the heteroatoms
+270	EN:pw-selalg	select the hydrogens
+271	EN:pw-selalg	select the polymer
+272	EN:pw-selalg	select the protein polymer
+273	EN:pw-selalg	select the nucleic acid polymer
+274	EN:pw-selalg	select the solvent
+275	EN:pw-selalg	select the metals
+276	EN:pw-selalg	select the donors and the acceptors
+277	EN:pw-selalg	select the visible atoms
+278	EN:pw-selalg	select the first atom of each residue
+279	EN:pw-selalg	select all the alpha carbons
+280	EN:pw-selalg	select the alpha carbons of chain E
+281	EN:pw-selalg	select residue 72 in chain E
+282	EN:pw-selalg	select the atom CA of residue 72 in chain E
+283	EN:pw-selalg	deselect everything
+284	EN:cx-binding	select the residue ATP
+285	EN:cx-binding	name residues 50 to 55 the glycine loop
+286	EN:cx-binding	select the glycine loop
+287	EN:cx-binding	name the residues 250, 253, 256 and 301 resist
+288	EN:cx-quick	select the atom C5' of residue 4 in chain I
+289	EN:cx-quick	select up
+290	EN:cx-quick	broaden the selection
+291	EN:cx-quick	narrow the selection
+292	EN:cx-atomspec	select chains E and I
+293	EN:cx-atomspec	select residues 43 to 256 of chain E
+294	EN:cx-atomspec	select the CA atoms of residues 50 and 70 to 85
+295	EN:cx-atomspec	select the lysines and arginines
+296	EN:cx-atomspec	select the CB atoms of the lysines and arginines
+297	EN:cx-atomspec	select the backbone atoms of chain E
+298	EN:cx-atomspec	select the arginines and lysines in helices
+299	EN:cx-atomspec	select the nucleic acid backbone
+300	EN:cx-atomspec	select the aromatic ring carbons of the phenylalanines and tyrosines
+301	EN:cx-atomspec	select the polar hydrogens
+302	EN:cx-atomspec	select the carboxylate groups
+303	EN:cx-atomspec	select the displayed atoms
+304	EN:cx-atomspec	select the atoms that are not displayed
+305	EN:cx-atomspec	select the CA atoms with a B-factor over 40
+306	EN:cx-atomspec	select the atoms with a B-factor between 20 and 40
+307	EN:cx-atomspec	select the residues with 10 or more atoms
+308	EN:cx-atomspec	select the atoms within 3.8 Å of the lysine NZ atoms
+309	EN:cx-atomspec	select the residues within 10.5 Å of ATP
+310	EN:cx-atomspec	select the residues farther than 10.5 Å from ATP
+311	EN:cx-atomspec	select the protein residues of chain E
+312	EN:cx-atomspec	select chain E except ATP
+313	EN:cx-atomspec	select the atoms within 4.8 Å of the ligand or the ions
+314	EN:cx-atomspec	select the atoms near the ions but not the ions themselves
+315	EN:cx-atomspec	select the cysteine sulfurs that are not in disulfides
+316	EN:cx-atomspec	select the sidechains of the phenylalanines and tyrosines
+317	EN:cx-atomspec	select the sidechains within 4 Å of the ligand
+318	EN:cx-atomspec	select the ligand and the ions
+319	EN:cx-atomspec	select the coil
+320	EN:cx-atomspec	select the main chain
+321	EN:cx-atomspec	select the residues in contact with the ligand
+322	EN:cx-index	delete the solvent
+323	EN:cx-index	delete the hydrogens
+324	EN:cx-index	delete the selected atoms
+325	PML:pw-bsi	select substrates, organic
+326	PML:pw-bsi	select atp, resn ATP
+327	PML:pw-bsi	select act_site, byres atp around 3.5
+328	PML:pw-bsi	select mn, name MN
+329	PML:pw-bsi	select mn, symbol Mn
+330	PML:pw-bsi	select mn, inorganic
+331	PML:pw-bsi	select water, solvent
+332	PML:pw-bsi	select sulf_cys, resn cys and not (name O or name N or name C)
+333	PML:pw-selalg	select nterm, resi 1-10
+334	PML:pw-selalg	select nterm, resi 1+2+3
+335	PML:pw-selalg	select polar, symbol O+N
+336	PML:pw-selalg	select carbons, name CA+CB+CG+CD
+337	PML:pw-selalg	select aas, resn ASP+GLU+ASN+GLN
+338	PML:pw-selalg	select firstch, chain E
+339	PML:pw-selalg	select fuzzy, b > 10
+340	PML:pw-selalg	select unstruct, ss ""
+341	PML:pw-selalg	select allstrs, ss H+S
+342	PML:pw-selalg	select altconf, alt A+""
+343	PML:pw-selalg	select chain E and not resi 125
+344	PML:pw-selalg	select byres (chain I around 5)
+345	PML:pw-selalg	select resn ATP around 4
+346	PML:pw-selalg	select br. all within 4 of resn ATP
+347	PML:pw-selalg	select name CA and chain E
+348	PML:pw-selalg	select bb, backbone
+349	PML:pw-selalg	select sc, sidechain
+350	PML:pw-selalg	select hetatm
+351	PML:pw-selalg	select hydro
+352	PML:pw-selalg	select polymer.protein
+353	PML:pw-selalg	select polymer.nucleic
+354	PML:pw-selalg	select bound_to name MN
+355	PML:pw-selalg	select neighbor resn ATP
+356	PML:pw-selalg	select /1atp//E/72/CA
+357	PML:pw-selalg	select E/72/
+358	PML:pw-selalg	select resi 72 and chain E
+359	PML:pw-commands	remove solvent
+360	PML:pw-commands	remove hydro
+361	PML:pw-commands	remove resn HOH
+362	PML:pw-commands	select none
+363	CXC:cx-binding	select clear
+364	CXC:cx-binding	select :ATP
+365	CXC:cx-binding	name gloop :50-55
+366	CXC:cx-binding	select gloop
+367	CXC:cx-quick	select /I:4@C5'
+368	CXC:cx-quick	select down
+369	CXC:cx-atomspec	select /E
+370	CXC:cx-atomspec	select /E:43-256
+371	CXC:cx-atomspec	select :50,70-85@ca
+372	CXC:cx-atomspec	select :lys,arg
+373	CXC:cx-atomspec	select :lys,arg@cb
+374	CXC:cx-atomspec	select /E@n,ca,c,o
+375	CXC:cx-atomspec	select helix & :arg,lys
+376	CXC:cx-atomspec	select @@display
+377	CXC:cx-atomspec	select @ca & @@bfactor>40
+378	CXC:cx-atomspec	select @nz @< 3.8
+379	CXC:cx-atomspec	select :ATP :< 10.5
+380	CXC:cx-atomspec	select /E & protein
+381	CXC:cx-atomspec	select /E & ~:ATP
+382	CXC:cx-atomspec	select (ligand | ions) @< 4.8
+383	CXC:cx-atomspec	select :cys@sg & ~disulfide
+384	CXC:cx-atomspec	select sidechain & ligand :<4
+385	CXC:cx-atomspec	select solvent
+386	CXC:cx-atomspec	select ~sel
+387	CXC:cx-index	delete solvent
+388	CXC:cx-index	delete H
+# ── E. camera ──────────────────────────────────────────────────────────
+389	EN:pw-practical	rotate the model
+390	EN:pw-practical	center the view
+391	EN:pw-practical	the model disappeared, bring it back into view
+392	EN:pw-bsi	zoom on the substrate
+393	EN:pw-bsi	zoom to the active site
+394	EN:pw-bsi	zoom on the selection
+395	EN:pw-bsi	zoom on the whole structure
+396	EN:pw-bsi	store the scene as F1
+397	EN:pw-bsi	recall scene F1
+398	EN:pw-zoom	zoom on chain I with a 5 Å buffer
+399	EN:pw-zoom	zoom to show everything
+400	EN:pw-orient	orient the molecule
+401	EN:pw-orient	orient the view along the longest axis of the protein
+402	EN:pw-orient	orient on the ligand
+403	EN:pw-center	center on residue 72
+404	EN:pw-turn	turn the camera 90 degrees about the x axis
+405	EN:pw-turn	turn the view 45 degrees around y
+406	EN:pw-rotate	rotate the molecule 180 degrees about the y axis
+407	EN:pw-setview	store the current view
+408	EN:pw-setview	get the view matrix
+409	EN:pw-setview	restore the stored view
+410	EN:pw-commands	move the camera 10 Å along z
+411	EN:pw-commands	set the clipping planes around the ligand
+412	EN:pw-commands	rock the molecule
+413	EN:cx-binding	view the selection
+414	EN:cx-binding	focus the view on the ligand
+415	EN:cx-binding	center and zoom on ATP
+416	EN:cx-binding	zoom to fit the resistance residues
+417	EN:cx-binding	view the ligand without clipping
+418	EN:cx-binding	turn on clipping
+419	EN:cx-binding	turn off clipping
+420	EN:cx-quick	fit everything in the view
+421	EN:cx-quick	view all
+422	EN:cx-index	turn 90 degrees about y
+423	EN:cx-index	turn x 90
+424	EN:cx-index	roll the model
+425	EN:cx-index	rock the model back and forth
+426	EN:cx-index	wobble
+427	EN:cx-index	stop the motion
+428	EN:cx-index	zoom by a factor of 2
+429	EN:cx-index	zoom 0.5
+430	EN:cx-index	move 5 Å along x
+431	EN:cx-index	save the view as side
+432	EN:cx-index	restore the view named side
+433	EN:cx-index	list the saved views
+434	EN:cx-index	set the center of rotation to the ligand
+435	EN:cx-index	show the side view
+436	EN:cx-index	use an orthographic camera
+437	EN:cx-index	look down the helix axis
+438	PML:pw-zoom	zoom resn ATP
+439	PML:pw-zoom	zoom chain I, 5
+440	PML:pw-zoom	zoom complete=1
+441	PML:pw-orient	orient resn ATP
+442	PML:pw-center	center resn ATP
+443	PML:pw-center	center chain E and resi 72
+444	PML:pw-turn	turn x, 90
+445	PML:pw-turn	turn y, -45
+446	PML:pw-rotate	rotate y, 180
+447	PML:pw-setview	get_view
+448	PML:pw-commands	move z, 10
+449	PML:pw-commands	clip slab, 20
+450	PML:pw-bsi	scene F1, store
+451	PML:pw-bsi	scene F1, recall
+452	PML:pw-commands	view side, store
+453	PML:pw-commands	view side, recall
+454	PML:pw-commands	set orthoscopic, 1
+455	PML:pw-commands	set field_of_view, 30
+456	CXC:cx-binding	view sel
+457	CXC:cx-binding	view :ATP
+458	CXC:cx-binding	view :ATP clip false
+459	CXC:cx-binding	clip
+460	CXC:cx-binding	clip off
+461	CXC:cx-index	turn x 90 models #1
+462	CXC:cx-index	roll
+463	CXC:cx-index	stop
+464	CXC:cx-index	zoom 2
+465	CXC:cx-index	move x 5
+466	CXC:cx-index	view name side
+467	CXC:cx-index	view side
+468	CXC:cx-index	view list
+469	CXC:cx-index	cofr :ATP
+470	CXC:cx-index	camera ortho
+# ── F. analysis ────────────────────────────────────────────────────────
+471	EN:pw-bsi	find the polar contacts between the substrate and the active site
+472	EN:pw-bsi	find polar contacts to other atoms excluding solvent
+473	EN:pw-bsi	show the polar contacts of ATP
+474	EN:pw-distance	measure the distance between the two manganese ions
+475	EN:pw-distance	show the distance from the ligand to residue 72
+476	EN:pw-distance	measure the distance between atom NZ of residue 72 and atom O1B of ATP
+477	EN:pw-distance	show all distances shorter than 3.2 Å between the ligand and the protein
+478	EN:pw-commands	measure the angle between three atoms
+479	EN:pw-commands	measure the dihedral angle of the ligand
+480	EN:pw-commands	measure the phi and psi of residue 72
+481	EN:pw-getarea	calculate the solvent accessible surface area of chain E
+482	EN:pw-getarea	get the area of the ligand
+483	EN:pw-align	align chain I to chain E
+484	EN:pw-align	align 1ubq onto 1atp
+485	EN:pw-align	superimpose the two structures
+486	EN:pw-align	superpose 1ubi on 1ubq using the alpha carbons
+487	EN:pw-align	report the RMSD between the two structures
+488	EN:pw-dss	assign secondary structure
+489	EN:pw-dss	recalculate the secondary structure
+490	EN:pw-symexp	show the symmetry mates within 5 Å
+491	EN:pw-symexp	generate the symmetry related molecules
+492	EN:pw-symexp	show the crystal packing
+493	EN:pw-commands	remove the hydrogens
+494	EN:pw-commands	count the atoms in the ligand
+495	EN:pw-commands	count the residues in chain E
+496	EN:pw-commands	list the chains
+497	EN:pw-commands	print the sequence of chain E
+498	EN:pw-commands	mutate residue 72 to alanine
+499	EN:cx-binding	find the hydrogen bonds of the ligand
+500	EN:cx-binding	show the H-bonds between ATP and the protein
+501	EN:cx-binding	find H-bonds for the ligand and show the atoms involved
+502	EN:cx-binding	list the hydrogen bonds in the log
+503	EN:cx-binding	find the contacts of the ligand
+504	EN:cx-binding	show the atoms in contact with ATP
+505	EN:cx-binding	find the clashes with the ligand
+506	EN:cx-binding	show the residues in contact with the ligand
+507	EN:cx-binding	generate the biological assembly
+508	EN:cx-binding	show assembly 1
+509	EN:cx-quick	show the assembly from the file
+510	EN:cx-quick	measure the solvent accessible surface area excluding the solvent
+511	EN:cx-quick	show the chain contact network
+512	EN:cx-quick	show the interfaces between the chains
+513	EN:cx-quick	fit the model into the map
+514	EN:cx-index	measure the distance between two atoms
+515	EN:cx-index	monitor the distance between the manganese ions
+516	EN:cx-index	report the bond angle
+517	EN:cx-index	report the torsion angle
+518	EN:cx-index	superimpose chain I onto chain E
+519	EN:cx-index	match 1ubi to 1ubq with matchmaker
+520	EN:cx-index	measure the RMSD without fitting
+521	EN:cx-index	find the crystal contacts
+522	EN:cx-index	build the unit cell
+523	EN:cx-index	find the pockets
+524	EN:cx-index	find the cavities in the protein
+525	EN:cx-index	assign secondary structure with DSSP
+526	EN:cx-index	add hydrogens to the ligand
+527	EN:cx-index	add charges
+528	EN:cx-index	swap residue 72 to alanine
+529	EN:cx-index	list the alternate locations
+530	EN:cx-index	report the center of mass of the ligand
+531	EN:cx-index	measure the volume of the surface
+532	EN:cx-index	report the model information
+533	EN:cx-index	report the chirality of the ligand's chiral centers
+534	EN:cx-index	interpolate between the two structures
+535	EN:cx-index	energy minimize the structure
+536	PML:pw-bsi	distance pol_cont, resn ATP, chain E, mode=2
+537	PML:pw-distance	distance d1, name MN
+538	PML:pw-distance	distance d2, /1atp//E/72/NZ, /1atp//E/400/O1B
+539	PML:pw-distance	distance hbonds, resn ATP, chain E, 3.2, mode=2
+540	PML:pw-commands	angle a1, E/72/CA, E/72/CB, E/72/CG
+541	PML:pw-commands	dihedral dh1, E/72/N, E/72/CA, E/72/CB, E/72/CG
+542	PML:pw-commands	phi_psi resi 72
+543	PML:pw-getarea	get_area
+544	PML:pw-getarea	get_area chain E
+545	PML:pw-getarea	set dot_solvent, 1
+546	PML:pw-align	align chain I, chain E
+547	PML:pw-align	align 1ubi, 1ubq
+548	PML:pw-align	super 1ubi, 1ubq
+549	PML:pw-align	cealign 1ubq, 1ubi
+550	PML:pw-align	rms_cur 1ubi, 1ubq
+551	PML:pw-dss	dss
+552	PML:pw-symexp	symexp sym, 1atp, all, 5
+553	PML:pw-symexp	show cell
+554	PML:pw-commands	h_add
+555	PML:pw-commands	h_add resn ATP
+556	PML:pw-commands	count_atoms resn ATP
+557	PML:pw-commands	get_chains
+558	PML:pw-commands	print cmd.get_fastastr('chain E')
+559	PML:pw-commands	iterate resn ATP, print(name)
+560	PML:pw-commands	alter chain E and resi 72, resn='ALA'
+561	CXC:cx-binding	hbonds :ATP reveal true log true
+562	CXC:cx-binding	hbonds :ATP
+563	CXC:cx-binding	contacts :ATP makePseudobonds false reveal true log true
+564	CXC:cx-binding	contacts :ATP
+565	CXC:cx-binding	clashes :ATP
+566	CXC:cx-binding	sym #1 assembly 1 copies true
+567	CXC:cx-quick	sym #1
+568	CXC:cx-quick	measure buriedarea /E with /I
+569	CXC:cx-quick	measure sasa #1 & ~solvent
+570	CXC:cx-quick	interfaces #1 & protein
+571	CXC:cx-quick	fit #2 in #1
+572	CXC:cx-index	distance /E:72@NZ /E:400@O1B
+573	CXC:cx-index	angle /E:72@CA /E:72@CB /E:72@CG
+574	CXC:cx-index	torsion /E:72@N /E:72@CA /E:72@CB /E:72@CG
+575	CXC:cx-index	matchmaker #2 to #1
+576	CXC:cx-index	mmaker #2 to #1
+577	CXC:cx-index	align #2@ca to #1@ca
+578	CXC:cx-index	rmsd #2@ca to #1@ca
+579	CXC:cx-index	crystalcontacts #1
+580	CXC:cx-index	unitcell
+581	CXC:cx-index	dssp
+582	CXC:cx-index	addh
+583	CXC:cx-index	swapaa /E:72 ala
+584	CXC:cx-index	altlocs list
+585	CXC:cx-index	measure center :ATP
+586	CXC:cx-index	info chains
+587	CXC:cx-index	kvfinder
+# ── G. labels and annotation ───────────────────────────────────────────
+588	EN:pw-bsi	label the residues of the active site
+589	EN:pw-bsi	label the active site residues with residue name and number
+590	EN:pw-label	label the alpha carbons with the residue name
+591	EN:pw-label	label the ligand atoms with their names
+592	EN:pw-label	label residue 72 as catalytic lysine
+593	EN:pw-label	label the manganese ions with their element
+594	EN:pw-label	label each chain
+595	EN:pw-label	label the atoms with their B-factors
+596	EN:pw-label	make the labels bigger
+597	EN:pw-label	set the label color to black
+598	EN:cx-binding	label the residues that have atoms displayed
+599	EN:cx-binding	make the residue labels larger
+600	EN:cx-binding	add the text electrostatic potential to the figure
+601	EN:cx-binding	add a title to the image
+602	EN:cx-index	label the selected residues
+603	EN:cx-index	delete the labels
+604	EN:cx-index	draw a scale bar
+605	EN:cx-index	add a 10 Å scale bar
+606	EN:cx-index	add an arrow pointing at the ligand
+607	EN:cx-index	place a marker at the center of the ligand
+608	PML:pw-bsi	label resn ATP around 3.5 and name CB, resn+resi
+609	PML:pw-label	label name CA, resn
+610	PML:pw-label	label resn ATP, name
+611	PML:pw-label	label chain E and resi 72 and name CA, "catalytic lysine"
+612	PML:pw-label	label name CA, "%s-%s" % (resn, resi)
+613	PML:pw-label	label all, b
+614	PML:pw-label	hide labels
+615	PML:pw-label	set label_size, 20
+616	PML:pw-label	set label_color, black
+617	CXC:cx-binding	label @@display
+618	CXC:cx-binding	label height 1.0
+619	CXC:cx-binding	2dlab text 'electrostatic potential'
+620	CXC:cx-index	label :ATP
+621	CXC:cx-index	label sel residues
+622	CXC:cx-index	label delete
+623	CXC:cx-index	~label
+624	CXC:cx-index	scalebar 10
+# ── H. images, lighting, output ────────────────────────────────────────
+625	EN:pw-practical	save an image of the current view in PNG format
+626	EN:pw-practical	set the quality to maximum
+627	EN:pw-practical	ray trace the image before saving
+628	EN:pw-practical	load the session
+629	EN:pw-practical	save the molecule
+630	EN:pw-practical	save just the waters to a file
+631	EN:pw-practical	save the selection as a PDB file
+632	EN:pw-practical	save a movie
+633	EN:pw-bsi	set the viewport to 1024 by 768
+634	EN:pw-bsi	ray trace and save the image as 1atp.png
+635	EN:pw-ray	ray trace at 2400 by 2400 pixels
+636	EN:pw-ray	render the image with a transparent background
+637	EN:pw-ray	render a 300 dpi image
+638	EN:pw-ray	turn off the shadows
+639	EN:pw-ray	use the cartoon ray trace mode with black outlines
+640	EN:pw-ray	turn on antialiasing
+641	EN:pw-png	save a png 10 cm wide at 300 dpi
+642	EN:cx-quick	set the background to white and turn on silhouettes
+643	EN:cx-quick	turn off the silhouette edges
+644	EN:cx-quick	save the image to the desktop
+645	EN:cx-quick	record a spin movie
+646	EN:cx-quick	use full lighting
+647	EN:cx-quick	use the default lighting
+648	EN:cx-quick	set the background to gray
+649	EN:cx-index	use simple lighting
+650	EN:cx-index	use flat lighting
+651	EN:cx-index	turn on ambient occlusion
+652	EN:cx-index	make the material shiny
+653	EN:cx-index	make the material dull
+654	EN:cx-index	set the window size to 1000 by 800
+655	EN:cx-index	save an image at 3 times the window resolution
+656	EN:cx-index	save a transparent background image
+657	EN:cx-index	save the session as kinase
+658	EN:cx-index	save the coordinates as a PDB file
+659	EN:cx-index	save the sequence of chain E as FASTA
+660	EN:cx-index	save a scene called overview
+661	EN:cx-index	restore the scene overview
+662	EN:cx-index	record a movie of the model rotating
+663	EN:cx-index	smooth the edges of the graphics
+664	PML:pw-png	png 1atp.png
+665	PML:pw-png	png 1atp.png, dpi=300
+666	PML:pw-png	png 1atp.png, width=10cm, dpi=300, ray=1
+667	PML:pw-ray	ray 2400, 2400
+668	PML:pw-ray	set ray_opaque_background, 0
+669	PML:pw-ray	set ray_shadows, 0
+670	PML:pw-ray	set ray_trace_mode, 1
+671	PML:pw-ray	set antialias, 2
+672	PML:pw-bsi	viewport 1024,768
+673	PML:pw-practical	save 1atp.pse
+674	PML:pw-practical	save wat.pdb, resn HOH
+675	PML:pw-practical	save site.pdb, sele
+676	PML:pw-commands	set depth_cue, 0
+677	PML:pw-commands	set specular, 0
+678	PML:pw-commands	set ambient, 0.4
+679	PML:pw-commands	draw
+680	PML:pw-commands	mplay
+681	PML:pw-commands	mset 1 x120
+682	CXC:cx-quick	set silhouettes true
+683	CXC:cx-quick	set silhouettes false
+684	CXC:cx-quick	save ~/Desktop/1atp.png
+685	CXC:cx-quick	light full
+686	CXC:cx-quick	light default
+687	CXC:cx-quick	set bg gray
+688	CXC:cx-index	lighting soft
+689	CXC:cx-index	lighting simple
+690	CXC:cx-index	lighting flat
+691	CXC:cx-index	lighting shadows true
+692	CXC:cx-index	material shiny
+693	CXC:cx-index	material dull
+694	CXC:cx-index	windowsize 1000 800
+695	CXC:cx-index	save image.png supersample 3
+696	CXC:cx-index	save image.png transparentBackground true
+697	CXC:cx-index	save kinase.cxs
+698	CXC:cx-index	save 1atp.pdb
+699	CXC:cx-index	movie record
+700	CXC:cx-index	graphics silhouettes true
+# ── I. density and maps ────────────────────────────────────────────────
+701	EN:pw-isomesh	show the electron density as a mesh
+702	EN:pw-isomesh	show the density mesh at 1 sigma
+703	EN:pw-isomesh	contour the map at 1.5 sigma
+704	EN:pw-isomesh	show the density within 2 Å of the ligand
+705	EN:pw-isomesh	show the mesh around ATP carved at 1.6 Å
+706	EN:pw-isomesh	show the difference map at 3 sigma in green and red
+707	EN:pw-isomesh	color the mesh blue
+708	EN:pw-isomesh	make the mesh lines thinner
+709	EN:cx-quick	set the contour level to 0.9
+710	EN:cx-quick	show the map as a mesh
+711	EN:cx-quick	show the map as a surface
+712	EN:cx-quick	make the map 50% transparent
+713	EN:cx-quick	show the map within 2 Å of the atoms
+714	EN:cx-quick	show the density only near the model
+715	EN:cx-quick	set the map level to 1.0
+716	EN:cx-quick	make a 10 Å map from the model
+717	EN:cx-quick	subtract the simulated map from the experimental map
+718	EN:cx-index	hide the map
+719	EN:cx-index	show the map
+720	EN:cx-index	sharpen the map
+721	EN:cx-index	show the density fit along the chain
+722	PML:pw-isomesh	isomesh mesh1, map, 1.0
+723	PML:pw-isomesh	isomesh mesh1, map, 1.0, resn ATP, carve=1.6
+724	PML:pw-isomesh	isosurface surf1, map, 1.5
+725	PML:pw-isomesh	color blue, mesh1
+726	PML:pw-isomesh	set mesh_width, 0.5
+727	CXC:cx-quick	volume #1 level 0.9
+728	CXC:cx-quick	vol #1 style mesh
+729	CXC:cx-quick	volume #1 transparency 0.5
+730	CXC:cx-quick	vol zone #1 near #2 range 2
+731	CXC:cx-quick	molmap #2 10
+732	CXC:cx-index	volume hide
+733	CXC:cx-index	volume show
+# ── J. sequence, help, housekeeping ────────────────────────────────────
+734	EN:pw-bsi	display the sequence
+735	EN:pw-bsi	show the sequence by chains
+736	EN:pw-bsi	show the residue codes in the sequence
+737	EN:cx-binding	show the sequence of chain E
+738	EN:cx-binding	open the sequence viewer for chain E
+739	EN:cx-binding	clear the log
+740	EN:cx-binding	list the mouse button assignments
+741	EN:cx-index	redo
+742	EN:cx-index	undo the last action
+743	EN:cx-index	show help for the color command
+744	EN:cx-index	how do I use the style command
+745	EN:cx-index	show the usage of select
+746	EN:cx-index	report the version
+747	EN:cx-index	rename the model to kinase
+748	EN:cx-index	renumber the residues of chain I starting from 1
+749	EN:cx-index	change the chain ID from I to B
+750	EN:cx-index	split the model by chain
+751	EN:cx-index	combine the two models
+752	EN:cx-index	tile the models
+753	EN:cx-index	show the model panel
+754	EN:cx-index	show the log
+755	EN:pw-commands	split the chains into separate objects
+756	EN:pw-commands	rename the object to kinase
+757	EN:pw-commands	disable the object
+758	EN:pw-commands	enable the object
+759	EN:pw-commands	change the working directory
+760	EN:pw-commands	run the script 1atp.pml
+761	PML:pw-commands	set seq_view, 1
+762	PML:pw-commands	split_chains
+763	PML:pw-commands	set_name 1atp, kinase
+764	PML:pw-commands	disable 1atp
+765	PML:pw-commands	enable 1atp
+766	PML:pw-commands	help color
+767	PML:pw-commands	@1atp.pml
+768	CXC:cx-binding	seq chain /E
+769	CXC:cx-binding	log clear
+770	CXC:cx-binding	mousemode
+771	CXC:cx-index	usage style
+772	CXC:cx-index	version
+773	CXC:cx-index	rename #1 kinase
+774	CXC:cx-index	split chains
+775	CXC:cx-index	tile

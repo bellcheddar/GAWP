@@ -31665,3 +31665,51 @@ It imports `download_manifest.megabytes` now instead of promising it does.
 characters on the live record containing `Guideline 4`, `21 December 2026`,
 `GAWP Window`, `SEVEN ways` and `Build 103` — and each of the seven restore
 routes was checked against the code before the claim was allowed to stand.
+
+## A second corpus, and what the first one had been hiding — 2026-12-29
+
+`ml/eval/docs-775.txt`: 775 sentences taken from the PyMOL Wiki and the
+UCSF ChimeraX User Guide — their tasks, their vocabulary, and the fixture's
+objects (ATP, MN, chains E and I of 1atp) in place of each tutorial's own.
+Three strata: plain English (442), literal PyMOL commands (171), literal
+ChimeraX commands (162). Written from the pages without consulting the
+grammar; 66 sentences `fable-323.txt` already held were dropped. The file's
+header says what it is and what it is not — other people's tasks and words,
+not other people's typing.
+
+**THE BASELINE, which is this file's first run and was committed before any
+grammar change made against it.**
+
+| corpus | n | understood | dead | refused |
+|---|---:|---:|---:|---:|
+| `fable-323` | 323 | 96.9% | 1.2% | 1.9% |
+| `docs-775`, all | 775 | **31.7%** | 14.6% | 53.7% |
+| — plain English | 442 | **41.9%** | 12.9% | 45.2% |
+| — PyMOL commands | 171 | 15.2% | 8.2% | 76.6% |
+| — ChimeraX commands | 162 | 21.6% | 25.9% | 52.5% |
+
+Silent: 0 in every row. Nothing here is a lie; it is a language that was
+tuned on one author's sentences until it took 97 in 100 of them, and takes
+42 in 100 of somebody else's.
+
+The README's To-do said so in advance — *"a figure measured against one
+person's phrasing is a figure about that person as much as about the
+grammar"* — and the size of it is the news. 96.9% is a true number about
+323 sentences. It was never a number about structural biologists.
+
+**AND THE BEHAVIOURAL CHECK COUNTS A REFUSAL-TO-ACT AS AN ACT.** Of the 85
+understood sentences in `fable-323` that select nothing, the harness
+reports 65 as *"DID something the baseline did not"* — meaning the run
+printed a line the baseline run did not. For seven of them that line is
+the engine saying it did NOT do it:
+
+| sentence | what the run printed |
+|---|---|
+| `measure the dihedral of residue 45` | `NOT MEASURED: GAWP does not compute a dihedral yet` |
+| `measure the angle between …` | `NOT MEASURED: GAWP does not compute an angle yet` |
+| `show hydrogen bonds to the ligand`, `find hydrogen bonds to the ligand` | `a filter's target cannot carry a clause` — its own canonical form does not resolve |
+| `spin`, `rock`, `spin the molecule`, `stop spinning` | `not applied — a still figure cannot spin` |
+
+A check that passes on the words "not measured" is the one this section of
+the README promised and did not have. One check per verb, asking for the
+number, the moved camera or the file, is what replaces it.

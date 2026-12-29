@@ -280,11 +280,21 @@ def main() -> int:
     corpus, structure, cli = sys.argv[1], sys.argv[2], sys.argv[3]
     loaded = os.path.basename(structure).split(".")[0].lower()
     rows = []
+    # **A STRATUM, WHEN THE CORPUS NAMES ONE.** `docs-775.txt` holds plain
+    # English beside literal PyMOL and ChimeraX commands, and one figure
+    # over all three answers no question anybody asked: a grammar for
+    # English is not failing when it declines `select br. all within 4 of
+    # resn ATP`. The middle column is `STRATUM:source` there and a stale
+    # label in `fable-323.txt`, so only a colon makes it a stratum.
+    stratum_of: dict[str, str] = {}
     for line in open(corpus, encoding="utf-8"):
         line = line.rstrip("\n")
         if not line or line.startswith("#"):
             continue
-        rows.append(line.split("\t")[-1])
+        cells = line.split("\t")
+        rows.append(cells[-1])
+        if len(cells) >= 3 and ":" in cells[-2]:
+            stratum_of[cells[-1]] = cells[-2].split(":")[0]
 
     out_dir = tempfile.mkdtemp(prefix="gawp-coverage-")
     png = os.path.join(out_dir, "frame.png")
@@ -384,6 +394,20 @@ def main() -> int:
             silent.append((said, text))
 
     n = len(rows)
+    # Every sentence and the band it landed in, for whoever is about to
+    # work on the grammar and needs the list rather than two examples of
+    # each reason. Written only when asked for; the gate does not ask.
+    dump = os.environ.get("GAWP_COVERAGE_DUMP")
+    if dump:
+        dead_set = {s for s, _ in dead}
+        why = dict(refused)
+        with open(dump, "w", encoding="utf-8") as fh:
+            for said in rows:
+                band = ("refused" if said in why
+                        else "dead" if said in dead_set else "understood")
+                fh.write("%s\t%s\t%s\t%s\n" % (
+                    band, stratum_of.get(said, "-"), said,
+                    why.get(said, "")))
     print("corpus      %s — %d sentences" % (corpus, n))
     print("structure   %s (for the resolve check)" % structure)
     print()
@@ -405,6 +429,19 @@ def main() -> int:
           "asked whether GAWP did it" % len(parse_only))
     # **THE BEHAVIOURAL PASS**, 2026-12-18. See `executed` above for why it
     # renders and why it is differential.
+    if stratum_of:
+        dead_set = {s for s, _ in dead}
+        refused_set = {s for s, _ in refused}
+        print()
+        print("by stratum  %-5s %5s %11s %6s %8s" % (
+            "", "n", "understood", "dead", "refused"))
+        for name in sorted(set(stratum_of.values())):
+            mine = [r for r in rows if stratum_of.get(r) == name]
+            d = sum(1 for r in mine if r in dead_set)
+            f = sum(1 for r in mine if r in refused_set)
+            u = len(mine) - d - f
+            print("stratum     %-5s %5d %5d %4.1f%% %6d %8d" % (
+                name, len(mine), u, 100 * u / len(mine), d, f))
     did, said_nothing, cannot_run = [], [], []
     if parse_only:
         ran, base = executed(cli, structure, out_dir, [])
