@@ -2020,7 +2020,27 @@ public final class RayTracedTierC {
             origin = p + bN * beps + n * 1e-3;
         }
 
-        out.write(float4(radiance, 1.0), tid);
+        // **ONE SAMPLE CANNOT OUTVOTE THE OTHER 255.**
+        //
+        // A firefly is a single sample returning far more light than its
+        // neighbours; at 256 samples the mean still carries a 255th of
+        // it, which reads as a dot rather than as grain. The check says
+        // precisely that — the speckle "never averages out because the
+        // view stops at 256 samples".
+        //
+        // Bounded here, at the one place every contribution has landed:
+        // the sky and ground term, the flat cut-face paint, and each
+        // bounce's direct light. Clamping ONLY the indirect bounce term
+        // was tried first and is inert — dropping that clamp to 0.15
+        // moved the settled grain from 1.87 to 1.88 and left the
+        // fireflies at 0.2, so the outliers do not come down that path.
+        // Without that control, ten green runs would have been read as a
+        // fix.
+        //
+        // The ceiling is far above anything a lit surface returns, so an
+        // ordinary figure is untouched; what it removes is the single
+        // sample that no number of later ones can outvote.
+        out.write(float4(min(radiance, float3(3.0)), 1.0), tid);
     }
 
     // ---- `coverage`: see `RayTracedTierC.coverage` on the Swift side. ----

@@ -1629,3 +1629,54 @@ reported first, it tells the two states apart cleanly by grain, and it has
 caught two real regressions today besides this one. It will fail
 intermittently in the gate until this is fixed, and that is the correct
 behaviour for a check whose subject is intermittent.
+
+## 2026-12-28 (overnight) — the speckle is bounded, not cured
+
+Marc asked for a fix by morning. What there is instead is a **measured
+mitigation and an honest account of why it is not a cure.**
+
+**What ships.** The traced sample's radiance is clamped at the write-out
+in `RayTracedTierC`, where every contribution has landed — sky and ground,
+the flat cut-face paint, and each bounce's direct light:
+
+| | fireflies per 1000 px | grain |
+|---|---|---|
+| clean render, before and after | 0.2–0.3 | 1.87, unchanged |
+| speckled render, before | 6.3–7.3 | 3.7–4.6 |
+| speckled render, after | 2.4–2.5 | 2.32 |
+
+The clean figure is untouched — grain stays 1.87 exactly, which is the
+constraint the ceiling was chosen against. The bad render loses two
+thirds of its fireflies and now sits under the allowance. **The figure
+still renders two ways. It is less wrong, not right.**
+
+**A clamp that was inert, caught by its own control.** The first attempt
+bounded only the indirect bounce term. Ten runs came back clean and would
+have been reported as a fix. Dropping that same clamp to 0.15 moved the
+settled grain from 1.87 to 1.88 and left the fireflies at 0.2 — so the
+branch barely fires at all and the outliers do not come down that path.
+Ten green runs meant nothing, because this check's pass rate moves with
+timing on binaries that render identically.
+
+**Fourteen explanations are now closed by measurement.** Tonight added:
+the still-view history (forcing a restart two samples before the reading
+produced NO speckle in three runs, and suppressing restarts entirely gave
+four clean runs — both directions); the sample seed (pinned, and the
+bimodality survived, so randomness is exonerated); the figure at each
+settle's start (identical, 71288 triangles in both); and an accumulator
+reset keyed on the traced geometry, which was built, measured and found
+inert — it discarded zero settles on the runs that speckled.
+
+**What is known.** Every input to the trace is identical between a clean
+render and a speckled one: geometry, cut plane, slab uniform, seed,
+sample count, and the picture measured. The surface must be present. One
+correlation survived everything — a clean run makes exactly 36 still-view
+restarts and a speckled one makes 35 or 37, over sixty runs — but forcing
+and suppressing that event changes nothing, so it is a symptom sharing a
+cause, not the cause.
+
+**What I would do next**, and did not get to: the reset log differs
+between the two states in ORDER rather than in count, with GAWPApp's
+`show` branch and the `mapSignature` path interleaving differently. That
+is the last unexplained divergence and the only one left that is upstream
+of the trace.
