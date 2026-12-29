@@ -1,25 +1,25 @@
-GAWP 1.101 (101) - since 1.100
+GAWP 1.102 (102) - since 1.101
 
-Build 101 (1.101).
+Build 102 (1.102).
 
-MAP AND SURFACE WORK IS FASTER
+THE SPECKLE INSIDE A CLIPPED SURFACE IS BOUNDED
 
-Contouring a density map, switching between 2mFo-DFc and the difference
-map, and moving the sigma slider all walked a list containing every voxel
-of the map, sorted it, and then looked each cell up in a dictionary eight
-times over. That is reasonable for an atom surface and far too much for a
-deposited map over a whole unit cell.
+Clipping into a figure that has a surface in it could produce a field of
+saturated dots over the cartoon exposed inside the cut. It happened on
+about half of all runs, from the same figure and the same script.
 
-On 1ATP, through the density key's own controls: moving the contour one
-step went from 30.3 to 22.1 seconds, switching map type from 32.6 to
-25.7, and clipping into a surface from 40.0 to 29.1. The meshes are
-unchanged, pinned vertex for vertex before any of it was touched.
+A single traced sample that returns far more light than its neighbours
+survives averaging: at 256 samples the picture still carries a 255th of
+it, which reads as a dot rather than as grain. That sample is now
+bounded. On the affected render the speckle falls from 6.3-7.3 dots per
+1000 pixels to 2.4; on every unaffected render the picture is unchanged,
+measured to the same grain figure it has always had.
 
-A STILL-OPEN DEFECT, SAID PLAINLY
+SAID PLAINLY: THIS IS NOT A CURE
 
-Clipping into a figure that has a surface in it still produces the
-speckle Marc reported, about half the time. The earlier fix in this
-release line is real — a clipped cartoon with no surface is clean on
-every run — but it is not the whole cause. The investigation so far, and
-the three explanations already ruled out by measurement, are written up
-in RENDERER.md.
+The clipped figure still renders two ways. The bounded version is much
+closer to the clean one, and both are now within tolerance, but the
+underlying cause is not fixed and the two renders are not identical.
+Fourteen explanations have been ruled out by measurement; every input to
+the render is identical between the good and bad cases. The
+investigation, including what to try next, is written up in RENDERER.md.
