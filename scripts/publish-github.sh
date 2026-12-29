@@ -83,12 +83,22 @@ def claim(pattern, what):
 # an invariant that is assertable and unasserted is the defect this whole
 # script exists to stop.
 #
-# The megabyte figure uses `make-site.py`'s own `megabytes()` formula rather
-# than a second convention invented here: the page a reader sees and the
-# README they compare it against must round the same way, or the check
-# manufactures disagreements between two correct numbers.
-def megabytes(n: int) -> str:
-    return f"{n / 1_000_000:.0f} MB"
+# **THE FORMULA IS IMPORTED, NOT RESTATED — 2026-12-29.**
+#
+# This said it used "`make-site.py`'s own `megabytes()` formula rather than
+# a second convention invented here", and then wrote one out by hand with a
+# different precision: `:.0f` against the canonical `:.1f`. It passed for as
+# long as the two happened to agree, and refused 1.103 with "README says
+# 24.8 MB, the manifest says 25 MB" — two spellings of 24,750,270 bytes,
+# both arithmetically right, manufacturing exactly the disagreement between
+# two correct numbers the comment above warns about.
+#
+# A copied constant with a comment promising it is not a copy is worse than
+# no comment. `download_manifest.megabytes` is the one definition;
+# `make-site.py` and `readme-download.py` already import it, and now so
+# does this.
+sys.path.insert(0, f"{root}/scripts")
+from download_manifest import megabytes  # noqa: E402
 
 checks = [
     (r"\*\*\[Download GAWP ([\d.]+) for macOS\]", "download link",
