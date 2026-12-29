@@ -469,10 +469,25 @@ struct SplashDoors: View {
         VStack(alignment: .leading, spacing: unit * 2) {
             HStack(spacing: unit * 2) {
                 ForEach(Self.links, id: \.title) { link in
-                    Link(link.title, destination: URL(string: link.url)!)
-                        .font(.system(
-                            size: CGFloat(TypeScale.size(.secondary))))
-                        .foregroundStyle(swiftUIColour(theme.secondaryText))
+                    // **A `Link` IS APPKIT-BACKED TOO.** Six of them along
+                    // the foot, and `ImageRenderer` painted six yellow
+                    // no-entry bars where the titles should be — the last
+                    // placeholders left in `docs/images/gawp-splash.png`
+                    // after the canvas, the fields and the command bar.
+                    // The stand-in is the same title in the same face and
+                    // colour; only the click is missing, and a picture has
+                    // no clicks.
+                    Group {
+                        if GAWPApp.isRenderingSnapshot {
+                            Text(link.title)
+                        } else {
+                            Link(link.title,
+                                 destination: URL(string: link.url)!)
+                        }
+                    }
+                    .font(.system(
+                        size: CGFloat(TypeScale.size(.secondary))))
+                    .foregroundStyle(swiftUIColour(theme.secondaryText))
                 }
                 Spacer()
                 // **READ, NOT TYPED.** "GAWP 1.41" in a string literal is
@@ -649,6 +664,23 @@ private struct AccessionField: View {
                     .font(face)
                     .allowsHitTesting(false)
                 }
+                // **A TEXT STAND-IN OFFSCREEN, as the command bar does.**
+                //
+                // `ImageRenderer` cannot draw an AppKit-backed control and
+                // paints a yellow no-entry sign over it instead, so every
+                // door in `docs/images/gawp-splash.png` was a warning
+                // triangle rather than a field. The stand-in draws the
+                // SAME placeholder text in the SAME font at the same
+                // place: it depicts the field, it does not invent one.
+                // The live path is untouched below.
+                if GAWPApp.isRenderingSnapshot {
+                    Text(text.isEmpty ? placeholder : text)
+                        .font(face)
+                        .foregroundStyle(swiftUIColour(
+                            text.isEmpty ? theme.secondaryText
+                                         : theme.text))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
                 TextField(placeholder, text: $text)
                 .textFieldStyle(.plain)
                 .font(face)
@@ -664,6 +696,7 @@ private struct AccessionField: View {
                     return .handled
                 }
                 .onSubmit(go)
+                }
             }
             Button(action: go) {
                 Text("↵")

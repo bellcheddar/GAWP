@@ -794,6 +794,29 @@ struct GAWPApp: App {
     ///
     /// A `MarginSection` name, so the flag cannot ask for a panel that
     /// does not exist.
+    /// **`--pae <path>`: THE MATRIX TAB'S DATA, FETCHED BY THE CALLER.**
+    ///
+    /// The PAE arrives over the network inside a `Task` with a 20-second
+    /// deadline, and `--storeshot` runs in `init()`, which cannot await
+    /// one. So the matrix panel drew its own empty state — "needs a PAE
+    /// matrix from AlphaFold for a predicted model" — and that is the
+    /// picture `docs/images/panels/matrix.png` published.
+    ///
+    /// Same two-pass shape as `--figure`: what can only be done
+    /// asynchronously is done by the caller and handed to the app as a
+    /// file. Read here and nowhere else; the live fetch is untouched.
+    /// **`--component <path>`: THE LIGAND CARD'S DICTIONARY ENTRY.**
+    ///
+    /// The twin of `snapshotPAE`, for the same reason. The chemical
+    /// component definition is fetched from `files.rcsb.org` inside a
+    /// `Task`, and `--storeshot` runs in `init()`, so the ligands tab drew
+    /// "reading the dictionary entry for ATP…" — a pending state, frozen
+    /// into a published picture — in place of the drawn molecule and its
+    /// MW, cLogP and TPSA.
+    nonisolated(unsafe) static var snapshotComponent: ChemComponent?
+
+    nonisolated(unsafe) static var snapshotPAE: PredictedAlignedError?
+
     nonisolated(unsafe) static var snapshotPanel: MarginSection?
 
     /// The command line to draw as TEXT during a snapshot, since a
@@ -826,6 +849,30 @@ struct GAWPApp: App {
         // real figure is rendered offscreen first and shown where the Metal
         // canvas would be, and the command line is drawn as text -- the two
         // places `ImageRenderer` paints a placeholder. See `storeFigure`.
+        if let c = args.firstIndex(of: "--component"), c + 1 < args.count {
+            let url = URL(fileURLWithPath: args[c + 1])
+            if let text = try? String(contentsOf: url, encoding: .utf8),
+               let comp = try? ChemComponent.read(text: text) {
+                GAWPApp.snapshotComponent = comp
+            } else {
+                FileHandle.standardError.write(Data((
+                    "component \(args[c + 1]) is not a chemical component "
+                    + "definition this app can read, so the ligands tab "
+                    + "will say it is still reading\n").utf8))
+            }
+        }
+        if let p = args.firstIndex(of: "--pae"), p + 1 < args.count {
+            let url = URL(fileURLWithPath: args[p + 1])
+            if let data = try? Data(contentsOf: url),
+               let m = try? PredictedAlignedError.read(data) {
+                GAWPApp.snapshotPAE = m
+            } else {
+                FileHandle.standardError.write(Data((
+                    "pae       \(args[p + 1]) is not a PAE matrix this "
+                    + "app can read, so the matrix tab will draw its "
+                    + "empty state\n").utf8))
+            }
+        }
         let wantsStore = args.contains("--storeshot")
         guard let i = args.firstIndex(of: wantsStore ? "--storeshot"
                                                      : "--screenshot"),
@@ -1109,6 +1156,28 @@ struct GAWPApp: App {
                     let d = "shotlines=\(a) parsed=\(b) scene=\(c) id=\(structureID)\n"
                     FileHandle.standardError.write(Data(d.utf8))
                 }
+            }
+            // **`--splash` IS THE ONE SHOT WITH NO FIGURE AT ALL.**
+            //
+            // The opening window is what a reader sees before anything is
+            // loaded: four doors, no margin, no canvas. Every other store
+            // shot gets a figure — supplied or canned — and the doors are
+            // gated on there being none, so without this there is no way to
+            // render the splash offscreen and `docs/images/gawp-splash.png`
+            // stayed hand-cut and six weeks stale.
+            //
+            // It leaves BOTH statics nil, which is the honest state for an
+            // app that has loaded nothing: the doors draw because there is
+            // no figure, and the margin stays away because there is no
+            // structure. See `FileRequests.showingHelp` for the same
+            // argument about the help page.
+            if args.contains("--splash") {
+                GAWPApp.snapshotStructure = nil
+                GAWPApp.snapshotScene = nil
+                GAWPApp.snapshotScript = []
+                let ok = GAWPApp.renderChrome(to: path, scheme: scheme,
+                                              size: size)
+                exit(ok ? 0 : 1)
             }
             // THE FIGURE FIRST, because the chrome render reads the static.
             // A failure here is reported and NOT papered over: a store
@@ -7133,7 +7202,22 @@ struct ShellView: View {
             ligandHalos: marginLigandHalos,
             // The same points the ⌘R overlay draws, already computed and
             // already kept in step with the structure.
-            structure: structure,
+            // **`shownStructure`, LIKE EVERY OTHER ARGUMENT HERE —
+            // 2026-12-29.**
+            //
+            // This one read the raw `@State` while the eleven arguments
+            // around it read the snapshot fallback, so in an offscreen
+            // render the six feature panels were handed nothing and each
+            // drew its own empty-state sentence. The Ramachandran tab in
+            // the README said "needs backbone phi and psi, which needs
+            // protein residues with their N, CA and C atoms" — about
+            // 1ATP, which is 350 residues of protein backbone.
+            //
+            // Third time this exact mismatch has been found: the margin's
+            // own gate, then the eight feeders, now the panel arguments.
+            // Each one was a surface reading `structure` while its
+            // neighbours read `shownStructure`.
+            structure: shownStructure,
             ramaPoints: marginRamaPoints,
             // **THE SAME SELECTION THE SEQUENCE RULER DRAWS.**
             // `selectedSpan` already resolves the scene's selection key to
@@ -7143,7 +7227,7 @@ struct ShellView: View {
             // working". Resolving it a second time here is how the plot
             // and the ruler would come to disagree about what is chosen.
             ramaSelected: selectedSpan,
-            ramaModels: structure.map {
+            ramaModels: shownStructure.map {
                 Set($0.modelNumbers).count
             } ?? 1,
             // **THE LIGAND CARD.** The ranking is local; the dictionary
@@ -7151,10 +7235,11 @@ struct ShellView: View {
             // `.task` below rather than from inside `body`.
             ligands: marginLigands,
             ligandIndex: min(ligandIndex, max(0, marginLigands.count - 1)),
-            ligandComponent: shownLigandCode.flatMap { ligandEntries[$0] },
+            ligandComponent: shownLigandCode
+                .flatMap { ligandEntries[$0] } ?? GAWPApp.snapshotComponent,
             ligandFailure: shownLigandCode.flatMap { ligandFailures[$0] },
             onLigandIndex: { ligandIndex = $0 },
-            pae: paeMatrix,
+            pae: paeMatrix ?? GAWPApp.snapshotPAE,
             validation: validation,
             matrixFailure: matrixFailure,
             chat: chatLog,
@@ -7723,7 +7808,9 @@ struct ShellView: View {
     /// The Ramachandran points for the margin tab, cached on the
     /// structure's revision like the interaction profile beside it.
     private var marginRamaPoints: [RamachandranPlot.Placed] {
-        guard let s = structure else { return [] }
+        // `shownStructure`, so the plot has points in an offscreen render.
+        // See the `structure:` argument below for what this cost.
+        guard let s = shownStructure else { return [] }
         if interactionCache.ramaRevision == structureRevision {
             return interactionCache.rama
         }
@@ -11613,7 +11700,14 @@ struct CommandBar: View {
         // in every chrome render. In a snapshot it is drawn as text: the
         // same string, the same font, the same colour, with no caret.
         Group {
-            if let line = GAWPApp.snapshotUtterance {
+            // **ANY SNAPSHOT, NOT JUST ONE WITH AN UTTERANCE.** This read
+            // `snapshotUtterance` alone, so a render that set no utterance
+            // — `--splash`, which has no script at all — fell through to
+            // the live `TextField` and the bottom strip came out as the
+            // yellow bar this stand-in exists to prevent. Empty means the
+            // placeholder, which is what an untouched command bar shows.
+            if let line = GAWPApp.snapshotUtterance
+                ?? (GAWPApp.isRenderingSnapshot ? "" : nil) {
                 Text(line.isEmpty
                      ? CommandLayer.placeholder(for: workspace) : line)
                     // The same face as the live field below, or the snapshot
@@ -16671,6 +16765,24 @@ struct CanvasWorkspace: View {
                             .padding(.bottom, bottomInset)
                     }
                     .clipped()
+                } else if GAWPApp.isRenderingSnapshot {
+                    // **THE EMPTY CANVAS, FOR `--splash`.**
+                    //
+                    // `MetalCanvas` is a representable, and the comment
+                    // above records what `ImageRenderer` does with one: it
+                    // paints a yellow no-entry sign the size of the view.
+                    // Every other snapshot replaces the canvas with a
+                    // rendered figure, so nobody had seen it — until the
+                    // splash, which is the one window with nothing loaded,
+                    // came out as a full-window warning sign with the four
+                    // doors faintly behind it.
+                    //
+                    // The ground is the same near-black the figure is
+                    // rendered against, so this is not a stand-in for the
+                    // canvas: with nothing loaded, an empty canvas is
+                    // exactly what the app draws.
+                    Color(.sRGB, red: 10 / 255, green: 10 / 255,
+                          blue: 11 / 255)
                 } else {
                     MetalCanvas(
                         host: engine.host,

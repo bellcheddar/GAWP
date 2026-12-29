@@ -1113,7 +1113,13 @@ struct MarginView: View {
             }
         case .matrix:
             if pae != nil || validation != nil {
-                ScrollView {
+                // **THE THIRD SCROLLVIEW THAT RENDERED AS NOTHING.**
+                // `ImageRenderer` does not lay out a `ScrollView`'s
+                // contents, so the heatmap was simply absent from
+                // `docs/images/panels/matrix.png` — and absent is not a
+                // crash, so every check stayed green. Same container the
+                // interactions panel and the help page needed.
+                ScrollViewOrNot {
                     MatrixCard(theme: theme, pae: pae,
                                validation: validation,
                                method: header?.method,
@@ -1505,7 +1511,7 @@ struct MarginView: View {
     /// most wants whole.
     @ViewBuilder
     private func headerTab(_ h: PDBHeader) -> some View {
-        ScrollView {
+        ScrollViewOrNot {
             VStack(alignment: .leading, spacing: 4) {
                 if let t = h.title { headerBlock("title", t) }
                 headerPair("entry", h.entryID)
@@ -1584,7 +1590,14 @@ struct MarginView: View {
     /// through `onStatement` — §1 allows no state change without a script
     /// line, and a table row is not an exception to that.
     @ViewBuilder private var contactsTab: some View {
-        ScrollView {
+        // **THE CONTAINER, NOT JUST ITS CONTENTS.** The comment below
+        // spotted that a `LazyVStack` gets no viewport under
+        // `ImageRenderer` and branched for it — and then left the
+        // `ScrollView` around it unbranched, which has the same effect for
+        // the same reason. The contacts tab rendered as an empty column in
+        // `docs/images/panels/plip.png` while the accordion beneath it
+        // read "interactions · 8 kinds", so the data was there all along.
+        ScrollViewOrNot {
             // **LAZY ONLY WHEN THERE IS A SCROLL VIEW TO BE LAZY IN**, the
             // rule `lines` above already states and this table ignored.
             //
@@ -2147,7 +2160,7 @@ private struct AnnotationsPanel: View, Equatable {
             // network and are complete offline; the four databases are one
             // line each until asked for. Same fold the model panel uses, so
             // there is one gesture for "show me the rest" in the margin.
-            ScrollView {
+            ScrollViewOrNot {
                 VStack(alignment: .leading, spacing: 5) {
                     ForEach(MarginPanels.grouped(annotations), id: \.source) {
                         group in
@@ -2254,7 +2267,27 @@ struct ScrollViewOrNot<Content: View>: View {
 
     var body: some View {
         if GAWPApp.isRenderingSnapshot {
-            content()
+            // **PINNED TO THE TOP, NOT MERELY UNWRAPPED.**
+            //
+            // Dropping the `ScrollView` is only half of it. A child taller
+            // than its parent CENTRES itself in SwiftUI, so the contacts
+            // tab — 29 hydrogen bonds, well past the column's height —
+            // came out with its heading and tab bar cut off above the
+            // frame and its last rows cut off below. The same thing the
+            // help page did, and `.frame(maxHeight:.infinity,
+            // alignment:.top)` does NOT fix it: the child has to be given
+            // the container's own height before the alignment can bite.
+            //
+            // Overflow below is then clipped, which is honest — on screen
+            // that content is reached by scrolling, and a still picture
+            // has no scrolling.
+            GeometryReader { geo in
+                content()
+                    .frame(width: geo.size.width,
+                           height: geo.size.height,
+                           alignment: .top)
+                    .clipped()
+            }
         } else {
             ScrollView { content() }
         }
@@ -2363,7 +2396,7 @@ private struct ModelPanel: View, Equatable {
             .accessibilityLabel("Model details")
             .accessibilityValue(modelOpen ? "expanded" : "collapsed")
             if modelOpen {
-                ScrollView {
+                ScrollViewOrNot {
                     VStack(alignment: .leading, spacing: 3) {
                         ForEach(modelRows) { row in
                             Button {

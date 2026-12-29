@@ -159,11 +159,27 @@ struct StoreShotTests {
         let src = try String(
             contentsOf: root.appendingPathComponent(
                 "Sources/GAWPApp/GAWPApp.swift"), encoding: .utf8)
-        guard let figure = src.range(of: "snapshotFigure = try GAWPApp.storeFigure"),
-              let chrome = src.range(of: "GAWPApp.renderChrome(to: path") else {
+        // **THE LAST `renderChrome`, NOT THE FIRST — 2026-12-29.**
+        //
+        // `--splash` renders the chrome with no figure at all, and must:
+        // the opening window is the one view with nothing loaded, and the
+        // four doors are gated on there being no figure. Its call sits
+        // ABOVE the figure block, so a test reading the first match
+        // started comparing the figure against the exception and reported
+        // the ordering as broken while it was intact.
+        //
+        // The exception is asserted rather than stepped around, so
+        // deleting the `--splash` guard fails here too.
+        guard let splash = src.range(of: "if args.contains(\"--splash\")"),
+              let figure = src.range(
+                  of: "snapshotFigure = try GAWPApp.storeFigure"),
+              let chrome = src.range(of: "GAWPApp.renderChrome(to: path",
+                                     options: .backwards) else {
             Issue.record("the --storeshot path no longer renders a figure then the chrome")
             return
         }
+        #expect(splash.lowerBound < figure.lowerBound,
+                "the --splash early return is no longer above the figure block, so it would composite a figure and the four doors, which are gated on there being none, would never draw")
         #expect(figure.lowerBound < chrome.lowerBound,
                 "the chrome is rendered before the figure, so the canvas would still be a placeholder")
     }
