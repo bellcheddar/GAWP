@@ -306,8 +306,25 @@ echo "      $actual tests ran"
 # So the claims are required to agree before the floor is applied, which
 # is the property that actually failed. Same shape as the two script
 # sources and the caller counted by grep.
-all_claims=$(grep -oE "[0-9][0-9,]{2,} tests" README.md \
-             | grep -oE "[0-9][0-9,]*" | tr -d ',' | sort -un || true)
+# **THE BADGE SPELLS ITS COMMA %2C AND ITS SPACE %20.**
+#
+# This scan exists to stop a reader meeting two numbers for one suite,
+# and for as long as it has existed the README's FIRST test figure — the
+# shields.io badge on line 5 — has been invisible to it: "tests-3%2C446
+# %20green" matches no pattern looking for "3,446 tests". The badge sat
+# 160 tests behind the prose, which is exactly the thing the error below
+# refuses, and the check reported one claim and passed.
+#
+# So decode the percent-escapes first and scan the decoded text. The
+# badge is a claim like any other, and it is the one a reader sees
+# before anything else.
+decoded=$(sed 's/%2C/,/g; s/%20/ /g' README.md)
+# Two spellings, because the badge puts its number AFTER the word:
+# the prose says "3,606 tests" and the badge says "tests-3,446 green".
+# Decoding alone left the badge unmatched and the check still green.
+all_claims=$(printf '%s\n' "$decoded" \
+             | grep -oE "[0-9][0-9,]{2,} tests|tests-[0-9][0-9,]{2,} green" \
+             | grep -oE "[0-9][0-9,]{2,}" | tr -d ',' | sort -un || true)
 if [ "$(printf '%s\n' "$all_claims" | grep -c .)" -gt 1 ]; then
   echo "error: README states more than one test count: $(printf '%s ' $all_claims)" >&2
   echo "       a reader meeting two numbers for one suite cannot tell" >&2
