@@ -89,19 +89,29 @@ struct BuildEightySevenTests {
     /// divisor served both, and a filled plot still dividing y by its
     /// WIDTH would select a residue the reader did not click — and would
     /// do it worse the better the plot filled.
-    @Test("the plot takes a height of its own, and picks by it")
-    func ramachandranFills() throws {
+    ///
+    /// **SUPERSEDED 2026-12-29: SQUARE, AND THE LIST FILLS THE REST.** The
+    /// plot that took the room was measured at 445 x 1179 px in the
+    /// README's own picture — φ and ψ at 2.65 to 1 — and Marc chose the
+    /// square back, with the outlier list in the leftover. This test used
+    /// to demand `heightOverride` in both files; it now refuses it, and
+    /// the arithmetic is held by `RamaLayoutTests`, which can be asked for
+    /// a panel shape instead of grepped for a word.
+    @Test("the plot is one length on both axes, and picks by it")
+    func ramachandranIsSquare() throws {
         let src = try AppSurfaceTests.code(at: "Sources/GAWPApp/GAWPApp.swift")
-        #expect(src.contains("heightOverride"),
-                "the Ramachandran plot is square by construction again")
-        let wrongAxis = "the plot's hit test divides y by its width, so"
-            + " a non-square plot selects the wrong residue"
+        let stretched = "the Ramachandran plot can be handed a height of"
+            + " its own again, which is how it was drawn 2.65 to 1"
+        #expect(!src.contains("heightOverride:"), "\(stretched)")
+        let wrongAxis = "the plot's hit test no longer divides y by the"
+            + " length the plot is drawn at"
         #expect(src.contains("value.location.y / plotHeight"), "\(wrongAxis)")
         let caller = try AppSurfaceTests.code(
             at: "Sources/GAWPApp/MarginView.swift")
-        let noHeight = "the panel never tells the plot how tall it may be,"
-            + " so it falls back to the square"
-        #expect(caller.contains("heightOverride:"), "\(noHeight)")
+        #expect(!caller.contains("heightOverride:"), "\(stretched)")
+        let unarranged = "the panel does not ask RamaLayout where the"
+            + " plot and the list go"
+        #expect(caller.contains("RamaLayout.arrange("), "\(unarranged)")
     }
 
     // ------------------------------------------------------------------

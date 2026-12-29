@@ -2,7 +2,7 @@
 
 > **A molecular viewer you drive in plain English. No command language to learn.**
 
-![swift](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white) ![platform](https://img.shields.io/badge/macOS-26%2B-000000?logo=apple&logoColor=white) ![metal](https://img.shields.io/badge/renderer-Metal-1C244B) ![language](https://img.shields.io/badge/27%20verbs-plain%20English-467FF7) ![model](https://img.shields.io/badge/on--device-Apple%20Foundation%20Models-9b51e0?logo=apple&logoColor=white) ![network](https://img.shields.io/badge/egress-classified%20%C2%B7%20ledgered-00897B) ![tests](https://img.shields.io/badge/tests-3%2C607%20green-00897B) ![mmcif](https://img.shields.io/badge/reads-mmCIF%20%C2%B7%20BinaryCIF%20%C2%B7%20PDB-2C6D60) ![maps](https://img.shields.io/badge/maps-CCP4%20%C2%B7%20MRC%20%C2%B7%20MTZ-2C6D60) ![sources](https://img.shields.io/badge/sources-RCSB%20%C2%B7%20AlphaFold%20DB-1C244B) ![gemmi](https://img.shields.io/badge/space%20groups-gemmi%20IUCr%20tables-8E44AD) ![symops](https://img.shields.io/badge/230%20space%20groups-1184%20settings-5B2C6F) ![export](https://img.shields.io/badge/export-journal%20presets%20at%20300%20dpi-467FF7) [![licence](https://img.shields.io/badge/licence-MIT-6A6F68)](LICENSE) ![author](https://img.shields.io/badge/author-Marc%20C.%20Deller%2C%20D.Phil.-1C244B)
+![swift](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white) ![platform](https://img.shields.io/badge/macOS-26%2B-000000?logo=apple&logoColor=white) ![metal](https://img.shields.io/badge/renderer-Metal-1C244B) ![language](https://img.shields.io/badge/27%20verbs-plain%20English-467FF7) ![model](https://img.shields.io/badge/on--device-Apple%20Foundation%20Models-9b51e0?logo=apple&logoColor=white) ![network](https://img.shields.io/badge/egress-classified%20%C2%B7%20ledgered-00897B) ![tests](https://img.shields.io/badge/tests-3%2C609%20green-00897B) ![mmcif](https://img.shields.io/badge/reads-mmCIF%20%C2%B7%20BinaryCIF%20%C2%B7%20PDB-2C6D60) ![maps](https://img.shields.io/badge/maps-CCP4%20%C2%B7%20MRC%20%C2%B7%20MTZ-2C6D60) ![sources](https://img.shields.io/badge/sources-RCSB%20%C2%B7%20AlphaFold%20DB-1C244B) ![gemmi](https://img.shields.io/badge/space%20groups-gemmi%20IUCr%20tables-8E44AD) ![symops](https://img.shields.io/badge/230%20space%20groups-1184%20settings-5B2C6F) ![export](https://img.shields.io/badge/export-journal%20presets%20at%20300%20dpi-467FF7) [![licence](https://img.shields.io/badge/licence-MIT-6A6F68)](LICENSE) ![author](https://img.shields.io/badge/author-Marc%20C.%20Deller%2C%20D.Phil.-1C244B)
 
 <table>
 <tr>
@@ -72,7 +72,7 @@ and is what lets the script sit over the structure without hiding it. The
 pre-26 approximations for both were tried and removed: a blurred rectangle is
 not Liquid Glass, and a cloud model is not an on-device one.
 
-**How it is tested.** 27 verbs, **3,607 tests green**, and acceptance checks
+**How it is tested.** 27 verbs, **3,609 tests green**, and acceptance checks
 that are not unit tests at all: they run the built binary, read what it prints,
 and compare it against what the figure actually contains:
 **85 on the language** and the data, **100 on the figures**. Sixteen of
@@ -365,21 +365,23 @@ four to four in four.
 ### 📐 Ramachandran — φ/ψ for every residue, clickable
 
 <p align="center">
-<img src="docs/images/panels/rama.png" alt="The Ramachandran tab on 1ATP, filling the panel: phi against psi from minus 180 to 180, the alpha and beta regions dense with grey points and four outliers drawn in red." width="300">
+<img src="docs/images/panels/rama.png" alt="The Ramachandran tab on 1ATP: a square plot of phi against psi from minus 180 to 180, the alpha and beta regions dense with grey points and four outliers in red; under it the line 352 residues, 294 favoured, 4 outliers, then the four outliers and the allowed residues listed by name with their angles." width="300">
 </p>
 
-Clicking a point selects that residue and takes the view to it. Outliers are
-marked by shape and luminance as well as hue, because about 8% of men have
+Clicking a point selects that residue and takes the view to it, and so does
+clicking its row in the list under the plot — outliers first, then the
+residues that are allowed but not favoured. The plot is square, because φ and
+ψ run over the same range, and the list takes whatever the panel has left.
+Outliers are marked by shape and luminance as well as hue, because about 8% of men have
 red–green colour vision deficiency and an outlier nobody can see is the one
 finding the plot exists for.
 
 *How it works.* Dihedrals computed from the coordinates; the regions are the
 **published broad φ/ψ boundaries, not MolProbity's smoothed contours**, and
-the app prints that under the plot — a reader who took these for MolProbity
-would report an outlier count nobody else could reproduce. (The line sits
-below the square and is cropped out of the capture above.) An NMR ensemble puts a point per
-residue *per model*, and the caption counts points rather than calling them
-residues.
+the panel's entry on the help page says so — a reader who took these for
+MolProbity would report an outlier count nobody else could reproduce. An NMR
+ensemble puts a point per residue *per model*, and the caption counts points
+rather than calling them residues.
 
 ### 🔲 Matrix — predicted aligned error, or fit to density
 
@@ -1270,9 +1272,6 @@ project thinks it owes next, in roughly the order they matter.
 - [ ] **Difference maps on demand without a download.** The 2mFo−DFc maps ship
       with the examples; Fo−Fc still fetches, and the predicate that tells the
       two apart does not reliably tell them apart.
-- [ ] **The Ramachandran caption in a capture.** Its height is measured by
-      `onAppear`, which does not fire offscreen, so the line naming the regions
-      as published broad boundaries falls off the bottom of every screenshot.
 - [ ] **The Timeline workspace.** `spin the protein for 5 seconds` is a
       sentence GAWP parses and then says it did not carry out, because a still
       export cannot. Animation is the workspace that makes it true.

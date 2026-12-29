@@ -19733,7 +19733,10 @@ struct RamachandranOverlay: View {
     ///
     /// Nil keeps the old behaviour, which is what the floating overlay
     /// wants: over the figure there is no panel to fill.
-    var heightOverride: CGFloat? = nil
+    /// Width for the outlier list when the leftover is BESIDE the plot --
+    /// a short wide panel, where the square is bound by the height. 0
+    /// puts the list under the caption. See `RamaLayout.arrange`.
+    var listBeside: CGFloat = 0
 
     /// **HOW TALL THE CAPTION TURNED OUT TO BE**, reported to whoever is
     /// sizing the square. Marc, 2026-12-10: *"Resize the ramachandran plot
@@ -19786,7 +19789,10 @@ struct RamachandranOverlay: View {
     }
     /// The plot's height: the panel's when it offered one, else its width,
     /// which is the square this used to be and still is in the overlay.
-    private var plotHeight: CGFloat { max(60, heightOverride ?? side) }
+    /// **THE SAME LENGTH AS THE WIDTH, 2026-12-29.** This took a
+    /// `heightOverride` from the panel for four days and the plot was
+    /// drawn 2.65 times as tall as it was wide. See `RamaLayout`.
+    private var plotHeight: CGFloat { side }
     private var hitRadius: Double { 0.035 }
 
     var body: some View {
@@ -19876,7 +19882,7 @@ struct RamachandranOverlay: View {
     /// floating over the figure there is none, and a list that pushed the
     /// plot off its own glass would be worse than the black.
     @ViewBuilder
-    private var outliers: some View {
+    private func outliers(room spare: CGFloat) -> some View {
         let bad = placed.filter { $0.region == .outlier }
         // **AND THEN THE ALLOWED ONES, WHICH IS WHAT FILLS IT.**
         //
@@ -19938,7 +19944,10 @@ struct RamachandranOverlay: View {
                     }
                 }
                 if !okShown.isEmpty {
-                    listHeading("allowed, not favoured · \(ok.count)")
+                    listHeading(listBeside > 0
+                                    && listBeside < RamaLayout.listFullWidth
+                                ? "allowed · \(ok.count)"
+                                : "allowed, not favoured · \(ok.count)")
                     ForEach(Array(okShown.enumerated()), id: \.offset) {
                         _, p in outlierRow(p, in: s)
                     }
@@ -19952,6 +19961,7 @@ struct RamachandranOverlay: View {
             .font(.system(size: CGFloat(TypeScale.size(.caption)),
                           weight: .semibold))
             .foregroundStyle(swiftUIColour(theme.secondaryText))
+            .lineLimit(1)
     }
 
     /// What one row of the list actually came out as, in points, reported
@@ -19977,9 +19987,16 @@ struct RamachandranOverlay: View {
                     .font(.system(size: CGFloat(TypeScale.size(.caption)),
                                   design: .monospaced))
                     .foregroundStyle(swiftUIColour(theme.text))
-                Text("φ \(Int(p.phi.rounded()))° ψ \(Int(p.psi.rounded()))°")
-                    .font(.system(size: CGFloat(TypeScale.size(.caption))))
-                    .foregroundStyle(swiftUIColour(theme.secondaryText))
+                    .lineLimit(1)
+                // Beside a short plot there is room for the name and not
+                // the angles; the click still selects the residue, and
+                // the point it names is drawn a few points to the left.
+                if listBeside == 0 || listBeside >= RamaLayout.listFullWidth {
+                    Text("φ \(Int(p.phi.rounded()))° ψ \(Int(p.psi.rounded()))°")
+                        .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                        .foregroundStyle(swiftUIColour(theme.secondaryText))
+                        .lineLimit(1)
+                }
                 Spacer(minLength: 0)
             }
             .contentShape(Rectangle())
@@ -20018,6 +20035,12 @@ struct RamachandranOverlay: View {
     private var inner: some View {
         VStack(alignment: .leading,
                spacing: CGFloat(IconMetrics.gridUnit) / 2) {
+            // **THE LIST GOES WHERE THE LEFTOVER IS.** Beside the plot
+            // when the panel is short and wide, so the square does not
+            // leave a black strip next to itself; under the caption
+            // otherwise. The plot's own height is the room it has there.
+            HStack(alignment: .top,
+                   spacing: CGFloat(IconMetrics.gridUnit)) {
             axedPlot
                 .background(reported)
                 .background(GeometryReader { g in
@@ -20028,6 +20051,12 @@ struct RamachandranOverlay: View {
                         InteractionTest.ramaPanelRect = g.frame(in: .global)
                     }
                 })
+                if listBeside > 0 {
+                    outliers(room: side)
+                        .frame(width: listBeside, alignment: .leading)
+                        .clipped()
+                }
+            }
             // §9 MODEL HONESTY: the plot says what its regions are from.
             // `Ramachandran.isMolProbityEquivalent` is false, and a reader
             // who took these for MolProbity contours would report an outlier
@@ -20059,7 +20088,7 @@ struct RamachandranOverlay: View {
                         }
                 })
             // The panel's leftover height, put to work. See `outliers`.
-            outliers
+            if listBeside == 0 { outliers(room: spare) }
         }
     }
 

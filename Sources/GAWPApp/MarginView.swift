@@ -1186,26 +1186,18 @@ struct MarginView: View {
                     // failure of the two.
                     let gap = CGFloat(IconMetrics.gridUnit) / 2
                     // **THE ARITHMETIC MOVED SO IT COULD BE MEASURED.**
-                    // See `RamaLayout.plot` for the fourth report of this
+                    // See `RamaLayout` for the fourth report of this
                     // and what the first three missed: the square took
                     // `min(width, height)`, so with the panel COLLAPSED,
                     // where height is the smaller of the two, half the
                     // column's width went unused.
-                    let box = RamaLayout.plot(in: space.size,
-                                              caption: ramaCaptionHeight,
-                                              gap: gap)
-                    let side = box.width
+                    let fit = RamaLayout.arrange(in: space.size,
+                                                 caption: ramaCaptionHeight,
+                                                 gap: gap)
                     RamachandranOverlay(
                         structure: s, placed: ramaPoints,
                         selected: ramaSelected, theme: theme,
                         onStatement: { line in
-                            // **A PLOT POINT IS A RESIDUE CLICK.** Marc:
-                            // *"data points will be clickable to
-                            // highlight and zoom in on the structure"*.
-                            // `RamachandranPlot.statement` writes
-                            // `select residue N of chain X`; stripping
-                            // the verb gives the phrase the ruler's path
-                            // takes, which selects AND looks at.
                             let phrase = line.hasPrefix("select ")
                                 ? String(line.dropFirst("select ".count))
                                 : ""
@@ -1215,56 +1207,15 @@ struct MarginView: View {
                                 onStatement(line)
                             }
                         },
-                        // The panel supplies the heading and the glass.
                         chrome: false,
                         models: ramaModels,
-                        // **THE VIEW SIZES ITSELF NOW.** The caption's
-                        // height was being guessed from out here — first
-                        // as a fraction of the panel, then as a fixed
-                        // reserve — and both guesses were wrong at panel
-                        // sizes other than the one they were measured at.
-                        // See `RamachandranOverlay.fills`.
-                        sideOverride: side,
-                        // **THE PANEL'S HEIGHT, NOW THAT THE PLOT CAN USE
-                        // IT.** Marc, 2026-12-23: *"ramachandran doesnt
-                        // need to be square"* — the third report of it not
-                        // filling, and the first that moved the constraint
-                        // instead of the contents. The two previous
-                        // answers were a bigger square (width-limited, so
-                        // no bigger) and a list of outliers under it to
-                        // use the black. The plot takes the room now.
-                        //
-                        // Same arithmetic the outlier list used, because
-                        // it is the same space: the column less the
-                        // caption, the φ row and the gaps.
-                        heightOverride: box.height,
+                        // The overlay takes the ψ gutter back out of
+                        // this, so what it draws is `fit.side` square.
+                        sideOverride: fit.side
+                            + RamachandranOverlay.axisGutter,
+                        listBeside: fit.listBeside,
                         onCaptionHeight: { ramaCaptionHeight = $0 },
-                        // **WHAT IS LEFT UNDER THE SQUARE**, from the same
-                        // geometry the square comes from, so the panel and
-                        // the plot cannot disagree about how much room
-                        // there is. φ and ψ both run −180 to 180, so the
-                        // plot is square and in a 304 pt column it is
-                        // WIDTH-limited: measured in the real window on
-                        // 2026-12-12, the expanded panel is about 1140 px
-                        // of column and the plot with its caption uses
-                        // about 535. Marc has asked twice for it to fill
-                        // the panel and the square cannot — stretching it
-                        // would put a different scale on each axis, which
-                        // is not a Ramachandran plot. So the remainder
-                        // gets the outliers, which the caption has always
-                        // counted and never named.
-                        //
-                        // **AND IT KNOWS ABOUT THE AXIS GUTTER**, because
-                        // the overlay takes it out of `sideOverride` to
-                        // make room for the ψ and φ scales: the square it
-                        // draws is `side - axisGutter`, so a `spare` that
-                        // subtracted the whole of `side` was short by the
-                        // gutter less the φ row and the panel came back
-                        // with three rows of black under a full list.
-                        spare: max(0, space.size.height - side
-                                      + RamachandranOverlay.axisGutter
-                                      - ramaCaptionHeight * 2
-                                      - gap * 3),
+                        spare: fit.listBelow,
                         outlierStructure: s)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
