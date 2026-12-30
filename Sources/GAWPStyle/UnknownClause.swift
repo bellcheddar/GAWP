@@ -62,6 +62,8 @@ public enum UnknownClause {
                  + "`with N Å carve around X`. Filters: `buried`, `exposed`, "
                  + "`with SASA above N`, `within N Å of X`."
         }
+        // **AND A LABEL'S CLAUSE, 2026-12-30.** Same shape, same home.
+        if let why = LabelContent.refusal(for: statement) { return why }
         if statement.verb == .select,
            let bad = statement.modifiers.first(where: {
                $0.kind == .withDecoration }) {

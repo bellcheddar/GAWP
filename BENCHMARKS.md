@@ -32282,3 +32282,57 @@ stray file still in the directory, and the coverage stage agreeing with
 the README at 80.1% understood, 5.4% dead, 0 silent of 1,098. That is the
 first full gate over the interpreter, the merged corpus and this tranche
 together.
+
+### A label says what its statement asked for
+
+Found while reading how label sentences are scored, not by a failing
+check. `label the manganese ions with their element` parsed, wrote a
+canonical line, and was *understood* — and drew the words “atoms of
+element MN” at the centroid. The scene read the clause after a label's
+object with one substring test, for “names”; every other clause drew the
+default label. The harness scores a label on whether its object selects
+atoms, so “with their element”, “with their B-factor” and `with residue
+name` were all understood on the same picture. And the PyMOL translator
+I wrote this week had been emitting “label … by B-factor” on the
+strength of it: a promise in a refusal message that nothing kept.
+
+Built, in one reader both binaries call (`LabelContent`):
+
+| the statement | what is written |
+|---|---|
+| `label residue 72` | the residue's name and number — unchanged |
+| `label residues 70 to 73 with their names` | one per residue — unchanged, and now also for “with residue name”, “with name with number” |
+| `label ATP by atom name` | each atom's name, at the atom |
+| `label the manganese ions with their element` | each atom's element |
+| `label ATP with their B-factor` | each atom's B-factor, one decimal |
+| `label the chains with their chain` | one per chain the author named |
+| `label residue 72 as catalytic lysine` | the author's words, once, at the centre of the selection |
+
+A clause that names none of these is refused through `UnknownClause`,
+before either binary applies the statement: “with wibble” used to be
+dropped. More than 200 per-atom labels are counted and not drawn.
+
+The chain label wrote “chain E” five times on its first run: 1ATP's own
+chain table has a row each for the protein, the ATP, the two ions and the
+waters of author chain E. It groups by the author's chain now, and the
+test holds `["chain E", "chain I"]`.
+
+**The harness asks a label what it wrote.** A label with a clause is run
+twice, with the clause and without, and the report's label lines have to
+differ. Run over the corpus's 27 label sentences:
+
+| | before | after |
+|---|---|---|
+| “label residue 72 as catalytic lysine”, and PyMOL's quoted-string form | refused | understood |
+| “label the atoms with their B-factors”, PyMOL's “label all, b” | understood | dead — 3,000 labels, declined by count |
+| the other 23 | — | unchanged |
+
+So the headline does not move: 879 of 1,098, 80.1%. Two sentences were
+being counted that GAWP did not do, and two are now done. Dead goes from
+59 to 61 and refused from 160 to 158, silent stays 0.
+
+The app's overlay takes the same notes through `ViewportLabels.place
+(points:)`, tested to land a point where a residue's own label lands.
+That is the projection. What it has not had is a look at the window with
+an element label in it: the screen is off, and the parity script's three
+new label lines compare verdicts, not pixels.

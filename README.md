@@ -767,12 +767,12 @@ would type, and the literal commands PyMOL and ChimeraX users already know:
 | | | |
 |---|---|---|
 | **understood** | **80.1%** | it parsed, **and GAWP did it** |
-| &nbsp;&nbsp;· of those, a selection resolved | 522 | what it names was found in a real structure |
-| &nbsp;&nbsp;· of those, the verb's own check | 346 | a number came back, the picture moved, a file arrived, a name was bound |
+| &nbsp;&nbsp;· of those, a selection resolved | 512 | what it names was found in a real structure |
+| &nbsp;&nbsp;· of those, the verb's own check | 356 | a number came back, the picture moved, a file arrived, a name was bound |
 | &nbsp;&nbsp;· of those, not checkable here | 11 | each with its reason in the harness output |
-| **refused** | 14.6% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
-| **dead** | **5.4%** | it parsed, and GAWP did not do it |
-| &nbsp;&nbsp;· of those, GAWP said so | 59 | in a line that names what is missing |
+| **refused** | 14.4% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
+| **dead** | **5.6%** | it parsed, and GAWP did not do it |
+| &nbsp;&nbsp;· of those, GAWP said so | 61 | in a line that names what is missing |
 | **silently wrong** | **0** | — |
 
 **One number hides which part moved, so every sentence carries where it
@@ -781,8 +781,8 @@ came from** and the same run reports each origin:
 | origin | n | understood | dead | refused |
 |---|---:|---:|---:|---:|
 | `F323` — one author's sentences; the grammar was tuned on these | 323 | 99.4% | 1 | 1 |
-| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 67.2% | 45 | 100 |
-| `PML` — the literal PyMOL command | 171 | 84.2% | 5 | 22 |
+| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 67.2% | 46 | 99 |
+| `PML` — the literal PyMOL command | 171 | 84.2% | 6 | 21 |
 | `CXC` — the literal ChimeraX command | 162 | 72.2% | 8 | 37 |
 
 The first row is a regression figure: those sentences have been in view
@@ -1330,12 +1330,12 @@ project thinks it owes next, in roughly the order they matter.
       and 11 cannot be asked on a machine with no network and no window.
 - [ ] **The same bands, on other people's sentences.** Of 442 plain-English
       sentences drawn from the PyMOL and ChimeraX documentation GAWP does
-      67.2%, refuses 22.6% and parses-but-does-not-do 10.2%; of the 333
+      67.2%, refuses 22.4% and parses-but-does-not-do 10.4%; of the 333
       literal commands beside them it does 78.4%. What is left clusters:
       object and session management (rename, split, combine, list the
       views), sizes GAWP has no word for (stick radius, sphere scale, label
       size), figure furniture (a title, a scale bar the script can switch,
-      an arrow, a label with its own text), a transparent ground, and
+      an arrow), a transparent ground, and
       anything that names a second structure.
 - [ ] **Electrostatics.** `colour the surface by electrostatics` is the one
       dead sentence in the first corpus and it needs a Poisson–Boltzmann

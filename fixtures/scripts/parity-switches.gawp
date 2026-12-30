@@ -24,3 +24,6 @@ pan the view by -5 angstroms along x
 measure the distance in atoms of element MN
 colour atoms in glossy
 move z, 10
+label residue 72 as catalytic lysine
+label the manganese ions with their element
+label ATP by atom name

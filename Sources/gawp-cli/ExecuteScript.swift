@@ -2538,6 +2538,39 @@ func executeScript(_ script: Script, to outPath: String,
                 sum += SIMD3(s.atoms.x[i], s.atoms.y[i], s.atoms.z[i])
             }
             let centroid = sum / Float(sel.count)
+            // **WHAT THE LABEL SAYS**, from the one reader the app uses.
+            // A per-atom content, a chain, or the author's own words is
+            // drawn from `LabelContent.notes`; the residue label below is
+            // what it always was.
+            switch LabelContent.notes(
+                scene.labelContent[key] ?? .residue(each: false),
+                atoms: Array(sel.atomIndices), in: s) {
+            case .tooMany(let n):
+                print("label     NOT DRAWN — `\(key)` is \(n) atoms, and "
+                      + "\(LabelContent.limit) labels is the most a figure "
+                      + "can carry and still be read. Name fewer.",
+                      to: &stdErr)
+                continue
+            case .notes(let notes):
+                var drawn = 0
+                for note in notes {
+                    if let placed = LabelRenderer.place(
+                        note.text, at: note.position, viewProjection: vp,
+                        width: plan.pixelWidth, height: height) {
+                        placedLabels.append(placed)
+                        drawn += 1
+                    }
+                }
+                let shown = notes.prefix(6).map(\.text)
+                    .joined(separator: ", ")
+                print("label     \(drawn) of \(notes.count) written: "
+                      + shown + (notes.count > 6 ? ", …" : "")
+                      + (drawn < notes.count
+                         ? " (the rest are outside the frame)" : ""))
+                continue
+            case .residueLabels:
+                break
+            }
             // The label's TEXT is the residue it names where that is one
             // residue, and the phrase otherwise. "ATP355" tells a reader
             // more than "the ligand", and it is what the caption will say.

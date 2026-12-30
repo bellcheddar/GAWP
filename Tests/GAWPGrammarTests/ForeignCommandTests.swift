@@ -80,7 +80,7 @@ struct ForeignCommandTests {
          ["show the map around ATP at 1 sigma as mesh carved at 1.6 Å"]),
         ("set cartoon_transparency, 0.5",
          ["make the cartoon 50% transparent"]),
-        ("label resn ATP, name", ["label ATP by name"]),
+        ("label resn ATP, name", ["label ATP by atom name"]),
     ] as [(String, [String])])
     func pymol(_ line: String, _ want: [String]) throws {
         let got = try read(line)

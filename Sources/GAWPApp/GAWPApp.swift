@@ -12330,6 +12330,10 @@ struct CanvasWorkspace: View {
     /// Residues the script asked to be labelled, resolved once per script
     /// change rather than once per frame.
     @State private var labelled: [Int] = []
+    /// Labels that are not a residue's name: an atom's name, element or
+    /// B-factor, a chain, or the author's own words. Resolved with
+    /// `labelled`, when the script changes. See `LabelContent`.
+    @State private var labelNotes: [LabelContent.Note] = []
     /// When the spin last advanced, so the rate is per SECOND and not per
     /// frame. See the note at the orbit call.
     @State private var lastSpinTick = Date().timeIntervalSinceReferenceDate
@@ -16303,6 +16307,25 @@ struct CanvasWorkspace: View {
     /// `SceneState.labelled` holds the selection strings; this resolves them
     /// through the same engine the renderer uses, so a label and the thing it
     /// labels can never disagree about what the selection meant.
+    /// The labels `LabelContent` writes: per atom, per chain, or the
+    /// author's words. The same function the CLI's label loop calls, so
+    /// the two cannot say different things about one statement.
+    static func labelNotes(_ scene: SceneState,
+                           _ structure: Structure?) -> [LabelContent.Note] {
+        guard let s = structure else { return [] }
+        var out: [LabelContent.Note] = []
+        for key in scene.labelled {
+            guard let content = scene.labelContent[key],
+                  let sel = resolveKey(key, scene, s) else { continue }
+            let atoms = (0..<s.atomCount).filter { sel.contains($0) }
+            if case .notes(let notes) = LabelContent.notes(
+                content, atoms: atoms, in: s) {
+                out += notes
+            }
+        }
+        return out
+    }
+
     static func labelledResidues(_ scene: SceneState,
                                  _ structure: Structure?) -> [Int] {
         guard let s = structure else { return [] }
@@ -16320,7 +16343,14 @@ struct CanvasWorkspace: View {
         let clicked = scene.styles.filter {
             ResidueOpening.isClickedResidue(key: $0.key, style: $0.value)
         }.keys
-        let keys = Array(scene.labelled) + Array(clicked)
+        // A key whose label says something other than the residue's name
+        // is drawn by `labelNotes`, not here — or it would carry both.
+        let residueKeys = scene.labelled.filter {
+            if case .residue = scene.labelContent[$0]
+                ?? .residue(each: false) { return true }
+            return false
+        }
+        let keys = Array(residueKeys) + Array(clicked)
         guard !keys.isEmpty else { return [] }
         var out: Set<Int> = []
         for key in keys {
@@ -17067,9 +17097,10 @@ struct CanvasWorkspace: View {
             // change from rotating the camera. Only the projection is
             // per-frame, and that is arithmetic on a handful of points.
             .overlay {
-                if let structure, !labelled.isEmpty {
+                if let structure, !labelled.isEmpty || !labelNotes.isEmpty {
                     ViewportLabelOverlay(structure: structure,
                                          residues: labelled,
+                                         notes: labelNotes,
                                          camera: { engine.overlayCamera },
                                          theme: theme)
                 }
@@ -17146,6 +17177,7 @@ struct CanvasWorkspace: View {
                     return
                 }
                 labelled = Self.labelledResidues(sceneState, structure)
+                labelNotes = Self.labelNotes(sceneState, structure)
                 applySelection()
                 // **A STATEMENT THAT LANDS MID-GESTURE DOES NOT TAKE THE
                 // FIGURE OUT OF THE HAND.** `applyCamera` rebuilds the
@@ -17176,6 +17208,7 @@ struct CanvasWorkspace: View {
             }
             .onAppear {
                 labelled = Self.labelledResidues(sceneState, structure)
+                labelNotes = Self.labelNotes(sceneState, structure)
             }
             // §2's scale bar, HERE rather than in the shell, because this is
             // the only view that holds a camera — and a scale bar without one
@@ -19652,6 +19685,7 @@ extension CanvasWorkspace {
 struct ViewportLabelOverlay: View {
     let structure: Structure
     let residues: [Int]
+    var notes: [LabelContent.Note] = []
     let camera: () -> Camera
     let theme: Theme
 
@@ -19663,6 +19697,9 @@ struct ViewportLabelOverlay: View {
                 let placed = ViewportLabels.place(
                     residues: residues, in: structure,
                     camera: camera(), aspect: aspect)
+                    + ViewportLabels.place(
+                        points: notes.map { ($0.position, $0.text) },
+                        camera: camera(), aspect: aspect)
                 ForEach(placed, id: \.residue) { p in
                     Text(p.text)
                         .font(.system(

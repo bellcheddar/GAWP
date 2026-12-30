@@ -1023,6 +1023,34 @@ extension Parser {
                                     operands: [p.raw], commaPrefixed: true))
             case "as":
                 i += 1
+                // **`label residue 72 as catalytic lysine` — THE AUTHOR'S
+                // OWN WORDS.** Everything after `as`, to the end of the
+                // statement: a label's text has no grammar of its own.
+                // Quotes are taken off, because the lexer splits on
+                // spaces and a script line has no use for them; the
+                // words keep their case.
+                if verb == .label {
+                    var words: [String] = []
+                    while let c = cur {
+                        i += 1
+                        if c.kind == .comma {
+                            if !words.isEmpty { words[words.count - 1] += "," }
+                            continue
+                        }
+                        words.append(c.raw)
+                    }
+                    let text = words.joined(separator: " ")
+                        .trimmingCharacters(in: CharacterSet(
+                            charactersIn: "\"'“”‘’ "))
+                    guard !text.isEmpty else {
+                        throw GrammarError.expected("the label's words",
+                                                    got: "end")
+                    }
+                    out.append(Modifier(kind: .asName,
+                                        canonical: "as \(text)",
+                                        operands: [text]))
+                    return out
+                }
                 // **`as A cartoon` IS `as cartoon`.**
                 //
                 // The article was a syntax error — "Expected a style, found

@@ -577,10 +577,10 @@ enum PyMOLDialect {
             let e = a[1].trimmingCharacters(in: .whitespaces)
             if e.hasPrefix("\""), e.hasSuffix("\""), e.count >= 2,
                !e.contains("%") {
-                return ["label \(p) as \(e)"]
+                return ["label \(p) as \(e.dropFirst().dropLast())"]
             }
             switch e.lowercased().filter({ $0 != " " }) {
-            case "name": return ["label \(p) by name"]
+            case "name": return ["label \(p) by atom name"]
             case "resn": return ["label \(p) by residue name"]
             case "resi": return ["label \(p) by number"]
             case "b": return ["label \(p) by B-factor"]

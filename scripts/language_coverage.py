@@ -382,6 +382,13 @@ def main() -> int:
             return found
         if alive:
             understood.append(said)
+            # **A LABEL THAT SAYS SOMETHING IS ASKED WHAT IT WROTE.** The
+            # object resolving shows the label has somewhere to go, and
+            # nothing about what it says: `with their element` and `with
+            # their B-factor` were both understood on that, for as long
+            # as both drew the default label. See `Bench.label`.
+            if any(verb_checks.LABEL_CLAUSE.match(l) for l in selecting):
+                parse_only.append(said)
             return found
 
         # It resolved to nothing HERE. Before calling that a defect, ask

@@ -408,6 +408,9 @@ public struct SceneState: Sendable {
 
     /// Keys whose label is per-residue rather than one for the selection.
     public private(set) var labelEachResidue: Set<String> = []
+    /// What each labelled key's label says. Read by the CLI's label loop
+    /// and the app's overlay, through `LabelContent.notes`.
+    public private(set) var labelContent: [String: LabelContent] = [:]
 
     /// §5.3's pronouns, matching the grammar's own set.
     public static let pronouns: Set<String> = ["it", "that", "them", "those",
@@ -789,11 +792,18 @@ public struct SceneState: Sendable {
             // §12.2's own output shows: "6 residues · A/Phe146 Leu18 Val25
             // Thr183 Lys72 Asp86". A single label on a six-residue selection
             // names none of them.
-            if s.modifiers.contains(where: {
-                $0.kind == .withDecoration
-                    && $0.canonical.contains("names")
-            }) {
+            //
+            // **WHAT THE LABEL SAYS, READ ONCE, HERE — 2026-12-30.** This
+            // asked whether the clause contained the substring `names`
+            // and nothing else, so every other content drew the default
+            // label. See `LabelContent`; a clause it cannot read is
+            // refused before this is reached.
+            let content = LabelContent.read(s) ?? .residue(each: false)
+            labelContent[key] = content
+            if case .residue(each: true) = content {
                 labelEachResidue.insert(key)
+            } else {
+                labelEachResidue.remove(key)
             }
         case .call:
             // **WHICH REFERENT THE NAME BINDS IS IN THE PHRASE.**

@@ -54,6 +54,29 @@ public enum ViewportLabels {
     /// them than were asked for is exactly the silent shortfall §9 refuses.
     /// Rotating separates them; a label that was never drawn tells no one
     /// anything.
+    /// Labels at points that are not a residue's anchor: an atom, the
+    /// centre of a chain, the centre of a selection. The same projection
+    /// as the residue labels below, so the two sit in one coordinate
+    /// system; `residue` is a negative index, which no residue has, so a
+    /// view keying on it never confuses the two.
+    public static func place(points: [(SIMD3<Float>, String)],
+                             camera: Camera, aspect: Float) -> [Placed] {
+        guard !points.isEmpty else { return [] }
+        let vp = camera.viewProjection(aspect: aspect)
+        var out: [Placed] = []
+        for (k, point) in points.enumerated() {
+            let clip = vp * SIMD4<Float>(point.0, 1)
+            guard clip.w > 0 else { continue }
+            let ndc = SIMD3<Float>(clip.x, clip.y, clip.z) / clip.w
+            out.append(Placed(text: point.1,
+                              x: Double((ndc.x + 1) / 2),
+                              y: Double((1 - ndc.y) / 2),
+                              depth: Double(ndc.z),
+                              residue: -(k + 1)))
+        }
+        return out.sorted { $0.depth > $1.depth }
+    }
+
     public static func place(residues: [Int], in s: Structure,
                              camera: Camera, aspect: Float) -> [Placed] {
         guard !residues.isEmpty else { return [] }

@@ -181,4 +181,39 @@ struct LabelDepthOrderTests {
         #expect(Set(depths).count > 1,
                 "all lines share one depth — no ordering at all")
     }
+
+    /// **A LABEL AT A POINT LANDS WHERE A RESIDUE'S LABEL WOULD.** The
+    /// app's overlay draws both kinds in one pass — a residue's name, and
+    /// since 2026-12-30 an atom's element, a chain, or the author's own
+    /// words (`LabelContent`). Two projections would put them in two
+    /// coordinate systems. Given a residue's own anchor as the point,
+    /// `place(points:)` has to return the place `place(residues:)` does.
+    @Test("a label at a point is projected as a residue's label is")
+    func pointsProjectAsResiduesDo() throws {
+        let s = try Self.ubiquitin()
+        let camera = Self.orthographic(for: s)
+        let residues = [3, 17, 40]
+        let byResidue = ViewportLabels.place(residues: residues, in: s,
+                                             camera: camera, aspect: 1.6)
+        #expect(byResidue.count == residues.count, "the control")
+        let caID = ViewportLabels.alphaCarbonID(in: s)
+        for r in residues {
+            let anchor = try #require(
+                ViewportLabels.anchor(of: r, in: s, caID: caID))
+            let byPoint = ViewportLabels.place(
+                points: [(anchor, "own words")], camera: camera, aspect: 1.6)
+            let a = try #require(byPoint.first)
+            let b = try #require(byResidue.first { $0.residue == r })
+            #expect(abs(a.x - b.x) < 1e-9 && abs(a.y - b.y) < 1e-9,
+                    "residue \(r): \(a.x),\(a.y) against \(b.x),\(b.y)")
+            #expect(abs(a.depth - b.depth) < 1e-9)
+            #expect(a.text == "own words")
+            // No residue has a negative index, so a view keyed on it
+            // cannot mistake one kind for the other.
+            #expect(a.residue < 0)
+        }
+        // Behind the camera is not drawn, and nothing is not an error.
+        #expect(ViewportLabels.place(points: [], camera: camera,
+                                     aspect: 1.6).isEmpty)
+    }
 }

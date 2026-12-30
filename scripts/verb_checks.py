@@ -119,6 +119,10 @@ def undone(line: str):
         return "hide " + line[5:].split(" as ")[0].split(" with ")[0]
     return None
 
+# A label with a clause after its object: `with …` or `as …`.
+LABEL_CLAUSE = re.compile(r"(label .+?) (with|as) .+$")
+LABEL_LINE = re.compile(r"^label\s+(.*)$")
+
 # verb → (kind, what the check asks). The keys are the verbs as
 # `gawp-cli grammar` spells them.
 VERBS = {
@@ -126,7 +130,8 @@ VERBS = {
     "hide":       ("resolve", "its object selects atoms in a fixture"),
     "colour":     ("resolve", "its object selects atoms in a fixture"),
     "select":     ("resolve", "its object selects atoms in a fixture"),
-    "label":      ("resolve", "its object selects atoms in a fixture"),
+    "label":      ("resolve", "its object selects atoms in a fixture; with "
+                              "a clause, the clause changes what is written"),
     "load":       ("report",  "the report counts the atoms that arrived"),
     "measure":    ("report",  "the report carries the number"),
     "count":      ("report",  "the report carries the number"),
@@ -631,11 +636,43 @@ class Bench:
 
     # ── the one entry point ──────────────────────────────────────────────
 
+    def label(self, canon):
+        """A label's clause has to change what is written.
+
+        The report names every label it draws. The sentence is run, and
+        then run again with its clause taken off: if the two wrote the
+        same words, the clause was read by nothing — which is what every
+        clause but `names` was until 2026-12-30.
+        """
+        def written(report):
+            return [m.group(1) for m in map(LABEL_LINE.match, report) if m]
+        m = LABEL_CLAUSE.match(canon[-1])
+        ok, rep, _ = self.run(canon)
+        if not ok:
+            return "declined", (rep[-1] if rep else "did not run")
+        mine = written(self.fresh(rep))
+        no = [l for l in mine if "not applied" in l or "NOT DRAWN" in l
+              or "REFUSED" in l]
+        if no:
+            return "declined", "label     " + no[0]
+        if not mine:
+            return "silent", "the report names no label"
+        ok0, rep0, _ = self.run(canon[:-1] + [m.group(1)])
+        bare = written(self.fresh(rep0)) if ok0 else []
+        if mine == bare:
+            return "silent", ("with and without its clause it wrote the "
+                              "same: %s" % mine[0])
+        return "did", "label     " + mine[0]
+
     def check(self, said, canon, antecedent=False):
         """(verdict, evidence, verb) for one understood sentence."""
         if not canon:
             verdict, why = self.typed(said)
             return verdict, why, "typed"
+        if LABEL_CLAUSE.match(canon[-1]):
+            self.also = self.needs(canon)
+            verdict, why = self.label(canon)
+            return verdict, why, "label"
         # The LAST line names what the sentence is for: `ray trace and save
         # the image` is a decoration and then an export.
         self.also = self.needs(canon)
