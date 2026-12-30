@@ -195,6 +195,10 @@ public struct SceneGPUState {
 
 public enum SceneRenderer {
 
+    /// The object of the opening `show the metals as spheres`
+    /// (`LoadDefaults`), whose ions are drawn as the sticks' balls.
+    static let openingMetalsKey = "the metals"
+
     /// **THE STYLES THAT DRAW BONDS**, named once because two places read
     /// them: the element-colouring pass, and the rule that keeps a residue
     /// drawn in one of them out of the cartoon.
@@ -537,13 +541,33 @@ public enum SceneRenderer {
         // and lost to the hide. Both attempts compiled, ran, and restored
         // nothing.
         var hidReported = Set<String>()
+        // **`hide the selection` HID NOTHING IN A SCRIPT — 2026-12-30.**
+        // `apply` puts a referent back before it stores a colour or a
+        // style, so `colour it in black` after `select the ligand`
+        // coloured the ligand. A hide is not stored: it is replayed from
+        // the script here, word for word, and the words were `it` and
+        // `the selection` with nothing to say what they meant — "nothing
+        // is selected", one line under the `select`. The referents are
+        // walked alongside, by the same two functions `apply` uses.
+        var selectedThen: String?
+        var antecedentThen: String?
         for line in scene.script {
             // Bindings are indented under their statement; only statements
             // move visibility.
             guard !line.hasPrefix(" "),
-                  let st = try? Canon.parse(line),
-                  st.verb == .hide || st.verb == .show,
-                  let key = st.object?.text else { continue }
+                  let st = try? Canon.parse(line) else { continue }
+            let raw = st.object?.text ?? "the scene"
+            let resolved = SceneState.resolvingReferent(
+                raw, selected: selectedThen, antecedent: antecedentThen,
+                selecting: st.verb == .select)
+            defer {
+                SceneState.bindReferents(after: st, key: resolved,
+                                         selected: &selectedThen,
+                                         antecedent: &antecedentThen)
+            }
+            guard st.verb == .hide || st.verb == .show,
+                  st.object != nil else { continue }
+            let key = resolved
             if st.verb == .show {
                 // `show atoms with outlines` is about the figure; see
                 // `SceneState.isFigureStatement`. It un-hid the waters.
@@ -688,6 +712,9 @@ public enum SceneRenderer {
         /// followed by `show the pocket as sticks` means the B-factors, not
         /// CPK, whatever order the two lines are in.
         var schemePainted: Set<Int> = []
+        /// Atoms a `colour … in <colour>` statement painted, for the
+        /// element default below — which must not take a lone ion back.
+        var flatPainted: Set<Int> = []
         for (key, property) in scene.inOrder(scene.colourSchemes, .colourSchemes) {
             // LOUD, LIKE THE PLAIN-COLOUR LOOP TWENTY LINES BELOW.
             //
@@ -968,6 +995,7 @@ public enum SceneRenderer {
             var touched = 0
             for i in 0..<total where sel.contains(i) {
                 colours[i] = paletteIndex
+                flatPainted.insert(i)
                 touched += 1
             }
             // HOW MANY ATOMS, because the line printed either way.
@@ -1066,6 +1094,7 @@ public enum SceneRenderer {
         // asked to be CPK would be a change to every surface-like figure in
         // the app.
         let bondStyles: Set<String> = Self.bondStyleNames
+        var loneAtoms: Set<Int>?
         for (key, name) in scene.inOrder(scene.styles, .styles)
         where bondStyles.contains(name) {
             // Said by the author for this very selection: leave it alone.
@@ -1074,10 +1103,25 @@ public enum SceneRenderer {
             guard let cpk = ColourScheme.indices(for: "element",
                                                  in: structure,
                                                  range: nil) else { continue }
+            // **A LONE ION IS NOT A HETEROATOM OF ANYTHING — 2026-12-30.**
+            // "Carbons unchanged, the rest by element" is how a stick
+            // model keeps its chemistry legible under a flat colour, and
+            // it is about atoms that are PART of a molecule. A metal ion
+            // is caught by the opening `show the small molecules as
+            // sticks` and has no carbons to carry a colour for it, so
+            // `colour the metal in violet` reported "2 atoms" and changed
+            // 0.0000% of the figure, in any colour. An atom with no bond
+            // anywhere, painted by the script, keeps the script's colour.
+            if loneAtoms == nil {
+                loneAtoms = Set(BondInference.infer(structure).bondless(
+                    among: 0..<total, atomCount: total))
+            }
             var touched = 0
             for i in sel.atomIndices
             where structure.atoms.elementZ[i] != 6
-                && !schemePainted.contains(i) && i < cpk.count {
+                && !schemePainted.contains(i) && i < cpk.count
+                && !(flatPainted.contains(i)
+                     && loneAtoms?.contains(i) == true) {
                 colours[i] = cpk[i]
                 touched += 1
             }
@@ -1096,11 +1140,38 @@ public enum SceneRenderer {
         // `dots` 0.06 — the numbers have been in `Style.sphereRadiusScale`
         // since Phase 2. Reading them is the difference between three
         // distinct styles and three names for the same picture.
+        //
+        // `ball and stick` is not in this minimum since 2026-12-30: its
+        // balls are sized atom by atom where the sticks are (below), so
+        // a ligand in ball and stick no longer shrinks the metal ions
+        // beside it to 0.28 while the report says "full van der Waals" —
+        // nor re-frames the whole figure, which is fitted to these radii.
         var sphereScale: Float = 1
         for (_, name) in scene.styles {
             guard let st = Style(rawValue: name), st.group == .atomic,
+                  st != .ballAndStick,
                   let scale = st.sphereRadiusScale else { continue }
             sphereScale = min(sphereScale, scale)
+        }
+        // **THE SCRIPT'S OWN SCALE WINS**, and is said: `show atoms with
+        // sphere scale 0.5`. One number for the whole structure, which is
+        // what this has always been — see `FigureSize`.
+        let sphereStyles = scene.styles.values.filter {
+            Style(rawValue: $0)?.sphereRadiusScale != nil
+        }
+        // What the styles alone would have drawn at — the camera is
+        // framed on that, below (`framingRadius`).
+        let styleSphereScale = sphereScale
+        if let asked = scene.sphereScale {
+            if sphereStyles.isEmpty {
+                notify("spheres   scale \(asked) NOT APPLIED — nothing in "
+                       + "the figure is drawn as spheres, ball and stick or "
+                       + "dots: `show the ligand as spheres`")
+            } else {
+                sphereScale = asked
+                notify("spheres   scale \(asked) of van der Waals, as the "
+                       + "script asks — every sphere in the figure")
+            }
         }
         // `lines` draws no spheres at all: it is bonds and nothing else.
         let drawsSpheres = !scene.styles.values.contains("lines")
@@ -1122,6 +1193,13 @@ public enum SceneRenderer {
             let radius = st.sphereRadiusScale
             let note: String
             switch name {
+            // The script's own scale, when it gave one — or this line
+            // and the one that reports it disagree.
+            case "spheres" where scene.sphereScale != nil,
+                 "dots" where scene.sphereScale != nil:
+                note = "\(scene.sphereScale ?? 1) of van der Waals"
+            case "ball and stick" where scene.sphereScale != nil:
+                note = "\(scene.sphereScale ?? 1) of van der Waals, with bonds"
             case "spheres":
                 note = "full van der Waals radii"
             case "dots":
@@ -1135,7 +1213,10 @@ public enum SceneRenderer {
                 // `lines` are both bonds and differ only in how thick, so a
                 // note that says "bonds" for one and "bonds only" for the
                 // other distinguishes them by accident rather than by fact.
-                let r = st.bondRadius.map { "\($0) Å" } ?? "default"
+                // The script's own radius, when it gave one — or this
+                // line and the one that reports it disagree.
+                let r = (scene.stickRadius ?? st.bondRadius)
+                    .map { "\($0) Å" } ?? "default"
                 note = "bonds at \(r) radius"
             default:
                 note = radius.map { "\($0) of van der Waals" } ?? "bonds"
@@ -1985,6 +2066,30 @@ public enum SceneRenderer {
             polymerOptions = cartoonOptions(st)
             break
         }
+        // **A RIBBON OPTION SAID ON ITS OWN IS STILL A RIBBON OPTION —
+        // 2026-12-30.** The options were read from the one statement
+        // that named the style, so `show the nucleic acid as cartoon
+        // with base blocks` drew blocks and `show the nucleic acid with
+        // base blocks` on the next line drew nothing — while the report
+        // said "applied" (0.0000% of the figure against 3.4447%). The
+        // script is read forwards: a polymer style starts again from its
+        // own clause, and what is said after it is laid over that.
+        if polymerStyle != nil {
+            var later: [Decoration] = []
+            for line in scene.script {
+                guard let st = try? Canon.parse(line), st.verb == .show
+                else { continue }
+                if let name = st.modifiers
+                    .first(where: { $0.kind == .asStyle })?.operands.first {
+                    if Style(rawValue: name)?.group == .polymer { later = [] }
+                    continue
+                }
+                later += st.modifiers
+                    .filter { $0.kind == .withDecoration }
+                    .compactMap { Decoration(decorationWord: $0.canonical) }
+            }
+            polymerOptions.apply(later)
+        }
         for name in emptyPolymerStyles where styledResidues?.isEmpty == false {
             notify("show      \(name) as a polymer style matched nothing "
                    + "here; the earlier polymer style stands")
@@ -2240,6 +2345,24 @@ public enum SceneRenderer {
                 }
                 state.ribbonGeometry = geo
                 state.ribbonResidueColours = residueColour
+                // **WHAT THE SCRIPT HID STAYS HIDDEN — 2026-12-30.** The
+                // loop below hands back the atoms another statement
+                // asked to draw, and handed them back unconditionally:
+                // every atom under an atomic style became visible again,
+                // whatever `hide` had said since. A figure opens with a
+                // cartoon and `show the small molecules as sticks`, so
+                // in every default figure `hide the ligand` reported
+                // "hide the ligand → 31 atoms" and drew all 31, bonds
+                // included — while the camera, which is fitted to what
+                // the script says is in the figure, turned to frame a
+                // molecule without it (20.25% of 1ATP's figure moved,
+                // and none of it was the ligand going). Since
+                // 2026-11-19. Nothing measured it: a `hide` was scored
+                // on whether its object selected atoms.
+                //
+                // So what is handed back is what was visible before the
+                // cartoon took its atoms away, and no more.
+                let shownByTheScript = visible
                 for (key, style) in scene.styles
                 where Style(rawValue: style)?.group == .polymer {
                     guard let sel = atoms(of: key) else { continue }
@@ -2274,7 +2397,7 @@ public enum SceneRenderer {
                    && Style(rawValue: style)?.group != .surface {
                     guard let sel = atoms(of: key) else { continue }
                     for i in 0..<total where sel.contains(i) {
-                        visible[i] = true
+                        visible[i] = shownByTheScript[i]
                     }
                 }
                 state.ribbonStyle = polymerStyle
@@ -2328,13 +2451,65 @@ public enum SceneRenderer {
         let stickKeys = scene.styles.filter {
             Style(rawValue: $0.value)?.bondRadius != nil
         }
+        // **AN ATOM IS DRAWN IN THE LAST ATOMIC STYLE THAT NAMED IT —
+        // 2026-12-30.**
+        //
+        // A figure opens with `show the small molecules as sticks`. Every
+        // key with a bond style was gathered here whatever was said
+        // afterwards, so `show the ligand as spheres` — a different key,
+        // over the same atoms — was reported "spheres the ligand — full
+        // van der Waals radii" and drawn as the sticks it already was:
+        // 0.0000% of the figure changed. Only a statement that reused the
+        // default's own words (`show the small molecules as spheres`)
+        // could replace it.
+        //
+        // Nothing measured it, because a `show … as …` was scored on
+        // whether its object resolved. Found by looking at the picture a
+        // sphere scale was supposed to have changed.
+        //
+        // The styles are walked in the order they were written and the
+        // last atomic one to select an atom owns it. A polymer style
+        // does not take an atom back: `show the protein as cartoon` over
+        // side chains in sticks leaves the sticks, as it always has.
+        var lastAtomic = [Style?](repeating: nil, count: attrs.atomCount)
+        var openingMetals = [Bool](repeating: false, count: attrs.atomCount)
+        for (key, name) in scene.inOrder(scene.styles, .styles) {
+            guard let st = Style(rawValue: name), st.group == .atomic,
+                  let sel = atoms(of: key) else { continue }
+            for i in sel.atomIndices where i < attrs.atomCount {
+                lastAtomic[i] = st
+                openingMetals[i] = key == Self.openingMetalsKey
+            }
+        }
+        //
+        // **AND A LONE ION UNDER STICKS STAYS A BALL**, which is how every
+        // figure with a metal in it has opened since 2026-12-14 (below:
+        // "A BALL, NOT A FULL SPHERE"). The opening `show the metals as
+        // spheres` is a later sphere style over atoms the sticks line
+        // also names, and by the rule above it would now take them — and
+        // put a 2 Å manganese beside 0.18 Å sticks in every default
+        // figure (0.2157% of 1ATP's, measured). That is a change to the
+        // look of the program, not a repair, and it is not made here: an
+        // atom with no bond anywhere in the structure, selected by a
+        // stick key, is still gathered with the sticks and drawn as
+        // their ball.
+        let everyBond = BondInference.infer(structure)
+        let lone = Set(everyBond.bondless(among: 0..<attrs.atomCount,
+                                          atomCount: attrs.atomCount))
+        //
+        // That is the OPENING line's look and nobody else's. `show the
+        // manganese as spheres`, `show the metal ions as spheres` and
+        // PyMOL's `show spheres, name MN` name the same atoms under
+        // other words, and they are the script asking for spheres: they
+        // get them. Told apart by the key, because the opening line is
+        // the one sentence that is written for the author.
+        func sticksOwn(_ i: Int) -> Bool {
+            guard i < attrs.atomCount else { return false }
+            if lastAtomic[i]?.bondRadius != nil { return true }
+            return lone.contains(i)
+                && (lastAtomic[i] == nil || openingMetals[i])
+        }
         if !stickKeys.isEmpty {
-            // ONLY THE SELECTIONS THAT ASKED FOR STICKS.
-            //
-            // The table was inferred for the whole structure and all of it
-            // drawn, so `show ATP as sticks` rendered every bond in the file
-            // — a ligand-site figure came out as the entire protein in
-            // sticks, which is what §7's own demo produced.
             var stickAtoms: Set<Int32> = []
             for key in stickKeys.keys.sorted() {
                 guard let sel = atoms(of: key) else {
@@ -2346,14 +2521,17 @@ public enum SceneRenderer {
                     continue
                 }
                 var added = 0
+                var taken = 0
                 for i in sel.atomIndices where visible[i] {
+                    guard sticksOwn(i) else { taken += 1; continue }
                     stickAtoms.insert(Int32(i))
                     added += 1
                 }
-                notify("sticks    \(key) → \(added) atoms")
+                notify("sticks    \(key) → \(added) atoms"
+                       + (taken > 0 ? " (\(taken) more were given another "
+                          + "style by a later statement)" : ""))
             }
-            let table = BondInference.infer(structure)
-                .restricted(to: stickAtoms)
+            let table = everyBond.restricted(to: stickAtoms)
             if table.bonds.count > 0,
                let b = try? BondGeometry(device: device,
                                          bondCount: table.bonds.count) {
@@ -2364,6 +2542,14 @@ public enum SceneRenderer {
                     guard let st = Style(rawValue: name),
                           let r = st.bondRadius else { continue }
                     bondRadius = min(bondRadius, r)
+                }
+                // **THE SCRIPT'S OWN RADIUS WINS**, and is said: `show
+                // atoms with stick radius 0.3`. One number for every
+                // bond, which is what this function has always drawn.
+                if let asked = scene.stickRadius {
+                    bondRadius = asked
+                    notify("sticks    radius \(asked) Å, as the script "
+                           + "asks — every stick in the figure")
                 }
                 b.write(structure: structure, bonds: table,
                         radius: bondRadius, colourIndices: colours)
@@ -2406,12 +2592,25 @@ public enum SceneRenderer {
             var kept = 0
             for key in stickKeys.keys {
                 guard let sel = atoms(of: key) else { continue }
-                let selected = (0..<attrs.atomCount).filter(sel.contains)
+                let selected = (0..<attrs.atomCount).filter {
+                    sel.contains($0) && sticksOwn($0)
+                }
                 let spared = Set(table.bondless(among: selected,
                                                 atomCount: attrs.atomCount))
                 kept += spared.count
                 for i in selected {
-                    if spared.contains(i) {
+                    if lastAtomic[i] == .ballAndStick {
+                        // **A BALL AND STICK HAS BALLS.** Its atoms were
+                        // shrunk to the stick's joint like any other —
+                        // 0.18 Å beads on 0.12 Å bonds — while the report
+                        // said "0.28 of van der Waals, with bonds". Now
+                        // they are that, or the scale the script asked
+                        // for (`show atoms with sphere scale 0.4`).
+                        let z = structure.atoms.elementZ[i]
+                        let ball = scene.sphereScale
+                            ?? Style.ballAndStick.sphereRadiusScale ?? 0.28
+                        pr[i * 4 + 3] = Element.radius(z: z) * ball
+                    } else if spared.contains(i) {
                         // **A BALL, NOT A FULL SPHERE.**
                         //
                         // Keeping the van der Waals radius made the point
@@ -2428,11 +2627,19 @@ public enum SceneRenderer {
                         // cannot be bonded is exactly what ball-and-stick
                         // draws as a ball. Visible, larger than the sticks
                         // around it, and not the subject.
+                        //
+                        // Or the scale the script asks for: `show atoms
+                        // with sphere scale 1` is how an ion is drawn at
+                        // its full radius, and says so.
                         let z = structure.atoms.elementZ[i]
-                        let ball = Style.ballAndStick.sphereRadiusScale ?? 0.28
+                        let ball = scene.sphereScale
+                            ?? Style.ballAndStick.sphereRadiusScale ?? 0.28
                         pr[i * 4 + 3] = Element.radius(z: z) * ball
                     } else {
-                        pr[i * 4 + 3] = BondGeometry.defaultRadius
+                        // The joint is the stick's own radius, or two
+                        // cylinders meet in a bead (or a notch).
+                        pr[i * 4 + 3] = scene.stickRadius
+                            ?? BondGeometry.defaultRadius
                     }
                 }
             }
@@ -2572,11 +2779,30 @@ public enum SceneRenderer {
         var lo = SIMD3<Float>(repeating: .greatestFiniteMagnitude)
         var hi = SIMD3<Float>(repeating: -.greatestFiniteMagnitude)
         state.visiblePoints.reserveCapacity(total)
+        // **A SIZE THE SCRIPT ASKS FOR DOES NOT MOVE THE CAMERA.** The
+        // frame is fitted to every atom's drawn radius, cartoon atoms
+        // included, and that radius carries the figure's one sphere
+        // scale — so `show atoms with sphere scale 0.5` on a kinase with
+        // two metal ions re-framed the whole protein (10.96% of the
+        // figure, of which the spheres were a sliver; the same number
+        // with and without a ligand in spheres, which is what gave it
+        // away). The camera is framed as the styles alone would have had
+        // it, and the size changes the spheres. Water keeps its own
+        // radius, which the scale never touched.
+        func framingRadius(_ i: Int, _ v: PositionRadius) -> Float {
+            guard sphereScale != styleSphereScale, sphereScale > 0
+            else { return v.radius }
+            let own = Element.radius(z: structure.atoms.elementZ[i])
+            guard abs(v.radius - own * sphereScale) < 1e-4
+            else { return v.radius }
+            return own * styleSphereScale
+        }
         for (i, v) in attrs.positionRadius.enumerated()
         where i < total && inFigure[i] {
             lo = simd_min(lo, SIMD3(v.x, v.y, v.z))
             hi = simd_max(hi, SIMD3(v.x, v.y, v.z))
-            state.visiblePoints.append(SIMD4(v.x, v.y, v.z, v.radius))
+            state.visiblePoints.append(
+                SIMD4(v.x, v.y, v.z, framingRadius(i, v)))
         }
         // **AND THE SET REACHES THE STATE**, so a click on a surface can
         // resolve to the atom beneath it. It was local to this function and
@@ -2624,7 +2850,8 @@ public enum SceneRenderer {
             for (i, v) in attrs.positionRadius.enumerated() where i < total {
                 lo = simd_min(lo, SIMD3(v.x, v.y, v.z))
                 hi = simd_max(hi, SIMD3(v.x, v.y, v.z))
-                state.visiblePoints.append(SIMD4(v.x, v.y, v.z, v.radius))
+                state.visiblePoints.append(
+                    SIMD4(v.x, v.y, v.z, framingRadius(i, v)))
             }
         }
         // **THE CELL BOX JOINS THE EXTENT, not the orientation.** See

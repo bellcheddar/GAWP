@@ -937,8 +937,16 @@ show the protein as cartoon
 show the protein without arrows
 export at 1200x900 as png
 S
-check 3    "a decoration with no style says it did not apply" \
-  "NOT APPLIED — this figure still has its arrowheads" \
+# **2026-12-30: IT REACHES THE RIBBON NOW.** The note above was made honest
+# and the sentence was left doing nothing; `show the nucleic acid with base
+# blocks` had the same defect and a note that still said "applied". The
+# renderer now lays an option said on a later line over the style
+# statement's own (`SaidOnItsOwnTests`), so the standalone spelling is the
+# inline one — and the note, which reads the ribbon's real options, says so.
+# The NOT APPLIED branch stays in the CLI for a figure with no cartoon to
+# carry it.
+check 3    "a decoration on a line of its own reaches the ribbon" \
+  "strand arrowheads off" \
   $G run "$T/arrow_alone.gawp" --export nature-single --out "$T/arr1.png"
 
 cat > "$T/arrow_inline.gawp" <<'S'

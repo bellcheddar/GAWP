@@ -333,8 +333,14 @@ enum PyMOLDialect {
                 throw refuse("`\(name)` is not one of PyMOL's "
                     + "colour-by-atom schemes GAWP reads")
             }
-            return ["colour \(try r.phrase(arg(0))) by element with "
-                    + "carbons in \(carbon)"]
+            // `with <colour> carbons` is the clause the scene reads —
+            // the carbons in that colour and the rest by element, which
+            // is the whole of what `util.cbaX` does. Until 2026-12-30
+            // this wrote `by element with carbons in cyan`, which parses
+            // as three clauses of which the middle one is a decoration
+            // nobody reads: 0.0000% of the figure changed.
+            return ["colour \(try r.phrase(arg(0))) with "
+                    + "\(carbon) carbons"]
 
         case "spectrum":
             let what = (arg(0) ?? "count").lowercased()

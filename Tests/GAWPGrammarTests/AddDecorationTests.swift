@@ -310,6 +310,45 @@ struct AddDecorationTests {
         #expect(throws: (any Error).self) { try Canon.parse(said) }
     }
 
+    /// **A SIZE THE FIGURE HAS.** One radius for every stick, written on
+    /// `atoms` because that is what the renderer draws.
+    @Test("a stick radius is a number on the figure", arguments: [
+        ("show atoms with stick radius 0.3", "show atoms with stick radius 0.3"),
+        ("show atoms with stick radius 0.35 angstroms",
+         "show atoms with stick radius 0.35"),
+        ("set the stick radius to 0.3", "show atoms with stick radius 0.3"),
+        ("set stick radius 0.25 Å", "show atoms with stick radius 0.25"),
+        ("make the sticks thicker", "show atoms with stick radius 0.27"),
+        ("make the ligand sticks thicker", "show atoms with stick radius 0.27"),
+        ("make the sticks thinner", "show atoms with stick radius 0.09"),
+        ("show atoms with sphere scale 0.5", "show atoms with sphere scale 0.5"),
+        ("set the sphere scale to 0.5", "show atoms with sphere scale 0.5"),
+        ("make the spheres smaller", "show atoms with sphere scale 0.5"),
+        ("make the spheres bigger", "show atoms with sphere scale 1.25"),
+    ])
+    func stickRadius(_ said: String, _ expected: String) throws {
+        let st = try Canon.parse(said)
+        #expect(st.render() == expected, "\(said) → \(st.render())")
+        #expect(try render(expected) == expected, "it has to read back")
+        let m = try #require(st.modifiers.first)
+        #expect(FigureSize.read(m) != nil, "\(m.kind) \(m.operands)")
+        // A word with no number is told what number it was given.
+        let vague = said.hasSuffix("er")
+        #expect(st.supplied.contains { $0.contains("no number was said") }
+                    == vague, "\(st.supplied)")
+    }
+
+    @Test("and a radius with no number, or one that is not a stick, is refused",
+          arguments: ["show atoms with stick radius",
+                      "show atoms with stick radius 5",
+                      "show atoms with stick radius 0.001",
+                      "set the stick radius to big",
+                      "show atoms with sphere scale",
+                      "show atoms with sphere scale 9"])
+    func stickRadiusNeedsANumber(_ said: String) {
+        #expect(throws: (any Error).self) { try Canon.parse(said) }
+    }
+
     @Test("a movie, under the verbs people reach for", arguments: [
         "record a spin movie", "save a movie", "make a movie",
         "record a movie of the model rotating", "record a turntable movie",

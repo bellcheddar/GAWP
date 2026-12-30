@@ -76,6 +76,9 @@ ALREADY = re.compile(r"^\w+\s+already so — ")
 # floor sits an order of magnitude under the smallest real change and is
 # still four hundred pixels of a 1051 × 788 page.
 FLOOR = 0.0005
+# Two manganese ions as spheres are 0.2% of 1ATP's figure; a tenth of the
+# smallest thing a sentence hides is still far above a stray pixel.
+MARKER_FLOOR = 0.00005
 
 # Where every camera check starts from. NOT the opening view: `reset the
 # view` and `look at everything` restore the opening view, so against it
@@ -100,6 +103,21 @@ def undone(line: str):
         if "label" in low:
             return "label the ligand"
         return "show " + line[5:]
+    # A lighting rig has no `without` either: its opposite is another
+    # rig. Three point is what a figure opens in, so asked of the opening
+    # scene it changes nothing — and that is the statement working.
+    m = re.match(r"(show (?:atoms|everything) with )(three point|flat|rim"
+                 r"|dramatic) lighting$", line, re.I)
+    if m:
+        return m.group(1) + ("rim" if m.group(2).lower() == "flat"
+                             else "flat") + " lighting"
+    # A size has no `without`: its opposite is another size.
+    m = re.match(r"(show atoms with stick radius )([\d.]+)$", line, re.I)
+    if m:
+        return m.group(1) + ("0.06" if float(m.group(2)) > 0.12 else "0.4")
+    m = re.match(r"(show atoms with sphere scale )([\d.]+)$", line, re.I)
+    if m:
+        return m.group(1) + ("0.4" if float(m.group(2)) > 0.7 else "1")
     if " without " in low:
         return line.replace(" without ", " with ", 1)
     if " with " in low and low.startswith("show "):
@@ -118,6 +136,63 @@ def undone(line: str):
     if low.startswith("show "):
         return "hide " + line[5:].split(" as ")[0].split(" with ")[0]
     return None
+
+
+ATOMIC_STYLES = ("lines", "sticks", "ball and stick", "spheres", "dots")
+POLYMER_STYLES = ("cartoon", "ribbon", "tube", "worm", "trace")
+STYLE_LINE = re.compile(r"show (.+) as (%s)$"
+                        % "|".join(ATOMIC_STYLES + POLYMER_STYLES), re.I)
+COLOUR_LINE = re.compile(r"colour (.+) (in|by) (.+)$", re.I)
+
+
+def setups(line: str):
+    """The scenes a statement is asked again from, when it changed
+    nothing in the opening one. Each is a list of lines to run first.
+
+    **A STYLE IS ASKED FROM ANOTHER STYLE, AND FROM NOTHING ELSE —
+    2026-12-30.** `show the ligand as spheres` changed 0.0000% of a figure
+    that opens with its small molecules as sticks, and was understood:
+    first because a `show` was scored on whether its object selected
+    atoms, and then — had anyone asked for a picture — because the only
+    opposite on offer was `hide the ligand`, from which sticks drawn
+    under the name of spheres are a change like any other. So the
+    opposite of a style is the SAME atoms in a DIFFERENT style, and a
+    statement that cannot be told from it has not been obeyed.
+
+    A colour is asked from another colour, and then from the same with
+    its atoms put on show, because colouring water that a figure opens
+    without is done and cannot be seen.
+    """
+    m = STYLE_LINE.match(line)
+    if m:
+        obj, style = m.group(1), m.group(2).lower()
+        if style in ATOMIC_STYLES:
+            other = "sticks" if style == "spheres" else "spheres"
+        else:
+            other = "tube" if style == "cartoon" else "cartoon"
+        return [["show %s as %s" % (obj, other)]]
+    out = []
+    opposite = undone(line)
+    if opposite:
+        out.append([opposite])
+    m = COLOUR_LINE.match(line)
+    if m and not opposite:
+        obj = m.group(1)
+        other = "white" if "black" in m.group(3).lower() else "black"
+        out.append(["colour %s in %s" % (obj, other)])
+        out.append(["show %s as spheres" % obj,
+                    "colour %s in %s" % (obj, other)])
+    if line.lower().startswith("hide ") and "label" not in line.lower():
+        out.append(["show %s as spheres" % line[5:]])
+    return out
+
+# **A STATEMENT ABOUT THE FIGURE, WRITTEN ON `atoms`.** `show atoms with
+# shadows`, `show atoms without outlines`, `show atoms with stick radius
+# 0.3`: the object is the default one and always resolves, so resolving
+# says nothing. Until 2026-12-30 that is all these were asked — and `show
+# atoms with stick radius 0.18`, which is the radius a stick already has
+# and changes nothing by construction, was understood.
+FIGURE_STATEMENT = re.compile(r"show (?:atoms|everything) with(?:out)? \S")
 
 # A label with a clause after its object: `with …` or `as …`.
 LABEL_CLAUSE = re.compile(r"(label .+?) (with|as) .+$")
@@ -325,6 +400,65 @@ class Bench:
                 return ln
         return None
 
+    def hidden(self, canon, pre=()):
+        """`hide X`: X is not in the picture afterwards.
+
+        Not "the picture changed". The camera is fitted to what the script
+        says is in the figure, so a hide turns the view and a fifth of the
+        picture moves whether or not the atoms went — which is how `hide
+        the ligand` could draw all 31 atoms of the ligand, bonds included,
+        in every figure with a cartoon in it since 2026-11-19, and be
+        understood. So the atoms are painted the marker colour and looked
+        for: on show as spheres they must be found (the control, without
+        which a colour that did not take would pass), and after the hide —
+        from the opening scene AND from spheres — they must not be.
+
+        None when the object cannot be found even on show: it is not made
+        of atoms a colour reaches (`hide the scale bar`), and the scene
+        check answers instead.
+        """
+        obj = canon[-1][5:]
+        paint = "colour %s in yellow" % obj
+        show = "show %s as spheres" % obj
+        lead = list(pre) + canon[:-1]
+
+        def painted(lines):
+            """How much MORE of the figure is the marker colour once the
+            object is painted — not how much is. A figure that opens in
+            a rainbow has yellow in it already (a monomer, or two
+            structures loaded), and `hide 1ubq`, which works, was scored
+            silent on the yellow of the kinase beside it."""
+            ok, report, with_paint = self.run(lines + [paint])
+            if not ok or with_paint is None:
+                return None, report
+            found = figure_diff.marker_fraction(with_paint)
+            if found <= MARKER_FLOOR:
+                return 0.0, report
+            ok, _, plain = self.run(lines)
+            if not ok or plain is None:
+                return None, report
+            return max(0.0, found - figure_diff.marker_fraction(plain)), report
+
+        seen, _ = painted(lead + [show])
+        if seen is None or seen <= MARKER_FLOOR:
+            return None
+        for first in ([], [show]):
+            left, report = painted(lead + first + [canon[-1]])
+            said = [ln for ln in report if ln.startswith("hide ")
+                    and "HID NOTHING" in ln]
+            if said or left is None:
+                return "declined", (said[0] if said else
+                                    (report[-1] if report else "did not run"))
+            if left > max(MARKER_FLOOR, seen * 0.02):
+                return "silent", ("still in the picture: painting `%s` "
+                                  "the marker colour after the hide%s adds "
+                                  "%.3f%% of the figure, against %.3f%% on "
+                                  "show" % (obj, " from spheres" if first
+                                            else "", 100 * left, 100 * seen))
+        return "did", ("painting `%s` the marker colour adds %.3f%% of the "
+                       "figure on show, and nothing after the hide"
+                       % (obj, 100 * seen))
+
     def report(self, verb, canon):
         ok, report, _ = self.run(canon)
         fresh = self.fresh(report)
@@ -425,6 +559,12 @@ class Bench:
         """A statement about something that is not atoms: the picture
         changes, from the opening scene or from the opposite one."""
         lead = list(pre)
+        # A stick radius is seen on sticks, and the opening scene has none.
+        if "stick radius" in canon[-1].lower():
+            lead.append("show the ligand as sticks")
+        # And a sphere scale on spheres.
+        if "sphere scale" in canon[-1].lower():
+            lead.append("show the ligand as spheres")
         # `make the surface 50% transparent` is about a surface, and the
         # bench opens on a cartoon. A sentence about a style is asked of
         # a figure that has one.
@@ -455,16 +595,15 @@ class Bench:
         moved = figure_diff.changed_fraction(base_fig, figure)
         if moved > FLOOR:
             return "did", "%.2f%% of the figure changed" % (100 * moved)
-        opposite = undone(canon[-1])
-        if opposite:
-            lead2 = lead + canon[:-1] + [opposite]
+        for first in setups(canon[-1]):
+            lead2 = lead + canon[:-1] + first
             ok_o, _, fig_o = self.run(lead2)
             ok_t, rep_t, fig_t = self.run(lead2 + canon[-1:])
             if ok_o and ok_t:
-                moved = figure_diff.changed_fraction(fig_o, fig_t)
-                if moved > FLOOR:
+                again = figure_diff.changed_fraction(fig_o, fig_t)
+                if again > FLOOR:
                     return "did", ("%.2f%% of the figure changed, from `%s`"
-                                   % (100 * moved, opposite))
+                                   % (100 * again, "`, `".join(first)))
         said = [ln for ln in fresh if ALREADY.search(ln)]
         if said:
             return "did", said[0]
@@ -664,11 +803,18 @@ class Bench:
                               "same: %s" % mine[0])
         return "did", "label     " + mine[0]
 
-    def check(self, said, canon, antecedent=False):
+    def check(self, said, canon, antecedent=False, atoms=True):
         """(verdict, evidence, verb) for one understood sentence."""
         if not canon:
             verdict, why = self.typed(said)
             return verdict, why, "typed"
+        if atoms and canon[-1].lower().startswith("hide ") \
+                and "label" not in canon[-1].lower():
+            self.also = self.needs(canon)
+            pre = ["select the ligand"] if antecedent else []
+            answer = self.hidden(canon, pre)
+            if answer:
+                return answer[0], answer[1], "hide"
         if LABEL_CLAUSE.match(canon[-1]):
             self.also = self.needs(canon)
             verdict, why = self.label(canon)

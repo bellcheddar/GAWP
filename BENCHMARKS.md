@@ -32341,3 +32341,130 @@ new label lines compare verdicts, not pixels.
 3,741 tests across the eight bundles and the coverage stage agreeing with
 the README at 80.1% understood, 5.6% dead (61), 0 silent, 14.4% refused
 of 1,098.
+
+### A show, a hide and a colour are asked for the picture
+
+2026-12-30. This began as two sizes — a stick radius and a sphere scale,
+three refused sentences in the merged corpus — and became the largest hole
+the coverage harness has had.
+
+**What the harness had been asking.** A `show`, a `hide` or a `colour` was
+understood when its object selected atoms in a fixture. Of the 879
+sentences then counted understood, 512 were believed on a selection
+resolving and nothing else. That says the statement has something to act
+on. It does not say it acted.
+
+**How it was found.** `show atoms with sphere scale 0.5` moved 10.9563% of
+1ATP's figure with the ligand in spheres — and 10.9563% with the ligand in
+sticks and nothing in spheres but two ions. The same number, to four
+places, from two different scenes: it was the camera, which is fitted to
+every atom's drawn radius. With the camera held where the styles put it the
+figure moved 0.0000%, in both. So the spheres were not changing size, and
+the reason was in the picture: `show the ligand as spheres` had drawn
+sticks.
+
+Seven defects, each reproduced alone on the release binary, each fixed,
+each with a test that reads the buffer the GPU is given:
+
+| said | reported | drew | since |
+|---|---|---|---|
+| `show the ligand as spheres` | “spheres the ligand — full van der Waals radii” | sticks: 0.0000% of the figure changed | the opening `show the small molecules as sticks` (2026-11-29) |
+| `hide the ligand` | “hide the ligand → 31 atoms” | all 31 atoms and their 33 bonds, and a camera turned to frame a molecule without them (20.25% moved) | 2026-11-19 |
+| `colour the metal in violet` | “palette index …, 2 atoms” | 0.0000%, in any colour | the element default for sticks |
+| `select the ligand` then `hide the selection` | “HID NOTHING: nothing is selected” | nothing, one line under the select | — |
+| `show the nucleic acid with base blocks` | “applied” | 0.0000%, against 3.4447% as a clause of the style statement | — |
+| `show atoms with flat lighting` then `show atoms with three point lighting` | both rigs | flat on three runs in six, three point on the other three: 12.58% apart, from one script | the rigs were a `Set` |
+| PyMOL's “util.cbac('resn ATP')” | — | 0.0000%: translated to a clause no executor read | — |
+
+And one that was a report and not a picture: a ball and stick drew 0.18 Å
+beads on 0.12 Å bonds under a line saying “0.28 of van der Waals, with
+bonds”. It draws that now.
+
+**What was changed, in the order the atoms meet it.**
+
+- *An atom is drawn in the last atomic style that named it.* Every key
+  with a bond style used to be gathered whatever was said afterwards. A
+  polymer style does not take an atom back, as before.
+- *A lone ion under the opening sticks stays their ball.* By the rule
+  above the opening `show the metals as spheres` would take the ions and
+  put a 2 Å manganese beside 0.18 Å sticks in every default figure
+  (0.2157% of 1ATP's). That is a change to the look of the program and it
+  is not made: the default figure is 0.0000% different before and after
+  this whole tranche. The same atoms under any other words — “the
+  manganese”, “the metal ions”, PyMOL's “show spheres, name MN” — are the
+  script asking for spheres, and get them.
+- *What the script hid stays hidden* when the cartoon hands back the atoms
+  an atomic style asked for.
+- *A referent is put back wherever it stands*, by one pure function that
+  the scene and the renderer's replay of hides both call: `hide atoms not
+  in the selection`, `select atoms not in it`.
+- *A lone ion keeps the colour the script gave it.* “Carbons unchanged,
+  the rest by element” is about atoms that are part of a molecule.
+- *One lighting rig, the last said.*
+- *A ribbon option on its own line is laid over the style statement's*,
+  and still does not outlive the style: saying the style again starts
+  over.
+- *A size does not move the camera.*
+
+**Two sizes.** `show atoms with stick radius 0.3` and `show atoms with
+sphere scale 0.5`, each one number for the figure because that is what the
+renderer draws; said of `atoms`, so no object is promised its own. Both
+translators write them, and say when a narrower selection was not used. A
+word with no number is given one and told which: `make the sticks thicker`
+is 0.27 Å against the usual 0.18.
+
+| on 1ATP | changed |
+|---|---|
+| stick radius 0.4 against the default | 0.3278% |
+| stick radius 0.18, said | 0.0000% |
+| sphere scale 0.5 against 1, ligand in spheres, camera held | 0.8133% |
+| sphere scale 0.5 against 0.28, ligand in ball and stick | 0.5185% |
+| the default figure, before this tranche against after | 0.0000% |
+
+**What the harness asks now.**
+
+- A style, from the same atoms in a *different* style. Never from `hide`:
+  sticks drawn under the name of spheres are a change from nothing.
+- A colour, from another colour; then again with its atoms on show.
+- A hide, by painting the object a marker colour and looking for it —
+  as what the paint *adds*, because a figure that opens in a rainbow has
+  yellow in it already (`hide 1ubq`, which works, was scored silent on the
+  yellow of the kinase beside it until the measure was the difference).
+- A statement about the figure — shadows, a rig, a size — for a figure.
+
+Each was inverted by putting the committed `SceneRenderer.swift` back and
+rebuilding: `show the ligand as spheres`, `show the ligand as sticks`,
+`hide the ligand`, `hide ATP` and `hide water` go dead, and come back with
+the repair.
+
+**The corpus, 1,098 sentences.**
+
+| | before | after |
+|---|---|---|
+| understood | 879 · 80.1% | 882 · 80.3% |
+| dead | 61 | 62 |
+| refused | 158 | 154 |
+| silent | 0 | 0 |
+| asked their verb's own question | 356 | 624 |
+| believed on a selection resolving | 512 | 247 |
+
+Understood: “set stick_radius, 0.3”, “size :ATP stickrad .7”, “make the
+ligand sticks thicker” and “set sphere_scale, 0.5” were refused. `colour
+by conservation` was understood and is dead — it says “NOT DRAWN … needs a
+multiple sequence alignment”, and had been counted because `atoms`
+resolves. Nine more went dead on the first run of the wider check and
+every one was one of the defects above; all nine are done now.
+
+The headline moved by three sentences. The 265 that changed column are
+the result: they were believed, and are now measured.
+
+The run takes 839 s where it took 420.
+
+**Not done.** The 247 still believed on a selection are `select`, a `label`
+with no clause, and sentences whose object exists only in another fixture
+— those are resolved there and not drawn there. A lone ion under the
+opening sticks is reported “spheres the metals — full van der Waals radii”
+and drawn at 0.28 of it; that line was wrong before today and is wrong
+still, because making it true is the change of look this tranche declined
+to make. And the app's window has not been looked at: the screen is off.
+The parity script carries nine new lines for it.

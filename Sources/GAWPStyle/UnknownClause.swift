@@ -28,6 +28,11 @@ public enum UnknownClause {
     /// operands ["yellow", "carbons"], and checking `.first` refused the one
     /// decoration `STYLE.md` §12.1's own migration example depends on.
     public static func isKnownDecoration(_ m: Modifier) -> Bool {
+        // A size, not a pass: `with stick radius 0.3`, read by
+        // `SceneState` and drawn by `SceneRenderer`. Named here rather
+        // than in the decoration vocabulary, which is what the model is
+        // offered — and this is not a sentence without its number.
+        if FigureSize.read(m) != nil { return true }
         if let noun = m.operands.last,
            GrammarVocabulary.decorations.contains(noun) { return true }
         // Parameterised forms whose noun sits inside a longer phrase:

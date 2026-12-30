@@ -18,6 +18,13 @@ struct CartoonOptionMenuTests {
     /// with base blocks` alone moved 0.00% of pixels, and with `as cartoon`
     /// in it, 4.64%; `without arrows` alone 0.00%, attached 1.06%.
     ///
+    /// **2026-12-30:** a typed sentence had the same defect and no menu to
+    /// guard it, so the renderer now lays an option said on a later line
+    /// over the style statement's own (`SaidOnItsOwnTests`). It still does
+    /// not outlive the style: saying the style again starts over. This
+    /// guard stays, because a menu sentence that names its style does not
+    /// depend on what the script said before it.
+    ///
     /// `DecorationMenuRouteTests` passed every one of them, because it asks
     /// whether a route exists and whether the sentence parses. Both were
     /// true the whole time.

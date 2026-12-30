@@ -223,12 +223,20 @@ struct StickRadiusTests {
     /// showing daylight at its elbows.
     @Test("stick atoms are kept as caps")
     func atomsAreKeptAsCaps() throws {
-        let src = try StickRadiusTests.code(
-            "Sources/GAWPRender/SceneRenderer.swift")
-        // Written into the radius channel of positionRadius, not into
-        // `visible` — hiding them would leave gaps at every bend.
-        #expect(src.contains("pr[i * 4 + 3] = BondGeometry.defaultRadius"),
-                "stick atoms are hidden rather than shrunk")
+        // **THE BUFFER, NOT THE SOURCE — 2026-12-30.** This matched one
+        // line of `SceneRenderer.swift` as text, and went red when that
+        // line gained `scene.stickRadius ??` in front of the same
+        // constant: the behaviour had not changed and the test could not
+        // tell. What it meant is asked of what the GPU is given — every
+        // atom of the ligand still drawn, at the bond's radius — and of
+        // `visible`, where hiding them would leave gaps at every bend.
+        let line = ["show the ligand as sticks"]
+        let kept = try SaidOnItsOwnTests.drawn(line, of: "ATP")
+        #expect(kept.visible == 31, "stick atoms are hidden rather than shrunk")
+        let caps = try #require(
+            try SaidOnItsOwnTests.radii("1atp", line, of: "ATP"))
+        #expect(caps.radii.allSatisfy {
+            abs($0 - BondGeometry.defaultRadius) < 1e-5 }, "\(caps.radii)")
     }
 
     /// Only the atoms the script asked for. `show the ligand as sticks` must

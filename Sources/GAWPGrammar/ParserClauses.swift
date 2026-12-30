@@ -1212,6 +1212,40 @@ extension Parser {
                                             canonical: "with their \(what)", operands: [what]))
                     } else if let coloured = try matchColouredDecoration() {
                         out.append(coloured)
+                    } else if let size = FigureSize.named(cur?.lower,
+                                                          peek(1)?.lower) {
+                        // **`with stick radius 0.3`, `with sphere scale
+                        // 0.5` — A SIZE THE FIGURE HAS, 2026-12-30.** One
+                        // number for every stick or every sphere, which
+                        // is what the renderer draws and so what the
+                        // sentence says: it is written on `atoms`, not on
+                        // an object that would be promised its own. The
+                        // number is the sentence — without one this fell
+                        // through to a decoration nothing reads — and it
+                        // is bounded to what is still a stick or a
+                        // sphere (`FigureSize`).
+                        guard let n = peek(2),
+                              n.kind == .number || n.kind == .measure,
+                              let value = n.value else {
+                            throw GrammarError.expected(
+                                size.wants, got: peek(2)?.raw ?? "end")
+                        }
+                        i += 3
+                        if size.ångströms, n.kind == .number,
+                           let u = cur, u.kind == .unit
+                            || ["angstroms", "angstrom"].contains(u.lower) {
+                            i += 1
+                        }
+                        guard value >= size.least, value <= size.most else {
+                            throw GrammarError.expected(
+                                "a \(size.name) between \(size.least) and "
+                                + "\(size.most)", got: n.raw)
+                        }
+                        let r = Parser.oneDecimal2(value)
+                        out.append(Modifier(
+                            kind: .withDecoration,
+                            canonical: "with \(size.name) \(r)",
+                            operands: [size.name, r]))
                     } else {
                         let dec = try consumeName()
                         let kind: Modifier.Kind = dec.contains(".") ? .withFile : .withDecoration

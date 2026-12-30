@@ -77,6 +77,35 @@ def changed_fraction(a: str, b: str, level: int = LEVEL) -> float:
     return moved / float(wa * ha)
 
 
+def marker_fraction(path: str) -> float:
+    """The fraction of pixels that are YELLOW — the harness's marker.
+
+    `hide the ligand` cannot be checked by asking whether the figure
+    changed: the camera is fitted to what the script says is in the
+    figure, so hiding anything turns the view, and a fifth of the picture
+    moves whether or not the atoms went (20.25% on 1ATP, with all 31 atoms
+    of the ligand still drawn). What can be asked is whether the atoms are
+    IN the picture, and that needs them to be findable: painted a colour
+    nothing else in an opening figure wears.
+
+    Yellow, because the chains open in salmon and teal, the elements on
+    show are grey, blue, red, orange and violet, and sulphur — the one
+    yellow element — sits under a cartoon. Shaded and shadowed yellow is
+    still more red and green than blue by a wide margin, which is all
+    this asks of a pixel.
+    """
+    w, h, ch, rows = pixels(path)
+    if ch < 3:
+        return 0.0
+    found = 0
+    for row in rows:
+        for x in range(0, w * ch, ch):
+            r, g, b = row[x], row[x + 1], row[x + 2]
+            if r > 110 and g > 95 and abs(r - g) < 70 and b * 2 < min(r, g):
+                found += 1
+    return found / float(w * h)
+
+
 if __name__ == "__main__":
     if len(sys.argv) != 3:
         print("usage: figure_diff.py <a.png> <b.png>", file=sys.stderr)

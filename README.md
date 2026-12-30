@@ -2,7 +2,7 @@
 
 > **A molecular viewer you drive in plain English. No command language to learn.**
 
-![swift](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white) ![platform](https://img.shields.io/badge/macOS-26%2B-000000?logo=apple&logoColor=white) ![metal](https://img.shields.io/badge/renderer-Metal-1C244B) ![language](https://img.shields.io/badge/27%20verbs-plain%20English-467FF7) ![model](https://img.shields.io/badge/on--device-Apple%20Foundation%20Models-9b51e0?logo=apple&logoColor=white) ![network](https://img.shields.io/badge/egress-classified%20%C2%B7%20ledgered-00897B) ![tests](https://img.shields.io/badge/tests-3%2C741%20green-00897B) ![mmcif](https://img.shields.io/badge/reads-mmCIF%20%C2%B7%20BinaryCIF%20%C2%B7%20PDB-2C6D60) ![maps](https://img.shields.io/badge/maps-CCP4%20%C2%B7%20MRC%20%C2%B7%20MTZ-2C6D60) ![sources](https://img.shields.io/badge/sources-RCSB%20%C2%B7%20AlphaFold%20DB-1C244B) ![gemmi](https://img.shields.io/badge/space%20groups-gemmi%20IUCr%20tables-8E44AD) ![symops](https://img.shields.io/badge/230%20space%20groups-1184%20settings-5B2C6F) ![export](https://img.shields.io/badge/export-journal%20presets%20at%20300%20dpi-467FF7) [![licence](https://img.shields.io/badge/licence-MIT-6A6F68)](LICENSE) ![author](https://img.shields.io/badge/author-Marc%20C.%20Deller%2C%20D.Phil.-1C244B)
+![swift](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white) ![platform](https://img.shields.io/badge/macOS-26%2B-000000?logo=apple&logoColor=white) ![metal](https://img.shields.io/badge/renderer-Metal-1C244B) ![language](https://img.shields.io/badge/27%20verbs-plain%20English-467FF7) ![model](https://img.shields.io/badge/on--device-Apple%20Foundation%20Models-9b51e0?logo=apple&logoColor=white) ![network](https://img.shields.io/badge/egress-classified%20%C2%B7%20ledgered-00897B) ![tests](https://img.shields.io/badge/tests-3%2C764%20green-00897B) ![mmcif](https://img.shields.io/badge/reads-mmCIF%20%C2%B7%20BinaryCIF%20%C2%B7%20PDB-2C6D60) ![maps](https://img.shields.io/badge/maps-CCP4%20%C2%B7%20MRC%20%C2%B7%20MTZ-2C6D60) ![sources](https://img.shields.io/badge/sources-RCSB%20%C2%B7%20AlphaFold%20DB-1C244B) ![gemmi](https://img.shields.io/badge/space%20groups-gemmi%20IUCr%20tables-8E44AD) ![symops](https://img.shields.io/badge/230%20space%20groups-1184%20settings-5B2C6F) ![export](https://img.shields.io/badge/export-journal%20presets%20at%20300%20dpi-467FF7) [![licence](https://img.shields.io/badge/licence-MIT-6A6F68)](LICENSE) ![author](https://img.shields.io/badge/author-Marc%20C.%20Deller%2C%20D.Phil.-1C244B)
 
 <table>
 <tr>
@@ -74,7 +74,7 @@ and is what lets the script sit over the structure without hiding it. The
 pre-26 approximations for both were tried and removed: a blurred rectangle is
 not Liquid Glass, and a cloud model is not an on-device one.
 
-**How it is tested.** 27 verbs, **3,741 tests green**, and acceptance checks
+**How it is tested.** 27 verbs, **3,764 tests green**, and acceptance checks
 that are not unit tests at all: they run the built binary, read what it prints,
 and compare it against what the figure actually contains:
 **85 on the language** and the data, **100 on the figures**. Sixteen of
@@ -768,13 +768,13 @@ would type, and the literal commands PyMOL and ChimeraX users already know:
 
 | | | |
 |---|---|---|
-| **understood** | **80.1%** | it parsed, **and GAWP did it** |
-| &nbsp;&nbsp;· of those, a selection resolved | 512 | what it names was found in a real structure |
-| &nbsp;&nbsp;· of those, the verb's own check | 356 | a number came back, the picture moved, a file arrived, a name was bound |
+| **understood** | **80.3%** | it parsed, **and GAWP did it** |
+| &nbsp;&nbsp;· of those, a selection resolved | 247 | what it names was found in a real structure |
+| &nbsp;&nbsp;· of those, the verb's own check | 624 | a number came back, the picture moved, a file arrived, a name was bound |
 | &nbsp;&nbsp;· of those, not checkable here | 11 | each with its reason in the harness output |
-| **refused** | 14.4% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
+| **refused** | 14.0% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
 | **dead** | **5.6%** | it parsed, and GAWP did not do it |
-| &nbsp;&nbsp;· of those, GAWP said so | 61 | in a line that names what is missing |
+| &nbsp;&nbsp;· of those, GAWP said so | 62 | in a line that names what is missing |
 | **silently wrong** | **0** | — |
 
 **One number hides which part moved, so every sentence carries where it
@@ -782,10 +782,10 @@ came from** and the same run reports each origin:
 
 | origin | n | understood | dead | refused |
 |---|---:|---:|---:|---:|
-| `F323` — one author's sentences; the grammar was tuned on these | 323 | 99.4% | 1 | 1 |
-| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 67.2% | 46 | 99 |
-| `PML` — the literal PyMOL command | 171 | 84.2% | 6 | 21 |
-| `CXC` — the literal ChimeraX command | 162 | 72.2% | 8 | 37 |
+| `F323` — one author's sentences; the grammar was tuned on these | 323 | 99.1% | 2 | 1 |
+| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 67.4% | 46 | 98 |
+| `PML` — the literal PyMOL command | 171 | 85.4% | 6 | 19 |
+| `CXC` — the literal ChimeraX command | 162 | 72.8% | 8 | 36 |
 
 The first row is a regression figure: those sentences have been in view
 since 2026-11-27 and nearly all of them work. The other three are the ones
@@ -849,13 +849,18 @@ replays exactly and a reader sees which axis turned.
 
 **What the bands mean.** *Understood* is not the parser's word for it. A
 sentence counts only when GAWP parsed it **and did it**, and what "did it"
-means depends on the verb. For the five whose object is a selection —
-`select`, `show`, `hide`, `colour`, `label` — the harness puts the sentence
-to a real structure and counts the atoms it matched, so a line that quietly
-matches nothing cannot pass. Every other verb is asked its own question: a
-measurement has to return a number, a camera move has to change the pixels,
-an export has to leave a file, a name has to resolve to the atoms it was
-given, `spin` has to have turned the frame two seconds in. Two sentences
+means depends on the verb. A sentence whose object is a selection is put to
+a real structure and the atoms it matched are counted, so a line that
+quietly matches nothing cannot pass — and for `show`, `hide` and `colour`
+that is only where the check starts, because matching atoms is not drawing
+them. A style has to change the figure, asked from the same atoms in a
+*different* style; a colour from another colour; and a hide is checked by
+painting what was hidden and looking for it, since hiding anything turns
+the camera and moves the picture whether or not the atoms went. Every
+other verb is asked its own question: a measurement has to return a number,
+a camera move has to change the pixels, an export has to leave a file, a
+name has to resolve to the atoms it was given, `spin` has to have turned
+the frame two seconds in. Two sentences
 cannot be asked here and are named with the reason: one fetches from the
 network, which the gate may not use, and one opens a panel in the app's
 window, which a rendered figure does not contain. The result is reported in
@@ -1322,25 +1327,31 @@ project thinks it owes next, in roughly the order they matter.
       rather than sorting every voxel in the map first.
 
 - [x] **The refused and dead bands, on the first corpus.** Refused went
-      from 1.9% to 0.3% and dead from 1.2% to 0.3%, on a stricter check than
-      the one that produced the old figures. Two sentences are left and
+      from 1.9% to 0.3% and dead from 1.2% to 0.6%, on a stricter check than
+      the one that produced the old figures. Three sentences are left and
       each is a decision rather than a gap: “split the chains” is refused
-      on purpose, and electrostatics is the item below. `make it look nice`
-      is now answered with the press style, and says so.
-- [x] **A behavioural check for every verb.** 346 sentences are asked their
+      on purpose, electrostatics is the item below, and `colour by
+      conservation` says it needs an alignment a single structure does not
+      carry — it had been counted understood because its object matched
+      atoms. `make it look nice` is now answered with the press style, and
+      says so.
+- [x] **A behavioural check for every verb.** 624 sentences are asked their
       verb's own question — a number, a moved picture, a file, a bound name —
       and 11 cannot be asked on a machine with no network and no window.
+      `show`, `hide` and `colour` joined them in the build after 1.104: they
+      had been believed when their object matched atoms, and asking for the
+      picture found `hide the ligand` drawing the ligand.
 - [ ] **The same bands, on other people's sentences.** Of 442 plain-English
       sentences drawn from the PyMOL and ChimeraX documentation GAWP does
-      67.2%, refuses 22.4% and parses-but-does-not-do 10.4%; of the 333
-      literal commands beside them it does 78.4%. What is left clusters:
+      67.4%, refuses 22.2% and parses-but-does-not-do 10.4%; of the 333
+      literal commands beside them it does 79.3%. What is left clusters:
       object and session management (rename, split, combine, list the
-      views), sizes GAWP has no word for (stick radius, sphere scale, label
-      size), figure furniture (a title, a scale bar the script can switch,
-      an arrow), a transparent ground, and
-      anything that names a second structure.
-- [ ] **Electrostatics.** `colour the surface by electrostatics` is the one
-      dead sentence in the first corpus and it needs a Poisson–Boltzmann
+      views), a label size, figure furniture (a title, a scale bar the
+      script can switch, an arrow), a transparent ground, and anything that
+      names a second structure. A stick radius and a sphere scale now have
+      a sentence: `show atoms with stick radius 0.3`.
+- [ ] **Electrostatics.** `colour the surface by electrostatics` is one of
+      the two dead sentences in the first corpus and it needs a Poisson–Boltzmann
       solver, not a grammar rule.
 - [ ] **Annotation for the families that have none.** Kinases (KLIFS), GPCRs
       (GPCRdb), antibodies (IMGT), G proteins and nuclear-receptor boxes are

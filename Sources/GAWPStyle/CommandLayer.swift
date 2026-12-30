@@ -382,8 +382,19 @@ public struct SceneState: Sendable {
                 break
             }
             return figurePasses.contains(word) || word.hasSuffix(" lighting")
+                || FigureSize.read(m) != nil
         }
     }
+
+    /// `show atoms with stick radius 0.3` — the radius every stick in the
+    /// figure is drawn at, in Å; nil is the style's own. Read by
+    /// `SceneRenderer` at the two places a stick gets its size: the
+    /// cylinder and the sphere that joins two of them.
+    public private(set) var stickRadius: Float?
+    /// `show atoms with sphere scale 0.5` — the fraction of its van der
+    /// Waals radius every sphere in the figure is drawn at; nil is the
+    /// style's own (1 for spheres, 0.28 for a ball and stick).
+    public private(set) var sphereScale: Float?
 
     /// Passes the script took OFF by name and has not put back. Read by
     /// the run report, which has to say the pass was taken off — a line
@@ -415,6 +426,75 @@ public struct SceneState: Sendable {
     /// §5.3's pronouns, matching the grammar's own set.
     public static let pronouns: Set<String> = ["it", "that", "them", "those",
                                                "these"]
+
+    /// **WHAT AN OBJECT MEANS ONCE ITS REFERENT IS PUT BACK.**
+    ///
+    /// `the selection` is what `select` set and a pronoun is the
+    /// antecedent — the last thing shown, coloured, hidden or selected.
+    /// Unbound, the word is left in place on purpose: it travels to the
+    /// engine, which refuses it in its own words, and substituting
+    /// anything here is how a refusal becomes a wrong answer.
+    ///
+    /// **AND AT THE END OF A LONGER PHRASE — 2026-12-30.** Only an object
+    /// that WAS the referent used to be resolved, so `hide atoms not in
+    /// the selection` and `select atoms not in it` — which is what `invert
+    /// the selection` is rewritten to — reached the renderer with the
+    /// word still in them, and a renderer replaying a script has no
+    /// selection to read. In a script run every one of them did nothing.
+    /// A `select` reads the selection for its pronoun, because inverting
+    /// or growing a selection is about the selection.
+    ///
+    /// Static and pure, because TWO places need the same answer: `apply`,
+    /// and `SceneRenderer`'s replay of the script's hides and shows.
+    public static func resolvingReferent(_ raw: String, selected: String?,
+                                         antecedent: String?,
+                                         selecting: Bool = false) -> String {
+        let low = raw.lowercased()
+        if low == selectionNoun { return selected ?? raw }
+        if pronouns.contains(low) { return antecedent ?? raw }
+        var endings: [(String, String?)] = [
+            (" the " + selectionNoun, selected),
+            (" " + selectionNoun, selected),
+        ]
+        let said = selecting ? (selected ?? antecedent) : antecedent
+        for p in pronouns.sorted() { endings.append((" " + p, said)) }
+        for (ending, bound) in endings where low.hasSuffix(ending) {
+            guard let bound else { return raw }
+            return String(raw.dropLast(ending.count)) + " " + bound
+        }
+        return raw
+    }
+
+    /// What a statement leaves bound, for the next one. `key` is its
+    /// object with the referent already put back.
+    public static func bindReferents(after s: Statement, key: String,
+                                     selected: inout String?,
+                                     antecedent: inout String?) {
+        // A STYLED SELECTION IS ALSO AN ANTECEDENT: §12.2 says `show
+        // residues … as sticks` and then `label them`, with no `select`
+        // between.
+        if let object = s.object,
+           [.show, .colour, .hide, .select].contains(s.verb),
+           !referents.contains(object.text.lowercased()) {
+            // The resolved phrase, or `atoms not in it` would become its
+            // own antecedent.
+            antecedent = key == object.text ? object.text : key
+        }
+        // THE EXPLICIT SELECTION, which only `select` sets. `select
+        // nothing` clears it — the statement a click on the background
+        // produces.
+        if s.verb == .select {
+            let text = s.object?.text.lowercased()
+            if text == nil || text == "nothing" || text == "none" {
+                selected = nil
+            } else if let object = s.object,
+                      referents.contains(object.text.lowercased()) {
+                selected = object.text
+            } else {
+                selected = key
+            }
+        }
+    }
 
     /// What `the selection` collapses to. Kept apart from the pronouns
     /// above because the two read DIFFERENT state — see the swap below, and
@@ -718,14 +798,10 @@ public struct SceneState: Sendable {
         // **UNBOUND, THE RAW WORD IS LEFT IN PLACE ON PURPOSE.** It travels
         // to the engine, which refuses it in its own words. Substituting
         // anything here is how a refusal becomes a wrong answer.
-        let key: String
-        if lowKey == Self.selectionNoun {
-            key = selected ?? rawKey
-        } else if Self.pronouns.contains(lowKey) {
-            key = lastSelection ?? rawKey
-        } else {
-            key = rawKey
-        }
+        _ = lowKey
+        let key = Self.resolvingReferent(
+            rawKey, selected: selected, antecedent: lastSelection,
+            selecting: s.verb == .select)
         // A STYLED SELECTION IS ALSO AN ANTECEDENT.
         //
         // §12.2 says `show residues … as sticks` and then `label them`, with
@@ -737,21 +813,8 @@ public struct SceneState: Sendable {
         // was `.call`. Every show, colour and hide was therefore treated as a
         // `call`, and the real cases below became unreachable. It compiled.
         defer {
-            if let object = s.object,
-               [.show, .colour, .hide, .select].contains(s.verb),
-               !Self.referents.contains(object.text.lowercased()) {
-                lastSelection = object.text
-            }
-            // THE EXPLICIT SELECTION, which only `select` sets.
-            //
-            // `select nothing` clears it — that is the statement a click on
-            // the background produces, and the one that makes a highlight
-            // dismissable without hunting for a menu.
-            if s.verb == .select {
-                let text = s.object?.text.lowercased()
-                selected = (text == nil || text == "nothing"
-                            || text == "none") ? nil : s.object?.text
-            }
+            Self.bindReferents(after: s, key: key, selected: &selected,
+                               antecedent: &lastSelection)
         }
 
         // Any statement may carry `by <property>`, and the engine consults
@@ -907,9 +970,34 @@ public struct SceneState: Sendable {
                     }
                     continue
                 }
+                // A SIZE IS NOT A DECORATION OF THE ATOMS IT IS WRITTEN
+                // ON. Stored where the renderer reads it, and nowhere a
+                // decoration is looked for.
+                if let (size, value) = FigureSize.read(m) {
+                    if size == .stickRadius { stickRadius = value }
+                    if size == .sphereScale { sphereScale = value }
+                    continue
+                }
                 let word = m.canonical
                     .replacingOccurrences(of: "with ", with: "")
                 withheld.remove(word)
+                // **A FIGURE HAS ONE LIGHTING RIG, AND IT IS THE LAST ONE
+                // SAID — 2026-12-30.** The rigs were kept side by side in
+                // a `Set`, and `TracedFigure.lighting` took the first it
+                // met: with two in a script the winner was Swift's hash
+                // order, which is seeded per process. `show atoms with
+                // flat lighting` then `… with three point lighting` drew
+                // flat on three runs in six and three point on the other
+                // three (12.58% of the figure apart), from one script.
+                // Found by the coverage harness the day it first asked a
+                // figure statement for a figure.
+                if word.hasSuffix(" lighting") {
+                    for k in decorations.keys {
+                        decorations[k] = decorations[k]?.filter {
+                            !$0.hasSuffix(" lighting")
+                        }
+                    }
+                }
                 decorations[key, default: []].insert(word)
                 // `2 Å carve around the ligand` → radius 2, around the ligand.
                 if word.contains("carve") {
@@ -1089,6 +1177,21 @@ public struct SceneState: Sendable {
                 // nothing to set and nothing to resolve either. Said out
                 // loud rather than journalled as a selection colour.
                 return SceneEffect(verb: s.verb, line: line)
+            }
+            // **`colour ATP with cyan carbons`** — the carbons in that
+            // colour and the rest by element. The clause was read on a
+            // `show` and nowhere else, so on the verb it is most
+            // naturally said with it parsed, ran, reported nothing and
+            // changed 0.0000% of the figure (2026-12-30).
+            if let m = s.modifiers.first(where: { $0.kind == .withDecoration }),
+               m.canonical.hasSuffix(" carbons") {
+                let words = m.canonical
+                    .replacingOccurrences(of: "with ", with: "")
+                    .replacingOccurrences(of: " carbons", with: "")
+                if !words.isEmpty {
+                    carbonColour[key] = words
+                    stamp(.carbonColour, key)
+                }
             }
             if let m = s.modifiers.first(where: { $0.kind == .inColour }) {
                 let (material, colour) = Self.splitMaterial(m.operands)

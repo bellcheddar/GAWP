@@ -243,6 +243,9 @@ struct Parser {
         dropSetBeforeColour()
         // Another viewer's words for things GAWP has, before any rule that
         // expects GAWP's own. See `ParserOtherViewers.swift`.
+        // Before the words of other viewers are read: `set X to Y` is
+        // theirs for a colour, and a stick radius is not one.
+        rewriteFigureSizes()
         try rewriteOtherViewersWords()
         normaliseShorthandVerb()
         guard let first = cur else { throw GrammarError.unexpectedEnd("a verb") }
@@ -1800,6 +1803,55 @@ extension Parser {
         guard let scope = try? Lexer.tokenise(phrase.text) else { return }
         t = Array(t[0..<i]) + ["measure", "the", "distance", "in"].map(word)
             + scope
+    }
+
+    /// `set the stick radius to 0.3` → `show atoms with stick radius 0.3`,
+    /// and `set the sphere scale to 0.5` likewise — which is also what
+    /// both translators write for their own commands.
+    ///
+    /// `make the sticks thicker` names no number, and is given one that
+    /// `Canon` then says (`FigureSize.from(word:)`). Absolute, so saying
+    /// it twice is the same figure — a script line means one thing.
+    mutating func rewriteFigureSizes() {
+        guard let first = cur,
+              ["set", "make", "change", "use", "draw"].contains(first.lower)
+        else { return }
+        var words = Array(t[i...].dropFirst())
+        if words.first?.lower == "the" { words.removeFirst() }
+        let low = words.map(\.lower)
+        var found: (FigureSize, Double)?
+        for size in FigureSize.all {
+            let name = size.name.split(separator: " ").map(String.init)
+            if low.starts(with: name) {
+                var rest = Array(words.dropFirst(name.count))
+                if let w = rest.first,
+                   ["to", "of", "at", "="].contains(w.lower) {
+                    rest.removeFirst()
+                }
+                guard let n = rest.first,
+                      n.kind == .number || n.kind == .measure,
+                      let v = n.value,
+                      rest.count == 1 || (rest.count == 2 && (
+                          rest[1].kind == .unit
+                          || ["angstroms", "angstrom"]
+                              .contains(rest[1].lower)))
+                else { return }
+                found = (size, v)
+            } else if let last = low.last, let v = size.from(word: last),
+                      low.count >= 2,
+                      low[low.count - 2] == name[0] + "s" {
+                // `make the sticks thicker`, `make the ligand sticks
+                // thicker`, `make the spheres smaller`: whatever stands
+                // before the noun names whose, and the figure has one
+                // size — `Canon` says so.
+                found = (size, v)
+            }
+        }
+        guard let (size, v) = found,
+              let line = try? Lexer.tokenise(
+                  "show atoms with \(size.name) \(Parser.oneDecimal2(v))")
+        else { return }
+        t = Array(t[0..<i]) + line
     }
 
     /// Two sentences GAWP already has, under the words another viewer's

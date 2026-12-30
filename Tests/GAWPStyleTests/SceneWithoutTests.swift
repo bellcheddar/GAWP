@@ -91,6 +91,91 @@ struct SceneWithoutTests {
         #expect(SceneState.splitMaterial(["glossy grey"]).colour == "grey")
     }
 
+    /// **ONE RIG, THE LAST SAID.** Two were kept in a `Set` and the
+    /// renderer took whichever the process's hash seed put first — one
+    /// script, two figures. The count is what a single process can
+    /// assert; the six-run comparison is in BENCHMARKS.md.
+    @Test("a second lighting rig replaces the first, in either order",
+          arguments: [("flat", "three point"), ("three point", "flat"),
+                      ("rim", "dramatic")])
+    func oneLightingRig(_ first: String, _ last: String) throws {
+        let s = try scene(["show atoms with \(first) lighting",
+                           "show everything with \(last) lighting"])
+        let rigs = s.decorations.values.flatMap { $0 }
+            .filter { $0.hasSuffix(" lighting") }
+        #expect(rigs == ["\(last) lighting"], "\(s.decorations)")
+    }
+
+    /// **A REFERENT IS PUT BACK WHEREVER IT STANDS.** Only an object
+    /// that WAS the referent used to be resolved; `atoms not in it` went
+    /// to the renderer as written, where nothing is selected.
+    @Test("a referent is resolved alone and at the end of a phrase",
+          arguments: [
+        ("selection", "the ligand"), ("it", "chain E"), ("them", "chain E"),
+        ("atoms not in the selection", "atoms not in the ligand"),
+        ("atoms not in selection", "atoms not in the ligand"),
+        ("atoms not in it", "atoms not in chain E"),
+        ("residues within 4 Å of it", "residues within 4 Å of chain E"),
+        // Nothing to resolve, and nothing that only looks like it.
+        ("the ligand", "the ligand"), ("chain E", "chain E"),
+    ])
+    func referents(_ raw: String, _ wanted: String) {
+        #expect(SceneState.resolvingReferent(
+            raw, selected: "the ligand", antecedent: "chain E") == wanted)
+    }
+
+    @Test("unbound, the word is left for the engine to refuse",
+          arguments: ["selection", "it", "atoms not in it",
+                      "atoms not in the selection"])
+    func unboundReferents(_ raw: String) {
+        #expect(SceneState.resolvingReferent(
+            raw, selected: nil, antecedent: nil) == raw)
+    }
+
+    /// `invert the selection` is `select atoms not in it`, and is about
+    /// the selection whatever was last shown.
+    @Test("a select reads the selection for its pronoun")
+    func aSelectReadsTheSelection() throws {
+        #expect(SceneState.resolvingReferent(
+            "atoms not in it", selected: "the ligand", antecedent: "chain E",
+            selecting: true) == "atoms not in the ligand")
+        let s = try scene(["select the ligand", "show chain I as sticks",
+                           "select atoms not in it"])
+        #expect(s.selected == "atoms not in the ligand")
+        // And what is stored for a colour is the resolved phrase.
+        let c = try scene(["select the ligand",
+                           "colour atoms not in the selection in black"])
+        #expect(c.colours["atoms not in the ligand"] == "black",
+                "\(c.colours)")
+    }
+
+    /// A size is held where the renderer reads it, is a figure
+    /// statement — so replaying it does not un-hide the atoms it is
+    /// written on — and is not left among the decorations.
+    @Test("a stick radius is a figure setting, not a decoration of atoms")
+    func stickRadiusIsAFigureSetting() throws {
+        let s = try scene(["show the ligand as sticks",
+                           "show atoms with stick radius 0.3"])
+        #expect(s.stickRadius == 0.3)
+        #expect(SceneState.isFigureStatement(
+            try Canon.parse("show atoms with stick radius 0.3")))
+        #expect(!s.decorations.values.contains { $0.contains {
+            $0.contains("stick radius") } }, "\(s.decorations)")
+        // The last one said wins, and none said leaves the style's own.
+        let again = try scene(["show atoms with stick radius 0.3",
+                               "show atoms with stick radius 0.1"])
+        #expect(again.stickRadius == 0.1)
+        // The other size is held apart from it.
+        let both = try scene(["show atoms with sphere scale 0.5",
+                              "show atoms with stick radius 0.3"])
+        #expect(both.sphereScale == 0.5 && both.stickRadius == 0.3)
+        #expect(again.sphereScale == nil)
+        #expect(try scene(["show the ligand as sticks"]).stickRadius == nil)
+        // And the clause is one `UnknownClause` knows is read.
+        #expect(UnknownClause.refusal(for: try Canon.parse(
+            "show atoms with stick radius 0.3")) == nil)
+    }
+
     /// **`without arrows` IS NOT A PASS, AND IS STORED.** It is a cartoon
     /// option kept under that spelling and read by `Decoration`; taking it
     /// out of the set, as the first draft of this change did for every

@@ -109,6 +109,13 @@ public struct RibbonOptions: Sendable, Equatable {
     /// override it, not to be ambiguous with it.
     public init(decorations: [Decoration]) {
         self.init()
+        apply(decorations)
+    }
+
+    /// The same options, said later and on their own: `show the nucleic
+    /// acid with base blocks` after the statement that drew the cartoon.
+    /// In the order said, so the last still wins.
+    public mutating func apply(_ decorations: [Decoration]) {
         for d in decorations {
             switch d {
             case .withoutArrows: arrows = false

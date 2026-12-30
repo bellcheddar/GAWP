@@ -389,6 +389,16 @@ def main() -> int:
             # as both drew the default label. See `Bench.label`.
             if any(verb_checks.LABEL_CLAUSE.match(l) for l in selecting):
                 parse_only.append(said)
+            # And a statement about the figure is asked for the figure.
+            elif any(verb_checks.FIGURE_STATEMENT.match(l) for l in selecting):
+                parse_only.append(said)
+            # **AND SO IS A SHOW, A HIDE OR A COLOUR — 2026-12-30.** These
+            # were understood when their object selected atoms, which is
+            # what `show the ligand as spheres` did while it drew sticks.
+            # The object resolving says the statement has something to
+            # act on. Whether it acted is a picture.
+            elif any(re.match(r"(show|hide|colour) ", l) for l in selecting):
+                parse_only.append(said)
             return found
 
         # It resolved to nothing HERE. Before calling that a defect, ask
@@ -450,11 +460,16 @@ def main() -> int:
                     verdicts.append((said,) + tuple(bench.check(
                         said, canon,
                         antecedent=any(needs_an_antecedent(l)
-                                       for l in canon))))
+                                       for l in canon),
+                        # The engine's own word that the object is not
+                        # atoms (`hide the surface`): there is nothing
+                        # for the marker colour to find.
+                        atoms=said not in not_atoms_said)))
             finally:
                 bench.close()
             return verdicts
 
+        not_atoms_said = set(scene_level)
         shares = [parse_only[k::jobs] for k in range(jobs)]
         by_sentence = {}
         with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
