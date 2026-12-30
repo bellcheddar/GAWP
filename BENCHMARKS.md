@@ -32000,3 +32000,24 @@ table above).
    at `1eb7b7dd`; both read back with `ls-remote`, which gives the same two
    hashes as `rev-parse` here.
 4. **App Store** — not touched. 1.103 remains the submission.
+
+### Put to Marc, 2026-12-30 — four decisions, none blocking
+
+On a decision page (claude.ai artifact “GAWP 1.104 — decisions”), each with
+the real output and my recommendation; answers are recorded in its
+`decisions` collection.
+
+1. **“make it look nice”** — the 2026-11-27 ruling refuses it and the
+   2026-12-18 one prefers a default with a note. Apply a named style and say
+   which, refuse but list the looks, or leave it.
+2. **Turning a decoration off** — on works by sentence, off does not exist
+   in the renderer. Build it, fix only the refusal message, or leave both.
+3. **What the model may suggest** — gate suggestions on GAWP actually doing
+   them and on the request's identifiers surviving; or build the instrument
+   first; or better examples in the prompt.
+4. **Where the language goes next** — atoms by name and labels with text;
+   figure furniture; reading PyMOL and ChimeraX commands; or stop and
+   collect real sentences.
+
+Nothing further was built after the release: what remains in the refused
+band is one of these four.
