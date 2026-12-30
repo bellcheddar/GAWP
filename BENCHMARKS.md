@@ -31974,3 +31974,26 @@ both live in the CLI's `main` and its executor — the part of GAWP only the
 gate runs. To find the fourth without a fourth failed run, the gate's
 stages from the demo onward were run on their own (819 s, green) before the
 full gate was started again.
+
+## 1.104 on three surfaces — and not the fourth, on instruction
+
+Marc, 2026-12-29: *"push a new build to all surfaces except the Apple Store
+review."* So the notarized download, gawp.mdeller.com and GitHub carry
+1.104, and App Store Connect was not touched: `upload.sh` and `asc.py
+submit` were not run, and 1.103 is still the build waiting for review
+there.
+
+The gate before it: `./scripts/ci.sh` exit 0, 3,693 tests across eight
+bundles, 2,437 s, on the fourth attempt (the three before it are in the
+table above).
+
+1. **Notarized download** — `status: Accepted`; accepted, stapled, strict,
+   and the shipped zip round-trips. `build/dist/GAWP-1.104-notarized.zip`,
+   24,826,060 bytes, sha256 `2207d532…2209ab817`. The version was read out
+   of the app inside the zip: 1.104, build 104.
+2. **gawp.mdeller.com** — live. The page links `download/GAWP-1.104.zip`
+   and says version 1.104; the server answers 200 for
+   `/download/GAWP-1.104.zip` and `/download/GAWP-latest.zip`, each with a
+   content-length of 24826060, the same count as the file here; `/privacy`
+   says version 1.104.
+3. **GitHub** — recorded below, after the push, from `ls-remote`.

@@ -146,7 +146,7 @@ else.</sup>
 
 ### Download it
 
-**[Download GAWP 1.103 for macOS](https://gawp.mdeller.com/download/GAWP-latest.zip)** — 24.8 MB,
+**[Download GAWP 1.104 for macOS](https://gawp.mdeller.com/download/GAWP-latest.zip)** — 24.8 MB,
 signed and **notarized by Apple**, no account of any kind needed. The same link
 and a per-version one live on
 **[gawp.mdeller.com](https://gawp.mdeller.com)**.
@@ -158,11 +158,11 @@ without any right-click trick.
 
 | | |
 |---|---|
-| version | 1.103 (build 103) |
-| file | `GAWP-1.103.zip` |
-| SHA-256 | `f7d8eb72db1f0956eff2630a354dd721db915e78157eeaa2c5ff72ce8419c55c` |
+| version | 1.104 (build 104) |
+| file | `GAWP-1.104.zip` |
+| SHA-256 | `2207d5320f558e4035369a66e9ec36fecc4a91f8b81786a2230a9de2209ab817` |
 
-Verify it before you open it if you like: `shasum -a 256 GAWP-1.103.zip`.
+Verify it before you open it if you like: `shasum -a 256 GAWP-1.104.zip`.
 
 ### Or from the App Store
 
