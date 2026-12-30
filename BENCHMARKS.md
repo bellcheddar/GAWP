@@ -32468,3 +32468,22 @@ and drawn at 0.28 of it; that line was wrong before today and is wrong
 still, because making it true is the change of look this tranche declined
 to make. And the app's window has not been looked at: the screen is off.
 The parity script carries nine new lines for it.
+
+**Gate.** The first run went red at “fixtures reproduce from their
+generators”, 26 minutes in, with every test already green: that stage
+reads “git diff” on `fixtures/`, and the parity script's nine new lines
+were not committed yet. Nothing was wrong with a generator. The order is
+commit, then gate — as it was for the last two tranches, and not for this
+one.
+
+**Second run: green.** `ci.sh` exit 0, every stage, 2,953 s, on
+`2b35bbf5` — 3,764 tests across the eight bundles, and the coverage stage
+agreeing with the README at 80.3% understood, 5.6% dead (62), 0 silent,
+14.0% refused of 1,098. The coverage stage is 827 s of that where it was
+about 420: it draws 265 sentences it used to believe.
+
+`phase4-audit.sh` pinned the old ruling for a ribbon option on a line of
+its own — “a decoration with no style says it did not apply” — and went
+red on the repair. It checks that the option reaches the ribbon now, and
+the CLI's note, which reads the ribbon's real options, did not need to
+change to say so.
