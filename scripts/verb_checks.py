@@ -211,6 +211,15 @@ LABEL_CLAUSE = re.compile(r"(label .+?) (with|as) .+$")
 FIGURE_TITLE = re.compile(r"label the (?:figure|image|picture)"
                           r"(?: as (.+))?$", re.I)
 LABEL_LINE = re.compile(r"^label\s+(.*)$")
+# A question about the program or the file: answered in the report, and
+# nothing is drawn. `Report` in the grammar has the same six.
+QUESTIONS = {
+    "report": "the report answers, and the answer agrees with the binary, "
+              "an earlier line or the structure's own file",
+}
+REPORT = re.compile(r"show the (version|view matrix|views|colours|"
+                    r"alternate locations|assemblies|"
+                    r"structure information)$")
 
 # verb → (kind, what the check asks). The keys are the verbs as
 # `gawp-cli grammar` spells them.
@@ -394,6 +403,18 @@ class Bench:
                     and not any(acc in ld for ld in loads) \
                     and "load %s" % acc not in also:
                 also.append("load %s" % acc)
+        # **A SECOND STRUCTURE, FOR A SENTENCE THAT COUNTS TWO.** `align
+        # model 2 to model 1` and `align the two structures` name nothing
+        # by accession, so the loop above loads nothing and the sentence
+        # is told, correctly, that one structure is not two. The second is
+        # the first other fixture there is; which one does not matter to
+        # the question, which is whether the pair was found.
+        if not also and not loads and re.search(
+                r"\bmodel 2\b|\b(the two|both) (structures|models)\b", text):
+            other = sorted(a for a in self.accessions if a != self.loaded)
+            if other:
+                also.append("load %s" % ("1ubq" if "1ubq" in other
+                                         else other[0]))
         if self.map and re.search(r"\b(map|density)\b", text) \
                 and not loads:
             also.append("load %s" % self.map)
@@ -879,6 +900,134 @@ class Bench:
         return "did", "%s — %.2f%% of the figure changed" % (
             line[0], 100 * moved)
 
+    def cif(self, key):
+        """A single-valued item of the structure's own mmCIF, or None."""
+        try:
+            with open(self.structure, encoding="utf-8") as fh:
+                for line in fh:
+                    if line.startswith(key + " ") or line.startswith(key + "\t"):
+                        return line.split(None, 1)[1].strip()
+        except OSError:
+            pass
+        return None
+
+    def atom_rows(self):
+        """How many atom records the structure's own file has."""
+        n = 0
+        try:
+            with open(self.structure, encoding="utf-8") as fh:
+                for line in fh:
+                    if line[:5] == "ATOM " or line[:7] == "HETATM ":
+                        n += 1
+        except OSError:
+            return None
+        return n
+
+    def altlocs(self):
+        """How many atoms of the structure's own file carry an alternate
+        location — counted from the file, not asked of GAWP."""
+        cols, n = [], 0
+        try:
+            with open(self.structure, encoding="utf-8") as fh:
+                for line in fh:
+                    if line.startswith("_atom_site."):
+                        cols.append(line.strip())
+                    elif cols and line[:4] in ("ATOM", "HETA"):
+                        f = line.split()
+                        i = cols.index("_atom_site.label_alt_id")
+                        if i < len(f) and f[i] not in (".", "?"):
+                            n += 1
+        except (OSError, ValueError):
+            return None
+        return n
+
+    def reported(self, canon):
+        """`show the version`, `show the views`: the report answers, and
+        the answer is checked against something this bench can find out
+        for itself.
+
+        An answer is a line beginning `report`. That one exists says the
+        question reached somebody; it does not say the answer is right, so
+        each kind is asked something GAWP did not write: the version the
+        binary gives for `--version`, a view this bench saved a line
+        earlier, the structure's own file.
+        """
+        kind = REPORT.match(canon[-1]).group(1)
+        ok, report, _ = self.run(canon)
+        no = self.declined(report)
+        if no or not ok:
+            return "declined", (no or (report[-1] if report else "did not run"))
+        lines = [ln[len("report"):].strip() for ln in report
+                 if ln.startswith("report ")]
+        if not lines:
+            return "silent", "the report answers nothing"
+        text = " ".join(lines)
+        if kind == "version":
+            r = subprocess.run([self.cli, "--version"], capture_output=True,
+                               text=True, timeout=60)
+            spec = re.search(r"spec (\S+)", r.stdout or "")
+            if not spec or spec.group(1) not in text:
+                return "silent", "not the version `--version` gives: " + text
+        elif kind == "views":
+            if "bench" in text:
+                return "silent", "names a view nobody saved: " + text
+            _, again, _ = self.run(["save the view as bench"] + canon)
+            if not any(ln.startswith("report ") and "bench" in ln
+                       for ln in again):
+                return "silent", ("a view saved one line earlier is not "
+                                  "listed: " + text)
+        elif kind == "view matrix":
+            def numbers(rep):
+                return [float(x) for ln in rep if ln.startswith("report ")
+                        for x in re.findall(r"-?\d+\.\d+", ln)]
+            here = numbers(report)
+            if len(here) != 16:
+                return "silent", "not sixteen numbers: " + text
+            _, again, _ = self.run(["turn the view 90 degrees about y"]
+                                   + canon)
+            if numbers(again) == here:
+                return "silent", ("the matrix is the same after a quarter "
+                                  "turn of the view")
+        elif kind == "colours":
+            named = re.findall(r"\b(red|blue|teal|violet)\b", text)
+            if len(set(named)) < 4:
+                return "silent", "names too few colours: " + text
+            for hue in sorted(set(named)):
+                r = subprocess.run([self.cli, "canon", "colour atoms in "
+                                    + hue], capture_output=True, text=True,
+                                   timeout=60)
+                if r.returncode != 0:
+                    return "silent", ("lists `%s`, which GAWP does not "
+                                      "take as a colour" % hue)
+        elif kind == "alternate locations":
+            n = self.altlocs()
+            if n is None:
+                return "cannot", "the structure's file could not be read"
+            if n == 0 and "no alternate locations" not in text:
+                return "silent", "the file has none, and: " + text
+            if n > 0 and not re.search(r"\b%d atoms\b" % n, text):
+                return "silent", ("the file has %d, and: %s" % (n, text))
+        elif kind == "structure information":
+            n = self.atom_rows()
+            entry = self.cif("_entry.id")
+            if not n or entry is None:
+                return "cannot", "the structure's file could not be read"
+            if not re.search(r"\b%d atoms\b" % n, text):
+                return "silent", ("the file has %d atom records, and: %s"
+                                  % (n, text))
+            if entry.upper() not in text:
+                return "silent", ("the file is entry %s, and: %s"
+                                  % (entry, text))
+        elif kind == "assemblies":
+            count = self.cif("_pdbx_struct_assembly.oligomeric_count")
+            if count is None:
+                return "cannot", ("this file lists its assemblies in a "
+                                  "loop this bench does not read")
+            if not re.search(r"— %s chain" % re.escape(count), text):
+                return "silent", ("the file says %s chains, and: %s"
+                                  % (count, text))
+        return "did", lines[0]
+
     def check(self, said, canon, antecedent=False, atoms=True):
         """(verdict, evidence, verb) for one understood sentence."""
         if not canon:
@@ -891,6 +1040,10 @@ class Bench:
             answer = self.hidden(canon, pre)
             if answer:
                 return answer[0], answer[1], "hide"
+        if REPORT.match(canon[-1]):
+            self.also = self.needs(canon)
+            verdict, why = self.reported(canon)
+            return verdict, why, "report"
         if FIGURE_TITLE.match(canon[-1]):
             self.also = self.needs(canon)
             verdict, why = self.title(said, canon)

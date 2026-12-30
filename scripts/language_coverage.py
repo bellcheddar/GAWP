@@ -575,8 +575,8 @@ def main() -> int:
             "", "did", "declined", "silent", "cannot", "the question"))
         for verb in sorted(per_verb, key=lambda v: -sum(per_verb[v])):
             a, b, c, d = per_verb[verb]
-            asked = verb_checks.VERBS.get(verb, ("", "the command bar "
-                                                 "changes the script as it says"))[1]
+            asked = verb_checks.QUESTIONS.get(verb) or verb_checks.VERBS.get(
+                verb, ("", "the command bar changes the script as it says"))[1]
             print("  %-11s %4d %8d %6d %6d   %s" % (verb, a, b, c, d, asked))
         unused = sorted(v for v in verb_checks.VERBS
                         if v not in per_verb

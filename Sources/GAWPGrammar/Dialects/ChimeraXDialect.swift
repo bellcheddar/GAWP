@@ -368,7 +368,7 @@ enum ChimeraXDialect {
             if r.low == "list" {
                 r.i += 1
                 guard r.atEnd else { return nil }
-                return ["list the colours"]
+                return ["show the colours"]
             }
             let schemes: [String: String] = [
                 "byhetero": "by heteroatom", "byhet": "by heteroatom",
@@ -493,7 +493,7 @@ enum ChimeraXDialect {
 
         case "view":
             if r.low == "list", r.t.count == 2 {
-                return ["list the views"]
+                return ["show the views"]
             }
             if r.low == "name" {
                 guard r.t.count == 3 else { return nil }
@@ -633,7 +633,9 @@ enum ChimeraXDialect {
                         + "\(try r.plain(a)) and \(try r.plain(b))"]
             case "center", "centre":
                 guard let s = try r.spec(), r.atEnd else { return nil }
-                return ["measure the centre of \(try r.phrase(s))"]
+                // ChimeraX's `measure center` is mass-weighted unless
+                // told otherwise, which is the measurement GAWP has.
+                return ["measure the centre of mass of \(try r.phrase(s))"]
             default:
                 return nil
             }
@@ -671,7 +673,7 @@ enum ChimeraXDialect {
                 return ["show assembly \(id)"]
             }
             guard r.atEnd else { return nil }
-            return ["list the assemblies"]
+            return ["show the assemblies"]
 
         case "interfaces":
             throw refuse("it draws a network diagram of chain contacts, "
@@ -698,7 +700,7 @@ enum ChimeraXDialect {
             return ["mutate \(try r.plain(s)) to \(aa.uppercased())"]
 
         case "altlocs":
-            return ["list the alternate locations"]
+            return ["show the alternate locations"]
 
         case "info":
             switch r.low {
@@ -979,7 +981,14 @@ enum ChimeraXDialect {
                   case .model(let m) = s, let new = r.cur else {
                 return nil
             }
-            return ["rename \(m) to \(new)"]
+            // **A NAME, NOT A RENAMING.** GAWP keeps the name a structure
+            // was loaded under — a script's `load` line has to go on
+            // meaning what it says — and gives its atoms a second one,
+            // which is what the rest of a ChimeraX script wants from the
+            // new name: something to say.
+            r.notes.append("GAWP keeps the name a structure was loaded "
+                + "under; `\(new)` now names its atoms as well.")
+            return ["select \(m)", "call the selection \(new)"]
         case "tile":
             throw refuse("it lays several models out side by side; "
                 + "GAWP's side-by-side is a figure with panels")

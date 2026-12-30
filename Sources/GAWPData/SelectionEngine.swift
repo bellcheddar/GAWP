@@ -165,6 +165,21 @@ public struct SelectionEngine {
     public let structure: Structure
     /// Named selections from `call that X` (`GRAMMAR.md` §4).
     public var named: [String: Selection]
+
+    /// **A NAME ANSWERS WITH OR WITHOUT ITS ARTICLE.** `call the selection
+    /// kinase` is written down as `call the selection the kinase` — the
+    /// canonical form gives a bare lower-case name its article — so the
+    /// name was bound as `the kinase`, and `colour kinase in red`, the
+    /// author's own word for it, found nothing. The lookup dropped an
+    /// article and never added one. A name is one name either way.
+    public func bound(_ name: String) -> Selection? {
+        let lower = name.lowercased()
+        if let s = named[lower] { return s }
+        if lower.hasPrefix("the ") {
+            return named[String(lower.dropFirst(4))]
+        }
+        return named["the " + lower]
+    }
     /// The other structures in the session, and the frozen alignments between
     /// them. Absent when only one structure is loaded, in which case the §9.2
     /// comparison filters say so rather than guessing.
@@ -458,7 +473,7 @@ public struct SelectionEngine {
         switch object {
         case .noun(let n): return try resolve(n)
         case .reference(let r):
-            if let s = named[r.lowercased()] { return s }
+            if let s = bound(r) { return s }
             return try reference(r, hint: nil)
         // **A NAME AND ITS FILTERS, since 2026-12-18.** `show CAU of 2rh1`,
         // `colour my pocket in chain A`.
@@ -472,7 +487,7 @@ public struct SelectionEngine {
         // is what GAWP does not make the user say.
         case .literal(let r, let filters):
             var base: Selection
-            if let s = named[r.lowercased()] { base = s }
+            if let s = bound(r) { base = s }
             else { base = try reference(r, hint: nil) }
             for f in filters {
                 let pass = try apply(f, to: base, granular: true, of: nil)
@@ -2373,8 +2388,8 @@ public struct SelectionEngine {
     /// before it gets here, and a filter's target does not. The two
     /// spellings are one phrase to anyone writing them.
     private func boundName(_ lower: String) -> Selection? {
-        if let n = named[lower] { return n }
-        if lower.hasPrefix("the ") { return named[String(lower.dropFirst(4))] }
+        if let n = bound(lower) { return n }
+        if lower.hasPrefix("the ") { return nil }
         return nil
     }
 
@@ -3080,6 +3095,14 @@ public struct SelectionEngine {
         // the scale bar` was looked up as though a residue might be called
         // that. `Furniture` decides what counts, so this, the scene and
         // the save panel cannot come to disagree about it.
+        // **AND NEITHER IS A QUESTION.** `show the version` was looked up
+        // the same way. `Report` says which objects are questions.
+        if let report = Report.named(text) {
+            throw SelectionError.notAnAtomSelection(text, because:
+                "it is a question about the program or the file, and "
+                + "not part of the molecule. `\(report.sentence)` answers "
+                + "it, on a line of its own.")
+        }
         if Furniture.names(text) {
             let because: String
             if Furniture.scaleBar(text) != nil {

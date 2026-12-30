@@ -252,6 +252,7 @@ struct Parser {
         rewriteFigureSizes()
         rewriteArrow()
         rewriteFurniture()
+        rewriteReports()
         rewriteTitleVerb()
         // **A LABEL'S WORDS, TAKEN BEFORE ANYTHING REWRITES THEM.** `label
         // the ligand as the inhibitor peptide` drew “the ligand peptide”,
@@ -604,6 +605,19 @@ struct Parser {
         verbTakesTarget = Vocab.takesTarget.contains(verb)
         verbIsMeasure = verb == .measure
         verbIsSpin = verb == .spin
+
+        // **A REPORT'S OBJECT IS ITS OWN WORDS.** `show the view matrix`
+        // would otherwise be read as `the view` — a noun the grammar has —
+        // followed by a word it does not expect. `Report` knows the whole
+        // phrase, so it is taken whole, and only when it is the whole of
+        // what is left.
+        if verb == .show, i < t.count,
+           let report = Report.named(
+               t[i...].map(\.lower).joined(separator: " ")) {
+            i = t.count
+            st.object = .literal(report.rawValue)
+            return st
+        }
 
         // `call that <name>` / `re-resolve <name>` / `unalign <name>` take a bare name.
         // `use the Elora style` names a SHEET, not a selection. The name is
@@ -1493,17 +1507,46 @@ struct Parser {
             // A range is kept as a range; a LIST of numbers becomes the same
             // union `chains A and B` produces, so there is one mechanism for
             // both rather than a second kind of residue selection.
+            //
+            // **AND A RANGE INSIDE A LIST — `residues 50 and 70 to 85`,
+            // 2026-12-30.** The list loop took `50` and `70` and stopped at
+            // `to`, which was then read as the target clause `align X to Y`
+            // uses: the statement round-tripped, said nothing, and selected
+            // two residues where seventeen were asked for. The same defect
+            // the comment above describes for a bare range, one clause
+            // further along. A range in a list is written out as its
+            // numbers, so there is still one kind of list.
             var numbers: [String] = []
-            if upper == number, let c = cur,
-               c.kind == .comma || c.lower == "and" || c.lower == "or" {
-                numbers = [number]
-                while let c = cur {
-                    if c.kind == .comma { i += 1 }
-                    else if c.lower == "and" { np.listIsUnion = true; i += 1 }
-                    else if c.lower == "or" { np.listIsUnion = false; i += 1 }
-                    else { break }
-                    guard let n2 = cur, n2.kind == .number else { break }
-                    numbers.append(try advance().raw)
+            func expanded(_ low: String, _ high: String) throws -> [String] {
+                guard let a = Int(low), let b = Int(high), a <= b,
+                      b - a < 400 else {
+                    throw GrammarError.expected(
+                        "a range of at most 400 residues, low to high",
+                        got: "\(low) to \(high)")
+                }
+                return (a...b).map(String.init)
+            }
+            func followsAList() -> Bool {
+                guard let c = cur,
+                      c.kind == .comma || c.lower == "and" || c.lower == "or",
+                      let n2 = peek(1), n2.kind == .number else { return false }
+                return true
+            }
+            if followsAList() {
+                numbers = upper == number ? [number]
+                    : try expanded(number, upper)
+                while followsAList(), let c = cur {
+                    if c.lower == "and" { np.listIsUnion = true }
+                    else if c.lower == "or" { np.listIsUnion = false }
+                    i += 1
+                    let low = try advance().raw
+                    if let here = cur, here.lower == "to",
+                       let next = peek(1), next.kind == .number {
+                        i += 1
+                        numbers += try expanded(low, try advance().raw)
+                    } else {
+                        numbers.append(low)
+                    }
                 }
             }
             if numbers.count > 1 {
@@ -1842,6 +1885,37 @@ extension Parser {
     /// ONLY when what follows names the furniture (`Furniture.names`), so
     /// `add hydrogens` and `add a title` are still what they were — not
     /// understood, rather than shown as a selection called "hydrogens".
+    /// **`list the colours`, `report the version`, `get the view matrix`.**
+    /// Whatever verb asks, a `Report` is written the one way GAWP writes
+    /// it: `show the colours`. Only when the object IS one — `list the
+    /// chains` is a count and `get the area of the ligand` is a
+    /// measurement, and both are somebody else's rule.
+    mutating func rewriteReports() {
+        guard let first = cur else { return }
+        var words = Array(t[i...].dropFirst())
+        switch first.lower {
+        case "list", "report", "get", "print", "display", "show", "fetch":
+            break
+        case "give", "tell":
+            guard words.first?.lower == "me" else { return }
+            words.removeFirst()
+        case "what":
+            guard let be = words.first?.lower,
+                  ["is", "are"].contains(be) else { return }
+            words.removeFirst()
+        default:
+            return
+        }
+        guard !words.isEmpty, words.count <= 6,
+              let report = Report.named(
+                words.map(\.lower).joined(separator: " ")) else { return }
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        t = Array(t[0..<i]) + (["show"] + report.rawValue
+            .split(separator: " ").map(String.init)).map(word)
+    }
+
     mutating func rewriteFurniture() {
         guard let first = cur,
               ["add", "put", "include", "insert", "place", "give"]
@@ -2026,6 +2100,48 @@ extension Parser {
     mutating func rewriteSmallEnglish() {
         guard let first = cur else { return }
         let words = t[i...].map(\.lower)
+        // `disable the object`, `enable the object`: PyMOL's switch for
+        // whether an object is drawn at all, which here is `hide` and
+        // `show` of the whole of what is loaded — and only of that. What
+        // else could be disabled (a lamp, clipping) is not this rule's.
+        if ["disable", "enable"].contains(first.lower),
+           [["the", "object"], ["the", "model"], ["the", "structure"],
+            ["the", "molecule"], ["everything"], ["all"]]
+               .contains(Array(words.dropFirst())) {
+            t = Array(t[0..<i]) + Parser.ws(
+                first.lower == "disable" ? "hide atoms" : "show atoms")
+            return
+        }
+        // `list the hydrogen bonds`, `… in the log`: the list is what
+        // `measure` prints. The log is where every answer goes anyway.
+        // Whatever follows the bonds — `between the ligand and the
+        // protein`, or the `in atoms` that `Canon` supplies when no scope
+        // was said — is kept as it stands.
+        if ["print", "list", "get", "display", "report"].contains(first.lower) {
+            var rest = Array(t[i...].dropFirst())
+            let lowered = rest.map(\.lower)
+            if let at = lowered.indices.first(where: {
+                lowered[$0...].starts(with: ["in", "the", "log"])
+            }) {
+                rest.removeSubrange(at..<(at + 3))
+            }
+            if ["the", "all"].contains(rest.first?.lower ?? "") {
+                rest.removeFirst()
+            }
+            if rest.first?.lower == "the" { rest.removeFirst() }
+            let low = rest.map(\.lower)
+            let kinds: [([String], String)] = [
+                (["hydrogen", "bonds"], "hydrogen bonds"),
+                (["h-bonds"], "hydrogen bonds"),
+                (["hbonds"], "hydrogen bonds"),
+                (["salt", "bridges"], "salt bridges"),
+            ]
+            if let (said, kind) = kinds.first(where: { low.starts(with: $0.0) }) {
+                t = Array(t[0..<i]) + Parser.ws("measure " + kind)
+                    + rest.dropFirst(said.count)
+                return
+            }
+        }
         if ["print", "list", "get", "display", "report"].contains(first.lower),
            words.count >= 4, Array(words[1...3]) == ["the", "sequence", "of"] {
             t[i] = Token(kind: .word, raw: "show", lower: "show",

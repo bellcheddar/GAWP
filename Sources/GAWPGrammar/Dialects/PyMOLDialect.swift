@@ -678,7 +678,13 @@ enum PyMOLDialect {
 
         case "set_name":
             guard n == 2, isToken(a[0]), isToken(a[1]) else { return nil }
-            return ["rename \(a[0]) to \(a[1])"]
+            // A name, not a renaming: see ChimeraX's `rename`.
+            r.notes.append("GAWP keeps the name a structure was loaded "
+                + "under; `\(a[1])` now names its atoms as well.")
+            // `atoms of 1atp`, not `1atp`: a structure's name alone
+            // names the structure, and it is its atoms that get the name.
+            return ["select atoms of \(a[0])",
+                    "call the selection \(a[1])"]
 
         // MARK: presets
 

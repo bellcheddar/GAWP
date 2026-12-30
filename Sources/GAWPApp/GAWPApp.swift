@@ -10299,6 +10299,11 @@ struct ShellView: View {
     /// its own record, and a card already holds one.
     private func runAlignments(_ statements: [Statement]) {
         for st in statements {
+            // `align model 2 to model 1`, `align the two structures`: by
+            // the order they were loaded, read by the rule the CLI reads.
+            let byNumber = LoadedByNumber.resolve(st, order: memberOrder)
+            if let said = byNumber.said { note(said) }
+            let st = byNumber.statement
             switch st.verb {
             case .align:
                 guard let object = st.object,
@@ -10590,6 +10595,21 @@ struct ShellView: View {
         // and `count the site` have something to count. See
         // `ScriptContext`: this card stayed blank for both.
         let earlier = scene.scene.script.compactMap { try? Canon.parse($0) }
+        // **A REPORT FIRST**: `show the version` needs no structure, and
+        // the guard below would turn it away for want of one.
+        if Report.kind(of: st) != nil {
+            let version = Bundle.main
+                .infoDictionary?["CFBundleShortVersionString"] as? String
+            return ReportDispatch.evaluate(
+                st, in: structure,
+                savedViews: ViewStatements.savedNames(earlier),
+                viewMatrix: structure == nil ? nil
+                    : CanvasWorkspace.Engine.current.map {
+                        ViewStatements.rows(of: $0.camera.viewMatrix)
+                    },
+                program: "GAWP " + (version ?? "(unbundled)"))?
+                .lines.joined(separator: "\n")
+        }
         guard let s = structure,
               let r = CountDispatch.evaluate(st, in: s, after: earlier)
         else { return nil }

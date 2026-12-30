@@ -287,9 +287,19 @@ func executeScript(_ script: Script, to outPath: String,
     }
 
     var statementIndex = -1
+    // `show the view matrix` is answered once the camera has been placed,
+    // which is after this loop: the count of times it was asked waits here.
+    var viewMatrixAsked = 0
     for statement in script.statements {
         statementIndex += 1
         var statement = statement
+        // `align model 2 to model 1`, `align the two structures`: by the
+        // order this script loaded them. See `LoadedByNumber`.
+        let byNumber = LoadedByNumber.resolve(statement, order: memberOrder)
+        if let said = byNumber.said {
+            statement = byNumber.statement
+            print("\(statement.verb.rawValue.padding(toLength: 9, withPad: " ", startingAt: 0)) \(said)")
+        }
         // **THE PARITY KEY IS WHAT THE SCRIPT SAYS, not what it means.**
         //
         // The graft below rewrites this statement to carry a decoration the
@@ -1033,6 +1043,27 @@ func executeScript(_ script: Script, to outPath: String,
         // It was not: the caller was an `if let` and a nil result fell
         // through to nothing at all. A measurement a script asks for and
         // does not get must say so — that is the whole subject of §6.
+        // **A QUESTION ABOUT THE PROGRAM OR THE FILE** — `show the
+        // version`, `show the views`. Answered by `ReportDispatch`, which
+        // the app's card calls too; never applied, as a count is not.
+        if let report = Report.kind(of: statement) {
+            answeredAloud = true
+            if report == .viewMatrix {
+                viewMatrixAsked += 1
+                continue
+            }
+            let version = Bundle.main
+                .infoDictionary?["CFBundleShortVersionString"] as? String
+            if let r = ReportDispatch.evaluate(
+                statement, in: loaded,
+                savedViews: ViewStatements.savedNames(
+                    Array(script.statements[..<statementIndex])),
+                viewMatrix: nil,
+                program: "gawp-cli" + (version.map { " " + $0 } ?? "")) {
+                for line in r.lines { print("report    \(line)") }
+            }
+            continue
+        }
         if statement.verb == .measure, let s = loaded,
            LoadDefaults.evaluate(statement, in: s,
                                  antecedent: scene.lastSelection) == nil {
@@ -1831,6 +1862,16 @@ func executeScript(_ script: Script, to outPath: String,
             spheres: { binding.spheres($0) }, observe: binding.observe)
         for line in said { print("camera    \(line)") }
         cameraWasPlaced = !said.isEmpty
+    }
+    // **THE VIEW MATRIX, now that there is a view.** The camera the figure
+    // is drawn from: every camera statement in the script has been applied.
+    if viewMatrixAsked > 0, let st = try? Canon.parse("show the view matrix"),
+       let r = ReportDispatch.evaluate(
+           st, in: loaded, savedViews: [],
+           viewMatrix: loaded == nil ? nil
+               : ViewStatements.rows(of: camera.viewMatrix),
+           program: "gawp-cli") {
+        for line in r.lines { print("report    \(line)") }
     }
     // **ONE FRAME OF A SPIN.** The last `spin` statement decides, as it
     // does in the app, where `spin nothing` after `spin` leaves the

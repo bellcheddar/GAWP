@@ -364,8 +364,18 @@ struct PyMOLSelection {
             evidence = true
             return try Self.secondary(try next())
         case "model", "m.", "object":
-            evidence = true
-            return .model(try next())
+            // **`model 12` IS GAWP'S OWN SENTENCE.** A number after
+            // `model` is the twelfth model of an NMR ensemble in GAWP and
+            // an object called "12" in PyMOL. Read as PyMOL, `select model
+            // 12` became `select 12`, which is residue 12: the line
+            // round-tripped to a different selection. A number is
+            // therefore not evidence that the line is PyMOL's; an object
+            // NAME still is.
+            let name = try next()
+            if l != "model" || !name.allSatisfy(\.isNumber) {
+                evidence = true
+            }
+            return .model(name)
         case "b", "q":
             let op = try next()
             let v = try next()

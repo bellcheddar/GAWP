@@ -251,6 +251,9 @@ extension UnappliedStatements {
             // switches them and there are no atoms to count.
             if st.verb == .show || st.verb == .hide || st.verb == .label,
                let t = st.object?.text, Furniture.names(t) { continue }
+            // A question — `show the version` — is answered, and has no
+            // atoms either.
+            if Report.kind(of: st) != nil { continue }
             // `select nothing` / `deselect`: the scene clears the selection,
             // which is the whole effect. Nothing to resolve.
             if st.verb == .select,

@@ -864,6 +864,13 @@ public struct SceneState: Sendable {
         if Furniture.apply(s, to: &furniture) {
             return SceneEffect(verb: s.verb, line: line)
         }
+        // **AND A QUESTION IS NOT A STYLE.** `show the version` reaching
+        // the `show` below would give a phrase nothing is called a style
+        // of its own. `ReportDispatch` answers it; the scene only has to
+        // not act on it.
+        if Report.kind(of: s) != nil {
+            return SceneEffect(verb: s.verb, line: line)
+        }
 
         switch s.verb {
         case .slice:
@@ -1866,6 +1873,18 @@ public enum CommandLayer {
 
         // **A COUNT IS ANSWERED, NOT APPLIED.** It must come before the
         // loop below, which would write it into the script.
+        if echo.lines.count == 1,
+           let s = try? Canon.parse(echo.lines[0]),
+           Report.kind(of: s) != nil {
+            // **A REPORT IS ANSWERED THE SAME WAY, BY THE SAME CALLER.**
+            // `show the version` asks and changes nothing, so it goes
+            // where a count goes: to whoever holds the structure and the
+            // camera, and not into the script.
+            let answer = tallyOf?(s)
+                ?? "there is nobody here to answer \"\(echo.lines[0])\""
+            return Card(title: "Report", body: .note(answer),
+                        chips: [Chip(source: .computed, detail: "report")])
+        }
         if echo.lines.count == 1,
            let s = try? Canon.parse(echo.lines[0]), s.verb == .count {
             guard let answer = tallyOf?(s) else {

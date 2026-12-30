@@ -74,6 +74,26 @@ public enum ViewStatements {
             .operands.first
     }
 
+    /// The names `save the view as …` gave, in the order they were given;
+    /// a name saved twice is listed once, where it was first said. What
+    /// `show the views` reports.
+    public static func savedNames(_ statements: [Statement]) -> [String] {
+        var names: [String] = []
+        for st in statements {
+            guard let name = savedName(of: st), !names.contains(name)
+            else { continue }
+            names.append(name)
+        }
+        return names
+    }
+
+    /// The camera's view matrix as sixteen numbers, row by row — what
+    /// `show the view matrix` reports. simd stores columns; a reader
+    /// expects rows.
+    public static func rows(of m: simd_float4x4) -> [Float] {
+        (0..<4).flatMap { r in (0..<4).map { c in m[c][r] } }
+    }
+
     /// **Every camera statement in the script, applied in order.**
     ///
     /// **`spheres` RESOLVES A NOUN AND THE WALK DOES THE FRAMING.**

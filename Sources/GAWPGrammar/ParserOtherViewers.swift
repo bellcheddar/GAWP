@@ -43,7 +43,7 @@ extension Parser {
         Token(kind: .word, raw: s, lower: s.lowercased(), value: nil, unit: nil)
     }
 
-    fileprivate static func ws(_ s: String) -> [Token] {
+    static func ws(_ s: String) -> [Token] {
         s.split(separator: " ").map { w(String($0)) }
     }
 
@@ -196,6 +196,8 @@ extension Parser {
         ["all", "of", "the", "molecule"], ["all", "of", "the", "complex"],
         ["the", "molecule"], ["the", "molecules"], ["the", "model"],
         ["the", "structure"], ["the", "complex"],
+        // PyMOL's word for what a file loads as. GAWP has one of them.
+        ["the", "object"], ["the", "whole", "object"],
     ]
 
     /// Words after `the model` that show it was not the whole of anything:
@@ -1263,6 +1265,17 @@ extension Parser {
         guard let first = cur, first.lower == "measure" else { return }
         var k = i + 1
         if k < t.count, t[k].lower == "the" { k += 1 }
+        // `the RMSD between the two structures`: one phrase for both
+        // sides, which `LoadedByNumber` gives their names when exactly
+        // two are loaded.
+        if k + 1 < t.count, t[k].lower == "rmsd",
+           ["between", "of", "for"].contains(t[k + 1].lower),
+           LoadedByNumber.pairs.contains(
+               t[(k + 2)...].map(\.lower).joined(separator: " ")) {
+            t.replaceSubrange(i..<t.count,
+                              with: [Parser.w("compare")] + t[(k + 2)...])
+            return
+        }
         guard k + 1 < t.count, t[k].lower == "rmsd",
               t[k + 1].lower == "between",
               let and = ((k + 2)..<t.count).first(where: {
