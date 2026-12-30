@@ -26,7 +26,7 @@ struct RefusalWiringTests {
     }
 
     @Test("the reason survives the command layer", arguments: [
-        ("extend the selection to whole residues", "already means WHOLE residues"),
+        ("expand to whole residues", "already means WHOLE residues"),
         ("split the chains", "draws one structure"),
     ])
     func reasonSurvives(_ said: String, _ fragment: String) {
@@ -39,13 +39,27 @@ struct RefusalWiringTests {
     /// its text — and not as `notUnderstood`, whose card shows the sentence
     /// back with no explanation at all.
     @Test("it arrives as refused, not as not-understood", arguments: [
-        "extend the selection to whole residues",
+        "expand to whole residues",
         "split the chains",
     ])
     func arrivesAsRefused(_ said: String) {
         let got = problem(said)
         #expect(got.hasPrefix("refused"), "\(got)")
         #expect(!got.contains("notUnderstood"), "\(got)")
+    }
+
+    /// **AND THE ONE THAT STOPPED BEING REFUSED, 2026-12-29.** `extend the
+    /// selection to whole residues` was the first example in this suite.
+    /// It names a selection, and a selection can be atoms — one Cα per
+    /// residue — so there IS something to extend, and the line that does
+    /// it is `select residues in selection`.
+    @Test("extending a selection to its residues is a statement")
+    func extendingASelectionRuns() {
+        let echo = CommandLayer.compile(
+            "extend the selection to whole residues", cameraDistance: 40)
+        #expect(echo.problem == nil, "\(String(describing: echo.problem))")
+        #expect(echo.lines == ["select residues in selection"],
+                "\(echo.lines)")
     }
 
     /// **THE CONTROL.** An ordinary sentence must still compile to a line,

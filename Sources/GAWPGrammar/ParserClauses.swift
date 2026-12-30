@@ -1263,6 +1263,43 @@ extension Parser {
                                     operands: [fa.text, fb.text]))
             case "between":
                 i += 1
+                // **AN ANGLE IS AT THE MIDDLE OF THREE AND A DIHEDRAL IS
+                // FOUR**, so for those nouns — and only those — what follows
+                // `between` is a list: `between A, B and C`. Every other
+                // measurement keeps the two-sided reading below, because a
+                // distance has two ends. Fewer than three parts falls
+                // through to that reading too, so `between A and` is still
+                // INCOMPLETE rather than wrong and the constrained decoder
+                // can still reach the third operand.
+                if t[..<(i - 1)].contains(where: {
+                    ["angle", "dihedral", "torsion"].contains($0.lower)
+                }) {
+                    var parts: [[Token]] = [[]]
+                    for token in t[i...] {
+                        if token.kind == .comma || token.lower == "and" {
+                            if !parts[parts.count - 1].isEmpty { parts.append([]) }
+                        } else {
+                            parts[parts.count - 1].append(token)
+                        }
+                    }
+                    if parts.last?.isEmpty == true { parts.removeLast() }
+                    let dangling = t.last.map {
+                        $0.kind == .comma || $0.lower == "and"
+                    } ?? false
+                    if parts.count >= 3, !dangling {
+                        let phrases = try parts.map {
+                            try Parser.objectPhrase($0).text
+                        }
+                        i = t.count
+                        out.append(Modifier(
+                            kind: .betweenAnd,
+                            canonical: "between "
+                                + phrases.dropLast().joined(separator: ", ")
+                                + " and " + phrases[phrases.count - 1],
+                            operands: phrases))
+                        break
+                    }
+                }
                 // `and` here is a verb argument separator, never a filter joiner
                 // (GRAMMAR.md §5.2), so split on it before parsing either side.
                 guard let andAt = (i..<t.count).first(where: { t[$0].lower == "and" }) else {

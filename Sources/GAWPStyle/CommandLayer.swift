@@ -1349,6 +1349,20 @@ public enum CommandLayer {
         do {
             _ = try Canon.parse(trimmed)
         } catch let e as GrammarError {
+            // **THE PARSER SAID "THIS IS TWO STATEMENTS" AND NAMED THEM.**
+            // To a script that is an error with its own correction; to
+            // someone typing it is simply what they meant. `showOnly` and
+            // `pairedColouring` above each re-derive one such pair from
+            // the words; this takes any pair the parser has already
+            // worked out — `name residues 50 to 55 the glycine loop` is a
+            // selection and a name for it.
+            if case .meansTwoStatements(_, let first, let second) = e,
+               let a = try? Canon.parse(first), let b = try? Canon.parse(second) {
+                return Echo(utterance: utterance,
+                            lines: [a.render(), b.render()],
+                            problem: nil, authoredWith: nil,
+                            notes: a.supplied + b.supplied)
+            }
             if case .refusedWithAdvice = e {
                 return Echo(utterance: utterance, lines: [],
                             problem: .refused("\(e)"),
@@ -1357,6 +1371,18 @@ public enum CommandLayer {
         } catch {
         }
         // Tier 2: the translator.
+        // **TWO SENTENCES JOINED BY `and`.** `hide the atoms and show the
+        // ribbon`, `set the background to white and turn on outlines`,
+        // `select the ligand and colour it red`. Tried only after the
+        // whole line has failed, and only at an `and` whose right side
+        // OPENS WITH A VERB — so `the distance between A and B` and
+        // `chain A and chain B` are never candidates — and only when both
+        // halves compile on their own, with no model.
+        if let pair = Self.joinedByAnd(trimmed, known: known,
+                                       cameraDistance: cameraDistance) {
+            return Echo(utterance: utterance, lines: pair.lines,
+                        problem: nil, authoredWith: nil, notes: pair.notes)
+        }
         guard let translate, let out = translate(trimmed) else {
             return Echo(utterance: utterance, lines: [],
                         problem: .notUnderstood(trimmed), authoredWith: nil, notes: [])
@@ -1695,6 +1721,11 @@ extension CommandLayer {
         } else if onlys.contains(words[0].lowercased()),
                   verbs.contains(words[1].lowercased()) {
             rest = Array(words.dropFirst(2))
+        } else if verbs.contains(words[0].lowercased()),
+                  let last = words.last, onlys.contains(last.lowercased()) {
+            // `show the helices only` — the documentation corpus says it
+            // this way round as often as the other.
+            rest = Array(words.dropFirst().dropLast())
         } else {
             return nil
         }
@@ -1732,6 +1763,24 @@ extension CommandLayer {
     /// reads the answer out of the grammar rather than copying its colour
     /// table into this file, which is the defect this project has twice had
     /// to fix elsewhere.
+    static func joinedByAnd(_ text: String, known: Set<String>,
+                            cameraDistance: Double?)
+        -> (lines: [String], notes: [String])? {
+        let words = text.split(separator: " ").map(String.init)
+        for (n, w) in words.enumerated()
+        where w.lowercased() == "and" && n > 0 && n + 1 < words.count {
+            let right = words[(n + 1)...].joined(separator: " ")
+            guard GrammarVocabulary.beginsWithAVerb(right) else { continue }
+            let left = words[..<n].joined(separator: " ")
+            let a = compile(left, known: known, cameraDistance: cameraDistance)
+            guard a.problem == nil, !a.lines.isEmpty else { continue }
+            let b = compile(right, known: known, cameraDistance: cameraDistance)
+            guard b.problem == nil, !b.lines.isEmpty else { continue }
+            return (a.lines + b.lines, a.notes + b.notes)
+        }
+        return nil
+    }
+
     static func pairedColouring(_ text: String) -> [String]? {
         let words = text.split(separator: " ").map(String.init)
         guard let verb = words.first?.lowercased(),
@@ -1789,6 +1838,37 @@ extension CommandLayer {
         -> String? {
         guard let distance, distance > 0 else { return nil }
         let words = text.lowercased().split(separator: " ").map(String.init)
+        // **`zoom 2`, `zoom by a factor of 2`, `zoom in 3 times`.**
+        // ChimeraX's `zoom` takes a factor and so does a person who has
+        // used it: 2 is twice as large, 0.5 is half. Twice as large is
+        // half as far, so the factor divides the distance. A factor of
+        // zero, a negative one and anything that is not a number are left
+        // to be refused — there is no view a zoom by zero describes.
+        if words.first == "zoom", words.count >= 2 {
+            var tail = Array(words.dropFirst())
+            var outward = false
+            if let f = tail.first, ["in", "out"].contains(f) {
+                outward = f == "out"
+                tail.removeFirst()
+            }
+            let numeric: String?
+            if tail.count == 1 {
+                numeric = tail[0].hasSuffix("x")
+                    ? String(tail[0].dropLast()) : tail[0]
+            } else if tail.count == 2, ["times", "fold"].contains(tail[1]) {
+                numeric = tail[0]
+            } else if tail.count == 5,
+                      Array(tail.prefix(4)) == ["by", "a", "factor", "of"] {
+                numeric = tail[4]
+            } else {
+                numeric = nil
+            }
+            if let numeric, let factor = Double(numeric), factor > 0,
+               factor.isFinite {
+                let scaled = outward ? distance * factor : distance / factor
+                return "zoom the view to \(Self.angstroms(scaled)) angstroms"
+            }
+        }
         guard words.count == 2 else { return nil }
         // `zoom`, and the verbs that mean the same thing with these words
         // after them. `move in` is not here: `move` is a pan verb, and
@@ -1841,16 +1921,52 @@ extension CommandLayer {
         /// published figure's provenance is a claim about the science that
         /// is not one.
         case sequence(Bool)
+        /// `start over`: the File menu's Reset, said. See `resetWords`.
+        case reset
     }
+
+    /// **`start over` IS THE RESET ITEM, AND IT WAS REFUSED.**
+    ///
+    /// One of fable's 323 and one of the six still refused on 2026-12-29;
+    /// the documentation corpus adds `reinitialize` — PyMOL's own word for
+    /// it — and `start from fresh`. GAWP has had the action since the
+    /// File menu got a Reset item; what it lacked was the sentence.
+    ///
+    /// An action and not a statement, for `undo`'s reason: it is about the
+    /// session rather than the molecule, and a script that contained it
+    /// would be a script that deletes itself.
+    ///
+    /// **Bare `reset` is NOT here.** It is a spelling of `look at atoms` —
+    /// PyMOL's `reset` re-frames the view and leaves the scene alone — and
+    /// a word that already means "show me everything" must not start
+    /// meaning "throw everything away". Every phrase below names the
+    /// session or says "start".
+    public static let resetWords: Set<String> = [
+        "start over", "start again", "start afresh", "start fresh",
+        "start from fresh", "start from scratch", "start from the beginning",
+        "reset everything", "reset the session", "reset the scene",
+        "reinitialize", "reinitialise", "reinitialize everything",
+        "new session", "start a new session",
+        // PyMOL's `delete all` and ChimeraX's `close`: the model goes,
+        // and in GAWP the model is the session.
+        "close the structure", "close the model", "close the session",
+        "close the file", "close all models",
+        // Bare `close` was `hide` with nothing to hide: it parsed, ran,
+        // changed no pixel and printed no line.
+        "close", "close session",
+    ]
 
     /// What the command bar does with a line before the parser sees it, or
     /// nil for an ordinary statement.
     public static func typedAction(_ text: String) -> TypedAction? {
         let word = text.trimmingCharacters(in: .whitespaces).lowercased()
-        if ["undo", "undo that", "undo the last line"].contains(word) {
+        if ["undo", "undo that", "undo the last line", "undo the last action",
+            "undo the last command", "undo the last step",
+            "undo the last statement"].contains(word) {
             return .undo
         }
         if ["redo", "redo that"].contains(word) { return .redo }
+        if resetWords.contains(word) { return .reset }
         if ["show the sequence", "show sequence",
             "open the sequence"].contains(word) { return .sequence(true) }
         if ["hide the sequence", "hide sequence",

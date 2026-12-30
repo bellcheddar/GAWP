@@ -51,6 +51,29 @@ struct FrozenRecordTests {
         #expect(set.contains("the c-terminus"), "collected: \(set)")
     }
 
+    /// `re-resolve the model`, where nothing is frozen under that name,
+    /// ran in the CLI and printed nothing. What it answers to is counted
+    /// here, so "nothing" is a thing the CLI can be told.
+    @Test("a re-resolve that names nothing frozen holds nothing")
+    func heldByNothing() throws {
+        var annotated = try Self.statement(
+            "annotate residue 76 of chain A as the C-terminus")
+        annotated.bindings.append(FreezeBinding(
+            subject: "the C-terminus", resolution: "1 residue",
+            stamp: "2020-01-01"))
+        let frozen = [annotated,
+                      try Self.statement("re-resolve the model"),
+                      try Self.statement("re-resolve the C-terminus")]
+        #expect(frozen.count == 3, "statements: \(frozen.count)")
+        #expect(!frozen[0].bindings.isEmpty,
+                "the control is not frozen, so this test measures nothing")
+        #expect(FrozenRecords.held(by: frozen[1], in: frozen).isEmpty)
+        // The control: the same script, asked by the name that IS frozen.
+        #expect(FrozenRecords.held(by: frozen[2], in: frozen).count == 1)
+        // And a line that is not a re-resolve releases nothing at all.
+        #expect(FrozenRecords.held(by: frozen[0], in: frozen).isEmpty)
+    }
+
     /// A statement with NO bindings is not frozen — there is nothing to
     /// stand on, and treating it as frozen would stop the app computing at
     /// all.

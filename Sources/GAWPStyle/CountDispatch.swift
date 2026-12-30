@@ -55,10 +55,17 @@ public enum CountDispatch {
     /// **Nil is not zero.** Zero is a real answer to "how many waters" and
     /// must not also mean "there is no structure" — the app's card
     /// distinguishes them and so does this.
+    /// `after` is the script up to this statement, so `count atoms in
+    /// selection`, `count it` and `count the site` mean what they meant
+    /// where they were written. See `ScriptContext`: without it all three
+    /// answered nothing, on all three paths that count.
     public static func evaluate(_ st: Statement,
-                                in structure: Structure) -> Result? {
+                                in structure: Structure,
+                                after earlier: [Statement] = []) -> Result? {
         guard st.verb == .count, let object = st.object else { return nil }
-        var engine = SelectionEngine(structure: structure)
+        var engine = earlier.isEmpty
+            ? SelectionEngine(structure: structure)
+            : ScriptContext.engine(after: earlier, in: structure)
         engine.rankingProperty = st.modifiers
             .first { $0.kind == .byProperty }?
             .canonical.replacingOccurrences(of: "by ", with: "")

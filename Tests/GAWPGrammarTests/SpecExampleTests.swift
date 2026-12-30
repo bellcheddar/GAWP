@@ -74,24 +74,6 @@ struct SpecExampleTests {
             + "`chains A and B` is the spelling that works — GRAMMAR.md log "
             + "2026-12-19",
 
-        // **A CARVED MAP, QUOTED IN THE ROW THAT SAYS WHY IT WAS REVERTED.**
-        //
-        // `GRAMMAR.md`, 2026-12-19: the rewrite to `show the map with carve
-        // 2 angstroms around the ligand` was written and taken back out.
-        // That form PARSES and, run against 1CRN and its calculated map,
-        // reports *decoration with carve 2 angstroms around the protein: not
-        // applied in v1* — the statement is not applied at all and no figure
-        // changes. The carve clause is recognised by the grammar and listed
-        // in the refusal message as a decoration GAWP draws; the v1 renderer
-        // does not draw it.
-        //
-        // **DELETE THIS ENTRY the day the volume renderer carves**, and
-        // `exceptionsStillFail` will say so the moment the sentence parses.
-        "show the density around the ligand":
-            "a carved map parses but is `not applied in v1`, so the sentence "
-            + "is left refused rather than made to parse and do nothing — "
-            + "GRAMMAR.md log 2026-12-19",
-
         // **A SENTENCE THAT IS DELIBERATELY UNFINISHED**, quoted in the row
         // that contrasts it with `flip the view`.
         //
@@ -104,25 +86,6 @@ struct SpecExampleTests {
         "turn the view":
             "a turn with no angle is unfinished, not defaulted; `flip the "
             + "view` is the half turn — GRAMMAR.md log 2026-12-19",
-
-        // **A THREE-POINT ANGLE, quoted in the row that says why it was not
-        // built.**
-        //
-        // `GRAMMAR.md`, 2026-12-19: an angle needs three points and the
-        // `between` clause takes two. Adding the third operand would have
-        // moved this sentence out of the refused band and into one that
-        // parses and then answers *GAWP does not compute an angle yet* —
-        // `angle` is a grammar term with no computation behind it. The row
-        // cites the sentence because the decision not to build it is the
-        // point.
-        //
-        // **This entry should be DELETED the day an angle is computed**, and
-        // `exceptionsStillFail` is what will say so: the moment three
-        // operands parse, this table is wrong.
-        "measure the angle between residue 45, residue 72 and residue 184":
-            "an angle needs three points and the clause takes two; GAWP does "
-            + "not compute angles yet, so the grammar was left alone — "
-            + "GRAMMAR.md log 2026-12-19",
 
         // **A ZOOM OUT ONTO A NAMED OBJECT, quoted in the row that says it
         // stays refused.**

@@ -32,6 +32,25 @@ public enum GrammarVocabulary {
     /// selection.
     public static var decorations: Set<String> { Vocab.decorations }
 
+    /// Whether a sentence opens with a verb or one of a verb's synonyms.
+    ///
+    /// For `CommandLayer.joinedByAnd`, which splits a typed line at an
+    /// `and` only when what follows could be a sentence of its own. The
+    /// extra words are verbs the rewrites take that the tables do not
+    /// list, because they become something else before the table is read.
+    public static func beginsWithAVerb(_ said: String) -> Bool {
+        guard let first = said.split(separator: " ").first?.lowercased()
+        else { return false }
+        if Vocab.verbPhrases.contains(where: {
+            $0.0.split(separator: " ").first.map(String.init) == first
+        }) { return true }
+        if Vocab.verbSynonyms[first] != nil { return true }
+        return ["color", "set", "make", "turn", "rotate", "zoom", "centre",
+                "center", "focus", "find", "draw", "render", "ray", "add",
+                "store", "restore", "recall", "reset", "name", "rock",
+                "stop", "enable", "disable", "switch"].contains(first)
+    }
+
     /// STYLE.md §8's journal presets, for `export as a <preset>`.
     public static var journalPresets: [String] { Vocab.journalPresets }
 

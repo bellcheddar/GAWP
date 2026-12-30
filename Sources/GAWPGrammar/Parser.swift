@@ -241,6 +241,9 @@ struct Parser {
     mutating func parseStatement(raw: String) throws -> Statement {
         // Before anything asks what the first word is. `ParserSymmetry`.
         dropSetBeforeColour()
+        // Another viewer's words for things GAWP has, before any rule that
+        // expects GAWP's own. See `ParserOtherViewers.swift`.
+        try rewriteOtherViewersWords()
         normaliseShorthandVerb()
         guard let first = cur else { throw GrammarError.unexpectedEnd("a verb") }
 
@@ -296,10 +299,12 @@ struct Parser {
         rewriteNToCTerminus()
         rewriteNearbyConjunct()
         rewriteAroundAsWithin()
+        rewriteMapCarve()
         rewriteSelectionWords()
         rewriteFlipOver()
         rewriteViewByName()
         rewriteWhatIs()
+        rewriteRMSDAsCompare()
         rewriteTransparencySetting()
         rewriteVerblessBackground()
         rewriteBareColourProperty()
@@ -2476,7 +2481,32 @@ extension Parser {
             colourWords = Array(tail.dropFirst())
         } else if let last = t.last, bgWords.contains(last.lower) {
             bgAt = t.count - 1
-            colourWords = Array(tail.dropLast())
+            // **A VERB IN FRONT OF IT IS NOT PART OF THE COLOUR.** This
+            // rule is for a sentence with no verb, and it took any
+            // sentence that ended in the word: `show a white background`
+            // became `colour the background in show a in white`, and
+            // `export with transparent background` became `colour the
+            // background in export with transparent` — a canonical line
+            // made of the sentence's own verb, written to the script.
+            //
+            // A lead-in that only asks for the ground is dropped, so
+            // `use a white background` is the two-word sentence it
+            // contains. Any other verb is a different sentence and is
+            // left to be read, or refused, as itself.
+            var words = Array(tail.dropLast())
+            let leadIns: Set<String> = ["show", "use", "set", "make", "give",
+                                        "add", "draw", "want", "with", "on"]
+            if let lead = words.first, leadIns.contains(lead) {
+                words.removeFirst()
+                while let w = words.first,
+                      ["it", "me", "a", "an", "the", "figure"].contains(w) {
+                    words.removeFirst()
+                }
+            } else if let lead = words.first,
+                      GrammarVocabulary.beginsWithAVerb(lead) {
+                return
+            }
+            colourWords = words
             // `the background` — an article before it is not a colour.
             if colourWords.last == "the" { return }
         } else {

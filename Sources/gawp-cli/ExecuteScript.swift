@@ -79,7 +79,21 @@ func member(_ name: String, in members: [String: Structure]) -> Structure? {
         return m
     }
     if let m = members["the " + n] { return m }
-    return nil
+    return memberKey(name, in: members).flatMap { members[$0] }
+}
+
+/// `load ~/data/1atp.cif` is keyed by what was typed, which is a path;
+/// `align 1ubq to 1atp` then said *1atp was never loaded* about a
+/// structure the report had just counted the atoms of. A file answers to
+/// its own name — when exactly one loaded file has it.
+private func stemKey(_ n: String, in members: [String: Structure]) -> String? {
+    let hits = members.keys.filter {
+        $0.contains("/") || $0.contains(".")
+    }.filter {
+        (($0 as NSString).lastPathComponent as NSString)
+            .deletingPathExtension.lowercased() == n
+    }
+    return hits.count == 1 ? hits[0] : nil
 }
 
 /// The KEY `member(_:in:)` matched, for callers that must write back.
@@ -97,7 +111,8 @@ func memberKey(_ name: String, in members: [String: Structure]) -> String? {
         return String(n.dropFirst(4))
     }
     if members["the " + n] != nil { return "the " + n }
-    return nil
+    return stemKey(n.hasPrefix("the ") ? String(n.dropFirst(4)) : n,
+                   in: members)
 }
 
 @MainActor
@@ -137,7 +152,10 @@ func executeScript(_ script: Script, to outPath: String,
                    // the two runs agree by construction rather than by a
                    // flag. That is a provenance change and is noted in
                    // `RENDERER.md` rather than made here.
-                   regenerated: Bool = false) throws {
+                   regenerated: Bool = false,
+                   // The frame this many seconds into a `spin`. See
+                   // `CameraSpin.swift`; nil renders the still it always did.
+                   atSeconds: Double? = nil) throws {
     // **THE SCRIPT SAYS THE GROUND NOW**, which closes GRAMMAR.md's open
     // item of 2026-11-24 from the executing end. `--ground` was refused
     // there and is still refused, for the reason the refusal gives: a flag
@@ -268,7 +286,9 @@ func executeScript(_ script: Script, to outPath: String,
         }
     }
 
+    var statementIndex = -1
     for statement in script.statements {
+        statementIndex += 1
         var statement = statement
         // **THE PARITY KEY IS WHAT THE SCRIPT SAYS, not what it means.**
         //
@@ -373,6 +393,32 @@ func executeScript(_ script: Script, to outPath: String,
                         : (applied ? .applied : .silent),
                     statement: written,
                     atoms: atoms).rendered)
+            }
+        }
+        // **`re-resolve X`, WHERE NOTHING IS FROZEN UNDER X, SAID NOTHING.**
+        // The pre-pass above reads the name and the frozen statements
+        // consult it; a name no frozen statement answers to is consulted
+        // by nobody, so the line ran, changed nothing and printed nothing.
+        // The app has said "Nothing in this script holds a frozen record
+        // for …" since the day its own version was written. Found
+        // 2026-12-29 by running what the system model SUGGESTS through the
+        // verb checks: `reinitialize` came back as `re-resolve the model`.
+        if statement.verb == .reResolve {
+            let subject = statement.object?.text ?? ""
+            let held = FrozenRecords.held(by: statement,
+                                          in: script.statements)
+            if held.isEmpty {
+                print("re-resolve \(subject) RELEASED NOTHING — nothing in "
+                      + "this script holds a frozen record for \(subject), "
+                      + "so there is nothing to re-resolve. A record is "
+                      + "the `->` line under the statement that made it, "
+                      + "and an annotation's is named by what it was "
+                      + "annotated `as`.")
+                refusedAloud = true
+            } else {
+                print("re-resolve \(subject) → \(held.count) frozen "
+                      + "statement(s) recomputed against the structure as "
+                      + "it is now")
             }
         }
         // `load` is the only verb that reaches outside the scene, and it
@@ -757,6 +803,19 @@ func executeScript(_ script: Script, to outPath: String,
         // so `unalign` is a deletion rather than an inverse transform — which
         // is what makes "align then unalign is bitwise identical" true by
         // construction rather than by careful arithmetic.
+        // **AND ONE WITH NO SECOND SIDE SAYS SO.** `superimpose the two
+        // structures` is `align the two structures`: it parsed, matched
+        // nothing below, and the run printed no line about it at all.
+        if statement.verb == .align,
+           statement.modifiers.first(where: { $0.kind == .toTarget }) == nil {
+            print("align     \(statement.render()) NOT RUN — an alignment is "
+                  + "of one structure TO another, by the names they were "
+                  + "loaded under: `align 1ubi to 1ubq`. Loaded: "
+                  + (memberOrder.isEmpty ? "nothing"
+                     : memberOrder.joined(separator: ", ")), to: &stdErr)
+            refusedAloud = true
+            continue
+        }
         if statement.verb == .align,
            let object = statement.object,
            let target = statement.modifiers
@@ -1390,8 +1449,19 @@ func executeScript(_ script: Script, to outPath: String,
             // having parsed. `CountDispatch` holds the answer once; see
             // its note for why it is a move and not a third copy.
             guard let s = loaded else { break }
-            if let r = CountDispatch.evaluate(statement, in: s) {
+            if let r = CountDispatch.evaluate(
+                statement, in: s,
+                after: Array(script.statements[..<statementIndex])) {
                 print("count     \(r.sentence)")
+            } else {
+                // **NIL WAS SILENCE.** A count that could not be answered
+                // printed nothing here, and the only word about it was the
+                // notice reporter's — which runs in another function and
+                // only for the failures it recognises. See `ScriptContext`.
+                print("count     NOT COUNTED — `\(statement.render())` "
+                      + "names nothing GAWP can count at this point in the "
+                      + "script", to: &stdErr)
+                refusedAloud = true
             }
         case .compute:
             // THE DISPATCH IS IN `ComputeDispatch`, SHARED WITH THE APP.
@@ -1618,6 +1688,17 @@ func executeScript(_ script: Script, to outPath: String,
     // column while the app renders a viewport, so two figures of the same
     // molecule in the same colour differed by 18% -- verified by rendering
     // both and looking at them.
+    // **AN OVERLAY IS NOT IN THE FIGURE, AND THE REPORT SAYS SO.** `show
+    // the ramachandran` opens a panel in the app's window. Here it changed
+    // no pixel and printed no line: a statement accepted and answered with
+    // nothing, which the coverage check scored as silent — correctly.
+    if scene.ramachandranShown {
+        let numbers = (try? Canon.parse("compute the ramachandran"))
+            .flatMap { ComputeDispatch.evaluate($0, in: structure)?.summary }
+        print("overlay   the Ramachandran plot is a panel in the app's "
+              + "window, so a figure does not carry it"
+              + (numbers.map { " — \($0)" } ?? ""), to: &stdErr)
+    }
     let state = try SceneRenderer.build(scene: scene, structure: structure,
                                         device: renderer.device,
                                         surfaces: .mesh,
@@ -1735,6 +1816,29 @@ func executeScript(_ script: Script, to outPath: String,
             spheres: { binding.spheres($0) }, observe: binding.observe)
         for line in said { print("camera    \(line)") }
         cameraWasPlaced = !said.isEmpty
+    }
+    // **ONE FRAME OF A SPIN.** The last `spin` statement decides, as it
+    // does in the app, where `spin nothing` after `spin` leaves the
+    // viewport still: `Spin.axis` is nil for it and nothing turns.
+    if let seconds = atSeconds {
+        let last = script.statements.last { $0.verb == .spin }
+        if let axis = last.flatMap({ Spin.axis(of: $0) }) {
+            camera.spin(about: axis, forSeconds: seconds)
+            cameraWasPlaced = true
+            print("spin      "
+                  + String(format: "%.1f° about %@ — the frame %.1f s into "
+                           + "the turn, at %.0f° a second",
+                           Spin.degreesPerSecond * seconds,
+                           Spin.name(of: axis), seconds,
+                           Spin.degreesPerSecond))
+        } else if last != nil {
+            print("spin      stopped — `spin nothing` was the last word, so "
+                  + "the frame \(seconds) s in is the frame at rest")
+        } else {
+            print("spin      --at-seconds was given and the script does not "
+                  + "spin, so this is the still it would have been",
+                  to: &stdErr)
+        }
     }
 
     let height = Int(Double(plan.pixelWidth) * 0.75)
@@ -2787,6 +2891,17 @@ func executeScript(_ script: Script, to outPath: String,
                   + "sharing one budget, so the figure changes character "
                   + "and not its brightness"
                 : "not a rig STYLE.md §6 names"
+        case let w where w.contains(" carve"):
+            // **THE NOTE HAS TO BE TRUE, AGAIN.** `show the map with 2 Å
+            // carve around the ligand` cut 22,488 triangles to 1,171 and
+            // this line said "not applied in v1" beside the `mesh` line
+            // that counted them.
+            why = state.mapMesh != nil
+                ? "applied to the map — the `mesh` line counts the "
+                  + "triangles the carve left"
+                : "passed to the renderer, which reports what it cut on "
+                  + "its own `carve` line — and says so when there is "
+                  + "nothing here to carve"
         default:
             why = "not applied in v1"
         }

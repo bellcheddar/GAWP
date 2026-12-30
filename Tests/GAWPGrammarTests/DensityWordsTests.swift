@@ -58,25 +58,53 @@ struct DensityWordsTests {
         #expect(got == "show the map", "\(said) → \(got)")
     }
 
-    /// **AND THE CARVED FORM IS NOT BUILT, SO IT IS NOT CLAIMED.**
+    /// **THE CARVED FORM, WHICH WAS REVERTED ON 2026-12-19 AND IS BUILT.**
     ///
-    /// `show the density around the ligand` would be `show the map with
-    /// carve 2 angstroms around the ligand` — `DifferenceMap` even declares
-    /// `carveRadius: Float = 2.0` as its own default, so the radius would
-    /// not have been invented. I wrote that rewrite and **reverted it**: run
-    /// against 1CRN and its calculated map, the canonical form reports
-    /// *decoration with carve 2 angstroms around the protein: not applied in
-    /// v1* and the statement is not applied at all. No figure changes.
-    ///
-    /// I had verified the target form PARSED, not that it WORKED. Moving a
-    /// sentence from a parser refusal into one that parses and then says
-    /// "not applied in v1" buys a coverage point and delivers no figure —
-    /// the same door to an empty room the three-point angle was left out of.
-    @Test("the carved map stays refused until v1 draws it")
-    func carvedMapStaysRefused() {
-        #expect(throws: GrammarError.self) {
-            try Canon.parse("show the density around the ligand")
-        }
+    /// The first attempt wrote `show the map with carve 2 angstroms around
+    /// the ligand`, saw *decoration … not applied in v1*, and took the
+    /// rewrite back out rather than buy a coverage point for a sentence
+    /// that drew nothing. That was the right call about the wrong
+    /// spelling: the renderer reads the radius FIRST — `with 2 Å carve
+    /// around the ligand` — and with it 1ATP's deposited map goes from
+    /// 22,488 triangles to 1,171. The note beside it said "not applied in
+    /// v1" for both spellings, which is why the working one was never
+    /// noticed; `scripts/verb_checks.py` asks the picture instead.
+    @Test("density around something is a carve, radius first", arguments: [
+        ("show the density around the ligand",
+         "show the map with 2 Å carve around the ligand"),
+        ("show the map around ATP",
+         "show the map with 2 Å carve around ATP"),
+        ("show the map within 1.6 Å of ATP",
+         "show the map with 1.6 Å carve around ATP"),
+        ("show the map at 1.5 sigma around the ligand",
+         "show the map at 1.5 sigma with 2 Å carve around the ligand"),
+    ])
+    func densityAroundIsACarve(_ said: String, _ expected: String) throws {
+        #expect(try render(said) == expected)
+    }
+
+    /// **AND THE RADIUS NOBODY GAVE IS ANNOUNCED.** 2 Å is
+    /// `SYMMETRY_MAPS.md` §2.2's own worked example; a default the user
+    /// cannot see is a guess.
+    @Test("the default carve radius is said")
+    func defaultCarveIsAnnounced() throws {
+        let st = try Canon.parse("show the density around the ligand")
+        #expect(st.supplied.contains { $0.contains("2 Å") },
+                "\(st.supplied)")
+        let given = try Canon.parse("show the map within 4 Å of the ligand")
+        #expect(!given.supplied.contains { $0.contains("no distance") },
+                "\(given.supplied)")
+    }
+
+    /// **A MAP SENTENCE WITH NO `around` IS LEFT ALONE**, and so is an
+    /// `around` that is about atoms.
+    @Test("only a map is carved", arguments: [
+        ("show the map", "show the map"),
+        ("show residues around the ligand",
+         "show residues within 5 Å of the ligand"),
+    ])
+    func onlyAMapIsCarved(_ said: String, _ expected: String) throws {
+        #expect(try render(said) == expected)
     }
 
     /// And `around` keeps the meaning it already had, which is why it could

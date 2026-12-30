@@ -50,6 +50,22 @@ public enum FrozenRecords {
 
     /// True when this statement's frozen value stands and must not be
     /// recomputed.
+    /// The frozen statements a `re-resolve` line answers to.
+    ///
+    /// Empty is the case that matters: `re-resolve the model`, in a script
+    /// where nothing is frozen under that name, ran in the CLI and printed
+    /// nothing — the pre-pass read the name and no statement consulted it.
+    /// The app has always said so; this is what lets the CLI say the same
+    /// thing from the same test.
+    public static func held(by reResolve: Statement,
+                            in statements: [Statement]) -> [Statement] {
+        let key = (reResolve.object?.text ?? "").lowercased()
+        guard reResolve.verb == .reResolve, !key.isEmpty else { return [] }
+        return statements.filter {
+            !$0.bindings.isEmpty && subject(of: $0) == key
+        }
+    }
+
     public static func isFrozen(_ s: Statement,
                                 reResolved: Set<String>) -> Bool {
         guard !s.bindings.isEmpty,

@@ -492,10 +492,20 @@ struct VocabularyMatrixTests {
 
     /// A line with two `and`s that reads back differently is refused, not
     /// written.
+    ///
+    /// **AN ANGLE LEFT THIS RULE ON 2026-12-29**, when `between` learned
+    /// that an angle is among three things and a dihedral among four. The
+    /// line it writes now reads back as itself, which is the property this
+    /// test is about, so that is what is asserted for it — and a DISTANCE,
+    /// which is between two, is still refused for the same list.
     @Test("between refuses a first operand it could not read back")
-    func betweenRefusesAnAmbiguousList() {
+    func betweenRefusesAnAmbiguousList() throws {
+        let angle = "measure the angle between residues 72, 80 and 91"
+        let written = try Canon.parse(angle).render()
+        #expect(try Canon.parse(written).render() == written,
+                "`\(angle)` wrote `\(written)`, which does not read back as itself")
         #expect(throws: GrammarError.self) {
-            try Canon.parse("measure the angle between residues 72, 80 and 91")
+            try Canon.parse("measure the distance between residues 72, 80 and 91")
         }
         #expect((try? Canon.parse("measure the distance between residue 72 and residue 184")) != nil)
         #expect((try? Canon.parse("measure hydrogen bonds between chains E and I")) != nil)

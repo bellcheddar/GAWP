@@ -31,7 +31,7 @@ struct RefusalAdviceTests {
     /// ligand` differ by **6.82% of the pixels**, because the first takes
     /// every touched residue ENTIRE.
     @Test("whole-residue expansion says it already happened", arguments: [
-        "extend the selection to whole residues",
+        "extend the helix to whole residues",
         "expand to whole residues",
         "byres the residues near the ligand",
     ])
@@ -76,7 +76,11 @@ struct RefusalAdviceTests {
     /// as it was typed.
     @Test("the author's own words come back")
     func quotesTheAuthor() {
-        let said = "extend the selection to whole residues"
+        // Not `… to whole residues`, which is a statement since
+        // 2026-12-29; this one names a selection and then says something
+        // the rule for that does not take, so it still reaches the refusal
+        // with its tokens rewritten.
+        let said = "extend the selection to the residues nearby"
         let got = message(said)
         #expect(got.contains("\"\(said)\""),
                 "the machine's words were quoted back: \(got)")
@@ -87,7 +91,7 @@ struct RefusalAdviceTests {
     /// a longer one that works, so `Continuations` must not offer the model
     /// a path it would finish into a refusal.
     @Test("neither is a viable prefix", arguments: [
-        "extend the selection to whole residues",
+        "expand to whole residues",
         "split the chains",
     ])
     func deadToTheDecoder(_ said: String) {

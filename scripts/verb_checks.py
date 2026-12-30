@@ -1,0 +1,671 @@
+#!/usr/bin/env python3
+"""One behavioural check per verb — did GAWP do what the sentence said?
+
+`language_coverage.py` could ask one question of an understood sentence:
+how many atoms did its object select? That question exists for the five
+verbs whose object is a selection. For the other twenty-two the harness
+fell back on a DIFFERENTIAL — render the script with the sentence and
+without, and call it done if the report gained a line.
+
+On 2026-12-29 that was read line by line for the first time, and for seven
+of the 65 sentences it passed, the line it had gained was the engine
+saying it had NOT done it:
+
+    measure the dihedral of residue 45    NOT MEASURED: GAWP does not
+                                          compute a dihedral yet
+    spin                                  not applied — a still figure
+                                          cannot spin
+    show hydrogen bonds to the ligand     a filter's target cannot carry
+                                          a clause
+
+A check that passes on the words "not measured" is not a check. And the
+twenty it excused as uncheckable were the verbs with the plainest effects
+of all: a file that arrives, a name that binds, a line that is undone.
+
+So each verb has its own question here, and the question is about the
+thing the verb is FOR:
+
+    a measurement      returns a number
+    a camera           moves the picture   (see figure_diff.py)
+    a view             comes back when asked for
+    a spin             turns the frame a moment later, and stops when told
+    an export          a file arrives because the sentence asked
+    a name             resolves afterwards to the atoms it was given
+    a typed action     changes the script the way it says
+
+`VERBS` below is the table. `missing()` compares it with the verbs the
+binary itself publishes, so a twenty-eighth verb without a check fails
+the run instead of joining the understood band on the parser's word.
+
+**FOUR VERDICTS, AND ONLY ONE OF THEM IS UNDERSTOOD.**
+
+    did        the check passed; the evidence is kept
+    declined   GAWP said, in words, that it did not do it
+    silent     nothing said, and nothing happened
+    cannot     this machine cannot ask — each with its reason
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+
+import figure_diff
+
+NUMBERS = re.compile(r"[\d.]+")
+
+# The engine's own ways of saying it did not do something. Matched on the
+# lines a sentence ADDS to the report, never on the whole report: the
+# baseline has refusals of its own (none today) and they are not this
+# sentence's.
+NOT_DONE = re.compile(
+    r"NOT MEASURED|NOT APPLIED|NOT RUN|NOT FOUND|NOT WRITTEN|NOT COMPUTED"
+    r"|NOT COUNTED|NOT DRAWN|REFUSED|not applied|was never loaded"
+    r"|RELEASED NOTHING"
+    r"|no view called|cannot carry a clause|^error:")
+
+# The one thing a report may say that counts FOR a sentence without the
+# picture changing: that what was asked for is already the case. Printed
+# by `UnappliedStatements` for an assembly that is the deposited chains.
+ALREADY = re.compile(r"^\w+\s+already so — ")
+
+# A figure has changed when more of it than this has moved. Two renders of
+# one script measured 0.00000 here at figure_diff.LEVEL, a label measured
+# 0.00124 and the smallest camera move tried (2°) measured 0.07570 — so the
+# floor sits an order of magnitude under the smallest real change and is
+# still four hundred pixels of a 1051 × 788 page.
+FLOOR = 0.0005
+
+# Where every camera check starts from. NOT the opening view: `reset the
+# view` and `look at everything` restore the opening view, so against it
+# they change nothing and would be scored silent for doing their job.
+DISPLACED = ["turn the view 35 degrees about y",
+             "turn the view 20 degrees about x"]
+
+
+def undone(line: str):
+    """The statement that puts a scene where `line` would have to move it.
+
+    A scene statement asked of a scene that already agrees with it changes
+    nothing, and that is the statement working: `show atoms with shadows`
+    on a figure that opens with shadows, `colour the background in white`
+    on a white page. So when the plain comparison shows no change, the
+    check is run again from the opposite state — the same reason the
+    camera checks start from DISPLACED rather than from the opening view.
+    None when no opposite is known, and then no change means no change.
+    """
+    low = line.lower()
+    if low.startswith("hide "):
+        if "label" in low:
+            return "label the ligand"
+        return "show " + line[5:]
+    if " without " in low:
+        return line.replace(" without ", " with ", 1)
+    if " with " in low and low.startswith("show "):
+        return line.replace(" with ", " without ", 1)
+    if low.startswith("colour the background"):
+        return ("colour the background in white" if "black" in low
+                else "colour the background in black")
+    if low.startswith("show "):
+        return "hide " + line[5:].split(" as ")[0].split(" with ")[0]
+    return None
+
+# verb → (kind, what the check asks). The keys are the verbs as
+# `gawp-cli grammar` spells them.
+VERBS = {
+    "show":       ("resolve", "its object selects atoms in a fixture"),
+    "hide":       ("resolve", "its object selects atoms in a fixture"),
+    "colour":     ("resolve", "its object selects atoms in a fixture"),
+    "select":     ("resolve", "its object selects atoms in a fixture"),
+    "label":      ("resolve", "its object selects atoms in a fixture"),
+    "load":       ("report",  "the report counts the atoms that arrived"),
+    "measure":    ("report",  "the report carries the number"),
+    "count":      ("report",  "the report carries the number"),
+    "compute":    ("report",  "the report carries what was computed"),
+    "mutate":     ("report",  "the report counts atoms out and atoms in"),
+    "annotate":   ("report",  "the report counts the residues annotated"),
+    "align":      ("report",  "the report carries the fit"),
+    "unalign":    ("report",  "the report says what was released"),
+    "compare":    ("report",  "the report carries the comparison"),
+    "sharpen":    ("report",  "the report carries the map's new B"),
+    "re-resolve": ("report",  "the report counts what the name now holds"),
+    "look at":    ("camera",  "the picture moves"),
+    "turn":       ("camera",  "the picture moves"),
+    "pan":        ("camera",  "the picture moves"),
+    "zoom":       ("camera",  "the picture moves"),
+    "clip":       ("camera",  "the picture changes"),
+    "slice":      ("camera",  "the picture changes"),
+    "use":        ("use",     "a view moves the picture; a style is named "
+                              "in the report or changes the picture"),
+    "save":       ("save",    "a saved view comes back; a saved session "
+                              "is written"),
+    "spin":       ("spin",    "the frame two seconds in has turned, and "
+                              "`spin nothing` leaves it at rest"),
+    "export":     ("file",    "a file arrives because the script asked"),
+    "call":       ("binding", "the name resolves to the atoms it was given"),
+}
+
+# Where each verb's report lines begin.
+TAGS = {"re-resolve": ("re-resolve", "resolve"), "load": ("load",),
+        "compare": ("compare", "rmsd"), "align": ("align", "rmsd")}
+
+MAGIC = {"png": b"\x89PNG", "pdf": b"%PDF", "tiff": (b"II*\x00", b"MM\x00*"),
+         "tif": (b"II*\x00", b"MM\x00*"), "svg": (b"<?xml", b"<svg")}
+
+
+def shape(lines):
+    """Report lines with every number replaced, so a timing is not news."""
+    return {NUMBERS.sub("#", ln.rstrip()) for ln in lines if ln.strip()}
+
+
+def verb_of(canon_line: str):
+    """The verb a canonical line opens with, longest spelling first."""
+    low = canon_line.lower()
+    for verb in sorted(VERBS, key=len, reverse=True):
+        if low == verb or low.startswith(verb + " "):
+            return verb
+    # `look along` is `look at`'s other spelling in the canonical text.
+    if low.startswith("look "):
+        return "look at"
+    return None
+
+
+def published(cli: str):
+    """The verbs the binary says it has."""
+    r = subprocess.run([cli, "grammar"], capture_output=True, text=True)
+    try:
+        return sorted(e["verb"] for e in json.loads(r.stdout)["verbs"])
+    except (ValueError, KeyError, TypeError):
+        return []
+
+
+def missing(cli: str):
+    """(verbs with no check, checks for no verb). Both must be empty."""
+    have = set(published(cli))
+    return sorted(have - set(VERBS)), sorted(set(VERBS) - have)
+
+
+# What only a network can answer: a PDB entry, a UniProt accession, an
+# EMDB map.
+ACCESSION = re.compile(
+    r"\b(?:[0-9][A-Za-z0-9]{3}"
+    r"|[OPQ][0-9][A-Z0-9]{3}[0-9]"
+    r"|[A-NR-Z][0-9][A-Z][A-Z0-9]{2}[0-9]"
+    r"|EMD-?[0-9]{3,6})\b")
+
+
+class Bench:
+    """A scratch directory a script can run in, with what sentences name.
+
+    `styles` and `fixtures` are linked so `use the press style` finds its
+    sheet; `mutant.pdb` is a real structure, because two corpora say `load
+    mutant.pdb` and a sentence should not be scored dead for naming a file
+    the harness forgot to provide.
+    """
+
+    def __init__(self, cli: str, structure: str, root: str):
+        self.cli = os.path.abspath(cli)
+        self.structure = os.path.abspath(structure)
+        self.dir = tempfile.mkdtemp(prefix="gawp-verbs-")
+        for name in ("styles", "fixtures"):
+            os.symlink(os.path.join(root, name), os.path.join(self.dir, name))
+        pdbs = sorted(f for f in os.listdir(os.path.join(root, "fixtures/pdb"))
+                      if f.endswith(".pdb"))
+        if pdbs:
+            shutil.copy(os.path.join(root, "fixtures/pdb", pdbs[0]),
+                        os.path.join(self.dir, "mutant.pdb"))
+        cifs = sorted(f for f in os.listdir(os.path.join(root, "fixtures/cif"))
+                      if f.endswith(".cif"))
+        # `open the file mutant.cif`, for the same reason as mutant.pdb.
+        small = "1crn.cif" if "1crn.cif" in cifs else (cifs[0] if cifs else None)
+        if small:
+            shutil.copy(os.path.join(root, "fixtures/cif", small),
+                        os.path.join(self.dir, "mutant.cif"))
+        # What a sentence may NAME: another committed structure, and the
+        # deposited map of the one loaded. `gawp-cli run` finds `load 1ubq`
+        # in fixtures/ and never fetches, so R7 is not in question.
+        self.accessions = {f.split(".")[0].lower() for f in cifs}
+        self.loaded = os.path.basename(structure).split(".")[0].lower()
+        deposited = "fixtures/maps/deposited/%s.ccp4" % self.loaded
+        self.map = deposited if os.path.exists(
+            os.path.join(root, deposited)) else None
+        self.also = []
+        self.n = 0
+        self._base = {}
+
+    def close(self):
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def run(self, lines, out="png", at=None):
+        """Run a script. Returns (ran, report lines, figure path or None).
+
+        `out`: "png" names a figure outright; None passes no `--out`, so a
+        figure is written only if the SCRIPT asks for one.
+        """
+        self.n += 1
+        stem = "p%04d" % self.n
+        script = os.path.join(self.dir, stem + ".gawp")
+        with open(script, "w", encoding="utf-8") as fh:
+            fh.write("load %s\n" % self.structure)
+            for line in self.also:
+                fh.write(line + "\n")
+            fh.write("show the protein as cartoon\n")
+            for line in lines:
+                fh.write(line + "\n")
+        argv = [self.cli, "run", script, "--export", "nature-single"]
+        figure = None
+        if out:
+            figure = os.path.join(self.dir, stem + "." + out)
+            argv += ["--out", figure]
+        if at is not None:
+            argv += ["--at-seconds", str(at)]
+        try:
+            r = subprocess.run(argv, capture_output=True, text=True,
+                               timeout=300, cwd=self.dir)
+        except subprocess.TimeoutExpired:
+            return False, ["error: timed out"], None
+        text = (r.stdout or "") + (r.stderr or "")
+        # The script's own name is in the report (`session p0003.gawp`), and
+        # it differs on every run, so it is not news either.
+        lines_out = [ln.replace(stem, "probe") for ln in text.splitlines()]
+        return r.returncode == 0, lines_out, figure
+
+    def base(self, key, lines, at=None):
+        """A baseline, rendered once — per set of things loaded."""
+        key = (key, tuple(self.also))
+        if key not in self._base:
+            ok, report, figure = self.run(lines, at=at)
+            if not ok:
+                raise RuntimeError("the baseline %r did not run: %s"
+                                   % (key, report[-1:]))
+            self._base[key] = (shape(report), figure)
+        return self._base[key]
+
+    def needs(self, canon):
+        """The `load` lines a sentence's own words call for."""
+        text = " ; ".join(canon).lower()
+        loads = [c.lower() for c in canon if verb_of(c) == "load"]
+        also = []
+        for acc in re.findall(r"\b[0-9][a-z0-9]{3}\b", text):
+            if acc in self.accessions and acc != self.loaded \
+                    and not any(acc in ld for ld in loads) \
+                    and "load %s" % acc not in also:
+                also.append("load %s" % acc)
+        if self.map and re.search(r"\b(map|density)\b", text) \
+                and not loads:
+            also.append("load %s" % self.map)
+        return also
+
+    def new_files(self, before):
+        return sorted(set(os.listdir(self.dir)) - before)
+
+    # ── the kinds ────────────────────────────────────────────────────────
+
+    def fresh(self, report, key="plain", lines=()):
+        base, _ = self.base(key, list(lines))
+        return sorted(shape(report) - base)
+
+    def declined(self, fresh):
+        for ln in fresh:
+            if NOT_DONE.search(ln):
+                return ln
+        return None
+
+    def report(self, verb, canon):
+        ok, report, _ = self.run(canon)
+        fresh = self.fresh(report)
+        no = self.declined(fresh)
+        if no or not ok:
+            return "declined", (no or (report[-1] if report else "did not run"))
+        tags = TAGS.get(verb, (verb,))
+        echoes = {NUMBERS.sub("#", c) for c in canon}
+        told = [ln for ln in fresh
+                if ln.lower().startswith(tags) and "#" in ln
+                and not any(e in ln for e in echoes)]
+        if told:
+            return "did", told[0]
+        return "silent", "the report gained no %s line with a number" % verb
+
+    def camera(self, canon, pre=()):
+        _, base_fig = self.base("displaced", DISPLACED)
+        ok, report, figure = self.run(DISPLACED + list(pre) + canon)
+        fresh = self.fresh(report, "displaced", DISPLACED)
+        if not ok:
+            return "declined", (report[-1] if report else "did not run")
+        moved = figure_diff.changed_fraction(base_fig, figure)
+        if moved > FLOOR:
+            return "did", "%.1f%% of the figure moved" % (100 * moved)
+        no = self.declined(fresh)
+        if no:
+            return "declined", no
+        return "silent", "the figure did not change (%.4f%%)" % (100 * moved)
+
+    def figure(self, canon):
+        """A style: the picture changes, or the report names the sheet."""
+        _, base_fig = self.base("plain", [])
+        ok, report, figure = self.run(canon)
+        fresh = self.fresh(report)
+        no = self.declined(fresh)
+        if no or not ok:
+            return "declined", (no or (report[-1] if report else "did not run"))
+        moved = figure_diff.changed_fraction(base_fig, figure)
+        if moved > FLOOR:
+            return "did", "%.1f%% of the figure changed" % (100 * moved)
+        told = [ln for ln in fresh if ln.lower().startswith("use")]
+        if told:
+            return "did", told[0]
+        return "silent", "the figure did not change and the report is as it was"
+
+    def use(self, canon):
+        # The name as it was written: `F1` and `f1` are two views.
+        m = re.match(r"use the (.+) view$", canon[-1], re.I)
+        if not m:
+            return self.figure(canon)
+        # **A VIEW HAS TO HAVE BEEN SAVED TO BE USED.** Asked of a script
+        # that saved none, `use the front view` says "no view called front
+        # has been saved" — correctly — and the sentence is scored dead
+        # for the harness's omission. So the view is saved, the camera is
+        # moved away, and the sentence has to bring it back.
+        name = m.group(1)
+        _, base_fig = self.base("displaced", DISPLACED)
+        away = DISPLACED + ["save the view as %s" % name,
+                            "turn the view 80 degrees about x"]
+        ok_a, rep_a, fig_a = self.run(away)
+        ok_b, rep_b, fig_b = self.run(away + canon)
+        if not (ok_a and ok_b):
+            bad = rep_b if ok_a else rep_a
+            return "declined", (bad[-1] if bad else "did not run")
+        left = figure_diff.changed_fraction(base_fig, fig_a)
+        back = figure_diff.changed_fraction(base_fig, fig_b)
+        if left > FLOOR and back <= FLOOR:
+            return "did", ("a view saved as `%s` and left by %.0f%% of the "
+                           "figure came back" % (name, 100 * left))
+        no = self.declined(self.fresh(rep_b, "displaced", DISPLACED))
+        if no:
+            return "declined", no
+        return "silent", ("after it %.1f%% of the figure is still elsewhere"
+                          % (100 * back))
+
+    def scene(self, canon, pre=()):
+        """A statement about something that is not atoms: the picture
+        changes, from the opening scene or from the opposite one."""
+        lead = list(pre)
+        # `make the surface 50% transparent` is about a surface, and the
+        # bench opens on a cartoon. A sentence about a style is asked of
+        # a figure that has one.
+        styled = re.match(r"(?:show|hide|colour) the (surface|sticks|spheres"
+                          r"|ribbon|lines|mesh)\b", canon[0].lower())
+        if styled:
+            lead.append("show the protein as %s" % styled.group(1))
+        _, base_fig = self.base(("scene", tuple(lead)), lead)
+        ok, report, figure = self.run(lead + canon)
+        fresh = self.fresh(report, ("scene", tuple(lead)), lead)
+        # **A PANEL OF THE APP'S WINDOW IS NOT IN A FIGURE.** `show the
+        # sequence` opens one when it is typed, and the run says so in as
+        # many words: "Typing `show the sequence` opens it; a SCRIPT
+        # cannot". This harness runs scripts and renders figures; it has
+        # no window to look in, so it cannot say the panel opened and will
+        # not say it did not. The Ramachandran plot says the same on an
+        # `overlay` line.
+        if ok and any(ln.startswith("overlay ") or "a SCRIPT cannot" in ln
+                      for ln in fresh):
+            return "cannot", ("it opens a panel in the app's window, and "
+                              "this harness renders figures")
+        no = self.declined(fresh)
+        if no or not ok:
+            return "declined", (no or (report[-1] if report else "did not run"))
+        moved = figure_diff.changed_fraction(base_fig, figure)
+        if moved > FLOOR:
+            return "did", "%.2f%% of the figure changed" % (100 * moved)
+        opposite = undone(canon[-1])
+        if opposite:
+            lead2 = lead + canon[:-1] + [opposite]
+            ok_o, _, fig_o = self.run(lead2)
+            ok_t, rep_t, fig_t = self.run(lead2 + canon[-1:])
+            if ok_o and ok_t:
+                moved = figure_diff.changed_fraction(fig_o, fig_t)
+                if moved > FLOOR:
+                    return "did", ("%.2f%% of the figure changed, from `%s`"
+                                   % (100 * moved, opposite))
+        said = [ln for ln in fresh if ALREADY.search(ln)]
+        if said:
+            return "did", said[0]
+        return "silent", "the figure did not change (%.4f%%)" % (100 * moved)
+
+    def save(self, canon):
+        low = canon[0].lower()
+        if "the view" not in low:
+            return self.report_tagged(canon, ("session", "structure"))
+        name = canon[0].split(" as ", 1)[-1].strip()
+        _, base_fig = self.base("displaced", DISPLACED)
+        away = DISPLACED + canon + ["turn the view 80 degrees about x"]
+        ok_a, rep_a, fig_a = self.run(away)
+        ok_b, rep_b, fig_b = self.run(away + ["use the %s view" % name])
+        if not (ok_a and ok_b):
+            bad = rep_b if ok_a else rep_a
+            return "declined", (bad[-1] if bad else "did not run")
+        left = figure_diff.changed_fraction(base_fig, fig_a)
+        back = figure_diff.changed_fraction(base_fig, fig_b)
+        if left > FLOOR and back <= FLOOR:
+            return "did", ("turned away %.0f%% of the figure, and `use the "
+                           "%s view` brought it back" % (100 * left, name))
+        no = self.declined(self.fresh(rep_b, "displaced", DISPLACED))
+        if no:
+            return "declined", no
+        return "silent", ("after `use the %s view` %.1f%% of the figure is "
+                          "still elsewhere" % (name, 100 * back))
+
+    def report_tagged(self, canon, tags):
+        ok, report, _ = self.run(canon)
+        fresh = self.fresh(report)
+        no = self.declined(fresh)
+        if no or not ok:
+            return "declined", (no or (report[-1] if report else "did not run"))
+        told = [ln for ln in fresh if ln.lower().startswith(tags)]
+        if told:
+            return "did", told[0]
+        return "silent", "nothing was written"
+
+    def spin(self, canon):
+        at = 2.0
+        _, still = self.base("plain", [])
+        stops = canon[-1].lower().strip() in ("spin nothing",)
+        pre = ["spin"] if stops else []
+        ok, report, figure = self.run(pre + canon, at=at)
+        if not ok:
+            return "declined", (report[-1] if report else "did not run")
+        moved = figure_diff.changed_fraction(still, figure)
+        if stops:
+            # The control: without the sentence the frame HAS turned.
+            ok_c, _, turning = self.run(pre, at=at)
+            turned = figure_diff.changed_fraction(still, turning) if ok_c else 0
+            if turned > FLOOR and moved <= FLOOR:
+                return "did", ("a spin had turned %.0f%% of the figure %.0f s "
+                               "in; after this it is at rest"
+                               % (100 * turned, at))
+            return "silent", ("the frame %.0f s in still differs by %.1f%%"
+                              % (at, 100 * moved))
+        if moved > FLOOR:
+            return "did", ("%.0f%% of the figure has turned %.0f s in"
+                           % (100 * moved, at))
+        no = self.declined(self.fresh(report))
+        if no:
+            return "declined", no
+        return "silent", "the frame %.0f s in is the frame at rest" % at
+
+    def file(self, canon):
+        low = canon[0].lower()
+        if any(w in low for w in ("the structure", "the session",
+                                  "the coordinates")):
+            return self.report_tagged(canon, ("structure", "session"))
+        # The control, once: a script that does not say `export` writes no
+        # figure when no `--out` is given. Without that, a file arriving
+        # proves nothing about the sentence.
+        if "nofile" not in self._base:
+            before = set(os.listdir(self.dir))
+            self.run([], out=None)
+            stray = [f for f in self.new_files(before)
+                     if not f.endswith(".gawp")]
+            if stray:
+                raise RuntimeError("a script with no export wrote %s, so "
+                                   "the export check cannot be trusted"
+                                   % stray)
+            self._base["nofile"] = True
+        before = set(os.listdir(self.dir))
+        ok, report, _ = self.run(canon, out=None)
+        made = [f for f in self.new_files(before) if not f.endswith(".gawp")]
+        for name in made:
+            path = os.path.join(self.dir, name)
+            ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+            head = open(path, "rb").read(8)
+            want = MAGIC.get(ext)
+            if want and head.startswith(want) and os.path.getsize(path) > 64:
+                size = os.path.getsize(path)
+                os.remove(path)
+                shown = name if not name.startswith("p0") else "probe." + ext
+                return "did", "%s arrived, %d bytes of %s" % (shown, size, ext)
+        no = self.declined(shape(report))
+        if no or not ok:
+            return "declined", (no or (report[-1] if report else "did not run"))
+        return "silent", "no figure arrived"
+
+    def binding(self, canon):
+        m = re.match(r"call (?:that|those|the selection) (.+)$", canon[-1],
+                     re.I)
+        if not m:
+            return "cannot", "the name could not be read out of `%s`" % canon[-1]
+        name = m.group(1)
+
+        def counted(lines):
+            ok, report, _ = self.run(lines)
+            for ln in report:
+                hit = re.match(r"count\s+.*\((\d+) atoms?\)", ln) \
+                    or re.match(r"count\s+(\d+) atoms?", ln)
+                if hit:
+                    return int(hit.group(1)), report
+            return None, report
+        want, _ = counted(["count atoms in the ligand"])
+        got, report = counted(["select the ligand"] + canon
+                              + ["count atoms in %s" % name])
+        if want and got == want:
+            return "did", "`%s` holds the %d atoms it was given" % (name, got)
+        no = self.declined(self.fresh(report))
+        if no:
+            return "declined", no
+        return "silent", ("`%s` holds %s atoms; the ligand it was given has %s"
+                          % (name, got, want))
+
+    def typed(self, said):
+        """A sentence the command bar answers before the parser."""
+        r = subprocess.run([self.cli, "parse", "--as-typed", said],
+                           capture_output=True, text=True, cwd=self.dir)
+        out = (r.stdout or "").strip()
+        if not out.startswith("action"):
+            # `help`: an answer. It is understood if there is one.
+            if r.returncode == 0 and len(out) > 40:
+                return "did", "answered in %d line(s)" % len(out.splitlines())
+            return "silent", "no answer"
+        before = "show the ligand as sticks"
+        r = subprocess.run([self.cli, "typed", before, said],
+                           capture_output=True, text=True, cwd=self.dir)
+        text = (r.stdout or "") + (r.stderr or "")
+        script = [ln.split("|", 1)[1].strip() for ln in text.splitlines()
+                  if ln.lstrip().startswith("|")]
+        if re.search(r"^undo\s+dropped", text, re.M):
+            if before not in script and not script:
+                return "did", "the line before it is gone from the script"
+            return "silent", "undo reported and the script still holds %r" % script
+        if re.search(r"^reset\s", text, re.M):
+            if not script:
+                return "did", "the script is empty afterwards"
+            return "silent", "reset reported and the script still holds %r" % script
+        if re.search(r"^redo\s", text, re.M):
+            r2 = subprocess.run([self.cli, "typed", before, "undo", said],
+                                capture_output=True, text=True, cwd=self.dir)
+            if "| " + before in (r2.stdout or ""):
+                return "did", "the undone line is back in the script"
+            return "silent", "redo did not put the line back"
+        m = re.search(r"^pan\s+\S+ → `(.+)`", text, re.M)
+        if m:
+            verdict, why = self.camera([m.group(1)])
+            return verdict, "wrote `%s`; %s" % (m.group(1), why)
+        if re.search(r"^chrome\s", text, re.M):
+            if script == [before]:
+                line = re.search(r"^chrome\s+(.+)$", text, re.M).group(1)
+                return "did", "%s, and the script is untouched" % line
+            return "silent", "the panel toggled and the script changed too"
+        return "cannot", "an action `gawp-cli typed` does not model"
+
+    # ── the one entry point ──────────────────────────────────────────────
+
+    def check(self, said, canon, antecedent=False):
+        """(verdict, evidence, verb) for one understood sentence."""
+        if not canon:
+            verdict, why = self.typed(said)
+            return verdict, why, "typed"
+        # The LAST line names what the sentence is for: `ray trace and save
+        # the image` is a decoration and then an export.
+        self.also = self.needs(canon)
+        verb = None
+        for line in reversed(canon):
+            verb = verb_of(line)
+            if verb and VERBS[verb][0] != "resolve":
+                break
+        if verb is None or VERBS[verb][0] == "resolve":
+            verb = verb_of(canon[0])
+        if verb is None:
+            return "cannot", "no verb this harness knows opens `%s`" % canon[0], "?"
+        kind = VERBS[verb][0]
+        pre = ["select the ligand"] if antecedent else []
+        if verb == "unalign":
+            # Nothing is aligned in a script that has just opened, and
+            # `unalign` says so — correctly. Align it first, to the
+            # structure the bench loaded.
+            name = canon[-1].split(" ", 1)[-1].strip()
+            pre = pre + ["align %s to %s" % (name, self.loaded)]
+        if kind == "report":
+            verdict, why = self.report(verb, pre + canon)
+        elif kind == "camera":
+            # **A WHOLE CIRCLE ENDS WHERE IT BEGAN.** `turn the view 360
+            # degrees about y` is obeyed and leaves every pixel where it
+            # was, which is what it asked for. A still figure cannot tell
+            # that from a turn that never happened, so this check does not
+            # pretend to.
+            whole = re.search(r"\b(\d+(?:\.\d+)?) degrees\b", canon[-1])
+            if verb == "turn" and whole and float(whole.group(1)) % 360 == 0:
+                verdict, why = "cannot", ("a turn of a whole circle ends "
+                                          "where it began, and a still "
+                                          "figure cannot show it")
+            else:
+                verdict, why = self.camera(canon, pre)
+        elif kind == "use":
+            verdict, why = self.use(canon)
+        elif kind == "save":
+            verdict, why = self.save(canon)
+        elif kind == "spin":
+            verdict, why = self.spin(canon)
+        elif kind == "file":
+            verdict, why = self.file(canon)
+        elif kind == "binding":
+            verdict, why = self.binding(canon)
+        else:
+            # A selection verb whose object is not atoms — the ground, an
+            # overlay, a decoration, another structure by name.
+            verdict, why = self.scene(canon, pre)
+        # **OFFLINE IS NOT DEAD.** `load the AlphaFold model for P69905`
+        # names nothing on this disk; R7 forbids the fetch that would
+        # answer it, so the harness cannot ask and says so.
+        #
+        # **ONLY WHEN IT NAMES SOMETHING A DATABASE HOLDS.** The first
+        # version asked only that the load found nothing and named no file,
+        # and so believed `load the area of the ligand` — which is `get
+        # the area of the ligand`, misread — and `load the session`. An
+        # accession is what cannot be asked offline; anything else that
+        # was not found was simply not found.
+        if verb == "load" and verdict == "declined" and "NOT FOUND" in why \
+                and not re.search(r"\.\w{2,4}\b", canon[-1]) \
+                and ACCESSION.search(canon[-1]):
+            verdict, why = "cannot", ("it names something to fetch, and "
+                                      "this harness is offline (R7)")
+        return verdict, why, verb

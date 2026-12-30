@@ -1318,7 +1318,44 @@ public struct SelectionEngine {
             // `in chain A`, `in the mutant`. A structure name scopes to a whole
             // member rather than to a chain.
             if let scope = structureScope(f.operands[0]) { return scope }
-            return try reference(f.operands[0], hint: .chains)
+            let scope = try reference(f.operands[0], hint: .chains)
+            // **`residues in selection` ARE WHOLE RESIDUES.** The filter
+            // intersects, and for every scope the language can describe
+            // that is the same thing: a chain, a helix and the pocket are
+            // made of whole residues already. A selection the user BUILT
+            // is the exception — `select atoms named CA in chain E` is one
+            // atom of each of 336 residues — and there "the residues in
+            // it" can only mean the residues those atoms belong to. The
+            // intersection answered 336 atoms, which is `atoms in
+            // selection` under another name, and left the language with
+            // no way to say PyMOL's `byres` or ChimeraX's `select up`.
+            // Only for a scope the user named or selected, and only when
+            // the noun asks for residues or chains.
+            guard boundName(f.operands[0].lowercased()) != nil,
+                  entity == .residues || entity == .chains else { return scope }
+            if entity == .residues {
+                var touched = Set<Int32>()
+                for a in scope.atomIndices {
+                    touched.insert(s.atoms.residueIndex[a])
+                }
+                return s.selection { touched.contains(s.atoms.residueIndex[$0]) }
+            }
+            // By the AUTHOR'S chain, which is what `chain E` selects:
+            // the file's own chains split a ligand and the waters off the
+            // polymer, and "the whole chain" a Cα belongs to would then
+            // be 2,777 atoms where `select chain E` is 2,899.
+            var chains = Set<String>()
+            for a in scope.atomIndices {
+                let r = Int(s.atoms.residueIndex[a])
+                if r >= 0 {
+                    chains.insert(s.chains[s.residues[r].chainIndex].authAsymID)
+                }
+            }
+            return s.selection {
+                let r = Int(s.atoms.residueIndex[$0])
+                return r >= 0 && chains.contains(
+                    s.chains[s.residues[r].chainIndex].authAsymID)
+            }
 
         case .ofStructure:
             // `residues of the mutant`. Naming this structure selects all of
@@ -2327,6 +2364,20 @@ public struct SelectionEngine {
 
     // MARK: - references
 
+    /// A pronoun, `selection`, or a name the script gave — with or without
+    /// its article.
+    ///
+    /// `atoms in selection` resolved and `atoms in the selection` answered
+    /// *nothing in this structure is called 'the selection'*: the binding
+    /// is keyed on the bare noun, the object position strips the article
+    /// before it gets here, and a filter's target does not. The two
+    /// spellings are one phrase to anyone writing them.
+    private func boundName(_ lower: String) -> Selection? {
+        if let n = named[lower] { return n }
+        if lower.hasPrefix("the ") { return named[String(lower.dropFirst(4))] }
+        return nil
+    }
+
     /// Resolves a name that appeared inside a filter: a chain, a component, a
     /// named selection, or an entity phrase.
     private func reference(_ raw: String, hint: Entity?) throws -> Selection {
@@ -2334,7 +2385,7 @@ public struct SelectionEngine {
         let text = raw.trimmingCharacters(in: .whitespaces)
         let lower = text.lowercased()
 
-        if let n = named[lower] { return n }
+        if let n = boundName(lower) { return n }
 
         // **A MOTIF A DATABASE NAMED.** `ANNOTATION.md` §2's own examples:
         // `select the DFG motif`, `select 6.48`, `select CDR-H3`, `select
@@ -2787,17 +2838,30 @@ public struct SelectionEngine {
                     + "nucleic acid chain, so there is nothing `\(text)` "
                     + "could mean here.")
             }
-            // **ONE READING IS NOT AN AMBIGUITY.** The first version said
-            // "means two things and GAWP will not choose" and then offered
-            // a single option, which is a refusal arguing with itself. The
-            // word is ambiguous in the language; in THIS structure it
-            // usually is not.
+            // **ONE READING IS NOT AN AMBIGUITY — AND SO IT IS NOT A
+            // REFUSAL EITHER, since 2026-12-29.**
+            //
+            // The first version said "means two things and GAWP will not
+            // choose" and then offered a single option, which is a refusal
+            // arguing with itself. The second said "here it can only be
+            // the bound one — `select ATP`" and still refused: it named
+            // the answer and declined to give it. That was one of the four
+            // dead sentences on fable's 323 — `select the nucleotide`, on
+            // a kinase with ATP in the active site.
+            //
+            // The ruling this implements is `D184`'s and is unchanged:
+            // GAWP will not CHOOSE. With one reading there is no choice to
+            // decline. Where a structure has both — a polymerase with a
+            // nucleic acid chain and a bound dNTP — the refusal below
+            // still stands and still names both.
             if options.count == 1 {
-                throw SelectionError.couldNotResolveHere(
-                    "`\(text)` means a bound nucleotide in one structure "
-                    + "and a base of the chain in another, so GAWP does not "
-                    + "take it as a noun. Here it can only be "
-                    + options[0] + ".")
+                if !bound.isEmpty {
+                    let codes = Set(bound)
+                    return s.selection {
+                        codes.contains(s.residue(ofAtom: $0).compID.uppercased())
+                    }
+                }
+                return try baseSet(.nucleicAcid)
             }
             throw SelectionError.couldNotResolveHere(
                 "`\(text)` means two things and this structure has both, so "

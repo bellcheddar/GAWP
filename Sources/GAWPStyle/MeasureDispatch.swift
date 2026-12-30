@@ -207,7 +207,16 @@ public enum LoadDefaults {
             operands = scoped.operands
         }
         guard operands.count > 1 else { return [] }
-        let partner = operands[1]
+        // **`hydrogen bonds to the ligand` IS `between the ligand and atoms
+        // not in the ligand`**, and "the residues it is to" are then the
+        // ones touching THE LIGAND. Taking the second operand literally
+        // wrote `show sidechains touching atoms not in the ligand as
+        // sticks`, which the engine refuses — a filter's target cannot
+        // carry a clause — so the measurement printed its 29 bonds and the
+        // default beside it printed an error. When the far side is only
+        // "everything else", the near side is the thing being looked at.
+        let partner = operands[1].lowercased().hasPrefix("atoms not in ")
+            ? operands[0] : operands[1]
         let line = "show sidechains touching \(partner) as sticks"
         // **UNLESS INSTRUCTED OTHERWISE.** Any `show` the author wrote
         // about this partner is theirs, and a default that argues with a
@@ -345,6 +354,26 @@ public enum LoadDefaults {
         // selections"* — for a sentence that names both. The message
         // blamed the phrasing for a feature that was simply absent, which
         // is R2's plausible wrong answer in an error path.
+        // **THREE POINTS AND FOUR.** See `Measure.angle`. `dihedral` is
+        // tested first because `the dihedral angle` contains both words.
+        case let k where k.contains("dihedral") || k.contains("torsion"):
+            if operands.count == 4 {
+                let four = operands.compactMap(resolve)
+                guard four.count == 4 else { return nil }
+                return Measure.dihedral(s, four[0], four[1], four[2], four[3])
+            }
+            guard operands.count == 1, let sel = resolve(operands[0]),
+                  sel.count > 0 else { return nil }
+            let residues = Set(sel.atomIndices.map {
+                Int(s.atoms.residueIndex[$0])
+            })
+            guard residues.count == 1, let r = residues.first else { return nil }
+            return Measure.backboneTorsions(s, residue: r)
+        case let k where k.contains("angle"):
+            guard operands.count == 3 else { return nil }
+            let three = operands.compactMap(resolve)
+            guard three.count == 3 else { return nil }
+            return Measure.angle(s, three[0], three[1], three[2])
         case let k where Self.plipKind(k) != nil:
             guard let a, let b, let kind = Self.plipKind(k) else { return nil }
             // nil, not a zero result: `Interactions` returns a count of nil
@@ -536,13 +565,28 @@ public extension LoadDefaults {
         let k = noun.lowercased()
         // Kinds the grammar accepts and nothing computes. Named, so the
         // answer is "GAWP cannot do this" rather than "you said it wrong".
-        for (needle, kind) in [("angle", "an angle"),
-                               ("dihedral", "a dihedral"),
-                               ("rmsd", "an RMSD")] where k.contains(needle) {
+        // **AN ANGLE AND A DIHEDRAL ARE COMPUTED SINCE 2026-12-29**, so
+        // reaching here with one means the sentence did not name enough
+        // points — and the answer says how many it needs, not that the
+        // feature is missing. `dihedral` first: `the dihedral angle`
+        // contains both words.
+        if k.contains("dihedral") || k.contains("torsion") {
+            return "`\(statement.render())` NOT MEASURED: a dihedral is "
+                 + "four points, or the backbone of one residue. Say "
+                 + "`measure the dihedral between A, B, C and D`, or "
+                 + "`measure the dihedral of residue 45` for its φ, ψ and ω."
+        }
+        if k.contains("angle") {
+            return "`\(statement.render())` NOT MEASURED: an angle is "
+                 + "measured at the middle of three. Say `measure the angle "
+                 + "between A, B and C` — each an atom, a residue or anything "
+                 + "else a selection can name."
+        }
+        for (needle, kind) in [("rmsd", "an RMSD")] where k.contains(needle) {
             return "`\(statement.render())` NOT MEASURED: GAWP does not "
                  + "compute \(kind) yet. The measurements it does compute are "
-                 + "distance, contacts, clashes, hydrogen bonds, buried area, "
-                 + "radius of gyration and centre of mass."
+                 + "distance, angle, dihedral, contacts, clashes, hydrogen "
+                 + "bonds, buried area, radius of gyration and centre of mass."
         }
         return "`\(statement.render())` NOT MEASURED: GAWP could not resolve "
              + "two selections for `\(noun)`. `measure \(noun) between X and Y` "

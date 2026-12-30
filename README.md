@@ -205,7 +205,7 @@ decides what a word means, and never sees a structure.
 
 | | |
 |---|---|
-| **1. The parser tries first** | Canonical English parses with no model at all. 97% of a 323-sentence corpus takes this path, in microseconds |
+| **1. The parser tries first** | Canonical English parses with no model at all. 99% of a 323-sentence corpus takes this path, in microseconds |
 | **2. If it does not parse** | The sentence goes to the on-device model with GAWP's own vocabulary in the prompt — the 27 verbs, the nouns, the styles |
 | **3. The model proposes** | One line of canonical English. Nothing else; it is not asked to explain or to chat |
 | **4. The real parser checks it** | The same parser from step 1. A proposal that does not parse is discarded, not shown |
@@ -766,14 +766,41 @@ grammar — the sentences a structural biologist would actually type:
 
 | | | |
 |---|---|---|
-| **understood** | **96.9%** | the parser accepts it |
-| &nbsp;&nbsp;· of those, a selection resolved | 228 | it found atoms in a real structure |
-| &nbsp;&nbsp;· of those, the figure changed | 65 | it was rendered, and printed something the same figure without it did not |
-| &nbsp;&nbsp;· of those, **executed and did nothing** | **0** | nothing accepted is inert |
-| &nbsp;&nbsp;· of those, not checkable here | 20 | each with its reason in the harness output |
-| **refused** | 1.9% | not understood, so it goes to the on-device model and comes back as a suggestion |
-| **dead** | **1.2%** | parses but selects nothing in any structure |
+| **understood** | **99.1%** | it parsed, **and GAWP did it** |
+| &nbsp;&nbsp;· of those, a selection resolved | 197 | what it names was found in a real structure |
+| &nbsp;&nbsp;· of those, the verb's own check | 121 | a number came back, the picture moved, a file arrived, a name was bound |
+| &nbsp;&nbsp;· of those, not checkable here | 2 | each with its reason in the harness output |
+| **refused** | 0.6% | not understood, so it goes to the on-device model and comes back as a suggestion |
+| **dead** | **0.3%** | it parsed, and GAWP did not do it |
+| &nbsp;&nbsp;· of those, GAWP said so | 1 | in a line that names what is missing |
 | **silently wrong** | **0** | — |
+
+**Against somebody else's sentences it is a different number, and that is
+the one to believe.** The 323 come from one author and the grammar was tuned
+on them. A second corpus — 775 sentences whose tasks and vocabulary come from
+the PyMOL Wiki and the ChimeraX User Guide, written without consulting the
+grammar — was measured before anything was changed for it, and again after:
+
+| `docs-775`, understood | n | before | after, first run | now |
+|---|---:|---:|---:|---:|
+| all of it | 775 | 31.7% | 38.8% | 41.5% |
+| plain English | 442 | 41.9% | 57.7% | 62.0% |
+| &nbsp;&nbsp;· the half the new rules were written against | 223 | 45.7% | 61.9% | 65.0% |
+| &nbsp;&nbsp;· the half nobody had read yet | 219 | 37.9% | **53.4%** | 58.9% |
+| literal PyMOL commands | 171 | 15.2% | 12.9% | 12.9% |
+| literal ChimeraX commands | 162 | 21.6% | 14.8% | 16.0% |
+
+Read the bold figure. The rules were written looking only at the
+odd-numbered English sentences; the even-numbered ones were measured once,
+unread, and rose by 15.5 points where the half in view rose by 16.2 — so the
+gain is in the language and not in the list. After that run the other half
+was read too, which makes the last column a tuned number like the 99.1%
+above it. The *before* column was measured by a more forgiving harness (see
+below), so every gain is understated, and the two command rows fell because
+the check got harder rather than because the grammar got worse. GAWP is not
+a PyMOL or a ChimeraX interpreter and those rows say so: four in ten of
+these sentences are still refused, and `ml/eval/docs-775.txt` is in the
+repository for anybody who wants to see which.
 
 **One meaning, one line in the script.** Many spellings reach the same
 statement, and the script records the canonical one whichever you typed — so
@@ -799,31 +826,48 @@ structure and says so. What makes a default safe is that the canonical form
 records it — the script says `turn the view 180 degrees about y`, so it
 replays exactly and a reader sees which axis turned.
 
-**What the bands mean.** *Understood* is the parser accepting a sentence.
-*Resolved* is stronger: the harness puts the sentence to a real structure and
-counts the atoms it matched, so a line that quietly matches nothing cannot
-pass. That check only applies to the five verbs whose object IS a selection —
-`select`, `show`, `hide`, `colour`, `label` — which is why 20 sentences are
-marked not checkable: a camera move, an export or a map load selects no atoms
-by its nature. The figure is reported this way rather than as one number
-because a metric that counts acceptances rewards accepting a sentence without
-making it work.
+**What the bands mean.** *Understood* is not the parser's word for it. A
+sentence counts only when GAWP parsed it **and did it**, and what "did it"
+means depends on the verb. For the five whose object is a selection —
+`select`, `show`, `hide`, `colour`, `label` — the harness puts the sentence
+to a real structure and counts the atoms it matched, so a line that quietly
+matches nothing cannot pass. Every other verb is asked its own question: a
+measurement has to return a number, a camera move has to change the pixels,
+an export has to leave a file, a name has to resolve to the atoms it was
+given, `spin` has to have turned the frame two seconds in. Two sentences
+cannot be asked here and are named with the reason: one fetches from the
+network, which the gate may not use, and one opens a panel in the app's
+window, which a rendered figure does not contain. The result is reported in
+bands rather than as one number because a metric that counts acceptances
+rewards accepting a sentence without making it work.
 
-**The check is differential.** Every render prints `wrote <file>`, so grepping
-for hopeful prefixes would "verify" everything. Instead the same script is
-rendered twice, once without the sentence and once with it, and the sentence
-has to produce something the baseline did not.
+**A refusal to act is not an act.** Until 1.104 the second half of that
+check rendered the script twice and asked whether the report had gained a
+line. Seven of the lines it gained said `NOT MEASURED` or `not applied` — so
+GAWP declining to do something was being scored as GAWP doing it. Those
+sentences are counted dead now unless the thing happened, and most of them
+were made to happen: an angle between three atoms and a dihedral across four
+are measured, a figure can be exported part-way through a `spin` so there
+is a frame to look at, and a script that says `export` writes the file.
 
-**Nothing in the dead band is silent:** in all four cases GAWP says what it
-did not do, in terms that are true of the structure in front of you. A viewer
-that quietly selects nothing produces an empty figure and no reason; this one
-tells you, every time.
+**Nothing in the dead band is silent.** One sentence is left there —
+`colour the surface by electrostatics` — and GAWP says what it did not do
+and why: the potential needs a Poisson–Boltzmann solve it does not have. In
+the second corpus the dead band is 16.3%, and every sentence in it is either
+a selection that matches nothing in any test structure or a line in which
+GAWP says it would not. The first full run of that corpus found five that
+*were* silent — `close`, `fit everything in the view`, `superimpose the two
+structures`, `fit #2 in #1` and `save the coordinates as a PDB file` each
+reported success having done nothing — and all five now either do it or say
+so.
 
 **The numbers above are re-measured by the gate, not remembered.**
 `scripts/ci.sh` runs `scripts/language-coverage.sh` on every build and refuses
-the build if the four percentages, the corpus size, the row counts or the
-number of dead sentences disagree with what the harness has just measured. If
-you are reading this, they agreed.
+the build if the percentages, the corpus size, the row counts or the number
+of silent sentences disagree with what the harness has just measured on the
+323. If you are reading this, they agreed. The second corpus is measured by
+the same script on request (`scripts/language-coverage.sh
+ml/eval/docs-775.txt`) and its table above is dated, not gated.
 
 ---
 
@@ -1126,6 +1170,16 @@ GAWP_SKIP_PERF=1 swift test   # skips the GPU timing tests, which need the GPU
 Only what a user would notice. Builds that carried nothing but release
 plumbing are folded into their neighbour.
 
+**1.104** — The language was measured against 775 sentences taken from the
+PyMOL and ChimeraX documentation, and of the plain-English ones GAWP now does
+62 in 100 where it did 42. Angles between three points and dihedrals across
+four are measured, `measure the phi and psi of residue 72` answers, and
+`compute SASA of the ligand` is the ligand's rather than the whole
+structure's. Running every sentence instead of only parsing it found several
+that reported success having done nothing — a bare `hide`, an `align` with
+one structure, `save the coordinates as a PDB file` — and each now does it or
+says why not.
+
 **1.103** — The install went from 104 MB to 55 MB, almost all of it a folder
 of structure files nothing in the interface could reach. What went in instead
 is the electron density for the six built-in examples, so pressing Density on
@@ -1247,14 +1301,25 @@ project thinks it owes next, in roughly the order they matter.
 - [x] **Map and surface work is faster**: the mesher walks the grid it is given
       rather than sorting every voxel in the map first.
 
-- [ ] **Close the refused and dead bands.** 1.9% of the corpus is refused and
-      1.2% parses but selects nothing. Neither is silent, but both are a
-      sentence a structural biologist wrote that GAWP would not draw.
-- [ ] **A behavioural check for every verb.** 20 understood sentences are
-      counted on the parser's word alone, because the resolve check only
-      applies to the five verbs whose object is a selection. A measurement that
-      returns a number, a camera that moves, a file that arrives — one check
-      per verb is what closes this, and it is real work.
+- [x] **The refused and dead bands, on the first corpus.** Refused went
+      from 1.9% to 0.6% and dead from 1.2% to 0.3%, on a stricter check than
+      the one that produced the old figures. Three sentences are left and
+      each is a decision rather than a gap: `make it look nice` and `split
+      the chains` are refused on purpose, and electrostatics is the item
+      below.
+- [x] **A behavioural check for every verb.** 121 sentences are asked their
+      verb's own question — a number, a moved picture, a file, a bound name —
+      and 2 cannot be asked on a machine with no network and no window.
+- [ ] **The same bands, on other people's sentences.** Of 442 plain-English
+      sentences drawn from the PyMOL and ChimeraX documentation GAWP does
+      62.0%, refuses 25.8% and parses-but-does-not-do 12.2%. The refusals
+      cluster: object and session management (rename, split, combine, list
+      the chains, list the views), rendering settings GAWP has no word for
+      (antialiasing, material, line width, movies), figure furniture (a
+      title, a scale bar, an arrow) and measurements named atom by atom.
+- [ ] **Electrostatics.** `colour the surface by electrostatics` is the one
+      dead sentence in the first corpus and it needs a Poisson–Boltzmann
+      solver, not a grammar rule.
 - [ ] **Annotation for the families that have none.** Kinases (KLIFS), GPCRs
       (GPCRdb), antibodies (IMGT), G proteins and nuclear-receptor boxes are
       covered. Proteases want MEROPS, nuclear receptors want NucleaRDB generic
@@ -1277,12 +1342,17 @@ project thinks it owes next, in roughly the order they matter.
       export cannot. Animation is the workspace that makes it true.
 - [ ] **VoiceOver on the canvas.** The panels, menus and legends carry labels;
       the figure itself is barely described to a screen reader.
-- [ ] **A second corpus, written by somebody else.** The 323 sentences come
-      from one author. A figure measured against one person's phrasing is a
-      figure about that person as much as about the grammar.
-- [ ] **Measure the model's suggestions.** A refused sentence goes to the
-      on-device model and comes back as a suggestion; how often that suggestion
-      is the one the user meant is not yet a number anybody tracks.
+- [x] **A second corpus, written by somebody else.** `ml/eval/docs-775.txt`:
+      775 sentences whose tasks and words come from the PyMOL Wiki and the
+      ChimeraX User Guide. It is two other communities' vocabulary, not two
+      other people's typing — a corpus collected from real users is still
+      the one worth having.
+- [ ] **Measure the model's suggestions, every build.** Measured once, by
+      hand: of 200 refused sentences the system model returned a line that
+      parses for 111, GAWP actually does 74 of those, and about 33 are the
+      one the user meant. That is a reading, not an instrument — a fixed set
+      of refused sentences with the meant answer beside each is what the
+      gate would need.
 
 ---
 

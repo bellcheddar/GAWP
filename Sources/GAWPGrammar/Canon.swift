@@ -253,6 +253,23 @@ public enum Canon {
                                + "biological assembly was used — say `at a "
                                + "crystal contact` for the lattice")
         }
+        // `store the current view` names no view, so one was named — and
+        // the line says which, because the next sentence needs the name.
+        if st.verb == .save, st.render() == "save the view as stored",
+           !said.contains("stored") {
+            st.supplied.append("no name was given, so the view is called "
+                               + "`stored` — `use the stored view` returns "
+                               + "to it")
+        }
+        if st.verb == .show,
+           st.modifiers.contains(where: {
+               $0.kind == .withDecoration && $0.canonical.contains("2 Å carve")
+           }),
+           !said.contains("carve"), !said.contains("2 ") {
+            st.supplied.append("no distance was given, so the map is carved "
+                               + "2 Å around it — say `within 4 Å of …` for "
+                               + "more of it")
+        }
         if said.contains("publication quality")
             || said.contains("publication-quality")
             || said.contains("publication ready") {

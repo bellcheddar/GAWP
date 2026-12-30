@@ -250,12 +250,21 @@ struct SelectionWordsTests {
     /// ligand` — a volume filtered as though it were atoms, which is a
     /// plausible wrong answer. That sentence stays refused until the volume
     /// renderer carves; see `DensityWordsTests`.
+    ///
+    /// **THE RENDERER CARVES, SO THE REFUSAL LIFTED ON 2026-12-29** — by
+    /// the condition this comment set for it. 1ATP's deposited map is
+    /// 22,488 triangles and 1,171 carved 2 Å around the ligand. What this
+    /// test protects is unchanged and is still asserted: the sentence must
+    /// never be read as a DISTANCE FILTER on a volume. It is a carve.
     @Test("a map is left out of this rule", arguments: [
         "show the density around the ligand",
         "show the map around the ligand",
     ])
-    func mapLeftOut(_ said: String) {
-        #expect(throws: GrammarError.self) { try Canon.parse(said) }
+    func mapLeftOut(_ said: String) throws {
+        let got = try render(said)
+        #expect(!got.contains("within"), "\(said) → \(got)")
+        #expect(got == "show the map with 2 Å carve around the ligand",
+                "\(said) → \(got)")
     }
 
     // MARK: the ligand and its site — 2026-12-19

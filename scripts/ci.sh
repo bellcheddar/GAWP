@@ -3959,12 +3959,6 @@ import re, sys
 log = open(sys.argv[1]).read()
 readme = open(sys.argv[2]).read()
 
-# `both` is how English spells two when there are exactly two of them.
-BOTH = {"both": "two"}
-WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six",
-         7: "seven", 8: "eight", 9: "nine", 10: "ten", 11: "eleven",
-         12: "twelve"}
-
 
 def one(pattern, text, what, where):
     m = re.search(pattern, text, re.M)
@@ -3993,27 +3987,26 @@ silent = one(r"^\s+of those\s+(\d+)\s+silently", log, "silent count",
              "the harness output")
 refused = one(r"^refused\s+\d+\s+([\d.]+)%", log, "refused row",
               "the harness output")
-# **THE UNCHECKED BAND, 2026-12-18.** The resolve check only runs on the
-# five verbs whose object is a selection, so a quarter of the understood
-# band was being counted on the parser's word alone. The README says so
-# now, and these hold it to the measurement — a claim about how much is
-# VERIFIED is the last claim that should be allowed to drift.
-unchecked = one(r"^\s+(\d+)\s+UNCHECKED:", log, "unchecked count",
-                "the coverage log")
+# **ONE CHECK PER VERB, 2026-12-29.** Until this date the understood band
+# had a part counted "on the parser's word alone" and a part the README
+# called "the figure changed" — measured by rendering twice and asking
+# whether the report had gained a line. Seven of the lines it gained said
+# NOT MEASURED or not applied, so a refusal to act was being scored as an
+# act. `scripts/verb_checks.py` asks each verb its own question instead,
+# and a sentence GAWP parsed and then declined is in the DEAD band now.
+#
+# So the three rows this block used to hold to the measurement — unchecked,
+# did-something, did-nothing — no longer exist, and these four replace
+# them. `resolved` is still derived rather than printed: it is whatever of
+# the understood band the verb checks did not have to answer for.
 understood_n = one(r"^understood\s+(\d+)\s", log, "understood count",
                    "the coverage log")
-resolved = str(int(understood_n) - int(unchecked))
-# **THE BEHAVIOURAL BANDS, 2026-12-18.** The three the render pass splits
-# the unchecked band into. `did_nothing` is the one that matters: six
-# sentences execute, report nothing and fail at nothing, and the README
-# names every one. A number that is allowed to drift is a number nobody
-# has to fix, and this is the last one that should be.
-did = one(r"^\s+(\d+)\s+of those, DID something", log,
-          "behaviour count", "the coverage log")
-did_nothing = one(r"^\s+(\d+)\s+of those, executed and printed NOTHING",
-                  log, "silent-on-execution count", "the coverage log")
-not_checkable = one(r"^\s+(\d+)\s+of those, this harness cannot run", log,
+did = one(r"^\s+(\d+)\s+understood on the verb's own check", log,
+          "verb-check count", "the coverage log")
+not_checkable = one(r"^\s+(\d+)\s+understood on the parser's word", log,
                     "not-checkable count", "the coverage log")
+resolved = str(int(understood_n) - int(did) - int(not_checkable))
+said_so = str(int(dead) - int(silent))
 
 # What the README publishes. `\*{0,2}` so re-bolding a cell does not silence
 # the check — the lesson of the acceptance-count grep, which matched the
@@ -4030,32 +4023,18 @@ claims = [
     ("the resolved half of the understood band",
      one(r"a selection resolved \|\s*(\d+)\s*\|", readme,
          "resolved row", "the README"), resolved),
-    ("the sentences whose figure changed",
-     one(r"the figure changed \|\s*(\d+)\s*\|", readme,
-         "figure-changed row", "the README"), did),
-    ("the sentences that executed and did nothing",
-     one(r"executed and did nothing\*{0,2} \|\s*\*{0,2}(\d+)", readme,
-         "did-nothing row", "the README"), did_nothing),
+    ("the sentences understood on the verb's own check",
+     one(r"the verb's own check \|\s*(\d+)\s*\|", readme,
+         "verb-check row", "the README"), did),
     ("the sentences this harness cannot check",
      one(r"not checkable here \|\s*(\d+)\s*\|", readme,
          "not-checkable row", "the README"), not_checkable),
+    ("the dead sentences GAWP said it would not do",
+     one(r"GAWP said so \|\s*(\d+)\s*\|", readme,
+         "said-so row", "the README"), said_so),
     ("silently wrong",
      one(r"\|\s*\*{0,2}silently wrong\*{0,2}\s*\|\s*\*{0,2}(\d+)",
          readme, "silently-wrong row", "the README"), silent),
-    # The spelled-out count is the sentence that would rot invisibly: the
-    # table can be right while the prose beside it says "all four cases"
-    # about three.
-    # **AND THE SENTENCE MUST BE ALLOWED TO BE ENGLISH.** The pattern was
-    # `in all (\w+) cases`, which the dead band outgrew on 2026-12-13: it
-    # fell to two, and "in all two cases" is not a sentence anyone would
-    # write. A check that only passes when the prose is wrong will be
-    # satisfied by wrong prose. `both` is accepted and means two.
-    ("the dead cases, spelled out",
-     BOTH.get(one(r"in (?:all |)(\w+) cases GAWP says", readme,
-                  "dead-case sentence", "the README"),
-              one(r"in (?:all |)(\w+) cases GAWP says", readme,
-                  "dead-case sentence", "the README")),
-     WORDS.get(int(dead), str(dead))),
     # **AND THE PROSE FIGURE, which went stale for weeks under this very
     # check.** The README's three-stage description says "N% of a
     # 323-sentence corpus takes this path" — the SAME measurement as the
@@ -4075,6 +4054,13 @@ claims = [
 ]
 
 bad = [(w, g, e) for w, g, e in claims if g != e]
+# **THE SENTENCE THAT IS ONLY TRUE AT ZERO.** The README says nothing in
+# the dead band is silent. The row above is held to the count; the prose
+# beside it is held to its own meaning, so it cannot survive the day one
+# sentence starts reporting success for nothing.
+if "Nothing in the dead band is silent" in readme and silent != "0":
+    bad.append(("claim that nothing in the dead band is silent",
+                "nothing is", f"{silent} are"))
 for what, got, expected in bad:
     print(f"error: README's {what} says {got}; the harness just "
           f"measured {expected}", file=sys.stderr)

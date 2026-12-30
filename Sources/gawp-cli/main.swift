@@ -68,11 +68,14 @@ func describe(_ action: CommandLayer.TypedAction) -> String {
     case .sequence(let shown):
         return "the command bar \(shown ? "opens" : "closes") the sequence "
             + "panel; chrome, so no statement"
+    case .reset:
+        return "the command bar resets the session, as File ▸ Reset does; "
+            + "no statement"
     }
 }
 
 let knownFlags: Set<String> = [
-    "--air-gap", "--all", "--annotate", "--ao", "--as-typed", "--backbone",
+    "--air-gap", "--all", "--annotate", "--ao", "--as-typed", "--at-seconds", "--backbone",
     "--bare", "--bounces",
     "--check", "--cli", "--denoise", "--depict", "--dpi", "--dry-run",
     "--no-denoise", "--endpoint", "--export", "--grid", "--ground", "--help", "--lighting", "--simulate",
@@ -90,7 +93,7 @@ let knownFlags: Set<String> = [
 /// The symptom was a figure that did not appear where it was asked for and
 /// three junk files named after lighting presets. Nothing errored.
 let valueFlags: Set<String> = [
-    "--ao", "--bounces", "--dpi", "--endpoint", "--export",
+    "--ao", "--at-seconds", "--bounces", "--dpi", "--endpoint", "--export",
     "--grid", "--ground", "--lighting", "--material", "--model", "--out", "--preset",
     "--resolution", "--sample", "--samples", "--sigma", ]
 
@@ -141,7 +144,7 @@ let commandFlags: [String: Set<String>] = [
             "--air-gap", "--offline", "--print", "--check", "--dry-run",
             // **`--annotate` FETCHES A KINASE'S MOTIFS.** Off by default
             // so the gate stays offline; see `FamilyAnnotations`.
-            "--bounces", "--no-denoise", "--annotate",
+            "--bounces", "--no-denoise", "--annotate", "--at-seconds",
             // **`--bare` DRAWS NO SCALE BAR.** For a figure that will be
             // composited into something that draws its own.
             "--bare"],
@@ -264,6 +267,7 @@ func usage(_ why: UsageReason = .misuse) -> Never {
       fetch <src> <accession>  fetch through the audited path (--air-gap, --out)
       plan "<request>"         plan a multi-step figure (needs the planner model)
       translate "<English>"    freeform English to a canonical statement, run nothing
+      typed <line> [<line>…]   what the command bar does with lines typed in order
       parity <app> <cli>       compare two script reports, fail on divergence
       select <file> <phrase>   resolve a selection against a structure
       count <file> <phrase>    how many — in the unit the noun asks about
@@ -476,8 +480,18 @@ do {
         // figure cannot do. Checking a script WITHOUT an export is the
         // common case and it was the silent one. Here, right after the line
         // every `run` reaches, whatever flags follow.
+        // **`--at-seconds` MAKES A STILL OF A MOVING THING**, so the
+        // notice that a still cannot spin would be false for this run.
+        // See `CameraSpin.swift` for why the flag exists.
+        let atSeconds = flagValue("--at-seconds").flatMap(Double.init)
+        if flagValue("--at-seconds") != nil, atSeconds == nil {
+            print("--at-seconds takes a number of seconds: `--at-seconds 2`",
+                  to: &stdErr)
+            exit(2)
+        }
         for line in UnappliedStatements.lines(
-                UnappliedStatements.forStill(statements: script.statements)) {
+                UnappliedStatements.forStill(statements: script.statements,
+                                             animating: atSeconds != nil)) {
             print(line, to: &stdErr)
         }
         // **AND A FRAME SCOPE v1 DOES NOT APPLY.** Same place and same
@@ -583,6 +597,21 @@ do {
             // than silence beside `unalign`. `ScriptNames` is the walk
             // `SceneState` and `Planner` were already each doing.
             let bound = ScriptNames.bound(in: script.statements)
+            // **AND A NAME INSIDE A FILTER, 2026-12-29.** `ScriptNames`
+            // answers `show the site`; `count atoms in the site` names the
+            // site inside a clause, where only the engine looks, so this
+            // reporter printed "nothing in this structure is called 'the
+            // site'" above the count that had just counted it. The names
+            // are bound as atoms, at the point `call that …` gave them —
+            // the same walk as `ScriptContext`, kept incremental here
+            // because a 1,500-line script cannot afford it per statement.
+            var givenNames: [String: Selection] = [:]
+            var cursor = 0
+            let loadedNames = Set(script.statements
+                .filter { $0.verb == .load }
+                .compactMap { $0.object?.text }
+                .map { (($0 as NSString).lastPathComponent as NSString)
+                    .deletingPathExtension.lowercased() })
             for line in UnappliedStatements.lines(
                     UnappliedStatements.forEmptyResolution(
                         statements: script.statements,
@@ -598,6 +627,27 @@ do {
                         // ATOMS the first one came to, and re-resolving its
                         // phrase would need the antecedent before it.
                         resolve: { st, object, record in
+                            if let at = script.statements[cursor...]
+                                .firstIndex(of: st) {
+                                for earlier in script.statements[cursor..<at]
+                                where earlier.verb == .call {
+                                    if let name = earlier.object?.text,
+                                       let pronoun {
+                                        givenNames[name.lowercased()] = pronoun
+                                    }
+                                }
+                                cursor = at + 1
+                            }
+                            // **ANOTHER STRUCTURE THIS SCRIPT LOADED IS NOT
+                            // A SELECTION IN THIS ONE.** `hide 1ubq` hid all
+                            // 660 of its atoms — `1ubq: hide 1ubq → 660
+                            // atoms`, three lines below — while this
+                            // reporter, which resolves against the first
+                            // structure only, printed "nothing in this
+                            // structure is called '1ubq'" above it.
+                            if loadedNames.contains(object.text.lowercased()) {
+                                return .count(1)
+                            }
                             do {
                                 // **NIL BINDS NOTHING.** Binding an empty
                                 // selection instead would make `it` resolve
@@ -623,6 +673,9 @@ do {
                                 // does.
                                 if let selection {
                                     bound0 = bound0.binding(selectionTo: selection)
+                                }
+                                for (name, atoms) in givenNames {
+                                    bound0.named[name] = atoms
                                 }
                                 // **AND THE STATEMENT'S OWN RECORD ANSWERS
                                 // WHERE THE RESOLVER REFUSES** — §6, so this
@@ -964,16 +1017,152 @@ do {
             // for — a .gawp script in, a figure out — did not exist.** §3
             // calls the script "the artifact handed to a reviewer"; a
             // reviewer cannot hand it back through anything.
-            if let out = flagValue("--out") {
+            // **A SCRIPT THAT SAYS `export` IS ASKING FOR A FILE.**
+            //
+            // Until 2026-12-29 the statement decided the FORMAT and the
+            // flag decided WHETHER: `--out` wrote a figure from any script
+            // at all, and a script ending `export figure.png` wrote nothing
+            // without it — "(no --out given; nothing written)". So the
+            // verb did nothing a check could see. The coverage harness
+            // excused fourteen export sentences as "the png this check
+            // already writes", which was true of the check and meant the
+            // one verb whose whole effect is a file arriving had never
+            // been asked whether one arrived.
+            //
+            // Now the statement is enough. The name is the one it gives
+            // (`export figure.png`, `… to out.tiff`), or the script's own
+            // stem beside the script, with the extension of the format
+            // the statement asked for and `.png` where it asked for none
+            // (`ImpliedExport`, in GAWPStyle, where it is tested). `--out`
+            // still wins.
+            // The page size still has to come from `--export` or from the
+            // script: that refusal is above and has not moved.
+            let implied = flagValue("--out") == nil
+                ? ImpliedExport.path(for: script, scriptAt: path) : nil
+            if let out = flagValue("--out") ?? implied {
+                if implied != nil {
+                    print("export    the script asks for a figure and no "
+                          + "--out was given, so it is written to \(out)",
+                          to: &stdErr)
+                }
                 try executeScript(script, to: out, plan: plan,
                                   preset: preset, figure: figure,
                                   stamp: stamp,
                                   reportParity: rest.contains("--report"),
                                   annotate: rest.contains("--annotate"),
-                                  bare: rest.contains("--bare"))
+                                  bare: rest.contains("--bare"),
+                                  atSeconds: atSeconds)
             } else {
-                print("      (no --out given; nothing written)", to: &stdErr)
+                print("      (no --out given and the script exports "
+                      + "nothing; nothing written)", to: &stdErr)
             }
+        } else if let wanted = ImpliedExport.path(for: script, scriptAt: path) {
+            // The script says `export` and names no page. Said rather than
+            // skipped: before this branch the run printed `ok` and wrote
+            // nothing, which reads as success.
+            print("export    NOT WRITTEN — the script asks for a figure "
+                  + "(\(wanted)) and names no page size. Say which: "
+                  + "`export for Nature single column` in the script, or "
+                  + "`--export nature-single` here. The preset decides the "
+                  + "figure's physical width and dpi, so GAWP will not "
+                  + "choose one for you.", to: &stdErr)
+            exit(2)
+        }
+
+    case "typed":
+        // **WHAT THE COMMAND BAR DOES WITH LINES TYPED IN ORDER.**
+        //
+        // `undo`, `redo`, `pan left`, `show the sequence` and `start over`
+        // are answered by the command bar BEFORE the parser: they are
+        // about the session, not the molecule, so no script can carry
+        // them and `gawp-cli run` cannot be asked about them. The
+        // coverage harness therefore listed them as "answered by the
+        // command bar, so a script cannot carry it" and counted them
+        // understood on `typedAction`'s word.
+        //
+        // This runs the same three things the app's `submit` runs —
+        // `CommandLayer.typedAction`, `ScriptWorkspace` and
+        // `CommandLayer.relativePan` — over an empty session, and prints
+        // the script that results. So `undo` can be asked the only
+        // question that matters about it: is the line gone?
+        //
+        // What it is NOT: the app. The window, the panel and the camera
+        // the app holds are not here; the pan is taken from a camera at
+        // the origin looking down −z, which is enough to show that a
+        // sentence is written and which way it goes.
+        guard !rest.isEmpty else {
+            print("usage: gawp-cli typed <line> [<line>…]", to: &stdErr)
+            exit(2)
+        }
+        var workspace = ScriptWorkspace()
+        var redo: [Statement] = []
+        var sequenceOpen = false
+        for said in rest {
+            let word = said.trimmingCharacters(in: .whitespaces)
+            switch CommandLayer.typedAction(word.lowercased()) {
+            case .undo:
+                if let undone = workspace.undoLast() {
+                    redo.append(undone)
+                    print("undo      dropped `\(undone.render())`")
+                } else {
+                    print("undo      nothing to undo")
+                }
+                continue
+            case .redo:
+                if let again = redo.popLast() {
+                    _ = workspace.append(again)
+                    print("redo      put back `\(again.render())`")
+                } else {
+                    print("redo      nothing to redo")
+                }
+                continue
+            case .sequence(let shown):
+                sequenceOpen = shown
+                print("chrome    the sequence panel is "
+                      + (shown ? "open" : "closed") + " · no statement")
+                continue
+            case .reset:
+                let dropped = workspace.cards.count
+                workspace = ScriptWorkspace()
+                redo = []
+                sequenceOpen = false
+                print("reset     a fresh session · \(dropped) line(s) dropped")
+                continue
+            case .pan(let direction):
+                guard let line = CommandLayer.relativePan(
+                        word, target: SIMD3<Float>(0, 0, 0),
+                        right: SIMD3<Float>(1, 0, 0),
+                        up: SIMD3<Float>(0, 1, 0), halfHeight: 20),
+                      let st = try? Canon.parse(line) else {
+                    print("pan       \(direction) wrote nothing")
+                    continue
+                }
+                _ = workspace.append(st)
+                redo = []
+                print("pan       \(direction) → `\(st.render())`")
+                continue
+            case .none:
+                break
+            }
+            let echo = CommandLayer.compile(word, cameraDistance: 40)
+            if let problem = echo.problem {
+                print("refused   \(word) — \(problem)")
+                continue
+            }
+            for line in echo.lines {
+                guard let st = try? Canon.parse(line) else {
+                    print("refused   \(line) — did not parse")
+                    continue
+                }
+                _ = workspace.append(st)
+                redo = []
+                print("typed     \(st.render())")
+            }
+        }
+        print("script    \(workspace.cards.filter(\.enabled).count) line(s)"
+              + (sequenceOpen ? " · sequence panel open" : ""))
+        for card in workspace.cards where card.enabled {
+            print("        | \(card.line)")
         }
 
     case "validate":

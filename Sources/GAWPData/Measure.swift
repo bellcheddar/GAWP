@@ -783,6 +783,128 @@ public enum Measure {
     /// A torsion that was asked for without one residue to measure it of.
     /// The reason is the caller's, because only the caller knows what the
     /// sentence named.
+    // **AN ANGLE AND A DIHEDRAL, BETWEEN THINGS THE SENTENCE NAMES.**
+    //
+    // 2026-12-29. The grammar took `measure the angle between …` from the
+    // day `measure` existed, and the engine answered *NOT MEASURED: GAWP
+    // does not compute an angle yet*. For as long as the coverage harness
+    // counted "the report gained a line" as "GAWP did it", that refusal
+    // was scored as understood — see `scripts/verb_checks.py`. Asked the
+    // right question, it was a sentence a structural biologist wrote and
+    // GAWP would not answer.
+    //
+    // The points are `distance`'s points: one atom where the operand is
+    // one atom, the centroid where it is more. That is said in the
+    // criteria every time, because "the angle between residue 45, residue
+    // 72 and residue 184" has no one true reading — centroids, Cα atoms
+    // and nearest atoms are all defensible — and a number that does not
+    // say which it is is the plausible wrong answer R2 forbids.
+    //
+    // **NOT DRAWN YET.** `ViewportLabels` draws a measurement with two
+    // endpoints. These carry three and four, so the number is returned and
+    // the figure is not marked. That is owed and is in the decision log.
+
+    /// The angle at `b`, between `a` and `c`, in degrees.
+    public static func angle(_ s: Structure, _ a: Selection, _ b: Selection,
+                             _ c: Selection,
+                             frozen: String = Aligner.today()) -> MeasureResult {
+        func refused(_ why: String) -> MeasureResult {
+            MeasureResult(kind: .angle, subject: "", value: nil, pairs: [],
+                          criteria: why, frozen: frozen)
+        }
+        guard let p = centroid(s, a), let q = centroid(s, b),
+              let r = centroid(s, c) else {
+            return refused("one of the three selects nothing here")
+        }
+        let u = p - q, v = r - q
+        let lu = (u * u).sum().squareRoot(), lv = (v * v).sum().squareRoot()
+        guard lu > 1e-4, lv > 1e-4 else {
+            return refused("two of the three points coincide, so there is "
+                           + "no angle between them")
+        }
+        let cosine = max(-1, min(1, (u * v).sum() / (lu * lv)))
+        let single = a.count == 1 && b.count == 1 && c.count == 1
+        var out = MeasureResult(
+            kind: .angle, subject: "",
+            value: Float(acos(Double(cosine)) * 180 / .pi), pairs: [],
+            criteria: single
+                ? "atom to atom to atom, at the middle one"
+                : "centroid to centroid to centroid, at the middle one — "
+                    + "name atoms for the angle between atoms",
+            frozen: frozen)
+        out.endpoints = [p, q, r]
+        return out
+    }
+
+    /// The signed dihedral a–b–c–d about the b–c axis, in degrees.
+    public static func dihedral(_ s: Structure, _ a: Selection, _ b: Selection,
+                                _ c: Selection, _ d: Selection,
+                                frozen: String = Aligner.today()) -> MeasureResult {
+        guard let p0 = centroid(s, a), let p1 = centroid(s, b),
+              let p2 = centroid(s, c), let p3 = centroid(s, d) else {
+            return MeasureResult(kind: .dihedral, subject: "", value: nil,
+                                 pairs: [],
+                                 criteria: "one of the four selects nothing "
+                                     + "here", frozen: frozen)
+        }
+        let axis = p2 - p1
+        guard (axis * axis).sum().squareRoot() > 1e-4 else {
+            return MeasureResult(kind: .dihedral, subject: "", value: nil,
+                                 pairs: [],
+                                 criteria: "the two middle points coincide, "
+                                     + "so there is no axis to turn about",
+                                 frozen: frozen)
+        }
+        let single = [a, b, c, d].allSatisfy { $0.count == 1 }
+        var out = MeasureResult(
+            kind: .dihedral, subject: "",
+            value: Ramachandran.dihedral(p0, p1, p2, p3), pairs: [],
+            criteria: single
+                ? "four atoms, signed, about the middle two"
+                : "four centroids, signed, about the middle two — name "
+                    + "atoms for the dihedral between atoms",
+            frozen: frozen)
+        out.endpoints = [p0, p1, p2, p3]
+        return out
+    }
+
+    /// `the dihedral of residue 45` — which one? All three of the backbone's.
+    ///
+    /// A residue has φ, ψ, ω and up to four χ, so the sentence names no
+    /// single number. Choosing one would be a guess; refusing would send
+    /// the reader to look up a spelling for what they plainly meant. The
+    /// backbone torsions are the three every residue has and the three a
+    /// Ramachandran plot is made of, so all three are given, the value is
+    /// φ where there is one, and the criteria say so.
+    public static func backboneTorsions(_ s: Structure, residue r: Int,
+                                        frozen: String = Aligner.today())
+        -> MeasureResult {
+        var parts: [String] = []
+        var first: Float?
+        var name = ""
+        for kind in [Torsion.Kind.phi, .psi, .omega] {
+            guard let m = try? Torsion.measure(s, residue: r, kind: kind)
+            else { continue }
+            if first == nil { first = m.degrees }
+            name = m.residue
+            parts.append(String(format: "%@ %.1f°", kind.canonical, m.degrees))
+        }
+        guard let value = first else {
+            return MeasureResult(
+                kind: .dihedral, subject: "", value: nil, pairs: [],
+                criteria: "this residue has no backbone torsion — it is not "
+                    + "an amino acid with a neighbour on either side",
+                frozen: frozen)
+        }
+        return MeasureResult(
+            kind: .dihedral, subject: "", value: value, pairs: [],
+            criteria: "a residue has several dihedrals, so these are the "
+                + "backbone's — " + parts.joined(separator: ", ")
+                + " of \(name); the number is the first. `measure chi 1 of "
+                + "residue …` for the side chain",
+            frozen: frozen)
+    }
+
     public static func torsionRefused(_ kind: Torsion.Kind, why: String,
                                       frozen: String = Aligner.today())
         -> MeasureResult {

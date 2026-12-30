@@ -9415,6 +9415,14 @@ struct ShellView: View {
                      + "written and an exported figure is the same either way."
                  : "The sequence panel is closed.")
             return
+        // **`start over` IS THE MENU'S RESET, BY THE MENU'S ROUTE.** The
+        // same counter the File ▸ Reset item bumps, so there is one
+        // implementation of "a fresh session" and `SessionResetTests`
+        // guards it for both. Typed, it is two words and a Return — more
+        // deliberate than the keystroke the menu item was denied.
+        case .reset:
+            FileRequests.shared.resetRequested += 1
+            return
         case .pan, .none: break
         }
         // **`pan left` BECOMES THE ABSOLUTE SENTENCE A DRAG WRITES.**
@@ -10296,7 +10304,13 @@ struct ShellView: View {
                 guard let object = st.object,
                       let target = st.modifiers
                         .first(where: { $0.kind == .toTarget })?
-                        .operands.first else { continue }
+                        .operands.first else {
+                    // The CLI says the same, for the same sentence: an
+                    // alignment with one side was skipped in silence.
+                    note("\(st.render()): an alignment is of one structure "
+                         + "to another — `align 1ubi to 1ubq`")
+                    continue
+                }
                 let mobile = object.text, reference = target
                 // LOUD WHEN A NAME WAS NEVER LOADED. Aligning onto something
                 // the script never loaded is a mistake worth stopping for,
@@ -10572,8 +10586,13 @@ struct ShellView: View {
     /// zero is a real answer to "how many waters" and must not also mean
     /// "there is no structure".
     private func tally(of st: Statement) -> String? {
+        // **WITH THE SCRIPT BEFORE IT**, so `count atoms in selection`
+        // and `count the site` have something to count. See
+        // `ScriptContext`: this card stayed blank for both.
+        let earlier = scene.scene.script.compactMap { try? Canon.parse($0) }
         guard let s = structure,
-              let r = CountDispatch.evaluate(st, in: s) else { return nil }
+              let r = CountDispatch.evaluate(st, in: s, after: earlier)
+        else { return nil }
         // **THE CARD IS THE RECORD; THE LINE IS THE SURFACE.** Kept from
         // the one resolve rather than resolved a second time for the line,
         // and kept as the two PARTS rather than split back out of the
@@ -10841,7 +10860,9 @@ struct ShellView: View {
                                     return .count(1)
                                 }
                             })
-                        if !dead.isEmpty { return nil }
+                        if dead.contains(where: { !$0.alreadySo }) {
+                            return nil
+                        }
                     }
                     return st.render()
                 })
@@ -13994,12 +14015,13 @@ struct CanvasWorkspace: View {
             let dt = min(now - lastSpinTick, 0.25)
             lastSpinTick = now
             if dt > 0 {
-                let r = Spin.radians(forFrameOf: dt)
-                engine.camera.orbit(dx: axis.y * r + axis.z * r,
-                                    dy: axis.x * r)
+                // `Camera.spin` holds the arithmetic, so the frame
+                // `gawp-cli run --at-seconds` renders is this turn and
+                // not a second account of it. See `CameraSpin.swift`.
+                engine.camera.spin(about: axis, forSeconds: dt)
                 engine.accumulation?.reset()
                 FrameCounter.shared.degreesTurned +=
-                    Double(r) * 180 / .pi
+                    Double(Spin.radians(forFrameOf: dt)) * 180 / .pi
             }
         }
         // Where the centre of the picture is. See

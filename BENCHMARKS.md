@@ -31713,3 +31713,239 @@ the engine saying it did NOT do it:
 A check that passes on the words "not measured" is the one this section of
 the README promised and did not have. One check per verb, asking for the
 number, the moved camera or the file, is what replaces it.
+
+## One check per verb, and what the second corpus bought — 2026-12-29 → 30
+
+The three README To-do items this run was given: close the refused and dead
+bands, a behavioural check for every verb, a second corpus written by
+somebody else. The section above is the third. This is the other two, the
+re-measurement of the third, and two measurements of the on-device model
+nobody had taken.
+
+### The check
+
+`scripts/verb_checks.py`, called by `scripts/language_coverage.py` before
+any band is counted. Each verb is asked its own question and answers `did`,
+`declined`, `silent` or `cannot`:
+
+| verbs | the question |
+|---|---|
+| `select` `show` `hide` `colour` `label` | its object selects atoms in a fixture (unchanged) |
+| `measure` `compute` `count` `compare` `align` `unalign` `annotate` `mutate` `sharpen` `re-resolve` `load` | the report gains a line for that verb with a number in it, that is not the sentence echoed back, and that does not say NOT |
+| `look at` `turn` `pan` `zoom` `clip` `slice` | the figure differs from the same script without the sentence (`scripts/figure_diff.py`, a floor above the 2-bytes-in-3.3-million two renders of one figure differ by) |
+| `spin` | the frame two seconds in has turned, and `spin nothing` leaves it at rest |
+| `export` | a file arrives, with the magic bytes of the format asked for, because the script asked |
+| `save` `use` | a saved view comes back and moves the picture; a session is written; a style is named or changes the picture |
+| `call` | the name resolves to the atoms it was given |
+| typed actions (`reset`, `show only …`, `zoom in`) | the command bar's script changes as it says (`gawp-cli typed`) |
+
+`declined` is any line carrying NOT MEASURED / NOT APPLIED / NOT RUN / NOT
+FOUND / NOT WRITTEN / NOT COMPUTED / NOT COUNTED / NOT DRAWN / REFUSED /
+`not applied` / RELEASED NOTHING. A declined sentence is in the DEAD band.
+That is the change: the old check counted those lines as evidence.
+
+`cannot` is narrow and named in the output: a load whose object holds a
+PDB, UniProt or EMDB accession (the gate is offline, R7), a panel of the
+app's window (the sequence, the Ramachandran plot), a turn of a whole
+circle. The first version of it was not narrow — any `load … NOT FOUND`
+counted — and it believed `get the area of the ligand`, which GAWP had read
+as `load the area…`. It requires an accession-shaped token now.
+
+### `fable-323`, before and after
+
+| | old harness, 1.103 | strict harness, 1.104 |
+|---|---:|---:|
+| understood | 313 · 96.9% | 320 · 99.1% |
+| — a selection resolved | 228 | 197 |
+| — the verb's own check | (65 "the figure changed") | 121 |
+| — not checkable | 20 | 2 |
+| refused | 6 · 1.9% | 2 · 0.6% |
+| dead | 4 · 1.2% | 1 · 0.3% |
+| silent | 0 | 0 |
+
+Left: `colour the surface by electrostatics` (dead, and it says so — a
+Poisson–Boltzmann solve GAWP does not have); `make it look nice` and `split
+the chains` (refused, both by a recorded ruling). Not checkable: `load the
+AlphaFold model for P69905` (the network) and `show the ramachandran plot`
+(a panel).
+
+What moved the 20 "on the parser's word" and the seven false passes, in the
+order the harness found them:
+
+- **`measure the angle between A, B and C` and `measure the dihedral …`
+  were NOT MEASURED.** They are measured: three points for an angle, four
+  for a dihedral, and `the dihedral of residue N` is that residue's φ and ψ
+  (`Measure.swift`, `MeasureDispatch.swift`, 30.62° between residues 72, 80
+  and 91 of 1ATP). The endpoints are not yet drawn on the figure; the number
+  is in the report.
+- **`spin` was "not applied — a still figure cannot spin" in the CLI.** True
+  of a still figure, and it meant nothing could check the verb. The app's
+  arithmetic moved into `Camera.spin` (`CameraSpin.swift`), and `gawp-cli
+  run --at-seconds N` renders the frame N seconds in with the same code the
+  draw loop calls. The app spun before and spins now; what changed is that
+  something can see it. `rock the model back and forth` did not parse.
+- **A script that said `export` wrote nothing unless the command line also
+  said `--export`.** `ImpliedExport` (GAWPStyle, so both binaries and the
+  tests read one rule): the last figure export in a script names the file.
+- **`compute SASA of the ligand` answered 15,573 Å² "over everything".** It
+  is scoped to its object now: 3 Å² over the ligand, and chain E (14,363)
+  plus chain I (1,210) is the 15,573 the whole structure gives, so the
+  parts are the whole's own atoms and not a second calculation.
+- **`show the map carved 2 Å around the ligand`** renders as `show the map
+  with 2 Å carve around the ligand` and the carve is applied.
+- **`extend the selection to whole residues`, `residues in the selection`**
+  resolve by `authAsymID` and residue number rather than refusing.
+- **`reset`, `show only X`, `zoom in`, two statements joined by `and`** are
+  the command bar's, not the parser's; `gawp-cli typed` runs the same
+  `CommandLayer.compile` the app does so they are checked rather than
+  assumed.
+
+### `docs-775`, re-measured
+
+| stratum | n | baseline | run C — first after the changes | run D — now |
+|---|---:|---:|---:|---:|
+| all | 775 | 31.7% | 38.8% (301) | 41.5% (322) |
+| plain English | 442 | 41.9% | 57.7% (255) | 62.0% (274) |
+| — odd-numbered (rules written against these) | 223 | 45.7% | 61.9% (138) | 65.0% (145) |
+| — even-numbered (unread until after run C) | 219 | 37.9% | **53.4% (117)** | 58.9% (129) |
+| PyMOL commands | 171 | 15.2% | 12.9% (22) | 12.9% (22) |
+| ChimeraX commands | 162 | 21.6% | 14.8% (24) | 16.0% (26) |
+| dead, all | | 14.6% | 18.2% (141) | 16.3% (126) |
+| — silent | | 0 | **5** | 0 |
+| refused, all | | 53.7% | 43.0% (333) | 42.2% (327) |
+
+**Run C is the measurement.** The rules in `ParserOtherViewers.swift` were
+written with only the odd-numbered English sentences on screen. The even
+half rose 15.5 points unread, the odd half 16.2 — the rules generalise
+about as well as they fit. I read the even half after run C, so run D is a
+tuned number and is labelled as one in the README.
+
+**The baseline column is the old harness**, which is why the two command
+strata fall: sixteen sentences it called understood are GAWP saying no.
+`view :ATP` → `look at :ATP` → *nothing in this structure is called
+':ATP'*. `rmsd #2@ca to #1@ca` → NOT MEASURED. They were never understood.
+Parser-only English refusals, which the harness change does not touch: 200
+→ 120 (run C) → 114.
+
+**The five silent sentences run C found**, each a line that reported
+success having done nothing, each fixed and re-run:
+
+| sentence | what happened | now |
+|---|---|---|
+| `close` | read as a bare `hide`: ran, changed 0.0000% of the figure, printed nothing | `close` is a reset word; a bare `show`/`hide`/`colour`/`label`/`select` says it names nothing |
+| `fit everything in the view` | parsed as an alignment with no target; nothing printed | `look at atoms` |
+| `superimpose the two structures`, `fit #2 in #1` | a one-sided `align` printed nothing in the CLI and `continue`d silently in the app | `NOT RUN — an alignment is of one structure TO another`, in both |
+| `save the coordinates as a PDB file` | saved a view called "the coordinates" | `export the structure as pdb`, 3,070 atoms written |
+
+Other defects the corpus found by being run rather than parsed:
+
+- `colour the surface in white` painted 3,070 atoms and printed, beside
+  that, *not applied — 'the surface' is not an atom selection*. The notice
+  also gates the app's model suggestions, so the system model could never
+  have suggested the sentence.
+- `sharpen the map` carried the same false notice.
+- `rewriteVerblessBackground` took any sentence ending in a colour word:
+  `show a in white` became `colour the background in show a in white`.
+- A structure loaded by path was addressable in the CLI only by the path:
+  `align 1ubq to 1atp` after `load fixtures/cif/1atp.cif` said *1atp was
+  never loaded*.
+- `export with transparent background` (once the rule above stopped
+  mangling it) wrote a white-ground figure and said nothing. Nothing reads
+  an export's `with` clause. Refused by `UnknownClause` now, and a refused
+  export implies no file.
+- `re-resolve the model` ran in the CLI and printed nothing; the app has
+  always said there is no such record. Found by the model measurement
+  below, not by either corpus.
+
+### Three rules I wrote tonight and took out again
+
+Recorded because each one raised the understood figure and each one was
+wrong, and the metric could not tell.
+
+| rule | what it did | what caught it |
+|---|---|---|
+| `conformer A` → `atoms with altloc A` | There is no such filter; an unknown `with` clause fails open, so it selected all 843 atoms of 1EJG where the answer is 637 | 388 `ConformerTests` failures. I had checked it on 1ATP, which has no alternate conformers |
+| `turn off shadows` → `show atoms without shadows` | Parses; prints `without shadows: not applied in v1`; figure identical (0.0 changed) | `AddDecorationTests` and `SwitchAndAlgebraTests`, which record a deliberate ruling. Only the ON half of the switch is kept |
+| `make it look nice` → `use the press style` | Contradicts a recorded ruling: `make` is not a synonym because no default would be honest | `StyleFirstTests`, `PlannerTests`. Reverted as the more specified option; put to Marc as a question |
+
+`turn on depth cue` went the same way for the same reason — `show atoms
+with depth cue` is refused when run.
+
+### The on-device model, measured twice
+
+The 200 English sentences the baseline grammar refused, put to each model
+once. "Parses" is the bar the app applies; the last two columns are mine.
+
+| | Apple FoundationModels (the app's `--translate`) | Qwen 1.7B translator (`gawp-cli translate`) |
+|---|---:|---:|
+| returned a line that parses | 111 | 94 |
+| returned nothing usable | 64 invalid, 5 echoes, 2 empty | 85 |
+| asked a question back (`ask:`) | 18 | — |
+| timed out (40 s / 45 s) | 0 | 21 |
+| mean time per call | 2.2 s | 14.0 s |
+| of the parsing lines, GAWP does it (verb checks) | 74 of 111 (one of them a whole-circle turn the check cannot see) | not run |
+| of the parsing lines, means what was asked (my reading) | 33 | about 15 |
+
+So the system model offers a suggestion for 56 in 100 refused sentences and
+the suggestion is the one meant for about 17. Of the 114 sentences STILL
+refused after tonight's rules, it offers a parsing line for 50, and by my
+reading no more than 5 of those mean what was asked. The rules took the
+sentences the model could do; what is left is what neither can.
+
+What the wrong ones look like matters more than the count:
+
+| asked | suggested |
+|---|---|
+| `restore the view named side` | `save the view as side` — the opposite, and it overwrites the view |
+| `save just the waters to a file` | `hide the water` |
+| `select the atoms named CA, CB, CG and CD` | `show atoms named CA and …` — right atoms, wrong verb |
+| `hide the protein atoms` | `hide the atoms` — wider than asked |
+| `undo the last action` | `unalign the last action` |
+| `color the carbons of ATP salmon` | `colour atoms named CA in light pink` |
+
+A suggestion is never applied for the user, which is the design holding.
+But a parse is not evidence of meaning, and the parse is all that stands
+between these and the suggestion row.
+
+The Qwen translator's failure has one shape: **all 22 answers that took
+longer than 20 s are the sentence with its distinguishing clause missing**
+(`measure the distance between atom NZ…` → `measure the distance`). A
+constrained decode that stalls stops at the last complete statement, and
+the last complete statement is a WIDER one.
+
+**What would use the model better** — a list for Marc, nothing here is
+built:
+
+1. **Validate a suggestion by doing it, not by parsing it.** The verb
+   checks exist now. A suggestion that parses and is then declined (37
+   of 111) should never be shown.
+2. **A content-fidelity guard.** Every identifier in the request — residue
+   numbers, chain letters, atom names, ligand codes, quantities — must
+   survive into the suggestion, and the verb class must not flip (`restore`
+   ≠ `save`, `select` ≠ `show`). Cheap, deterministic, and it removes four
+   of the six rows above.
+3. **Retrieve, don't recite.** The prompt carries a fixed set of few-shot
+   pairs. The two corpora are now 1,098 sentences with a canonical line for
+   each one GAWP understands; the nearest five to the request are better
+   examples than any fixed five.
+4. **Use `ask:` on purpose.** The system model already answers with a
+   question 18 times in 200, mostly malformed. When two candidates both
+   resolve, showing both is the honest answer.
+5. **A latency cap on the Qwen path.** A slow answer is a cut answer; drop
+   anything past the cap rather than show it.
+6. **One warm process.** Every call reloads the model.
+7. **Hold out half of anything tuned.** The odd/even split cost nothing and
+   is the only reason run C means anything.
+8. **Track it.** Neither number above is gated. A fixed set of refused
+   sentences with the meant answer written beside each is the missing
+   instrument; my reading of 111 lines is not one.
+
+### What was run
+
+| check | result |
+|---|---|
+| `./scripts/test-fast.sh`, all eight bundles | 3,692 tests, 0 failures, every bundle rc 0 |
+| `fable-323` on 1ATP | 320 / 1 / 2, 0 silent |
+| `docs-775` on 1ATP | 322 / 126 / 327, 0 silent |
+| the system model's 111 parsing suggestions, as a corpus | 74 done, 37 declined or empty, 0 silent (2 silent on the first run: `re-resolve the model`, fixed; a 360° turn, the check's own) |
+| inverted, each once | `conformer A` on 1EJG 843 → 637; `turn off shadows` figure changed 0.0; bare `hide` changed 0.0000 and now prints; `re-resolve` of a frozen annotation prints "1 frozen statement(s) recomputed" and of nothing prints RELEASED NOTHING |

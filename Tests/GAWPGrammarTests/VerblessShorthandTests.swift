@@ -79,8 +79,15 @@ struct VerblessShorthandTests {
     /// **ONLY WHEN IT IS THE WHOLE STATEMENT.** `rainbow the protein` is not
     /// English, and a word that merely BEGINS a longer sentence is left to
     /// the grammar — the test is length, not prefix.
+    ///
+    /// **`rainbow the protein` LEFT THIS LIST ON 2026-12-29.** It is not
+    /// English and it is ChimeraX: `rainbow` is that viewer's command, the
+    /// documentation corpus has it, and `OtherViewersWordsTests` asserts
+    /// what it becomes. The claim here is about THIS rule and still holds
+    /// for it — the bare-property rule does not fire on a prefix — which
+    /// `b-factor the ligand` shows, and a second property word beside it.
     @Test("a property word that starts a longer sentence is untouched",
-          arguments: ["rainbow the protein", "b-factor the ligand"])
+          arguments: ["hydrophobicity the protein", "b-factor the ligand"])
     func notAPrefix(_ said: String) {
         #expect(throws: GrammarError.self) { try Canon.parse(said) }
     }

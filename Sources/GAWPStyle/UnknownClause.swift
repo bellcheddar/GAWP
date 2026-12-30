@@ -44,6 +44,11 @@ public enum UnknownClause {
     /// Returns the CLI's own sentences verbatim, because they are good and
     /// because two binaries explaining one refusal differently is the
     /// divergence this type exists to end.
+    /// What an export is whether or not it is asked for.
+    static let exportIsAlready: Set<String> = [
+        "with ray tracing", "with raytracing", "with path tracing",
+    ]
+
     public static func refusal(for statement: Statement) -> String? {
         let noun = statement.object?.text ?? "atom"
         if [.show, .colour].contains(statement.verb),
@@ -72,6 +77,24 @@ public enum UnknownClause {
         // refused, not dropped. See `AlignmentClause.swift` for what four
         // identical RMSDs looked like before it was.
         if let why = AtomSelector.refusal(for: statement) { return why }
+        // **AND `export … with <anything>`, 2026-12-29.** §4's export is
+        // `export [at WxH] [as FORMAT]`, with a resolution and a target:
+        // no `with`. The clause parses, because `with` takes any words,
+        // and nothing reads it — `export with transparent background`
+        // wrote a figure on a white ground and printed no line about the
+        // half of the sentence it had dropped. `with ray tracing` is the
+        // one that is true whatever is done about it: an export is traced.
+        if statement.verb == .export,
+           let bad = statement.modifiers.first(where: {
+               $0.kind == .withDecoration
+                   && !exportIsAlready.contains($0.canonical.lowercased()) }) {
+            return "`\(bad.canonical)` is not something an export takes, so "
+                 + "the figure would have been written without it and "
+                 + "called done. An export takes a size (`at 1200x900`), a "
+                 + "resolution (`at 600 dpi`), a format (`as pdf`) and a "
+                 + "file (`to figure.png`). The ground is its own "
+                 + "statement: `colour the background in white`."
+        }
         return nil
     }
 }

@@ -27,9 +27,17 @@ public enum UnappliedStatements {
     public struct Notice: Sendable, Equatable {
         public let verb: String
         public let reason: String
-        public init(verb: String, reason: String) {
+        /// **THE STATEMENT ASKED FOR WHAT IS ALREADY THE CASE.** `show the
+        /// biological assembly` on a structure whose assembly is the
+        /// deposited chains: nothing changes because nothing needs to, and
+        /// "not applied" beside a figure that shows exactly what was asked
+        /// for reads as a failure. The reason is the same sentence; only
+        /// the tag differs.
+        public let alreadySo: Bool
+        public init(verb: String, reason: String, alreadySo: Bool = false) {
             self.verb = verb
             self.reason = reason
+            self.alreadySo = alreadySo
         }
     }
 
@@ -66,10 +74,15 @@ public enum UnappliedStatements {
                 // is worse wrong than absent.
                 out.append(Notice(
                     verb: "spin",
+                    // **THIS PROMISED `export … as movie`, WHICH DOES NOT
+                    // PARSE** — "Expected a format, found movie" — and never
+                    // did. A refusal that names a way out has to name one
+                    // that exists, so it names the two that do.
                     reason: "a still figure cannot spin. It turns in the "
-                        + "app's viewport, and `export … as movie` is the "
-                        + "route to a moving file; everything else in this "
-                        + "script was applied."))
+                        + "app's viewport, and `gawp-cli run --at-seconds "
+                        + "<n>` renders the frame that many seconds into "
+                        + "the turn; everything else in this script was "
+                        + "applied."))
             }
         }
         return out
@@ -137,7 +150,9 @@ public enum UnappliedStatements {
         notices.map { n in
             let tag = n.verb.padding(toLength: max(9, n.verb.count),
                                      withPad: " ", startingAt: 0)
-            return "\(tag) not applied — \(n.reason)"
+            return n.alreadySo
+                ? "\(tag) already so — \(n.reason)"
+                : "\(tag) not applied — \(n.reason)"
         }
     }
 }
@@ -237,6 +252,23 @@ extension UnappliedStatements {
             if st.verb == .select,
                let t = st.object?.text.lowercased(),
                t == "nothing" || t == "none" { continue }
+            // **A VERB WITH NOTHING AFTER IT.** `hide`, on its own, parses.
+            // It ran, changed no pixel (0.0000% of the figure) and printed
+            // no line; so did `show`, `colour`, `label` and `select`. The
+            // documentation corpus reached it through `close`, which is
+            // `hide` to GAWP. A statement with a clause and no object is a
+            // different thing — `show, 50% transparent` is about what is
+            // on screen — so this is only the bare verb.
+            if st.object == nil, st.modifiers.isEmpty, st.verbPhrase == nil,
+               [.show, .hide, .colour, .label, .select].contains(st.verb) {
+                let verb = st.verb.rawValue
+                out.append(Notice(
+                    verb: verb,
+                    reason: "`\(st.render())` names nothing to \(verb), so "
+                        + "the figure is as it was — `\(verb) the ligand` "
+                        + "names something, and `atoms` is everything"))
+                continue
+            }
             guard let object = st.object else { continue }
             // **VERBS WHOSE OBJECT NAMES A KIND, NOT A SELECTION.** `compute
             // the solvent accessible surface` names what to compute and
@@ -286,6 +318,39 @@ extension UnappliedStatements {
             // the CLI use, which is why `declaredGround` is a shared
             // predicate too.
             if SceneState.namesSymmetryMates(st) { continue }
+            // **AND THE THREE OTHER THINGS A `show` DRAWS THAT ARE NOT
+            // ATOMS.** The comment above was written for the symmetry
+            // mates and the same defect stayed for the rest: `show the
+            // unit cell` printed *not applied — 'the unit cell' is not an
+            // atom selection… `show the unit cell` turns it on* directly
+            // above `cell      the unit cell composited, 3996 pixels`. The
+            // map did the same above its `mesh` line. Each of these has a
+            // renderer that reports for itself, including when it has
+            // nothing to draw, so this reporter has nothing true to add.
+            if [.show, .hide, .sharpen, .slice].contains(st.verb),
+               case .noun(let n) = object,
+               [.map, .differenceMap, .unitCell, .ramachandran]
+                   .contains(n.entity) { continue }
+            // **A STYLE MADE TRANSPARENT IS APPLIED TO THE STYLE.** `show
+            // the surface, 50% transparent` printed *not applied — 'the
+            // surface' is not an atom selection* above `transparent the
+            // surface at 50% · 688 pixels blended`.
+            if st.verb == .show, SceneState.namesAStyle(object.text) != nil,
+               st.modifiers.contains(where: { $0.kind == .transparency }) {
+                continue
+            }
+            // **AND SO IS A STYLE THAT IS COLOURED.** `colour the surface
+            // by hydrophobicity` printed *not applied — 'the surface' is
+            // not an atom selection* two lines above `colour by
+            // hydrophobicity → 4 distinct over 3070 atoms`. The colour
+            // reporter says what was painted and on how many atoms, and
+            // says NOT DRAWN or NOT APPLIED itself when it was not — so
+            // there is nothing true for this one to add. It also decided
+            // whether the model's suggestion was offered: with this line
+            // present, `colour the surface by …` could never be suggested.
+            if st.verb == .colour, SceneState.namesAStyle(object.text) != nil {
+                continue
+            }
             if st.verbPhrase != nil { continue }   // `call that X` names
             // **THE STATEMENT'S OWN RECORD TRAVELS WITH IT.** §6: a
             // frozen binding answers where today's resolver refuses, so the
@@ -306,9 +371,14 @@ extension UnappliedStatements {
                     reason: "`\(object.text)` selects no atoms, so "
                         + "`\(st.render())` left the figure as it was"))
             case .refused(let why):
+                // The engine's own two sentences for an assembly that is
+                // on screen both say `already`; see `Notice.alreadySo`.
+                let assembly = object.text.lowercased().contains("assembly")
                 out.append(Notice(
                     verb: st.verb.rawValue,
-                    reason: "`\(st.render())` — \(why)"))
+                    reason: "`\(st.render())` — \(why)",
+                    alreadySo: st.verb == .show && assembly
+                        && why.contains("already")))
             case .count:
                 continue
             }

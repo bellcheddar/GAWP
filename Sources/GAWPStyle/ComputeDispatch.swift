@@ -60,12 +60,25 @@ public enum ComputeDispatch {
     public static func evaluate(_ statement: Statement,
                                 in s: Structure) -> Result? {
         guard statement.verb == .compute else { return nil }
-        let kind = (statement.object?.text ?? "").lowercased()
+        var kind = (statement.object?.text ?? "").lowercased()
         // BOTH MODIFIER KINDS. See the note above: `for <noun>` arrives as
         // `.forDuration`, so reading `.forTarget` alone loses the scope.
-        let forNoun = statement.modifiers
+        var forNoun = statement.modifiers
             .first { $0.kind == .forTarget || $0.kind == .forDuration }?
             .operands.first
+        // **AND `of X`, WHICH IS HOW IT IS USUALLY SAID.** `compute SASA of
+        // the ligand` has no modifier at all: the scope is inside the
+        // object, as `SASA of the ligand`. So the third spelling of one
+        // scope did what the note above says the second one used to —
+        // printed the whole structure's 15,573 Å² for the ligand, for
+        // chain E and for everything, with "over everything" beside it.
+        // Found 2026-12-29 by the coverage check asking for a number that
+        // changes when the sentence does.
+        if forNoun == nil, let of = kind.range(of: " of ") {
+            let original = statement.object?.text ?? ""
+            forNoun = String(original[of.upperBound...])
+            kind = String(kind[..<of.lowerBound])
+        }
         let engine = SelectionEngine(structure: s)
         let sel: Selection? = forNoun.flatMap { noun in
             (try? Canon.parse("select \(noun)"))
@@ -73,9 +86,24 @@ public enum ComputeDispatch {
                 .flatMap { try? engine.resolve($0) }
         }
         let scopeText = forNoun ?? "everything"
+        // **A SCOPE THAT NAMES NOTHING IS NOT THE WHOLE STRUCTURE.** With
+        // `sel` nil every branch below falls back to all atoms and prints
+        // the scope's NAME beside that number: `SASA 15573 Å² over the
+        // foo`. R2's plausible wrong answer, with a label on it.
+        if let forNoun, sel == nil || sel?.count == 0 {
+            return Result(
+                summary: "\(statement.render()) NOT RUN — `\(forNoun)` "
+                    + "selects no atoms in this structure, so there is "
+                    + "nothing to compute it over",
+                method: "no scope, so no number",
+                scope: forNoun)
+        }
 
         switch kind {
-        case let k where k.contains("sasa") || k.contains("accessib"):
+        // `the surface area` is SASA too: it is what the phrase means to
+        // the people who say it, and the method line says which area.
+        case let k where k.contains("sasa") || k.contains("accessib")
+            || k.contains("surface area"):
             let area = ShrakeRupley.compute(s)
             let total = sel.map { picked in
                 (0..<s.atomCount).filter(picked.contains)

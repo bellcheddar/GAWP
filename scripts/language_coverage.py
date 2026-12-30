@@ -56,6 +56,8 @@ import tempfile
 # Verbs whose object is an atom selection, so a resolution of nothing means
 # the sentence did nothing. `compute` and `measure` name a KIND, `load` a
 # file, the camera verbs a viewpoint.
+import verb_checks
+
 SELECTION_VERBS = ("select ", "show ", "hide ", "colour ", "label ")
 
 # **EVERY COMMITTED FIXTURE, in the order most likely to satisfy a sentence
@@ -95,7 +97,11 @@ PRONOUNS = (" it", " them", " that", " those", " these")
 
 def needs_an_antecedent(line: str) -> bool:
     low = line.lower()
+    # `the selection` is a second antecedent: `select atoms not in
+    # selection` is what `invert the selection` becomes, and against a
+    # structure with nothing selected it can only refuse.
     return (low.endswith(PRONOUNS) or " it " in low or " them " in low
+            or re.search(r"\bselection\b", low) is not None
             or low in ("select nothing", "select none"))
 
 
@@ -149,6 +155,11 @@ def resolve(cli: str, structure: str, line: str, png: str) -> tuple[int, bool]:
     # nouns kept here, so a noun added tomorrow is classified by the code
     # that knows.
     if "is not an atom selection" in o:
+        return -2, True
+    # The assembly that is already on screen is not atoms either — "they
+    # are instances rather than atoms" — and the engine says it in a
+    # different sentence. The scene check then asks the report.
+    if "is what you are already looking at" in o or "is already drawn" in o:
         return -2, True
     return n, spoken
 
@@ -220,60 +231,18 @@ def render_of(cli: str, said: str) -> tuple[bool, list[str]]:
 
 # **WHAT A STATEMENT DID, asked of the figure rather than of the parser.**
 #
-# The band below this comment exists because `SELECTION_VERBS` covers five
-# verbs and the corpus uses twenty-seven. For the other twenty-two the
-# harness had no question to ask beyond "did it parse", and on 2026-12-18
-# that turned out to be 70 of 272 sentences — a quarter of the headline.
-# `count` was genuinely silent on the script path and nobody knew.
+# **THE BEHAVIOURAL BAND LIVES IN `verb_checks.py` NOW.**
 #
-# **THE CHECK IS DIFFERENTIAL, and that is the whole design.** A list of
-# evidence prefixes to grep for would pass vacuously: every render prints
-# `wrote <file>`, so any sentence at all would "report". Instead a BASELINE
-# script is rendered once, and a sentence is checked by rendering the same
-# script with that sentence added and requiring at least one line the
-# baseline did not produce. A sentence that changes nothing produces
-# nothing new, and the method cannot pass it.
+# From 2026-12-18 to 2026-12-29 this file held a DIFFERENTIAL: a sentence
+# had "done something" if the report gained a line the baseline lacked.
+# It replaced "it parsed" and was a real improvement — it found `count`
+# silent on the script path. It was also satisfied by the line `NOT
+# MEASURED: GAWP does not compute a dihedral yet`, which is the engine
+# saying no. Seven of the 65 sentences it passed were that.
 #
-# Numbers are normalised to `#` before comparison, because `settle 20
-# samples in 1.31s` is a different string on every run and the same fact.
-# That is also why a `count` of a different number counts as new: the
-# baseline has no `count` line at all.
-NUMBERS = re.compile(r"[\d.]+")
-
-
-def shape_of(lines: list[str]) -> set[str]:
-    """The lines with every number replaced, so timings do not read as news."""
-    return {NUMBERS.sub("#", ln.rstrip()) for ln in lines if ln.strip()}
-
-
-def executed(cli: str, structure: str, out_dir: str,
-             extra: list[str], stem: bool = False) -> tuple[bool, list[str]]:
-    """Render a script and return (it ran, the lines it printed).
-
-    **`--out` IS WHAT MAKES IT RUN.** `executeScript` is reached only when
-    an output path is given; `gawp-cli run` without one parses and reports
-    a count, and `--report` alone is inert. So a behavioural check has to
-    render, and this is the cheapest honest form of it: 1.6s a sentence on
-    the release build, against 93s on a debug build, which is the
-    difference between a check that runs in the gate and one that does not.
-    """
-    script = os.path.join(out_dir, "probe.gawp")
-    # **A STEM WITH NO EXTENSION LETS THE SCRIPT'S OWN CLAUSE DECIDE.** With
-    # one, the path wins and an `export as …` sentence can change nothing.
-    png = os.path.join(out_dir, "probe" if stem else "probe.png")
-    with open(script, "w", encoding="utf-8") as fh:
-        fh.write("load %s\n" % structure)
-        fh.write("show the protein as cartoon\n")
-        for line in extra:
-            fh.write(line + "\n")
-    try:
-        r = subprocess.run([cli, "run", script, "--export", "nature-single",
-                            "--out", png],
-                           capture_output=True, text=True, timeout=300)
-    except subprocess.TimeoutExpired:
-        return False, ["timed out"]
-    out = (r.stdout or "") + (r.stderr or "")
-    return r.returncode == 0, out.splitlines()
+# One check per verb replaced it. The differential is gone rather than
+# kept as a fallback, because a fallback that accepts anything is where
+# the next verb without a check would quietly land.
 
 
 def main() -> int:
@@ -314,6 +283,13 @@ def main() -> int:
         if others:
             elsewhere.append(said)
             understood.append(said)
+            # Checked below when every structure it names is a committed
+            # fixture — `gawp-cli run` resolves `load 1crn` on disk and
+            # never fetches, so R7 is not in question for those.
+            have = {os.path.basename(f).split(".")[0].lower()
+                    for f in os.listdir("fixtures/cif")}
+            if all(a in have for a in others):
+                parse_only.append(said)
             continue
         # **A SENTENCE THAT EXPANDS TO SEVERAL LINES IS ALIVE IF ANY OF THEM
         # IS.** `show only the ligand` is a hide and a show; the hide
@@ -366,6 +342,11 @@ def main() -> int:
         if not_atoms:
             understood.append(said)
             scene_level.append(said)
+            # **AND THEN ASKED WHETHER THE PICTURE CHANGED.** "Not made of
+            # atoms" was where a sentence went to be believed: `colour the
+            # surface by electrostatics` printed NOT DRAWN and was counted
+            # understood here for 14 sentences in 323.
+            parse_only.append(said)
             continue
         if alive:
             understood.append(said)
@@ -394,27 +375,79 @@ def main() -> int:
             silent.append((said, text))
 
     n = len(rows)
+
+    # **THE BEHAVIOURAL PASS — ONE CHECK PER VERB**, 2026-12-29.
+    #
+    # See `verb_checks.py` for why the differential it replaces was not a
+    # check. It runs BEFORE the bands are printed, because it changes
+    # them: a sentence GAWP parsed and then declined to do is not
+    # understood, and until today it was counted as if it were.
+    no_check, no_verb = verb_checks.missing(cli)
+    if no_check or no_verb:
+        print("error: the verbs and their checks disagree. No check for: "
+              "%s. A check for no verb: %s. Every verb gets one, or the "
+              "understood band has a hole in it again."
+              % (no_check or "none", no_verb or "none"), file=sys.stderr)
+        return 1
+    did, declined, quiet, cannot_run = [], [], [], []
+    per_verb: dict[str, list[int]] = {}
+    if parse_only:
+        bench = verb_checks.Bench(cli, structure, os.getcwd())
+        try:
+            for said in parse_only:
+                _, canon = render_of(cli, said)
+                verdict, why, verb = bench.check(
+                    said, canon,
+                    antecedent=any(needs_an_antecedent(l) for l in canon))
+                tally = per_verb.setdefault(verb, [0, 0, 0, 0])
+                if verdict == "did":
+                    did.append((said, why)); tally[0] += 1
+                elif verdict == "declined":
+                    declined.append((said, why)); tally[1] += 1
+                elif verdict == "silent":
+                    quiet.append((said, why)); tally[2] += 1
+                else:
+                    cannot_run.append((said, why)); tally[3] += 1
+        finally:
+            bench.close()
+    # A sentence GAWP declined, or did nothing with, leaves the understood
+    # band for the dead one — which is where a selection that selects
+    # nothing has always gone, and for the same reason: a structural
+    # biologist wrote it and GAWP would not draw it.
+    not_done = {s for s, _ in declined} | {s for s, _ in quiet}
+    understood = [s for s in understood if s not in not_done]
+    selects_nothing = len(dead)
+    for said, why in declined:
+        dead.append((said, why))
+    for said, why in quiet:
+        dead.append((said, why))
+        silent.append((said, why))
+
     # Every sentence and the band it landed in, for whoever is about to
     # work on the grammar and needs the list rather than two examples of
     # each reason. Written only when asked for; the gate does not ask.
     dump = os.environ.get("GAWP_COVERAGE_DUMP")
     if dump:
-        dead_set = {s for s, _ in dead}
+        dead_why = dict(dead)
         why = dict(refused)
         with open(dump, "w", encoding="utf-8") as fh:
-            for said in rows:
+            for number, said in enumerate(rows, 1):
                 band = ("refused" if said in why
-                        else "dead" if said in dead_set else "understood")
-                fh.write("%s\t%s\t%s\t%s\n" % (
-                    band, stratum_of.get(said, "-"), said,
-                    why.get(said, "")))
+                        else "dead" if said in dead_why else "understood")
+                fh.write("%s\t%s\t%d\t%s\t%s\n" % (
+                    band, stratum_of.get(said, "-"), number, said,
+                    why.get(said) or dead_why.get(said, "")))
     print("corpus      %s — %d sentences" % (corpus, n))
     print("structure   %s (for the resolve check)" % structure)
     print()
-    print("understood  %4d  %5.1f%%   the parser accepts it" % (
+    print("understood  %4d  %5.1f%%   parsed, and GAWP did it" % (
         len(understood), 100 * len(understood) / n))
-    print("dead        %4d  %5.1f%%   selects nothing in ANY fixture" % (
+    print("dead        %4d  %5.1f%%   parsed, and GAWP did not do it" % (
         len(dead), 100 * len(dead) / n))
+    print("  of those  %4d          select nothing in ANY fixture"
+          % selects_nothing)
+    print("  of those  %4d          GAWP said it would not: not measured, "
+          "not applied, not found" % len(declined))
     print("  of those  %4d          silently — reported success having done "
           "nothing" % len(silent))
     print("refused     %4d  %5.1f%%   not understood; reaches the model" % (
@@ -425,163 +458,79 @@ def main() -> int:
           "elsewhere" % (len(absent), os.path.basename(structure)))
     print("            %4d          understood, not made of atoms (a "
           "decoration, an overlay, the ground)" % len(scene_level))
-    print("            %4d          UNCHECKED: parsed, and nothing here "
-          "asked whether GAWP did it" % len(parse_only))
-    # **THE BEHAVIOURAL PASS**, 2026-12-18. See `executed` above for why it
-    # renders and why it is differential.
+    print("            %4d          understood on the verb's own check: a "
+          "number, a moved picture, a file, a bound name" % len(did))
+    print("            %4d          understood on the parser's word, because "
+          "this machine cannot ask (named below)" % len(cannot_run))
     if stratum_of:
         dead_set = {s for s, _ in dead}
         refused_set = {s for s, _ in refused}
         print()
-        print("by stratum  %-5s %5s %11s %6s %8s" % (
+        print("by stratum  %-9s %5s %11s %6s %8s" % (
             "", "n", "understood", "dead", "refused"))
-        for name in sorted(set(stratum_of.values())):
-            mine = [r for r in rows if stratum_of.get(r) == name]
+
+        def row(name, mine):
+            if not mine:
+                return
             d = sum(1 for r in mine if r in dead_set)
             f = sum(1 for r in mine if r in refused_set)
             u = len(mine) - d - f
-            print("stratum     %-5s %5d %5d %4.1f%% %6d %8d" % (
+            print("stratum     %-9s %5d %5d %4.1f%% %6d %8d" % (
                 name, len(mine), u, 100 * u / len(mine), d, f))
-    did, said_nothing, cannot_run = [], [], []
-    if parse_only:
-        ran, base = executed(cli, structure, out_dir, [])
-        baseline = shape_of(base)
-        if not ran:
-            print("error: the baseline script did not run, so no sentence "
-                  "below can be checked against it", file=sys.stderr)
-            return 1
-        for said in parse_only:
-            _, canon_lines = render_of(cli, said)
-            # **ANSWERED BEFORE THE PARSER, so there is no statement to
-            # run.** `undo`, `pan left` and `show the sequence` are handled
-            # by the command bar; a script containing one does not parse,
-            # and the app is the only place they could be checked. Named
-            # rather than counted as silent, because a limit of this
-            # harness is not a defect of the language.
-            if not canon_lines:
-                cannot_run.append((said, "answered by the command bar, "
-                                         "so a script cannot carry it"))
-                continue
-            # **R7: NO NETWORK IN A CHECK.** `fetch 1atp from the pdb`
-            # would reach outside the machine, which this repository does
-            # not do from a build or a test. The sentence is fine; the
-            # check cannot be the thing that proves it.
-            joined = " ; ".join(canon_lines).lower()
-            if "fetch" in joined or "from the pdb" in joined:
-                cannot_run.append((said, "would fetch over the network, "
-                                         "which R7 forbids here"))
-                continue
-            head = canon_lines[0].lower()
-            # **IT ASKS FOR THE RENDER THIS CHECK ALREADY FORCES.** A
-            # figure-export sentence cannot add a line the baseline lacks,
-            # because `--out` makes the baseline export too — so the
-            # differential finds nothing and the sentence looks silent
-            # while being the one thing that demonstrably worked. Ten of
-            # the first twenty "silent" sentences were this artifact, and
-            # reporting them would have been a worse number than the one
-            # this band replaced.
-            #
-            # Narrow on purpose: `export the structure as pdb` and `save
-            # the session` are NOT figure exports — they write coordinates
-            # and a session file, and both turned out to write nothing at
-            # all, which is a real finding and stays one.
-            if head.startswith("export") and "the structure" not in head:
-                cannot_run.append((said, "asks for the png this check "
-                                         "already writes — a no-op, not a "
-                                         "silence; see the control below"))
-                continue
-            # **ITS EFFECT APPEARS ON A LATER STATEMENT.** `call that the
-            # site` binds a name; nothing shows until something uses it.
-            # Run alone it looks silent, and it is not: with `colour the
-            # site red` after it, 31 atoms take the colour.
-            if head.startswith("call "):
-                cannot_run.append((said, "binds a name; the effect shows "
-                                         "on a later statement"))
-                continue
-            ok, lines = executed(cli, structure, out_dir, [said])
-            if not ok:
-                cannot_run.append((said, "the script did not run"))
-                continue
-            fresh = shape_of(lines) - baseline
-            if fresh:
-                did.append((said, sorted(fresh)[0]))
-            else:
-                said_nothing.append(said)
-        print("            %4d          of those, DID something the "
-              "baseline did not" % len(did))
-        print("            %4d          of those, executed and printed "
-              "NOTHING new" % len(said_nothing))
-        print("            %4d          of those, this harness cannot run "
-              "(named below)" % len(cannot_run))
-        # **THE POSITIVE CONTROL FOR THE EXPORT GROUP.**
-        #
-        # Ten sentences above are excluded for asking GAWP to export a
-        # figure while this check is already exporting one. That reason is
-        # only honest if the export STATEMENT can still be shown to do
-        # something, or "excluded" quietly becomes "unchecked for ever".
-        #
-        # It can, and the way to see it is to stop overriding it: `--out`
-        # with an extension decides the format and the script's clause is
-        # ignored — "the PATH wins", which ExecuteScript says in those
-        # words. Given a stem with NO extension the clause decides, so
-        # `export as svg` writes a vector figure where the baseline writes
-        # a png. That is why the ten are no-ops rather than silences: they
-        # all ask for the png they were going to get anyway.
-        ran_svg, svg_lines = executed(cli, structure, out_dir,
-                                      ["export as svg"], stem=True)
-        # **THE `wrote` LINE, NOT ANY MENTION OF SVG.** The first version of
-        # this control asked whether "svg" appeared anywhere, and it passed
-        # in BOTH directions — because the overridden case says so out
-        # loud: *the script says `as svg` and --out names `.png`; the PATH
-        # wins, writing png*. A control that cannot fail is the thing this
-        # whole band was built to stop, and it was caught by inverting it
-        # rather than by reading it.
-        wrote = [ln for ln in svg_lines if ln.startswith("wrote")]
-        vector = any("svg" in ln.lower() for ln in wrote)
-        print("            %4s          control: an export statement that "
-              "asks for a DIFFERENT format is obeyed"
-              % ("ok" if ran_svg and vector else "FAILED"))
-        if not (ran_svg and vector):
-            print("error: `export as svg` did not produce a vector figure, "
-                  "so the ten sentences excluded above as no-ops cannot be "
-                  "called no-ops", file=sys.stderr)
-            return 1
+        for name in sorted(set(stratum_of.values())):
+            row(name, [r for r in rows if stratum_of.get(r) == name])
+        # **THE HALF THAT WAS NOT TUNED ON.** Rules were written against
+        # the odd-numbered English sentences and the even-numbered ones
+        # were left alone, so the second row says whether a rule family
+        # generalises or merely memorised its examples. Numbered by
+        # position in the file, which never changes.
+        english = [(k, r) for k, r in enumerate(rows, 1)
+                   if stratum_of.get(r) == "EN"]
+        row("EN tuned", [r for k, r in english if k % 2 == 1])
+        row("EN held", [r for k, r in english if k % 2 == 0])
+    if per_verb:
+        print()
+        print("one check per verb — what each was asked, and how the "
+              "sentences that reached it fared:")
+        print("  %-11s %4s %8s %6s %6s   %s" % (
+            "", "did", "declined", "silent", "cannot", "the question"))
+        for verb in sorted(per_verb, key=lambda v: -sum(per_verb[v])):
+            a, b, c, d = per_verb[verb]
+            asked = verb_checks.VERBS.get(verb, ("", "the command bar "
+                                                 "changes the script as it says"))[1]
+            print("  %-11s %4d %8d %6d %6d   %s" % (verb, a, b, c, d, asked))
+        unused = sorted(v for v in verb_checks.VERBS
+                        if v not in per_verb
+                        and verb_checks.VERBS[v][0] != "resolve")
+        if unused:
+            print("  no sentence in this corpus reached: %s"
+                  % ", ".join(unused))
     print()
-    if said_nothing:
-        print("executed and said nothing — the silent band, by verb:")
-        for item in said_nothing:
-            print("  %s" % item)
+    if declined:
+        print("parsed, and GAWP said it would not:")
+        for said, why in declined:
+            print("  %-44s %s" % (said[:44], why[:110]))
+        print()
+    if quiet:
+        print("parsed, and nothing happened — the silent band:")
+        for said, why in quiet:
+            print("  %-44s %s" % (said[:44], why[:110]))
         print()
     if cannot_run:
-        print("not checkable here, each with its reason:")
+        print("understood on the parser's word — not checkable here, each "
+              "with its reason:")
         for item, why in cannot_run:
             print("  %-46s %s" % (item[:46], why))
-        print()
-    if parse_only:
-        # Grouped by the canonical verb, because the work of checking them
-        # is per-verb: a measurement has to return a number, a camera has
-        # to move, a map has to arrive.
-        by_verb = {}
-        for said in parse_only:
-            _, lines = render_of(cli, said)
-            head = (lines[0].split(" ")[0] if lines else "?")
-            by_verb.setdefault(head, []).append(said)
-        print("unchecked by this harness, grouped by the verb that would "
-              "have to be checked:")
-        for head in sorted(by_verb, key=lambda k: -len(by_verb[k])):
-            group = by_verb[head]
-            print("  %4d  %s" % (len(group), head))
-            for said in group[:3]:
-                print("          e.g. %s" % said)
         print()
     if absent:
         print("absent from this structure, satisfied by another fixture:")
         for said, where in absent:
             print("  %-44s → %s" % (said[:44], where))
         print()
-    if dead:
-        print("the dead ends — no committed fixture satisfies these:")
-        for said, text in dead:
+    if selects_nothing:
+        print("the dead ends that select nothing — no committed fixture "
+              "satisfies these:")
+        for said, text in dead[:selects_nothing]:
             mark = "SILENT" if (said, text) in silent else "said so"
             print("  %-6s  %-38s → %s" % (mark, said[:38], text[:38]))
         print()
