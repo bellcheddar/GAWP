@@ -327,14 +327,11 @@ public enum Canon {
            let (size, _) = FigureSize.read(m),
            let word = said.split(separator: " ").last.map(String.init),
            let r = size.from(word: word) {
-            let unit = size == .stickRadius
-                ? " Å" : " of the van der Waals radius"
-            let noun = size == .stickRadius ? "stick" : "sphere"
             st.supplied.append("no number was said, so `\(word)` was read as "
-                + "\(Parser.oneDecimal2(r))\(unit) against the usual "
-                + "\(Parser.oneDecimal2(size.usual)), for every \(noun) in "
-                + "the figure — say a number to choose: `show atoms with "
-                + "\(size.name) \(size == .stickRadius ? "0.3" : "0.5")`")
+                + "\(Parser.oneDecimal2(r))\(size.unit) against the usual "
+                + "\(Parser.oneDecimal2(size.usual)), for every "
+                + "\(size.noun) in the figure — say a number to choose: "
+                + "`show atoms with \(size.name) \(size.example)`")
         }
         // `apply the pretty preset`: PyMOL's look, and the same note the
         // command gets from `PyMOLDialect`.

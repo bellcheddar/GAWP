@@ -117,6 +117,7 @@ struct FigureFurnitureTests {
             facets: [], legend: nil,
             widthMillimetres: 89, heightMillimetres: 66.75,
             measurements: placed, pointsPerAngstrom: 4,
+            barÅngströms: nil, title: nil,
             ground: Palette.white, provenance: nil, to: url.path)
 
         let doc = try #require(CGPDFDocument(url as CFURL))

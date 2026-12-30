@@ -68,7 +68,12 @@ struct VectorFigureTests {
             pixelWidth: 600, pixelHeight: 450,
             widthMillimetres: 89, ground: Palette.white,
             samples: 1, provenance: nil, measurements: [],
-            legend: legend, scaleBar: scaleBar,
+            // What the SCRIPT says, when it says anything — which is how
+            // both real callers read it since 2026-12-30 — and this
+            // helper's own argument when it does not.
+            legend: scene.legendShown ?? legend,
+            scaleBar: scene.scaleBar ?? Furniture.ScaleBar(shown: scaleBar),
+            title: scene.titleWords(structure: s.id),
             container: container, to: path)
         guard let bytes = FileManager.default.contents(atPath: path) else {
             Issue.record("no file at \(path)")

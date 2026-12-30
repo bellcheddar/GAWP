@@ -111,6 +111,14 @@ def undone(line: str):
     if m:
         return m.group(1) + ("rim" if m.group(2).lower() == "flat"
                              else "flat") + " lighting"
+    # **A SCALE BAR OF A STATED LENGTH IS ASKED FROM ANOTHER LENGTH.** From
+    # `hide the scale bar` a bar of any length is a change, so a statement
+    # whose number was read by nothing would pass. From a bar half or twice
+    # as long, only the right length is.
+    m = re.match(r"show an? ([\d.]+) Å scale bar$", line, re.I)
+    if m:
+        n = float(m.group(1))
+        return "show a %g Å scale bar" % (n / 2 if n >= 10 else n * 2)
     # A size has no `without`: its opposite is another size.
     m = re.match(r"(show atoms with stick radius )([\d.]+)$", line, re.I)
     if m:
@@ -118,6 +126,9 @@ def undone(line: str):
     m = re.match(r"(show atoms with sphere scale )([\d.]+)$", line, re.I)
     if m:
         return m.group(1) + ("0.4" if float(m.group(2)) > 0.7 else "1")
+    m = re.match(r"(show atoms with label size )([\d.]+)$", line, re.I)
+    if m:
+        return m.group(1) + ("5" if float(m.group(2)) > 8 else "12")
     if " without " in low:
         return line.replace(" without ", " with ", 1)
     if " with " in low and low.startswith("show "):
@@ -196,6 +207,9 @@ FIGURE_STATEMENT = re.compile(r"show (?:atoms|everything) with(?:out)? \S")
 
 # A label with a clause after its object: `with …` or `as …`.
 LABEL_CLAUSE = re.compile(r"(label .+?) (with|as) .+$")
+# `label the figure …` is the figure's title, not a label on atoms.
+FIGURE_TITLE = re.compile(r"label the (?:figure|image|picture)"
+                          r"(?: as (.+))?$", re.I)
 LABEL_LINE = re.compile(r"^label\s+(.*)$")
 
 # verb → (kind, what the check asks). The keys are the verbs as
@@ -565,6 +579,9 @@ class Bench:
         # And a sphere scale on spheres.
         if "sphere scale" in canon[-1].lower():
             lead.append("show the ligand as spheres")
+        # And a label size on a label.
+        if "label size" in canon[-1].lower():
+            lead.append("label the ligand")
         # `make the surface 50% transparent` is about a surface, and the
         # bench opens on a cartoon. A sentence about a style is asked of
         # a figure that has one.
@@ -786,7 +803,7 @@ class Bench:
         def written(report):
             return [m.group(1) for m in map(LABEL_LINE.match, report) if m]
         m = LABEL_CLAUSE.match(canon[-1])
-        ok, rep, _ = self.run(canon)
+        ok, rep, figure = self.run(canon)
         if not ok:
             return "declined", (rep[-1] if rep else "did not run")
         mine = written(self.fresh(rep))
@@ -801,7 +818,66 @@ class Bench:
         if mine == bare:
             return "silent", ("with and without its clause it wrote the "
                               "same: %s" % mine[0])
+        # **AN ARROW HAS NO WORDS TO READ BACK, so it is looked for.** The
+        # report says "an arrow, pointing at …" whether or not a path was
+        # filled. Against the figure with NO label — not against the plain
+        # label, from which an arrow that was never drawn is still a
+        # change, because the plain label's text went.
+        if re.search(r" with an? arrows?$", canon[-1], re.I):
+            ok1, _, without = self.run(canon[:-1])
+            moved = (figure_diff.changed_fraction(without, figure)
+                     if ok1 and figure and without else 0.0)
+            if moved <= FLOOR:
+                return "silent", ("the report names an arrow and the figure "
+                                  "has none (%.4f%% changed)" % (100 * moved))
+            return "did", "label     %s — %.2f%% of the figure" % (
+                mine[0], 100 * moved)
         return "did", "label     " + mine[0]
+
+    def title(self, said, canon):
+        """`label the figure as …`: the title is on the figure, and it
+        says the words.
+
+        Both halves. The picture changing shows that something was drawn
+        top centre; it does not show WHAT, and the first title this bench
+        ever saw read “electrostatics” for a sentence that said
+        `electrostatic potential` — the vocabulary had folded the author's
+        words into GAWP's on the way through. So the report's title line
+        has to carry the words as they were said.
+        """
+        m = FIGURE_TITLE.match(canon[-1])
+        _, base_fig = self.base(("scene", ()), [])
+        ok, report, figure = self.run(canon)
+        fresh = self.fresh(report, ("scene", ()), [])
+        no = self.declined(fresh)
+        if no or not ok:
+            return "declined", (no or (report[-1] if report else "did not run"))
+        line = [ln for ln in fresh if ln.startswith("title ")]
+        if not line:
+            return "silent", "the report names no title"
+        words = m.group(1)
+        # `fresh` lines have their numbers struck out (see `shape`), so the
+        # words are struck the same way before they are looked for.
+        if words and NUMBERS.sub("#", "“%s”" % words.strip()) not in line[0]:
+            return "silent", ("the title does not say what was asked: %s"
+                              % line[0])
+        # **AND THE WORDS ARE THE ONES IN THE SENTENCE, not the ones in
+        # the canonical line.** The canonical line is written by the same
+        # parser that folded `electrostatic potential` into
+        # `electrostatics`, so checking the title against it checks the
+        # parser against itself — which is what the first version of this
+        # did, and it passed with the folding put back. What was SAID is
+        # the only copy the parser has not touched.
+        drawn = re.search(r"“(.*)”", line[0])
+        if words and drawn and drawn.group(1) not in NUMBERS.sub("#", said):
+            return "silent", ("the title is not in the words that were "
+                              "said: %s" % line[0])
+        moved = figure_diff.changed_fraction(base_fig, figure)
+        if moved <= FLOOR:
+            return "silent", ("the report names a title and the figure did "
+                              "not change (%.4f%%)" % (100 * moved))
+        return "did", "%s — %.2f%% of the figure changed" % (
+            line[0], 100 * moved)
 
     def check(self, said, canon, antecedent=False, atoms=True):
         """(verdict, evidence, verb) for one understood sentence."""
@@ -815,6 +891,10 @@ class Bench:
             answer = self.hidden(canon, pre)
             if answer:
                 return answer[0], answer[1], "hide"
+        if FIGURE_TITLE.match(canon[-1]):
+            self.also = self.needs(canon)
+            verdict, why = self.title(said, canon)
+            return verdict, why, "label"
         if LABEL_CLAUSE.match(canon[-1]):
             self.also = self.needs(canon)
             verdict, why = self.label(canon)

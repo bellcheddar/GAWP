@@ -2556,10 +2556,19 @@ func executeScript(_ script: Script, to outPath: String,
                 for note in notes {
                     if let placed = LabelRenderer.place(
                         note.text, at: note.position, viewProjection: vp,
-                        width: plan.pixelWidth, height: height) {
+                        width: plan.pixelWidth, height: height,
+                        arrow: note.arrow) {
                         placedLabels.append(placed)
                         drawn += 1
                     }
+                }
+                // An arrow says what it points at, since it has no words
+                // of its own to print.
+                if notes.allSatisfy(\.arrow), !notes.isEmpty {
+                    print("label     an arrow, pointing at `\(key)`"
+                          + (drawn < notes.count
+                             ? " — NOT DRAWN: it is outside the frame" : ""))
+                    continue
                 }
                 let shown = notes.prefix(6).map(\.text)
                     .joined(separator: ", ")
@@ -2691,6 +2700,12 @@ func executeScript(_ script: Script, to outPath: String,
     }()
 
     var pixels = frame.colour
+
+    // **THE TITLE'S WORDS.** `label the figure as …` carries its own;
+    // `label the figure` is given the name the structure was loaded under,
+    // and told so below. Resolved here because both writers need the same
+    // words and only this function knows which structure is the figure's.
+    let figureTitle = scene.titleWords(structure: loaded?.id)
 
     // §3's DECORATIONS: applied, or said to be unapplied.
     //
@@ -2982,7 +2997,34 @@ func executeScript(_ script: Script, to outPath: String,
     // store screenshot it came through as a white slab over the figure,
     // magnified by the fit and overhanging the sequence panel, beside the
     // app's own legend saying the same three things. See `bare`.
-    if let legend = state.legend, !bare {
+    // **AND NOT WHEN THE SCRIPT HID IT.** `hide the legend` parsed, went
+    // into the script and into the PNG's provenance, and the key was drawn
+    // regardless. The labels below were drawn only inside this branch, so
+    // they are drawn on their own when there is no key to draw first.
+    // **`show atoms with label size 9`, SAID EITHER WAY.** The three draws
+    // below take the size from the scene; this is the line that says so,
+    // or says there was nothing to size — the same shape as a sphere scale
+    // asked of a figure with no spheres.
+    if let asked = scene.labelSize {
+        let size = String(format: "%g pt", Double(asked))
+        if placedLabels.isEmpty {
+            print("labels    size \(size) NOT APPLIED — nothing in the "
+                  + "figure is labelled: `label <selection>` adds one, and "
+                  + "this is the size it will be", to: &stdErr)
+        } else {
+            print("labels    \(size), as the script asks — every label in "
+                  + "the figure")
+        }
+    }
+    let legendAsked = scene.legendShown ?? true
+    if state.legend != nil, !legendAsked, !bare {
+        print("legend    hidden, as the script asks")
+        LabelRenderer.draw(placedLabels, into: &pixels,
+                           width: plan.pixelWidth, height: height,
+                           points: scene.labelPoints, dpi: plan.dpi,
+                           dark: FigureInk.isDark(figure.groundColour))
+    }
+    if let legend = state.legend, !bare, legendAsked {
         // 7 pt, checked against §8 rather than assumed. The exporter already
         // refuses a label below the minimum; its own legend must not be the
         // one thing that bypasses the check.
@@ -2997,7 +3039,7 @@ func executeScript(_ script: Script, to outPath: String,
         // the one carrying information about the structure.
         LabelRenderer.draw(placedLabels, into: &pixels,
                            width: plan.pixelWidth, height: height,
-                           points: 7, dpi: plan.dpi,
+                           points: scene.labelPoints, dpi: plan.dpi,
                            dark: FigureInk.isDark(figure.groundColour))
         let legibility = TypeLegibility(
             labelPoints: legendPoints, preset: preset,
@@ -3080,13 +3122,15 @@ func executeScript(_ script: Script, to outPath: String,
             widthMillimetres: Double(preset.widthMillimetres),
             ground: ground, samples: samples,
             provenance: record, measurements: placedMeasurements,
-            // **THE CLI'S ANSWER IS THE OLD BEHAVIOUR, STATED.** It has no
-            // panel to ask on, and a script is the only thing it has to go
-            // by — so until `with a legend` and `without a scale bar` are
-            // words the grammar knows, this is where the previous defaults
-            // live: both on, which is what every figure `gawp-cli` has ever
-            // written carried. The app's panel is what changes them.
-            legend: true, scaleBar: true,
+            // **THE CLI'S ANSWER IS THE OLD BEHAVIOUR, UNLESS THE SCRIPT
+            // SAYS OTHERWISE.** It has no panel to ask on, and a script is
+            // the only thing it has to go by. `show the scale bar` and
+            // `hide the legend` are sentences since 2026-12-30 and are
+            // obeyed here; a script that says nothing gets what every
+            // figure `gawp-cli` has ever written carried, which is both.
+            legend: scene.legendShown ?? true,
+            scaleBar: scene.scaleBar ?? Furniture.ScaleBar(shown: true),
+            title: figureTitle,
             container: vectorContainer, to: outPath)
         print("layers    vector: \(layers.cartoonFacets) cartoon facets"
               + (layers.surfaceFacets == 0 ? ""
@@ -3096,6 +3140,20 @@ func executeScript(_ script: Script, to outPath: String,
                     " · raster: \($0) atoms"
                     + (layers.rasterIncludesSurface ? " + surface" : "")
                  } ?? " · raster: none — this figure is entirely vector"))
+        // **THE TITLE AND THE BAR, SAID HERE AS THE RASTER BRANCH SAYS
+        // THEM.** The first vector figure with a title wrote it and printed
+        // nothing; the PNG of the same script printed a line.
+        if let figureTitle, let layout = layers.title {
+            let line = "title     " + layout.sentence(figureTitle, unit: "pt")
+            if layout.isDrawn { print(line) } else { print(line, to: &stdErr) }
+        }
+        if scene.scaleBar?.shown == false {
+            print("scale bar hidden, as the script asks")
+        } else if scene.scaleBar != nil, let layout = layers.scaleBar {
+            let line = "scale bar " + layout.sentence(
+                asked: scene.scaleBar?.ångströms != nil, unit: "pt")
+            if layout.isDrawn { print(line) } else { print(line, to: &stdErr) }
+        }
         // THE FURNITURE, SAID HERE TOO. The raster branch has announced its
         // measurement lines since they were written; this branch drew none
         // and said nothing, which is the pair of silences that let it go
@@ -3125,7 +3183,7 @@ func executeScript(_ script: Script, to outPath: String,
     if state.legend == nil, !placedLabels.isEmpty {
         LabelRenderer.draw(placedLabels, into: &pixels,
                            width: plan.pixelWidth, height: height,
-                           points: 7, dpi: plan.dpi,
+                           points: scene.labelPoints, dpi: plan.dpi,
                            dark: FigureInk.isDark(figure.groundColour))
     }
 
@@ -3160,11 +3218,45 @@ func executeScript(_ script: Script, to outPath: String,
     //
     // From the same camera the figure was rendered with, so the bar
     // measures the figure rather than an assumption about it.
-    if loaded != nil, pointsPerAngstrom > 0, !bare {
+    //
+    // **AND AS THE SCRIPT SAYS, since 2026-12-30.** Hidden when it hides
+    // it; the length it states when it states one; and a line either way,
+    // because a bar that silently is not the length asked for would be the
+    // wrong-distance bar with a number somebody chose on it.
+    if let figureTitle, !bare {
+        let scale = CGFloat(plan.dpi) / 72
+        let layout = TitleRenderer.layout(
+            figureTitle, width: CGFloat(plan.pixelWidth),
+            height: CGFloat(height), scale: scale)
+        TitleRenderer.draw(figureTitle, into: &pixels,
+                           width: plan.pixelWidth, height: height,
+                           dpi: plan.dpi, ground: figure.groundColour)
+        var line = "title     " + layout.sentence(figureTitle, unit: "px")
+        if scene.title == .structureName, layout.isDrawn {
+            line += " — the name the structure was loaded under, because "
+                + "no words were said; `label the figure as …` says them"
+        }
+        if layout.isDrawn { print(line) } else { print(line, to: &stdErr) }
+    }
+    let barAsked = scene.scaleBar
+    if loaded != nil, !bare, barAsked?.shown == false {
+        print("scale bar hidden, as the script asks")
+    } else if loaded != nil, pointsPerAngstrom > 0, !bare {
         ScaleBarRenderer.draw(
             into: &pixels, width: plan.pixelWidth, height: height,
             pointsPerAngstrom: pointsPerAngstrom,
-            points: 7, dpi: plan.dpi, ground: figure.groundColour)
+            points: 7, dpi: plan.dpi, asked: barAsked?.ångströms,
+            ground: figure.groundColour)
+        if barAsked != nil {
+            let layout = ScaleBarRenderer.layout(
+                width: CGFloat(plan.pixelWidth),
+                scale: CGFloat(plan.dpi) / 72,
+                pointsPerAngstrom: pointsPerAngstrom, points: 7,
+                asked: barAsked?.ångströms)
+            let line = "scale bar " + layout.sentence(
+                asked: barAsked?.ångströms != nil, unit: "px")
+            if layout.isDrawn { print(line) } else { print(line, to: &stdErr) }
+        }
     }
 
     // THE SCRIPT TRAVELS WITH THE FIGURE. A PNG and its script can be

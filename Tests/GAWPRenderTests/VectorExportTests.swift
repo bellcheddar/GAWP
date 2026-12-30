@@ -22,7 +22,8 @@ struct VectorExportTests {
             raster: nil, rasterWidth: 0, rasterHeight: 0,
             facets: Self.triangle(), legend: nil,
             widthMillimetres: 89, heightMillimetres: 66.7,
-            measurements: [], pointsPerAngstrom: 0, ground: Palette.white,
+            measurements: [], pointsPerAngstrom: 0, barÅngströms: nil,
+            title: nil, ground: Palette.white,
             provenance: nil, to: path)
         let data = try Data(contentsOf: URL(fileURLWithPath: path))
         #expect(data.prefix(5) == Data("%PDF-".utf8), "not a PDF")
@@ -40,7 +41,8 @@ struct VectorExportTests {
             raster: nil, rasterWidth: 0, rasterHeight: 0,
             facets: Self.triangle(), legend: nil,
             widthMillimetres: 89, heightMillimetres: 66.75,
-            measurements: [], pointsPerAngstrom: 0, ground: Palette.white,
+            measurements: [], pointsPerAngstrom: 0, barÅngströms: nil,
+            title: nil, ground: Palette.white,
             provenance: nil, to: path)
         let doc = try #require(CGPDFDocument(
             URL(fileURLWithPath: path) as CFURL))

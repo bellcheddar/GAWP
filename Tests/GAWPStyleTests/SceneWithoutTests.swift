@@ -170,6 +170,16 @@ struct SceneWithoutTests {
                               "show atoms with stick radius 0.3"])
         #expect(both.sphereScale == 0.5 && both.stickRadius == 0.3)
         #expect(again.sphereScale == nil)
+        // And the third, which sizes type and not atoms.
+        let labels = try scene(["label the ligand",
+                                "show atoms with label size 12"])
+        #expect(labels.labelSize == 12)
+        #expect(labels.labelPoints == 12)
+        #expect(labels.stickRadius == nil && labels.sphereScale == nil)
+        #expect(again.labelSize == nil)
+        #expect(again.labelPoints == 7, "the usual size is 7 pt")
+        #expect(labels.labelled == ["the ligand"],
+                "a size written on `atoms` labelled the atoms")
         #expect(try scene(["show the ligand as sticks"]).stickRadius == nil)
         // And the clause is one `UnknownClause` knows is read.
         #expect(UnknownClause.refusal(for: try Canon.parse(

@@ -1039,7 +1039,9 @@ extension Parser {
                         }
                         words.append(c.raw)
                     }
-                    let text = words.joined(separator: " ")
+                    // As they were WRITTEN, when the statement was read
+                    // before the vocabulary got to it; see `wordsAfterAs`.
+                    let text = (wordsAfterAs ?? words.joined(separator: " "))
                         .trimmingCharacters(in: CharacterSet(
                             charactersIn: "\"'“”‘’ "))
                     guard !text.isEmpty else {
@@ -1231,9 +1233,9 @@ extension Parser {
                                 size.wants, got: peek(2)?.raw ?? "end")
                         }
                         i += 3
-                        if size.ångströms, n.kind == .number,
-                           let u = cur, u.kind == .unit
-                            || ["angstroms", "angstrom"].contains(u.lower) {
+                        if n.kind == .number, let u = cur,
+                           (size.ångströms && u.kind == .unit)
+                            || size.unitWords.contains(u.lower) {
                             i += 1
                         }
                         guard value >= size.least, value <= size.most else {

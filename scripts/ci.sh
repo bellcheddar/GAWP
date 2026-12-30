@@ -3424,6 +3424,32 @@ re_derive() {
   fi
   echo "  $gen.py reproduces its fixture exactly"
 }
+# **THIS STAGE DELETED TWELVE LINES OF SOMEBODY'S WORK — 2026-12-30.**
+#
+# `re_derive` asks `git diff --quiet -- fixtures/`, which is "does the working
+# tree differ from the commit", and takes any yes to mean the generator
+# drifted. An edit to a fixture that was simply not committed yet — twelve
+# statements appended to `fixtures/scripts/parity-switches.gawp` — is a yes
+# too. The stage named `make-pdb-fixture.py` as the culprit, which was
+# wrong, and then ran the `git checkout -- fixtures/` above to tidy up after
+# the generator, which threw the twelve lines away. The commit that followed
+# went out without them, its message and BENCHMARKS both saying they were
+# there, and the second gate was green on a parity script nine sentences
+# shorter than the one the record described.
+#
+# So: a fixture edit that is not committed is said to be THAT, before any
+# generator runs, and nothing is checked out over it. After this guard a
+# difference can only be one a generator made, which is the only kind the
+# checkout was ever meant to discard.
+if ! git diff --quiet -- fixtures/; then
+  echo "error: fixtures/ has changes that are not committed:" >&2
+  git diff --stat -- fixtures/ >&2
+  echo "       This stage tells a generator's drift from the commit by" >&2
+  echo "       \`git diff\`, and cannot tell it from an edit. Commit the" >&2
+  echo "       edit (or stash it) and run the gate again. Nothing was" >&2
+  echo "       changed." >&2
+  exit 1
+fi
 for gen in make-pdb-fixture make-predicted-fixture make-assembly-fixture; do
   re_derive "$gen"
 done

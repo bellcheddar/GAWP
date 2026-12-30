@@ -35,6 +35,8 @@ struct SVGExportTests {
                       legend: Legend? = nil,
                       measurements: [MeasurementLines.Placed] = [],
                       pointsPerAngstrom: Double = 0,
+                      barÅngströms: Double? = nil,
+                      title: String? = nil,
                       raster: [UInt8]? = nil,
                       rasterWidth: Int = 0, rasterHeight: Int = 0,
                       ground: Colour = Palette.white,
@@ -45,7 +47,8 @@ struct SVGExportTests {
             rasterHeight: rasterHeight, facets: facets, legend: legend,
             widthMillimetres: 89, heightMillimetres: 66.7,
             measurements: measurements,
-            pointsPerAngstrom: pointsPerAngstrom, ground: ground,
+            pointsPerAngstrom: pointsPerAngstrom,
+            barÅngströms: barÅngströms, title: title, ground: ground,
             provenance: provenance, to: path)
         return try String(contentsOfFile: path, encoding: .utf8)
     }

@@ -24,20 +24,42 @@ public struct FigureSize: Sendable, Equatable {
     public let usual: Double
     let ångströms: Bool
     let wants: String
+    /// What follows the number when it is said back: ` Å`, ` pt`.
+    let unit: String
+    /// The thing it is the size of, singular: `stick`, `sphere`, `label`.
+    let noun: String
+    /// A number to offer in a note.
+    let example: String
+    /// The words a number may be followed by, besides nothing.
+    let unitWords: [String]
 
     /// Under 0.02 Å a stick is a line, and over 1.5 Å the cylinders
     /// swallow the atoms they join.
     public static let stickRadius = FigureSize(
         name: "stick radius", least: 0.02, most: 1.5, usual: 0.18,
-        ångströms: true, wants: "a radius in ångströms, such as 0.3")
+        ångströms: true, wants: "a radius in ångströms, such as 0.3",
+        unit: " Å", noun: "stick", example: "0.3",
+        unitWords: ["angstroms", "angstrom"])
     /// A fraction of the van der Waals radius: 1 is a space-filling
     /// sphere, 0.28 the ball of a ball and stick.
     public static let sphereScale = FigureSize(
         name: "sphere scale", least: 0.05, most: 2, usual: 1,
         ångströms: false,
-        wants: "a fraction of the van der Waals radius, such as 0.5")
+        wants: "a fraction of the van der Waals radius, such as 0.5",
+        unit: " of the van der Waals radius", noun: "sphere",
+        example: "0.5", unitWords: [])
+    /// **THE SIZE LABELS ARE SET AT, IN POINTS ON THE PAGE — 2026-12-30.**
+    /// Every label in the figure, and the arrows with them. 5 pt is §8's
+    /// own floor for type at final size, so a script cannot ask for a
+    /// label the exporter would then have to warn about; 36 is a poster's
+    /// heading and past it a label is no longer beside what it names.
+    public static let labelSize = FigureSize(
+        name: "label size", least: 5, most: 36, usual: 7,
+        ångströms: false, wants: "a size in points, such as 9",
+        unit: " pt", noun: "label", example: "9",
+        unitWords: ["pt", "pts", "point", "points"])
 
-    public static let all = [stickRadius, sphereScale]
+    public static let all = [stickRadius, sphereScale, labelSize]
 
     static func named(_ first: String?, _ second: String?) -> FigureSize? {
         guard let first, let second else { return nil }
@@ -60,9 +82,14 @@ public struct FigureSize: Sendable, Equatable {
         let less = ["thinner", "narrower", "smaller", "finer", "thin",
                     "small"]
         if more.contains(word) {
+            if self == .labelSize { return 10 }
             return self == .stickRadius ? usual * 1.5 : usual * 1.25
         }
-        if less.contains(word) { return usual * 0.5 }
+        // Half of 7 pt is under §8's floor, so a smaller label is the
+        // floor: the smallest a figure may carry.
+        if less.contains(word) {
+            return self == .labelSize ? least : usual * 0.5
+        }
         return nil
     }
 }

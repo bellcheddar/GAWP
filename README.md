@@ -207,7 +207,7 @@ decides what a word means, and never sees a structure.
 
 | | |
 |---|---|
-| **1. The parser tries first** | Canonical English parses with no model at all. 80% of a 1098-sentence corpus takes this path, in microseconds |
+| **1. The parser tries first** | Canonical English parses with no model at all. 81% of a 1098-sentence corpus takes this path, in microseconds |
 | **2. If it does not parse** | The sentence goes to the on-device model with GAWP's own vocabulary in the prompt — the 27 verbs, the nouns, the styles |
 | **3. The model proposes** | One line of canonical English. Nothing else; it is not asked to explain or to chat |
 | **4. The real parser checks it** | The same parser from step 1. A proposal that does not parse is discarded, not shown |
@@ -768,13 +768,13 @@ would type, and the literal commands PyMOL and ChimeraX users already know:
 
 | | | |
 |---|---|---|
-| **understood** | **80.3%** | it parsed, **and GAWP did it** |
+| **understood** | **81.3%** | it parsed, **and GAWP did it** |
 | &nbsp;&nbsp;· of those, a selection resolved | 247 | what it names was found in a real structure |
-| &nbsp;&nbsp;· of those, the verb's own check | 624 | a number came back, the picture moved, a file arrived, a name was bound |
+| &nbsp;&nbsp;· of those, the verb's own check | 635 | a number came back, the picture moved, a file arrived, a name was bound |
 | &nbsp;&nbsp;· of those, not checkable here | 11 | each with its reason in the harness output |
-| **refused** | 14.0% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
+| **refused** | 13.1% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
 | **dead** | **5.6%** | it parsed, and GAWP did not do it |
-| &nbsp;&nbsp;· of those, GAWP said so | 62 | in a line that names what is missing |
+| &nbsp;&nbsp;· of those, GAWP said so | 61 | in a line that names what is missing |
 | **silently wrong** | **0** | — |
 
 **One number hides which part moved, so every sentence carries where it
@@ -783,9 +783,9 @@ came from** and the same run reports each origin:
 | origin | n | understood | dead | refused |
 |---|---:|---:|---:|---:|
 | `F323` — one author's sentences; the grammar was tuned on these | 323 | 99.1% | 2 | 1 |
-| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 67.4% | 46 | 98 |
-| `PML` — the literal PyMOL command | 171 | 85.4% | 6 | 19 |
-| `CXC` — the literal ChimeraX command | 162 | 72.8% | 8 | 36 |
+| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 69.2% | 45 | 91 |
+| `PML` — the literal PyMOL command | 171 | 86.0% | 6 | 18 |
+| `CXC` — the literal ChimeraX command | 162 | 74.1% | 8 | 34 |
 
 The first row is a regression figure: those sentences have been in view
 since 2026-11-27 and nearly all of them work. The other three are the ones
@@ -1343,13 +1343,15 @@ project thinks it owes next, in roughly the order they matter.
       picture found `hide the ligand` drawing the ligand.
 - [ ] **The same bands, on other people's sentences.** Of 442 plain-English
       sentences drawn from the PyMOL and ChimeraX documentation GAWP does
-      67.4%, refuses 22.2% and parses-but-does-not-do 10.4%; of the 333
-      literal commands beside them it does 79.3%. What is left clusters:
+      69.2%, refuses 20.6% and parses-but-does-not-do 10.2%; of the 333
+      literal commands beside them it does 80.2%. What is left clusters:
       object and session management (rename, split, combine, list the
-      views), a label size, figure furniture (a title, a scale bar the
-      script can switch, an arrow), a transparent ground, and anything that
-      names a second structure. A stick radius and a sphere scale now have
-      a sentence: `show atoms with stick radius 0.3`.
+      views), a transparent ground, and anything that names a second
+      structure. A stick radius, a sphere scale and a label size now have
+      a sentence — `show atoms with stick radius 0.3` — and so does the
+      figure's furniture: `show a 10 Å scale bar`, `hide the legend`,
+      `label the figure as Kinase with ATP`, `label the ligand with an
+      arrow`.
 - [ ] **Electrostatics.** `colour the surface by electrostatics` is one of
       the two dead sentences in the first corpus and it needs a Poisson–Boltzmann
       solver, not a grammar rule.

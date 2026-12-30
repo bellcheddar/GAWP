@@ -27,6 +27,9 @@ public enum LabelContent: Equatable, Sendable {
     case chain
     /// The author's own words, once, at the centre of the selection.
     case text(String)
+    /// `label the ligand with an arrow` — no words: a mark that points at
+    /// the thing. Marc, 2026-12-30: *"Title, scale bar, arrow"*.
+    case arrow
 
     /// More labels than this is a figure nobody can read, and is refused
     /// by number rather than drawn as a smear.
@@ -44,13 +47,17 @@ public enum LabelContent: Equatable, Sendable {
         // `with name with number` is one request in two clauses.
         let words = clauses.flatMap {
             $0.canonical.lowercased().split(separator: " ").map(String.init)
-        }.filter { !["with", "their", "the", "its", "and", "a"].contains($0) }
+        }.filter {
+            !["with", "their", "the", "its", "and", "a", "an"].contains($0)
+        }
         let said = words.joined(separator: " ")
         let atomsNamed: Bool = {
             guard case .noun(let np)? = s.object else { return false }
             return np.entity == .atoms
         }()
         switch said {
+        case "arrow", "arrows", "pointer":
+            return .arrow
         case "element", "elements", "element symbol", "element symbols":
             return .element
         case "b-factor", "b-factors", "b factor", "b factors", "bfactor",
@@ -89,7 +96,22 @@ public enum LabelContent: Equatable, Sendable {
     public struct Note: Sendable, Equatable {
         public let position: SIMD3<Float>
         public let text: String
+        /// An arrow rather than words. `text` is then `↓`, which is what a
+        /// drawer with only type to draw with shows — the label sits above
+        /// its anchor, so the glyph points at it — and a drawer that can
+        /// draw a path draws a real one (`LabelRenderer`).
+        public let arrow: Bool
+
+        public init(position: SIMD3<Float>, text: String,
+                    arrow: Bool = false) {
+            self.position = position
+            self.text = text
+            self.arrow = arrow
+        }
     }
+
+    /// What an arrow is written as where only type can be drawn.
+    public static let arrowGlyph = "↓"
 
     public enum Notes: Equatable, Sendable {
         /// Not this function's: the residue label, drawn as it always was.
@@ -114,6 +136,10 @@ public enum LabelContent: Equatable, Sendable {
         case .text(let t):
             return atoms.isEmpty ? .notes([])
                 : .notes([Note(position: centre(atoms), text: t)])
+        case .arrow:
+            return atoms.isEmpty ? .notes([])
+                : .notes([Note(position: centre(atoms), text: arrowGlyph,
+                               arrow: true)])
         case .chain:
             // **BY THE CHAIN THE AUTHOR NAMED.** The file's own chain
             // table splits one author chain into several — 1ATP's chain

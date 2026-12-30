@@ -325,6 +325,14 @@ struct AddDecorationTests {
         ("set the sphere scale to 0.5", "show atoms with sphere scale 0.5"),
         ("make the spheres smaller", "show atoms with sphere scale 0.5"),
         ("make the spheres bigger", "show atoms with sphere scale 1.25"),
+        // The third size, 2026-12-30: points on the page, for every label.
+        ("show atoms with label size 9", "show atoms with label size 9"),
+        ("set the label size to 12", "show atoms with label size 12"),
+        ("set the label size to 12 pt", "show atoms with label size 12"),
+        ("make the labels bigger", "show atoms with label size 10"),
+        ("make the residue labels larger", "show atoms with label size 10"),
+        // Half of 7 pt is under §8's floor; smaller is the floor.
+        ("make the labels smaller", "show atoms with label size 5"),
     ])
     func stickRadius(_ said: String, _ expected: String) throws {
         let st = try Canon.parse(said)
@@ -344,7 +352,11 @@ struct AddDecorationTests {
                       "show atoms with stick radius 0.001",
                       "set the stick radius to big",
                       "show atoms with sphere scale",
-                      "show atoms with sphere scale 9"])
+                      "show atoms with sphere scale 9",
+                      "show atoms with label size",
+                      // Under §8's 5 pt floor, and past a poster heading.
+                      "show atoms with label size 3",
+                      "show atoms with label size 80"])
     func stickRadiusNeedsANumber(_ said: String) {
         #expect(throws: (any Error).self) { try Canon.parse(said) }
     }

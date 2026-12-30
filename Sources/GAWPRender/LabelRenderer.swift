@@ -24,6 +24,14 @@ public enum LabelRenderer {
         public let text: String
         /// Screen position, in pixels, origin at the bottom left.
         public let at: CGPoint
+        /// Drawn as an arrow whose tip is at `at`, not as `text`.
+        public let arrow: Bool
+
+        public init(text: String, at: CGPoint, arrow: Bool = false) {
+            self.text = text
+            self.at = at
+            self.arrow = arrow
+        }
         // **`depth` WAS REMOVED HERE — 2026-12-20, on Marc's ruling.**
         //
         // Its comment said a caller wanting to hide occluded labels would
@@ -43,7 +51,8 @@ public enum LabelRenderer {
     /// Projects a label's anchor to screen space.
     public static func place(_ text: String, at centroid: SIMD3<Float>,
                              viewProjection: simd_float4x4,
-                             width: Int, height: Int) -> Placed? {
+                             width: Int, height: Int,
+                             arrow: Bool = false) -> Placed? {
         let clip = viewProjection * SIMD4<Float>(centroid, 1)
         guard clip.w > 0 else { return nil }
         let ndc = SIMD3<Float>(clip.x, clip.y, clip.z) / clip.w
@@ -56,7 +65,43 @@ public enum LabelRenderer {
         return Placed(
             text: text,
             at: CGPoint(x: CGFloat((ndc.x * 0.5 + 0.5)) * CGFloat(width),
-                        y: CGFloat((ndc.y * 0.5 + 0.5)) * CGFloat(height)))
+                        y: CGFloat((ndc.y * 0.5 + 0.5)) * CGFloat(height)),
+            arrow: arrow)
+    }
+
+    /// The outline of an arrow pointing at `tip`, for type of this size.
+    ///
+    /// **FROM ABOVE, UNLESS THERE IS NO ABOVE.** A label sits over what it
+    /// names, so an arrow comes down onto it from the same side; within
+    /// its own length of the top edge it comes up from below instead,
+    /// because an arrow whose tail is off the page is a triangle.
+    ///
+    /// It stops short of the anchor by half the type size: the tip points
+    /// AT the atoms and does not cover them. 3.2 em long, which at 7 pt is
+    /// a 22 pt arrow — the smallest that still reads as one when a
+    /// single-column figure is printed.
+    public static func arrowPath(tip: CGPoint, size: CGFloat,
+                                 height: CGFloat) -> CGPath {
+        let length = size * 3.2
+        let gap = size * 0.5
+        let fromAbove = tip.y + gap + length < height - size
+        let sign: CGFloat = fromAbove ? 1 : -1
+        let point = CGPoint(x: tip.x, y: tip.y + sign * gap)
+        let headLength = size * 1.1
+        let headHalf = size * 0.55
+        let shaftHalf = size * 0.16
+        let neck = point.y + sign * headLength
+        let tail = point.y + sign * length
+        let path = CGMutablePath()
+        path.move(to: point)
+        path.addLine(to: CGPoint(x: point.x - headHalf, y: neck))
+        path.addLine(to: CGPoint(x: point.x - shaftHalf, y: neck))
+        path.addLine(to: CGPoint(x: point.x - shaftHalf, y: tail))
+        path.addLine(to: CGPoint(x: point.x + shaftHalf, y: tail))
+        path.addLine(to: CGPoint(x: point.x + shaftHalf, y: neck))
+        path.addLine(to: CGPoint(x: point.x + headHalf, y: neck))
+        path.closeSubpath()
+        return path
     }
 
     /// Draws placed labels into an RGBA pixel buffer.
@@ -89,6 +134,25 @@ public enum LabelRenderer {
             else { return }
 
             for label in labels {
+                // **AN ARROW IS A PATH, with the label's own halo.** Filled
+                // in the ink and stroked in the halo first, so it reads
+                // over a dark helix and over a white ground alike — the
+                // reason the type has one.
+                if label.arrow {
+                    let path = arrowPath(tip: label.at, size: size,
+                                         height: CGFloat(height))
+                    ctx.saveGState()
+                    ctx.setLineJoin(.round)
+                    ctx.setLineWidth(size * 0.36)
+                    ctx.setStrokeColor(CGColor(gray: halo, alpha: 1))
+                    ctx.addPath(path)
+                    ctx.strokePath()
+                    ctx.setFillColor(CGColor(gray: ink, alpha: 1))
+                    ctx.addPath(path)
+                    ctx.fillPath()
+                    ctx.restoreGState()
+                    continue
+                }
                 // A HALO, NOT A BOX. A filled background would hide the atoms
                 // the label is pointing at, and over a cartoon that is the
                 // part a reader is looking at. Drawn as an outline behind the

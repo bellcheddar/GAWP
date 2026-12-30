@@ -381,6 +381,14 @@ public enum VectorExport {
                                 heightMillimetres: Double,
                                 measurements: [MeasurementLines.Placed],
                                 pointsPerAngstrom: Double,
+                                // The length a script stated, or nil for
+                                // the round one. No default: see
+                                // `VectorFigure.write` on why a figure's
+                                // furniture never gets one.
+                                barÅngströms: Double?,
+                                // The figure's title, already resolved to
+                                // words, or nil for none. No default.
+                                title: String?,
                                 ground: Colour,
                                 provenance: FigureProvenance?,
                                 to path: String) throws {
@@ -472,7 +480,12 @@ public enum VectorExport {
             ScaleBarRenderer.draw(on: canvas, width: box.width,
                                   height: box.height, scale: 1,
                                   pointsPerAngstrom: pointsPerAngstrom,
+                                  asked: barÅngströms,
                                   ground: ground)
+        }
+        if let title {
+            TitleRenderer.draw(title, on: canvas, width: box.width,
+                               height: box.height, scale: 1, ground: ground)
         }
 
         ctx.endPDFPage()
@@ -503,6 +516,14 @@ public enum VectorExport {
                                 heightMillimetres: Double,
                                 measurements: [MeasurementLines.Placed],
                                 pointsPerAngstrom: Double,
+                                // The length a script stated, or nil for
+                                // the round one. No default: see
+                                // `VectorFigure.write` on why a figure's
+                                // furniture never gets one.
+                                barÅngströms: Double?,
+                                // The figure's title, already resolved to
+                                // words, or nil for none. No default.
+                                title: String?,
                                 ground: Colour,
                                 provenance: FigureProvenance?,
                                 to path: String) throws {
@@ -612,7 +633,12 @@ public enum VectorExport {
             ScaleBarRenderer.draw(on: canvas, width: box.width,
                                   height: box.height, scale: 1,
                                   pointsPerAngstrom: pointsPerAngstrom,
+                                  asked: barÅngströms,
                                   ground: ground)
+        }
+        if let title {
+            TitleRenderer.draw(title, on: canvas, width: box.width,
+                               height: box.height, scale: 1, ground: ground)
         }
         if !canvas.body.isEmpty { parts.append(canvas.body) }
         parts.append("</svg>")

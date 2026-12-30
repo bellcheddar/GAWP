@@ -592,6 +592,10 @@ public enum SceneRenderer {
             // looked perfect. Measured by rendering it — a scene is not a
             // figure, and my first test for this asserted the dictionary.
             if SceneState.namesAStyle(key) != nil { continue }
+            // The scale bar and the legend are switched by the scene and
+            // drawn by the exporter; there are no atoms here to hide, and
+            // "HID NOTHING" under a bar that has just gone is a wrong line.
+            if Furniture.names(key) { continue }
             guard let sel = atoms(of: key) else {
                 if hidReported.insert(key).inserted {
                     notify("hide      \(key) HID NOTHING: "

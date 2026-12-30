@@ -3076,6 +3076,28 @@ public struct SelectionEngine {
         // uninformative truth as it was for `it`: no structure has anything
         // called that, and the sentence a user wants is about the labels
         // they just put on.
+        // **AND SO ARE THE SCALE BAR AND THE LEGEND — 2026-12-30.** `hide
+        // the scale bar` was looked up as though a residue might be called
+        // that. `Furniture` decides what counts, so this, the scene and
+        // the save panel cannot come to disagree about it.
+        if Furniture.names(text) {
+            let because: String
+            if Furniture.scaleBar(text) != nil {
+                because = "the scale bar is drawn on the figure rather "
+                    + "than being part of the molecule. `show the scale "
+                    + "bar` and `hide the scale bar` switch it, and `show "
+                    + "a 10 Å scale bar` chooses its length."
+            } else if Furniture.isLegend(text) {
+                because = "the legend is drawn on the figure rather than "
+                    + "being part of the molecule. `show the legend` and "
+                    + "`hide the legend` switch it."
+            } else {
+                because = "it is the page rather than part of the "
+                    + "molecule. `label the figure as Kinase with ATP` "
+                    + "gives it a title and `hide the title` takes it off."
+            }
+            throw SelectionError.notAnAtomSelection(text, because: because)
+        }
         if ["the labels", "labels", "the label"].contains(lower) {
             throw SelectionError.notAnAtomSelection(
                 text,

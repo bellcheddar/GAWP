@@ -32487,3 +32487,94 @@ its own — “a decoration with no style says it did not apply” — and went
 red on the repair. It checks that the option reaches the ribbon now, and
 the CLI's note, which reads the ribbon's real options, did not need to
 change to say so.
+
+### The figure's furniture is something a script says
+
+2026-12-30. Marc's decision note asked for a title, a scale bar and an
+arrow. A scale bar and a legend were a switch on the export panel and a
+flag on the command line, so no script could carry them and a figure could
+not be rebuilt from its script alone.
+
+**The sentences.** `show the scale bar`, `hide the scale bar`, `show a 10 Å
+scale bar`; `show the legend`, `hide the legend`; `label the figure as
+Kinase with ATP`, `label the figure`, `hide the title`; `label the ligand
+with an arrow`; `show atoms with label size 9`. What the corpus says —
+“add a scale bar”, “add a title to the image”, “add an arrow pointing at
+the ligand”, ChimeraX's “scalebar 10” and “2dlab text” — is rewritten to
+those, and those are what the script records. GRAMMAR.md §14 has the
+rulings.
+
+| on 1ATP, nature-single | changed |
+|---|---|
+| the default against `hide the scale bar` | 0.3538% |
+| the round 20 Å bar against `show a 10 Å scale bar` | 0.1658%, and the rule is half as long |
+| the default against `show a 20 Å scale bar` | 0.0000% |
+| `show a 500 Å scale bar` | NOT DRAWN: 7,341 px asked, 867 px of room |
+| the default against `hide the legend` | 0.4794% |
+| no title against `label the figure as Kinase with ATP` | 0.4891% |
+| a title, then `hide the title`, against no title | 0.0000% |
+| a title of 1,795 px on a figure with 961 px of room | NOT DRAWN |
+| a label at 7 pt against `show atoms with label size 14` | 0.5971% |
+| a label size on a figure with no labels | 0.0000%, and says NOT APPLIED |
+
+The title is real text in the SVG and the PDF; the bar's rule in the SVG
+is 40 pt wide for 10 Å at 4 pt/Å.
+
+**A label drew words its author did not write.** The first title drawn was
+read, and it was wrong: `label the ligand as the inhibitor peptide` drew
+“the ligand peptide”, and a title of “electrostatic potential” came out
+“electrostatics”. The vocabulary that lets “inhibitor” select the ligand
+was being applied to captions. Quoting the words did not help, because the
+canonical line a script records is unquoted and was folded when it was
+read back — so a figure and its regenerated copy could differ in their
+text. A label's words are now taken before any vocabulary rule runs.
+
+**The check that passed on it.** The harness asked whether the report
+carried the canonical line's words. Both come from one parser, so the
+check passed with the folding put back. It asks for the words of the
+sentence as said now; with the folding restored, “add the text
+electrostatic potential to the figure”, the “2dlab text” line and `title
+the figure the inhibitor peptide` go dead.
+
+**Inverted, on the release binary.** With the arrow not drawn: dead (“the
+report names an arrow and the figure has none”). With the bar's length
+ignored: both stated lengths dead at 0.0000%. With `hide the scale bar`
+ignored: dead. In the unit tests, three mutations — the drawer ignoring
+the length, the title drawn at the left margin, the arrow skipped — fail
+seven of the ten pixel tests.
+
+**ChimeraX's “label height 1.0” is refused, and had been translated.** Its
+height is ångströms of the scene; GAWP's label size is points on the page.
+It was being written as a label size of 1.
+
+**The corpus, 1,098 sentences.**
+
+| | before | after |
+|---|---|---|
+| understood | 882 · 80.3% | 893 · 81.3% |
+| dead | 62 | 61 |
+| refused | 154 | 144 |
+| silent | 0 | 0 |
+
+Eleven sentences moved and every one is in the list above. None moved the
+other way.
+
+**The last gate was green on a shorter script than this file said.** The
+section above this one says the parity script “carries nine new lines”,
+and the gate note says the first run went red because they were not
+committed. What it does not say, because it was not noticed: on going red
+that stage ran “git checkout” over `fixtures/`, which deleted them — twelve
+in all, three from the commit before. The commit that followed carried a
+parity script without them and the second gate was green on it. Found
+two tranches later, by reading the end of the file. The twelve are back,
+from the transcript, and `ci.sh` now refuses at that stage when `fixtures/`
+has uncommitted changes, before any generator runs, and checks nothing
+out.
+
+**Not done.** The app's exported figure, and both binaries' vector files,
+carry no labels at all — so a caption or an arrow is in the CLI's PNG and
+on the app's canvas and nowhere else. That is older than this and is
+next. `gawp-cli` draws a bar unless told not to and the app's export panel
+does not, so the two agree only on a script that says. The app's canvas —
+its title, its bar at a stated length — has not been looked at: the screen
+is off.

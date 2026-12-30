@@ -27,3 +27,24 @@ move z, 10
 label residue 72 as catalytic lysine
 label the manganese ions with their element
 label ATP by atom name
+show the ligand as sticks
+show atoms with stick radius 0.3
+set stick_radius, 0.25
+show the ligand as spheres
+show atoms with sphere scale 0.5
+set sphere_scale, 0.8
+colour the metal in violet
+colour ATP with cyan carbons
+select the ligand
+hide the selection
+show the ligand as ball and stick
+hide atoms not in the selection
+show a 10 Å scale bar
+hide the scale bar
+show the scale bar
+hide the legend
+show the legend
+label the figure as Kinase with ATP
+hide the title
+label the ligand with an arrow
+show atoms with label size 9

@@ -247,6 +247,10 @@ extension UnappliedStatements {
                let t = st.object?.text,
                SceneState.namesTheLabels(t)
                 || SceneState.namesAStyle(t) != nil { continue }
+            // The scale bar and the legend, shown or hidden: the scene
+            // switches them and there are no atoms to count.
+            if st.verb == .show || st.verb == .hide || st.verb == .label,
+               let t = st.object?.text, Furniture.names(t) { continue }
             // `select nothing` / `deselect`: the scene clears the selection,
             // which is the whole effect. Nothing to resolve.
             if st.verb == .select,

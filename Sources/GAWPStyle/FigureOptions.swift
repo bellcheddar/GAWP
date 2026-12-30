@@ -1,4 +1,5 @@
 import Foundation
+import GAWPGrammar
 
 /// **WHAT THE EXPORT PANEL ASKS, AND WHAT THE SCRIPT ALREADY SAID.**
 ///
@@ -30,6 +31,16 @@ public struct FigureOptions: Sendable, Equatable {
     public var dpi: Int?
     public var legend: Bool
     public var scaleBar: Bool
+    /// The length the script stated for the bar — `show a 10 Å scale bar`
+    /// — or nil for the round length that fits. The panel has no field for
+    /// it; it is carried so that ticking nothing does not lose it.
+    public var scaleBarÅngströms: Double?
+
+    /// The bar as the writers take it.
+    public var bar: Furniture.ScaleBar {
+        Furniture.ScaleBar(shown: scaleBar,
+                           ångströms: scaleBar ? scaleBarÅngströms : nil)
+    }
 
     /// **OFF.** Marc, 2026-12-17: *"scale bar (off by default)"*. A scale bar
     /// is an assertion about distance and most figures are not making one;
@@ -54,11 +65,13 @@ public struct FigureOptions: Sendable, Equatable {
     public init(preset: JournalPreset = .natureSingle,
                 dpi: Int? = nil,
                 legend: Bool = legendByDefault,
-                scaleBar: Bool = scaleBarByDefault) {
+                scaleBar: Bool = scaleBarByDefault,
+                scaleBarÅngströms: Double? = nil) {
         self.preset = preset
         self.dpi = dpi
         self.legend = legend
         self.scaleBar = scaleBar
+        self.scaleBarÅngströms = scaleBarÅngströms
     }
 
     /// The dpi this figure will actually be written at.
@@ -88,16 +101,13 @@ public struct FigureOptions: Sendable, Equatable {
     /// `ExportClause` today and `at <N> dpi` has parsed since the
     /// `at-resolution` clause was written.
     ///
-    /// **THE LEGEND AND THE SCALE BAR ARE NOT IN IT, and that is a gap
-    /// rather than a decision.** GAWP's grammar has no word for either —
-    /// `Vocab.decorations` carries `outlines`, `hatching`, `shadows` and
-    /// eighteen others, and no furniture — so there is no sentence to write.
-    /// They are properties of THIS export, recorded in the figure's own
-    /// provenance block, and a figure regenerated from that script gets the
-    /// defaults rather than what was ticked. Adding `with a legend` and
-    /// `without a scale bar` to the decoration vocabulary is what closes it;
-    /// it needs the `with` clause to accept an article, which no decoration
-    /// currently does, and that is parser work rather than a wire.
+    /// **THE LEGEND AND THE SCALE BAR ARE NOT IN THIS SENTENCE, because
+    /// they are sentences of their own** — `show the scale bar`, `hide the
+    /// legend` — since 2026-12-30. Until then they were properties of one
+    /// export with no line behind them, and a figure regenerated from its
+    /// script got the defaults rather than what was ticked. See
+    /// `statements(changedFrom:)`, which is what the app writes, and
+    /// `Furniture`, which is what reads them back.
     /// **THE ARTICLE IS NOT OPTIONAL AND THE ORDER IS NOT FREE.**
     /// `export as Nature single column` is *Expected a format, found
     /// "Nature"* — the parser's `as` branch reads a FORMAT unless an article
@@ -120,6 +130,35 @@ public struct FigureOptions: Sendable, Equatable {
     /// mind, not asking for a second figure.
     public static func read(_ script: [String]) -> FigureOptions {
         let clause = ExportClause.read(script)
-        return FigureOptions(preset: clause.preset, dpi: clause.dpi)
+        // **AND THE FURNITURE, which the script can say now.** A script
+        // that says nothing gets the defaults above; one that says `show
+        // the scale bar` opens the panel with the bar ticked, so exporting
+        // it does not silently drop what the script asked for.
+        let furniture = Furniture.read(script)
+        return FigureOptions(
+            preset: clause.preset, dpi: clause.dpi,
+            legend: furniture.legend ?? legendByDefault,
+            scaleBar: furniture.scaleBar?.shown ?? scaleBarByDefault,
+            scaleBarÅngströms: furniture.scaleBar?.ångströms)
+    }
+
+    /// **EVERY LINE THESE CHOICES NEED, given what the script says now.**
+    ///
+    /// §1 allows no change to the figure without a line behind it. The
+    /// layout and resolution are one `export` sentence; each radio button
+    /// that was moved is one more. Only what differs, so exporting twice at
+    /// the same settings adds nothing.
+    public func statements(changedFrom old: FigureOptions) -> [String] {
+        var out: [String] = []
+        if scaleBar != old.scaleBar {
+            out.append(scaleBar ? "show the scale bar" : "hide the scale bar")
+        }
+        if legend != old.legend {
+            out.append(legend ? "show the legend" : "hide the legend")
+        }
+        if preset != old.preset || dpi != old.dpi {
+            out.append(sentence)
+        }
+        return out
     }
 }

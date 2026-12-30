@@ -113,7 +113,10 @@ final class ExportOptionsView: NSView {
                 "\($0) dpi" == dpiPopUp.titleOfSelectedItem
             },
             legend: legendOn.state == .on,
-            scaleBar: barOn.state == .on)
+            scaleBar: barOn.state == .on,
+            // The panel has no field for a length, so the one the script
+            // stated is carried across a change to anything else.
+            scaleBarÅngströms: options.scaleBarÅngströms)
         refresh()
     }
 

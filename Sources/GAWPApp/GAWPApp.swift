@@ -11992,7 +11992,12 @@ struct CanvasWorkspace: View {
     @ViewBuilder
     private func keysOverlay() -> some View {
         ViewportKeysOverlay(
-            colour: structure == nil ? nil
+            // **`hide the legend` TAKES THE KEY OFF THE CANVAS TOO.** The
+            // sentence is about the figure, and the canvas is where the
+            // figure is composed; a key still on screen under a script
+            // that hid it is the said-and-not-done this app keeps paying
+            // for. `show the legend` brings it back.
+            colour: structure == nil || sceneState.legendShown == false ? nil
                 : engine?.legend.flatMap {
                     $0.entries.isEmpty || $0.isSelfEvident ? nil : $0
                 },
@@ -15879,8 +15884,15 @@ struct CanvasWorkspace: View {
             //
             // Only when it differs, so exporting twice at the same settings
             // does not add a line each time.
-            if options != FigureOptions.read(sceneState.script) {
-                onStatement(options.sentence)
+            //
+            // **AND THE TWO RADIO BUTTONS ARE LINES TOO — 2026-12-30.** They
+            // were properties of this one export; a figure regenerated from
+            // its script got the defaults. Each is its own sentence, said
+            // BEFORE the export line so the script reads in the order the
+            // figure was made.
+            for line in options.statements(
+                changedFrom: FigureOptions.read(sceneState.script)) {
+                onStatement(line)
             }
             let width = options.pixelWidth
             let (vw, vh) = engine.host.drawableSize
@@ -16103,7 +16115,9 @@ struct CanvasWorkspace: View {
                         script: sceneState.script,
                         preset: asked.preset,
                         dpi: options.effectiveDPI,
-                        scaleBar: options.scaleBar,
+                        scaleBar: options.bar,
+                        title: sceneState.titleWords(
+                            structure: structure?.id),
                         container: container,
                         measurements: placed,
                         pointsPerAngstrom: perAngstrom,
@@ -16170,7 +16184,9 @@ struct CanvasWorkspace: View {
                                  pixelWidth: width, pixelHeight: height,
                                  measurements: placed,
                                  legend: options.legend,
-                                 scaleBar: options.scaleBar,
+                                 scaleBar: options.bar,
+                                 title: sceneState.titleWords(
+                                    structure: structure?.id),
                                  container: vector ?? .pdf,
                                  to: url, say: onExportRefused)
             }
@@ -16492,7 +16508,8 @@ struct CanvasWorkspace: View {
                             /// parameter gives: a figure's furniture is
                             /// exactly the shape of argument that reaches
                             /// one writer and not the other.
-                            legend: Bool, scaleBar: Bool,
+                            legend: Bool, scaleBar: Furniture.ScaleBar,
+                            title: String?,
                             container: FigureContainer,
                             to url: URL,
                             say: (String) -> Void) {
@@ -16533,7 +16550,7 @@ struct CanvasWorkspace: View {
                 ground: ground,
                 samples: ExportSampling.settle, provenance: record,
                 measurements: measurements,
-                legend: legend, scaleBar: scaleBar,
+                legend: legend, scaleBar: scaleBar, title: title,
                 container: container, to: url.path)
             // WHAT THE FIGURE IS MADE OF, said out loud, because "vector" is
             // the claim a journal is being given and the honest answer is
@@ -16597,7 +16614,10 @@ struct CanvasWorkspace: View {
                       /// > 0`, which is all of them — so GAWP put a
                       /// statement about distance on pictures nobody had
                       /// asked to measure.
-                      scaleBar: Bool,
+                      scaleBar: Furniture.ScaleBar,
+                      /// The title's words, or nil. No default, for the
+                      /// reason given under `measurements`.
+                      title: String?,
                       container: RasterExport.Container,
                       // **THE FIGURE'S OWN FURNITURE, and no default on
                       // either.** `FigureFurniture` was written for the
@@ -16690,11 +16710,17 @@ struct CanvasWorkspace: View {
         MeasurementRenderer.draw(measurements, into: &pixels,
                                  width: frame.width, height: frame.height,
                                  points: 7, dpi: dpi, ground: ground)
-        if scaleBar, pointsPerAngstrom > 0 {
+        if scaleBar.shown, pointsPerAngstrom > 0 {
             ScaleBarRenderer.draw(into: &pixels, width: frame.width,
                                   height: frame.height,
                                   pointsPerAngstrom: pointsPerAngstrom,
-                                  points: 7, dpi: dpi, ground: ground)
+                                  points: 7, dpi: dpi,
+                                  asked: scaleBar.ångströms, ground: ground)
+        }
+        if let title {
+            TitleRenderer.draw(title, into: &pixels, width: frame.width,
+                               height: frame.height, dpi: dpi,
+                               ground: ground)
         }
         if let legend, !legend.entries.isEmpty {
             // **AND IS THE TYPE ACTUALLY READABLE AT THAT SIZE?**
@@ -17101,6 +17127,11 @@ struct CanvasWorkspace: View {
                     ViewportLabelOverlay(structure: structure,
                                          residues: labelled,
                                          notes: labelNotes,
+                                         // `show atoms with label size 9`:
+                                         // the canvas grows its labels by
+                                         // the same factor the file does.
+                                         scale: sceneState.labelPoints
+                                            / FigureSize.labelSize.usual,
                                          camera: { engine.overlayCamera },
                                          theme: theme)
                 }
@@ -17225,6 +17256,17 @@ struct CanvasWorkspace: View {
                 zoomControl(engine)
                     .padding(.trailing, trailingInset)
             }
+            .overlay(alignment: .top) {
+                // **THE FIGURE'S TITLE, WHERE THE FIGURE IS COMPOSED.**
+                // `label the figure as …` writes it into every export
+                // (`TitleRenderer`); a canvas that did not show it would be
+                // composing one figure and exporting another.
+                if !requests.showingHelp, structure != nil,
+                   let words = sceneState.titleWords(
+                       structure: structure?.id) {
+                    FigureTitle(words: words, theme: theme)
+                }
+            }
             .overlay(alignment: .bottomTrailing) {
                 // **NO BAR WITHOUT A STRUCTURE TO MEASURE.**
                 //
@@ -17246,7 +17288,10 @@ struct CanvasWorkspace: View {
                 // ground and placed by the figure's bounds, so on a dark
                 // canvas it came out black-on-black and under the sequence
                 // panel. See `snapshotFigureIsSupplied`.
+                // **AND NOT WHEN THE SCRIPT HID IT — 2026-12-30.** `hide
+                // the scale bar` is a sentence now; see `Furniture`.
                 if !requests.showingHelp,
+                   sceneState.scaleBar?.shown != false,
                    structure != nil || GAWPApp.snapshotFigure != nil {
                 GeometryReader { geo in
                     // **INSIDE A `TimelineView`, OR IT NEVER UPDATES.**
@@ -17269,6 +17314,8 @@ struct CanvasWorkspace: View {
                     TimelineView(.animation) { _ in
                         ScaleBar(
                             theme: theme,
+                            asked: sceneState.scaleBar?.ångströms,
+                            room: Double(geo.size.width) * 0.8,
                             pointsPerAngstrom: Self.pointsPerAngstrom(
                                 // The snapshot's figure was rendered with
                                 // its own camera; describing any other one
@@ -18304,10 +18351,35 @@ struct Placeholder: View {
 }
 
 
+/// The title a script gave the figure, top centre of the canvas — where
+/// `TitleRenderer` puts it in the file.
+struct FigureTitle: View {
+    let words: String
+    let theme: Theme
+
+    var body: some View {
+        Text(words)
+            .font(.system(size: CGFloat(TypeScale.size(.secondary)),
+                          weight: .semibold))
+            .foregroundStyle(swiftUIColour(theme.text))
+            .lineLimit(1)
+            .padding(.top, CGFloat(IconMetrics.gridUnit * 2))
+            .allowsHitTesting(false)
+            .accessibilityLabel("Figure title: \(words)")
+    }
+}
+
 /// §2: "Scale bar bottom right." A figure without one states no dimension, and
 /// a reader cannot tell 10 Å from 100.
 struct ScaleBar: View {
     let theme: Theme
+    /// The length the script stated — `show a 10 Å scale bar` — or nil for
+    /// the round length that fits.
+    var asked: Double? = nil
+    /// How many points the canvas has for a bar somebody asked for. A
+    /// stated length is not shortened to fit: past this it is not drawn,
+    /// and the label says why.
+    var room: Double = .infinity
     /// How many points one ångström covers on screen, from the camera.
     ///
     /// **THE BAR WAS A CONSTANT.** Six grid units wide, labelled a
@@ -18336,9 +18408,17 @@ struct ScaleBar: View {
     }
 
     var body: some View {
-        let bar = Shell.scaleBar(pointsPerAngstrom: pointsPerAngstrom)
+        let bar = Shell.scaleBar(pointsPerAngstrom: pointsPerAngstrom,
+                                 asked: asked)
         HStack(spacing: CGFloat(IconMetrics.gridUnit / 2)) {
-            if bar.points > 0 {
+            if bar.points > room {
+                // Said, not shrunk: a 10 Å bar drawn 6 Å long because the
+                // window was narrow is the wrong-distance bar again.
+                Text("\(Shell.scaleBarLabel(bar.angstroms)) is wider than "
+                     + "the canvas at this zoom")
+                    .font(.system(size: CGFloat(TypeScale.size(.caption))))
+                    .foregroundStyle(swiftUIColour(theme.secondaryText))
+            } else if bar.points > 0 {
                 Rectangle()
                     .fill(swiftUIColour(theme.secondaryText))
                     .frame(width: CGFloat(bar.points), height: 1.6)
@@ -19686,8 +19766,17 @@ struct ViewportLabelOverlay: View {
     let structure: Structure
     let residues: [Int]
     var notes: [LabelContent.Note] = []
+    /// How much larger than usual the script asked for its labels.
+    var scale: Double = 1
     let camera: () -> Camera
     let theme: Theme
+
+    /// A property and not an expression in `body`: a `Float` times a
+    /// `Double` inside that view builder is what the type checker gave up
+    /// on.
+    private var labelFontSize: CGFloat {
+        CGFloat(TypeScale.size(.caption)) * CGFloat(scale)
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -19703,7 +19792,7 @@ struct ViewportLabelOverlay: View {
                 ForEach(placed, id: \.residue) { p in
                     Text(p.text)
                         .font(.system(
-                            size: CGFloat(TypeScale.size(.caption)),
+                            size: labelFontSize,
                             weight: .medium, design: .monospaced))
                         .foregroundStyle(swiftUIColour(theme.text))
                         .padding(.horizontal,

@@ -19,6 +19,7 @@ import Foundation
 import Metal
 import simd
 import GAWPStyle
+import GAWPGrammar
 
 public enum VectorFigure {
 
@@ -35,6 +36,12 @@ public enum VectorFigure {
         /// `nil` when there is no raster layer at all.
         public let rasterAtoms: Int?
         public let rasterIncludesSurface: Bool
+        /// What became of the title and of the scale bar, in points: drawn,
+        /// or the reason not. Nil when the script asked for neither. The
+        /// CLI prints these and the app shows them; this function only
+        /// knows the page, which is what the answer depends on.
+        public let title: TitleRenderer.Layout?
+        public let scaleBar: ScaleBarRenderer.Layout?
 
         public var isPureVector: Bool { rasterAtoms == nil }
     }
@@ -67,7 +74,17 @@ public enum VectorFigure {
                              /// writer is the one it did not reach last
                              /// time.
                              legend: Bool,
-                             scaleBar: Bool,
+                             // **NOT A BOOL SINCE 2026-12-30**: a script
+                             // can state the bar's length, and a second
+                             // argument beside this one is the shape that
+                             // reaches one caller and not the other. The
+                             // type changed so the compiler found both.
+                             scaleBar: Furniture.ScaleBar,
+                             // The title's words, or nil. The caller
+                             // resolves `label the figure` to the
+                             // structure's name, because the caller is
+                             // what knows which structure is the figure's.
+                             title: String?,
                              // **WHICH VECTOR CONTAINER, WITH NO DEFAULT.**
                              // Task 4b.6 added SVG beside the PDF, and a
                              // default here would have let one of the two
@@ -177,7 +194,7 @@ public enum VectorFigure {
         // make — `if pointsPerAngstrom > 0`. So "hide the scale bar" is
         // said in the scale rather than in a second branch inside each
         // writer, and the two containers cannot disagree about it.
-        let pointsPerAngstrom = (halfHeight > 0 && scaleBar)
+        let pointsPerAngstrom = (halfHeight > 0 && scaleBar.shown)
             ? heightMillimetres * pointsPerMillimetre / (2 * halfHeight) : 0
 
         // ONE FIGURE, TWO SERIALISERS. Everything above — the facets, the
@@ -196,6 +213,8 @@ public enum VectorFigure {
                 heightMillimetres: heightMillimetres,
                 measurements: measurements,
                 pointsPerAngstrom: pointsPerAngstrom,
+                barÅngströms: scaleBar.ångströms,
+                title: title,
                 ground: ground,
                 provenance: provenance, to: path)
         case .svg:
@@ -209,6 +228,8 @@ public enum VectorFigure {
                 heightMillimetres: heightMillimetres,
                 measurements: measurements,
                 pointsPerAngstrom: pointsPerAngstrom,
+                barÅngströms: scaleBar.ångströms,
+                title: title,
                 ground: ground,
                 provenance: provenance, to: path)
         case .png:
@@ -220,10 +241,22 @@ public enum VectorFigure {
             throw VectorExport.Failure.notVector(container.rawValue)
         }
 
+        let pageWidth = widthMillimetres * pointsPerMillimetre
+        let pageHeight = heightMillimetres * pointsPerMillimetre
         return Layers(cartoonFacets: facets.count,
                       surfaceFacets: surfaceFacets.count,
                       legendText: legend && state.legend != nil,
                       rasterAtoms: needsRaster ? visibleAtoms : nil,
-                      rasterIncludesSurface: state.surfaceField != nil)
+                      rasterIncludesSurface: state.surfaceField != nil,
+                      title: title.map {
+                          TitleRenderer.layout($0, width: pageWidth,
+                                               height: pageHeight, scale: 1)
+                      },
+                      scaleBar: pointsPerAngstrom > 0
+                          ? ScaleBarRenderer.layout(
+                              width: pageWidth, scale: 1,
+                              pointsPerAngstrom: pointsPerAngstrom,
+                              asked: scaleBar.ångströms)
+                          : nil)
     }
 }

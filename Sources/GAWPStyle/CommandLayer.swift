@@ -326,6 +326,31 @@ public struct SceneState: Sendable {
     /// the one §12.2 statement still doing nothing after the pronoun
     /// register landed.
     public private(set) var labelled: [String] = []
+    /// What the script said about the scale bar, or nil if it said
+    /// nothing — and then each surface keeps its own default: the app's
+    /// export draws none (Marc, 2026-12-17) and `gawp-cli` draws one, as it
+    /// always has. See `Furniture`.
+    public var scaleBar: Furniture.ScaleBar? { furniture.scaleBar }
+    /// What the script said about the legend; nil is nothing said.
+    public var legendShown: Bool? { furniture.legend }
+    /// The title the script gave the figure, or nil for none.
+    public var title: Furniture.Title? { furniture.title }
+    /// The three above, as `Furniture` keeps them.
+    public private(set) var furniture = Furniture.State()
+
+    /// The title's words, for a figure of the structure with this name.
+    ///
+    /// `label the figure as …` carries its own; `label the figure` is given
+    /// the name the structure was loaded under. One function, because the
+    /// CLI's two writers, the app's two writers and the app's canvas all
+    /// draw the title and five readings of "which words" is four too many.
+    public func titleWords(structure name: String?) -> String? {
+        switch title {
+        case .text(let words)?: return words
+        case .structureName?: return name?.uppercased()
+        case nil: return nil
+        }
+    }
     /// `with yellow carbons` — the hue a selection's CARBONS take.
     ///
     /// `STYLE.md` §10 lists `with carbons` in **v1**, and §12.1 uses it twice
@@ -395,6 +420,13 @@ public struct SceneState: Sendable {
     /// Waals radius every sphere in the figure is drawn at; nil is the
     /// style's own (1 for spheres, 0.28 for a ball and stick).
     public private(set) var sphereScale: Float?
+    /// `show atoms with label size 9` — the size every label and arrow in
+    /// the figure is set at, in points on the page; nil is the usual 7.
+    public private(set) var labelSize: Float?
+    /// The size labels are drawn at.
+    public var labelPoints: Double {
+        Double(labelSize ?? Float(FigureSize.labelSize.usual))
+    }
 
     /// Passes the script took OFF by name and has not put back. Read by
     /// the run report, which has to say the pass was taken off — a line
@@ -825,6 +857,14 @@ public struct SceneState: Sendable {
             rankingBy[key] = prop
         }
 
+        // **THE FURNITURE, before anything tries to select it.** A scale
+        // bar and a legend are not atoms; `show` would have given the
+        // phrase a style and `hide` would have put it in a set of
+        // selection keys nothing draws from.
+        if Furniture.apply(s, to: &furniture) {
+            return SceneEffect(verb: s.verb, line: line)
+        }
+
         switch s.verb {
         case .slice:
             if key.lowercased().contains("map"),
@@ -976,6 +1016,7 @@ public struct SceneState: Sendable {
                 if let (size, value) = FigureSize.read(m) {
                     if size == .stickRadius { stickRadius = value }
                     if size == .sphereScale { sphereScale = value }
+                    if size == .labelSize { labelSize = value }
                     continue
                 }
                 let word = m.canonical

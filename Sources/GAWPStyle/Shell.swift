@@ -156,11 +156,20 @@ public enum Shell {
     /// and quarter by eye against the bar. The bar lands near `target`
     /// points and never exceeds it, so it cannot grow across the viewport at
     /// low zoom.
+    ///
+    /// **`asked` IS A LENGTH THE SCRIPT STATED** — `show a 10 Å scale bar`
+    /// — and then nothing is chosen here: the bar is that long, whatever
+    /// that comes to on the page. Whether it FITS is the drawer's question
+    /// (`ScaleBarRenderer.layout`), because only the drawer knows the page.
     public static func scaleBar(pointsPerAngstrom: Double,
-                                target: Double = 96)
+                                target: Double = 96,
+                                asked: Double? = nil)
         -> (angstroms: Double, points: Double) {
         guard pointsPerAngstrom > 0, pointsPerAngstrom.isFinite else {
             return (0, 0)
+        }
+        if let asked, asked > 0, asked.isFinite {
+            return (asked, asked * pointsPerAngstrom)
         }
         let wanted = target / pointsPerAngstrom
         // The largest 1-2-5 step at or below what fits.
@@ -178,7 +187,15 @@ public enum Shell {
     /// which is a thing this tool is for; `0 Å` would be a lie of a
     /// different kind from the fixed bar's.
     public static func scaleBarLabel(_ angstroms: Double) -> String {
-        if angstroms >= 1 { return "\(Int(angstroms.rounded())) Å" }
+        if angstroms >= 1 {
+            // A length somebody asked for need not be whole: `a 2.5 Å scale
+            // bar` labelled `3 Å` is the wrong-distance bar again, written
+            // by the label instead of the rule.
+            if abs(angstroms - angstroms.rounded()) < 0.005 {
+                return "\(Int(angstroms.rounded())) Å"
+            }
+            return String(format: "%g Å", (angstroms * 100).rounded() / 100)
+        }
         if angstroms >= 0.1 { return String(format: "%.1f Å", angstroms) }
         return String(format: "%.2f Å", angstroms)
     }

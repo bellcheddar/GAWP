@@ -140,21 +140,27 @@ struct FigureOptionsTests {
         #expect(o.preset == .cellDouble)
     }
 
-    /// **THE FURNITURE IS NOT IN THE SENTENCE, and that is recorded rather
-    /// than hidden.** `Vocab.decorations` has no word for a legend or a scale
-    /// bar, so there is nothing to write; this test is what will fail, loudly
-    /// and on purpose, the day somebody adds one and forgets to put it in.
-    @Test("the furniture has no word in the grammar yet")
-    func furnitureIsNotStatedYet() {
-        let words = GrammarVocabulary.decorations.map { $0.lowercased() }
-        let found = words.filter {
-            $0.contains("legend") || $0.contains("scale bar")
-        }
-        let why = "the grammar now knows \(found) — put the furniture in "
-            + "`FigureOptions.sentence` and delete this test"
-        #expect(found.isEmpty, "\(why)")
-        let ticked = FigureOptions(legend: false, scaleBar: true)
-        #expect(FigureOptions.read([ticked.sentence]).legend,
-                "the legend round-trips, so the sentence carries it after all")
+    /// **THE FURNITURE IS NOT IN THE `export` SENTENCE BECAUSE IT HAS
+    /// SENTENCES OF ITS OWN — 2026-12-30.** This was a test that the
+    /// grammar had no word for a legend or a scale bar, written to fail the
+    /// day somebody added one and forgot to put it in. They are `show the
+    /// scale bar` and `hide the legend` now — statements, not decorations,
+    /// so `Vocab.decorations` still has neither — and what replaces the
+    /// marker is the round trip it was standing in for: what is ticked is
+    /// written, and what is written reads back as what was ticked.
+    @Test("what the panel ticks is in the script, and reads back")
+    func furnitureRoundTrips() {
+        let script = ["show the protein as cartoon"]
+        let before = FigureOptions.read(script)
+        var ticked = before
+        ticked.legend = false
+        ticked.scaleBar = true
+        let after = FigureOptions.read(
+            script + ticked.statements(changedFrom: before))
+        #expect(after.legend == false, "the legend did not round-trip")
+        #expect(after.scaleBar == true, "the scale bar did not round-trip")
+        #expect(!ticked.sentence.contains("scale bar")
+                    && !ticked.sentence.contains("legend"),
+                "the export sentence grew furniture: \(ticked.sentence)")
     }
 }

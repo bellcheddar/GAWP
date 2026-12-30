@@ -729,9 +729,15 @@ enum ChimeraXDialect {
             if name == "~label" || r.low == "delete" || r.low == "off" {
                 return ["hide the labels"]
             }
-            if r.low == "height", r.t.count == 3,
-               let h = Double(r.t[2]) {
-                return ["set the label size to \(ForeignEmitter.number(h))"]
+            if r.low == "height" {
+                // **NOT THE SAME QUANTITY.** ChimeraX's height is in
+                // ångströms of the scene, so its labels grow as the view
+                // zooms; GAWP's label size is points on the page. Writing
+                // `height 1.0` as "label size 1" would be a number carried
+                // across a change of unit — and 1 pt is no label at all.
+                throw refuse("`label height` sizes labels in ångströms of "
+                    + "the scene, and GAWP sizes them in points on the "
+                    + "page: `show atoms with label size 9`")
             }
             guard let s = try r.spec() else { return nil }
             var level = ""
@@ -753,19 +759,24 @@ enum ChimeraXDialect {
             if r.low == "text" || r.low == "create" {
                 while let w = r.low, w != "text" { r.i += 1; _ = w }
                 guard let v = r.t[safe: r.i + 1] else { return nil }
-                return ["add the text \"\(ForeignCommand.unquote(v))\""]
+                // A 2D label is text on the page, and GAWP's page has one
+                // place for that: the title. Canonical since 2026-12-30.
+                return ["label the figure as \"\(ForeignCommand.unquote(v))\""]
             }
             throw refuse("GAWP reads `2dlab text '…'` only")
 
         case "~2dlab":
-            return ["hide the text"]
+            return ["hide the title"]
 
         case "scalebar":
             if r.low == "off" { return ["hide the scale bar"] }
+            // Canonical GAWP since 2026-12-30, when the scale bar became a
+            // thing a script shows; before that these were written with
+            // `add`, a verb GAWP has not got, and so were declined.
             guard let v = r.cur, let d = Double(v) else {
-                return ["add a scale bar"]
+                return ["show the scale bar"]
             }
-            return ["add a \(ForeignEmitter.number(d)) Å scale bar"]
+            return ["show a \(ForeignEmitter.number(d)) Å scale bar"]
 
         // MARK: light and material
 

@@ -238,6 +238,10 @@ struct Parser {
         }
     }
 
+    /// What followed the first `as`, word for word, before any rewrite.
+    /// Read only by `label`, whose `as` clause is the author's own words.
+    var wordsAfterAs: String?
+
     mutating func parseStatement(raw: String) throws -> Statement {
         // Before anything asks what the first word is. `ParserSymmetry`.
         dropSetBeforeColour()
@@ -246,6 +250,30 @@ struct Parser {
         // Before the words of other viewers are read: `set X to Y` is
         // theirs for a colour, and a stick radius is not one.
         rewriteFigureSizes()
+        rewriteArrow()
+        rewriteFurniture()
+        rewriteTitleVerb()
+        // **A LABEL'S WORDS, TAKEN BEFORE ANYTHING REWRITES THEM.** `label
+        // the ligand as the inhibitor peptide` drew “the ligand peptide”,
+        // and `add the text electrostatic potential` a title reading
+        // “electrostatics”: the rewrites below fold other viewers' words
+        // into GAWP's, which is right for a selection and wrong for a
+        // sentence somebody wrote to be printed. Quoted text was spared
+        // only because a quoted string is one token — and the canonical
+        // line drops the quotes, so the SAME label came back different
+        // when its own script was run again. Found 2026-12-30 by reading
+        // the title the first figure with one came out with.
+        if let j = t[i...].firstIndex(where: { $0.lower == "as" }) {
+            var words: [String] = []
+            for c in t[(j + 1)...] {
+                if c.kind == .comma {
+                    if !words.isEmpty { words[words.count - 1] += "," }
+                    continue
+                }
+                words.append(c.raw)
+            }
+            wordsAfterAs = words.joined(separator: " ")
+        }
         try rewriteOtherViewersWords()
         normaliseShorthandVerb()
         guard let first = cur else { throw GrammarError.unexpectedEnd("a verb") }
@@ -1805,6 +1833,140 @@ extension Parser {
             + scope
     }
 
+    /// **`add a scale bar` IS `show the scale bar`.** A scale bar and a
+    /// legend are put ON a figure, and the verb people reach for is `add`
+    /// — ChimeraX's own translator writes `add a 10 Å scale bar` for
+    /// “scalebar 10”. GAWP has no `add`, and should not grow one for two
+    /// nouns: these are things a figure shows or does not.
+    ///
+    /// ONLY when what follows names the furniture (`Furniture.names`), so
+    /// `add hydrogens` and `add a title` are still what they were — not
+    /// understood, rather than shown as a selection called "hydrogens".
+    mutating func rewriteFurniture() {
+        guard let first = cur,
+              ["add", "put", "include", "insert", "place", "give"]
+                .contains(first.lower) else { return }
+        var words = Array(t[i...].dropFirst())
+        if first.lower == "give", words.first?.lower == "me" {
+            words.removeFirst()
+        }
+        // `… to the figure`, `… on the image`: where furniture goes anyway.
+        if words.count >= 4,
+           ["figure", "image", "picture", "view", "canvas", "scene"]
+               .contains(words[words.count - 1].lower),
+           words[words.count - 2].lower == "the",
+           ["to", "on", "in", "onto", "into"]
+               .contains(words[words.count - 3].lower) {
+            words.removeLast(3)
+        }
+        let phrase = words.map(\.raw).joined(separator: " ")
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        // **A TITLE IS A LABEL ON THE FIGURE.** `add a title` → `label the
+        // figure`; `add the title Kinase with ATP`, `add the text … to the
+        // figure` → `label the figure as …`. `label` already takes the
+        // rest of its line as the words, so nothing is quoted or guessed.
+        var rest = words
+        if let article = rest.first, ["a", "an", "the"].contains(article.lower) {
+            rest.removeFirst()
+        }
+        if let noun = rest.first,
+           ["title", "text", "caption", "heading"].contains(noun.lower) {
+            rest.removeFirst()
+            if let link = rest.first,
+               ["as", "of", "saying", "reading"].contains(link.lower) {
+                rest.removeFirst()
+            }
+            if rest.isEmpty {
+                // `add the text`, with no text, is not a sentence. A title
+                // with no words has the structure's name to fall back on.
+                guard noun.lower != "text" else { return }
+                t = Array(t[0..<i]) + ["label", "the", "figure"].map(word)
+            } else {
+                t = Array(t[0..<i])
+                    + ["label", "the", "figure", "as"].map(word) + rest
+            }
+            return
+        }
+        // Written the one way GAWP writes them, since this rule is laying
+        // the sentence out anyway: `add a color key` is `show the legend`.
+        // A bar with a length keeps its own words, which are the length.
+        if Furniture.isLegend(phrase) {
+            t = Array(t[0..<i]) + ["show", "the", "legend"].map(word)
+        } else if let bar = Furniture.scaleBar(phrase) {
+            t = Array(t[0..<i]) + (bar.ångströms == nil
+                ? ["show", "the", "scale", "bar"].map(word)
+                : [word("show")] + words)
+        }
+    }
+
+    /// **AN ARROW IS A LABEL WITH NO WORDS.** `add an arrow pointing at
+    /// the ligand`, `point an arrow at residue 72`, `put an arrow on ATP`
+    /// → `label the ligand with an arrow`. The thing pointed at is a
+    /// selection like any other, so it is left to the selection grammar.
+    mutating func rewriteArrow() {
+        guard let first = cur else { return }
+        var rest = Array(t[i...].dropFirst())
+        func dropArticleAndArrow() -> Bool {
+            if let a = rest.first, ["a", "an", "the"].contains(a.lower) {
+                rest.removeFirst()
+            }
+            guard rest.first?.lower == "arrow" else { return false }
+            rest.removeFirst()
+            return true
+        }
+        switch first.lower {
+        case "add", "put", "draw", "place", "show", "make":
+            guard dropArticleAndArrow() else { return }
+            if let w = rest.first,
+               ["pointing", "aimed", "directed"].contains(w.lower) {
+                rest.removeFirst()
+            }
+        case "point":
+            // `point an arrow at X`. NOT `point at X`: with no arrow in
+            // it that could as well be about the camera, and guessing
+            // which is how a sentence comes to do the wrong thing.
+            guard dropArticleAndArrow() else { return }
+        default:
+            return
+        }
+        guard let link = rest.first,
+              ["at", "to", "on", "toward", "towards"].contains(link.lower)
+        else { return }
+        rest.removeFirst()
+        guard !rest.isEmpty else { return }
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        t = Array(t[0..<i]) + [word("label")] + rest
+            + ["with", "an", "arrow"].map(word)
+    }
+
+    /// `title the figure Kinase with ATP`, `title it …` → `label the
+    /// figure as …`. `title` is not a GAWP verb and is the word a person
+    /// starts this sentence with.
+    mutating func rewriteTitleVerb() {
+        guard let first = cur, ["title", "caption"].contains(first.lower)
+        else { return }
+        var rest = Array(t[i...].dropFirst())
+        if rest.count >= 2, rest[0].lower == "the",
+           Furniture.isFigure(rest[1].lower) {
+            rest.removeFirst(2)
+        } else if let it = rest.first, ["it", "this"].contains(it.lower) {
+            rest.removeFirst()
+        }
+        if let link = rest.first, ["as", "with"].contains(link.lower) {
+            rest.removeFirst()
+        }
+        guard !rest.isEmpty else { return }
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        t = Array(t[0..<i]) + ["label", "the", "figure", "as"].map(word)
+            + rest
+    }
+
     /// `set the stick radius to 0.3` → `show atoms with stick radius 0.3`,
     /// and `set the sphere scale to 0.5` likewise — which is also what
     /// both translators write for their own commands.
@@ -1832,9 +1994,8 @@ extension Parser {
                       n.kind == .number || n.kind == .measure,
                       let v = n.value,
                       rest.count == 1 || (rest.count == 2 && (
-                          rest[1].kind == .unit
-                          || ["angstroms", "angstrom"]
-                              .contains(rest[1].lower)))
+                          (size.ångströms && rest[1].kind == .unit)
+                          || size.unitWords.contains(rest[1].lower)))
                 else { return }
                 found = (size, v)
             } else if let last = low.last, let v = size.from(word: last),
