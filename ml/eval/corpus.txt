@@ -1,3 +1,359 @@
+# corpus — every sentence GAWP's language is measured against. 2026-12-30.
+#
+# ONE FILE, ONE RUN, ONE HEADLINE, AND A ROW PER ORIGIN. Two corpora were
+# kept in two files and measured by two runs, one gated and one on request,
+# so the figure GAWP published was the one it had been tuned on. Marc asked
+# on 2026-12-30 whether they should be one; they are, and what each sentence
+# IS travels with it, because the origins answer different questions and a
+# single percentage over all of them would hide which one moved.
+#
+#   F323  `fable-323`: one author's idea of what a structural biologist
+#         types, written without sight of the grammar on 2026-11-27. The
+#         grammar has been tuned on these since, so this row is a regression
+#         figure and not an estimate. The label after the colon is the
+#         verdict of the day it was written (OK / MIS / REF) and is history.
+#   EN    `docs-775`, plain English, in the words of the PyMOL Wiki and the
+#         ChimeraX User Guide. Odd-numbered sentences are the half rules
+#         were first written against; even-numbered, the half left unread.
+#   PML   `docs-775`, the literal PyMOL command the page gives.
+#   CXC   `docs-775`, the literal ChimeraX command.
+#
+# THE NUMBER IN THE FIRST COLUMN IS THE SENTENCE'S NUMBER IN ITS ORIGIN, and
+# does not change: the odd/even split of EN is read from it, so it cannot
+# depend on where in this file a sentence sits.
+#
+# FORMAT: number <TAB> origin:source <TAB> sentence.
+#
+# ════════════════════════════════════════════════════════════════════════
+# F323
+# ════════════════════════════════════════════════════════════════════════
+1	F323:OK	fetch 1ubq
+2	F323:OK	open 1ubq
+3	F323:OK	load 1ubq
+4	F323:REF	get 1ubq
+5	F323:REF	get 1ubq from the PDB
+6	F323:REF	get 1ubq from RCSB
+7	F323:REF	load 1ubq from the PDB
+8	F323:REF	download 1ubq
+9	F323:REF	fetch 1atp from the pdb
+10	F323:OK	load mutant.pdb
+11	F323:MIS	open the file mutant.cif
+12	F323:MIS	load the AlphaFold model for P69905
+13	F323:MIS	load the density map for 1atp
+14	F323:REF	close 1ubq
+15	F323:REF	delete 1ubq
+16	F323:REF	start over
+17	F323:REF	close everything
+18	F323:MIS	show cartoon
+19	F323:MIS	show sticks
+20	F323:MIS	show surface
+21	F323:OK	show the protein as cartoon
+22	F323:REF	display the protein as cartoon
+23	F323:REF	make the protein a cartoon
+24	F323:REF	make a surface
+25	F323:REF	generate a surface
+26	F323:REF	generate a surface for the protein
+27	F323:REF	draw the protein as ribbons
+28	F323:REF	render the ligand as sticks
+29	F323:OK	show ligand
+30	F323:OK	show the ligand
+31	F323:MIS	hide solvent
+32	F323:OK	hide everything
+33	F323:OK	hide all
+34	F323:OK	show everything
+35	F323:REF	remove the waters
+36	F323:OK	hide the waters
+37	F323:MIS	show only the ligand
+38	F323:MIS	show only chain E
+39	F323:OK	show the ligand as ball and stick
+40	F323:OK	show the ligand in ball and stick
+41	F323:OK	show the protein as a surface
+42	F323:REF	show the protein surface
+43	F323:REF	show the surface of the protein
+44	F323:REF	make the surface 50% transparent
+45	F323:REF	set the transparency to 0.5
+46	F323:MIS	show a transparent surface
+47	F323:OK	show the side chains
+48	F323:OK	show sidechains as sticks
+49	F323:OK	show the backbone
+50	F323:OK	hide the hydrogens
+51	F323:OK	show waters as spheres
+52	F323:REF	show the metal ions as spheres
+53	F323:MIS	show ions
+54	F323:REF	show hydrogen bonds
+55	F323:REF	show hydrogen bonds to the ligand
+56	F323:REF	show the hydrogen bonds between the ligand and the protein
+57	F323:MIS	show contacts
+58	F323:MIS	show the disulfides
+59	F323:MIS	show disulfide bonds
+60	F323:OK	show the helices
+61	F323:OK	show chain E as cartoon
+62	F323:OK	show residue 45 as sticks
+63	F323:OK	show residues 40 to 50 as sticks
+64	F323:REF	show residues 40-50 as sticks
+65	F323:MIS	show the active site
+66	F323:MIS	show the binding site
+67	F323:MIS	show the binding pocket
+68	F323:OK	show the protein as lines
+69	F323:OK	show the protein as spheres
+70	F323:REF	show the protein as spacefill
+71	F323:OK	show the ligand as spheres
+72	F323:MIS	show the sequence
+73	F323:MIS	hide the cartoon
+74	F323:MIS	hide the surface
+75	F323:REF	turn off the surface
+76	F323:OK	hide chain I
+77	F323:OK	hide the ligand
+78	F323:OK	show the DNA as cartoon
+79	F323:OK	show the map as mesh
+80	F323:MIS	show the density around the ligand
+81	F323:MIS	show the electron density at 1.5 sigma
+82	F323:OK	show ATP as sticks
+83	F323:MIS	show the ATP as sticks
+84	F323:MIS	show sticks for the ligand
+85	F323:REF	show the ligand and nearby residues as sticks
+86	F323:OK	colour the protein by chain
+87	F323:OK	color by chain
+88	F323:MIS	color bychain
+89	F323:MIS	color red
+90	F323:OK	color the protein red
+91	F323:OK	colour everything grey
+92	F323:OK	color chain E blue
+93	F323:OK	color the ligand yellow
+94	F323:OK	colour the protein by secondary structure
+95	F323:OK	color by element
+96	F323:MIS	color by heteroatom
+97	F323:MIS	colour the carbons green
+98	F323:OK	color by b-factor
+99	F323:REF	colour the protein by B factor
+100	F323:REF	rainbow
+101	F323:REF	colour the protein rainbow
+102	F323:REF	colour the chain from N to C terminus
+103	F323:OK	color by hydrophobicity
+104	F323:MIS	colour the surface by electrostatics
+105	F323:OK	colour by conservation
+106	F323:OK	color by pLDDT
+107	F323:OK	colour helices red
+108	F323:REF	colour the helices red and the sheets yellow
+109	F323:OK	set the background to white
+110	F323:REF	make the background white
+111	F323:REF	white background
+112	F323:REF	bg_color white
+113	F323:MIS	set bgColor white
+114	F323:REF	paint the ligand magenta
+115	F323:OK	colour residue 45 in red
+116	F323:REF	make chain E blue
+117	F323:REF	turn the protein blue
+118	F323:MIS	color the acidic residues red
+119	F323:OK	colour the hydrophobic residues orange
+120	F323:OK	select chain E
+121	F323:OK	select the ligand
+122	F323:OK	select ligand
+123	F323:OK	select protein
+124	F323:OK	select all
+125	F323:OK	select everything
+126	F323:OK	select nothing
+127	F323:REF	clear the selection
+128	F323:REF	deselect
+129	F323:OK	select residue 45
+130	F323:OK	select residues 40 to 50
+131	F323:REF	select residues 40-50
+132	F323:OK	select residue 45 in chain E
+133	F323:REF	select chain E residue 45
+134	F323:MIS	select ASP 184
+135	F323:MIS	select Asp184
+136	F323:MIS	select D184
+137	F323:REF	select all lysines
+138	F323:MIS	select the lysines
+139	F323:MIS	select lysine residues
+140	F323:REF	select all LYS residues
+141	F323:OK	select residues named LYS
+142	F323:REF	select all acidic residues
+143	F323:REF	select all cb atoms
+144	F323:REF	show all cysteines
+145	F323:REF	select residues within 4A of all hydrophobic residues
+146	F323:REF	select all residues in contact with the co-factor
+147	F323:REF	show all residues in contact with the ATP
+148	F323:MIS	select basic residues
+149	F323:REF	select positively charged residues
+150	F323:REF	select negatively charged residues
+151	F323:OK	select charged residues
+152	F323:OK	select hydrophobic residues
+153	F323:OK	select polar residues
+154	F323:OK	select aromatic residues
+155	F323:MIS	select aliphatic residues
+156	F323:MIS	select the alpha carbons
+157	F323:MIS	select CA atoms
+158	F323:MIS	select atoms named CA
+159	F323:OK	select the backbone
+160	F323:REF	select backbone atoms
+161	F323:OK	select the side chains
+162	F323:MIS	select sidechain atoms
+163	F323:REF	select all waters
+164	F323:OK	select waters within 3.5 Å of the ligand
+165	F323:OK	select residues within 5 Å of the ligand
+166	F323:OK	select residues within 5 angstroms of ATP
+167	F323:OK	select everything within 5 Å of the ligand
+168	F323:OK	select atoms within 4 Å of ATP
+169	F323:REF	select residues near the ligand
+170	F323:REF	select residues around the ligand
+171	F323:REF	select the residues surrounding the ligand
+172	F323:REF	select residues close to ATP
+173	F323:MIS	select the binding site residues
+174	F323:OK	select residues touching the ligand
+175	F323:REF	select residues that contact the ligand
+176	F323:REF	select residues interacting with ATP
+177	F323:REF	select residues bound to the metal
+178	F323:REF	select residues coordinating the manganese
+179	F323:REF	select the metal ions
+180	F323:MIS	select ions
+181	F323:REF	select all hydrogens
+182	F323:REF	select everything except the protein
+183	F323:REF	select everything except water
+184	F323:MIS	select non-protein atoms
+185	F323:OK	select the helices
+186	F323:MIS	select beta sheets
+187	F323:MIS	select the strands
+188	F323:OK	select loops
+189	F323:MIS	select the N terminus
+190	F323:MIS	select the heme
+191	F323:MIS	select the nucleotide
+192	F323:MIS	select sulfur atoms
+193	F323:REF	select all oxygen atoms
+194	F323:MIS	select the disulfides
+195	F323:REF	select glycines and prolines
+196	F323:REF	select residues named ASP, GLU and HIS
+197	F323:OK	select exposed residues
+198	F323:MIS	select surface residues
+199	F323:OK	select buried residues
+200	F323:OK	select residues with B-factor above 50
+201	F323:REF	select residues with b factor greater than 50
+202	F323:MIS	select atoms with B-factor over 50
+203	F323:OK	select atoms with occupancy below 1
+204	F323:OK	select conformer A
+205	F323:REF	invert the selection
+206	F323:REF	expand the selection by 4 Å
+207	F323:REF	extend the selection to whole residues
+208	F323:REF	name the selection site
+209	F323:OK	call that the site
+210	F323:OK	select the interface
+211	F323:REF	select residues at the interface
+212	F323:OK	select the interface between chain E and chain I
+213	F323:OK	select hydrophobic residues in chain E
+214	F323:OK	select charged residues within 8 Å of the ligand
+215	F323:OK	measure the distance between residue 45 and residue 184
+216	F323:OK	measure the distance between ATP and residue 72
+217	F323:REF	distance between ATP and residue 72
+218	F323:REF	what is the distance between residue 45 and residue 184
+219	F323:REF	measure the angle between residue 45, residue 72 and residue 184
+220	F323:MIS	measure the dihedral of residue 45
+221	F323:OK	measure hydrogen bonds between the ligand and the protein
+222	F323:REF	find polar contacts to the ligand
+223	F323:REF	find hydrogen bonds to the ligand
+224	F323:REF	find clashes
+225	F323:OK	measure contacts between chain E and chain I
+226	F323:OK	label the ligand
+227	F323:OK	label residue 45
+228	F323:REF	label the residues near the ligand
+229	F323:OK	label residues with their names
+230	F323:REF	label residues by name and number
+231	F323:OK	label chain E
+232	F323:REF	remove the labels
+233	F323:MIS	hide the labels
+234	F323:OK	measure the RMSD between 1ubi and 1ubq
+235	F323:OK	compute the solvent accessible surface area
+236	F323:OK	measure the buried area between chain E and chain I
+237	F323:REF	calculate the surface area of the protein
+238	F323:OK	compute secondary structure
+239	F323:REF	count the atoms in chain E
+240	F323:REF	how many residues are within 4 Å of ATP
+241	F323:REF	compute the centre of mass of the protein
+242	F323:OK	align 1ubi to 1ubq
+243	F323:OK	align 1ubi with 1ubq
+244	F323:REF	superpose 1ubi onto 1ubq
+245	F323:REF	superimpose 1ubi on 1ubq
+246	F323:OK	super 1ubi to 1ubq
+247	F323:REF	match 1ubi to 1ubq
+248	F323:REF	overlay 1ubi on 1ubq
+249	F323:REF	fit 1ubi onto 1ubq
+250	F323:OK	compare 1ubi to 1ubq
+251	F323:REF	compare 1ubi and 1ubq
+252	F323:OK	unalign 1ubi
+253	F323:OK	zoom
+254	F323:MIS	zoom in
+255	F323:MIS	zoom out
+256	F323:MIS	zoom on the ligand
+257	F323:MIS	zoom in on the ligand
+258	F323:MIS	zoom to the ligand
+259	F323:OK	zoom ATP
+260	F323:MIS	center on the ligand
+261	F323:OK	centre the ligand
+262	F323:OK	orient
+263	F323:OK	orient the protein
+264	F323:OK	look at the ligand
+265	F323:REF	focus on the ligand
+266	F323:REF	view the ligand
+267	F323:REF	view
+268	F323:REF	reset the view
+269	F323:REF	reset
+270	F323:REF	turn y 90
+271	F323:REF	rotate 90 degrees about y
+272	F323:REF	rotate the view by 90 degrees around the x axis
+273	F323:OK	turn the view 90 degrees about y
+274	F323:REF	rotate 180 degrees
+275	F323:REF	flip it over
+276	F323:REF	rock
+277	F323:OK	spin
+278	F323:OK	spin the molecule
+279	F323:REF	stop spinning
+280	F323:REF	view from the top
+281	F323:OK	look at the protein from the front
+282	F323:REF	look down the z axis
+283	F323:OK	save the view as front
+284	F323:REF	restore the view front
+285	F323:REF	pan left
+286	F323:MIS	zoom in a bit
+287	F323:REF	save an image
+288	F323:REF	save figure.png
+289	F323:REF	save the image as figure.png
+290	F323:REF	save a picture
+291	F323:OK	export as png
+292	F323:OK	export a png at 300 dpi
+293	F323:OK	png figure.png
+294	F323:OK	ray
+295	F323:MIS	ray trace the image
+296	F323:REF	render the image
+297	F323:REF	take a screenshot
+298	F323:REF	save the session
+299	F323:MIS	export for Nature single column
+300	F323:REF	save the structure as a PDB file
+301	F323:OK	export
+302	F323:OK	use the Elora style
+303	F323:REF	turn on shadows
+304	F323:REF	add shadows
+305	F323:REF	add outlines
+306	F323:REF	turn on silhouettes
+307	F323:MIS	use soft lighting
+308	F323:REF	make it publication quality
+309	F323:REF	make it look nice
+310	F323:REF	set cartoon transparency to 0.5
+311	F323:REF	undo
+312	F323:REF	help
+313	F323:OK	show the ramachandran plot
+314	F323:OK	annotate residue 45 as the gatekeeper
+315	F323:REF	add hydrogens
+316	F323:REF	remove hydrogens
+317	F323:REF	delete the waters
+318	F323:REF	delete chain I
+319	F323:REF	mutate residue 45 to alanine
+320	F323:REF	split the chains
+321	F323:MIS	show symmetry mates
+322	F323:MIS	show the unit cell
+323	F323:MIS	show the biological assembly
+#
+# ════════════════════════════════════════════════════════════════════════
+# EN · PML · CXC — the header below is docs-775's own, as it was written.
+# ════════════════════════════════════════════════════════════════════════
 # docs-775 — a second corpus, in two other communities' words. 2026-12-29.
 #
 # WHY. `fable-323.txt` is one author's idea of what a structural biologist

@@ -205,7 +205,7 @@ decides what a word means, and never sees a structure.
 
 | | |
 |---|---|
-| **1. The parser tries first** | Canonical English parses with no model at all. 99% of a 323-sentence corpus takes this path, in microseconds |
+| **1. The parser tries first** | Canonical English parses with no model at all. 78% of a 1098-sentence corpus takes this path, in microseconds |
 | **2. If it does not parse** | The sentence goes to the on-device model with GAWP's own vocabulary in the prompt — the 27 verbs, the nouns, the styles |
 | **3. The model proposes** | One line of canonical English. Nothing else; it is not asked to explain or to chat |
 | **4. The real parser checks it** | The same parser from step 1. A proposal that does not parse is discarded, not shown |
@@ -761,27 +761,45 @@ structure that has that instead.
 
 ### How well does it understand you?
 
-Against a 323-sentence corpus written by somebody who had not seen the
-grammar — the sentences a structural biologist would actually type:
+Against a 1098-sentence corpus — plain English a structural biologist
+would type, and the literal commands PyMOL and ChimeraX users already know:
 
 | | | |
 |---|---|---|
-| **understood** | **99.1%** | it parsed, **and GAWP did it** |
-| &nbsp;&nbsp;· of those, a selection resolved | 197 | what it names was found in a real structure |
-| &nbsp;&nbsp;· of those, the verb's own check | 121 | a number came back, the picture moved, a file arrived, a name was bound |
-| &nbsp;&nbsp;· of those, not checkable here | 2 | each with its reason in the harness output |
-| **refused** | 0.6% | not understood, so it goes to the on-device model and comes back as a suggestion |
-| **dead** | **0.3%** | it parsed, and GAWP did not do it |
-| &nbsp;&nbsp;· of those, GAWP said so | 1 | in a line that names what is missing |
+| **understood** | **78.0%** | it parsed, **and GAWP did it** |
+| &nbsp;&nbsp;· of those, a selection resolved | 514 | what it names was found in a real structure |
+| &nbsp;&nbsp;· of those, the verb's own check | 332 | a number came back, the picture moved, a file arrived, a name was bound |
+| &nbsp;&nbsp;· of those, not checkable here | 10 | each with its reason in the harness output |
+| **refused** | 15.8% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
+| **dead** | **6.3%** | it parsed, and GAWP did not do it |
+| &nbsp;&nbsp;· of those, GAWP said so | 69 | in a line that names what is missing |
 | **silently wrong** | **0** | — |
 
-**Against somebody else's sentences it is a different number, and that is
-the one to believe.** The 323 come from one author and the grammar was tuned
-on them. A second corpus — 775 sentences whose tasks and vocabulary come from
-the PyMOL Wiki and the ChimeraX User Guide, written without consulting the
-grammar — was measured before anything was changed for it, and again after:
+**One number hides which part moved, so every sentence carries where it
+came from** and the same run reports each origin:
 
-| `docs-775`, understood | n | before | after, first run | now |
+| origin | n | understood | dead | refused |
+|---|---:|---:|---:|---:|
+| `F323` — one author's sentences; the grammar was tuned on these | 323 | 99.1% | 1 | 2 |
+| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 63.6% | 50 | 111 |
+| `PML` — the literal PyMOL command | 171 | 82.5% | 7 | 23 |
+| `CXC` — the literal ChimeraX command | 162 | 70.4% | 11 | 37 |
+
+The first row is a regression figure: those sentences have been in view
+since 2026-11-27 and nearly all of them work. The other three are the ones
+to believe. PyMOL and ChimeraX lines are read by an interpreter that
+re-says each as one or two GAWP sentences — the script records the GAWP,
+and the card says which viewer the line was read as. What it will not
+translate it declines by name: GAWP has no Python expressions over atoms,
+no movie timeline and no log window, and a corpus taken from other
+programs' manuals will always contain some of those.
+
+**How the three borrowed origins got here.** Those 775 sentences were
+written from the two manuals without consulting the grammar, and measured
+before anything was changed for them. This table is history — dated, not
+gated; the one above is the live one:
+
+| `docs-775`, understood | n | before | after, first run | 1.104 |
 |---|---:|---:|---:|---:|
 | all of it | 775 | 31.7% | 38.8% | 41.5% |
 | plain English | 442 | 41.9% | 57.7% | 62.0% |
@@ -797,10 +815,11 @@ gain is in the language and not in the list. After that run the other half
 was read too, which makes the last column a tuned number like the 99.1%
 above it. The *before* column was measured by a more forgiving harness (see
 below), so every gain is understated, and the two command rows fell because
-the check got harder rather than because the grammar got worse. GAWP is not
-a PyMOL or a ChimeraX interpreter and those rows say so: four in ten of
-these sentences are still refused, and `ml/eval/docs-775.txt` is in the
-repository for anybody who wants to see which.
+the check got harder rather than because the grammar got worse. At 1.104
+GAWP was not a PyMOL or a ChimeraX interpreter and those rows said so; it
+is one now, which is the difference between the last column here and the
+table above. `ml/eval/corpus.txt` is in the repository for anybody who
+wants to see which sentences are still refused.
 
 **One meaning, one line in the script.** Many spellings reach the same
 statement, and the script records the canonical one whichever you typed — so
@@ -864,10 +883,9 @@ so.
 **The numbers above are re-measured by the gate, not remembered.**
 `scripts/ci.sh` runs `scripts/language-coverage.sh` on every build and refuses
 the build if the percentages, the corpus size, the row counts or the number
-of silent sentences disagree with what the harness has just measured on the
-323. If you are reading this, they agreed. The second corpus is measured by
-the same script on request (`scripts/language-coverage.sh
-ml/eval/docs-775.txt`) and its table above is dated, not gated.
+of silent sentences disagree with what the harness has just measured — for
+the whole corpus and for each origin's row. If you are reading this, they
+agreed.
 
 ---
 
@@ -1342,7 +1360,8 @@ project thinks it owes next, in roughly the order they matter.
       export cannot. Animation is the workspace that makes it true.
 - [ ] **VoiceOver on the canvas.** The panels, menus and legends carry labels;
       the figure itself is barely described to a screen reader.
-- [x] **A second corpus, written by somebody else.** `ml/eval/docs-775.txt`:
+- [x] **A second corpus, written by somebody else.** Now the `EN`, `PML`
+      and `CXC` rows of `ml/eval/corpus.txt`:
       775 sentences whose tasks and words come from the PyMOL Wiki and the
       ChimeraX User Guide. It is two other communities' vocabulary, not two
       other people's typing — a corpus collected from real users is still

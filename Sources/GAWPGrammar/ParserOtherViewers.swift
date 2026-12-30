@@ -3,7 +3,7 @@ import Foundation
 // **THE WORDS OF TWO OTHER VIEWERS.**
 //
 // On 2026-12-29 a second corpus was measured for the first time:
-// `ml/eval/docs-775.txt`, the tasks and the vocabulary of the PyMOL Wiki
+// `docs-775` (now the EN rows of `ml/eval/corpus.txt`), the tasks and the vocabulary of the PyMOL Wiki
 // and the ChimeraX User Guide. `fable-323`, the corpus this grammar had
 // been tuned on, scored 96.9% understood. The plain-English stratum of the
 // new one scored **41.9%**.

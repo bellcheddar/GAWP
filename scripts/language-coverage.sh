@@ -23,7 +23,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 
-CORPUS="${1:-ml/eval/fable-323.txt}"
+CORPUS="${1:-ml/eval/corpus.txt}"
 STRUCTURE="${2:-fixtures/cif/1atp.cif}"
 CLI=./.build/release/gawp-cli
 [ -x "$CLI" ] || CLI=./.build/debug/gawp-cli

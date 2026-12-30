@@ -250,21 +250,37 @@ def main() -> int:
     corpus, structure, cli = sys.argv[1], sys.argv[2], sys.argv[3]
     loaded = os.path.basename(structure).split(".")[0].lower()
     rows = []
-    # **A STRATUM, WHEN THE CORPUS NAMES ONE.** `docs-775.txt` holds plain
+    # **A STRATUM, WHEN THE CORPUS NAMES ONE.** `docs-775` holds plain
     # English beside literal PyMOL and ChimeraX commands, and one figure
     # over all three answers no question anybody asked: a grammar for
     # English is not failing when it declines `select br. all within 4 of
     # resn ATP`. The middle column is `STRATUM:source` there and a stale
-    # label in `fable-323.txt`, so only a colon makes it a stratum.
+    # label in `fable-323` as it was first written. Both are origins in
+    # `ml/eval/corpus.txt` now, and only a colon makes a stratum.
     stratum_of: dict[str, str] = {}
+    # The sentence's number IN ITS ORIGIN — the first column. The odd/even
+    # split of the English stratum is read from it, so the split does not
+    # move when the file is reordered or another origin is put above it.
+    number_of: dict[str, int] = {}
+    # `GAWP_COVERAGE_STRATUM=PML,CXC` scores those origins only: a quarter
+    # of the corpus in a quarter of the time, while working on one of them.
+    # The gate never sets it.
+    only = {x for x in os.environ.get("GAWP_COVERAGE_STRATUM", "").split(",")
+            if x}
     for line in open(corpus, encoding="utf-8"):
         line = line.rstrip("\n")
         if not line or line.startswith("#"):
             continue
         cells = line.split("\t")
+        stratum = (cells[-2].split(":")[0]
+                   if len(cells) >= 3 and ":" in cells[-2] else None)
+        if only and stratum not in only:
+            continue
         rows.append(cells[-1])
-        if len(cells) >= 3 and ":" in cells[-2]:
-            stratum_of[cells[-1]] = cells[-2].split(":")[0]
+        if stratum:
+            stratum_of[cells[-1]] = stratum
+        if cells[0].isdigit():
+            number_of[cells[-1]] = int(cells[0])
 
     out_dir = tempfile.mkdtemp(prefix="gawp-coverage-")
     png = os.path.join(out_dir, "frame.png")
@@ -512,14 +528,20 @@ def main() -> int:
             u = len(mine) - d - f
             print("stratum     %-9s %5d %5d %4.1f%% %6d %8d" % (
                 name, len(mine), u, 100 * u / len(mine), d, f))
-        for name in sorted(set(stratum_of.values())):
+        present = set(stratum_of.values())
+        for name in [x for x in ("F323", "EN", "PML", "CXC") if x in present] \
+                + sorted(present - {"F323", "EN", "PML", "CXC"}):
             row(name, [r for r in rows if stratum_of.get(r) == name])
+        # The three that came from the other viewers' documentation, as
+        # one row: the figure `docs-775` was published as.
+        row("docs", [r for r in rows
+                     if stratum_of.get(r) in ("EN", "PML", "CXC")])
         # **THE HALF THAT WAS NOT TUNED ON.** Rules were written against
         # the odd-numbered English sentences and the even-numbered ones
         # were left alone, so the second row says whether a rule family
-        # generalises or merely memorised its examples. Numbered by
-        # position in the file, which never changes.
-        english = [(k, r) for k, r in enumerate(rows, 1)
+        # generalises or merely memorised its examples. Numbered by the
+        # sentence's own number in its origin, which never changes.
+        english = [(number_of.get(r, k), r) for k, r in enumerate(rows, 1)
                    if stratum_of.get(r) == "EN"]
         row("EN tuned", [r for k, r in english if k % 2 == 1])
         row("EN held", [r for k, r in english if k % 2 == 0])

@@ -4,7 +4,7 @@ import Testing
 /// **THE WORDS OF TWO OTHER VIEWERS, AND WHAT GAWP SAYS FOR THEM.**
 ///
 /// `ParserOtherViewers.swift` was written against the odd-numbered English
-/// sentences of `ml/eval/docs-775.txt`. A rule tested only on the sentence
+/// sentences of `docs-775` (the EN rows of `ml/eval/corpus.txt`). A rule tested only on the sentence
 /// it was written for is a lookup table, so **none of the sentences here
 /// is in that corpus**: each exercises a rule on words the rule's author
 /// had not seen when writing it.

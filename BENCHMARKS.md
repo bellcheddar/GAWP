@@ -32135,3 +32135,27 @@ refused before that, by name, as an optimisation GAWP does not do.
 All eight unit bundles: 3,707 tests, no failures, before the last batch;
 the suites the last batch touches (293 tests) after it. Both corpora
 through the release binary after every change to the grammar.
+
+### One corpus, one run, a row per origin
+
+Marc asked whether the two corpora should be one. They are:
+`ml/eval/corpus.txt`, 1,098 sentences, each carrying its origin — F323 (the
+first corpus, tuned on), EN, PML, CXC (the three strata of the second). The
+first column is the sentence's number in its origin and does not move, so
+the odd/even split of the English stratum is read from it and not from
+where a line sits. The gate's coverage stage now runs the whole file and
+holds the README to the headline and to all four origin rows; a wrong
+figure in one row was tried and fails the stage.
+
+The merged run reproduced each origin exactly as the separate runs had it:
+
+| origin | n | understood | dead | refused |
+|---|---:|---:|---:|---:|
+| F323 | 323 | 320 (99.1%) | 1 | 2 |
+| EN | 442 | 281 (63.6%) | 50 | 111 |
+| PML | 171 | 141 (82.5%) | 7 | 23 |
+| CXC | 162 | 114 (70.4%) | 11 | 37 |
+| all | 1,098 | 856 (78.0%) | 69 | 173 |
+
+Seven minutes for all of it with six workers. One origin can be run alone
+while working on it, by environment variable; the gate never sets it.

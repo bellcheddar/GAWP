@@ -4053,6 +4053,29 @@ claims = [
      str(round(float(understood)))),
 ]
 
+# **AND A ROW FOR EACH ORIGIN** — 2026-12-30, when the two corpora became
+# one file. A single headline over sentences GAWP was tuned on and sentences
+# it was not would hide which of them moved, so the README prints a row per
+# origin and each is held to the run, in all four of its figures.
+for origin in ("F323", "EN", "PML", "CXC"):
+    measured = re.search(
+        r"^stratum\s+%s\s+(\d+)\s+\d+\s+([\d.]+)%%\s+(\d+)\s+(\d+)\s*$"
+        % origin, log, re.M)
+    if not measured:
+        print(f"error: the harness printed no row for origin {origin}",
+              file=sys.stderr)
+        sys.exit(1)
+    written = re.search(
+        r"^\|\s*`%s`[^|]*\|\s*(\d+)\s*\|\s*\*{0,2}([\d.]+)%%\*{0,2}\s*"
+        r"\|\s*(\d+)\s*\|\s*(\d+)\s*\|" % origin, readme, re.M)
+    if not written:
+        print(f"error: the README has no row for origin {origin}. A claim "
+              "that cannot be found cannot be checked.", file=sys.stderr)
+        sys.exit(1)
+    for what, g, e in zip(("sentences", "understood %", "dead", "refused"),
+                          written.groups(), measured.groups()):
+        claims.append((f"{origin} row, {what}", g, e))
+
 bad = [(w, g, e) for w, g, e in claims if g != e]
 # **THE SENTENCE THAT IS ONLY TRUE AT ZERO.** The README says nothing in
 # the dead band is silent. The row above is held to the count; the prose
