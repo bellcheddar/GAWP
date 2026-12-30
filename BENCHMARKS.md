@@ -32275,3 +32275,10 @@ reverted.
 Everything up to that stage was green — the eight bundles together,
 launch, the legend clicks, the shot. The stages after it did not run, so
 the gate is run again from the start.
+
+**Second run: green.** `ci.sh` exit 0, every stage, 2,578 s, on `4fc8484f`
+— 3,732 tests across the eight bundles, the spec statements with the
+stray file still in the directory, and the coverage stage agreeing with
+the README at 80.1% understood, 5.4% dead, 0 silent of 1,098. That is the
+first full gate over the interpreter, the merged corpus and this tranche
+together.
