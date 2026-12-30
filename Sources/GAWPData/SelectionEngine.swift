@@ -2911,14 +2911,24 @@ public struct SelectionEngine {
             return try baseSet(e)
         }
 
-        if Self.styleWords.contains(lower)
-            || (lower.hasPrefix("the ")
-                && Self.styleWords.contains(String(lower.dropFirst(4)))) {
+        // **AND ITS PLURAL.** `hide cartoons` is a line GAWP writes and
+        // the scene reads — `SceneState.namesAStyle` drops the `s` — and
+        // this said *nothing in this structure is called 'cartoons'* about
+        // it, so the one-statement `render` refused a sentence `run`
+        // carried out. Found 2026-12-30 by the coverage harness, which
+        // asks `render`.
+        var styleNoun = lower.hasPrefix("the ")
+            ? String(lower.dropFirst(4)) : lower
+        if !Self.styleWords.contains(styleNoun), styleNoun.hasSuffix("s"),
+           Self.styleWords.contains(String(styleNoun.dropLast())) {
+            styleNoun = String(styleNoun.dropLast())
+        }
+        if Self.styleWords.contains(styleNoun) {
             throw SelectionError.notAnAtomSelection(
                 text,
-                because: "a \(lower.replacingOccurrences(of: "the ", with: "")) "
+                because: "a \(styleNoun) "
                     + "is a way of DRAWING atoms rather than a set of them. "
-                    + "`show <selection> as \(lower.replacingOccurrences(of: "the ", with: ""))` "
+                    + "`show <selection> as \(styleNoun)` "
                     + "draws it and `hide \(lower)` takes it off.")
         }
 

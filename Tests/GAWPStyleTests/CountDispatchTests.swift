@@ -51,6 +51,26 @@ struct CountDispatchTests {
     /// **NIL IS NOT ZERO.** Zero is a real answer to "how many waters" and
     /// must not also mean "there is no structure" — the app's card
     /// distinguishes them, so the dispatch has to.
+    /// **CHAINS ARE NAMED, BY THE NAME A USER CAN TYPE.** 1ATP has seven
+    /// label chains and two author chains, E and I; `chain C` selects
+    /// nothing, so a bare *7 chains* sent people looking for five that
+    /// are not addressable.
+    @Test("counting the chains names them")
+    func chainsAreNamed() throws {
+        let s = try structure()
+        let all = try #require(CountDispatch.evaluate(
+            try Canon.parse("count the chains"), in: s))
+        #expect(all.sentence.contains("named E, I"),
+                "answer: \(all.sentence)")
+        #expect(all.criteria.contains("named E, I"),
+                "the app lays out value and criteria: \(all.criteria)")
+        // And a count of something else is not given names.
+        let atoms = try #require(CountDispatch.evaluate(
+            try Canon.parse("count the atoms in chain E"), in: s))
+        #expect(!atoms.sentence.contains("named"),
+                "answer: \(atoms.sentence)")
+    }
+
     @Test("a statement that is not a count gets no answer")
     func onlyCounts() throws {
         let s = try structure()

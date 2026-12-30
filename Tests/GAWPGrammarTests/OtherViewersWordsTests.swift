@@ -108,17 +108,20 @@ struct OtherViewersWordsTests {
         #expect(try render(said) == expected)
     }
 
-    /// OFF IS REFUSED, and this suite asserted the opposite for a day:
-    /// `show atoms without shadows` parses, prints *not applied in v1* and
-    /// leaves the figure identical to the pixel. `AddDecorationTests` and
-    /// `SwitchAndAlgebraTests` hold the ruling; this holds the spellings
-    /// this file added.
-    @Test("and switched off is still refused, by every spelling", arguments: [
-        "turn off the shadows", "turn the shadows off", "disable outlines",
-        "switch off ambient occlusion",
+    /// OFF WAS REFUSED, and this suite asserted so until 2026-12-30:
+    /// `show atoms without shadows` parsed, printed *not applied in v1*
+    /// and left the figure identical to the pixel. Marc ruled the form be
+    /// built; the scene now takes the pass off, and these spellings reach
+    /// it. `AddDecorationTests` holds the rest.
+    @Test("and switched off, by every spelling", arguments: [
+        ("turn off the shadows", "show atoms without shadows"),
+        ("turn the shadows off", "show atoms without shadows"),
+        ("disable outlines", "show atoms without outlines"),
+        ("switch off ambient occlusion",
+         "show atoms without ambient occlusion"),
     ])
-    func offIsRefused(_ said: String) {
-        #expect(throws: GrammarError.self) { try Canon.parse(said) }
+    func off(_ said: String, _ expected: String) throws {
+        #expect(try render(said) == expected)
     }
 
     @Test("a selection, said the long way round", arguments: [

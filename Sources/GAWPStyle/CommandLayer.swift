@@ -346,6 +346,51 @@ public struct SceneState: Sendable {
     /// figure was pixel-identical.
     public private(set) var decorations: [String: Set<String>] = [:]
 
+    /// The passes that are drawn over the whole figure whichever subject
+    /// asked for them, and so are taken off the whole figure by `without`.
+    public static let figurePasses: Set<String> = [
+        "shadows", "outlines", "ambient occlusion", "hatching", "halftone",
+        "flat colour", "wash",
+    ]
+
+    /// **A STATEMENT ABOUT THE FIGURE, NOT ABOUT ATOMS.**
+    ///
+    /// `add outlines` is written `show atoms with outlines` — Marc's ruling
+    /// of 2026-12-16: with no object named, default to everything and say
+    /// so. The object is a default, and the renderer took it literally:
+    /// `show atoms …` made every atom visible, so switching a pass on or
+    /// off brought back 103 waters the opening presentation had hidden.
+    /// Measured on 1ATP, 2026-12-30: `show atoms without outlines`, which
+    /// by its own words changes nothing on a figure with no outlines,
+    /// changed 19.75% of the picture. The coverage harness had been
+    /// counting that as the sentence working.
+    ///
+    /// So: everything as the object, no style, and nothing but figure-wide
+    /// passes and lighting after it, is a statement about the figure.
+    /// `show atoms` alone still shows everything, and `show the water with
+    /// shadows` still shows the water.
+    public static func isFigureStatement(_ s: Statement) -> Bool {
+        guard s.verb == .show,
+              let object = s.object?.text.lowercased(),
+              ["atoms", "everything"].contains(object),
+              !s.modifiers.isEmpty else { return false }
+        return s.modifiers.allSatisfy { m in
+            guard m.kind == .withDecoration else { return false }
+            var word = m.canonical
+            for lead in ["without ", "with "] where word.hasPrefix(lead) {
+                word = String(word.dropFirst(lead.count))
+                break
+            }
+            return figurePasses.contains(word) || word.hasSuffix(" lighting")
+        }
+    }
+
+    /// Passes the script took OFF by name and has not put back. Read by
+    /// the run report, which has to say the pass was taken off — a line
+    /// that switches something off and is answered with silence looks
+    /// exactly like a line that was ignored.
+    public private(set) var withheld: Set<String> = []
+
     /// `with 2 Å carve around the ligand` — the radius and what to carve to.
     ///
     /// §3: *"surface clipped to a selection's neighbourhood — the most common
@@ -824,8 +869,37 @@ public struct SceneState: Sendable {
                 if !mapSigmaChosen { mapSigma = mapKind.defaultSigma }
             }
             for m in s.modifiers where m.kind == .withDecoration {
+                // **`without shadows` TAKES SHADOWS OFF, 2026-12-30.**
+                //
+                // Marc's ruling: build `without <decoration>` for real.
+                // It parsed already — `STYLE.md` §3 lists `without
+                // arrows` — and then did the opposite of nothing: the
+                // word stored was "without shadows", and every reader
+                // asks `hasSuffix(" shadows")`, so in the pen passes a
+                // sentence switching a thing off was a sentence asking
+                // for it. A decoration is figure-wide however it was
+                // asked for (`decorationsAsked` is the union over every
+                // subject), so taking it off takes it off every subject.
+                //
+                // ONLY THE FIGURE-WIDE PASSES. `without arrows` and
+                // `without bases` are cartoon options that are STORED
+                // under that spelling and read by `RibbonOptions`; taking
+                // them out of the set would switch the arrows back on.
+                if m.canonical.hasPrefix("without "),
+                   Self.figurePasses.contains(
+                       String(m.canonical.dropFirst(8))) {
+                    let gone = String(m.canonical.dropFirst(8))
+                    withheld.insert(gone)
+                    for k in decorations.keys {
+                        decorations[k] = decorations[k]?.filter {
+                            $0 != gone && !$0.hasSuffix(" \(gone)")
+                        }
+                    }
+                    continue
+                }
                 let word = m.canonical
                     .replacingOccurrences(of: "with ", with: "")
+                withheld.remove(word)
                 decorations[key, default: []].insert(word)
                 // `2 Å carve around the ligand` → radius 2, around the ligand.
                 if word.contains("carve") {
@@ -1272,6 +1346,41 @@ public enum CommandLayer {
         // `relativeZoom`: the parser refuses the words by name, because a
         // statement cannot say "a bit closer", and this is the one place
         // that knows where the camera is.
+        // **A LINE OF PyMOL OR ChimeraX IS READ, NOT GUESSED AT.**
+        //
+        // Before the English parser and before the model. What comes
+        // back is GAWP's own sentences, so the echo shows what the line
+        // was taken to mean and the script records that; a command with
+        // no GAWP sentence behind it is refused in words that name the
+        // dialect and the command, and is NOT handed to the model — a
+        // model asked to paraphrase `iterate resn ATP, print(name)`
+        // answers with something that parses.
+        do {
+            if let reading = try ForeignCommand.read(trimmed) {
+                if reading.sentences.isEmpty {
+                    return Echo(utterance: utterance, lines: [],
+                                problem: .answered(
+                                    "That is \(reading.dialect). "
+                                    + reading.notes.joined(separator: " ")),
+                                authoredWith: nil, notes: [])
+                }
+                let lines = try reading.sentences.map {
+                    try Canon.parse($0).render()
+                }
+                return Echo(utterance: utterance, lines: lines,
+                            problem: nil, authoredWith: nil,
+                            notes: ["Read as \(reading.dialect)."]
+                                + reading.notes)
+            }
+        } catch let refused as ForeignLineRefused {
+            return Echo(utterance: utterance, lines: [],
+                        problem: .refused(refused.description),
+                        authoredWith: nil, notes: [])
+        } catch {
+            return Echo(utterance: utterance, lines: [],
+                        problem: .refused("\(error)"),
+                        authoredWith: nil, notes: [])
+        }
         if let absolute = Self.relativeZoom(trimmed, from: cameraDistance),
            let st = try? Canon.parse(absolute) {
             return Echo(utterance: utterance, lines: [st.render()],

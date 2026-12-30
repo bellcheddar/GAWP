@@ -49,6 +49,7 @@ the harness never loaded.
 """
 import os
 import re
+import concurrent.futures
 import subprocess
 import sys
 import tempfile
@@ -271,12 +272,27 @@ def main() -> int:
     absent, silent, scene_level = [], [], []
     parse_only = []
 
-    for said in rows:
+    # **ONE SENTENCE AT A TIME, SEVERAL AT ONCE.** Each sentence is scored
+    # on its own — its own processes, its own frame file — so the order
+    # they are scored in cannot matter, and the lists are put back in
+    # corpus order afterwards. 775 sentences took ten minutes in a row.
+    def classify(job):
+        index, said = job
+        png = os.path.join(out_dir, "frame-%d.png" % index)
+        understood = []
+        dead = []
+        refused = []
+        elsewhere = []
+        absent = []
+        silent = []
+        scene_level = []
+        parse_only = []
+        found = (understood, dead, refused, elsewhere, absent, silent, scene_level, parse_only)
         parsed, lines = render_of(cli, said)
         text = " ; ".join(lines)
         if not parsed:
             refused.append((said, text))
-            continue
+            return found
         # Names another structure: understood, not resolvable here.
         others = [a for a in re.findall(r"\b[0-9][a-z0-9]{3}\b", text.lower())
                   if a != loaded]
@@ -290,7 +306,7 @@ def main() -> int:
                     for f in os.listdir("fixtures/cif")}
             if all(a in have for a in others):
                 parse_only.append(said)
-            continue
+            return found
         # **A SENTENCE THAT EXPANDS TO SEVERAL LINES IS ALIVE IF ANY OF THEM
         # IS.** `show only the ligand` is a hide and a show; the hide
         # selecting nothing would not make the sentence dead.
@@ -319,7 +335,7 @@ def main() -> int:
             # real work. Naming the size of it is the first step.
             understood.append(said)
             parse_only.append(said)
-            continue
+            return found
         # **THE SENTENCE IS ALIVE IF ANY OF ITS LINES RESOLVES HERE.**
         alive = False
         quiet_here = False
@@ -347,10 +363,10 @@ def main() -> int:
             # surface by electrostatics` printed NOT DRAWN and was counted
             # understood here for 14 sentences in 323.
             parse_only.append(said)
-            continue
+            return found
         if alive:
             understood.append(said)
-            continue
+            return found
 
         # It resolved to nothing HERE. Before calling that a defect, ask
         # whether any structure in the repository can satisfy it — a kinase
@@ -368,11 +384,19 @@ def main() -> int:
         if where:
             absent.append((said, where))
             understood.append(said)
-            continue
+            return found
 
         dead.append((said, text))
         if quiet_here:
             silent.append((said, text))
+        return found
+
+    jobs = int(os.environ.get("GAWP_COVERAGE_JOBS", "0")) or min(
+        6, os.cpu_count() or 1)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
+        for found in pool.map(classify, list(enumerate(rows))):
+            for into, new in zip((understood, dead, refused, elsewhere, absent, silent, scene_level, parse_only), found):
+                into.extend(new)
 
     n = len(rows)
 
@@ -392,28 +416,39 @@ def main() -> int:
     did, declined, quiet, cannot_run = [], [], [], []
     per_verb: dict[str, list[int]] = {}
     if parse_only:
-        bench = verb_checks.Bench(cli, structure, os.getcwd())
-        try:
-            for said in parse_only:
-                _, canon = render_of(cli, said)
-                verdict, why, verb = bench.check(
-                    said, canon,
-                    antecedent=any(needs_an_antecedent(l) for l in canon))
-                tally = per_verb.setdefault(verb, [0, 0, 0, 0])
-                if verdict == "did":
-                    did.append((said, why)); tally[0] += 1
-                elif verdict == "declined":
-                    declined.append((said, why)); tally[1] += 1
-                elif verdict == "silent":
-                    quiet.append((said, why)); tally[2] += 1
-                else:
-                    cannot_run.append((said, why)); tally[3] += 1
-        finally:
-            bench.close()
-    # A sentence GAWP declined, or did nothing with, leaves the understood
-    # band for the dead one — which is where a selection that selects
-    # nothing has always gone, and for the same reason: a structural
-    # biologist wrote it and GAWP would not draw it.
+        # A bench holds a scratch directory and its own baselines, so each
+        # worker gets one, and the verdicts are put back in corpus order.
+        def check_some(mine):
+            bench = verb_checks.Bench(cli, structure, os.getcwd())
+            verdicts = []
+            try:
+                for said in mine:
+                    _, canon = render_of(cli, said)
+                    verdicts.append((said,) + tuple(bench.check(
+                        said, canon,
+                        antecedent=any(needs_an_antecedent(l)
+                                       for l in canon))))
+            finally:
+                bench.close()
+            return verdicts
+
+        shares = [parse_only[k::jobs] for k in range(jobs)]
+        by_sentence = {}
+        with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
+            for verdicts in pool.map(check_some, [m for m in shares if m]):
+                for said, verdict, why, verb in verdicts:
+                    by_sentence[said] = (verdict, why, verb)
+        for said in parse_only:
+            verdict, why, verb = by_sentence[said]
+            tally = per_verb.setdefault(verb, [0, 0, 0, 0])
+            if verdict == "did":
+                did.append((said, why)); tally[0] += 1
+            elif verdict == "declined":
+                declined.append((said, why)); tally[1] += 1
+            elif verdict == "silent":
+                quiet.append((said, why)); tally[2] += 1
+            else:
+                cannot_run.append((said, why)); tally[3] += 1
     not_done = {s for s, _ in declined} | {s for s, _ in quiet}
     understood = [s for s in understood if s not in not_done]
     selects_nothing = len(dead)

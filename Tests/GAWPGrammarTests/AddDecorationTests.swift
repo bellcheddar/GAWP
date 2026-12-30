@@ -112,14 +112,62 @@ struct AddDecorationTests {
         #expect(throws: GrammarError.self) { try Canon.parse(said) }
     }
 
-    /// **`turn off` IS NOT THE MIRROR OF `turn on`, and that is deliberate.**
-    /// Switching a decoration off is not `hide atoms with shadows` — that
-    /// hides the atoms, which is a far larger thing than removing a pass
-    /// from them. No ruling covers it and no canonical form expresses it, so
-    /// it reaches the model. `SwitchAndAlgebraTests` carries the same claim.
-    @Test("turning a decoration off is still refused", arguments: [
-        "turn off shadows", "turn off outlines", "turn off labels",
+    /// **`turn off` IS THE MIRROR OF `turn on` — since 2026-12-30.**
+    ///
+    /// This test asserted the opposite, and was right to: switching a
+    /// decoration off had no canonical form that did anything — `show
+    /// atoms without shadows` parsed and left the figure identical to the
+    /// pixel. Marc ruled the form be built. `Scene` now takes a figure-wide
+    /// pass off, `SceneWithoutTests` holds that, and these are the words
+    /// for it.
+    @Test("turning a decoration off writes `without`", arguments: [
+        ("turn off shadows", "show atoms without shadows"),
+        ("turn off outlines", "show atoms without outlines"),
+        ("turn off the silhouettes", "show atoms without outlines"),
+        ("remove the shadows", "show atoms without shadows"),
+        ("no shadows", "show atoms without shadows"),
     ])
+    func turnedOff(_ said: String, _ expected: String) throws {
+        let got = try render(said)
+        #expect(got == expected, "\(said) → \(got)")
+    }
+
+    /// **`clip nothing`** — the slab could be put on by sentence and
+    /// taken off only by re-framing.
+    @Test("clipping is switched off by `clip nothing`", arguments: [
+        "clip nothing", "turn off clipping", "stop clipping", "unclip",
+        "remove the clipping planes", "clip off", "turn the clipping off",
+        "disable clipping",
+    ])
+    func clipOff(_ said: String) throws {
+        let got = try render(said)
+        #expect(got == "clip nothing", "\(said) → \(got)")
+    }
+
+    /// The form that puts it on is unchanged, and a bare `clip` is still
+    /// not a sentence: it has no thickness.
+    @Test("and the slab's own sentence is as it was")
+    func clipOn() throws {
+        #expect(try render("clip the view to 12 Å")
+                == "clip the view to 12 angstroms")
+        #expect(throws: GrammarError.self) { try Canon.parse("clip") }
+        #expect(throws: GrammarError.self) {
+            try Canon.parse("clip nothing at all")
+        }
+    }
+
+    @Test("`list the chains` asks the question `count the chains` answers",
+          arguments: ["list the chains", "list chains",
+                      "what chains are there", "print the chain ids"])
+    func listChains(_ said: String) throws {
+        #expect(try render(said) == "count the chains")
+    }
+
+    /// **AND LABELS ARE NOT A PASS.** `hide the labels` already clears
+    /// them; `turn off labels` is not that sentence and is not this rule's
+    /// to take, so it still reaches the model.
+    @Test("a switch for something that is not a pass is still refused",
+          arguments: ["turn off labels", "turn off depth cue"])
     func addElseRefused(_ said: String) {
         #expect(throws: GrammarError.self) { try Canon.parse(said) }
     }

@@ -339,6 +339,22 @@ class Bench:
         no = self.declined(fresh)
         if no:
             return "declined", no
+        # **`clip nothing` ON A VIEW THAT IS NOT CLIPPED CHANGES NOTHING,
+        # and that is it working** — the reason `undone` exists for scene
+        # statements. Asked again from a clipped view, and held to both
+        # halves: the picture has to leave the clipped one AND arrive back
+        # at the unclipped one.
+        if canon[-1].lower() == "clip nothing":
+            lead = DISPLACED + list(pre) + canon[:-1] + [
+                "clip the view to 12 angstroms"]
+            ok_o, _, fig_o = self.run(lead)
+            ok_t, _, fig_t = self.run(lead + canon[-1:])
+            if ok_o and ok_t:
+                left = figure_diff.changed_fraction(fig_o, fig_t)
+                back = figure_diff.changed_fraction(base_fig, fig_t)
+                if left > FLOOR and back <= FLOOR:
+                    return "did", ("%.1f%% of the figure changed, from a "
+                                   "view clipped to 12 Å" % (100 * left))
         return "silent", "the figure did not change (%.4f%%)" % (100 * moved)
 
     def figure(self, canon):
@@ -394,8 +410,11 @@ class Bench:
         # `make the surface 50% transparent` is about a surface, and the
         # bench opens on a cartoon. A sentence about a style is asked of
         # a figure that has one.
-        styled = re.match(r"(?:show|hide|colour) the (surface|sticks|spheres"
-                          r"|ribbon|lines|mesh)\b", canon[0].lower())
+        # …and its plural, with or without the article: `hide the ribbons`
+        # is the same sentence, and was asked of a figure with no ribbon.
+        styled = re.match(r"(?:show|hide|colour) (?:the )?(surface|sticks"
+                          r"|spheres|ribbon|lines|mesh)s?\b",
+                          canon[0].lower())
         if styled:
             lead.append("show the protein as %s" % styled.group(1))
         _, base_fig = self.base(("scene", tuple(lead)), lead)

@@ -374,6 +374,13 @@ func executeScript(_ script: Script, to outPath: String,
         // JOURNAL'S view and this is what actually happened. The refusal
         // wins, which is why it is tested below before `applied`.
         var refusedAloud = false
+        // **A COUNT IS A QUESTION, AND ANSWERING ONE CHANGES NOTHING.**
+        // The app has always reported `said` for it — it is not journalled
+        // there, by `CountIsAQuestionTests` — and this reported `applied`,
+        // because a script line is in the script whatever it is. No parity
+        // corpus had a `count` in it until 2026-12-30, so the two verdicts
+        // had never been put side by side.
+        var answeredAloud = false
         defer {
             if reportParity {
                 let applied = scene.script.count > linesBefore
@@ -389,7 +396,7 @@ func executeScript(_ script: Script, to outPath: String,
                     }
                 }
                 print(ScriptReport.Line(
-                    outcome: refusedAloud ? .said
+                    outcome: refusedAloud || answeredAloud ? .said
                         : (applied ? .applied : .silent),
                     statement: written,
                     atoms: atoms).rendered)
@@ -1460,6 +1467,7 @@ func executeScript(_ script: Script, to outPath: String,
                 statement, in: s,
                 after: Array(script.statements[..<statementIndex])) {
                 print("count     \(r.sentence)")
+                answeredAloud = true
             } else {
                 // **NIL WAS SILENCE.** A count that could not be answered
                 // printed nothing here, and the only word about it was the
@@ -1910,6 +1918,7 @@ func executeScript(_ script: Script, to outPath: String,
     let authorAskedShadows = !regenerated && script.statements.contains { st in
         st.modifiers.contains {
             $0.kind == .withDecoration && $0.canonical.contains("shadows")
+                && !$0.canonical.hasPrefix("without ")
         }
     }
     // **`with ambient occlusion` IS A LIGHTING, AND IT NEEDS THE TRACER.**
@@ -2745,6 +2754,23 @@ func executeScript(_ script: Script, to outPath: String,
         let drawn = OutlinePass.apply(to: &pixels, depth: frame.depth,
                                       width: plan.pixelWidth, height: height)
         print("outlines  \(drawn) edge pixels (cel-shaded edges, STYLE.md §3)")
+    }
+    // **A PASS TAKEN OFF IS SAID TO BE OFF.** `show atoms without
+    // shadows` used to print *not applied in v1* and leave the figure
+    // identical to the pixel; it now takes the pass out of the scene, and
+    // the report says which and what the figure is instead.
+    for word in scene.withheld.sorted() {
+        let what: String
+        switch word {
+        case "shadows", "ambient occlusion":
+            what = tracedFrame == nil
+                ? "taken off — the figure is rastered, with no traced pass"
+                : "taken off, and the figure is still traced because "
+                  + "another statement asks for it"
+        default:
+            what = "taken off — the pass is not run"
+        }
+        print("decoration without \(word): \(what)")
     }
     for word in decorationsSeen.sorted()
         where !["hatching", "halftone", "flat colour", "wash", "outlines"]

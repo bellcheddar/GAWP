@@ -264,8 +264,10 @@ public enum TracedFigure {
             guard let st = try? Canon.parse(line) else { continue }
             _ = prefix.apply(st)
             let asks = st.modifiers.contains {
+                // `without shadows` contains `shadows`; it does not ask.
                 $0.kind == .withDecoration
                     && $0.canonical.contains("shadows")
+                    && !$0.canonical.hasPrefix("without ")
             }
             if asks { atShadows = prefix }
         }
@@ -286,8 +288,10 @@ public enum TracedFigure {
             guard let st = try? Canon.parse(line) else { continue }
             _ = prefix.apply(st)
             let asks = st.modifiers.contains {
+                // `without shadows` contains `shadows`; it does not ask.
                 $0.kind == .withDecoration
                     && $0.canonical.contains("shadows")
+                    && !$0.canonical.hasPrefix("without ")
             }
             if asks { atShadows = prefix }
         }

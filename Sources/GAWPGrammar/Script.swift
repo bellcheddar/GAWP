@@ -69,15 +69,19 @@ public struct Script: Equatable, Sendable {
         var pendingLine = 0
         func flush() throws {
             guard let txt = pendingText else { return }
-            var st: Statement
+            // One line of another viewer's can be several of GAWP's;
+            // the script keeps GAWP's. Bindings belong to the last.
+            var sts: [Statement]
             do {
-                st = try Canon.parse(txt)
+                sts = try Canon.parseAll(txt)
             } catch let e as GrammarError {
                 throw GrammarError.onLine(number: pendingLine,
                                           text: txt, e)
             }
-            st.bindings = pendingBindings
-            lines.append(.statement(st))
+            if !sts.isEmpty {
+                sts[sts.count - 1].bindings = pendingBindings
+            }
+            for st in sts { lines.append(.statement(st)) }
             pendingText = nil
             pendingBindings = []
         }

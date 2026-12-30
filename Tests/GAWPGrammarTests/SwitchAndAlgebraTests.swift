@@ -40,10 +40,16 @@ struct SwitchAndAlgebraTests {
     /// the atoms, which is a different and much larger thing than removing a
     /// pass from them. No ruling covers it and no form expresses it, so it
     /// reaches the model, which can ask.
+    ///
+    /// **`turn off shadows` AND `turn off outlines` LEFT THIS LIST ON
+    /// 2026-12-30**, by the same route the `turn on` cases left it: a
+    /// ruling. Marc's — build `without <decoration>` for real. The scene
+    /// takes the pass off and `AddDecorationTests` holds the sentences.
+    /// What stays is what still has no form: depth cueing is not a pass
+    /// GAWP has, and `labels` are not a pass at all.
     @Test("a decoration switch is refused, not guessed")
     func decorationSwitchesAreRefused() {
-        for line in ["turn off depth cue", "turn off labels",
-                     "turn off shadows", "turn off outlines"] {
+        for line in ["turn off depth cue", "turn off labels"] {
             #expect((try? Canon.parse(line)) == nil,
                     "`\(line)` was given a meaning rather than refused")
         }

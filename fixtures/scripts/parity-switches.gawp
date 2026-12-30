@@ -1,0 +1,21 @@
+# Switches, and another viewer's lines — 2026-12-30.
+#
+# Each of these was accepted by the parser and acted on by one binary or
+# neither: `without shadows` changed nothing in either; a pass switch
+# un-hid the waters in both; a slab could not be taken off by sentence.
+# The last four lines are PyMOL's and ChimeraX's, which a script records as
+# the GAWP sentences they were read as — so both binaries must read them.
+load fixtures/cif/1atp.cif
+show the protein as cartoon
+count the chains
+show atoms with outlines
+show atoms without outlines
+show atoms without shadows
+show atoms with shadows
+clip the view to 12 angstroms
+clip nothing
+hide cartoons
+show sticks, resn ATP
+color red, chain I
+show :ATP
+color /E tan

@@ -74,6 +74,30 @@ public enum CountDispatch {
         let t = structure.tally(sel, as: Tally.unit(for: entity))
         let noun = Tally.noun(for: entity)
         let parts = t.parts(noun: noun)
+        // **CHAINS ARE NAMED AS WELL AS COUNTED.** `count the chains` said
+        // *7 chains* of 1ATP, which is the deposited label chains — the
+        // protein, the peptide, and one each for ATP, the metals and the
+        // waters — and a user who then typed `chain C` was told there is
+        // none. What they can type is the AUTHOR chain, and there are two.
+        // `list the chains`, PyMOL's `get_chains` and ChimeraX's `info
+        // chains` all ask for the names; this is the answer to all three.
+        if entity == .chains {
+            var names: [String] = []
+            for a in sel.atomIndices {
+                let r = Int(structure.atoms.residueIndex[a])
+                guard r >= 0 else { continue }
+                let c = Int(structure.residues[r].chainIndex)
+                guard c >= 0, c < structure.chains.count else { continue }
+                let name = structure.chains[c].authAsymID
+                if !names.contains(name) { names.append(name) }
+            }
+            if !names.isEmpty {
+                let named = " · named " + names.joined(separator: ", ")
+                return Result(sentence: t.sentence(noun: noun) + named,
+                              value: parts.value,
+                              criteria: parts.criteria + named)
+            }
+        }
         return Result(sentence: t.sentence(noun: noun),
                       value: parts.value, criteria: parts.criteria)
     }

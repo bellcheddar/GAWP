@@ -439,6 +439,7 @@ struct Parser {
         rewriteStyleFirst()
         rewriteHideStyle()
         rewriteStopSpinning()
+        rewriteStopClipping()
         rewriteAddHydrogens()
         // **AFTER `rewriteAddHydrogens`, AND THAT ORDER IS THE RULE.**
         // `hydrogens` is both a decoration and a computation: `with
@@ -450,6 +451,7 @@ struct Parser {
         // spelled the same way, because only one of the two can invent
         // atoms.
         rewriteAddDecoration()
+        rewriteRemoveDecoration()
         rewriteAddDensity()
         rewriteChiNumber()
         rewriteSelectionAlgebra()
@@ -636,6 +638,19 @@ struct Parser {
         // the view, then something that is not an object phrase — and for
         // the same reason: `the view 12.3` reads as an entity with a list,
         // so the numbers have to be taken here.
+        // **`clip nothing` TAKES THE SLAB OFF** — 2026-12-30.
+        //
+        // `clip the view to 12 angstroms` could be said and not unsaid:
+        // the only thing that cleared a slab was `look at`, which also
+        // re-frames. `turn off clipping`, ChimeraX's `clip off` and
+        // PyMOL's habit of widening the planes until they stop mattering
+        // all had nowhere to go. The form is `select nothing` and `spin
+        // nothing`: the verb, and the one object that means none of it.
+        if verb == .clip, isWord("nothing"), peek(1) == nil {
+            _ = advanceWord()
+            st.object = .literal("nothing")
+            return st
+        }
         if verb == .pan || verb == .zoom || verb == .clip {
             if isWord("the") { _ = advanceWord() }
             guard isWord("view") else {
@@ -2465,6 +2480,56 @@ extension Parser {
     ///
     /// The colour may be two words (`light blue`, `deep red`), which is why
     /// the scan is from the ends rather than by position.
+    /// **`turn off the shadows` IS `show everything without shadows`.**
+    ///
+    /// The other half of `rewriteAddDecoration`, and until 2026-12-30 the
+    /// half that had nowhere to go: a decoration could be switched on by
+    /// sentence and not off, so `turn off the shadows` was answered
+    /// *Expected "the view", found "off"* — an error about the camera.
+    /// Marc ruled the switch be built; `Scene` now takes a decoration
+    /// off, and this is how a person says so.
+    ///
+    ///     turn off | switch off | disable | remove | hide | drop | no
+    ///         [the]  shadows | outlines | silhouettes | silhouette edges
+    ///                | ambient occlusion
+    ///
+    /// **THE LIST IS THE FIGURE-WIDE PASSES, NOT EVERY DECORATION.**
+    /// `hide the labels` and `hide the hydrogens` are older sentences with
+    /// their own meanings — one clears labels, one hides atoms — and a
+    /// rule that took every word in `Vocab.decorations` would have
+    /// quietly changed both.
+    mutating func rewriteRemoveDecoration() {
+        guard let first = cur else { return }
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        var at = i + 1
+        switch first.lower {
+        case "turn", "switch":
+            guard peek(1)?.lower == "off" else { return }
+            at = i + 2
+        case "disable", "remove", "hide", "drop", "no":
+            break
+        default:
+            return
+        }
+        guard at < t.count else { return }
+        if ["the", "a", "an", "all"].contains(t[at].lower), at + 1 < t.count {
+            at += 1
+        }
+        var rest = t[at...].map(\.lower).joined(separator: " ")
+        if ["silhouettes", "silhouette", "silhouette edges", "outline",
+            "the outlines", "edges"].contains(rest) {
+            rest = "outlines"
+        }
+        if rest == "shadow" { rest = "shadows" }
+        guard ["shadows", "outlines", "ambient occlusion"].contains(rest)
+        else { return }
+        t.replaceSubrange(i..., with: [word("show"), word("everything"),
+                                       word("without")]
+                          + rest.split(separator: " ").map { word(String($0)) })
+    }
+
     mutating func rewriteVerblessBackground() {
         guard let first = cur, t.count > i + 1 else { return }
         func word(_ s: String) -> Token {
@@ -3903,6 +3968,46 @@ extension Parser {
                                       .map { word(String($0)) })
             return
         }
+    }
+
+    /// `turn off clipping`, `stop clipping`, `remove the clipping planes`,
+    /// `clip off`, `unclip` → `clip nothing`.
+    mutating func rewriteStopClipping() {
+        guard let first = cur else { return }
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        let words = t[i...].map(\.lower)
+        let nouns: Set<String> = [
+            "clipping", "the clipping", "clipping planes",
+            "the clipping planes", "the clip", "the slab", "the clip planes",
+            "clip planes", "the clipping plane", "the view clipping",
+        ]
+        var rest: [String]?
+        switch first.lower {
+        case "turn", "switch":
+            if words.count > 2, words[1] == "off" {
+                rest = Array(words.dropFirst(2))
+            } else if words.count > 2, words.last == "off" {
+                rest = Array(words.dropFirst().dropLast())
+            }
+        // `hide`, because `rewriteOnOffSwitches` has already turned `turn
+        // off clipping` into `hide clipping` by the time this runs.
+        case "stop", "disable", "remove", "reset", "clear", "cancel", "no",
+             "hide":
+            rest = Array(words.dropFirst())
+        case "unclip":
+            if words.count == 1 || words == ["unclip", "the", "view"] {
+                rest = ["clipping"]
+            }
+        case "clip":
+            if words == ["clip", "off"] { rest = ["clipping"] }
+        default:
+            return
+        }
+        guard let rest, nouns.contains(rest.joined(separator: " "))
+        else { return }
+        t.replaceSubrange(i..<t.count, with: [word("clip"), word("nothing")])
     }
 
     mutating func rewriteStopSpinning() {

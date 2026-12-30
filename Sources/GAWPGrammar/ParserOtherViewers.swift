@@ -788,6 +788,13 @@ extension Parser {
         // and without). `AddDecorationTests` and `SwitchAndAlgebraTests`
         // both say why the sentence is refused — no form expresses it —
         // and both failed on this rule. They were right.
+        //
+        // **AND OFF IS REWRITTEN AGAIN, 2026-12-30, because the form now
+        // expresses it.** Marc's ruling: build `without <decoration>` for
+        // real. `Scene` takes the pass out of the figure, both binaries
+        // read that, and the coverage harness compares the figure with and
+        // without. The refusal above was right about the sentence it had;
+        // the sentence has since been given something to do.
         do {
             var words = t[after...].map(\.lower)
             var on: Bool?
@@ -812,6 +819,13 @@ extension Parser {
                 t.replaceSubrange(
                     i..<t.count,
                     with: Parser.ws("show atoms with " + decoration))
+                return
+            }
+            if on == false, ["shadows", "outlines",
+                             "ambient occlusion"].contains(decoration) {
+                t.replaceSubrange(
+                    i..<t.count,
+                    with: Parser.ws("show atoms without " + decoration))
                 return
             }
         }
@@ -889,6 +903,23 @@ extension Parser {
                 break
             }
             return
+        }
+
+        // `list the chains` — `count the chains` names them as well as
+        // counting them, and that is the answer wanted.
+        // Not `show`: `show the chains` draws them.
+        if ["list", "name", "report", "print", "get", "what",
+            "which"].contains(verb) {
+            let words = t[after...].map(\.lower)
+            if [["the", "chains"], ["chains"], ["the", "chain", "names"],
+                ["the", "chain", "ids"], ["chain", "ids"],
+                ["the", "chain", "identifiers"],
+                ["chains", "are", "there"],
+                ["the", "names", "of", "the", "chains"]].contains(words) {
+                t.replaceSubrange(i..<t.count,
+                                  with: Parser.ws("count the chains"))
+                return
+            }
         }
 
         // A measurement, asked for with a reporting verb, and a distance

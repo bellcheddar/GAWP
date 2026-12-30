@@ -238,6 +238,15 @@ public enum ViewStatements {
                 camera.zoom(factor: d / max(camera.distance, 0.0001))
                 said.append("zoom to \(m.operands[0]) Å")
             case .clip:
+                if st.object?.text.lowercased() == "nothing" {
+                    // Said even when there was no slab to take off: a
+                    // line answered with silence looks ignored.
+                    said.append(camera.slab == nil
+                        ? "clip nothing — the view was not clipped"
+                        : "clip nothing — the slab is off")
+                    camera.slab = nil
+                    continue
+                }
                 guard let m = st.modifiers
                         .first(where: { $0.kind == .toDistance }),
                       let t = m.operands.first.flatMap(Float.init),

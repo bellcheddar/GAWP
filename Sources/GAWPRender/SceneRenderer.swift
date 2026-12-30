@@ -545,6 +545,9 @@ public enum SceneRenderer {
                   st.verb == .hide || st.verb == .show,
                   let key = st.object?.text else { continue }
             if st.verb == .show {
+                // `show atoms with outlines` is about the figure; see
+                // `SceneState.isFigureStatement`. It un-hid the waters.
+                if SceneState.isFigureStatement(st) { continue }
                 guard let sel = atoms(of: key) else { continue }
                 for i in 0..<total where sel.contains(i) { visible[i] = true }
                 continue

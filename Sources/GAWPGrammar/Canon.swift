@@ -1,8 +1,59 @@
 /// GRAMMAR.md §2 — the canonicaliser. Tier 1 input in, canonical English out.
 public enum Canon {
 
+    /// The GAWP sentences a foreign line reads as, or nil when the line
+    /// is not PyMOL or ChimeraX. A recognised line GAWP has no sentence
+    /// for is thrown as a refusal that names the dialect.
+    public static func foreign(_ input: String) throws -> [String]? {
+        do {
+            guard let reading = try ForeignCommand.read(input) else {
+                return nil
+            }
+            guard !reading.sentences.isEmpty else {
+                throw GrammarError.refusedWithAdvice(
+                    input,
+                    because: "that is \(reading.dialect), and there is "
+                        + "nothing for GAWP to do:",
+                    instead: reading.notes.joined(separator: " "))
+            }
+            return reading.sentences
+        } catch let r as ForeignLineRefused {
+            throw GrammarError.refusedWithAdvice(
+                r.line, because: "that is \(r.dialect), and \(r.why)",
+                instead: "")
+        }
+    }
+
+    /// Every statement a line means: one for GAWP's own sentences, one
+    /// or several for another viewer's command.
+    public static func parseAll(_ input: String) throws -> [Statement] {
+        if let sentences = try foreign(input) {
+            return try sentences.map { try Parser.statement($0) }
+        }
+        return [try parse(input)]
+    }
+
     /// Parse a single statement to its AST.
     public static func parse(_ input: String) throws -> Statement {
+        // **ANOTHER VIEWER'S LINE IS READ BEFORE ENGLISH IS TRIED.**
+        // `Dialects/ForeignCommand.swift`. A line that is PyMOL or
+        // ChimeraX comes back as GAWP text; one that is neither comes
+        // back nil and costs a table lookup.
+        if let sentences = try foreign(input) {
+            guard sentences.count == 1 else {
+                if sentences.count == 2 {
+                    throw GrammarError.meansTwoStatements(
+                        input, first: sentences[0], second: sentences[1])
+                }
+                throw GrammarError.refusedWithAdvice(
+                    input,
+                    because: "that is \(sentences.count) statements in "
+                        + "GAWP, and a line is one.",
+                    instead: "Write: "
+                        + sentences.joined(separator: " / "))
+            }
+            return try Parser.statement(sentences[0])
+        }
         // **`find X` IS A MEASUREMENT OR A SELECTION, AND THE PARSER
         // DECIDES WHICH.**
         //

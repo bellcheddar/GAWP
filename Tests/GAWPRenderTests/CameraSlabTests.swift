@@ -3,6 +3,7 @@ import Foundation
 import simd
 @testable import GAWPRender
 @testable import GAWPData
+import GAWPGrammar
 
 /// **THE CLIPPING MARC ASKED FOR, as the camera's own state.**
 ///
@@ -188,5 +189,37 @@ struct CameraSlabTests {
             #expect(c.effectiveNear > 0, "\(broken)")
             #expect(c.effectiveFar > c.effectiveNear, "\(broken)")
         }
+    }
+    /// **`clip nothing` TAKES THE SLAB OFF, AND ONLY THE SLAB.** Before
+    /// 2026-12-30 the one thing that cleared it was `look at`, which
+    /// re-frames as well — so a figure could be un-clipped only by losing
+    /// its view.
+    @Test("clip nothing clears the slab and leaves the view where it was")
+    func clipNothing() {
+        let spheres: (ObjectPhrase) -> [SIMD4<Float>]? = { _ in nil }
+        var camera = Camera()
+        _ = ViewStatements.apply(["turn the view 30 degrees about y",
+                                  "clip the view to 12 angstroms"],
+                                 to: &camera, aspect: 1.6, padding: 0.06,
+                                 spheres: spheres)
+        #expect(camera.slab != nil, "the control: the slab was put on")
+        let before = camera
+        let said = ViewStatements.apply(["clip nothing"], to: &camera,
+                                        aspect: 1.6, padding: 0.06,
+                                        spheres: spheres)
+        #expect(camera.slab == nil)
+        var unclipped = before
+        unclipped.slab = nil
+        #expect(camera == unclipped,
+                "clip nothing moved something other than the slab")
+        #expect(said.contains { $0.contains("the slab is off") },
+                "said: \(said)")
+        // Asked of a view with no slab, it says so and changes nothing.
+        let again = ViewStatements.apply(["clip nothing"], to: &camera,
+                                         aspect: 1.6, padding: 0.06,
+                                         spheres: spheres)
+        #expect(camera == unclipped)
+        #expect(again.contains { $0.contains("was not clipped") },
+                "said: \(again)")
     }
 }

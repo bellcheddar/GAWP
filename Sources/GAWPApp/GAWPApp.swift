@@ -16419,11 +16419,27 @@ struct CanvasWorkspace: View {
     }
 
     static func decorationWords(in script: [String]) -> Set<String> {
-        Set(script.compactMap { line -> [String]? in
-            guard let st = try? Canon.parse(line) else { return nil }
-            return st.modifiers.filter { $0.kind == .withDecoration }
-                .compactMap { $0.operands.first }
-        }.flatMap { $0 })
+        // IN ORDER, because `without outlines` after `with outlines` is
+        // a script with no outlines. A set built from every `with` clause
+        // regardless of what followed it could only ever grow.
+        var words: Set<String> = []
+        for line in script {
+            guard let st = try? Canon.parse(line) else { continue }
+            for m in st.modifiers where m.kind == .withDecoration {
+                guard let word = m.operands.first else { continue }
+                if m.canonical.hasPrefix("without "),
+                   SceneState.figurePasses.contains(
+                       String(m.canonical.dropFirst(8))) {
+                    let gone = String(m.canonical.dropFirst(8))
+                    words = words.filter {
+                        $0 != gone && !$0.hasSuffix(" \(gone)")
+                    }
+                } else {
+                    words.insert(word)
+                }
+            }
+        }
+        return words
     }
 
     /// The three screen-space passes, in the order they would run.

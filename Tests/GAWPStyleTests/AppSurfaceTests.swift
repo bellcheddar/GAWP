@@ -2734,7 +2734,14 @@ struct RenderPassWiringTests {
                 && app.contains("carries vector paths"),
                 "the app writes a vector figure without saying the pen passes were dropped")
         // ONE parse of the decorations, reached from both paths.
-        #expect(app.components(separatedBy: "$0.kind == .withDecoration").count == 2,
+        //
+        // This matched `$0.kind == .withDecoration` — the closure the
+        // parse happened to be written as — and went red on 2026-12-30
+        // when the parse became a loop that reads the statements IN ORDER,
+        // so that `without outlines` can take back an earlier `with
+        // outlines`. Still one parse; the spelling of its variable is not
+        // the claim.
+        #expect(app.components(separatedBy: "kind == .withDecoration").count == 2,
                 "the decoration parse is duplicated; the two export paths can drift")
 
         let cli = try AppSurfaceTests.code(at: "Sources/gawp-cli/ExecuteScript.swift")

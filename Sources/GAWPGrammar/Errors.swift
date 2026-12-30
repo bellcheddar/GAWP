@@ -135,7 +135,8 @@ public enum GrammarError: Error, Equatable, CustomStringConvertible {
         case .unknownWord(let w):
             return "I don't know the word \"\(w)\"."
         case .refusedWithAdvice(let said, let because, let instead):
-            return "\"\(said)\" — \(because) \(instead)"
+            return instead.isEmpty ? "\"\(said)\" — \(because)"
+                : "\"\(said)\" — \(because) \(instead)"
         case .unknownVerb(let w):
             return "\"\(w)\" is not one of the \(Verb.allCases.count) "
                      + "verbs (GRAMMAR.md §4)."

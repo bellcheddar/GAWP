@@ -32021,3 +32021,117 @@ the real output and my recommendation; answers are recorded in its
 
 Nothing further was built after the release: what remains in the refused
 band is one of these four.
+
+## The second corpus, read by an interpreter — 2026-12-30
+
+Marc's answers to the four decisions, read from the page's `decisions`
+collection: **make it look nice** → apply a named style and say which;
+**turning a decoration off** → build “without” for real; **what the model
+may suggest** → gate on GAWP doing it, on the identifiers surviving and on
+the verb class; **where next** → atoms by name, labels with text, title,
+scale bar, arrow, and reading PyMOL and ChimeraX commands. And one
+instruction over all of them: the second corpus should reach a figure
+similar to the first, by some form of translator or interpreter.
+
+### What was built
+
+**An interpreter for the other two viewers' command lines**, in
+`Sources/GAWPGrammar/Dialects/` — a PyMOL reader (selection algebra with
+its precedence, macros, 70-odd commands and the settings that have a GAWP
+counterpart) and a ChimeraX reader (atom specifiers, zones, attributes,
+60-odd commands). Both parse a line into one selection tree; one emitter
+turns the tree into GAWP noun phrases, by De Morgan into a flat union of
+filtered phrases, because GAWP has no nested booleans. The contract:
+
+- **It writes sentences, never state.** A line becomes one or two GAWP
+  sentences, the script records those, and the card says which viewer the
+  line was read as. Nothing is executed that a user could not have typed.
+- **Every sentence it writes is parsed before it is returned**, so a
+  translation GAWP cannot say is a refusal that quotes it.
+- **A refusal names the viewer and the reason** and is not handed to the
+  on-device model, which would guess.
+- **English is not claimed.** A line belongs to another viewer only on
+  evidence — a comma-separated argument list after a known command, a
+  selector keyword, a specifier character, a two-word command shape. The
+  unit suite found eleven GAWP sentences the first build took for
+  ChimeraX; all are now cases in `ForeignCommandTests`.
+
+**`without` takes a pass off.** It parsed for months and did the opposite
+of nothing: the scene stored the words as written, the trace asked for an
+exact match and ignored them, and the pen passes asked for a suffix and so
+read a request to remove outlines as a request for them. Three suites
+pinned the refusal that followed. The scene now removes a figure-wide pass
+(shadows, outlines, ambient occlusion, the four pen passes) from every
+subject; the app's export reads the script in order; the CLI says the pass
+was taken off. Cartoon options said with the same word are stored exactly
+as before, which the first draft of this change would have broken.
+
+**And the check for it found a second defect.** The six-figure pixel check
+Marc asked for, on 1ATP:
+
+| compared | changed | wanted |
+|---|---|---|
+| opening figure vs shadows taken off | 27.80% | moves |
+| opening figure vs off then on again | 0.00% | does not |
+| opening figure vs outlines added | 2.06% | moves |
+| outlines on vs on then off | 2.06% | moves |
+| opening figure vs outlines on then off | 0.00% | does not |
+| opening figure vs outlines taken off, none there | 0.00% | does not |
+
+The first run of that table had 19.75% in three rows that should have been
+zero. A pass switch is written with everything as its object — Marc's
+2026-12-16 default — and the renderer took the object literally and
+un-hid the 103 waters the opening presentation hides. So adding outlines
+had been bringing the waters back, and the coverage harness had been
+scoring that as the sentence working. A statement with everything as its
+object, no style, and nothing but passes and lighting after it is now a
+statement about the figure.
+
+**Smaller things the corpus asked for and GAWP half had.** A slab could be
+put on by sentence and taken off only by re-framing: `clip nothing` now
+takes it off, in the shape of `select nothing` and `spin nothing`.
+Counting the chains names them — 1ATP has seven label chains and two a
+user can type. A plural style name was read by the script runner and
+refused by the one-statement renderer.
+
+### The harness
+
+Scored several sentences at once (six workers; each sentence has its own
+processes and frame file, and the verb checks get a bench per worker). The
+first corpus went from about eight minutes to two and a half and returned
+the same 320 / 1 / 2, sentence for sentence.
+
+### The figures
+
+`fable-323`: 320 understood, 1 dead, 2 refused — unchanged at every step,
+compared sentence by sentence against the 1.104 run.
+
+`docs-775` (1ATP), 1.104 against this tree:
+
+| stratum | n | understood before | now | dead | refused |
+|---|---|---|---|---|---|
+| English | 442 | 274 (62.0%) | 281 (63.6%) | 50 | 111 |
+| PyMOL commands | 171 | 22 (12.9%) | 141 (82.5%) | 7 | 23 |
+| ChimeraX commands | 162 | 26 (16.0%) | 114 (70.4%) | 11 | 37 |
+| all | 775 | 322 (41.5%) | 536 (69.2%) | 68 | 171 |
+
+**What is left is not translator work.** Every command line still refused
+either has no GAWP sentence to be translated into — a stick radius, a
+label's text, a scale bar, an orthographic camera, a second model — or is
+something GAWP declines on purpose and says so by name: a Python
+expression over atoms, a movie timeline, a log window, a mouse mode. The
+first kind is the next tranche. The second kind will stay refused, and a
+corpus drawn from other programs' manuals will always have some, so the
+headline for this corpus has a ceiling under the first one's; it is
+reported as its own row and not folded into understood.
+
+One earlier row of this file is now out of date and is left as it was
+written: the ChimeraX line that fits a model into a map was recorded on
+2026-12-29 as running into the one-sided alignment message. It is now
+refused before that, by name, as an optimisation GAWP does not do.
+
+### What was run
+
+All eight unit bundles: 3,707 tests, no failures, before the last batch;
+the suites the last batch touches (293 tests) after it. Both corpora
+through the release binary after every change to the grammar.
