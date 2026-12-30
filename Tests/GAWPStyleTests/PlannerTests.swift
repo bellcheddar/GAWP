@@ -201,13 +201,16 @@ struct PlannerTests {
         // one transparency, one "build me a surface" and two were taste —
         // so `make` is deliberately NOT a synonym, and a request with no
         // definite action in it is exactly what this branch is for.
-        let plan = Self.planner("make it pretty")
+        // **AND MOVED AGAIN ON 2026-12-30**, when Marc ruled that `make it
+        // pretty` is given the press style and told so. `make it better`
+        // asks for an improvement and names no direction, and stays here.
+        let plan = Self.planner("make it better")
             .plan("show me the fold")
         #expect(!plan.isReviewable)
         guard case .invalidStep(let line, let reason)? = plan.problem else {
             Issue.record("expected invalidStep"); return
         }
-        #expect(line == "make it pretty")
+        #expect(line == "make it better")
         #expect(reason.contains("does not parse"), "\(reason)")
     }
 

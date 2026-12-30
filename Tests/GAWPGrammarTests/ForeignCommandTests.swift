@@ -176,6 +176,39 @@ struct ForeignCommandTests {
 
     /// PyMOL's fog has no counterpart, so switching it off is answered
     /// and not translated: there is nothing for GAWP to do.
+    /// **THE PROJECTION IS DECLINED, WITH THE TRUE REASON.** A sentence
+    /// for it was written and removed on 2026-12-30: the path tracer
+    /// overrides the camera's flag, so the default figure is in
+    /// perspective whatever a script says, and a line that claimed
+    /// otherwise would have been the first translation here that lied.
+    @Test("a projection is declined by name", arguments: [
+        "set orthoscopic, 1", "set orthoscopic, 0", "camera ortho",
+    ])
+    func projection(_ line: String) {
+        #expect {
+            try ForeignCommand.read(line)
+        } throws: { error in
+            "\(error)".contains("chooses the projection itself")
+        }
+    }
+
+    /// Both viewers' `move` shifts the model on the screen. GAWP's
+    /// sentence moves the view, so the amount changes sign — and a
+    /// translation that kept it would send the figure the wrong way.
+    @Test("a move is a pan of the view, the other way", arguments: [
+        ("move x, 5", "pan the view by -5 angstroms along x"),
+        ("move z, 10", "pan the view by -10 angstroms along z"),
+        ("move x 5", "pan the view by -5 angstroms along x"),
+        ("move y -3", "pan the view by 3 angstroms along y"),
+    ])
+    func moveIsAPan(_ line: String, _ expected: String) throws {
+        let r = try #require(try ForeignCommand.read(line))
+        #expect(r.sentences == [expected], "\(line) → \(r.sentences)")
+        // And the sentence it wrote is one GAWP reads.
+        let st = try Canon.parse(expected)
+        #expect(st.verb == .pan)
+    }
+
     @Test("a setting GAWP is already in is answered, not translated")
     func alreadySo() throws {
         let reading = try #require(try ForeignCommand.read("set depth_cue, 0"))

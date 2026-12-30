@@ -201,6 +201,51 @@ public enum ViewStatements {
                 camera.turn(byDegrees: angle, about: axis)
                 said.append("turn \(angle)° \(Camera.axisPhrase(axis))")
             case .pan:
+                // **RELATIVE, WITH AN AMOUNT — 2026-12-30.** The view is
+                // what moves: along x the camera goes right, so the
+                // figure sits further left; along y it goes up; along z
+                // it backs away from what it is looking at. Said in the
+                // report both ways round, because `move` means the model
+                // in one viewer and the camera in another, and a reader
+                // should not have to know which this is.
+                if let m = st.modifiers
+                       .first(where: { $0.kind == .byDistanceAlong }),
+                   m.operands.count == 2, let d = Float(m.operands[0]) {
+                    let amount = String(format: "%.1f", abs(d))
+                    switch m.operands[1] {
+                    case "x":
+                        camera.target += camera.right * d
+                        said.append("pan \(m.operands[0]) Å along x — the "
+                            + "view moved \(d > 0 ? "right" : "left"), so "
+                            + "the figure sits \(amount) Å further "
+                            + (d > 0 ? "left" : "right"))
+                    case "y":
+                        camera.target += camera.up * d
+                        said.append("pan \(m.operands[0]) Å along y — the "
+                            + "view moved \(d > 0 ? "up" : "down"), so "
+                            + "the figure sits \(amount) Å "
+                            + (d > 0 ? "lower" : "higher"))
+                    case "z":
+                        // The camera cannot pass what it is looking at.
+                        let wanted = camera.distance + d
+                        guard wanted > 0.5 else {
+                            said.append("pan \(m.operands[0]) Å along z "
+                                + "NOT DONE — the camera is "
+                                + String(format: "%.1f", camera.distance)
+                                + " Å from what it is looking at, and "
+                                + "cannot move through it")
+                            continue
+                        }
+                        camera.zoom(factor: wanted / camera.distance)
+                        said.append("pan \(m.operands[0]) Å along z — the "
+                            + "camera is now "
+                            + String(format: "%.1f", camera.distance)
+                            + " Å from what it is looking at")
+                    default:
+                        continue
+                    }
+                    continue
+                }
                 // **ABSOLUTE, so replaying cannot drift.** The operands are
                 // the target in the structure's own coordinates, which is
                 // what makes a pan reproducible from the script rather than

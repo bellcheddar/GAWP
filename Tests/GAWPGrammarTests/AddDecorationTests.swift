@@ -163,6 +163,161 @@ struct AddDecorationTests {
         #expect(try render(said) == "count the chains")
     }
 
+    /// **`make it look nice` NAMES A STYLE AND SAYS WHICH** — Marc's
+    /// ruling of 2026-12-30, the same shape as `publication quality`.
+    @Test("a request for a nice look is given the press style, and told so",
+          arguments: ["make it look nice", "make the figure look good",
+                      "make it pretty", "render it look nice",
+                      "make everything look better"])
+    func lookNice(_ said: String) throws {
+        let st = try Canon.parse(said)
+        #expect(st.render() == "use the press style", "\(said)")
+        #expect(st.supplied.contains { $0.contains("no look was named")
+                    && $0.contains("ink") },
+                "the note has to name the looks not chosen: \(st.supplied)")
+    }
+
+    /// Only the sentence that names no look and no object. These name
+    /// one or the other, and a style applied to them would be a guess.
+    @Test("and a sentence that names a thing or a look is not that request",
+          arguments: ["make the ligand look nice", "make it look like a cartoon",
+                      "make it look nice and export it"])
+    func notLookNice(_ said: String) {
+        #expect((try? Canon.parse(said))?.render() != "use the press style",
+                "\(said) was given the press style")
+    }
+
+    /// The style asked for by name gets no note: nothing was assumed.
+    @Test("a style asked for by name is not told it was assumed")
+    func namedStyleHasNoNote() throws {
+        let st = try Canon.parse("use the press style")
+        #expect(st.supplied.isEmpty, "\(st.supplied)")
+    }
+
+    /// **A MATERIAL WITH NO COLOUR.** The scene has always kept the two
+    /// apart; the parser wanted a colour after the material, so `in
+    /// glossy` fell through to the scope filter and the run said nothing
+    /// in the structure is called glossy.
+    @Test("a material stands alone at the end of a colour statement",
+          arguments: [
+        ("colour the protein in glossy", "colour the protein in glossy"),
+        ("colour atoms in matte", "colour atoms in matte"),
+        ("make the material shiny", "colour atoms in glossy"),
+        ("make the material dull", "colour atoms in matte"),
+        ("use a shiny material", "colour atoms in glossy"),
+        // And with a colour it is what it always was.
+        ("colour the protein in glossy grey",
+         "colour the protein in glossy grey"),
+    ])
+    func materialAlone(_ said: String, _ expected: String) throws {
+        let st = try Canon.parse(said)
+        #expect(st.render() == expected, "\(said) → \(st.render())")
+        #expect(st.modifiers.contains { $0.kind == .inColour },
+                "it has to arrive as a colour clause, not a scope: \(st.modifiers.map(\.canonical))")
+    }
+
+    /// A scope that happens to follow `in` is still a scope.
+    @Test("and a scope is not mistaken for a material")
+    func scopeIsNotAMaterial() throws {
+        let st = try Canon.parse("colour atoms in chain E in red")
+        #expect(st.render() == "colour atoms in chain E in red")
+    }
+
+    /// **A PLURAL AFTER `between` IS A FINISHED SENTENCE; A SINGULAR IS
+    /// NOT.** The pair is written as a measurement within one selection.
+    @Test("the distance between a pair is written as a distance within it",
+          arguments: [
+        ("measure the distance between the two manganese ions",
+         "measure the distance in atoms of element MN"),
+        ("measure the distance between the manganese ions",
+         "measure the distance in atoms of element MN"),
+        ("monitor the distance between the manganese ions",
+         "measure the distance in atoms of element MN"),
+        // The scope is a selection, filters and all.
+        ("measure the distance in atoms named MN",
+         "measure the distance in atoms named MN"),
+        ("measure the distance in the manganese ions",
+         "measure the distance in atoms of element MN"),
+    ])
+    func distanceWithinOne(_ said: String, _ expected: String) throws {
+        #expect(try render(said) == expected)
+        // And what was written reads back as itself.
+        #expect(try render(expected) == expected)
+    }
+
+    /// `between ATP` is waiting for `and …`, and has to stay unfinished:
+    /// that is what stops a constrained decoder ending the sentence there.
+    /// `between two atoms` names no pair at all.
+    @Test("and an unfinished or unnamed pair is still not a sentence",
+          arguments: ["measure the distance between ATP",
+                      "measure the distance between two atoms",
+                      "measure the distance between the ligand"])
+    func distanceStillUnfinished(_ said: String) {
+        #expect(throws: (any Error).self) { try Canon.parse(said) }
+    }
+
+    @Test("PyMOL's presets, asked for in English", arguments: [
+        ("apply the pretty preset", "use the press style"),
+        ("apply the publication preset", "use the press style"),
+        ("apply the ball-and-stick preset", "show atoms as ball and stick"),
+    ])
+    func englishPresets(_ said: String, _ expected: String) throws {
+        let st = try Canon.parse(said)
+        #expect(st.render() == expected, "\(said) → \(st.render())")
+        if expected == "use the press style" {
+            #expect(st.supplied.contains { $0.contains("press style") },
+                    "a look that was substituted has to be named: \(st.supplied)")
+        }
+    }
+
+    @Test("sentences GAWP has, under another manual's words", arguments: [
+        ("print the sequence of chain E", "show the sequence of chain E"),
+        ("view the ligand without clipping", "look at the ligand"),
+        ("use full lighting", "show atoms with shadows"),
+        ("use simple lighting", "show atoms without shadows"),
+    ])
+    func anotherManualsWords(_ said: String, _ expected: String) throws {
+        #expect(try render(said) == expected)
+    }
+
+    /// **A PAN WITH AN AMOUNT.** `pan left` names none and is still
+    /// refused; this is the form `turn` and `zoom … by` already have.
+    @Test("a pan by a distance along a screen axis", arguments: [
+        ("pan the view by 5 angstroms along x",
+         "pan the view by 5 angstroms along x"),
+        ("pan the view by -2.5 angstroms along y",
+         "pan the view by -2.5 angstroms along y"),
+        ("move 5 Å along x", "pan the view by 5 angstroms along x"),
+        ("move the camera 10 Å along z",
+         "pan the view by 10 angstroms along z"),
+        ("move the view 5 angstroms along the y axis",
+         "pan the view by 5 angstroms along y"),
+    ])
+    func panByADistance(_ said: String, _ expected: String) throws {
+        let st = try Canon.parse(said)
+        #expect(st.render() == expected, "\(said) → \(st.render())")
+        #expect(try render(expected) == expected, "it has to read back")
+        let m = try #require(st.modifiers.first { $0.kind == .byDistanceAlong })
+        #expect(m.operands.count == 2)
+    }
+
+    @Test("and a pan with no amount, or no axis, is still not one",
+          arguments: ["pan left", "move the view right",
+                      "pan the view by 5 angstroms",
+                      "pan the view by 0 angstroms along x",
+                      "pan the view by 5 angstroms along w"])
+    func panNeedsBoth(_ said: String) {
+        #expect(throws: (any Error).self) { try Canon.parse(said) }
+    }
+
+    @Test("a movie, under the verbs people reach for", arguments: [
+        "record a spin movie", "save a movie", "make a movie",
+        "record a movie of the model rotating", "record a turntable movie",
+    ])
+    func aMovie(_ said: String) throws {
+        #expect(try render(said) == "export a spin movie")
+    }
+
     /// **AND LABELS ARE NOT A PASS.** `hide the labels` already clears
     /// them; `turn off labels` is not that sentence and is not this rule's
     /// to take, so it still reaches the model.

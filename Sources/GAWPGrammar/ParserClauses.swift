@@ -1661,6 +1661,15 @@ extension Parser {
             let save = i
             let material = try advance().lower
             if let rest = try matchColour() { return "\(material) \(rest)" }
+            // **A MATERIAL ON ITS OWN, at the end of the statement.**
+            // `colour the protein in glossy` is a sentence about how the
+            // protein takes the light, and the scene has always kept
+            // material and colour apart (`SceneState.splitMaterial`). The
+            // parser demanded a colour after it, so the word fell through
+            // to the scope filter and the run said *nothing in this
+            // structure is called 'glossy'*. Only at the end: mid-sentence
+            // a material word followed by something else is not this.
+            if cur == nil { return material }
             i = save
             return nil
         }
@@ -1726,6 +1735,40 @@ extension Parser {
         return Modifier(kind: .toPoint,
                         canonical: "to " + parts.joined(separator: " "),
                         operands: parts)
+    }
+
+    /// `by 5 angstroms along x` — a signed distance and a screen axis.
+    ///
+    /// Signed, because a pan has a direction and `along -x` is not a
+    /// thing anyone writes. One decimal, as a coordinate has.
+    mutating func consumeAlongAxis() throws -> Modifier {
+        guard let c = cur, c.kind == .number || c.kind == .measure,
+              let value = c.value else {
+            throw GrammarError.expected("a distance in ångströms",
+                                        got: cur?.raw ?? "end")
+        }
+        i += 1
+        if c.kind == .number, let u = cur, u.kind == .unit {
+            i += 1
+        } else if c.kind == .number,
+                  isWord("angstroms") || isWord("angstrom") {
+            _ = advanceWord()
+        }
+        guard value != 0, abs(value) <= 10_000 else {
+            throw GrammarError.expected(
+                "a distance that is not zero, and under 10000 Å",
+                got: c.raw)
+        }
+        try expect("along")
+        guard let a = cur, ["x", "y", "z"].contains(a.lower) else {
+            throw GrammarError.expected("x, y or z — the screen's axes",
+                                        got: cur?.raw ?? "end")
+        }
+        i += 1
+        let n = Parser.oneDecimal(value)
+        return Modifier(kind: .byDistanceAlong,
+                        canonical: "by \(n) angstroms along \(a.lower)",
+                        operands: [n, a.lower])
     }
 
     /// `zoom the view to 19.8 angstroms` — a distance from the target.

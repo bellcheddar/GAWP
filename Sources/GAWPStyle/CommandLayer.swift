@@ -473,7 +473,7 @@ public struct SceneState: Sendable {
     /// is a material and anything else is part of the colour. That ordering
     /// is what makes the prefix form unambiguous: no colour in the palette
     /// begins with "waxy".
-    static func splitMaterial(_ operands: [String])
+    public static func splitMaterial(_ operands: [String])
         -> (material: String?, colour: String?) {
         guard var words = operands.first?
             .split(separator: " ").map(String.init), !words.isEmpty else {

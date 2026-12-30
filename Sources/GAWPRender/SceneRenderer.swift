@@ -1271,7 +1271,13 @@ public enum SceneRenderer {
                       let sel = resolving(object, object.text),
                       legendAtoms.allSatisfy({ sel.contains($0) })
                 else { continue }
-                let flat = st.modifiers.contains { $0.kind == .inColour }
+                // A MATERIAL ALONE REPAINTS NOTHING. `colour atoms in
+                // glossy` changes how the atoms take the light and leaves
+                // each its colour, so the legend still describes them.
+                let flat = st.modifiers.contains {
+                    $0.kind == .inColour
+                        && SceneState.splitMaterial($0.operands).colour != nil
+                }
                 let ramp = st.modifiers.contains { $0.kind == .byProperty }
                 // A `show` that names no colour changes the representation
                 // and not the palette, so it is not the statement that

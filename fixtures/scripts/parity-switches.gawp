@@ -19,3 +19,8 @@ show sticks, resn ATP
 color red, chain I
 show :ATP
 color /E tan
+pan the view by 5 angstroms along x
+pan the view by -5 angstroms along x
+measure the distance in atoms of element MN
+colour atoms in glossy
+move z, 10

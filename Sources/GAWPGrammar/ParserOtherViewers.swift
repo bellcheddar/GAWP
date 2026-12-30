@@ -979,6 +979,19 @@ extension Parser {
                     "show atoms with three point lighting"))
                 return
             }
+            // ChimeraX's `full` is the one with shadows and `simple` the
+            // one without; said in English they are the same two answers
+            // `ChimeraXDialect` gives the command.
+            if named == "full" {
+                t.replaceSubrange(i..<t.count, with: Parser.ws(
+                    "show atoms with shadows"))
+                return
+            }
+            if named == "simple" {
+                t.replaceSubrange(i..<t.count, with: Parser.ws(
+                    "show atoms without shadows"))
+                return
+            }
             if rigs.contains(named) {
                 let rig = named == "three-point" ? "three point" : named
                 t.replaceSubrange(i..<t.count, with: Parser.ws(

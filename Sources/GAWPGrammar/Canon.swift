@@ -321,6 +321,21 @@ public enum Canon {
                                + "2 Å around it — say `within 4 Å of …` for "
                                + "more of it")
         }
+        // `apply the pretty preset`: PyMOL's look, and the same note the
+        // command gets from `PyMOLDialect`.
+        if st.verb == .use, st.render() == "use the press style",
+           said.hasSuffix(" preset") {
+            st.supplied.append("a preset is another viewer's look; GAWP's "
+                               + "nearest is its press style — the others "
+                               + "are cut, elora, ink and wash")
+        }
+        if st.verb == .use,
+           Parser.asksForANiceLook(said.split(separator: " ")
+                                       .map(String.init)) {
+            st.supplied.append("no look was named, so the press style was "
+                               + "used — the others are cut, elora, ink and "
+                               + "wash: `use the ink style`")
+        }
         if said.contains("publication quality")
             || said.contains("publication-quality")
             || said.contains("publication ready") {

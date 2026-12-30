@@ -716,6 +716,11 @@ public struct Modifier: Equatable, Sendable {
         /// ties that way. A file has no camera at parse time, so a file
         /// gets the factor.
         case byFactor
+        /// `pan the view by 5 angstroms along x` — a signed distance and
+        /// one of the SCREEN's axes. Read by `ViewStatements`, which both
+        /// binaries call, and by nothing else. Not `alongAxis`, which is
+        /// `look along the z axis` and is the STRUCTURE's axis.
+        case byDistanceAlong
         /// `show the difference map at 3 sigma` (SYMMETRY_MAPS.md §2.2).
         case atSigma
         /// `turn the view 90 degrees about y` — the angle of one rotation.

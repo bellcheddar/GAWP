@@ -534,8 +534,14 @@ enum ChimeraXDialect {
             guard r.t.count == 3, let ax = r.low,
                   ["x", "y", "z"].contains(ax), let d = Double(r.t[2])
             else { return nil }
-            return ["move the view \(ForeignEmitter.number(d)) Å along "
-                    + ax]
+            // An axis letter and a bare number is this viewer's shape;
+            // English says `move 5 Å along x`.
+            r.evidence = true
+            // **THE SIGN IS TURNED ROUND.** This command moves the model
+            // across the screen; GAWP's sentence moves the view, and says
+            // in its report which way the figure went.
+            return ["pan the view by \(ForeignEmitter.number(-d)) angstroms "
+                    + "along \(ax)"]
 
         case "stop":
             // `FamiliarSpellingsTests`: `stop` on its own stays refused,
@@ -559,8 +565,11 @@ enum ChimeraXDialect {
 
         case "camera":
             switch r.low {
-            case "ortho": return ["use an orthographic view"]
-            case "mono", "perspective": return ["use a perspective view"]
+            case "ortho", "mono", "perspective":
+                throw refuse("GAWP chooses the projection itself and has no sentence for it "
+                    + "yet: a traced figure — the default, with shadows — is "
+                    + "drawn in perspective, and a rastered one in parallel "
+                    + "projection")
             default:
                 throw refuse("`camera \(r.low ?? "")` is a stereo or "
                     + "headset mode; GAWP has orthographic and "

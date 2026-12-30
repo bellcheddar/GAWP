@@ -222,4 +222,42 @@ struct CameraSlabTests {
         #expect(again.contains { $0.contains("was not clipped") },
                 "said: \(again)")
     }
+
+    /// **THE PAN MOVES THE VIEW, BY THE AMOUNT WRITTEN.** Along x and y
+    /// the target moves on the screen's own axes and the camera keeps its
+    /// distance; along z only the distance changes. Checked on the
+    /// camera, which is what both binaries hand to the renderer.
+    @Test("a pan by a distance moves the target, or the distance, by exactly that")
+    func panByADistance() throws {
+        var camera = Camera()
+        camera.target = SIMD3<Float>(1, 2, 3)
+        camera.distance = 80
+        let before = camera
+        func run(_ line: String) -> [String] {
+            ViewStatements.apply([line], to: &camera, aspect: 1.6,
+                                 padding: 0.06, spheres: { _ in nil })
+        }
+        let x = run("pan the view by 5 angstroms along x")
+        #expect(x.first?.contains("further left") == true, "\(x)")
+        let moved = camera.target - before.target
+        #expect(abs(simd_length(moved) - 5) < 1e-4, "moved \(simd_length(moved)) Å")
+        #expect(abs(simd_dot(simd_normalize(moved), before.right) - 1) < 1e-4,
+                "not along the screen's x: \(moved)")
+        #expect(abs(camera.distance - before.distance) < 1e-5)
+
+        _ = run("pan the view by -5 angstroms along x")
+        #expect(simd_length(camera.target - before.target) < 1e-4,
+                "there and back is not where it started")
+
+        let z = run("pan the view by 10 angstroms along z")
+        #expect(abs(camera.distance - (before.distance + 10)) < 1e-3,
+                "distance \(camera.distance), was \(before.distance)")
+        #expect(z.first?.contains("from what it is looking at") == true, "\(z)")
+
+        // The camera cannot be sent through what it is looking at.
+        let held = camera.distance
+        let through = run("pan the view by -5000 angstroms along z")
+        #expect(through.first?.contains("NOT DONE") == true, "\(through)")
+        #expect(camera.distance == held, "it moved anyway")
+    }
 }

@@ -78,6 +78,19 @@ struct SceneWithoutTests {
                 "\(line) → \(st.render())")
     }
 
+    /// A material alone sets the material and leaves the colour, which
+    /// is why the legend that describes the colours survives it.
+    @Test("a material with no colour changes the material only")
+    func materialOnly() throws {
+        let s = try scene(["colour the protein in red",
+                           "colour the protein in glossy"])
+        #expect(s.materials["the protein"] == "glossy")
+        #expect(s.colours["the protein"] == "red",
+                "the colour was \(s.colours["the protein"] ?? "nil")")
+        #expect(SceneState.splitMaterial(["glossy"]).colour == nil)
+        #expect(SceneState.splitMaterial(["glossy grey"]).colour == "grey")
+    }
+
     /// **`without arrows` IS NOT A PASS, AND IS STORED.** It is a cartoon
     /// option kept under that spelling and read by `Decoration`; taking it
     /// out of the set, as the first draft of this change did for every

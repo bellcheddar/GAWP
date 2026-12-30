@@ -393,6 +393,22 @@ public enum LoadDefaults {
             guard let a, let b else { return nil }
             return Measure.buriedArea(s, between: a, and: b)
         case let k where k.contains("distance"):
+            // **THE DISTANCE WITHIN ONE SELECTION, WHEN IT IS TWO ATOMS.**
+            // `measure the distance between the manganese ions` names one
+            // thing, and the thing is a pair: 1ATP has two. The sentence
+            // was refused for want of an `and`. It is written `measure
+            // the distance in atoms of element MN`, and it is answered
+            // only when the selection is exactly two atoms — three has
+            // three distances and one has none, and choosing among them
+            // would be inventing the question. See `refusal(for:)`.
+            if operands.count == 1, let a, b == nil {
+                let two = a.atomIndices
+                guard two.count == 2 else { return nil }
+                let n = s.atoms.count
+                return Measure.distance(
+                    s, from: Selection(universe: n, atoms: [two[0]]),
+                    to: Selection(universe: n, atoms: [two[1]]))
+            }
             guard let a, let b else { return nil }
             return Measure.distance(s, from: a, to: b)
         case let k where k.contains("radius of gyration"):
@@ -587,6 +603,16 @@ public extension LoadDefaults {
                  + "compute \(kind) yet. The measurements it does compute are "
                  + "distance, angle, dihedral, contacts, clashes, hydrogen "
                  + "bonds, buried area, radius of gyration and centre of mass."
+        }
+        if k.contains("distance"),
+           !statement.modifiers.contains(where: { $0.kind == .betweenAnd }),
+           let one = statement.modifiers
+               .first(where: { $0.kind == .forTarget })?.operands.first {
+            return "`\(statement.render())` NOT MEASURED: a distance within "
+                 + "one selection is the distance between its two atoms, "
+                 + "and `\(one)` is not exactly two atoms in this "
+                 + "structure. Name both ends: `measure the distance "
+                 + "between A and B`."
         }
         return "`\(statement.render())` NOT MEASURED: GAWP could not resolve "
              + "two selections for `\(noun)`. `measure \(noun) between X and Y` "

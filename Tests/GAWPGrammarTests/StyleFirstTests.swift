@@ -107,12 +107,21 @@ struct StyleFirstTests {
     /// protein, 50% transparent` has always been the way to say it; the
     /// sentence needed its verb changed and nothing else.
     ///
-    /// What stays here is what is genuinely vague. `make it pretty` has no
-    /// complement to find, and no default would be honest.
+    /// What stays here is what is genuinely vague.
+    ///
+    /// **`make it look nice` AND `make it pretty` LEFT THIS LIST ON
+    /// 2026-12-30**, by Marc's ruling `default-with-note`: a request for a
+    /// nice look with no look and no object named is given the press
+    /// style and TOLD SO, the others named beside it. That is not a guess
+    /// about a complement — it is a stated default the reader can change,
+    /// which is the difference this test's title turns on. See
+    /// `AddDecorationTests.lookNice`. What is left names an object with
+    /// no look (`the protein`) or asks for an improvement with no
+    /// direction (`better`), and a default for either would be a guess.
     @Test("make with no style and no colour is refused, not guessed")
     func makeRefusesTheRest() {
-        for line in ["make it look nice", "make it pretty",
-                     "make the protein nice", "make it better"] {
+        for line in ["make the protein nice", "make it better",
+                     "make the ligand look nice", "make it more"] {
             #expect((try? Canon.parse(line)) == nil,
                     "`\(line)` was given a meaning rather than refused")
         }

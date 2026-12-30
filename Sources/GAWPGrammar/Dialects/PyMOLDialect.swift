@@ -468,8 +468,11 @@ enum PyMOLDialect {
         case "move":
             guard n == 2, let ax = axis(a[0]), let d = Double(a[1])
             else { return nil }
-            return ["move the view \(ForeignEmitter.number(d)) Å along "
-                    + ax]
+            // **THE SIGN IS TURNED ROUND.** This command moves the model
+            // across the screen; GAWP's sentence moves the view, and says
+            // in its report which way the figure went.
+            return ["pan the view by \(ForeignEmitter.number(-d)) angstroms "
+                    + "along \(ax)"]
 
         case "clip":
             guard n == 2, let d = Double(a[1]) else { return nil }
@@ -517,7 +520,7 @@ enum PyMOLDialect {
             if n == 2 {
                 let p = try r.plain(a[1])
                 return [polar ? "show hydrogen bonds in \(p)"
-                              : "measure the distance between \(p)"]
+                              : "measure the distance in \(p)"]
             }
             let p1 = try r.plain(a[1]), p2 = try r.plain(a[2])
             return [polar ? "show hydrogen bonds between \(p1) and \(p2)"
@@ -742,8 +745,16 @@ enum PyMOLDialect {
         case "line_width": return try length("line width")
         case "field_of_view": return try length("field of view")
         case "orthoscopic", "ortho":
-            return [try flag() ? "use an orthographic view"
-                               : "use a perspective view"]
+            // **NOT TRANSLATED, BECAUSE THE SENTENCE WOULD NOT BE TRUE.**
+            // `use the orthographic view` was written for this on
+            // 2026-12-30 and taken out the same day: the camera has the
+            // flag and the path tracer overrides it, so the default
+            // figure is in perspective whatever the script says.
+            _ = try flag()
+            throw refuse("GAWP chooses the projection itself and has no sentence for it "
+                + "yet: a traced figure — the default, with shadows — is "
+                + "drawn in perspective, and a rastered one in parallel "
+                + "projection")
         case "ray_opaque_background", "opaque_background":
             return [try flag() ? "make the background opaque"
                                : "make the background transparent"]

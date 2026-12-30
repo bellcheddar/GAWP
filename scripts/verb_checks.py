@@ -104,6 +104,14 @@ def undone(line: str):
         return line.replace(" without ", " with ", 1)
     if " with " in low and low.startswith("show "):
         return line.replace(" with ", " without ", 1)
+    # A material with no colour: matte is what a figure opens in, so
+    # `colour atoms in matte` is asked from glossy, and every other
+    # material from matte.
+    m = re.match(r"(colour .+ in )(matte|glossy|metallic|glass|waxy|clay"
+                 r"|toon|frosted)$", line, re.I)
+    if m:
+        return m.group(1) + ("glossy" if m.group(2).lower() == "matte"
+                             else "matte")
     if low.startswith("colour the background"):
         return ("colour the background in white" if "black" in low
                 else "colour the background in black")
@@ -339,6 +347,11 @@ class Bench:
         no = self.declined(fresh)
         if no:
             return "declined", no
+        # The camera may say what a scene statement may: that what was
+        # asked for is already the case.
+        said = [ln for ln in fresh if ALREADY.search(ln)]
+        if said:
+            return "did", said[0]
         # **`clip nothing` ON A VIEW THAT IS NOT CLIPPED CHANGES NOTHING,
         # and that is it working** — the reason `undone` exists for scene
         # statements. Asked again from a clipped view, and held to both

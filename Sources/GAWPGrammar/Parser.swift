@@ -277,6 +277,12 @@ struct Parser {
             t.remove(at: i + 1)
         }
         rewritePublicationQuality()
+        rewriteLookNice()
+        rewriteSmallEnglish()
+        rewriteDistanceWithinOne()
+        rewriteEnglishPresets()
+        rewriteTheMaterial()
+        rewriteAMovie()
         rewriteMakeIntoItsMeaning()
         dropColouredParticiple()
         rewriteStyleFirst()
@@ -677,6 +683,21 @@ struct Parser {
                 }
                 return st
             }
+            // **`pan the view by 5 angstroms along x` — THE RELATIVE PAN,
+            // 2026-12-30.** `pan left` is still refused: it names no
+            // amount, so replaying it means whatever the window's size
+            // made it mean. This names the amount and the axis, which is
+            // what `turn the view 20 degrees about y` and `zoom the view
+            // by 0.8` already do — the same script gives the same camera.
+            if verb == .pan, isWord("by") {
+                _ = advanceWord()
+                st.modifiers.append(try consumeAlongAxis())
+                guard done else {
+                    throw GrammarError.expected("end of statement",
+                                               got: cur!.raw)
+                }
+                return st
+            }
             guard isWord("to") else {
                 throw GrammarError.expected("\"to\"", got: cur?.raw ?? "end")
             }
@@ -745,6 +766,28 @@ struct Parser {
                 // Both are in SYMMETRY_MAPS.md §3's own list of measurement
                 // kinds and neither parsed before — `in` and `of` fell through
                 // to the colour-modifier path, which then wanted a hue.
+                // **A DISTANCE WITHIN ONE SELECTION TAKES A SELECTION.**
+                // The scope below is a NAME and its `of` chain, which is
+                // what `the dihedral of residue 45` needs. `the distance
+                // in atoms named MN` is a filtered phrase, and a name
+                // stops at `atoms`. This form had no meaning before
+                // 2026-12-30, so reading it as a phrase changes no
+                // sentence that worked.
+                if kind == "distance", isWord("in"), i + 1 < t.count {
+                    var inner = Parser(
+                        [Token(kind: .word, raw: "show", lower: "show",
+                               value: nil, unit: nil)]
+                        + Array(t[(i + 1)...]))
+                    if let shown = try? inner.parseStatement(raw: ""),
+                       shown.verb == .show, shown.modifiers.isEmpty,
+                       let phrase = shown.object {
+                        st.modifiers.append(Modifier(
+                            kind: .forTarget, canonical: "in \(phrase.text)",
+                            operands: [phrase.text]))
+                        i = t.count
+                        return st
+                    }
+                }
                 if isWord("in") || isWord("of") {
                     let head = advanceWord()
                     var scope = try consumeName()
@@ -1643,6 +1686,248 @@ extension Parser {
     /// preset answered them, so a wrong assumption is correctable rather
     /// than invisible. `Canon` adds it, because `Canon` has the words the
     /// user typed and this rewrite has only tokens.
+    /// **`make it look nice` NAMES A STYLE — Marc's ruling of 2026-12-30.**
+    ///
+    /// The 2026-11-27 rule above refuses it: the sentence asks the tool to
+    /// have taste. The 2026-12-18 ruling took the same kind of sentence —
+    /// `make it publication quality` — and gave it an exact answer AND
+    /// SAID WHICH. Put the two side by side on the decision page and he
+    /// chose the second for this one too: apply a named style, and say
+    /// which, so a vague request becomes a line a reader can check and
+    /// change. `Canon` adds the note, naming the looks that were not
+    /// chosen.
+    ///
+    /// Only the sentence that names NO look. `make it look like a cartoon`
+    /// and `make the ligand look nice` are not this.
+    mutating func rewriteLookNice() {
+        guard cur != nil else { return }
+        let words = t[i...].map(\.lower)
+        guard Parser.asksForANiceLook(words) else { return }
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        t = Array(t[0..<i]) + ["use", "the", "press", "style"].map(word)
+    }
+
+    /// The shapes `rewriteLookNice` takes, shared with `Canon` so the note
+    /// is said for exactly the sentences the rewrite fired on.
+    static func asksForANiceLook(_ words: [String]) -> Bool {
+        let verbs: Set<String> = ["make", "render", "have", "get"]
+        let things: [[String]] = [
+            ["it"], ["this"], ["that"], ["everything"], ["the", "figure"],
+            ["the", "picture"], ["the", "image"], ["the", "structure"],
+            ["the", "scene"], ["the", "view"], ["things"],
+        ]
+        let looks: Set<String> = [
+            "nice", "good", "pretty", "better", "great", "beautiful",
+            "professional", "nicer", "prettier", "lovely", "polished",
+        ]
+        guard let first = words.first, verbs.contains(first) else {
+            return false
+        }
+        for thing in things {
+            let rest = Array(words.dropFirst())
+            guard rest.starts(with: thing) else { continue }
+            let tail = Array(rest.dropFirst(thing.count))
+            if tail.count == 2, tail[0] == "look", looks.contains(tail[1]) {
+                return true
+            }
+            if tail.count == 1, looks.contains(tail[0]),
+               ["nice", "pretty", "beautiful", "nicer", "prettier"]
+                   .contains(tail[0]) {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// **`the distance between the manganese ions` NAMES ONE THING, AND
+    /// THE THING IS A PAIR.**
+    ///
+    /// `between` wants `X and Y`, and a sentence with no `and` is an
+    /// unfinished one — `measure the distance between ATP` is waiting for
+    /// its second operand, and saying so is what keeps a constrained
+    /// decoder from stopping there. A PLURAL is different: `between the
+    /// two manganese ions` is finished English. It is written `measure
+    /// the distance in <selection>`, the form the grammar already has for
+    /// a measurement within one selection, and `MeasureDispatch` answers
+    /// it when the selection is exactly two atoms and says why not when it
+    /// is any other number.
+    mutating func rewriteDistanceWithinOne() {
+        guard let first = cur,
+              ["measure", "monitor", "report", "find", "get", "calculate",
+               "show", "compute"].contains(first.lower) else { return }
+        let words = t[i...].map(\.lower)
+        guard words.count >= 5,
+              Array(words[1...3]) == ["the", "distance", "between"],
+              !words.contains("and") else { return }
+        var rest = Array(t[(i + 4)...])
+        // `the two …`, `both …`, `the pair of …`: the count is what the
+        // sentence leans on, and the executor checks it rather than
+        // trusting it.
+        var counted = false
+        if rest.count > 1, rest[0].lower == "the", rest[1].lower == "two" {
+            rest.remove(at: 1); counted = true
+        } else if let w = rest.first, ["both", "two"].contains(w.lower) {
+            rest[0] = Token(kind: .word, raw: "the", lower: "the",
+                            value: nil, unit: nil)
+            counted = true
+        }
+        // **PLURAL BY THE WORD THAT WAS WRITTEN.** `NounPhrase.plural`
+        // records a rendering choice, not grammatical number — `the
+        // ligand` carries true — so it cannot answer this. The last word
+        // can: `ions`, `atoms`, `waters`.
+        let last = rest.last?.lower ?? ""
+        let pluralWord = last.count > 3 && last.hasSuffix("s")
+            && !last.hasSuffix("ss")
+        guard counted || pluralWord else { return }
+        // Read as the object of a whole statement, not as a bare operand:
+        // the words that become `atoms of element MN` are rewritten on
+        // the statement's path, and an operand parsed alone never sees
+        // them.
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s.lowercased(), value: nil,
+                  unit: nil)
+        }
+        var inner = Parser([word("show")] + rest)
+        guard let shown = try? inner.parseStatement(raw: ""),
+              shown.verb == .show, shown.modifiers.isEmpty,
+              let phrase = shown.object,
+              // A bare class with nothing said about it — `two atoms`,
+              // `the residues` — names no pair.
+              !["atoms", "residues", "the atoms", "the residues"]
+                  .contains(phrase.text) else { return }
+        guard let scope = try? Lexer.tokenise(phrase.text) else { return }
+        t = Array(t[0..<i]) + ["measure", "the", "distance", "in"].map(word)
+            + scope
+    }
+
+    /// Two sentences GAWP already has, under the words another viewer's
+    /// manual uses for them.
+    ///
+    /// `print the sequence of chain E` is `show the sequence of chain E`:
+    /// a script has no console to print to, and the sequence panel is
+    /// where the sequence is read. `view the ligand without clipping` is
+    /// `look at the ligand` — looking at a thing clears the slab, which is
+    /// the whole of what the sentence asks.
+    mutating func rewriteSmallEnglish() {
+        guard let first = cur else { return }
+        let words = t[i...].map(\.lower)
+        if ["print", "list", "get", "display", "report"].contains(first.lower),
+           words.count >= 4, Array(words[1...3]) == ["the", "sequence", "of"] {
+            t[i] = Token(kind: .word, raw: "show", lower: "show",
+                         value: nil, unit: nil)
+            return
+        }
+        if ["view", "show", "see", "look"].contains(first.lower),
+           words.count >= 4,
+           Array(words.suffix(2)) == ["without", "clipping"] {
+            var object = Array(t[(i + 1)..<(t.count - 2)])
+            if first.lower == "look", object.first?.lower == "at" {
+                object.removeFirst()
+            }
+            guard !object.isEmpty else { return }
+            func word(_ s: String) -> Token {
+                Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+            }
+            t = Array(t[0..<i]) + ["look", "at"].map(word) + object
+        }
+    }
+
+    /// `apply the pretty preset`: PyMOL's presets, asked for in English.
+    /// The same answers `PyMOLDialect` gives the command — the press
+    /// style for the two looks (with the note that says so), and the
+    /// representation for the one that is a representation.
+    mutating func rewriteEnglishPresets() {
+        guard let first = cur, ["apply", "use"].contains(first.lower)
+        else { return }
+        let words = Array(t[i...].map(\.lower).dropFirst())
+        guard words.count >= 3, words.first == "the", words.last == "preset"
+        else { return }
+        let name = words.dropFirst().dropLast().joined(separator: " ")
+        let line: [String]
+        switch name {
+        case "pretty", "publication":
+            line = ["use", "the", "press", "style"]
+        case "ball-and-stick", "ball and stick", "ball - and - stick":
+            line = ["show", "atoms", "as", "ball", "and", "stick"]
+        case "default", "simple":
+            line = ["use", "the", "default", "style"]
+        default:
+            return
+        }
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        t = Array(t[0..<i]) + line.map(word)
+    }
+
+    /// `make the material shiny` → `colour atoms in glossy`. ChimeraX's
+    /// `material shiny` and `material dull`, and PyMOL's `set specular`,
+    /// said in English: the whole figure's finish, with no colour named.
+    mutating func rewriteTheMaterial() {
+        guard let first = cur,
+              ["make", "set", "use", "give", "change"].contains(first.lower)
+        else { return }
+        let words = Array(t[i...].map(\.lower).dropFirst())
+        let finish: [String: String] = [
+            "shiny": "glossy", "glossy": "glossy", "dull": "matte",
+            "matte": "matte", "matt": "matte", "metallic": "metallic",
+        ]
+        var named: String?
+        // make the material shiny · set the material to shiny
+        if words.count == 3, words[0] == "the", words[1] == "material" {
+            named = finish[words[2]]
+        } else if words.count == 4, words[0] == "the", words[1] == "material",
+                  words[2] == "to" {
+            named = finish[words[3]]
+        } else if words.count == 3, ["a", "the"].contains(words[0]),
+                  words[2] == "material" {
+            // use a shiny material
+            named = finish[words[1]]
+        }
+        guard let material = named else { return }
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        t = Array(t[0..<i]) + ["colour", "atoms", "in", material].map(word)
+    }
+
+    /// `record a spin movie`, `save a movie`, `record a movie of the model
+    /// rotating` → `export a spin movie`: the one movie GAWP makes, under
+    /// the verbs people reach for.
+    mutating func rewriteAMovie() {
+        guard let first = cur,
+              ["record", "save", "make", "create", "write", "render",
+               "produce"].contains(first.lower) else { return }
+        var words = Array(t[i...].map(\.lower).dropFirst())
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        if let a = words.first, ["a", "the"].contains(a) {
+            words.removeFirst()
+        }
+        let kinds: [[String]] = [["movie"], ["spin", "movie"],
+                                 ["rotation", "movie"],
+                                 ["spinning", "movie"], ["turntable"],
+                                 ["turntable", "movie"]]
+        guard let kind = kinds.first(where: { words == $0 || (
+            words.starts(with: $0) && words.dropFirst($0.count).first == "of"
+        ) }) else { return }
+        let tail = Array(words.dropFirst(kind.count))
+        if !tail.isEmpty {
+            // `of the model rotating`, `of it spinning`.
+            guard tail.count >= 3, tail.first == "of",
+                  ["rotating", "spinning", "turning"].contains(tail.last!)
+            else { return }
+            let subject = Array(tail.dropFirst().dropLast())
+            guard [["the", "model"], ["it"], ["the", "structure"],
+                   ["the", "protein"], ["the", "molecule"],
+                   ["the", "figure"]].contains(subject) else { return }
+        }
+        t = Array(t[0..<i]) + ["export", "a", "spin", "movie"].map(word)
+    }
+
     mutating func rewritePublicationQuality() {
         guard let first = cur,
               ["make", "create", "build", "give", "export", "render",
@@ -3481,6 +3766,42 @@ extension Parser {
                 }
             }
             // Neither: fall through.
+        }
+        // `move 5 Å along x`, `move the camera 10 Å along z`: an amount
+        // and an axis, in the words another viewer's manual uses.
+        if ["pan", "move", "shift", "translate"].contains(first.lower) {
+            var at = i + 1
+            for lead in [["the", "view"], ["the", "camera"], ["the", "model"],
+                         ["the", "structure"], ["it"], ["everything"]]
+            where at + lead.count <= t.count
+                && t[at..<(at + lead.count)].map(\.lower) == lead {
+                at += lead.count
+                break
+            }
+            if at < t.count, t[at].lower == "by" { at += 1 }
+            if at < t.count, [.number, .measure].contains(t[at].kind),
+               let v = t[at].value {
+                var after = at + 1
+                if t[at].kind == .number, after < t.count,
+                   t[after].kind == .unit
+                    || ["angstroms", "angstrom", "å"].contains(t[after].lower) {
+                    after += 1
+                }
+                if after < t.count, t[after].lower == "along" {
+                    var ax = after + 1
+                    if ax < t.count, t[ax].lower == "the" { ax += 1 }
+                    if ax < t.count, ["x", "y", "z"].contains(t[ax].lower),
+                       ax + 1 == t.count
+                        || (ax + 2 == t.count && t[ax + 1].lower == "axis") {
+                        let s = v == v.rounded() ? String(Int(v)) : String(v)
+                        guard let line = try? Lexer.tokenise(
+                            "pan the view by \(s) angstroms along "
+                            + t[ax].lower) else { return }
+                        t.replaceSubrange(i..<t.count, with: line)
+                        return
+                    }
+                }
+            }
         }
         if ["zoom", "pan", "move", "shift", "translate"].contains(first.lower),
            let n = peek(1), relative.contains(n.lower) {

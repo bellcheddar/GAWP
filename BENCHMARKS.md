@@ -32159,3 +32159,94 @@ The merged run reproduced each origin exactly as the separate runs had it:
 
 Seven minutes for all of it with six workers. One origin can be run alone
 while working on it, by environment variable; the gate never sets it.
+
+### Thirteen routes to sentences that already worked, three that did not exist, and one taken back out
+
+Same day, after the merge. Each of these was read out of the dump of what
+the merged corpus still refuses or leaves dead, and each ends in a
+sentence GAWP executes — none is a parse that stops there.
+
+**Marc's first ruling, built.** “make it look nice” (and good, pretty,
+better, with it, this, the figure, everything) writes `use the press style`
+and says *no look was named, so the press style was used — the others are
+cut, elora, ink and wash*. “make the ligand look nice” names a thing and is
+still refused: a style applied to one object would be a guess.
+
+**New sentences.**
+
+| sentence | what it does | how it is checked |
+|---|---|---|
+| `pan the view by 5 angstroms along x` | moves the view on the screen's own axes; along z the camera backs off | camera test: target moves exactly 5 Å along `right`, there and back is the start, z changes the distance only, and the camera cannot be sent through its target |
+| `measure the distance in atoms of element MN` | the distance between the two atoms of a selection that is exactly two | against the fixture: 1ATP's two manganese ions; ATP and residue 72 are not measured and are told why |
+| `colour atoms in glossy` | a material with no colour — the scene always kept the two apart, and the parser demanded a colour | figure: glossy moves 0.361% of the picture, metallic 0.444%, matte 0.000% because a figure opens matte — so the harness asks matte from glossy |
+
+“pan left” is still refused, as it has been since 2026-11-27: it names no
+amount. “measure the distance between ATP” is still unfinished: a singular
+after “between” is waiting for its second end, and saying so is what stops
+a constrained decoder ending the sentence there. A plural is finished
+English, and is what the new form reads.
+
+**The material found a second defect.** `colour atoms in glossy` dropped
+the chain legend, on the rule that a statement colouring every atom the
+legend speaks for has repainted them. A material alone repaints nothing.
+The rule now asks whether the clause carries a colour.
+
+**Both viewers' “move” changes sign.** PyMOL's and ChimeraX's command
+shifts the model across the screen; GAWP's sentence moves the view. The
+translation negates the amount, and the report says which way the figure
+went, so a reader does not have to know which convention this is.
+
+**Routes to sentences GAWP already had:** “record a spin movie”, “save a
+movie”, “record a movie of the model rotating” → `export a spin movie`;
+“apply the pretty preset” and “apply the publication preset” → `use the
+press style`, with the note; “apply the ball-and-stick preset” → `show
+atoms as ball and stick`; “use full lighting” → `show atoms with shadows`;
+“use simple lighting” → `show atoms without shadows`; “print the sequence
+of chain E” → `show the sequence of chain E`; “view the ligand without
+clipping” → `look at the ligand`; “make the material shiny” → `colour atoms
+in glossy`.
+
+**One written and taken out.** I wrote `use the orthographic view` and
+`use the perspective view`, wired them through the shared camera executor,
+and gave the harness a check for them that did not rely on saving a view of
+that name. The check failed, correctly: the path tracer sets its own
+camera to perspective whatever the script's camera says, so the default
+figure — traced, because shadows are on — did not change by one pixel. A
+sentence that is true of a rastered figure and false of a traced one is
+not a sentence. Both viewers' projection commands are now declined by name,
+with that reason. Making it real means the tracer generating parallel
+rays, which is a renderer change with its own figure gate, and is listed
+below.
+
+| origin | n | before | after | dead | refused |
+|---|---|---|---|---|---|
+| F323 | 323 | 320 | 321 (99.4%) | 1 | 1 |
+| EN | 442 | 281 | 297 (67.2%) | 45 | 100 |
+| PML | 171 | 141 | 144 (84.2%) | 5 | 22 |
+| CXC | 162 | 114 | 117 (72.2%) | 8 | 37 |
+| all | 1,098 | 856 (78.0%) | 879 (80.1%) | 59 | 160 |
+
+Silent stays 0. EN held 141 of 219 (64.4%), tuned 156 of 223 (70.0%): the
+held half moved by eight on rules written against the tuned half's
+wording and the commands, which is the only evidence here that these are
+rules and not a list.
+
+**What is left, by what it needs** (59 dead, 160 refused):
+
+- *A renderer change:* parallel projection in the tracer; a transparent
+  ground in the export; stick radius and sphere scale as figure settings
+  (one radius per figure today, and a constant).
+- *A scene object that does not exist:* a label with its own text, colour
+  and size; a title, a line of text, an arrow, a colour key; a scale bar
+  the script can switch and size (the CLI draws one on every figure and
+  nothing can say otherwise).
+- *A second structure:* every “#2 to #1”, “the two structures”, and
+  aligning one chain of a structure onto another of the same structure.
+- *A report nothing prints:* the saved views, the view matrix, the
+  version, the colour names, the alternate locations.
+- *Declined by name, and staying so:* Python over atoms, a movie
+  timeline, map fitting and simulation, electrostatics, another viewer's
+  panels, logs and mouse modes. These are why the command origins will
+  not reach F323's 99% however much is built, and whether they should be
+  counted as their own row rather than inside “refused” is a question for
+  Marc, not a figure to adjust.

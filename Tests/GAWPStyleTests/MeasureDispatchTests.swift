@@ -45,6 +45,49 @@ struct MeasureDispatchTests {
                 "measured \(v) Å; the CLI reports 27.47")
     }
 
+    static func kinase() throws -> Structure {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("fixtures/cif/1atp.cif")
+        return try MMCIFReader().read(contentsOf: url)
+    }
+
+    /// **THE DISTANCE WITHIN A PAIR.** 1ATP has two manganese ions, so
+    /// `the distance between the manganese ions` is a question with one
+    /// answer. Checked against the two-ended sentence, which is the
+    /// independent route to the same number.
+    @Test("a distance within one selection is the distance between its two atoms")
+    func distanceWithinAPair() throws {
+        let s = try Self.kinase()
+        let st = try Canon.parse(
+            "measure the distance between the two manganese ions")
+        let r = try #require(LoadDefaults.evaluate(st, in: s, antecedent: nil))
+        let v = try #require(r.value)
+        #expect(v > 2 && v < 8, "two ions in one site; measured \(v) Å")
+        #expect(r.criteria.contains("atom to atom"), "\(r.criteria)")
+        // Not the centroid of the pair to itself, which is 0.
+        let same = try Canon.parse("measure the distance between "
+            + "atoms of element MN and atoms of element MN")
+        let zero = LoadDefaults.evaluate(same, in: s, antecedent: nil)
+        #expect((zero?.value ?? -1) < 0.001,
+                "the control is not what it was: \(zero?.value ?? -1)")
+    }
+
+    /// Three atoms have three distances and one has none. Choosing among
+    /// them would be answering a question nobody asked.
+    @Test("and a selection that is not two atoms is not measured, and told why",
+          arguments: ["measure the distance in ATP",
+                      "measure the distance in residue 72"])
+    func distanceWithinMany(_ line: String) throws {
+        let s = try Self.kinase()
+        let st = try Canon.parse(line)
+        #expect(LoadDefaults.evaluate(st, in: s, antecedent: nil) == nil,
+                "\(line) was given a number")
+        let why = LoadDefaults.refusal(for: st)
+        #expect(why.contains("exactly two atoms"), "\(why)")
+    }
+
     /// AND EVERY RESULT CARRIES ITS METHOD.
     ///
     /// `SYMMETRY_MAPS.md` §3 makes a measurement a claim with a method
