@@ -1,18 +1,29 @@
 <h1>🧬 GAWP</h1>
 <blockquote>
-<p><strong>A molecular viewer you drive in plain English. PyMOL and ChimeraX, without the command language.</strong></p>
+<p><strong>A molecular viewer you drive in plain English. No command language to learn.</strong></p>
 </blockquote>
-<p><img alt="swift" src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&amp;logoColor=white"> <img alt="platform" src="https://img.shields.io/badge/macOS-26%2B-000000?logo=apple&amp;logoColor=white"> <img alt="metal" src="https://img.shields.io/badge/renderer-Metal-1C244B"> <img alt="language" src="https://img.shields.io/badge/26%20verbs-plain%20English-467FF7"> <img alt="model" src="https://img.shields.io/badge/on--device-Apple%20Foundation%20Models-9b51e0?logo=apple&amp;logoColor=white"> <img alt="network" src="https://img.shields.io/badge/egress-classified%20%C2%B7%20ledgered-00897B"> <img alt="tests" src="https://img.shields.io/badge/tests-2%2C065%20green-00897B"> <img alt="mmcif" src="https://img.shields.io/badge/reads-mmCIF%20%C2%B7%20BinaryCIF%20%C2%B7%20PDB-2C6D60"> <img alt="maps" src="https://img.shields.io/badge/maps-CCP4%20%C2%B7%20MRC%20%C2%B7%20MTZ-2C6D60"> <img alt="sources" src="https://img.shields.io/badge/sources-RCSB%20%C2%B7%20AlphaFold%20DB-1C244B"> <img alt="export" src="https://img.shields.io/badge/export-journal%20presets%20at%20300%20dpi-467FF7"> <a href="LICENSE"><img alt="licence" src="https://img.shields.io/badge/licence-MIT-6A6F68"></a> <img alt="author" src="https://img.shields.io/badge/author-Marc%20C.%20Deller%2C%20D.Phil.-1C244B"></p>
+<p><img alt="swift" src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&amp;logoColor=white"> <img alt="platform" src="https://img.shields.io/badge/macOS-26%2B-000000?logo=apple&amp;logoColor=white"> <img alt="metal" src="https://img.shields.io/badge/renderer-Metal-1C244B"> <img alt="language" src="https://img.shields.io/badge/27%20verbs-plain%20English-467FF7"> <img alt="model" src="https://img.shields.io/badge/on--device-Apple%20Foundation%20Models-9b51e0?logo=apple&amp;logoColor=white"> <img alt="network" src="https://img.shields.io/badge/egress-classified%20%C2%B7%20ledgered-00897B"> <img alt="tests" src="https://img.shields.io/badge/tests-3%2C741%20green-00897B"> <img alt="mmcif" src="https://img.shields.io/badge/reads-mmCIF%20%C2%B7%20BinaryCIF%20%C2%B7%20PDB-2C6D60"> <img alt="maps" src="https://img.shields.io/badge/maps-CCP4%20%C2%B7%20MRC%20%C2%B7%20MTZ-2C6D60"> <img alt="sources" src="https://img.shields.io/badge/sources-RCSB%20%C2%B7%20AlphaFold%20DB-1C244B"> <img alt="gemmi" src="https://img.shields.io/badge/space%20groups-gemmi%20IUCr%20tables-8E44AD"> <img alt="symops" src="https://img.shields.io/badge/230%20space%20groups-1184%20settings-5B2C6F"> <img alt="export" src="https://img.shields.io/badge/export-journal%20presets%20at%20300%20dpi-467FF7"> <a href="LICENSE"><img alt="licence" src="https://img.shields.io/badge/licence-MIT-6A6F68"></a> <img alt="author" src="https://img.shields.io/badge/author-Marc%20C.%20Deller%2C%20D.Phil.-1C244B"></p>
 <table class="emd-info-table">
 <tr>
-<td>🌐 <b>Website</b></td><td><a href="https://marcdeller.com" target="_blank" rel="noopener noreferrer">marcdeller.com</a></td>
+<td>🌐 <b>Website</b></td><td><a href="https://gawp.mdeller.com" target="_blank" rel="noopener noreferrer">gawp.mdeller.com</a></td>
+<!-- app-store-row: temporary, the listing is still in review -->
+<td>🍎 <b>App Store</b></td><td><a href="https://apps.apple.com/app/id6837992059" target="_blank" rel="noopener noreferrer">Mac App Store</a></td>
 <td>✉️ <b>Contact</b></td><td><a href="mailto:marc@marcdeller.com">marc@marcdeller.com</a></td>
 <td>🐙 <b>GitHub</b></td><td><a href="https://github.com/bellcheddar/GAWP" target="_blank" rel="noopener noreferrer">bellcheddar/GAWP</a></td>
 </tr>
 </table>
 
 <hr>
-<p><strong>Graphical Atomic Workbench for Proteins</strong></p>
+<p><strong>GAWP: Graphical Atomic Workbench for Proteins</strong></p>
+<p><strong>This is not your granddad's PyMOL, and there is no PyMOL inside it.</strong> GAWP
+was vibe coded from scratch in Swift: real-time ray tracing on the GPU,
+on-demand access to the Apple Neural Engine, Apple's built-in Foundation
+Models so the commands are reached by language rather than by syntax, and
+sequence, motif, family and structure annotation that no current protein
+structure viewer puts in front of you. Nothing here is forked, linked or
+copied from another viewer — where GAWP follows a published algorithm the
+source file names it, and the tools it is measured against are listed under
+<a href="#-what-gawp-stands-on">Compared against, not used</a>.</p>
 <p>Why it matters: every molecular viewer in use today asks you to learn its own
 command language, and the one you learn first is the one you stay with, because
 nobody wants to relearn "hide everything, not polymer" in a second dialect.
@@ -34,13 +45,130 @@ export at 1200x900 as pdf
 <p>That is not a macro language wrapped around a viewer. It is the whole
 interface: the menus type those sentences, clicking a residue types one, and
 dragging the camera types one.</p>
-<p>It is a real program rather than a demonstration: 26 verbs and
-<strong>2,115 tests green</strong>, with 82 Phase 4 and 73 Phase 1–3 acceptance checks that
-run the binary and read its output, including 16 that drive the real mouse
-pointer at the real window.</p>
+<p><strong>A language model sits beside the grammar, not in front of it.</strong> Canonical
+English parses with no model at all — that is the fast path, and it is the one
+almost every sentence takes. When a sentence is not one GAWP knows, it goes to
+<strong>Apple's on-device Foundation model</strong>, built into macOS 26, which runs on the
+<strong>Apple Neural Engine</strong>: the same silicon that does Face ID and live
+transcription, reached through the <code>FoundationModels</code> framework rather than any
+service. The model proposes a sentence in GAWP's grammar, the real parser
+checks it, and you are <em>offered</em> the result — it is never applied for you. A
+meter in the margin shows when GAWP is asking it.</p>
+<p>Nothing is sent anywhere. There is no API key, no account and no network call:
+the weights are already on the Mac, and a structure you have not published
+stays on the machine you opened it on.</p>
+<p><strong>Why macOS 26.</strong> Two things in GAWP need it and neither has a fallback worth
+shipping. <code>FoundationModels</code> — the on-device model above — exists only from 26,
+and <strong>Liquid Glass</strong>, the material the panels are made of, is the system's own
+and is what lets the script sit over the structure without hiding it. The
+pre-26 approximations for both were tried and removed: a blurred rectangle is
+not Liquid Glass, and a cloud model is not an on-device one.</p>
+<p><strong>How it is tested.</strong> 27 verbs, <strong>3,741 tests green</strong>, and acceptance checks
+that are not unit tests at all: they run the built binary, read what it prints,
+and compare it against what the figure actually contains:
+<strong>85 on the language</strong> and the data, <strong>100 on the figures</strong>. Sixteen of
+them drive the real mouse pointer at the real window. Every figure claim in
+this README is a number some check measured — the scale bar's length, the
+percentage of pixels that change when a surface is hidden, the contrast between
+the two palettes — because a viewer that cannot be checked is a viewer whose
+figures cannot be either.</p>
+<p><img src="docs/images/gawp-splash.png" alt="GAWP's opening window: four doors — a PDB accession, an AlphaFold DB accession, a file on this Mac, or a SMILES string typed in — and four example sentences that open the built-in 1ATP and run on it." width="100%"></p>
+<p><sup>What GAWP opens to. Four ways in — a deposited structure by accession,
+a predicted model by UniProt accession, a file on this Mac, or a SMILES string
+you type — six example structures as buttons, and four sentences you can click
+to see what one does. Thirty-four structures ship inside the app, and the six
+examples carry their own electron density, so it works with the network
+off.</sup>
+</p></p>
+<p align="center">
+<img src="docs/images/gawp-1atp.png" alt="GAWP showing protein kinase A (1ATP) as a cartoon, N-lobe at the top, coloured by its KLIFS motifs with the legend bottom left. The ATP is drawn as sticks. The right margin shows the multifunction panel on its chat tab with the seven sentences that built the figure, and the annotation and interaction counts beneath it; the sequence panel along the bottom shows the ruler, sites, sequence, secondary structure and B-factor tracks, with the selected span boxed on the whole-chain row." width="100%">
+
+<sup>Protein kinase A (1ATP), waters hidden, after four sentences. <strong>It came
+up like this.</strong> GAWP asked KLIFS what this entry is, and a kinase loads with
+its N-lobe at the top and its pocket motifs coloured — the legend bottom left
+names them. The selection is every residue within 4 Å of the ATP — 36 residues,
+248 atoms, counted in the bar under the figure and boxed on the whole-chain
+row at the bottom.
+
+Top right is the on-device model, idle and ready; under it, what is in force.
+The margin below them is the script — it <em>is</em> the figure's definition, not a
+log of it. Read it top to bottom and you have the figure: it is the same text
+you would send someone else to get the same picture. The panel along the
+bottom is the sequence, with the ruler, the sites GAWP found by itself, the
+secondary structure and the B-factors; the glass is doing its job, which is to
+let the structure show through the things written over it.</sup>
+
+</p>
+<p align="center">
+<img src="docs/images/gawp-help.png" alt="GAWP's help page open over a loaded structure: a START HERE panel explaining that the script is the figure, then THE GRAMMAR listing all 27 verbs down the left with a clickable example sentence beside each one. The right margin still shows the script that built the figure underneath." width="100%">
+
+<sup>The help page, opened over a working session. <strong>Every verb the language
+has, on one page</strong>, each with an example you can click to put straight into
+the script — so the way to learn GAWP is to press a sentence and watch the
+figure change. It replaces the figure rather than floating over it, and
+<code>close</code> puts back exactly what it covered: the margin on the right is still
+the script of the figure underneath.</sup>
+</p>
+<p align="center">
+<img src="docs/images/gawp-sequence.png" alt="The sequence panel across the bottom of GAWP's window on 1ATP: a numbered ruler, a sites row marking ligand and metal contacts, the one-letter sequence coloured by KLIFS motif, a secondary-structure row of helices and strands, a B-factor row, and a whole-chain overview of all 350 residues with the visible span boxed." width="100%">
+
+<sup>The sequence panel — the fastest way to get somewhere in a structure.
+<strong>It is a map and a control at once.</strong> The top row is the residue ruler and
+the row under it marks the sites GAWP found by itself. The sequence row is
+coloured by whatever the figure is coloured by — here the kinase's KLIFS
+motifs, and equally domains, chains, chemistry, secondary structure,
+hydrophobicity, B-factor or pLDDT — so the colours in the 3D figure and the
+colours along the chain are the same colours, and finding the pink hinge in
+one finds it in the other. Click a residue to select it, drag to select a
+range, and double-click to centre the camera on it. The bottom row is the
+whole chain at a glance, all 350 residues, with the part you are looking at
+boxed; drag the box to move along the chain. Every one of those gestures
+writes an ordinary sentence into the script, so a figure you built by
+clicking is still a figure you can read, replay and send to someone
+else.</sup>
+</p>
+<hr>
+<h2>📦 Getting it</h2>
+<h3>Download it</h3>
+<p><strong><a href="https://gawp.mdeller.com/download/GAWP-latest.zip">Download GAWP 1.104 for macOS</a></strong> — 24.8 MB,
+signed and <strong>notarized by Apple</strong>, no account of any kind needed. The same link
+and a per-version one live on
+<strong><a href="https://gawp.mdeller.com">gawp.mdeller.com</a></strong>.</p>
+<p>You need a Mac running macOS 26 or later, on Apple silicon — the on-device
+model will not run on Intel. Unzip it and drag GAWP to Applications; because it is
+notarized, macOS opens it without the "unidentified developer" refusal and
+without any right-click trick.</p>
+<div class="emd-table-wrap"><table class="emd-data-table">
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="">version</td>
+<td data-label="">1.104 (build 104)</td>
+</tr>
+<tr>
+<td data-label="">file</td>
+<td data-label=""><code>GAWP-1.104.zip</code></td>
+</tr>
+<tr>
+<td data-label="">SHA-256</td>
+<td data-label=""><code>2207d5320f558e4035369a66e9ec36fecc4a91f8b81786a2230a9de2209ab817</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Verify it before you open it if you like: <code>shasum -a 256 GAWP-1.104.zip</code>.</p>
+<h3>Or from the App Store</h3>
+<p>The listing is submitted and waiting on Apple's review. When it is approved the
+App Store copy updates itself, which the direct download does not — so that is
+the one to prefer once it exists.</p>
+<p>Building it from source instead needs neither, and is described further down.</p>
 <hr>
 <h2>🔧 How it fits together</h2>
-<p><img src="https://raw.githubusercontent.com/bellcheddar/GAWP/main/docs/architecture.svg" alt="GAWP's architecture: what you type, the parser, the script that holds the state, what it reads, and what you see." width="100%"></p>
+<p><img src="docs/architecture.svg" alt="GAWP's architecture: what you type, the parser, the script that holds the state, what it reads, and what you see." width="100%"></p>
 <div class="emd-table-wrap"><table class="emd-data-table">
 <thead>
 <tr>
@@ -57,7 +185,7 @@ pointer at the real window.</p>
 </tr>
 <tr>
 <td data-label="Stage"><strong>The parser reads it</strong></td>
-<td data-label="What happens">26 verbs, a closed vocabulary, no model involved</td>
+<td data-label="What happens">27 verbs, a closed vocabulary, no model involved</td>
 <td data-label="Where"><code>GAWPGrammar</code></td>
 </tr>
 <tr>
@@ -75,6 +203,11 @@ pointer at the real window.</p>
 <td data-label="What happens">Metal: impostors, surfaces, path tracing on demand</td>
 <td data-label="Where"><code>GAWPRender</code></td>
 </tr>
+<tr>
+<td data-label="Stage"><strong>If the sentence is not canonical</strong></td>
+<td data-label="What happens">Apple's on-device model proposes one that is, on the Neural Engine; the parser checks it and you accept or decline it</td>
+<td data-label="Where"><code>GAWPApp</code> → <code>FoundationModels</code></td>
+</tr>
 </tbody>
 </table></div>
 <p><strong>And when a sentence is not one GAWP knows</strong>, it goes to Apple's on-device
@@ -82,6 +215,99 @@ Foundation model, which proposes a sentence in the grammar. The proposal is
 checked by the real parser and <strong>offered, never applied</strong>: a model that guesses
 a noun you did not say is the one failure this design exists to prevent.
 Nothing is sent anywhere, because the model runs on your Mac.</p>
+<hr>
+<h2>🧠 The on-device model, and what it is allowed to do</h2>
+<p>GAWP uses a language model for exactly one job: <strong>turning a sentence it does
+not understand into one it does.</strong> It never draws, never selects, never
+decides what a word means, and never sees a structure.</p>
+<h3>How a sentence actually travels</h3>
+<div class="emd-table-wrap"><table class="emd-data-table">
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label=""><strong>1. The parser tries first</strong></td>
+<td data-label="">Canonical English parses with no model at all. 80% of a 1098-sentence corpus takes this path, in microseconds</td>
+</tr>
+<tr>
+<td data-label=""><strong>2. If it does not parse</strong></td>
+<td data-label="">The sentence goes to the on-device model with GAWP's own vocabulary in the prompt — the 27 verbs, the nouns, the styles</td>
+</tr>
+<tr>
+<td data-label=""><strong>3. The model proposes</strong></td>
+<td data-label="">One line of canonical English. Nothing else; it is not asked to explain or to chat</td>
+</tr>
+<tr>
+<td data-label=""><strong>4. The real parser checks it</strong></td>
+<td data-label="">The same parser from step 1. A proposal that does not parse is discarded, not shown</td>
+</tr>
+<tr>
+<td data-label=""><strong>5. You are offered it</strong></td>
+<td data-label="">It appears as a suggestion you accept or ignore. <strong>It is never applied for you</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>Step 5 is the whole design. A model that silently selects <code>chain B</code> when you
+said something it misread would put a wrong figure in a paper with no trace of
+why, and that is the one failure this arrangement exists to prevent.</p>
+<h3>🤗 Which model, and where it runs</h3>
+<div class="emd-table-wrap"><table class="emd-data-table">
+<thead>
+<tr>
+<th>Where</th>
+<th>Model</th>
+<th>Runs on</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Where"><strong>The app</strong></td>
+<td data-label="Model">Apple Foundation Models, the system model built into macOS 26 — about 3 billion parameters, quantised, shipped with the OS</td>
+<td data-label="Runs on">The <strong>Apple Neural Engine</strong>, through <code>FoundationModels</code>. No download, no key, no account</td>
+</tr>
+<tr>
+<td data-label="Where"><strong><code>gawp-cli translate</code></strong></td>
+<td data-label="Model">An optional locally fine-tuned <code>gawp_qwen3-1.7b_250k_r6_fused</code> — Qwen3 1.7B trained on 250k GAWP sentences</td>
+<td data-label="Runs on">Your Mac, via MLX. Only if you have built it; the app never uses it</td>
+</tr>
+<tr>
+<td data-label="Where"><strong><code>gawp-cli plan</code></strong></td>
+<td data-label="Model">An optional <code>planner_qwen3-30b-a3b_4bit</code> for multi-step figure plans</td>
+<td data-label="Runs on">Your Mac, via MLX. Optional in the same way</td>
+</tr>
+</tbody>
+</table></div>
+<p>The app needs none of the optional ones. If the system model is unavailable —
+an older Mac, or Apple Intelligence switched off — GAWP says so and every
+canonical sentence still works, because the parser never needed it.</p>
+<h3>The meter in the margin</h3>
+<p>A panel at the top of the margin, above the one that says what is in force. A
+stepped bar runs cool to hot while GAWP is asking the model, with the last
+answer's time beside it; between questions the bar sits banked at a quarter
+strength and reads <code>ready</code>, so you can tell a model that is waiting from one
+that is not there. A Mac with Apple Intelligence off says <code>unavailable</code> and
+the bar stays grey, because a bar glowing <code>ready</code> in that case would be the
+one claim a user cannot check for themselves.</p>
+<p><strong>It reports GAWP's own demand, not system ANE utilisation, and the label says
+so.</strong> A sandboxed app cannot read the Neural Engine's load — there is no public
+API for it — so a percentage there would be invented. What GAWP knows exactly
+is when it called the model and how long the answer took, and that is what the
+meter shows.</p>
+<h3>🤗 What the model never touches</h3>
+<ul>
+<li><strong>It never resolves a vague term.</strong> <code>the cofactor</code> is matched against PDBe's
+  published cofactor list and <strong>frozen into the script</strong> with the class, the
+  component and a date stamp. Replaying that script a year later gives the same
+  atoms even if the list has changed, because the answer is in the file rather
+  than in any weights.</li>
+<li><strong>It never sees coordinates or sequence.</strong> The prompt is your sentence and
+  GAWP's vocabulary.</li>
+<li><strong>It cannot reach the network, because it is not on one.</strong></li>
+</ul>
 <hr>
 <h2>✨ What it does</h2>
 <div class="emd-table-wrap"><table class="emd-data-table">
@@ -97,8 +323,16 @@ Nothing is sent anywhere, because the model runs on your Mac.</p>
 <td data-label="">From the PDB, from AlphaFold DB, or a local file. Drop it on the window, press ⌘O, or type <code>load 1ubq</code></td>
 </tr>
 <tr>
+<td data-label=""><strong>Type a molecule</strong></td>
+<td data-label="">A SMILES string becomes a molecule you can draw, measure and export, read on this machine by the vendored RDKit: <code>load smiles CC(=O)Oc1ccccc1C(=O)O</code></td>
+</tr>
+<tr>
+<td data-label=""><strong>Opens it the right way up</strong></td>
+<td data-label="">A kinase loads with its N-lobe at the top and its KLIFS motifs coloured; a GPCR with its transmembrane helices vertical and the extracellular side up, coloured by GPCRdb segment. Both from the database's own assignment, so a structure neither knows about keeps the deposited frame rather than being turned on a guess</td>
+</tr>
+<tr>
 <td data-label=""><strong>Say what you want to see</strong></td>
-<td data-label=""><code>show the ligand as sticks</code>, <code>colour the protein by B-factor</code>, <code>hide water</code>, <code>show only the binding site</code></td>
+<td data-label=""><code>show the ligand as sticks</code>, <code>colour the protein by B-factor</code>, <code>hide the water</code>, <code>show only the binding site</code></td>
 </tr>
 <tr>
 <td data-label=""><strong>Select by meaning</strong></td>
@@ -110,7 +344,15 @@ Nothing is sent anywhere, because the model runs on your Mac.</p>
 </tr>
 <tr>
 <td data-label=""><strong>Click a residue</strong></td>
-<td data-label="">Its atoms appear; click again and they go. ⌘-click for several</td>
+<td data-label="">Its atoms appear, element-coloured, and the view frames it; click again and they go. ⌘-click for several</td>
+</tr>
+<tr>
+<td data-label=""><strong>Move it with your hands</strong></td>
+<td data-label="">See the table below. Every gesture writes its own line, so a figure you arrived at by hand is still a script you can replay</td>
+</tr>
+<tr>
+<td data-label=""><strong>Clip into a pocket</strong></td>
+<td data-label=""><code>clip the view to 12 Å</code> — a slab through the molecule, centred on whatever you are looking at. ⌥-scroll thickens it, ⇧⌥-scroll walks it through the structure, and framing anything clears it</td>
 </tr>
 <tr>
 <td data-label=""><strong>Mutate</strong></td>
@@ -122,7 +364,7 @@ Nothing is sent anywhere, because the model runs on your Mac.</p>
 </tr>
 <tr>
 <td data-label=""><strong>Export a figure</strong></td>
-<td data-label="">At a journal's preset: 300 dpi, vector where it can be, with the script inside the file</td>
+<td data-label="">At a journal's preset, with resolution, legend and scale bar on the panel: vector where it can be, with the script inside the file</td>
 </tr>
 <tr>
 <td data-label=""><strong>Save the session</strong></td>
@@ -132,10 +374,1115 @@ Nothing is sent anywhere, because the model runs on your Mac.</p>
 <td data-label=""><strong>Undo</strong></td>
 <td data-label="">⌘Z removes the last line and replays the rest, which is exactly what undo means here</td>
 </tr>
+<tr>
+<td data-label=""><strong>Tells you what it understands</strong></td>
+<td data-label="">The blue <code>help</code> link opens one page: all 27 verbs with a worked example of each, the chat tab explained, and the six margin panels. The list is generated from the grammar — it enumerates the verbs and finds each example by parsing, so it cannot drift from what the parser accepts</td>
+</tr>
 </tbody>
 </table></div>
+<h3>Moving the figure</h3>
+<!-- BINDINGS: these rows ARE `NavigationBindings.helpRows()`, checked by
+     scripts/ci.sh against `gawp-cli grammar`. A gesture is listed here by
+     being BUILT; edit the table in Sources/GAWPStyle/NavigationBindings.swift,
+     not this list. -->
+
+<div class="emd-table-wrap"><table class="emd-data-table">
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label=""><strong>Turn the figure</strong></td>
+<td data-label="">drag (Magic Mouse) · click-drag (trackpad)</td>
+</tr>
+<tr>
+<td data-label=""><strong>Move the figure</strong></td>
+<td data-label="">⇧-drag (Magic Mouse) · ⇧-click-drag (trackpad)</td>
+</tr>
+<tr>
+<td data-label=""><strong>Zoom</strong></td>
+<td data-label="">scroll (Magic Mouse) · pinch (trackpad) · scroll (trackpad)</td>
+</tr>
+<tr>
+<td data-label=""><strong>Thicken the slab</strong></td>
+<td data-label="">⌥-scroll (Magic Mouse) · ⌥-scroll (trackpad)</td>
+</tr>
+<tr>
+<td data-label=""><strong>Move the slab</strong></td>
+<td data-label="">⇧⌥-scroll (Magic Mouse) · ⇧⌥-scroll (trackpad)</td>
+</tr>
+<tr>
+<td data-label=""><strong>Centre on a residue</strong></td>
+<td data-label="">double-click it (Magic Mouse) · double-tap it (trackpad)</td>
+</tr>
+<tr>
+<td data-label=""><strong>Roll</strong></td>
+<td data-label="">two-finger twist (trackpad)</td>
+</tr>
+<tr>
+<td data-label=""><strong>Next residue</strong></td>
+<td data-label="">space (keyboard)</td>
+</tr>
+</tbody>
+</table></div>
+<p>The app's help page lists the same rows, generated from the same table — so
+neither can claim a gesture that does not work.</p>
 <hr>
-<h2>🚀 Running it</h2>
+<h2>🧭 Navigation</h2>
+<p align="center">
+<img src="docs/images/panels/navigation.png" alt="GAWP's navigation card at the top left of the canvas: a Navigate header reading 18 bindings with a trackpad and a mouse glyph to choose between, then KEY and TRACKPAD columns over the MOVE THE VIEW group — turn the figure, move the figure, zoom, thicken the slab, move the slab, centre on a residue, roll and next residue, each with its key and its gesture. Three further groups, FRAME IT, SELECT and SHOW, are collapsed below." width="340">
+</p>
+<p><strong>Every gesture and every shortcut, on the canvas.</strong> A glass card at the top
+left of the viewport lists all 18 bindings in two columns — what the keyboard
+does and what the hand does — grouped and foldable. It opens as a pill and
+expands to this; a reset returns it to the pill.</p>
+<p>Two glyphs in its header choose between a trackpad and a Magic Mouse, because
+the app genuinely cannot tell: both send the same precise scroll. A trackpad
+can be proven by a pinch or a twist, which no mouse sends; a mouse cannot be
+proven at all. So the card asks rather than guesses, and the rows follow the
+answer — greyed where a binding does not exist for the device you chose.</p>
+<p>Each row in <strong>MOVE THE VIEW</strong> opens onto a slider carrying the figure's own
+units — degrees for a turn, ångströms for a zoom or a slab — and the sentence
+it is about to say is written under the track as it moves. Dragging one emits
+that sentence, so it lands in the script as a line you can replay or edit,
+exactly as if you had typed it.</p>
+<p>The card is generated from the bindings table above and the menu catalogue,
+holds no gesture of its own, and vanishes while a figure is exporting: a
+legend baked into your PNG is a defect.</p>
+<hr>
+<h2>🔭 The multifunction panel</h2>
+<p>The top of the right-hand column is one panel with six functions behind a row
+of tabs. It replaced the script list, which did not go anywhere: it is the
+chat tab's content now.</p>
+<p><strong>Everything in all six is clickable, and a click takes the sequence ruler's
+own path</strong> — sticks, selection, and <code>look at</code>, written as sentences into the
+script. So a residue opened from a contact row <em>is</em> the same open residue as
+one opened from the ruler: clicking it there closes it, undo reaches it, ⌘S
+saves it.</p>
+<h3>💬 Chat — ask about the structure, in its own words</h3>
+<p align="center">
+<img src="docs/images/panels/chat.png" alt="The chat tab on 1ATP: the seven numbered sentences that built the figure, the first of them carrying 11 notes, with the on-device model and GPU meters above the panel and an ask-or-type field below it." width="300">
+</p>
+<p>Ask <code>how many chains are there</code>, <code>who deposited this</code>, <code>what is the molecular
+weight</code>, <code>is the DFG in or out</code>. <strong>Every answer names the source it came
+from</strong>, and a question nothing can answer says so rather than guessing. The
+same box still takes statements, so it drives the figure as the command bar
+does — a line beginning with one of the 27 verbs is a statement, anything
+else is a question, and a trailing <code>?</code> settles the ambiguity.</p>
+<p><em>How it works.</em> An index of citable facts is built from the coordinates, the
+deposited header, UniProt, Pfam and KLIFS; each fact carries its source as a
+field, so "answer only what you can cite" is enforced by the type rather than
+remembered. Questions phrased in words the index has no term for are routed
+by <strong>Apple's on-device Foundation Models</strong>, which is shown the index's <em>keys</em>
+and never its values: it chooses which stored fact answers, and never writes
+an answer. Naming what each key means took paraphrase routing from one in
+four to four in four.</p>
+<h3>📐 Ramachandran — φ/ψ for every residue, clickable</h3>
+<p align="center">
+<img src="docs/images/panels/rama.png" alt="The Ramachandran tab on 1ATP: a square plot of phi against psi from minus 180 to 180, the alpha and beta regions dense with grey points and four outliers in red; under it the line 352 residues, 294 favoured, 4 outliers, then the four outliers and the allowed residues listed by name with their angles." width="300">
+</p>
+<p>Clicking a point selects that residue and takes the view to it, and so does
+clicking its row in the list under the plot — outliers first, then the
+residues that are allowed but not favoured. The plot is square, because φ and
+ψ run over the same range, and the list takes whatever the panel has left.
+Outliers are marked by shape and luminance as well as hue, because about 8% of men have
+red–green colour vision deficiency and an outlier nobody can see is the one
+finding the plot exists for.</p>
+<p><em>How it works.</em> Dihedrals computed from the coordinates; the regions are the
+<strong>published broad φ/ψ boundaries, not MolProbity's smoothed contours</strong>, and
+the panel's entry on the help page says so — a reader who took these for
+MolProbity would report an outlier count nobody else could reproduce. An NMR
+ensemble puts a point per residue <em>per model</em>, and the caption counts points
+rather than calling them residues.</p>
+<h3>🔲 Matrix — predicted aligned error, or fit to density</h3>
+<p align="center">
+<img src="docs/images/panels/matrix.png" alt="The matrix tab on AlphaFold's P69905, haemoglobin alpha: a 142 by 142 predicted aligned error heatmap, green along the diagonal where the expected position error is lowest, with a 0 to 32 angstrom scale beneath it." width="300">
+</p>
+<p>For a predicted model, AlphaFold's <strong>PAE matrix</strong>: for every ordered pair of
+residues, how far one would sit from its true position if the structure were
+aligned on the other. Dark is confident. For a deposited structure, <strong>RSRZ
+per residue</strong> with the wwPDB's own outlier threshold drawn and the worst
+residues listed and clickable.</p>
+<p><em>How it works.</em> The PAE comes from <strong>AlphaFold DB</strong>'s
+<code>*_predicted_aligned_error_v6.json</code>; the RSRZ from the <strong>wwPDB validation
+report</strong>, because PDBe's API gives RSRZ as an outlier <em>flag</em> and not a value.
+Which is fetched is decided by the structure's own method. A cryo-EM or NMR
+entry has neither, since an RSRZ measures fit to a density from diffraction,
+and the tab says exactly that instead of drawing an empty plot.</p>
+<h3>📄 PDB header — what the depositors said</h3>
+<p align="center">
+<img src="docs/images/panels/header.png" alt="The header tab on 1ATP: title, entry, method, resolution, R-work with the missing R-free named, dates, classification, keywords, depositors and the primary citation." width="300">
+</p>
+<p>Title, entry, method, resolution, R-factors, dates, classification, keywords,
+depositors and the primary citation, laid out and selectable.</p>
+<p><em>How it works.</em> Read from the mmCIF header categories as the file states
+them. R-work is reported even where there is no R-free — a pre-1995 entry has
+none, and that absence dates the refinement and says the model was never
+tested against held-out reflections, which is worth knowing rather than
+hiding.</p>
+<h3>⚛️ Ligands — the bound molecule, drawn</h3>
+<p align="center">
+<img src="docs/images/panels/ligand.png" alt="The ligands tab on 1ATP: ATP drawn from its connection table with element-coloured heteroatoms on the panel's glass, and MW 507.2, cLogP -1.63 and TPSA 279.1 beneath it, each naming its published method." width="300">
+</p>
+<p>The main ligand or cofactor, drawn flat from its connection table, with
+molecular weight, cLogP and TPSA under it. Crystallisation additives are
+ranked last rather than hidden, and copies of one component are one entry
+with a count rather than sixty-three steps through the same sugar.</p>
+<p><em>How it works.</em> The connection table is the <strong>Chemical Component
+Dictionary</strong>. The depiction is GAWP's own layout — rings placed as regular
+polygons, everything hung off them — because a fetched picture is black on
+white and has no atoms to click. TPSA is <strong>Ertl 2000</strong>, counting nitrogen and
+oxygen, with the sulfur-and-phosphorus variant in brackets; cLogP is
+<strong>Wildman–Crippen 1999</strong>, validated against 37 reference compounds. Each
+figure names its method, and a molecule the layout cannot draw cleanly is
+refused with the reason rather than drawn tangled.</p>
+<h3>🔗 Contacts — every interaction with the ligand</h3>
+<p align="center">
+<img src="docs/images/panels/plip.png" alt="The contacts tab on 1ATP: 29 hydrogen bonds between ATP and the kinase, each row naming both atoms, the distance, and whether the heavy-atom fallback was used." width="300">
+</p>
+<p>Type, both atoms, the distance, and whether a real hydrogen was available or
+the heavy-atom fallback was used. Clicking a row opens both residues.</p>
+<p><em>How it works.</em> Computed from the atoms in front of you, never posted to a
+web service. Hydrogen bonds use the existing angle test; hydrophobic contacts
+and salt bridges follow <strong>PLIP's collapsing rules</strong>, so a residue pair is one
+contact rather than one per atom pair. The ligand is always the first column,
+decided from the structure rather than from which side the geometry happened
+to return.</p>
+<hr>
+<h2>🗂 The other margin panels</h2>
+<p>Below the multifunction panel are three more, each a quarter of the column's
+height, each scrolling inside its own quarter.</p>
+<p><strong>A click also frames what it opens.</strong> Clicking a residue — on the molecule,
+on the sequence ruler, or on an annotation chip — writes <code>look at</code> beside the
+selection, so the view zooms and centres on it. That is a sentence in the
+script like any other, which is why it survives a save and a reload.</p>
+<p><strong>Annotations</strong>, grouped by source with a live count on every row, so you can
+see what each one found without expanding it:</p>
+<div class="emd-table-wrap"><table class="emd-data-table">
+<thead>
+<tr>
+<th>Source</th>
+<th>Needs the network</th>
+<th>What it adds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Source">the structure's own</td>
+<td data-label="Needs the network"><strong>no</strong></td>
+<td data-label="What it adds">disulphides, metal sites, ligand sites, PROSITE motifs, modified residues, chain breaks — found in the coordinates</td>
+</tr>
+<tr>
+<td data-label="Source">PDB</td>
+<td data-label="Needs the network"><strong>no</strong></td>
+<td data-label="What it adds">the entry's own <code>SITE</code> records, which are what the depositors said the site was</td>
+</tr>
+<tr>
+<td data-label="Source">UniProt</td>
+<td data-label="Needs the network">yes</td>
+<td data-label="What it adds">binding and active sites, glycosylation, modified residues, domains, variants</td>
+</tr>
+<tr>
+<td data-label="Source">Pfam</td>
+<td data-label="Needs the network">yes</td>
+<td data-label="What it adds">domain families, through InterPro</td>
+</tr>
+<tr>
+<td data-label="Source">KLIFS</td>
+<td data-label="Needs the network">yes</td>
+<td data-label="What it adds">the 85-position kinase pocket, and whether the structure is DFG-in or out</td>
+</tr>
+<tr>
+<td data-label="Source">GPCRdb</td>
+<td data-label="Needs the network">yes</td>
+<td data-label="What it adds">generic (Ballesteros–Weinstein) numbering and the transmembrane segments</td>
+</tr>
+</tbody>
+</table></div>
+<p>The first two are complete offline. The four database sources are keyed by an
+<strong>accession and never by uploading a sequence or a set of coordinates</strong> — a
+PDB id is enough to learn what the protein is, which is the whole reason the
+lookup goes through SIFTS. Each says which state it is in: pending, offline,
+<em>(not a kinase)</em>, <em>(no UniProt mapping)</em>. <strong>A source that was never asked is
+never reported as a finding.</strong></p>
+<p>Each annotation is placed on <em>this model's residues</em>. A UniProt feature is at
+a position in the canonical sequence; the residue you click is numbered by the
+author of a crystal structure, in a construct that may start at 29 and carry a
+fusion partner. Every source is mapped across — except KLIFS, which answers in
+author numbering already and must not be mapped twice.</p>
+<p><strong>Interactions</strong>, computed from the atoms in front of you rather than posted to
+a web service: hydrogen bonds, hydrophobic contacts, salt bridges, metal
+coordination, halogen bonds, water bridges, π-stacking and π-cation. Every
+count carries the rule that produced it, because a contact number without its
+cutoff is not a measurement.</p>
+<p><strong>The model</strong>, folded on load: the identifier, the experiment, the cell and
+space group, what each chain is, and the contents split into ligands,
+co-factors, crystallisation chemistry and water — because <em>"is that a fragment
+or a cryoprotectant?"</em> is a daily question and the file already knows.</p>
+<hr>
+<h2>✨ Ray tracing</h2>
+<p><strong>Every structure opens ray traced.</strong> The loader writes <code>with shadows</code> into
+the script, so it is a line you can see, change or delete rather than a
+setting hidden in a panel.</p>
+<p>It traces while you turn the figure, not only when you let go. A moving
+camera cannot average frames together, so each frame of a drag is one
+path-traced sample cleaned up by an edge-aware filter guided by the surface
+normal and colour of whatever each ray hit first. When the camera stops the
+figure keeps refining, to 256 samples, and is then held without being
+re-traced: holding a finished picture costs nothing.</p>
+<p>Measured on ubiquitin while dragging: <strong>60 frames a second, every frame
+traced</strong>, at the full resolution of the window. On a kinase, 60.1.</p>
+<div class="emd-table-wrap"><table class="emd-data-table">
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="">What it draws</td>
+<td data-label="">atoms, cartoon ribbons, sticks, meshed surfaces</td>
+</tr>
+<tr>
+<td data-label="">While you drag</td>
+<td data-label="">one sample a frame, filtered, at full resolution</td>
+</tr>
+<tr>
+<td data-label="">When you stop</td>
+<td data-label="">refines to 256 samples, then holds</td>
+</tr>
+<tr>
+<td data-label="">Exported figures</td>
+<td data-label="">64 samples</td>
+</tr>
+<tr>
+<td data-label="">Resolution</td>
+<td data-label="">all of it, from the first frame of a drag to the last</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>It never drops resolution.</strong> A traced drag renders every pixel, because
+stretching a traced image back up turns every edge into a staircase and no
+denoiser can mend that: aliasing is missing resolution rather than noise.
+Earlier builds fell back to seven tenths when a figure missed the display's
+frame, and said so on a line in the corner. Both are gone. What a figure
+costs is measured instead: a kinase of 3,070 atoms drawn as a cartoon with
+sticks spends 15.5 ms of a 60 Hz display's 16.7 while you turn it, which is
+most of the frame and inside it.</p>
+<h3>What it will not trace, and says so</h3>
+<p>Some figures are defined by something the tracer cannot draw. GAWP names
+them and draws the figure with the rasteriser instead, rather than quietly
+tracing a different picture:</p>
+<ul>
+<li>a transparent selection;</li>
+<li>an assembly or symmetry mates, which are copies of one structure;</li>
+<li>a material other than matte, such as <code>in toon</code> or <code>use the Ink style</code>;</li>
+<li>a density map contour or slice;</li>
+<li>a raymarched surface, as opposed to a meshed one;</li>
+<li>in the viewport, a second composed structure or an aligned one.</li>
+</ul>
+<p>If you asked for shadows and then for one of those in the same breath, the
+command line stops and tells you. If the shadows came from the default and
+you asked for the other thing afterwards, the later statement wins: the
+figure rasters, and the notice line says what could not be traced.</p>
+<p>A Mac without ray-tracing hardware rasters and says that too. The script
+still reads <code>with shadows</code>, so the same file traces on a Mac that can.</p>
+<h2>🔬 What GAWP stands on</h2>
+<p>GAWP vendors <strong>one</strong> scientific library, RDKit, for the three things below and
+nothing else. Everything else — the parsers, the selection engine, the
+geometry and the renderer — is its own. The rest of what is listed here is
+what GAWP <strong>draws on</strong>: data it fetches by accession, criteria it adopts
+rather than invents, and one table it generates at build time. Every DOI below
+was resolved and checked against the paper it names.</p>
+<p><strong>RDKit, vendored, for three things.</strong> Reading a SMILES string, laying a
+molecular graph out flat, and embedding one in three dimensions. Version
+2025.03.6, arm64; 22 dylibs and 8.6 MB, the transitive closure of what the
+<code>CRDKitShim</code> C++ shim calls, signed and shipped inside the app. BSD 3-clause,
+with Boost 1.0 for the Boost libraries it pulls in; both licence files are in
+<code>Vendor/rdkit/</code>. Nothing is downloaded at build time and nothing is fetched at
+run time — a SMILES string you type is read on this machine.</p>
+<p>It is there because the parse is the easy half of that job: what a figure
+needs is coordinates, and getting a ring system, a stereocentre and a
+conformer right is years of other people's work. <code>Vendor/rdkit/README.md</code>
+records the decision, the measurements behind it, and one thing RDKit did
+<strong>not</strong> fix — the crowding on a polyphosphate's 2-D depiction, where its own
+placer gives the same 0.73 bond lengths GAWP's does.</p>
+<p>A molecule typed as SMILES becomes a <code>ChemComponent</code>, which is what GAWP
+already draws: the ligand card lays it out, the viewport builds spheres and
+sticks from its coordinates, and the selection grammar names its atoms. It is
+not a second way of drawing a molecule.</p>
+<p><strong>Databases GAWP fetches from.</strong> All by accession; see <em>Network, privacy and
+the ledger</em> below.</p>
+<p><strong>The call is the whole request.</strong> <code>{accession}</code> is a PDB id, a UniProt
+accession or a ligand code, and it is all that is sent — these are <code>GET</code>s with
+no body, and GAWP makes no <code>POST</code> anywhere. Every one is written down here
+because a privacy claim you cannot check is a promise rather than a fact; the
+egress ledger records each call as it happens.</p>
+<div class="emd-table-wrap"><table class="emd-data-table">
+<thead>
+<tr>
+<th>Source</th>
+<th>What GAWP asks it</th>
+<th>The call</th>
+<th>Reference</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Source">RCSB PDB</td>
+<td data-label="What GAWP asks it">coordinates</td>
+<td data-label="The call"><code>files.rcsb.org/download/{accession}.cif</code></td>
+<td data-label="Reference"><a href="https://doi.org/10.1093/nar/28.1.235">10.1093/nar/28.1.235</a></td>
+</tr>
+<tr>
+<td data-label="Source">RCSB Model Server</td>
+<td data-label="What GAWP asks it">the same, as BinaryCIF</td>
+<td data-label="The call"><code>models.rcsb.org/{accession}.bcif</code></td>
+<td data-label="Reference">same</td>
+</tr>
+<tr>
+<td data-label="Source">RCSB CCD</td>
+<td data-label="What GAWP asks it">what a ligand code means</td>
+<td data-label="The call"><code>files.rcsb.org/ligands/view/{accession}.cif</code></td>
+<td data-label="Reference">same</td>
+</tr>
+<tr>
+<td data-label="Source">PDBe SIFTS</td>
+<td data-label="What GAWP asks it">residue-level PDB ↔ UniProt mapping, the hop every annotation takes</td>
+<td data-label="The call"><code>www.ebi.ac.uk/pdbe/api/mappings/uniprot/{accession}</code></td>
+<td data-label="Reference"><a href="https://doi.org/10.1093/nar/gky1114">10.1093/nar/gky1114</a></td>
+</tr>
+<tr>
+<td data-label="Source">UniProt</td>
+<td data-label="What GAWP asks it">sequence features: sites, domains, modifications, variants</td>
+<td data-label="The call"><code>rest.uniprot.org/uniprotkb/{accession}.json</code></td>
+<td data-label="Reference"><a href="https://doi.org/10.1093/nar/gkae1010">10.1093/nar/gkae1010</a></td>
+</tr>
+<tr>
+<td data-label="Source">Pfam, via InterPro</td>
+<td data-label="What GAWP asks it">domain families and their ranges</td>
+<td data-label="The call"><code>www.ebi.ac.uk/interpro/api/entry/pfam/protein/uniprot/{accession}/</code></td>
+<td data-label="Reference"><a href="https://doi.org/10.1093/nar/gkaa913">10.1093/nar/gkaa913</a></td>
+</tr>
+<tr>
+<td data-label="Source">KLIFS</td>
+<td data-label="What GAWP asks it">the kinase, and whether it is DFG-in</td>
+<td data-label="The call"><code>klifs.net/api/structures_pdb_list?pdb-codes={accession}</code></td>
+<td data-label="Reference"><a href="https://doi.org/10.1093/nar/gkv1082">10.1093/nar/gkv1082</a></td>
+</tr>
+<tr>
+<td data-label="Source">KLIFS</td>
+<td data-label="What GAWP asks it">the 85 pocket positions of that structure</td>
+<td data-label="The call"><code>klifs.net/api/interactions_match_residues?structure_ID={id}</code></td>
+<td data-label="Reference">same</td>
+</tr>
+<tr>
+<td data-label="Source">GPCRdb</td>
+<td data-label="What GAWP asks it">generic numbering and transmembrane segments</td>
+<td data-label="The call"><code>gpcrdb.org/services/residues/{name}/</code></td>
+<td data-label="Reference"><a href="https://doi.org/10.1093/nar/gkaa1080">10.1093/nar/gkaa1080</a></td>
+</tr>
+<tr>
+<td data-label="Source">AlphaFold DB</td>
+<td data-label="What GAWP asks it">predicted models, with pLDDT</td>
+<td data-label="The call"><code>alphafold.ebi.ac.uk/files/AF-{accession}-F1-model_v6.cif</code></td>
+<td data-label="Reference"><a href="https://doi.org/10.1093/nar/gkab1061">10.1093/nar/gkab1061</a></td>
+</tr>
+<tr>
+<td data-label="Source">EMDB</td>
+<td data-label="What GAWP asks it">electron density maps</td>
+<td data-label="The call"><code>ftp.ebi.ac.uk/pub/databases/emdb/structures/{accession}/map/{accession}.map.gz</code></td>
+<td data-label="Reference"><a href="https://doi.org/10.1093/nar/gkad1019">10.1093/nar/gkad1019</a></td>
+</tr>
+<tr>
+<td data-label="Source">RCSB search</td>
+<td data-label="What GAWP asks it"><code>load</code> completions, as you type</td>
+<td data-label="The call"><code>search.rcsb.org</code></td>
+<td data-label="Reference">same as RCSB PDB</td>
+</tr>
+</tbody>
+</table></div>
+<p>Two of those are worth reading twice. <strong>KLIFS costs two calls</strong> — the first
+returns a <code>structure_ID</code> and the second is keyed by it — and it is the only
+source keyed by a <strong>PDB id</strong> rather than an accession. <strong>GPCRdb is keyed by
+its own protein name</strong>, which is the UniProt entry name lowercased:
+<code>ADRB2_HUMAN</code> becomes <code>adrb2_human</code>.</p>
+<p><strong>One endpoint is declared and deliberately not called.</strong> <code>rest.uniprot.org/blast</code>
+would take a <em>sequence</em>, which is a different egress class entirely, so it is
+in the manifest marked <code>sequence</code> and nothing in the app reaches it. A local
+search is the intended answer there instead.</p>
+<p><strong>Methods and criteria GAWP implements.</strong> Reimplemented in Swift, with the
+published rule stated in the figure rather than buried in the code.</p>
+<div class="emd-table-wrap"><table class="emd-data-table">
+<thead>
+<tr>
+<th>Method</th>
+<th>Where it shows</th>
+<th>Reference</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Method">PLIP's interaction criteria</td>
+<td data-label="Where it shows">the cutoffs in the interactions panel</td>
+<td data-label="Reference"><a href="https://doi.org/10.1093/nar/gkab294">10.1093/nar/gkab294</a></td>
+</tr>
+<tr>
+<td data-label="Method">DSSP (Kabsch &amp; Sander)</td>
+<td data-label="Where it shows">secondary structure along the sequence row</td>
+<td data-label="Reference"><a href="https://doi.org/10.1002/bip.360221211">10.1002/bip.360221211</a></td>
+</tr>
+<tr>
+<td data-label="Method">Shrake–Rupley</td>
+<td data-label="Where it shows">solvent-accessible surface area</td>
+<td data-label="Reference"><a href="https://doi.org/10.1016/0022-2836(73)90011-9">10.1016/0022-2836(73)90011-9</a></td>
+</tr>
+<tr>
+<td data-label="Method">Kabsch superposition</td>
+<td data-label="Where it shows"><code>align</code> and <code>compare</code></td>
+<td data-label="Reference"><a href="https://doi.org/10.1107/S0567739476001873">10.1107/S0567739476001873</a></td>
+</tr>
+<tr>
+<td data-label="Method">Ramachandran</td>
+<td data-label="Where it shows">the φ/ψ plot and its outlier counts</td>
+<td data-label="Reference"><a href="https://doi.org/10.1016/S0022-2836(63)80023-6">10.1016/S0022-2836(63)80023-6</a></td>
+</tr>
+<tr>
+<td data-label="Method">Marching cubes</td>
+<td data-label="Where it shows">density isosurfaces</td>
+<td data-label="Reference"><a href="https://doi.org/10.1145/37401.37422">10.1145/37401.37422</a></td>
+</tr>
+<tr>
+<td data-label="Method">PROSITE patterns</td>
+<td data-label="Where it shows">the sequence motifs in the annotations panel</td>
+<td data-label="Reference"><a href="https://doi.org/10.1093/nar/gks1067">10.1093/nar/gks1067</a></td>
+</tr>
+<tr>
+<td data-label="Method">Bondi van der Waals radii</td>
+<td data-label="Where it shows">sphere and surface radii</td>
+<td data-label="Reference"><a href="https://doi.org/10.1021/j100785a001">10.1021/j100785a001</a></td>
+</tr>
+<tr>
+<td data-label="Method">Cordero covalent radii</td>
+<td data-label="Where it shows">bond inference</td>
+<td data-label="Reference"><a href="https://doi.org/10.1039/b801115j">10.1039/b801115j</a></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Used at build time, not shipped.</strong></p>
+<div class="emd-table-wrap"><table class="emd-data-table">
+<thead>
+<tr>
+<th>Tool</th>
+<th>What it does</th>
+<th>Reference</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Tool">gemmi</td>
+<td data-label="What it does">generates <code>SpaceGroupTable.swift</code> from the IUCr tables — 530 space groups written out by a program rather than by hand</td>
+<td data-label="Reference"><a href="https://doi.org/10.21105/joss.04200">10.21105/joss.04200</a></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Compared against, not used.</strong> PyMOL, ChimeraX and Mol* are the tools this
+one is measured against: GAWP reads <code>.pml</code> and <code>.cxc</code> scripts, and the
+acceptance checks compare its figures and counts with theirs. CCP4 is the
+ecosystem its file formats come from
+(<a href="https://doi.org/10.1107/S2059798319011471">10.1107/S2059798319011471</a>).</p>
+<p><strong>Swift packages</strong>, the only code dependencies: <code>swift-collections</code>,
+<code>swift-async-algorithms</code>, and <code>swift-snapshot-testing</code> with <code>swift-custom-dump</code>
+for tests.</p>
+<hr>
+<h2>📖 The grammar</h2>
+<p>Every sentence is <strong>one verb, one thing to act on, and any number of
+qualifiers</strong>. The vocabulary is closed and small: if a word is in these tables
+it works, and if it is not, the parser says so rather than guessing.</p>
+<pre><code>verb  [count] noun [filters…]  [modifiers…]
+   │       │     │       │            │
+   │       │     │       │            └─ as cartoon · in deep blue · by chain
+   │       │     │       └────────────── in chain A · within 4 Å of the ligand
+   │       │     └────────────────────── the protein · water · residues
+   │       └──────────────────────────── the top 5 · the first
+   └──────────────────────────────────── show · hide · colour · measure
+</code></pre>
+<p>Three rules make it predictable:</p>
+<ol>
+<li><strong>Filters are flat.</strong> <code>water within 4 Å of the ligand in chain A</code> is a list
+   of conditions, never a nested expression, so there are no brackets and no
+   precedence to remember.</li>
+<li><strong>Every filter starts with its own keyword</strong> — <code>in</code>, <code>of</code>, <code>named</code>,
+   <code>within</code>, <code>touching</code>, <code>more than</code>, <code>with</code>, <code>not</code> — so the parser never has
+   to look ahead and neither do you.</li>
+<li><strong>The canonical spelling is what gets written.</strong> Type <code>waters near the lig</code>
+   and the script records <code>water within 4 Å of the ligand</code>. The script is the
+   figure, so it is kept in one spelling.</li>
+</ol>
+<h3>The 27 verbs</h3>
+<p>Every verb GAWP has. The list is <strong>closed in the sense that matters</strong>: new
+abilities become new nouns or new qualifiers, not new verbs. It has grown six
+times since Phase 1 — each on a ruling, each recorded in <code>GRAMMAR.md</code>'s
+decision log — and <code>clip</code> on 2026-12-17 is the latest, because a clipping
+plane is a property of the camera and no noun could carry it.</p>
+<div class="emd-table-wrap"><table class="emd-data-table">
+<thead>
+<tr>
+<th>Verb</th>
+<th>What it does</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Verb"><strong><code>load</code></strong></td>
+<td data-label="What it does">Opens a structure, by accession or path</td>
+<td data-label="Example"><code>load 1ubq</code></td>
+</tr>
+<tr>
+<td data-label="Verb"><strong><code>load smiles</code></strong></td>
+<td data-label="What it does">Reads a molecule you type, through RDKit</td>
+<td data-label="Example"><code>load smiles CC(=O)Oc1ccccc1C(=O)O</code></td>
+</tr>
+<tr>
+<td data-label="Verb"><strong><code>show</code></strong></td>
+<td data-label="What it does">Draws something, in a style</td>
+<td data-label="Example"><code>show the ligand as sticks</code></td>
+</tr>
+<tr>
+<td data-label="Verb"><strong><code>hide</code></strong></td>
+<td data-label="What it does">Stops drawing it</td>
+<td data-label="Example"><code>hide the water</code></td>
+</tr>
+<tr>
+<td data-label="Verb"><strong><code>clip</code></strong></td>
+<td data-label="What it does">A slab of depth, centred on what you are looking at</td>
+<td data-label="Example"><code>clip the view to 12 Å</code></td>
+</tr>
+<tr>
+<td data-label="Verb"><strong><code>colour</code></strong></td>
+<td data-label="What it does">Colours a selection, flat or by a property</td>
+<td data-label="Example"><code>colour the protein by B-factor</code></td>
+</tr>
+<tr>
+<td data-label="Verb"><strong><code>select</code></strong></td>
+<td data-label="What it does">Marks atoms without changing how they look</td>
+<td data-label="Example"><code>select residues within 5 Å of the ATP</code></td>
+</tr>
+<tr>
+<td data-label="Verb"><strong><code>call</code></strong></td>
+<td data-label="What it does">Names a selection so you can reuse it</td>
+<td data-label="Example"><code>call that the active site</code></td>
+</tr>
+<tr>
+<td data-label="Verb"><strong><code>count</code></strong></td>
+<td data-label="What it does">Answers a number</td>
+<td data-label="Example"><code>count the waters near the ligand</code></td>
+</tr>
+<tr>
+<td data-label="Verb"><strong><code>measure</code></strong></td>
+<td data-label="What it does">Measures geometry, and freezes the criteria</td>
+<td data-label="Example"><code>measure the distance between the ATP and Lys72</code></td>
+</tr>
+<tr>
+<td data-label="Verb"><strong><code>compute</code></strong></td>
+<td data-label="What it does">Derives something: a surface, hydrogens, a map</td>
+<td data-label="Example"><code>compute a surface</code></td>
+</tr>
+<tr>
+<td data-label="Verb"><strong><code>mutate</code></strong></td>
+<td data-label="What it does">Replaces a residue at measured geometry</td>
+<td data-label="Example"><code>mutate residue 45 of chain A to alanine</code></td>
+</tr>
+<tr>
+<td data-label="Verb"><strong><code>align</code></strong></td>
+<td data-label="What it does">Superposes one structure on another</td>
+<td data-label="Example"><code>align the mutant to wild type</code></td>
+</tr>
+<tr>
+<td data-label="Verb"><strong><code>unalign</code></strong></td>
+<td data-label="What it does">Puts it back where it was deposited</td>
+<td data-label="Example"><code>unalign the mutant</code></td>
+</tr>
+<tr>
+<td data-label="Verb"><strong><code>compare</code></strong></td>
+<td data-label="What it does">Reports what differs between two</td>
+<td data-label="Example"><code>compare the mutant with wild type</code></td>
+</tr>
+<tr>
+<td data-label="Verb"><strong><code>label</code></strong></td>
+<td data-label="What it does">Writes text on the figure</td>
+<td data-label="Example"><code>label the ligand with its name</code></td>
+</tr>
+<tr>
+<td data-label="Verb"><strong><code>annotate</code></strong></td>
+<td data-label="What it does">Attaches a note that travels with the script</td>
+<td data-label="Example"><code>annotate chain A as the kinase domain</code></td>
+</tr>
+<tr>
+<td data-label="Verb"><strong><code>use</code></strong></td>
+<td data-label="What it does">Applies a saved style sheet</td>
+<td data-label="Example"><code>use the Nature style</code></td>
+</tr>
+<tr>
+<td data-label="Verb"><strong><code>look at</code></strong></td>
+<td data-label="What it does">Frames something, or points down an axis</td>
+<td data-label="Example"><code>look at the binding site</code> · <code>look along the z axis</code></td>
+</tr>
+<tr>
+<td data-label="Verb"><strong><code>turn</code></strong></td>
+<td data-label="What it does">Rotates the view by an angle</td>
+<td data-label="Example"><code>turn the view 90 degrees about y</code></td>
+</tr>
+<tr>
+<td data-label="Verb"><strong><code>pan</code></strong></td>
+<td data-label="What it does">Slides the view. Typed as <code>pan left</code>; the script records where the camera ended, because a relative step cannot reproduce a figure</td>
+<td data-label="Example"><code>pan the view to 10 0 0</code></td>
+</tr>
+<tr>
+<td data-label="Verb"><strong><code>zoom</code></strong></td>
+<td data-label="What it does">Moves in or out</td>
+<td data-label="Example"><code>zoom in</code></td>
+</tr>
+<tr>
+<td data-label="Verb"><strong><code>spin</code></strong></td>
+<td data-label="What it does">Turns continuously, for a presentation</td>
+<td data-label="Example"><code>spin the view</code></td>
+</tr>
+<tr>
+<td data-label="Verb"><strong><code>slice</code></strong></td>
+<td data-label="What it does">Cuts a plane through a map or a surface</td>
+<td data-label="Example"><code>slice the map through ATP</code></td>
+</tr>
+<tr>
+<td data-label="Verb"><strong><code>sharpen</code></strong></td>
+<td data-label="What it does">Sharpens or blurs a map</td>
+<td data-label="Example"><code>sharpen the map by 30 Å²</code></td>
+</tr>
+<tr>
+<td data-label="Verb"><strong><code>export</code></strong></td>
+<td data-label="What it does">Writes the figure or the coordinates out</td>
+<td data-label="Example"><code>export at 1200x900 as pdf</code></td>
+</tr>
+<tr>
+<td data-label="Verb"><strong><code>save</code></strong></td>
+<td data-label="What it does">Writes the script</td>
+<td data-label="Example"><code>save the session</code></td>
+</tr>
+<tr>
+<td data-label="Verb"><strong><code>re-resolve</code></strong></td>
+<td data-label="What it does">Updates a frozen term against the structure as it is now</td>
+<td data-label="Example"><code>re-resolve the cofactor</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>The nouns</h3>
+<div class="emd-table-wrap"><table class="emd-data-table">
+<thead>
+<tr>
+<th>Group</th>
+<th>Words</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Group"><strong>Polymer</strong></td>
+<td data-label="Words"><code>the protein</code>, <code>the nucleic acid</code>, <code>the DNA</code>, <code>the RNA</code></td>
+<td data-label="Example"><code>colour the protein by chain</code></td>
+</tr>
+<tr>
+<td data-label="Group"><strong>Parts</strong></td>
+<td data-label="Words"><code>atoms</code>, <code>residues</code>, <code>chains</code>, <code>sidechains</code>, <code>the backbone</code></td>
+<td data-label="Example"><code>show sidechains as sticks</code></td>
+</tr>
+<tr>
+<td data-label="Group"><strong>Structure</strong></td>
+<td data-label="Words"><code>helices</code>, <code>sheets</code>, <code>strands</code>, <code>loops</code></td>
+<td data-label="Example"><code>colour helices in red</code></td>
+</tr>
+<tr>
+<td data-label="Group"><strong>Not polymer</strong></td>
+<td data-label="Words"><code>the ligand</code>, <code>the water</code>, <code>the solvent</code>, <code>metals</code>, <code>the ions</code>, <code>hydrogens</code>, <code>heteroatoms</code></td>
+<td data-label="Example"><code>hide heteroatoms</code></td>
+</tr>
+<tr>
+<td data-label="Group"><strong>Chemistry of the parts</strong></td>
+<td data-label="Words"><code>the bases</code>, <code>the sugars</code>, <code>the glycans</code>, <code>the lipids</code></td>
+<td data-label="Example"><code>show the bases as sticks</code></td>
+</tr>
+<tr>
+<td data-label="Group"><strong>Resolved for you</strong></td>
+<td data-label="Words"><code>the cofactor</code>, <code>the pocket</code>, <code>the active site</code>, <code>the binding site</code>, <code>the interface</code></td>
+<td data-label="Example"><code>show the binding site as sticks</code></td>
+</tr>
+<tr>
+<td data-label="Group"><strong>Found by geometry</strong></td>
+<td data-label="Words"><code>the disulfides</code>, <code>the N terminus</code>, <code>the C terminus</code></td>
+<td data-label="Example"><code>show the disulfides as sticks</code></td>
+</tr>
+<tr>
+<td data-label="Group"><strong>Crystal</strong></td>
+<td data-label="Words"><code>the symmetry mates</code>, <code>the crystal contacts</code></td>
+<td data-label="Example"><code>show the symmetry mates within 5 Å</code></td>
+</tr>
+<tr>
+<td data-label="Group"><strong>Maps</strong></td>
+<td data-label="Words"><code>the map</code>, <code>the difference map</code>, <code>the electron density</code></td>
+<td data-label="Example"><code>show the map at 1.5 sigma</code></td>
+</tr>
+<tr>
+<td data-label="Group"><strong>Ensembles</strong></td>
+<td data-label="Words"><code>models</code>, <code>frames</code>, <code>predictions</code>, <code>structures</code>, <code>seeds</code></td>
+<td data-label="Example"><code>show models 1 to 5</code></td>
+</tr>
+<tr>
+<td data-label="Group"><strong>Chrome</strong></td>
+<td data-label="Words"><code>the view</code>, <code>the background</code>, <code>the session</code>, <code>the Ramachandran</code></td>
+<td data-label="Example"><code>colour the background in white</code></td>
+</tr>
+<tr>
+<td data-label="Group"><strong>Pronouns</strong></td>
+<td data-label="Words"><code>it</code>, <code>that</code>, <code>them</code>, <code>these</code>, <code>those</code></td>
+<td data-label="Example"><code>colour it by element</code></td>
+</tr>
+<tr>
+<td data-label="Group"><strong>A residue by name</strong></td>
+<td data-label="Words"><code>Asp184</code>, <code>ASP184</code>, <code>D184</code></td>
+<td data-label="Example"><code>select D184</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><code>D184</code> is Asp184, the way a paper writes it, not residue 184 of chain D —
+a chain is <code>chain D</code> when it is meant. Where a letter can mean several
+components the standard residue is tried first and the modified forms after,
+so <code>K72</code> is LYS72 in a structure that has one and the methylated lysine in a
+structure that has that instead.</p>
+<h3>The qualifiers</h3>
+<div class="emd-table-wrap"><table class="emd-data-table">
+<thead>
+<tr>
+<th>Kind</th>
+<th>Words</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Kind"><strong>Styles</strong></td>
+<td data-label="Words"><code>cartoon</code>, <code>ribbon</code>, <code>tube</code>, <code>worm</code>, <code>trace</code>, <code>spheres</code>, <code>sticks</code>, <code>lines</code>, <code>ball and stick</code>, <code>dots</code>, <code>surface</code>, <code>mesh</code>, <code>volume</code>, <code>slice</code></td>
+<td data-label="Example"><code>show the protein as cartoon</code></td>
+</tr>
+<tr>
+<td data-label="Kind"><strong>Filters</strong></td>
+<td data-label="Words"><code>in</code>, <code>of</code>, <code>named</code>, <code>within … of</code>, <code>within … Å</code>, <code>touching</code>, <code>more than … from</code>, <code>with</code>, <code>not</code>, <code>at frame</code>, <code>at model</code>, <code>present in</code>, <code>missing from</code>, <code>that moved</code></td>
+<td data-label="Example"><code>select residues within 4 Å of the ATP</code></td>
+</tr>
+<tr>
+<td data-label="Kind"><strong>Properties</strong></td>
+<td data-label="Words"><code>B-factor</code>, <code>occupancy</code>, <code>pLDDT</code>, <code>PAE</code>, <code>conservation</code>, <code>charge</code>, <code>element</code>, <code>chain</code>, <code>secondary structure</code>, <code>depth</code>, <code>flexibility</code>, <code>hydrophobicity</code>, <code>RMSF</code>, <code>RMSD</code>, <code>local resolution</code>, <code>RSCC</code></td>
+<td data-label="Example"><code>colour the protein by pLDDT</code></td>
+</tr>
+<tr>
+<td data-label="Kind"><strong>Residue flags</strong></td>
+<td data-label="Words"><code>hydrophobic</code>, <code>polar</code>, <code>charged</code>, <code>acidic</code>, <code>basic</code>, <code>aromatic</code>, <code>aliphatic</code>, <code>small</code>, <code>tiny</code>, <code>buried</code>, <code>exposed</code>, <code>flexible</code>, <code>rigid</code>, <code>conserved</code>, <code>variable</code>, <code>mutated</code>, <code>moved</code>, <code>clashing</code>, <code>observed</code>, <code>engineered</code>, <code>phosphorylated</code>, <code>glycosylated</code></td>
+<td data-label="Example"><code>colour the hydrophobic residues in orange</code></td>
+</tr>
+<tr>
+<td data-label="Kind"><strong>Colours</strong></td>
+<td data-label="Words">12 hues — <code>red</code> <code>orange</code> <code>yellow</code> <code>lime</code> <code>green</code> <code>teal</code> <code>cyan</code> <code>blue</code> <code>indigo</code> <code>violet</code> <code>magenta</code> <code>pink</code> — each with <code>pale</code>, <code>light</code>, <code>deep</code>, <code>dark</code>, plus <code>white</code>, <code>black</code>, <code>grey</code></td>
+<td data-label="Example"><code>colour chain A in deep blue</code></td>
+</tr>
+<tr>
+<td data-label="Kind"><strong>Decorations</strong></td>
+<td data-label="Words"><code>with shadows</code>, <code>with outlines</code>, <code>with labels</code>, <code>with hydrogens</code>, <code>with sidechains</code>, <code>with ambient occlusion</code>, <code>with hatching</code>, <code>with arrows</code>, <code>with contacts</code>, <code>with clashes</code></td>
+<td data-label="Example"><code>show the protein as cartoon with shadows</code></td>
+</tr>
+<tr>
+<td data-label="Kind"><strong>Measurements</strong></td>
+<td data-label="Words"><code>distance</code>, <code>angle</code>, <code>dihedral</code>, <code>phi</code>, <code>psi</code>, <code>omega</code>, <code>chi1</code>–<code>chi4</code>, <code>hydrogen bonds</code>, <code>contacts</code>, <code>clashes</code>, <code>buried area</code>, <code>radius of gyration</code>, <code>centre of mass</code>, <code>rmsd</code></td>
+<td data-label="Example"><code>measure chi1 of residue 45 of chain A</code></td>
+</tr>
+<tr>
+<td data-label="Kind"><strong>Ranking</strong></td>
+<td data-label="Words"><code>the top</code>, <code>the best</code>, <code>the worst</code>, <code>the first</code>, <code>the last</code></td>
+<td data-label="Example"><code>colour the top 10 residues by B-factor in red</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3>How well does it understand you?</h3>
+<p>Against a 1098-sentence corpus — plain English a structural biologist
+would type, and the literal commands PyMOL and ChimeraX users already know:</p>
+<div class="emd-table-wrap"><table class="emd-data-table">
+<thead>
+<tr>
+<th></th>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label=""><strong>understood</strong></td>
+<td data-label=""><strong>80.1%</strong></td>
+<td data-label="">it parsed, <strong>and GAWP did it</strong></td>
+</tr>
+<tr>
+<td data-label="">&nbsp;&nbsp;· of those, a selection resolved</td>
+<td data-label="">512</td>
+<td data-label="">what it names was found in a real structure</td>
+</tr>
+<tr>
+<td data-label="">&nbsp;&nbsp;· of those, the verb's own check</td>
+<td data-label="">356</td>
+<td data-label="">a number came back, the picture moved, a file arrived, a name was bound</td>
+</tr>
+<tr>
+<td data-label="">&nbsp;&nbsp;· of those, not checkable here</td>
+<td data-label="">11</td>
+<td data-label="">each with its reason in the harness output</td>
+</tr>
+<tr>
+<td data-label=""><strong>refused</strong></td>
+<td data-label="">14.4%</td>
+<td data-label="">not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name</td>
+</tr>
+<tr>
+<td data-label=""><strong>dead</strong></td>
+<td data-label=""><strong>5.6%</strong></td>
+<td data-label="">it parsed, and GAWP did not do it</td>
+</tr>
+<tr>
+<td data-label="">&nbsp;&nbsp;· of those, GAWP said so</td>
+<td data-label="">61</td>
+<td data-label="">in a line that names what is missing</td>
+</tr>
+<tr>
+<td data-label=""><strong>silently wrong</strong></td>
+<td data-label=""><strong>0</strong></td>
+<td data-label="">—</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>One number hides which part moved, so every sentence carries where it
+came from</strong> and the same run reports each origin:</p>
+<div class="emd-table-wrap"><table class="emd-data-table">
+<thead>
+<tr>
+<th>origin</th>
+<th style="text-align: right;">n</th>
+<th style="text-align: right;">understood</th>
+<th style="text-align: right;">dead</th>
+<th style="text-align: right;">refused</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="origin"><code>F323</code> — one author's sentences; the grammar was tuned on these</td>
+<td style="text-align: right;" data-label="n">323</td>
+<td style="text-align: right;" data-label="understood">99.4%</td>
+<td style="text-align: right;" data-label="dead">1</td>
+<td style="text-align: right;" data-label="refused">1</td>
+</tr>
+<tr>
+<td data-label="origin"><code>EN</code> — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide</td>
+<td style="text-align: right;" data-label="n">442</td>
+<td style="text-align: right;" data-label="understood">67.2%</td>
+<td style="text-align: right;" data-label="dead">46</td>
+<td style="text-align: right;" data-label="refused">99</td>
+</tr>
+<tr>
+<td data-label="origin"><code>PML</code> — the literal PyMOL command</td>
+<td style="text-align: right;" data-label="n">171</td>
+<td style="text-align: right;" data-label="understood">84.2%</td>
+<td style="text-align: right;" data-label="dead">6</td>
+<td style="text-align: right;" data-label="refused">21</td>
+</tr>
+<tr>
+<td data-label="origin"><code>CXC</code> — the literal ChimeraX command</td>
+<td style="text-align: right;" data-label="n">162</td>
+<td style="text-align: right;" data-label="understood">72.2%</td>
+<td style="text-align: right;" data-label="dead">8</td>
+<td style="text-align: right;" data-label="refused">37</td>
+</tr>
+</tbody>
+</table></div>
+<p>The first row is a regression figure: those sentences have been in view
+since 2026-11-27 and nearly all of them work. The other three are the ones
+to believe. PyMOL and ChimeraX lines are read by an interpreter that
+re-says each as one or two GAWP sentences — the script records the GAWP,
+and the card says which viewer the line was read as. What it will not
+translate it declines by name: GAWP has no Python expressions over atoms,
+no movie timeline and no log window, and a corpus taken from other
+programs' manuals will always contain some of those.</p>
+<p><strong>How the three borrowed origins got here.</strong> Those 775 sentences were
+written from the two manuals without consulting the grammar, and measured
+before anything was changed for them. This table is history — dated, not
+gated; the one above is the live one:</p>
+<div class="emd-table-wrap"><table class="emd-data-table">
+<thead>
+<tr>
+<th><code>docs-775</code>, understood</th>
+<th style="text-align: right;">n</th>
+<th style="text-align: right;">before</th>
+<th style="text-align: right;">after, first run</th>
+<th style="text-align: right;">1.104</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="docs-775, understood">all of it</td>
+<td style="text-align: right;" data-label="n">775</td>
+<td style="text-align: right;" data-label="before">31.7%</td>
+<td style="text-align: right;" data-label="after, first run">38.8%</td>
+<td style="text-align: right;" data-label="1.104">41.5%</td>
+</tr>
+<tr>
+<td data-label="docs-775, understood">plain English</td>
+<td style="text-align: right;" data-label="n">442</td>
+<td style="text-align: right;" data-label="before">41.9%</td>
+<td style="text-align: right;" data-label="after, first run">57.7%</td>
+<td style="text-align: right;" data-label="1.104">62.0%</td>
+</tr>
+<tr>
+<td data-label="docs-775, understood">&nbsp;&nbsp;· the half the new rules were written against</td>
+<td style="text-align: right;" data-label="n">223</td>
+<td style="text-align: right;" data-label="before">45.7%</td>
+<td style="text-align: right;" data-label="after, first run">61.9%</td>
+<td style="text-align: right;" data-label="1.104">65.0%</td>
+</tr>
+<tr>
+<td data-label="docs-775, understood">&nbsp;&nbsp;· the half nobody had read yet</td>
+<td style="text-align: right;" data-label="n">219</td>
+<td style="text-align: right;" data-label="before">37.9%</td>
+<td style="text-align: right;" data-label="after, first run"><strong>53.4%</strong></td>
+<td style="text-align: right;" data-label="1.104">58.9%</td>
+</tr>
+<tr>
+<td data-label="docs-775, understood">literal PyMOL commands</td>
+<td style="text-align: right;" data-label="n">171</td>
+<td style="text-align: right;" data-label="before">15.2%</td>
+<td style="text-align: right;" data-label="after, first run">12.9%</td>
+<td style="text-align: right;" data-label="1.104">12.9%</td>
+</tr>
+<tr>
+<td data-label="docs-775, understood">literal ChimeraX commands</td>
+<td style="text-align: right;" data-label="n">162</td>
+<td style="text-align: right;" data-label="before">21.6%</td>
+<td style="text-align: right;" data-label="after, first run">14.8%</td>
+<td style="text-align: right;" data-label="1.104">16.0%</td>
+</tr>
+</tbody>
+</table></div>
+<p>Read the bold figure. The rules were written looking only at the
+odd-numbered English sentences; the even-numbered ones were measured once,
+unread, and rose by 15.5 points where the half in view rose by 16.2 — so the
+gain is in the language and not in the list. After that run the other half
+was read too, which makes the last column a tuned number like the 99.1%
+above it. The <em>before</em> column was measured by a more forgiving harness (see
+below), so every gain is understated, and the two command rows fell because
+the check got harder rather than because the grammar got worse. At 1.104
+GAWP was not a PyMOL or a ChimeraX interpreter and those rows said so; it
+is one now, which is the difference between the last column here and the
+table above. <code>ml/eval/corpus.txt</code> is in the repository for anybody who
+wants to see which sentences are still refused.</p>
+<p><strong>One meaning, one line in the script.</strong> Many spellings reach the same
+statement, and the script records the canonical one whichever you typed — so
+a figure built by two people who write differently is still one text they can
+compare. Every row below is what the canonicaliser prints today:</p>
+<div class="emd-table-wrap"><table class="emd-data-table">
+<thead>
+<tr>
+<th>you type</th>
+<th>the script records</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="you type"><code>white background</code>, <code>bg_color white</code></td>
+<td data-label="the script records"><code>colour the background in white</code></td>
+</tr>
+<tr>
+<td data-label="you type"><code>set cartoon transparency to 0.5</code></td>
+<td data-label="the script records"><code>show the cartoon, 50% transparent</code></td>
+</tr>
+<tr>
+<td data-label="you type"><code>rotate 180 degrees</code></td>
+<td data-label="the script records"><code>turn the view 180 degrees about y</code></td>
+</tr>
+<tr>
+<td data-label="you type"><code>zoom in</code></td>
+<td data-label="the script records"><code>zoom the view by 0.8</code></td>
+</tr>
+<tr>
+<td data-label="you type"><code>what is the distance between A and B</code></td>
+<td data-label="the script records"><code>measure the distance between A and B</code></td>
+</tr>
+<tr>
+<td data-label="you type"><code>recall the front view</code>, <code>restore front</code></td>
+<td data-label="the script records"><code>use the front view</code></td>
+</tr>
+<tr>
+<td data-label="you type"><code>close 1ubq</code></td>
+<td data-label="the script records"><code>hide 1ubq</code></td>
+</tr>
+<tr>
+<td data-label="you type"><code>select residues named ASP, GLU and HIS</code></td>
+<td data-label="the script records">the three noun phrases, joined</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>A sentence that leaves something out is obeyed and told what was assumed.</strong>
+<code>rotate 180 degrees</code> names no axis, so GAWP turns about y <em>and says so</em>;
+<code>zoom in</code> gives no distance, so the camera moves a fifth closer and says so;
+<code>show hydrogen bonds</code> names no two sides, so it measures them across the whole
+structure and says so. What makes a default safe is that the canonical form
+records it — the script says <code>turn the view 180 degrees about y</code>, so it
+replays exactly and a reader sees which axis turned.</p>
+<p><strong>What the bands mean.</strong> <em>Understood</em> is not the parser's word for it. A
+sentence counts only when GAWP parsed it <strong>and did it</strong>, and what "did it"
+means depends on the verb. For the five whose object is a selection —
+<code>select</code>, <code>show</code>, <code>hide</code>, <code>colour</code>, <code>label</code> — the harness puts the sentence
+to a real structure and counts the atoms it matched, so a line that quietly
+matches nothing cannot pass. Every other verb is asked its own question: a
+measurement has to return a number, a camera move has to change the pixels,
+an export has to leave a file, a name has to resolve to the atoms it was
+given, <code>spin</code> has to have turned the frame two seconds in. Two sentences
+cannot be asked here and are named with the reason: one fetches from the
+network, which the gate may not use, and one opens a panel in the app's
+window, which a rendered figure does not contain. The result is reported in
+bands rather than as one number because a metric that counts acceptances
+rewards accepting a sentence without making it work.</p>
+<p><strong>A refusal to act is not an act.</strong> Until 1.104 the second half of that
+check rendered the script twice and asked whether the report had gained a
+line. Seven of the lines it gained said <code>NOT MEASURED</code> or <code>not applied</code> — so
+GAWP declining to do something was being scored as GAWP doing it. Those
+sentences are counted dead now unless the thing happened, and most of them
+were made to happen: an angle between three atoms and a dihedral across four
+are measured, a figure can be exported part-way through a <code>spin</code> so there
+is a frame to look at, and a script that says <code>export</code> writes the file.</p>
+<p><strong>Nothing in the dead band is silent.</strong> One sentence is left there —
+<code>colour the surface by electrostatics</code> — and GAWP says what it did not do
+and why: the potential needs a Poisson–Boltzmann solve it does not have. In
+the second corpus the dead band is 16.3%, and every sentence in it is either
+a selection that matches nothing in any test structure or a line in which
+GAWP says it would not. The first full run of that corpus found five that
+<em>were</em> silent — <code>close</code>, <code>fit everything in the view</code>, <code>superimpose the two
+structures</code>, <code>fit #2 in #1</code> and <code>save the coordinates as a PDB file</code> each
+reported success having done nothing — and all five now either do it or say
+so.</p>
+<p><strong>The numbers above are re-measured by the gate, not remembered.</strong>
+<code>scripts/ci.sh</code> runs <code>scripts/language-coverage.sh</code> on every build and refuses
+the build if the percentages, the corpus size, the row counts or the number
+of silent sentences disagree with what the harness has just measured — for
+the whole corpus and for each origin's row. If you are reading this, they
+agreed.</p>
+<hr>
+<h2>🚀 Building it</h2>
 <p>Requires macOS 26 or later, Swift 6 and the full Xcode toolchain (swift-testing
 macros need it; <code>scripts/ci.sh</code> sets <code>DEVELOPER_DIR</code> rather than changing
 system state).</p>
@@ -146,14 +1493,17 @@ open build/GAWP.app
 <code>.cif</code>, <code>.mmcif</code> or <code>.bcif</code> in the Finder, or type <code>load 1ubq</code>. An accession
 is resolved from the bundle, then the cache, then the PDB or AlphaFold DB in
 that order, so the reference structures open with the network off.</p>
-<p>Drag orbits, ⇧-drag pans, the wheel or a pinch zooms. A click opens the residue
-under it. ⌘E exports at the journal preset's pixel width rather than the
+<p>Drag orbits, ⇧-drag pans, the wheel or a pinch zooms, and a control on the
+right of the viewport zooms for anyone without a scrolling mouse: its two
+buttons step, and dragging it scrubs. A click opens the residue under it. Every
+one of those writes the sentence it means, so the script is still the whole of
+the figure after an hour of mousing. ⌘E exports at the journal preset's pixel width rather than the
 screen's, because a screen is about 110 dpi and a journal wants 300.</p>
 <h3>Without a window</h3>
 <pre><code class="language-bash">swift build -c release
 
 .build/release/gawp-cli canon &quot;h wat &gt;5 of lig&quot;
-#   → hide water more than 5 Å from the ligand
+#   → hide the water more than 5 Å from the ligand
 
 .build/release/gawp-cli count 1atp.cif &quot;the waters near the ligand&quot;
 #   → 8 waters in 2 chains (8 atoms)
@@ -274,7 +1624,7 @@ what makes undo exactly "remove the last line and replay the rest".</p>
 </tr>
 <tr>
 <td data-label="Path"><code>Sources/GAWPMigrate</code></td>
-<td data-label="What is in it"><code>.pml</code> reader, for coming from PyMOL</td>
+<td data-label="What is in it"><code>.pml</code> script reader, for scripts brought from elsewhere</td>
 </tr>
 <tr>
 <td data-label="Path"><code>Sources/gawp-cli</code></td>
@@ -291,7 +1641,290 @@ what makes undo exactly "remove the last line and replay the rest".</p>
 <code>SYMMETRY_MAPS.md</code>, <code>INTERFACE.md</code>. <code>BUILD.md</code> governs the build;
 <code>BENCHMARKS.md</code> records every measurement, including the ones that went wrong.</p>
 <hr>
-<h2>🧪 Two things worth knowing before changing anything</h2>
+<h2>♿ Accessibility</h2>
+<p>About <strong>one man in twelve</strong> has red–green colour vision deficiency. The
+red/green apo-holo figure is a convention of the field, and it is illegible
+to them. The author cannot tell, because the colours look right to the
+author.</p>
+<p>GAWP treats that as a property of the figure rather than a footnote.</p>
+<p><strong>You can look through the other eye, and say so in the script.</strong></p>
+<div class="emd-table-wrap"><table class="emd-data-table">
+<thead>
+<tr>
+<th>statement</th>
+<th>what it simulates</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="statement"><code>use protanopia vision</code></td>
+<td data-label="what it simulates">protanopia (red-blind)</td>
+</tr>
+<tr>
+<td data-label="statement"><code>use deuteranopia vision</code></td>
+<td data-label="what it simulates">deuteranopia (green-blind)</td>
+</tr>
+<tr>
+<td data-label="statement"><code>use tritanopia vision</code></td>
+<td data-label="what it simulates">tritanopia (blue-blind)</td>
+</tr>
+<tr>
+<td data-label="statement"><code>use normal vision</code></td>
+<td data-label="what it simulates">normal vision — the lens off</td>
+</tr>
+</tbody>
+</table></div>
+<p>The viewport redraws as that reader sees it, and because it is a statement
+it is part of the script — it saves, replays and exports like any other
+line, so a figure can record that it was checked and a collaborator can
+re-run the check by replaying it. From the command line, <code>--simulate
+deuteranopia</code> does the same to an exported file.</p>
+<p>The transform is Viénot–Brettel–Mollon — to LMS, collapse the missing cone's
+response onto the plane the other two span, back again — which is what
+Coblis, Sim Daltonism and Color Oracle use, so a figure checked here and a
+figure checked by a reviewer's tool agree. It is applied in <strong>linear light</strong>,
+the step most implementations skip; doing it on gamma-encoded values gives
+colours that are too dark and too saturated, and would flatter a figure that
+is worse than it looks.</p>
+<p><strong>Meaning is never carried by hue alone where it can be avoided.</strong> How far to
+trust a model is drawn as texture — <em>one texture per flag, and no colours</em>:</p>
+<div class="emd-table-wrap"><table class="emd-data-table">
+<thead>
+<tr>
+<th>what it is</th>
+<th>how it draws</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="what it is">not modelled, zero occupancy, sidechain not modelled</td>
+<td data-label="how it draws">ghosted</td>
+</tr>
+<tr>
+<td data-label="what it is">alternate conformation</td>
+<td data-label="how it draws">hatched</td>
+</tr>
+<tr>
+<td data-label="what it is">engineered mutation, fusion partner</td>
+<td data-label="how it draws">outlined</td>
+</tr>
+<tr>
+<td data-label="what it is">crystallisation additive, expression tag</td>
+<td data-label="how it draws">dotted</td>
+</tr>
+</tbody>
+</table></div>
+<p>A texture survives any colour vision, and it survives a greyscale print.</p>
+<p><strong>Every colouring carries a key.</strong> A figure coloured by a property prints its
+legend and its scale, because a coloured figure without one cannot be read —
+and a flat-coloured figure under a property legend is the same fault
+inverted, so GAWP drops the legend rather than leave a false one standing.</p>
+<p>Chain colours are chosen the same way: successive chains are placed far apart
+on the hue wheel rather than walked around it, and they take the saturated
+step of the palette rather than the palest. Both were bugs this project
+shipped and fixed — pale pink beside pale mint on a white page is two chains
+nobody can tell apart.</p>
+<p><strong>And the validation figure does not use red against green.</strong> Real-space
+correlation — <code>colour the protein by RSCC</code>, the figure a reviewer asks for —
+is conventionally drawn red through yellow to green, which is exactly the
+pairing one man in twelve cannot separate, on the one figure whose entire
+purpose is to show <em>where</em> the questionable residues are. GAWP draws it as a
+sequential ramp that is monotonic in lightness, with a hard mark on the key
+at the 0.8 line the field reads it against, so it survives colour-blind
+vision and a greyscale print and still says where the line falls. The
+threshold on the key and the one <code>select residues well supported by density</code>
+uses are the same number, read from the same place.</p>
+<p><strong>And every one of them has a key, which is checked against the menu bar macOS
+actually built.</strong></p>
+<p>A keyboard map is an accessibility feature before it is a convenience: it is
+how the app is used without a trackpad. GAWP's full map is below, and it is not
+a hand-written list — <code>scripts/menu-check.sh</code> runs the app with <code>--dumpmenus</code>,
+walks <code>NSApp.mainMenu</code>, and fails the gate if this table and the real menu bar
+disagree in either direction. A shortcut added without a row here fails, and a
+row here that the app does not build fails.</p>
+<p>That check exists because the opposite happened twice. ⌘0 was once bound to two
+items, and the catalogue once declared ⌘A for Select All while AppKit built
+that item with no key at all — the Edit menu's own Select All holds ⌘A, and
+<strong>SwiftUI drops the loser silently</strong>, leaving the menu printing a key that does
+nothing.</p>
+<!-- MENU-CHECK: the table below is verified against --dumpmenus. -->
+
+<div class="emd-table-wrap"><table class="emd-data-table">
+<thead>
+<tr>
+<th>keys</th>
+<th>menu</th>
+<th>what it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="keys"><code>⌘O</code></td>
+<td data-label="menu">File</td>
+<td data-label="what it does">Open Structure…</td>
+</tr>
+<tr>
+<td data-label="keys"><code>⌘S</code></td>
+<td data-label="menu">File</td>
+<td data-label="what it does">Save Session…</td>
+</tr>
+<tr>
+<td data-label="keys"><code>⌘E</code></td>
+<td data-label="menu">File</td>
+<td data-label="what it does">Export Figure…</td>
+</tr>
+<tr>
+<td data-label="keys"><code>⌘Z</code></td>
+<td data-label="menu">Edit</td>
+<td data-label="what it does">Undo</td>
+</tr>
+<tr>
+<td data-label="keys"><code>⇧⌘Z</code></td>
+<td data-label="menu">Edit</td>
+<td data-label="what it does">Redo</td>
+</tr>
+<tr>
+<td data-label="keys"><code>⌘X</code></td>
+<td data-label="menu">Edit</td>
+<td data-label="what it does">Cut</td>
+</tr>
+<tr>
+<td data-label="keys"><code>⌘C</code></td>
+<td data-label="menu">Edit</td>
+<td data-label="what it does">Copy</td>
+</tr>
+<tr>
+<td data-label="keys"><code>⌘V</code></td>
+<td data-label="menu">Edit</td>
+<td data-label="what it does">Paste</td>
+</tr>
+<tr>
+<td data-label="keys"><code>⌘A</code></td>
+<td data-label="menu">Edit</td>
+<td data-label="what it does">Select All</td>
+</tr>
+<tr>
+<td data-label="keys"><code>⌘0</code></td>
+<td data-label="menu">View</td>
+<td data-label="what it does">Look at Everything</td>
+</tr>
+<tr>
+<td data-label="keys"><code>⇧⌘0</code></td>
+<td data-label="menu">View</td>
+<td data-label="what it does">Look at the Ligand</td>
+</tr>
+<tr>
+<td data-label="keys"><code>⌘J</code></td>
+<td data-label="menu">View</td>
+<td data-label="what it does">Look at Selection</td>
+</tr>
+<tr>
+<td data-label="keys"><code>⌥⌘I</code></td>
+<td data-label="menu">View</td>
+<td data-label="what it does">Show or Hide Script</td>
+</tr>
+<tr>
+<td data-label="keys"><code>⌥⌘B</code></td>
+<td data-label="menu">View</td>
+<td data-label="what it does">Show or Hide Sequence</td>
+</tr>
+<tr>
+<td data-label="keys"><code>⇧⌘F</code></td>
+<td data-label="menu">View</td>
+<td data-label="what it does">Focus Mode</td>
+</tr>
+<tr>
+<td data-label="keys"><code>⌥⌘F</code></td>
+<td data-label="menu">View</td>
+<td data-label="what it does">Find Residue or Motif…</td>
+</tr>
+<tr>
+<td data-label="keys"><code>⌘]</code></td>
+<td data-label="menu">View</td>
+<td data-label="what it does">Zoom In</td>
+</tr>
+<tr>
+<td data-label="keys"><code>⌘[</code></td>
+<td data-label="menu">View</td>
+<td data-label="what it does">Zoom Out</td>
+</tr>
+<tr>
+<td data-label="keys"><code>⌥⌘0</code></td>
+<td data-label="menu">View</td>
+<td data-label="what it does">Fit Chain</td>
+</tr>
+<tr>
+<td data-label="keys"><code>⇧⌘A</code></td>
+<td data-label="menu">Select</td>
+<td data-label="what it does">Select None</td>
+</tr>
+<tr>
+<td data-label="keys"><code>⌥⌘1</code></td>
+<td data-label="menu">Show</td>
+<td data-label="what it does">Cartoon</td>
+</tr>
+<tr>
+<td data-label="keys"><code>⌥⌘2</code></td>
+<td data-label="menu">Show</td>
+<td data-label="what it does">Ribbon</td>
+</tr>
+<tr>
+<td data-label="keys"><code>⌥⌘3</code></td>
+<td data-label="menu">Show</td>
+<td data-label="what it does">Sticks</td>
+</tr>
+<tr>
+<td data-label="keys"><code>⌥⌘4</code></td>
+<td data-label="menu">Show</td>
+<td data-label="what it does">Spheres</td>
+</tr>
+<tr>
+<td data-label="keys"><code>⌥⌘5</code></td>
+<td data-label="menu">Show</td>
+<td data-label="what it does">Surface</td>
+</tr>
+<tr>
+<td data-label="keys"><code>⌥⌘6</code></td>
+<td data-label="menu">Show</td>
+<td data-label="what it does">Lines</td>
+</tr>
+<tr>
+<td data-label="keys"><code>⌘1</code></td>
+<td data-label="menu">Workspace</td>
+<td data-label="what it does">Canvas</td>
+</tr>
+<tr>
+<td data-label="keys"><code>⌘2</code></td>
+<td data-label="menu">Workspace</td>
+<td data-label="what it does">Script</td>
+</tr>
+<tr>
+<td data-label="keys"><code>⌘3</code></td>
+<td data-label="menu">Workspace</td>
+<td data-label="what it does">Timeline</td>
+</tr>
+<tr>
+<td data-label="keys"><code>⌘4</code></td>
+<td data-label="menu">Workspace</td>
+<td data-label="what it does">Sheet</td>
+</tr>
+</tbody>
+</table></div>
+<p>macOS adds its own items to the application and Window menus — Hide, Quit,
+Minimize, Dictation, Emoji &amp; Symbols — and those are not listed here because
+GAWP does not choose them.</p>
+<p><strong>One GAWP item in the Window menu has no key, and it is here because App
+Review found it missing.</strong> Build 1.79 was rejected under Guideline 4 (Design)
+on 21 December 2026: <em>"when the user closes the main application window there
+is no menu item to re-open it."</em> It was true. GAWP had replaced SwiftUI's
+File › New Window with Open Structure — correctly, since there is no empty
+document to make — and nothing put a way back, so the red button left the app
+running with every menu present and no canvas to act on. <strong>Window › GAWP
+Window</strong> reopens it, the Dock icon does too, and <code>menu-check.sh</code> now asserts
+that item is in the bar. None of the three checks above could have caught it:
+all of them see only items that carry a shortcut, and the one that was missing
+had none to miss.</p>
+<h2>🔒 Network, privacy and the ledger</h2>
 <p><strong>Tests never touch the network.</strong> Fixtures are committed, and connector tests
 run against recorded responses whose request-to-file mapping is derived from
 the manifests, so a manifest that changed stops resolving instead of passing
@@ -312,6 +1945,178 @@ reaches any of them, so a reference structure costs no request at all.</p>
 <pre><code class="language-bash">scripts/ci.sh                 # build, the whole suite, the acceptance checks
 GAWP_SKIP_PERF=1 swift test   # skips the GPU timing tests, which need the GPU
 </code></pre>
+<hr>
+<h2>📜 What changed, version by version</h2>
+<p>Only what a user would notice. Builds that carried nothing but release
+plumbing are folded into their neighbour.</p>
+<p><strong>1.104</strong> — The language was measured against 775 sentences taken from the
+PyMOL and ChimeraX documentation, and of the plain-English ones GAWP now does
+62 in 100 where it did 42. Angles between three points and dihedrals across
+four are measured, <code>measure the phi and psi of residue 72</code> answers, and
+<code>compute SASA of the ligand</code> is the ligand's rather than the whole
+structure's. Running every sentence instead of only parsing it found several
+that reported success having done nothing — a bare <code>hide</code>, an <code>align</code> with
+one structure, <code>save the coordinates as a PDB file</code> — and each now does it or
+says why not.</p>
+<p><strong>1.103</strong> — The install went from 104 MB to 55 MB, almost all of it a folder
+of structure files nothing in the interface could reach. What went in instead
+is the electron density for the six built-in examples, so pressing Density on
+one draws immediately with the network off. Two examples changed: the antibody
+is now 5DK3, pembrolizumab, and the receptor 4AMJ, the β1 adrenoceptor with
+carvedilol bound — both chosen because they have experimental data small
+enough to ship, which the pair they replaced did not.</p>
+<p><strong>1.101–1.102</strong> — Map and surface work is faster. The mesher walks the grid it
+is given rather than sorting every voxel in the map first.</p>
+<p><strong>1.100</strong> — One key in the corner of the canvas with a tab for each legend,
+including a new one for electron density. Changing the figure no longer
+recompiles a shader, so a colour change is immediate, and the two meters in
+the margin are visible again.</p>
+<p><strong>1.99</strong> — The row of buttons above the sequence panel became a single
+pull-down, giving the sequence its full width back.</p>
+<p><strong>1.98</strong> — The sequence panel's row labels are the controls now, and its
+separate header row is gone. The ruler lost its tick marks: the first digit of
+each number is the pointer, which is what you were reading anyway.</p>
+<p><strong>1.97</strong> — Every legend row acts when pressed — and this time each was checked
+by pressing it rather than by asserting it could be. The eye beside a row is a
+real toggle.</p>
+<p><strong>1.96</strong> — The right margin became an accordion, so the script, the
+annotations and the interactions are open or shut independently instead of
+competing for one column. The Ramachandran plot fills its panel. Legend rows
+and the sequence ruler each got their own menu.</p>
+<p><strong>1.95</strong> — Every key on the canvas is a control. All nine legends a figure can
+carry have rows you can click: motifs, domains, chains, chemistry, secondary
+structure, hydrophobicity, B-factor, pLDDT, and anything you coloured by name.
+Click to select what a row names, shift-click to add, option-click to hide
+everything else. Range selection arrived with it: <em>select residues with a
+B-factor between 20 and 30</em> means that band.</p>
+<p><strong>1.94</strong> — The legends drive the figure rather than describing it, and
+hydrophobicity became a property the whole language can reach rather than a
+menu item.</p>
+<p><strong>1.92–1.93</strong> — Nucleotides draw correctly. The filled base rings were notched
+at every corner and a rod ran through the ribose; both are gone. <em>look at the
+selection</em> moves the camera.</p>
+<p><strong>1.91</strong> — The navigation card's sliders move along the screen rather than
+along the molecule's own axes, which is what a hand expects.</p>
+<p><strong>1.90</strong> — The built-in examples open on what matters in them rather than on
+whatever orientation the file was deposited in.</p>
+<p><strong>1.89</strong> — Arrows run straight into the loops that follow them. A cartoon
+arrow's tip is a blade, so a cone drawn to its midpoint left a slit.</p>
+<p><strong>1.88</strong> — <em>the selection</em> means what you have selected, and <em>that</em> still
+means the last thing said. They were the same word to the parser before, so a
+sentence about the selection followed whatever had last been mentioned.</p>
+<p><strong>1.87</strong> — Nucleotide bases are drawn one way at a time, which fixed a rod
+across their bonds, gaps where their rings join and a selection halo drawn as
+a dozen parallel lines — all one cause. DNA stands up on its helical axis and
+opens with its base pairs drawn. An antibody stands in the classic Y with all
+six CDRs found. Arrows meet the loops that leave them. The splash offers six
+structures as buttons with labels, a Hydrophobicity button sits beside
+Chemistry, and a loading indicator sits beside the light switch while
+something is on its way.</p>
+<p><strong>1.86</strong> — The navigation card starts folded, and each of its rows opens onto
+a slider carrying the figure's own units — degrees for a turn, ångströms for a
+zoom or a slab. Dragging one writes the sentence it is about to say into the
+script, so a figure built by dragging is still a figure you can read.</p>
+<p><strong>1.85</strong> — Every binding and shortcut is on the canvas, in a card listing what
+the hand does and what the keyboard does. Two glyphs in its header choose
+between a trackpad and a Magic Mouse, because the two send the same scroll and
+the app cannot tell them apart. The card never appears in an exported figure.</p>
+<p><strong>1.84</strong> — Loading a structure hides its ordered water unless the script says
+otherwise, written as a declared <code>hide the water</code> line so it is visible in the
+margin and replayable.</p>
+<p><strong>1.83</strong> — A window you closed comes back. Window › GAWP Window reopens the
+main window onto the session it had, and the Dock icon does too.</p>
+<hr>
+<h2>☑️ To do</h2>
+<p>Checked items shipped in the builds above. Unchecked ones are what this
+project thinks it owes next, in roughly the order they matter.</p>
+<ul class="emd-tasklist">
+<li><span class="emd-check">&#9989;</span> <strong>Every picture in this README regenerates from the real app</strong>, offscreen,
+      with no window and no unlocked screen — and doing it found six defects
+      that had each been published as a picture of GAWP.</li>
+<li><span class="emd-check">&#9989;</span> <strong>The install is a third of its old size</strong>, 104 MB down to 55 MB, and the
+      six built-in examples carry their own electron density, so Density draws
+      with the network off.</li>
+<li><span class="emd-check">&#9989;</span> <strong>Every legend on the canvas is a control.</strong> All nine — motifs, domains,
+      chains, chemistry, secondary structure, hydrophobicity, B-factor, pLDDT,
+      and anything coloured by name — have rows you can click, and every click
+      writes an ordinary sentence into the script.</li>
+<li><span class="emd-check">&#9989;</span> <strong>The right margin is an accordion</strong> over six feature panels: chat,
+      Ramachandran, matrix, PDB header, ligands and contacts.</li>
+<li><span class="emd-check">&#9989;</span> <strong>The sequence panel is a control, not a picture</strong> — click a residue,
+      drag a range, double-click to centre, drag the viewport box to travel.</li>
+<li><span class="emd-check">&#9989;</span> <strong>Nucleic acids draw correctly and stand up.</strong> Bases are drawn one way at
+      a time, DNA loads on its helical axis, and its base pairs are drawn.</li>
+<li><span class="emd-check">&#9989;</span> <strong>Antibodies stand in the classic Y with all six CDRs found</strong>, against the
+      published IMGT assignments.</li>
+<li><span class="emd-check">&#9989;</span> <strong>A sentence that leaves something out is obeyed and told what was
+      assumed</strong>, with the assumption recorded in the canonical form so the
+      script still replays exactly.</li>
+<li><span class="emd-check">&#9989;</span> <strong>The language figures are re-measured on every build</strong> and the gate
+      refuses the build if the README disagrees with the harness.</li>
+<li><span class="emd-check">&#9989;</span> <strong>A release lands on four surfaces</strong> — notarized download, website,
+      GitHub and App Store review — each read back after it is written.</li>
+<li>
+<p><span class="emd-check">&#9989;</span> <strong>Map and surface work is faster</strong>: the mesher walks the grid it is given
+      rather than sorting every voxel in the map first.</p>
+</li>
+<li>
+<p><span class="emd-check">&#9989;</span> <strong>The refused and dead bands, on the first corpus.</strong> Refused went
+      from 1.9% to 0.3% and dead from 1.2% to 0.3%, on a stricter check than
+      the one that produced the old figures. Two sentences are left and
+      each is a decision rather than a gap: “split the chains” is refused
+      on purpose, and electrostatics is the item below. <code>make it look nice</code>
+      is now answered with the press style, and says so.</p>
+</li>
+<li><span class="emd-check">&#9989;</span> <strong>A behavioural check for every verb.</strong> 346 sentences are asked their
+      verb's own question — a number, a moved picture, a file, a bound name —
+      and 11 cannot be asked on a machine with no network and no window.</li>
+<li><span class="emd-check">&#11036;</span> <strong>The same bands, on other people's sentences.</strong> Of 442 plain-English
+      sentences drawn from the PyMOL and ChimeraX documentation GAWP does
+      67.2%, refuses 22.4% and parses-but-does-not-do 10.4%; of the 333
+      literal commands beside them it does 78.4%. What is left clusters:
+      object and session management (rename, split, combine, list the
+      views), sizes GAWP has no word for (stick radius, sphere scale, label
+      size), figure furniture (a title, a scale bar the script can switch,
+      an arrow), a transparent ground, and
+      anything that names a second structure.</li>
+<li><span class="emd-check">&#11036;</span> <strong>Electrostatics.</strong> <code>colour the surface by electrostatics</code> is the one
+      dead sentence in the first corpus and it needs a Poisson–Boltzmann
+      solver, not a grammar rule.</li>
+<li><span class="emd-check">&#11036;</span> <strong>Annotation for the families that have none.</strong> Kinases (KLIFS), GPCRs
+      (GPCRdb), antibodies (IMGT), G proteins and nuclear-receptor boxes are
+      covered. Proteases want MEROPS, nuclear receptors want NucleaRDB generic
+      numbering, and everything else falls back to Pfam domains.</li>
+<li><span class="emd-check">&#11036;</span> <strong>Electron density is the slow path.</strong> Moving the sigma slider one step
+      takes about 22 seconds and switching to the difference map about 26 —
+      both already a third faster than they were, and both still far too slow
+      to explore a map by feel.</li>
+<li><span class="emd-check">&#11036;</span> <strong>Large cryo-EM maps.</strong> The density work above is measured on
+      crystallographic maps; multi-gigabyte EM maps are the case that decides
+      whether a session is pleasant.</li>
+<li><span class="emd-check">&#11036;</span> <strong>The speckle on a clipped surface.</strong> Bounded at the sample so it cannot
+      spread, but the cause is still not found and it is recorded here rather
+      than quietly carried.</li>
+<li><span class="emd-check">&#11036;</span> <strong>Difference maps on demand without a download.</strong> The 2mFo−DFc maps ship
+      with the examples; Fo−Fc still fetches, and the predicate that tells the
+      two apart does not reliably tell them apart.</li>
+<li><span class="emd-check">&#11036;</span> <strong>The Timeline workspace.</strong> <code>spin the protein for 5 seconds</code> is a
+      sentence GAWP parses and then says it did not carry out, because a still
+      export cannot. Animation is the workspace that makes it true.</li>
+<li><span class="emd-check">&#11036;</span> <strong>VoiceOver on the canvas.</strong> The panels, menus and legends carry labels;
+      the figure itself is barely described to a screen reader.</li>
+<li><span class="emd-check">&#9989;</span> <strong>A second corpus, written by somebody else.</strong> Now the <code>EN</code>, <code>PML</code>
+      and <code>CXC</code> rows of <code>ml/eval/corpus.txt</code>:
+      775 sentences whose tasks and words come from the PyMOL Wiki and the
+      ChimeraX User Guide. It is two other communities' vocabulary, not two
+      other people's typing — a corpus collected from real users is still
+      the one worth having.</li>
+<li><span class="emd-check">&#11036;</span> <strong>Measure the model's suggestions, every build.</strong> Measured once, by
+      hand: of 200 refused sentences the system model returned a line that
+      parses for 111, GAWP actually does 74 of those, and about 33 are the
+      one the user meant. That is a reading, not an instrument — a fixed set
+      of refused sentences with the meant answer beside each is what the
+      gate would need.</li>
+</ul>
 <hr>
 <h2>📄 Licence</h2>
 <p>MIT. GAWP uses no proprietary code, so the source is open with no condition

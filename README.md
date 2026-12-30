@@ -6,7 +6,9 @@
 
 <table>
 <tr>
-<td>🌐 <b>Website</b></td><td><a href="https://marcdeller.com" target="_blank" rel="noopener noreferrer">marcdeller.com</a></td>
+<td>🌐 <b>Website</b></td><td><a href="https://gawp.mdeller.com" target="_blank" rel="noopener noreferrer">gawp.mdeller.com</a></td>
+<!-- app-store-row: temporary, the listing is still in review -->
+<td>🍎 <b>App Store</b></td><td><a href="https://apps.apple.com/app/id6837992059" target="_blank" rel="noopener noreferrer">Mac App Store</a></td>
 <td>✉️ <b>Contact</b></td><td><a href="mailto:marc@marcdeller.com">marc@marcdeller.com</a></td>
 <td>🐙 <b>GitHub</b></td><td><a href="https://github.com/bellcheddar/GAWP" target="_blank" rel="noopener noreferrer">bellcheddar/GAWP</a></td>
 </tr>
