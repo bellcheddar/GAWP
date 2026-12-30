@@ -32336,3 +32336,8 @@ The app's overlay takes the same notes through `ViewportLabels.place
 That is the projection. What it has not had is a look at the window with
 an element label in it: the screen is off, and the parity script's three
 new label lines compare verdicts, not pixels.
+
+**Gate: green.** `ci.sh` exit 0, every stage, 2,597 s, on `dbe8e44d` —
+3,741 tests across the eight bundles and the coverage stage agreeing with
+the README at 80.1% understood, 5.6% dead (61), 0 silent, 14.4% refused
+of 1,098.
