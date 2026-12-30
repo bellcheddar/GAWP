@@ -31774,7 +31774,7 @@ order the harness found them:
 
 - **`measure the angle between A, B and C` and `measure the dihedral …`
   were NOT MEASURED.** They are measured: three points for an angle, four
-  for a dihedral, and `the dihedral of residue N` is that residue's φ and ψ
+  for a dihedral, and `measure the dihedral of residue 45` is that residue's φ and ψ
   (`Measure.swift`, `MeasureDispatch.swift`, 30.62° between residues 72, 80
   and 91 of 1ATP). The endpoints are not yet drawn on the figure; the number
   is in the report.
@@ -31791,11 +31791,15 @@ order the harness found them:
   is scoped to its object now: 3 Å² over the ligand, and chain E (14,363)
   plus chain I (1,210) is the 15,573 the whole structure gives, so the
   parts are the whole's own atoms and not a second calculation.
-- **`show the map carved 2 Å around the ligand`** renders as `show the map
-  with 2 Å carve around the ligand` and the carve is applied.
-- **`extend the selection to whole residues`, `residues in the selection`**
-  resolve by `authAsymID` and residue number rather than refusing.
-- **`reset`, `show only X`, `zoom in`, two statements joined by `and`** are
+- **`show the map around the ligand carved at 2 Å`** and
+  `show the map within 2 Å of the ligand` both render as
+  `show the map with 2 Å carve around the ligand`, and the carve is applied. (This line first read
+  “show the map carved 2 Å around the ligand”, which does not parse; the
+  gate's `spec-statements.sh` refused it.)
+- **`extend the selection to whole residues`, `select residues in the
+  selection`, `select the chain containing the selection`** resolve by
+  `authAsymID` and residue number rather than refusing.
+- **`reset`, `show only …`, `zoom in`, two statements joined by `and`** are
   the command bar's, not the parser's; `gawp-cli typed` runs the same
   `CommandLayer.compile` the app does so they are checked rather than
   assumed.
@@ -31864,7 +31868,7 @@ wrong, and the metric could not tell.
 
 | rule | what it did | what caught it |
 |---|---|---|
-| `conformer A` → `atoms with altloc A` | There is no such filter; an unknown `with` clause fails open, so it selected all 843 atoms of 1EJG where the answer is 637 | 388 `ConformerTests` failures. I had checked it on 1ATP, which has no alternate conformers |
+| `select conformer A` → `select atoms with altloc A` | There is no such filter; an unknown `with` clause fails open, so it selected all 843 atoms of 1EJG where the answer is 637 | 388 `ConformerTests` failures. I had checked it on 1ATP, which has no alternate conformers |
 | `turn off shadows` → `show atoms without shadows` | Parses; prints `without shadows: not applied in v1`; figure identical (0.0 changed) | `AddDecorationTests` and `SwitchAndAlgebraTests`, which record a deliberate ruling. Only the ON half of the switch is kept |
 | `make it look nice` → `use the press style` | Contradicts a recorded ruling: `make` is not a synonym because no default would be honest | `StyleFirstTests`, `PlannerTests`. Reverted as the more specified option; put to Marc as a question |
 

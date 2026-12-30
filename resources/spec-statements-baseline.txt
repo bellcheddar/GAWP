@@ -34,6 +34,7 @@ BENCHMARKS.md: a bare name takes a scope
 BENCHMARKS.md: a bit
 BENCHMARKS.md: a cartoon mesh is built with consistent vertex and index counts
 BENCHMARKS.md: a crystal contact
+BENCHMARKS.md: a filter's target cannot carry a clause
 BENCHMARKS.md: a scoped pocket freezes the atoms it actually selected
 BENCHMARKS.md: a wash
 BENCHMARKS.md: about -y
@@ -252,6 +253,7 @@ BENCHMARKS.md: gawp-cli run
 BENCHMARKS.md: gawp-cli sasa
 BENCHMARKS.md: gawp-cli select
 BENCHMARKS.md: gawp-cli translate
+BENCHMARKS.md: gawp-cli typed
 BENCHMARKS.md: gawp-cli validate
 BENCHMARKS.md: gawp-cli viability
 BENCHMARKS.md: generation terminates when the pool is exhausted
@@ -367,6 +369,8 @@ BENCHMARKS.md: no two atoms are closer than the relaxation allows
 BENCHMARKS.md: no vocabulary item lives in only one template
 BENCHMARKS.md: no-cache, must-revalidate
 BENCHMARKS.md: non-protein atoms
+BENCHMARKS.md: not applied
+BENCHMARKS.md: not applied — a still figure cannot spin
 BENCHMARKS.md: not buried
 BENCHMARKS.md: not drawn
 BENCHMARKS.md: not modelled
@@ -448,6 +452,7 @@ BENCHMARKS.md: run: swift build -c release
 BENCHMARKS.md: said so
 BENCHMARKS.md: salt bridges
 BENCHMARKS.md: samples.count * 4
+BENCHMARKS.md: save just the waters to a file
 BENCHMARKS.md: scale: 20.0
 BENCHMARKS.md: scene.names[key] ?? key
 BENCHMARKS.md: scoring 2 cases
@@ -559,8 +564,11 @@ BENCHMARKS.md: tolerance: 0
 BENCHMARKS.md: touching X
 BENCHMARKS.md: try #require
 BENCHMARKS.md: try? Canon.parse
+BENCHMARKS.md: turn off shadows
+BENCHMARKS.md: turn on depth cue
 BENCHMARKS.md: turn the view 22.9 degrees about banana
 BENCHMARKS.md: turn the view N degrees about z
+BENCHMARKS.md: undo the last action
 BENCHMARKS.md: usesNonExemptEncryption: null
 BENCHMARKS.md: uv run
 BENCHMARKS.md: var body: some SwiftUI.Scene
@@ -610,6 +618,7 @@ BENCHMARKS.md: without bases
 BENCHMARKS.md: without flat sheets
 BENCHMARKS.md: without hydrogens
 BENCHMARKS.md: without shadows
+BENCHMARKS.md: without shadows: not applied in v1
 BENCHMARKS.md: work on
 BENCHMARKS.md: work on the mutant
 BENCHMARKS.md: writeOrder: [SceneField: [String: Int]]
@@ -956,6 +965,7 @@ LLM.md: call that
 LLM.md: case "solvent", "resn hoh"
 LLM.md: elem N
 LLM.md: gawp-cli run
+LLM.md: gawp-cli translate
 LLM.md: grey 50%
 LLM.md: grey 500%
 LLM.md: now colour them red
@@ -988,8 +998,10 @@ README.md: interacting with X
 README.md: is a half turn:
 README.md: is a tenth rather than a fifth, and
 README.md: load smiles
+README.md: make it look nice
 README.md: missing from
 README.md: more than
+README.md: not applied
 README.md: pan left
 README.md: present in
 README.md: radius of gyration
