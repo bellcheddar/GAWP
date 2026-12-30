@@ -414,7 +414,14 @@ func executeScript(_ script: Script, to outPath: String,
                       + "the `->` line under the statement that made it, "
                       + "and an annotation's is named by what it was "
                       + "annotated `as`.")
-                refusedAloud = true
+                // **THE VERDICT STAYS WHAT THE APP'S IS.** The app notes
+                // "Nothing in this script holds a frozen record for …" and
+                // scores the line `applied`, because the name was released
+                // and from here on nothing under it is frozen. Setting
+                // `refusedAloud` here made the CLI score it `said`, and
+                // `parity.sh` caught the two binaries disagreeing about
+                // `re-resolve the core` and `re-resolve the pocket`. The
+                // line above is what was missing; the verdict was not.
             } else {
                 print("re-resolve \(subject) → \(held.count) frozen "
                       + "statement(s) recomputed against the structure as "

@@ -1056,10 +1056,17 @@ do {
                 print("      (no --out given and the script exports "
                       + "nothing; nothing written)", to: &stdErr)
             }
-        } else if let wanted = ImpliedExport.path(for: script, scriptAt: path) {
+        } else if !rest.contains("--dry-run"),
+                  let wanted = ImpliedExport.path(for: script, scriptAt: path) {
             // The script says `export` and names no page. Said rather than
             // skipped: before this branch the run printed `ok` and wrote
             // nothing, which reads as success.
+            //
+            // **NOT ON `--dry-run`, which asks for the canonical text and
+            // nothing else.** This branch refused BUILD.md §7's own Phase 1
+            // demo — `run fixtures/figure3.gawp --dry-run` — with exit 2
+            // for not naming a page it had not been asked to write, and
+            // only the full gate noticed, forty minutes in.
             print("export    NOT WRITTEN — the script asks for a figure "
                   + "(\(wanted)) and names no page size. Say which: "
                   + "`export for Nature single column` in the script, or "

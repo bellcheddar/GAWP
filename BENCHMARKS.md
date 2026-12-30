@@ -31953,3 +31953,24 @@ built:
 | `docs-775` on 1ATP | 322 / 126 / 327, 0 silent |
 | the system model's 111 parsing suggestions, as a corpus | 74 done, 37 declined or empty, 0 silent (2 silent on the first run: `re-resolve the model`, fixed; a 360° turn, the check's own) |
 | inverted, each once | `conformer A` on 1EJG 843 → 637; `turn off shadows` figure changed 0.0; bare `hide` changed 0.0000 and now prints; `re-resolve` of a frozen annotation prints "1 frozen statement(s) recomputed" and of nothing prints RELEASED NOTHING |
+
+### What the gate caught that the unit suite did not
+
+The unit suite was green at 3,692 before the first gate run. The gate then
+failed three times, each on something only it runs, and a pre-run of its
+later stages found a fourth:
+
+| stage | what it refused | what was wrong |
+|---|---|---|
+| test · `SpecExampleTests` | a request quoted in backticks in `LLM.md` §9 | a sentence a person typed is not GAWP; quotation marks now |
+| spec | 27 backticked spans across four documents | clauses where sentences belonged, and one false statement: the write-up said “show the map carved 2 Å around the ligand” reaches the carved map, and it does not parse |
+| demo · §7's own commands | `gawp-cli run fixtures/figure3.gawp --dry-run` exited 2 | the implied-export branch demanded a page size from a run that had been asked only for the canonical text |
+| parity | `re-resolve the core`, `re-resolve the pocket`: app applied, CLI said | the new RELEASED NOTHING line also changed the CLI's verdict; the app notes the same thing and scores it applied |
+
+The first two are mine to stop repeating: `./scripts/spec-statements.sh`
+takes seconds and I ran the 45-minute gate to find out. The second pair are
+regressions in code written tonight that no unit test could see, because
+both live in the CLI's `main` and its executor — the part of GAWP only the
+gate runs. To find the fourth without a fourth failed run, the gate's
+stages from the demo onward were run on their own (819 s, green) before the
+full gate was started again.
