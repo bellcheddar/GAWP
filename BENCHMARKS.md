@@ -31996,4 +31996,7 @@ table above).
    `/download/GAWP-1.104.zip` and `/download/GAWP-latest.zip`, each with a
    content-length of 24826060, the same count as the file here; `/privacy`
    says version 1.104.
-3. **GitHub** — recorded below, after the push, from `ls-remote`.
+3. **GitHub** — `01ffaff3..2221ba08`, seven commits, and tag `build-1.104`
+   at `1eb7b7dd`; both read back with `ls-remote`, which gives the same two
+   hashes as `rev-parse` here.
+4. **App Store** — not touched. 1.103 remains the submission.
