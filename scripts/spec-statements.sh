@@ -27,6 +27,14 @@ BASE=resources/spec-statements-baseline.txt
 OUT=$(mktemp); trap 'rm -f "$OUT"' EXIT
 
 for f in *.md; do
+  # **ONLY THE SPECS THAT ARE CHECKED IN.** `*.md` took every Markdown
+  # file in the root, including ones git ignores. On 2026-12-30 a README
+  # generator was run in this directory while the gate was running; it
+  # leaves `README.polished.md`, a machine copy of the README with its
+  # spans re-set, and 63 of those were reported as new sentences GAWP
+  # cannot parse — a red gate for a file nobody wrote and nothing ships.
+  # A file git ignores is not a spec.
+  git check-ignore -q "$f" 2>/dev/null && continue
   python3 -I - "$f" <<'PY' > "$OUT.spans"
 import re, sys, io
 src = io.open(sys.argv[1], encoding="utf-8").read()

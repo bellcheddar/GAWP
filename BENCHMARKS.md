@@ -32250,3 +32250,28 @@ rules and not a list.
   not reach F323's 99% however much is built, and whether they should be
   counted as their own row rather than inside “refused” is a question for
   Marc, not a figure to adjust.
+
+### The gate, and a file that was not ours
+
+First full gate on these three commits: red, 63 failures, every one of
+them `README.polished.md`. That file is not in the repository — git
+ignores it — and it did not exist when the spec-statement check passed
+twenty minutes earlier. At 09:35:34, while the gate was in its test
+stage, a README generator was run in this directory by something other
+than this session: it rewrote `README.html` and `README.preview.html` and
+left the polished copy beside them. The spec check globs every Markdown
+file in the root, read the copy as a spec, and reported its re-set spans
+as sentences GAWP cannot parse.
+
+Two things follow, and only one of them is a repair. The check now skips
+any file git ignores: a spec is something checked in. Shown both ways —
+green with the stray file still present, red on a real unparseable
+sentence appended to this file and taken out again. The other is not
+mine to fix: `README.html` is left modified exactly as the generator
+wrote it, with the diagram on a relative path, which is the one edit
+`scripts/forge-readme.sh` exists to make. It is not committed and not
+reverted.
+
+Everything up to that stage was green — the eight bundles together,
+launch, the legend clicks, the shot. The stages after it did not run, so
+the gate is run again from the start.
