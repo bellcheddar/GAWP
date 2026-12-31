@@ -1084,7 +1084,7 @@ do {
                                   annotate: rest.contains("--annotate"),
                                   bare: rest.contains("--bare"),
                                   atSeconds: atSeconds,
-                                  pixels: scriptPixels)
+                                  pixelPage: scriptPixels)
             } else {
                 print("      (no --out given and the script exports "
                       + "nothing; nothing written)", to: &stdErr)

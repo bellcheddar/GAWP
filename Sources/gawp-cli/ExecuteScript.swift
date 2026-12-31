@@ -159,15 +159,22 @@ func executeScript(_ script: Script, to outPath: String,
                    // **THE SIZE THE SCRIPT NAMES, when it names no journal
                    // page.** See `PixelPage`. Nil is every figure before
                    // 2026-12-31: the preset's width, at 4:3.
-                   pixels: PixelPage.Size? = nil) throws {
+                   //
+                   // NOT CALLED `pixels`: this function has a local of
+                   // that name, the frame's bytes, declared two thousand
+                   // lines down. For an hour the parameter was, and
+                   // `pixels == nil` after that line compared an array
+                   // with nil — always false — so every figure recorded
+                   // no preset. It compiled.
+                   pixelPage: PixelPage.Size? = nil) throws {
     // 4:3 unless the script says otherwise. Three things below assumed
     // it — the first framing, the view statements, and the height — and
     // a fourth inside `TracedFigure.render`, which now reads its own
     // width and height.
-    let figureAspect = Float(pixels?.aspect ?? (4.0 / 3.0))
+    let figureAspect = Float(pixelPage?.aspect ?? (4.0 / 3.0))
     // The page's width as printed: the preset's, or the script's pixels at
     // the plan's resolution.
-    let pageMillimetres = pixels.map {
+    let pageMillimetres = pixelPage.map {
         PixelPage.millimetres(pixels: $0.width, dpi: plan.dpi)
     } ?? Double(preset.widthMillimetres)
     // **THE SCRIPT SAYS THE GROUND NOW**, which closes GRAMMAR.md's open
@@ -1911,7 +1918,8 @@ func executeScript(_ script: Script, to outPath: String,
         }
     }
 
-    let height = pixels?.height ?? Int(Double(plan.pixelWidth) * 0.75)
+    let height = pixelPage?.height
+        ?? Int(Double(plan.pixelWidth) * 0.75)
     // The FIGURE's ground, not the app's (STYLE.md §7). A figure exported on
     // the app's dark chrome would carry a background the journal never asked
     // for and the author never chose.
@@ -3183,7 +3191,7 @@ func executeScript(_ script: Script, to outPath: String,
             stamp: stamp, application: "GAWP", created: Date(),
             canvas: .init(pixelWidth: plan.pixelWidth, pixelHeight: height,
                           dpi: plan.dpi,
-                          preset: pixels == nil ? preset.exportID : nil))
+                          preset: pixelPage == nil ? preset.exportID : nil))
         // THE BUILD ITSELF IS IN `VectorFigure`, SHARED WITH THE APP.
         //
         // Task 4b.5: it lived here and nowhere else, which is why the app
@@ -3345,7 +3353,7 @@ func executeScript(_ script: Script, to outPath: String,
         // `regenerate` had to pick a preset, and picked a literal.
         canvas: .init(pixelWidth: plan.pixelWidth, pixelHeight: height,
                       dpi: plan.dpi,
-                          preset: pixels == nil ? preset.exportID : nil))
+                          preset: pixelPage == nil ? preset.exportID : nil))
     if !record.keysFit(.png) {
         // Reported, not truncated. A PNG keyword silently truncates past 79
         // characters, and a half-written provenance block is worse than none
@@ -3615,7 +3623,7 @@ func runScript(path: String, exportPreset: String,
     // handed always came out of a figure.
     try executeScript(script, to: outPath, plan: plan, preset: preset,
                       figure: figure, stamp: stamp, regenerated: true,
-                      pixels: pixels)
+                      pixelPage: pixels)
 }
 
 enum ScriptRunFailure: Error, CustomStringConvertible {
