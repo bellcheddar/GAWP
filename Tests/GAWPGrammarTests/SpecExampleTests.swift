@@ -60,19 +60,9 @@ struct SpecExampleTests {
         "show and nearby residues":
             "`nearby` has no referent with nothing in front of it, so the "
             + "sentence is left refused — GRAMMAR.md log 2026-12-19",
-        // **A REPEATED HEAD NOUN, AND A GAP THIS RULE DID NOT CAUSE.**
-        // Found by a control that was written wrong: it refused before
-        // `rewriteNearbyConjunct` existed too. `chains A and B` parses, and
-        // so does `chain A and B` — what GAWP does not take is the head
-        // noun repeated in the second conjunct. Not in the corpus, so
-        // recorded rather than fixed; same shape as the `with` list and the
-        // comma list.
-        //
-        // **DELETE THIS ENTRY** when the conjunction takes a repeated head.
-        "show chain A and chain B as cartoon":
-            "a repeated head noun in the second conjunct is not taken; "
-            + "`chains A and B` is the spelling that works — GRAMMAR.md log "
-            + "2026-12-19",
+        // `show chain A and chain B as cartoon` left this list on
+        // 2026-12-31: the conjunction takes a repeated head now, and
+        // `ConjoinedNamesTests` holds it.
 
         // **A SENTENCE THAT IS DELIBERATELY UNFINISHED**, quoted in the row
         // that contrasts it with `flip the view`.

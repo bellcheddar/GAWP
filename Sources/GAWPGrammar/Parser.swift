@@ -1099,6 +1099,14 @@ struct Parser {
         return true
     }
 
+    /// `ATP`, `MN`, `HOH`, `2PG`: upper case and digits, at least one
+    /// letter, at most five characters.
+    static func looksLikeAComponentCode(_ raw: String) -> Bool {
+        raw.count >= 2 && raw.count <= 5
+            && raw.contains(where: \.isLetter)
+            && raw.allSatisfy { ($0.isLetter && $0.isUppercase) || $0.isNumber }
+    }
+
     /// **A COMMA JOINS AS WELL AS `and`, SINCE 2026-12-19.**
     ///
     /// `select residues named ASP, GLU and HIS` is one of the corpus's 323
@@ -1122,11 +1130,41 @@ struct Parser {
             i += 1
             // `A, B and C` — a comma may be followed by the final `and`.
             if let a = cur, a.lower == "and", c.kind == .comma { i += 1 }
-            guard let next = (try? parseNounPhrase()) ?? nil else {
-                i = save
-                break
+            let here = i
+            if let next = (try? parseNounPhrase()) ?? nil {
+                parts.append(.noun(next))
+                continue
             }
-            parts.append(.noun(next))
+            // **`ATP and MN` — A CODE IS A NAME, AND NAMES JOIN TOO.**
+            // `select ATP` is a literal, not a noun phrase, so the second
+            // of two codes ended the conjunction and the statement with
+            // it. One token, written as a component id is written, with
+            // nothing after it but a clause or the end: narrow enough that
+            // `show the ligand, 50% transparent` and `ball and stick` are
+            // still nobody's second conjunct.
+            //
+            // **NOT AFTER `atoms named CA`**, where the next token is an
+            // atom's name: `atoms named CA, CB in residue 72` read `CB` as
+            // a component and selected every alpha carbon in the
+            // structure. `OtherViewersWordsTests` caught it the same hour.
+            i = here
+            var afterNames = false
+            if case .noun(let np)? = parts.last,
+               np.postFilters.contains(where: { $0.kind == .named }) {
+                afterNames = true
+            }
+            if !afterNames, let code = cur,
+               Self.looksLikeAComponentCode(code.raw) {
+                i += 1
+                if cur == nil || cur?.kind == .comma || cur?.lower == "and"
+                    || modifierHead() != nil || filterHead() != nil {
+                    parts.append(.literal(code.raw,
+                                          filters: try parseFilters()))
+                    continue
+                }
+            }
+            i = save
+            break
         }
         return parts.count == 1 ? first : .conjunction(parts)
     }
@@ -1450,6 +1488,19 @@ struct Parser {
         if entity == .chains || entity == .models || entity == .frames {
             while let c = cur, c.isIdentifierish || c.kind == .number {
                 np.list.append(try advance().raw)
+                // **`chain E and chain I` IS TWO NOUN PHRASES — 2026-12-31.**
+                // The list took `chain` for the second chain's name, and
+                // the statement was refused at the `I` after it; `chain E
+                // and the ligand` went the same way. A separator followed
+                // by a word that begins a noun phrase ends the list and is
+                // left for `conjoin`, which joins phrases. `chains A and B`
+                // is untouched: `B` begins nothing.
+                if let sep = cur, sep.kind == .comma || sep.lower == "and",
+                   let after = peek(1),
+                   after.lower == "the" || after.lower == "every"
+                    || Self.beginsANounPhrase(after.lower) {
+                    break
+                }
                 if let n = cur, n.kind == .comma { i += 1; continue }
                 if isWord("and") { np.listIsUnion = true; i += 1; continue }
                 if isWord("or") { np.listIsUnion = false; i += 1; continue }

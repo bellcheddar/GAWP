@@ -643,6 +643,23 @@ extension Parser {
                     joined.append(name)
                 }
                 t.replaceSubrange((n + 1)..<t.count, with: joined)
+            } else if names.count > 1, verb == "select",
+                      ["in", "of", "within"].contains(t[k].lower) {
+                // **AND WITH A TAIL, THE TAIL GOES TO EVERY NAME —
+                // 2026-12-31.** `select atoms named CA, CB in residue 72`
+                // is `atoms named CA in residue 72 and atoms named CB in
+                // residue 72`: said once, meant of each. Only under
+                // `select`, which takes no clause after its object, so the
+                // tail cannot be a colour or a style that belongs to the
+                // statement rather than to the names.
+                let tail = Array(t[k...])
+                var joined: [Token] = []
+                for (x, name) in names.enumerated() {
+                    if x > 0 { joined += Parser.ws("and atoms named") }
+                    joined.append(name)
+                    joined += tail
+                }
+                t.replaceSubrange((n + 1)..<t.count, with: joined)
             }
         }
 

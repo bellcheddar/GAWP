@@ -63,6 +63,20 @@ extension Parser {
             return
         }
 
+        // `show the backbone atoms along with the ribbon`: the cartoon
+        // stays, and the backbone is drawn as atoms beside it.
+        // (Matched on its ends: the other viewers' words have already
+        // been through the middle.)
+        if low.count >= 5, low[0] == "show", low.contains("backbone"),
+           ["ribbon", "ribbons", "cartoon"].contains(low[low.count - 1]),
+           low[low.count - 2] == "the",
+           low.contains("along") || low.contains("alongside")
+            || said.contains("as well as"),
+           !low.contains("sidechains"), !low.contains("in") {
+            put("show the backbone as sticks")
+            return
+        }
+
         // `show the density fit along the chain`: the real-space
         // correlation of each residue with the map, which is a colouring.
         if ["show the density fit along the chain",

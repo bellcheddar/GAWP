@@ -343,6 +343,16 @@ struct OtherViewersWordsTests {
         let got = try? render("select atoms named CA, CB in residue 72")
         #expect(got?.contains("atoms named CA and") != true,
                 "\(got ?? "refused")")
+        // Since 2026-12-31 the tail goes to every name, under `select`.
+        #expect(got == "select atoms named CA in residue 72 "
+                    + "and atoms named CB in residue 72",
+                "\(got ?? "refused")")
+        // Under a verb that takes a clause the tail may be the clause, so
+        // the list is left alone and no name is widened.
+        let shown = try? render("show atoms named CA, CB in residue 72 "
+                                + "as spheres")
+        #expect(shown?.contains("atoms named CA and") != true,
+                "\(shown ?? "refused")")
     }
 
     @Test("small words for things GAWP has", arguments: [

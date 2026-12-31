@@ -105,6 +105,21 @@ enum EnglishSteps {
             }
         }
 
+        // `select the aromatic ring carbons of the phenylalanines and
+        // tyrosines`. The six ring carbons carry the same names in both,
+        // and in nothing else, so the rule is for these two residues.
+        if low.count >= 8,
+           Array(low[1...5]) == ["the", "aromatic", "ring", "carbons", "of"],
+           let codes = codes(low[6...]),
+           Set(codes.components(separatedBy: " and ")).isSubset(
+               of: ["PHE", "TYR"]) {
+            return ForeignOutput(sentences: [
+                "select residues named \(codes)", bind,
+                "select atoms named CG, CD1, CD2, CE1, CE2 and CZ "
+                    + "in \(named)",
+            ])
+        }
+
         // `select the sidechains of the phenylalanines and tyrosines`.
         if low.count >= 6, low[1] == "the",
            ["sidechains", "side", "backbone"].contains(low[2]) {

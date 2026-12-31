@@ -24,6 +24,8 @@ struct CorpusEnglishTests {
         ("show the density only near the model",
          "show the map with 2 Å carve around the atoms"),
         ("measure the RMSD without fitting", "compare the two structures"),
+        ("show the backbone atoms along with the ribbon",
+         "show the backbone as sticks"),
         ("set the center of rotation to the ligand", "look at the ligand"),
         ("show the density fit along the chain", "colour the protein by RSCC"),
         ("measure the solvent accessible surface area excluding the solvent",
@@ -48,6 +50,20 @@ struct CorpusEnglishTests {
     /// neighbourhood, and the ions: 148 atoms of 1ATP where near-either
     /// is 153. So `or` is not folded into `and`; each side gets its own
     /// neighbourhood at the distance that was said once.
+    /// The measurement draws its bonds and reports the atoms at their
+    /// ends, so "and show the atoms involved" asks for what it gives.
+    @Test("finding the hydrogen bonds of something measures them",
+          arguments: [
+        "find H-bonds for the ligand and show the atoms involved",
+        "find the hydrogen bonds of the ligand",
+        "find hbonds to the ligand",
+    ])
+    func hydrogenBonds(said: String) throws {
+        let want = try Canon.parse("measure hydrogen bonds to the ligand")
+        #expect(try Canon.parse(said).render() == want.render(), "\(said)")
+        #expect(want.verb == .measure)
+    }
+
     @Test("near either is two neighbourhoods at the one distance")
     func nearEither() throws {
         #expect(try Canon.parse(
@@ -157,6 +173,11 @@ struct EnglishStepsTests {
           "select atoms within 3.8 Å of the named atoms"]),
         ("rename the model to kinase",
          ["select atoms", "call the selection kinase"]),
+        ("select the aromatic ring carbons of the phenylalanines and tyrosines",
+         ["select residues named PHE and TYR",
+          "call the selection the named residues",
+          "select atoms named CG, CD1, CD2, CE1, CE2 and CZ "
+            + "in the named residues"]),
     ])
     func steps(said: String, want: [String]) throws {
         let reading = try ForeignCommand.read(said)

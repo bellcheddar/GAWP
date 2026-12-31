@@ -92,6 +92,27 @@ public enum Canon {
                 .contains(rest.lowercased()) {
                 return try parse("show the symmetry mates")
             }
+            // `find H-bonds for the ligand and show the atoms involved`:
+            // the measurement draws its bonds, and the atoms at their ends
+            // are the ones it reports, so the second half asks for what
+            // the first already gives. As ChimeraX's `hbonds :ATP reveal
+            // true` is read.
+            var found = rest
+            for tail in [" and show the atoms involved", " and show them",
+                         " and reveal the atoms involved"]
+            where found.lowercased().hasSuffix(tail) {
+                found = String(found.dropLast(tail.count))
+            }
+            for lead in ["the h-bonds ", "h-bonds ", "the hbonds ", "hbonds ",
+                         "the hydrogen bonds ", "hydrogen bonds "]
+            where found.lowercased().hasPrefix(lead) {
+                let after = found.dropFirst(lead.count)
+                for prep in ["for ", "of ", "to ", "involving "]
+                where after.lowercased().hasPrefix(prep) {
+                    return try parse("measure hydrogen bonds to "
+                                     + after.dropFirst(prep.count))
+                }
+            }
             let hay = " \(rest.lowercased()) "
             let measures = Vocab.measureKinds.contains { kind in
                 hay.contains(" \(kind) ") || hay.contains(" \(kind)")
