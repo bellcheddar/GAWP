@@ -39,7 +39,7 @@ import Foundation
 // words, and every later rule should see GAWP's own.
 
 extension Parser {
-    fileprivate static func w(_ s: String) -> Token {
+    static func w(_ s: String) -> Token {
         Token(kind: .word, raw: s, lower: s.lowercased(), value: nil, unit: nil)
     }
 

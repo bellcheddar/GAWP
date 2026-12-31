@@ -1630,9 +1630,32 @@ public enum SceneRenderer {
             // Marc asked for on 2026-12-28 draws a swatch per contour, and
             // a swatch picked independently of the mesh is the two-sources
             // defect wearing a key.
-            let positiveSlot = MapContourColour.slot(
+            var positiveSlot = MapContourColour.slot(
                 residual ? MapContourColour.positive
                          : MapContourColour.twoFoFc)
+            // **THE COLOUR A SCRIPT GAVE THE CONTOUR.** `SceneState
+            // .mapColour`. Through the colour parser and the one function
+            // that gives an atom's colour its slot, so `colour the map in
+            // light grey` is the grey an atom would be.
+            //
+            // Not for a difference map: its two colours are the claim —
+            // green where the model lacks density and red where it has
+            // too much — and one colour over both would say less than
+            // the map does. Said, rather than done to half of it.
+            if let name = scene.mapColour {
+                if residual {
+                    notify("colour    the map in \(name) NOT APPLIED — a "
+                           + "difference map is green above and red below, "
+                           + "and that pair is what it says; `show the "
+                           + "map` is the one contour that takes a colour")
+                } else if let colour = try? ColourParser.parse(name) {
+                    positiveSlot = Self.paletteIndex(for: colour, named: name)
+                    notify("colour    the map in \(name)")
+                } else {
+                    notify("colour    the map: '\(name)' is not a colour "
+                           + "I know")
+                }
+            }
             let negativeSlot = MapContourColour.slot(
                 MapContourColour.negative)
             if let (m, contour) = MapIsosurface.mesh(

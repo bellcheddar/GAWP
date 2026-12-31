@@ -603,6 +603,12 @@ class Bench:
         # And a label size on a label.
         if "label size" in canon[-1].lower():
             lead.append("label the ligand")
+        # A label's colour is seen on a label, and a contour's on a
+        # contour: the bench opens with neither.
+        if canon[-1].lower().startswith("colour the labels "):
+            lead.append("label the ligand")
+        if canon[-1].lower().startswith("colour the map "):
+            lead.append("show the map as mesh")
         # `make the surface 50% transparent` is about a surface, and the
         # bench opens on a cartoon. A sentence about a style is asked of
         # a figure that has one.
@@ -776,7 +782,12 @@ class Bench:
                            capture_output=True, text=True, cwd=self.dir)
         out = (r.stdout or "").strip()
         if not out.startswith("action"):
-            # `help`: an answer. It is understood if there is one.
+            # `help`: an answer. It is understood if there is one — and
+            # "I have no sentences with `color` in them" is not one. That
+            # line is 41 characters, one more than this check asked for,
+            # and `help color` was understood on it until 2026-12-30.
+            if re.search(r"^I have no sentences with", out, re.M):
+                return "silent", out.splitlines()[0]
             if r.returncode == 0 and len(out) > 40:
                 return "did", "answered in %d line(s)" % len(out.splitlines())
             return "silent", "no answer"

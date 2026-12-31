@@ -32,12 +32,46 @@ enum Help {
     /// The lines for `help`, `help <word>` or `?`, or nil when the text is
     /// not a request for help.
     static func lines(for text: String) -> [String]? {
-        let t = text.trimmingCharacters(in: .whitespaces).lowercased()
-        guard t == "help" || t == "?" || t == "help me"
-                || t.hasPrefix("help ") else { return nil }
-        let topic = t == "help" || t == "?" || t == "help me"
-            ? "" : String(t.dropFirst(5)).trimmingCharacters(in: .whitespaces)
+        guard let topic = asked(text) else { return nil }
         return topic.isEmpty ? general() : about(topic)
+    }
+
+    /// The ways help is asked for, longest first. `usage` is ChimeraX's
+    /// word for it and `how do I use` is everybody's.
+    static let leads = [
+        "show the help for ", "show the usage of ", "show help for ",
+        "show help on ", "show usage of ", "how do you use ",
+        "how do i use ", "help me with ", "help with ", "help for ",
+        "help on ", "usage of ", "usage ", "help ",
+    ]
+
+    /// What help was asked about: "" for help in general, nil when the
+    /// sentence is not a request for help at all.
+    ///
+    /// `the color command` is `colour`: the article and the word
+    /// `command` are how a question is phrased, not what it is about, and
+    /// the verb is looked up in the grammar's own table of spellings —
+    /// `help color` answered *I have no sentences with `color` in them*
+    /// to a program whose third example sentence is `colour the protein
+    /// by chain`.
+    static func asked(_ text: String) -> String? {
+        var t = text.trimmingCharacters(in: .whitespaces).lowercased()
+        while t.hasSuffix("?") && t.count > 1 { t.removeLast() }
+        t = t.trimmingCharacters(in: .whitespaces)
+        if ["help", "?", "help me", "show help", "show the help", "usage"]
+            .contains(t) { return "" }
+        guard let lead = leads.first(where: { t.hasPrefix($0) }) else {
+            return nil
+        }
+        var topic = String(t.dropFirst(lead.count))
+            .trimmingCharacters(in: .whitespaces)
+        for tail in [" commands", " command", " verb", " keyword"]
+        where topic.hasSuffix(tail) {
+            topic = String(topic.dropLast(tail.count))
+        }
+        if topic.hasPrefix("the ") { topic = String(topic.dropFirst(4)) }
+        topic = topic.trimmingCharacters(in: .whitespaces)
+        return GrammarVocabulary.verb(for: topic) ?? topic
     }
 
     static func general() -> [String] {

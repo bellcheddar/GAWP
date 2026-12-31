@@ -280,6 +280,44 @@ struct FurnitureDrawnTests {
         }
     }
 
+    /// `colour the labels in red` reaches the glyphs, and the arrow with
+    /// them: the pixels that were the usual near-black are green, and
+    /// none were green before. Green, because it is the one channel that
+    /// is in the same place whichever way round the buffer's bytes are.
+    /// The halo stays white — it is what keeps any ink readable over the
+    /// model, and is not the script's to colour.
+    @Test("a label colour is the colour of the glyphs and the arrow")
+    func labelColourReachesTheGlyphs() {
+        let w = 600, h = 300
+        func drawn(_ colour: (r: Float, g: Float, b: Float)?,
+                   arrow: Bool) -> (green: Int, dark: Int) {
+            var pixels = [UInt8](repeating: 255, count: w * h * 4)
+            LabelRenderer.draw(
+                [LabelRenderer.Placed(text: "ATP355",
+                                      at: CGPoint(x: 300, y: 100),
+                                      arrow: arrow)],
+                into: &pixels, width: w, height: h, points: 14, dpi: 72,
+                colour: colour)
+            var green = 0, dark = 0
+            for p in stride(from: 0, to: pixels.count, by: 4) {
+                let (a, g, c) = (Int(pixels[p]), Int(pixels[p + 1]),
+                                 Int(pixels[p + 2]))
+                if g - max(a, c) > 80 { green += 1 }
+                if a < 110, g < 110, c < 110 { dark += 1 }
+            }
+            return (green, dark)
+        }
+        for arrow in [false, true] {
+            let usual = drawn(nil, arrow: arrow)
+            let asked = drawn((0, 0.6, 0), arrow: arrow)
+            #expect(usual.green == 0 && usual.dark > 20,
+                    "arrow \(arrow): usual \(usual)")
+            #expect(asked.dark == 0, "arrow \(arrow): asked \(asked)")
+            #expect(Double(asked.green) > 0.8 * Double(usual.dark),
+                    "arrow \(arrow): \(asked.green) green, \(usual.dark) usual")
+        }
+    }
+
     /// Within its own length of the top edge there is no above.
     @Test("an arrow near the top edge comes up from below")
     func arrowFlips() {

@@ -83,6 +83,15 @@ public enum Canon {
         let words = input.split(separator: " ", maxSplits: 1)
         if words.count == 2, words[0].lowercased() == "find" {
             let rest = String(words[1])
+            // `find the crystal contacts`: `contacts` is a measurement
+            // kind, and these are not that — they are the copies the
+            // lattice puts beside this one, which is `select the crystal
+            // contacts`' reading too.
+            if ["the crystal contacts", "crystal contacts",
+                "the crystal packing contacts"]
+                .contains(rest.lowercased()) {
+                return try parse("show the symmetry mates")
+            }
             let hay = " \(rest.lowercased()) "
             let measures = Vocab.measureKinds.contains { kind in
                 hay.contains(" \(kind) ") || hay.contains(" \(kind)")

@@ -306,6 +306,17 @@ enum PyMOLDialect {
         case "color", "colour":
             guard let first = arg(0), n <= 2, c.hasComma, isName(first)
             else { return nil }
+            // `color blue, mesh1`: the name `isomesh mesh1, map, 1.0` gave
+            // its mesh. GAWP's map is not a named object — `isomesh` says
+            // so when it drops the name — so a bare name that begins
+            // `mesh` is the contour, which is the one mesh there is.
+            if let name = arg(1)?.lowercased(),
+               name.range(of: #"^(iso)?mesh[a-z0-9_]*$"#,
+                          options: .regularExpression) != nil {
+                r.notes.append("`\(name)` is read as the map's contour: "
+                    + "GAWP's map is not a named object.")
+                return ["colour the map in \(colour(first))"]
+            }
             return ["colour \(try r.phrase(arg(1))) in \(colour(first))"]
 
         case "bg_color", "bg_colour":

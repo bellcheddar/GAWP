@@ -61,3 +61,11 @@ select residues 50 and 70 to 72
 disable the object
 enable the object
 list the hydrogen bonds
+label the ligand
+colour the labels in red
+colour the map in light orange
+show dots on the ligand
+select the atoms within 4.8 Å of the ligand or the ions
+measure the distance between atom NZ of residue 72 and atom O1B of ATP
+show the interfaces between the chains
+select the backbone

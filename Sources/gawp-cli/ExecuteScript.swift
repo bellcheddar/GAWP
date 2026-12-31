@@ -3057,13 +3057,33 @@ func executeScript(_ script: Script, to outPath: String,
                   + "the figure")
         }
     }
+    // **`colour the labels in red`, SAID EITHER WAY**, for the same
+    // reason: the ink is read from the scene by the three draws below.
+    var labelInk: (r: Float, g: Float, b: Float)?
+    if let asked = scene.labelColour {
+        if let c = try? ColourParser.parse(asked) {
+            if placedLabels.isEmpty {
+                print("labels    in \(asked) NOT APPLIED — nothing in the "
+                      + "figure is labelled: `label <selection>` adds one, "
+                      + "and this is the colour it will be", to: &stdErr)
+            } else {
+                labelInk = (c.r, c.g, c.b)
+                print("labels    in \(asked), as the script asks — every "
+                      + "label in the figure")
+            }
+        } else {
+            print("labels    in \(asked) NOT APPLIED — '\(asked)' is not "
+                  + "a colour I know", to: &stdErr)
+        }
+    }
     let legendAsked = scene.legendShown ?? true
     if state.legend != nil, !legendAsked, !bare {
         print("legend    hidden, as the script asks")
         LabelRenderer.draw(placedLabels, into: &pixels,
                            width: plan.pixelWidth, height: height,
                            points: scene.labelPoints, dpi: plan.dpi,
-                           dark: FigureInk.isDark(figure.groundColour))
+                           dark: FigureInk.isDark(figure.groundColour),
+                           colour: labelInk)
     }
     if let legend = state.legend, !bare, legendAsked {
         // 7 pt, checked against §8 rather than assumed. The exporter already
@@ -3081,7 +3101,8 @@ func executeScript(_ script: Script, to outPath: String,
         LabelRenderer.draw(placedLabels, into: &pixels,
                            width: plan.pixelWidth, height: height,
                            points: scene.labelPoints, dpi: plan.dpi,
-                           dark: FigureInk.isDark(figure.groundColour))
+                           dark: FigureInk.isDark(figure.groundColour),
+                           colour: labelInk)
         let legibility = TypeLegibility(
             labelPoints: legendPoints, preset: preset,
             composedWidthMillimetres: preset.widthMillimetres)
@@ -3225,7 +3246,8 @@ func executeScript(_ script: Script, to outPath: String,
         LabelRenderer.draw(placedLabels, into: &pixels,
                            width: plan.pixelWidth, height: height,
                            points: scene.labelPoints, dpi: plan.dpi,
-                           dark: FigureInk.isDark(figure.groundColour))
+                           dark: FigureInk.isDark(figure.groundColour),
+                           colour: labelInk)
     }
 
     // **THE MEASUREMENTS, IN THE FILE.**

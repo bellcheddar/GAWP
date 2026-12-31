@@ -206,6 +206,33 @@ public struct SceneState: Sendable {
     /// moves to the new kind's convention.
     public private(set) var mapSigma: Float = MapKind.twoFoFc.defaultSigma
     private var mapSigmaChosen = false
+    /// **THE COLOUR THE CONTOUR IS DRAWN IN, when a script says one.**
+    ///
+    /// `colour the map in blue` and `show the map as mesh in red` both
+    /// parsed, and both were journalled into `colours` under the key `the
+    /// map` — which the colour loop then tried to resolve as atoms, said
+    /// *'the map' is not an atom selection*, and left the mesh the blue
+    /// it always is (2026-12-30: three renders, 0.00000 between them).
+    /// The contour's colour is the figure's, not a selection's, so it is
+    /// a field here, read by the mesh and by the legend's swatch. Nil is
+    /// the convention: `MapContourColour`.
+    public private(set) var mapColour: String?
+
+    /// **THE COLOUR LABELS ARE WRITTEN IN, when a script says one.**
+    ///
+    /// `colour the labels in red` — PyMOL's `set label_color` — parsed,
+    /// looked for atoms called `the labels`, and found none. A label's
+    /// ink is the figure's, like its size: nil is the near-black (or
+    /// near-white, on a dark ground) every label has had.
+    public private(set) var labelColour: String?
+
+    /// Whether a statement's object is the map rather than atoms.
+    public static func namesTheMap(_ key: String) -> Bool {
+        let k = key.lowercased().trimmingCharacters(in: .whitespaces)
+        return ["the map", "map", "the density", "the density map",
+                "the electron density", "the difference map", "the mesh",
+                "the density mesh", "the contour"].contains(k)
+    }
     /// B-factor sharpening in Å², from `sharpen the map by −50 Å²`.
     ///
     /// SYMMETRY_MAPS.md §2.3's own example. The verb parsed and the
@@ -1088,9 +1115,16 @@ public struct SceneState: Sendable {
                 // stored whole, so a renderer asking for either gets one
                 // answer and not a string to re-parse.
                 let (material, colour) = Self.splitMaterial(m.operands)
-                if let colour { colours[key] = colour; stamp(.colours, key) }
-                if let material {
-                    materials[key] = material; stamp(.materials, key)
+                if Self.namesTheMap(key) {
+                    // The contour's colour, not a selection's. `mapColour`.
+                    if let colour { mapColour = colour }
+                } else {
+                    if let colour {
+                        colours[key] = colour; stamp(.colours, key)
+                    }
+                    if let material {
+                        materials[key] = material; stamp(.materials, key)
+                    }
                 }
             }
         case .hide:
@@ -1224,6 +1258,22 @@ public struct SceneState: Sendable {
                 // the ground and the clause is not a colour, so there is
                 // nothing to set and nothing to resolve either. Said out
                 // loud rather than journalled as a selection colour.
+                return SceneEffect(verb: s.verb, line: line)
+            }
+            // `colour the labels in red`: the ink. See `labelColour`.
+            if Self.namesTheLabels(key),
+               let m = s.modifiers.first(where: { $0.kind == .inColour }),
+               let colour = Self.splitMaterial(m.operands).1 {
+                labelColour = colour
+                return SceneEffect(verb: s.verb, line: line)
+            }
+            // `colour the map in blue`: the contour's colour. See
+            // `mapColour` — returned before `colours` is touched, for the
+            // reason the background is.
+            if Self.namesTheMap(key),
+               let m = s.modifiers.first(where: { $0.kind == .inColour }),
+               let colour = Self.splitMaterial(m.operands).1 {
+                mapColour = colour
                 return SceneEffect(verb: s.verb, line: line)
             }
             // **`colour ATP with cyan carbons`** — the carbons in that
@@ -2229,6 +2279,10 @@ extension CommandLayer {
         "reset everything", "reset the session", "reset the scene",
         "reinitialize", "reinitialise", "reinitialize everything",
         "new session", "start a new session",
+        // What PyMOL's own documentation says `reinitialize` does.
+        "reset pymol to its initial state", "reset to the initial state",
+        "reset gawp to its initial state", "restore the initial state",
+        "reset chimerax to its initial state",
         // PyMOL's `delete all` and ChimeraX's `close`: the model goes,
         // and in GAWP the model is the session.
         "close the structure", "close the model", "close the session",

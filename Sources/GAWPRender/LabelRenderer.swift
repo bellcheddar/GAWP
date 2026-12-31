@@ -112,15 +112,25 @@ public enum LabelRenderer {
     public static func draw(_ labels: [Placed], into pixels: inout [UInt8],
                             width: Int, height: Int,
                             points: Double = 7, dpi: Int = 300,
-                            dark: Bool = false) {
+                            dark: Bool = false,
+                            /// The ink a script asked for, sRGB in
+                            /// [0, 1]. Nil is the usual near-black, or
+                            /// near-white on a dark ground. The halo is
+                            /// not the script's: it is what keeps any ink
+                            /// readable over the model.
+                            colour: (r: Float, g: Float, b: Float)? = nil) {
         guard !labels.isEmpty, pixels.count >= width * height * 4 else {
             return
         }
         let pxPerPoint = CGFloat(dpi) / 72
         let size = CGFloat(points) * pxPerPoint
         let font = CTFontCreateWithName("Helvetica-Bold" as CFString, size, nil)
-        let ink = dark ? CGFloat(0.95) : CGFloat(0.08)
+        let grey = dark ? CGFloat(0.95) : CGFloat(0.08)
         let halo = dark ? CGFloat(0.05) : CGFloat(1.0)
+        let ink = colour.map {
+            CGColor(srgbRed: CGFloat($0.r), green: CGFloat($0.g),
+                    blue: CGFloat($0.b), alpha: 1)
+        } ?? CGColor(gray: grey, alpha: 1)
 
         pixels.withUnsafeMutableBytes { raw in
             guard let base = raw.baseAddress,
@@ -147,7 +157,7 @@ public enum LabelRenderer {
                     ctx.setStrokeColor(CGColor(gray: halo, alpha: 1))
                     ctx.addPath(path)
                     ctx.strokePath()
-                    ctx.setFillColor(CGColor(gray: ink, alpha: 1))
+                    ctx.setFillColor(ink)
                     ctx.addPath(path)
                     ctx.fillPath()
                     ctx.restoreGState()
@@ -178,7 +188,7 @@ public enum LabelRenderer {
                             CGColor(gray: halo, alpha: 1),
                         kCTForegroundColorAttributeName
                             as NSAttributedString.Key:
-                            CGColor(gray: ink, alpha: 1),
+                            ink,
                     ])
                 let line = CTLineCreateWithAttributedString(attributed)
                 // Centred on the anchor horizontally, lifted clear of it

@@ -109,3 +109,47 @@ struct NucleicAcidTests {
             .appendingPathComponent("fixtures/\(fixtureSubdirectory(name))/\(name).cif"))
     }
 }
+
+/// **`select the backbone` of a DNA duplex selected nothing.** The word
+/// was defined for a peptide — N, CA, C, O — and a nucleotide has none of
+/// those. Its backbone is the sugar and the phosphate, by the partition
+/// `the bases` and `the sugars` already make.
+@Suite("a nucleic acid has a backbone")
+struct NucleicBackboneTests {
+
+    func count(_ said: String, in name: String) throws -> Int {
+        let engine = SelectionEngine(
+            structure: try NucleicAcidTests.structure(name))
+        return try engine.resolve(Canon.parse(said).object!).count
+    }
+
+    @Test("the backbone of DNA is its sugar and phosphate")
+    func sugarPhosphate() throws {
+        let polymer = try count("select the nucleic acid", in: "1bna")
+        let backbone = try count("select the backbone", in: "1bna")
+        let bases = try count("select the bases", in: "1bna")
+        #expect(backbone > 0)
+        // The backbone and the bases are the nucleotide, with nothing in
+        // both and nothing left over.
+        #expect(backbone + bases == polymer,
+                "\(backbone) backbone + \(bases) bases, of \(polymer)")
+        // Counted from the file: 24 nucleotides, 22 of them with a
+        // phosphate (the two 5′ ends have none). Sugar is C1′…C5′, O3′,
+        // O4′, O5′ = 8 atoms of deoxyribose; phosphate is P, OP1, OP2.
+        #expect(backbone == 24 * 8 + 22 * 3, "\(backbone)")
+    }
+
+    @Test("asked for by its owner, it is the same atoms")
+    func byOwner() throws {
+        #expect(try count("select the nucleic acid backbone", in: "1bna")
+                    == count("select the backbone", in: "1bna"))
+    }
+
+    /// And a protein's backbone is what it was: four atoms a residue and
+    /// the terminal OXT, counted on ubiquitin.
+    @Test("a protein's backbone has not moved")
+    func protein() throws {
+        #expect(try count("select the backbone", in: "1ubq") == 76 * 4 + 1)
+        #expect(try count("select the backbone", in: "1atp") == 1426)
+    }
+}

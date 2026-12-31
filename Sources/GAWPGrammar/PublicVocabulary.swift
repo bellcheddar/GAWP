@@ -54,6 +54,19 @@ public enum GrammarVocabulary {
     /// STYLE.md §8's journal presets, for `export as a <preset>`.
     public static var journalPresets: [String] { Vocab.journalPresets }
 
+    /// The verb a first word means, in GAWP's own spelling: `color` is
+    /// `colour`, `fetch` is `load`. Nil for a word that is not one. Read
+    /// by `Help`, which was answering *no sentences with `color` in them*
+    /// to the spelling most of its readers use.
+    public static func verb(for word: String) -> String? {
+        // The American spelling is folded by the lexer's own rule in a
+        // sentence, and a bare word never reaches it.
+        let w = word.lowercased()
+            .replacingOccurrences(of: "color", with: "colour")
+        if Verb.allCases.contains(where: { $0.canonical == w }) { return w }
+        return Vocab.verbSynonyms[w]
+    }
+
     /// Whether a word refers back rather than describing atoms (GRAMMAR.md
     /// §5.3). Needed outside the grammar module because the Script workspace
     /// has to know which lines depend on their predecessor and so cannot be

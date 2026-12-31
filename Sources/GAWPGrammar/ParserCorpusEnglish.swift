@@ -1,0 +1,268 @@
+import Foundation
+
+/// **SENTENCES FROM OTHER PEOPLE'S DOCUMENTATION, 2026-12-30.**
+///
+/// Each rule here takes one way of asking for something GAWP already
+/// does, and writes it the way GAWP writes it — so the script records the
+/// canonical sentence and the behaviour is the existing one, checked by
+/// the existing check. None of them adds a behaviour. A sentence whose
+/// behaviour does not exist is not given a rule: it stays refused, and
+/// the refusal is the truth about it.
+extension Parser {
+
+    /// `the model disappeared, bring it back into view`: what went wrong
+    /// is said first and what is wanted second. The complaint is not an
+    /// instruction, and what follows it is read as though it stood alone
+    /// — which is why this runs before any rule asks what the verb is.
+    mutating func dropComplaintBeforeTheRequest() {
+        guard let comma = t[i...].firstIndex(where: { $0.kind == .comma }),
+              comma > i, comma + 1 < t.count,
+              ["disappeared", "vanished", "gone"]
+                  .contains(t[comma - 1].lower),
+              ["bring", "zoom", "reset", "show", "centre", "center"]
+                  .contains(t[comma + 1].lower) else { return }
+        t.removeSubrange(i...comma)
+    }
+
+    mutating func rewriteCorpusEnglish() {
+        guard let first = cur else { return }
+        let low = t[i...].map(\.lower)
+        let said = low.joined(separator: " ")
+        func put(_ sentence: String, then tail: [Token] = []) {
+            t = Array(t[0..<i]) + Parser.ws(sentence) + tail
+        }
+        let styles: Set<String> = ["dots", "sticks", "spheres", "lines",
+                                   "surface", "mesh", "cartoon", "ribbon"]
+        let showing: Set<String> = ["show", "display", "draw"]
+
+        // `color by chainbows`: PyMOL's word for a rainbow along each
+        // chain, which is what its `util.chainbow` is already read as.
+        if ["colour by chainbows", "color by chainbows", "chainbows",
+            "colour by chainbow", "color by chainbow"].contains(said) {
+            put("colour chain by rainbow")
+            return
+        }
+
+        // `show the B-factor putty`: the tube whose width is the
+        // B-factor, which GAWP calls a worm.
+        if showing.contains(first.lower),
+           ["the b-factor putty", "b-factor putty", "the putty",
+            "the b factor putty", "the b-factor putty representation"]
+               .contains(low.dropFirst().joined(separator: " ")) {
+            put("show the protein as worm")
+            return
+        }
+
+        // `open the sequence viewer for chain E`.
+        if ["open", "show", "display"].contains(first.lower),
+           low.count >= 4,
+           Array(low[1...3]) == ["the", "sequence", "viewer"] {
+            let rest = Array(t[(i + 4)...])
+            if rest.isEmpty {
+                put("show the sequence")
+            } else if ["for", "of"].contains(rest[0].lower), rest.count > 1 {
+                put("show the sequence of", then: Array(rest.dropFirst()))
+            }
+            return
+        }
+
+        // `find the crystal contacts`: the copies the lattice puts beside
+        // this one, which `show the symmetry mates` draws.
+        if ["find the crystal contacts", "show the crystal contacts",
+            "display the crystal contacts",
+            "find the crystal packing contacts"].contains(said) {
+            put("show the symmetry mates")
+            return
+        }
+
+        // `use the cartoon ray trace mode with black outlines`: PyMOL's
+        // ray_trace_mode 1, whose whole effect is the outline.
+        if low.contains("ray"), low.contains("trace"), low.contains("mode"),
+           low.last == "outlines" {
+            put("show atoms with outlines")
+            return
+        }
+
+        // `measure the distance between atom NZ of residue 72 and atom
+        // O1B of ATP`: one atom, named, and where it is — which GAWP
+        // writes `atoms named NZ in residue 72`, as `select` already does.
+        if first.lower == "measure" {
+            var k = i + 1
+            var changed = false
+            while k + 2 < t.count {
+                if t[k].lower == "atom", t[k + 2].lower == "of",
+                   t[k + 1].kind == .word,
+                   t[k + 1].raw == t[k + 1].raw.uppercased() {
+                    t.replaceSubrange(k...(k + 2), with:
+                        Parser.ws("atoms named") + [t[k + 1]]
+                        + [Parser.w("in")])
+                    changed = true
+                    k += 4
+                } else {
+                    k += 1
+                }
+            }
+            if changed { return }
+        }
+
+        // `the atoms within 4.8 Å of the ligand or the ions`: near either.
+        // `… of the ligand and the ions` is a different selection — the
+        // neighbourhood of the ligand, and the ions — so each side is
+        // given its own neighbourhood, at the one distance that was said.
+        if ["select", "show", "hide", "colour", "color"]
+            .contains(first.lower),
+           let within = t[i...].firstIndex(where: { $0.lower == "within" }),
+           let of = t[within...].firstIndex(where: { $0.lower == "of" }),
+           of > within + 1, of - within <= 3 {
+            let ors = t[of...].indices.filter { t[$0].lower == "or" }
+            let ands = t[of...].contains { $0.lower == "and" }
+            if ors.count == 1, !ands, let or = ors.first,
+               or > of + 1, or + 1 < t.count {
+                let distance = Array(t[(within + 1)..<of])
+                let a = Array(t[(of + 1)..<or])
+                let b = Array(t[(or + 1)...])
+                t = Array(t[..<within]) + [Parser.w("within")] + distance
+                    + [Parser.w("of")] + a + Parser.ws("and atoms within")
+                    + distance + [Parser.w("of")] + b
+                return
+            }
+        }
+
+        // `… near the ions but not the ions themselves`: the reflexive
+        // adds nothing a selection can use.
+        if low.count > 4, ["themselves", "itself"].contains(low.last ?? ""),
+           low.contains("not") {
+            t.removeLast()
+            return
+        }
+
+        // `save just the waters to a file`: a structure file of those
+        // atoms, which is `export` with an object.
+        if ["save", "write"].contains(first.lower), low.count >= 4,
+           ["just", "only"].contains(low[1]) {
+            var what = Array(t[(i + 2)...])
+            let tail = what.map(\.lower).suffix(3)
+            if Array(tail) == ["to", "a", "file"] { what.removeLast(3) }
+            if !what.isEmpty {
+                put("export", then: what)
+                return
+            }
+        }
+
+        // `set the label color to black`: PyMOL's `set label_color` in
+        // words, and GAWP's `colour the labels in black`.
+        // `set X to Y` is `colour X in Y` by the end, which left a thing
+        // called `the label color` to be looked for among the atoms —
+        // so both shapes are taken, whichever this runs before.
+        if ["colour", "color", "set", "make", "change"]
+            .contains(first.lower), low.count >= 6,
+           low[1] == "the", ["label", "labels"].contains(low[2]),
+           ["color", "colour"].contains(low[3]),
+           ["in", "to"].contains(low[4]) {
+            put("colour the labels in", then: Array(t[(i + 5)...]))
+            return
+        }
+
+        // `select the nucleic acid backbone`, `… the protein backbone`.
+        if low.count >= 3, low.last == "backbone",
+           ["select", "show", "hide", "colour", "color"]
+               .contains(first.lower) {
+            let owner = low[1..<(low.count - 1)].joined(separator: " ")
+            if ["the nucleic acid", "the protein", "the dna", "the rna",
+                "the peptide"].contains(owner) {
+                let verb = first.lower == "color" ? "colour" : first.lower
+                put("\(verb) the backbone of \(owner)")
+                return
+            }
+        }
+
+        guard showing.contains(first.lower) else { return }
+        var rest = Array(t[(i + 1)...])
+
+        // `show the interfaces between the chains`: with nothing named,
+        // every interface there is, which is `the interface`.
+        if ["the interfaces between the chains",
+            "the interface between the chains", "the interfaces",
+            "the chain interfaces"]
+            .contains(rest.map(\.lower).joined(separator: " ")) {
+            put("show the interface")
+            return
+        }
+
+        // `show the difference map at 3 sigma in green and red`: green
+        // above and red below is how GAWP draws a difference map, asked
+        // or not (`SceneRenderer`, §2.2 decision 2), so the clause states
+        // what the statement does. Any other pair is left to be refused.
+        if rest.map(\.lower).starts(with: ["the", "difference", "map"]),
+           rest.count >= 7,
+           Array(rest.map(\.lower).suffix(4)) == ["in", "green", "and", "red"] {
+            t = Array(t[0..<i]) + [Parser.w("show")] + rest.dropLast(4)
+            return
+        }
+
+        // `show dots on the ligand`: a style, and then what wears it.
+        if rest.count >= 3, styles.contains(rest[0].lower),
+           ["on", "for"].contains(rest[1].lower) {
+            let style = rest[0].lower == "ribbon" ? "cartoon" : rest[0].lower
+            t = Array(t[0..<i]) + [Parser.w("show")] + rest.dropFirst(2)
+                + Parser.ws("as \(style)")
+            return
+        }
+
+        // `show the polar contacts of ATP`: one side named, as `find polar
+        // contacts to ATP` is.
+        if rest.map(\.lower).starts(with: ["the", "polar", "contacts", "of"]),
+           rest.count > 4 {
+            put("measure polar contacts to", then: Array(rest.dropFirst(4)))
+            return
+        }
+
+        // `show the surface only around the ligand`: the style is said
+        // first and the atoms after it. `around` here is `near`, which is
+        // 5 Å and is written down as that.
+        if rest.first?.lower == "the" { rest.removeFirst() }
+        if rest.count >= 3, styles.contains(rest[0].lower),
+           rest[0].lower != "ribbon" {
+            var k = 1
+            if rest[k].lower == "only" { k += 1 }
+            if k < rest.count, ["around", "near"].contains(rest[k].lower),
+               k + 1 < rest.count {
+                t = Array(t[0..<i]) + Parser.ws("show atoms near")
+                    + rest[(k + 1)...] + Parser.ws("as \(rest[0].lower)")
+                return
+            }
+        }
+
+        // `show the density only near the model`: a carve, at the
+        // distance `Canon` supplies and says it supplied.
+        if rest.count >= 4, ["density", "map"].contains(rest[0].lower),
+           rest[1].lower == "only",
+           ["near", "around"].contains(rest[2].lower) {
+            var what = Array(rest[3...])
+            // `the model` is every atom there is, and `the atoms` is how
+            // `show the map within 2 Å of the atoms` already writes it.
+            if ["the model", "the structure", "the molecule"]
+                .contains(what.map(\.lower).joined(separator: " ")) {
+                what = Parser.ws("the atoms")
+            }
+            put("show the map with carve around", then: what)
+            return
+        }
+
+        // `show the protein only in cartoon mode`: an atom wears one
+        // style at a time, so `only` is already true of every `show`.
+        if let only = rest.firstIndex(where: { $0.lower == "only" }),
+           only >= 1, only + 2 < rest.count,
+           ["in", "as"].contains(rest[only + 1].lower),
+           styles.contains(rest[only + 2].lower) {
+            let tail = rest[(only + 3)...].map(\.lower)
+            if tail.isEmpty || tail == ["mode"]
+                || tail == ["representation"] {
+                let style = rest[only + 2].lower == "ribbon"
+                    ? "cartoon" : rest[only + 2].lower
+                t = Array(t[0..<i]) + [Parser.w("show")] + rest[..<only]
+                    + Parser.ws("as \(style)")
+            }
+        }
+    }
+}

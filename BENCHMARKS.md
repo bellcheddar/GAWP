@@ -32578,3 +32578,75 @@ next. `gawp-cli` draws a bar unless told not to and the app's export panel
 does not, so the two agree only on a script that says. The app's canvas —
 its title, its bar at a stated length — has not been looked at: the screen
 is off.
+
+### Toward 95 in 100 — 86.0% of the merged corpus
+
+2026-12-31. Marc, 2026-12-30: *"add a new goal of increasing the overall
+success of the merged corpus to >95%. This is NOT a gate, but a suggested
+target to aim for."* It stands at 86.0%, and what is left needs things
+built rather than rules written.
+
+| | n | before | now | dead | refused |
+|---|---:|---:|---:|---:|---:|
+| whole corpus | 1098 | 893 · 81.3% | **944 · 86.0%** | 42 | 112 |
+| `F323` | 323 | 99.1% | 99.1% | 2 | 1 |
+| `EN` | 442 | 69.2% | 77.1% | 33 | 68 |
+| `PML` | 171 | 86.0% | 88.3% | 4 | 16 |
+| `CXC` | 162 | 74.1% | 81.5% | 3 | 27 |
+
+Fifty-one sentences moved to understood and none moved out, compared
+sentence by sentence with the run before. 682 are understood on their
+verb's own check, 109 are not made of atoms and are asked for the picture,
+12 cannot be asked on this machine, and 0 are silent.
+
+**What was built.** Seven reports, answered and not applied (`show the
+version`, `show the view matrix`, `show the views`, `show the colours`,
+`show the alternate locations`, `show the assemblies`, `show the structure
+information`), each checked against something GAWP did not write: the
+binary's own `--version`, a view saved one line earlier, the structure's
+file. Structures named by the order they were loaded (`align model 2 to
+model 1`, `align the two structures`), by one rule both binaries call. A
+colour for the contour and a colour for the labels, each a field of the
+scene read by the thing that draws it. A backbone for a nucleic acid. Help
+asked for in three more ways, and about the verb the word means. Fifteen
+shapes of documentation English rewritten to sentences that already
+worked.
+
+**Four things that were wrong and looked right.**
+
+1. `select residues 50 and 70 to 85` selected two residues — 9 atoms of
+   1ATP where the sentence names 134. The list stopped at `to`, the
+   statement round-tripped, and nothing was said.
+2. `select model 12` came back `select residue 12`: the line was taken for
+   PyMOL, whose `model` names an object.
+3. `select the backbone` of 1BNA selected 0 of 486 polymer atoms. The word
+   was defined for a peptide. It is 258 now, which is 24 sugars of 8 atoms
+   and 22 phosphates of 3, counted from the file with `awk`.
+4. “help color” answered *I have no sentences with `color` in them* and the
+   coverage harness counted that as an answer, because it was 41
+   characters long and the check asked for 40. The harness now reads that
+   line as no answer, and the topic is looked up as the verb it is.
+
+And one that reported and did nothing: `show the map as mesh in red` drew
+the mesh blue beside a line saying the map is not an atom selection. Three
+renders — no colour, blue, red — differed by 0.00000 before; blue against
+red is 6.67% of the figure now, and blue against no colour is still
+0.00000, because blue is the convention.
+
+**Each check was made to fail once.** With the colour assignment removed
+from `SceneRenderer`, `MapColourDrawnTests` fails nine expectations; the
+file was restored and the suite is green.
+
+**Not built.** An orthographic camera is the only camera a figure has, so
+“use an orthographic camera” could be accepted truthfully — and no check
+could tell that from a sentence that does nothing, so it stays unread. A
+difference map keeps green and red and says so when asked for one colour.
+`hide sticks, resn ATP` needs a style removed from part of what wears it,
+which the scene cannot say. Selections by what is on show, a selection
+grown by a bond, a transparent ground, a window size, and a list inside
+another clause's target are each a feature.
+
+**A session that ended.** The process this was written in stopped at
+about 00:15 UTC with the corpus run unfinished, and was resumed at 11:12.
+Nothing in the working tree was lost; the build Marc asked for by the
+morning was not out by the morning.

@@ -17152,6 +17152,11 @@ struct CanvasWorkspace: View {
                                          // the same factor the file does.
                                          scale: sceneState.labelPoints
                                             / FigureSize.labelSize.usual,
+                                         // `colour the labels in red`.
+                                         ink: sceneState.labelColour
+                                            .flatMap {
+                                                try? ColourParser.parse($0)
+                                            },
                                          camera: { engine.overlayCamera },
                                          theme: theme)
                 }
@@ -19788,6 +19793,8 @@ struct ViewportLabelOverlay: View {
     var notes: [LabelContent.Note] = []
     /// How much larger than usual the script asked for its labels.
     var scale: Double = 1
+    /// The colour the script asked for its labels; nil is the theme's.
+    var ink: Colour? = nil
     let camera: () -> Camera
     let theme: Theme
 
@@ -19814,7 +19821,7 @@ struct ViewportLabelOverlay: View {
                         .font(.system(
                             size: labelFontSize,
                             weight: .medium, design: .monospaced))
-                        .foregroundStyle(swiftUIColour(theme.text))
+                        .foregroundStyle(swiftUIColour(ink ?? theme.text))
                         .padding(.horizontal,
                                  CGFloat(IconMetrics.gridUnit / 2))
                         .padding(.vertical,

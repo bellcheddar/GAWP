@@ -63,7 +63,12 @@ public struct MapLegend: Sendable, Equatable {
         public let label: String
         public let hue: String
         public let meaning: String
-        public var colour: Colour { MapContourColour.colour(hue) }
+        /// Through the colour parser, so a contour a script coloured
+        /// `light orange` or `dark grey` has the swatch it was drawn in
+        /// — a hue name alone knows the twelve hues at one step.
+        public var colour: Colour {
+            (try? ColourParser.parse(hue)) ?? MapContourColour.colour(hue)
+        }
     }
 
     /// One MAP TYPE, which is what a row toggles.
@@ -140,7 +145,7 @@ public struct MapLegend: Sendable, Equatable {
             show: "show the map",
             hide: "hide the map",
             lobes: [Lobe(label: "\(plain) σ",
-                         hue: MapContourColour.twoFoFc,
+                         hue: s.mapColour ?? MapContourColour.twoFoFc,
                          meaning: "the model and the data together")])
         let difference = Kind(
             title: "mFo−DFc",

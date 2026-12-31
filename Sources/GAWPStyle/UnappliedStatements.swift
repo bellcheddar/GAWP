@@ -251,6 +251,13 @@ extension UnappliedStatements {
             // switches them and there are no atoms to count.
             if st.verb == .show || st.verb == .hide || st.verb == .label,
                let t = st.object?.text, Furniture.names(t) { continue }
+            // `colour the map in blue` is the contour's colour, which the
+            // scene holds and the mesh is drawn in: `SceneState.mapColour`.
+            if st.verb == .colour, let t = st.object?.text,
+               SceneState.namesTheMap(t) || SceneState.namesTheLabels(t),
+               st.modifiers.contains(where: { $0.kind == .inColour }) {
+                continue
+            }
             // A question — `show the version` — is answered, and has no
             // atoms either.
             if Report.kind(of: st) != nil { continue }

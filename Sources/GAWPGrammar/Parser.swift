@@ -243,6 +243,7 @@ struct Parser {
     var wordsAfterAs: String?
 
     mutating func parseStatement(raw: String) throws -> Statement {
+        dropComplaintBeforeTheRequest()
         // Before anything asks what the first word is. `ParserSymmetry`.
         dropSetBeforeColour()
         // Another viewer's words for things GAWP has, before any rule that
@@ -311,6 +312,7 @@ struct Parser {
         rewritePublicationQuality()
         rewriteLookNice()
         rewriteSmallEnglish()
+        rewriteCorpusEnglish()
         rewriteDistanceWithinOne()
         rewriteEnglishPresets()
         rewriteTheMaterial()

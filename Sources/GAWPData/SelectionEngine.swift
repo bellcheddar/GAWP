@@ -885,10 +885,22 @@ public struct SelectionEngine {
             }
 
         case .backbone:
+            // **A NUCLEIC ACID HAS A BACKBONE TOO, 2026-12-30.** `select
+            // the backbone` of 1BNA — a DNA dodecamer, 486 atoms of
+            // polymer — selected nothing: the word was defined for a
+            // peptide and for nothing else. The sugar-phosphate backbone
+            // is the phosphate and the primed atoms, by the partition
+            // `the bases` and `the sugars` already use, so the three
+            // cannot come to disagree about which atom is which.
             return s.selection { a in
                 let r = s.residue(ofAtom: a)
+                let n = s.atomName(a)
+                if isPolymerNucleicAcid(r) {
+                    return Self.nucleotidePhosphate.contains(n)
+                        || n.contains("'") || n.contains("*")
+                }
                 guard isPolymerAminoAcid(r) else { return false }
-                return ResidueChemistry.backboneAtoms.contains(s.atomName(a))
+                return ResidueChemistry.backboneAtoms.contains(n)
             }
 
         case .helices, .sheets, .loops:
