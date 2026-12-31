@@ -54,6 +54,55 @@ extension Parser {
                                    "surface", "mesh", "cartoon", "ribbon"]
         let showing: Set<String> = ["show", "display", "draw"]
 
+        // `the N-terminal ten residues`, `the first ten residues`: the
+        // ends of a chain are its first and last residues, and a count
+        // may be spelled. Rewritten in place, on the tokens, so a chain's
+        // letter after it keeps its case.
+        let spelled = ["one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+                       "six": 6, "seven": 7, "eight": 8, "nine": 9,
+                       "ten": 10, "eleven": 11, "twelve": 12, "fifteen": 15,
+                       "twenty": 20, "thirty": 30, "fifty": 50]
+        for j in low.indices where j + 1 < low.count {
+            var end: String?
+            var from = j
+            switch low[j] {
+            case "first", "last": end = low[j]
+            case "n-terminal", "n-terminus": end = "first"
+            case "c-terminal", "c-terminus": end = "last"
+            case "terminal" where j >= 2 && low[j - 1] == "-":
+                if low[j - 2] == "n" { end = "first"; from = j - 2 }
+                if low[j - 2] == "c" { end = "last"; from = j - 2 }
+            default: break
+            }
+            guard let end, from >= 1, low[from - 1] == "the" else { continue }
+            let next = low[j + 1]
+            let count = spelled[next] ?? Int(next)
+            let nounAt = count == nil ? j + 1 : j + 2
+            guard nounAt < low.count,
+                  ["residues", "residue", "amino"].contains(low[nounAt])
+            else { continue }
+            // Nothing to do for `the first 10 residues` as written.
+            if from == j, spelled[next] == nil, low[j] == end,
+               low[nounAt] != "amino" { continue }
+            var after = nounAt + 1
+            if low[nounAt] == "amino", after < low.count,
+               ["acids", "acid"].contains(low[after]) { after += 1 }
+            let noun = (count ?? 1) == 1 && count == nil ? "residue" : "residues"
+            // The count is a NUMBER token: built from words it would be a
+            // name, and the phrase read as something called "the first 10
+            // residues".
+            var phrase = [Parser.w(end)]
+            if let count {
+                phrase.append(Token(kind: .number, raw: String(count),
+                                    lower: String(count),
+                                    value: Double(count), unit: nil))
+            }
+            phrase.append(Parser.w(noun))
+            t = Array(t[0..<(i + from)]) + phrase
+                + Array(t[(i + after)...])
+            return
+        }
+
         // `measure the RMSD without fitting`: a comparison, which reports
         // and moves nothing. Of the two structures, because none is named.
         if ["measure the rmsd without fitting", "report the rmsd without fitting",

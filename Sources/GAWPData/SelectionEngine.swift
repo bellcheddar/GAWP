@@ -286,15 +286,99 @@ public struct SelectionEngine {
         // §6 lists superlatives among the VAGUE TERMS requiring resolvers, so
         // without a ranking property this refuses rather than guessing which
         // five.
-        if let count = np.count, let n = count.number, n > 0 {
-            guard let property = rankingProperty else {
-                throw SelectionError.needsResolver(
-                    "\(count.superlative ?? "the top") \(n)")
+        //
+        // **`the first residue of chain I` SELECTED ALL OF CHAIN I —
+        // 2026-12-31.** The fix above read the count only when a NUMBER was
+        // written, so a superlative on its own fell through to `return
+        // base`: 171 atoms for one residue, the same plausible wrong answer
+        // with the number left off. `the first` and `the last` with no
+        // number are one.
+        //
+        // **AND `the first 10 residues` NEEDS NO PROPERTY.** It was refused
+        // as vague, and it is the least vague phrase in the list: residues
+        // have an order, the one the file gives them. With a property
+        // (`the first 5 residues by B-factor`) it is still a ranking.
+        if let count = np.count {
+            let inSequence = rankingProperty == nil
+                && (count.superlative == "the first"
+                    || count.superlative == "the last")
+                && (np.entity == .residues || np.entity == .atoms
+                    || np.entity == .chains)
+            let n = count.number
+                ?? ((inSequence || (rankingProperty != nil
+                                    && count.superlative != nil)) ? 1 : 0)
+            if n > 0 {
+                if inSequence {
+                    return inFileOrder(base, take: n, of: np.entity,
+                                       fromTheEnd:
+                                        count.superlative == "the last")
+                }
+                guard let property = rankingProperty else {
+                    throw SelectionError.needsResolver(
+                        "\(count.superlative ?? "the top") \(n)")
+                }
+                return try ranked(base, take: n, by: property,
+                                  granular: granular)
             }
-            return try ranked(base, take: n, by: property,
-                              granular: granular)
         }
         return base
+    }
+
+    /// The first or last `n` atoms, residues or chains of `base`, in the
+    /// order the file lists them.
+    ///
+    /// Residues are counted as DISTINCT residues — chain, author number,
+    /// insertion code — for the reason `ranked` gives: an ensemble has one
+    /// entry per model for each, and `the first 10 residues` of 1D3Z must
+    /// not be residue 1 ten times. Every copy of a chosen residue is
+    /// selected, so the answer is the same residues in every model.
+    private func inFileOrder(_ base: Selection, take n: Int, of entity: Entity,
+                             fromTheEnd: Bool) -> Selection {
+        let s = structure
+        var atoms = Array(base.atomIndices)
+        // **THE LAST RESIDUE OF A CHAIN IS NOT ITS LAST WATER.** A chain's
+        // waters and ligands carry its letter and follow it in the file, so
+        // the first cut answered `the last residue of chain I` with one
+        // oxygen. Where the selection holds residues of a polymer — the
+        // ones mmCIF numbers along the sequence — only those are counted.
+        // A file that numbers none (a PDB file read without SEQRES) is
+        // counted whole, as before.
+        if entity == .residues {
+            let polymer = atoms.filter { a in
+                let r = Int(s.atoms.residueIndex[a])
+                return r >= 0 && r < s.residues.count
+                    && s.residues[r].labelSeqID != nil
+            }
+            if !polymer.isEmpty { atoms = polymer }
+        }
+        let counted = Set(atoms)
+        if entity == .atoms {
+            let keep = Set(fromTheEnd ? atoms.suffix(n) : atoms.prefix(n))
+            return s.selection { keep.contains($0) }
+        }
+        func key(_ atom: Int) -> String? {
+            let r = Int(s.atoms.residueIndex[atom])
+            guard r >= 0, r < s.residues.count else { return nil }
+            let res = s.residues[r]
+            let chain = res.chainIndex >= 0 && res.chainIndex < s.chains.count
+                ? s.chains[res.chainIndex].authAsymID : ""
+            if entity == .chains { return chain }
+            return "\(chain)|\(res.authSeqID.map(String.init) ?? "?")|"
+                + (res.insCode ?? "")
+        }
+        var order: [String] = []
+        var seen = Set<String>()
+        for a in atoms {
+            guard let k = key(a), !seen.contains(k) else { continue }
+            seen.insert(k)
+            order.append(k)
+        }
+        let keep = Set(fromTheEnd ? order.suffix(n) : order.prefix(n))
+        return s.selection { atom in
+            guard counted.contains(atom), let k = key(atom)
+            else { return false }
+            return keep.contains(k)
+        }
     }
 
     /// The property a superlative ranks by, from the statement's
