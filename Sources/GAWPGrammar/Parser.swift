@@ -1495,8 +1495,18 @@ struct Parser {
                 // by a word that begins a noun phrase ends the list and is
                 // left for `conjoin`, which joins phrases. `chains A and B`
                 // is untouched: `B` begins nothing.
+                //
+                // **AND `H` BEGINS NOTHING EITHER, WHICH THE FIRST CUT GOT
+                // WRONG.** `h` is a synonym for the hydrogens, so `show
+                // chains A and H as cartoon` became chain A and the
+                // hydrogens — the heavy chain of every antibody. The
+                // training-set generator refuses to write a corpus with a
+                // target that does not parse back to itself, threw on that
+                // template, and the multi-turn set fell from 20,000 to
+                // 4,455: that is how it was found. One character after a
+                // chain is a chain.
                 if let sep = cur, sep.kind == .comma || sep.lower == "and",
-                   let after = peek(1),
+                   let after = peek(1), after.raw.count > 1,
                    after.lower == "the" || after.lower == "every"
                     || Self.beginsANounPhrase(after.lower) {
                     break

@@ -44,6 +44,9 @@ struct ConjoinedNamesTests {
     @Test("a list of chain names is still one phrase", arguments: [
         "select chains E and I", "select chains A, B and C",
         "select chain A and B", "select models 1 and 2",
+        // `h` is a word for the hydrogens, and H is the heavy chain.
+        "show chains A and H as cartoon", "select chains H, L and C",
+        "show chains L and H as surface in grey",
     ])
     func list(said: String) throws {
         let st = try Canon.parse(said)

@@ -32684,3 +32684,70 @@ morning: the session it was being cut in ended overnight.
 5. **GitHub** — `6caaaf74..a506f831`, nine commits, and tag `build-1.105`
    at `25833102`; both read back with `ls-remote`, which gives the same two
    hashes as `rev-parse` here.
+
+## Toward 95 in 100 — 87.6% of the merged corpus, and 1.106
+
+2026-12-31. Marc: *"Let's continue building toward the >95% target; only
+stop when you need input from me."* — with version 1.106 to carry an
+improvement in the whole corpus, in English, in PyMOL and in ChimeraX.
+
+| | n | 1.105 | now | dead | refused |
+|---|---:|---:|---:|---:|---:|
+| whole corpus | 1098 | 944 · 86.0% | **962 · 87.6%** | 38 | 98 |
+| `F323` | 323 | 99.1% | 99.1% | 2 | 1 |
+| `EN` | 442 | 77.1% | 80.8% | 29 | 56 |
+| `PML` | 171 | 88.3% | 88.9% | 4 | 15 |
+| `CXC` | 162 | 81.5% | 82.1% | 3 | 26 |
+
+Eighteen sentences moved to understood and none moved out, compared
+sentence by sentence with the 1.105 run. 693 are understood on their
+verb's own check, 109 are not made of atoms and are asked for the picture,
+12 cannot be asked on this machine, and 0 are silent. PyMOL and ChimeraX
+moved by one sentence each — “spectrum b, blue_white_red, chain E” and
+“stop” — and that is all the two of them had that a rule could reach:
+of the 41 literal commands still refused, all but a handful are declined
+by name with the reason GAWP does not do the thing.
+
+**What moved them.** Sixteen English, in four groups:
+
+| what | sentences | the check |
+|---|---:|---|
+| a list inside another clause, written as named steps | 5 | atom counts equal the steps typed by hand: 172, 302, 17, 195, and 246 = 41 × 6 from the file |
+| renaming a model, as a name for its atoms | 2 | the name holds the structure's 3,070 atoms |
+| a scale in named colours | 2 (+1 PyMOL) | 15.4% of the figure differs from the usual ramp; the picture is blue, white, red, and so is its key |
+| documentation English for sentences GAWP had | 7 | each on its verb's own check — RMSD without fitting, the centre of rotation, SASA excluding solvent, the density fit along the chain, density only near the model, backbone atoms beside the ribbon, hydrogen bonds for the ligand (29 drawn) |
+
+**Outside the corpus, and worth more than a point of it.**
+`select chain E and chain I` and `select ATP and MN` were refused; a user
+types both in the first minute. They join now — 3,070 = 2,899 + 171 and
+33 = 31 + 2 — and `select atoms named CA, CB in residue 72` is two atoms.
+The first cut of that change selected every alpha carbon in the structure
+for it; `OtherViewersWordsTests` failed within the hour and the cut was
+narrowed.
+
+**Three things that were wrong and looked right.**
+
+1. `hide the sticks of ATP` hid ATP — 31 atoms gone from the figure —
+   beside a report line saying the statement was not applied. Both lines
+   came from one run; I had read past the pair before. Spheres put on ATP
+   and taken off are now 0.000% from the base render (1.192% while on),
+   and disabling the branch fails four expectations.
+2. `use the default style` is not a sentence that works: there is no such
+   sheet and the CLI says NOT FOUND. One refusal recommended it and one
+   translation produced it. Found by running the sentence I was about to
+   translate a third command into.
+3. The app's fingerprint of "did this statement change anything" could
+   not see the map colour, the label colour or a scale's colours.
+
+**Sized, and not built.** The atoms on show: five separate walks over the
+script resolve a statement, and the default look hides the water in a line
+four of them never see. A transparent ground and a pixel size: the export
+pipeline, in the CLI and in the app, whose export shares the viewport
+drawable and cannot be looked at with the screen off. An orthographic
+camera and a field of view. The mesh's line width. Each is a feature, and
+accepting the words without one would move a sentence from refused to
+dead.
+
+**For Marc.** Two sentences name `C5'` in residue 4 of chain I; chain I of
+1ATP begins at residue 5 and is a peptide. They are wrong about the
+fixture, not about their source, so they are left dead and asked about.

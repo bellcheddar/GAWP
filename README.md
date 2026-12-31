@@ -207,7 +207,7 @@ decides what a word means, and never sees a structure.
 
 | | |
 |---|---|
-| **1. The parser tries first** | Canonical English parses with no model at all. 86% of a 1098-sentence corpus takes this path, in microseconds |
+| **1. The parser tries first** | Canonical English parses with no model at all. 88% of a 1098-sentence corpus takes this path, in microseconds |
 | **2. If it does not parse** | The sentence goes to the on-device model with GAWP's own vocabulary in the prompt — the 27 verbs, the nouns, the styles |
 | **3. The model proposes** | One line of canonical English. Nothing else; it is not asked to explain or to chat |
 | **4. The real parser checks it** | The same parser from step 1. A proposal that does not parse is discarded, not shown |
@@ -700,7 +700,7 @@ plane is a property of the camera and no noun could carry it.
 | **`show`** | Draws something, in a style | `show the ligand as sticks` |
 | **`hide`** | Stops drawing it | `hide the water` |
 | **`clip`** | A slab of depth, centred on what you are looking at | `clip the view to 12 Å` |
-| **`colour`** | Colours a selection, flat or by a property | `colour the protein by B-factor` |
+| **`colour`** | Colours a selection, flat or by a property, on a scale whose colours you can name | `colour the protein by B-factor`, `colour the protein by B-factor from blue to red` |
 | **`select`** | Marks atoms without changing how they look | `select residues within 5 Å of the ATP` |
 | **`call`** | Names a selection so you can reuse it | `call that the active site` |
 | **`count`** | Answers a number | `count the waters near the ligand` |
@@ -768,13 +768,13 @@ would type, and the literal commands PyMOL and ChimeraX users already know:
 
 | | | |
 |---|---|---|
-| **understood** | **86.0%** | it parsed, **and GAWP did it** |
-| &nbsp;&nbsp;· of those, a selection resolved | 250 | what it names was found in a real structure |
-| &nbsp;&nbsp;· of those, the verb's own check | 682 | a number came back, the picture moved, a file arrived, a name was bound |
+| **understood** | **87.6%** | it parsed, **and GAWP did it** |
+| &nbsp;&nbsp;· of those, a selection resolved | 257 | what it names was found in a real structure |
+| &nbsp;&nbsp;· of those, the verb's own check | 693 | a number came back, the picture moved, a file arrived, a name was bound |
 | &nbsp;&nbsp;· of those, not checkable here | 12 | each with its reason in the harness output |
-| **refused** | 10.2% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
-| **dead** | **3.8%** | it parsed, and GAWP did not do it |
-| &nbsp;&nbsp;· of those, GAWP said so | 42 | in a line that names what is missing |
+| **refused** | 8.9% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
+| **dead** | **3.5%** | it parsed, and GAWP did not do it |
+| &nbsp;&nbsp;· of those, GAWP said so | 38 | in a line that names what is missing |
 | **silently wrong** | **0** | — |
 
 **One number hides which part moved, so every sentence carries where it
@@ -783,9 +783,9 @@ came from** and the same run reports each origin:
 | origin | n | understood | dead | refused |
 |---|---:|---:|---:|---:|
 | `F323` — one author's sentences; the grammar was tuned on these | 323 | 99.1% | 2 | 1 |
-| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 77.1% | 33 | 68 |
-| `PML` — the literal PyMOL command | 171 | 88.3% | 4 | 16 |
-| `CXC` — the literal ChimeraX command | 162 | 81.5% | 3 | 27 |
+| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 80.8% | 29 | 56 |
+| `PML` — the literal PyMOL command | 171 | 88.9% | 4 | 15 |
+| `CXC` — the literal ChimeraX command | 162 | 82.1% | 3 | 26 |
 
 The first row is a regression figure: those sentences have been in view
 since 2026-11-27 and nearly all of them work. The other three are the ones
@@ -1195,6 +1195,17 @@ GAWP_SKIP_PERF=1 swift test   # skips the GPU timing tests, which need the GPU
 Only what a user would notice. Builds that carried nothing but release
 plumbing are folded into their neighbour.
 
+**1.106** — 87.6 in 100 of the 1098 sentences, and 80.8 of the plain-English
+ones. A scale takes the colours you name:
+`colour the protein by B-factor from blue to white to red`, which is also
+how PyMOL's “spectrum b, blue_white_red” is now read. Phrases join whatever they begin with —
+`select chain E and chain I`, `show ATP and MN as spheres` — where the
+second chain or the second code used to end the sentence. A list inside
+another clause (“select the arginines and lysines in helices”) is written
+out as the two or three statements that say it, the way a PyMOL line is.
+And one picture that was wrong is right: `hide the sticks of ATP` hid the
+ligand, where it now takes the sticks off.
+
 **1.105** — GAWP now does 86 in 100 of the 1098 sentences it is measured
 against, up from 81, and 77 in 100 of the plain-English ones. A question
 gets an answer instead of a search for atoms: `show the version`, `show the
@@ -1355,18 +1366,22 @@ project thinks it owes next, in roughly the order they matter.
 - [ ] **The same bands, on other people's sentences — and 95% of all of
       them.** The target, set on 2026-12-30, is for GAWP to do more than 95
       in 100 of the whole 1098-sentence corpus; it is an aim and not a gate,
-      and it stands at 86.0%. Of 442 plain-English sentences drawn from the
-      PyMOL and ChimeraX documentation GAWP does 77.1%, refuses 15.4% and
-      parses-but-does-not-do 7.5%; of the 333 literal commands beside them
-      it does 85.0% — 88.3% of PyMOL's and 81.5% of ChimeraX's. Since 1.104
-      a question has an answer (`show the version`, `show the views`, `show
-      the structure information`), two loaded structures can be named by
-      number (`align model 2 to model 1`), and the map and the labels take
-      a colour (`colour the map in red`, `colour the labels in red`). What
-      is left clusters: splitting, renaming and combining objects; a
-      transparent ground and a window size; selections by what is on show;
-      a selection grown or shrunk by a bond; and a list inside the target
-      of another clause. Each needs something built, not a rule.
+      and it stands at 87.6%. Of 442 plain-English sentences drawn from the
+      PyMOL and ChimeraX documentation GAWP does 80.8%, refuses 12.7% and
+      parses-but-does-not-do 6.6%; of the 333 literal commands beside them
+      it does 85.6% — 88.9% of PyMOL's and 82.1% of ChimeraX's. Since 1.105
+      a scale takes named colours
+      (`colour the protein by B-factor from blue to red`), chains and
+      component codes join with `and`, and a list
+      inside another clause's target is written out as named steps. What is
+      left is features, and each was sized this round and not built: a
+      selection by what is on show (five separate walks over the script
+      would each have to learn it); a transparent ground and a figure size
+      in pixels (the export pipeline, in the app and the CLI); going back
+      to the opening look (a style sheet is applied over the scene and
+      nothing takes one off); and splitting, renaming and combining
+      objects. Most of what the two viewers' commands still lack GAWP
+      declines by name, with the reason.
 - [ ] **Electrostatics.** `colour the surface by electrostatics` is one of
       the two dead sentences in the first corpus and it needs a Poisson–Boltzmann
       solver, not a grammar rule.
