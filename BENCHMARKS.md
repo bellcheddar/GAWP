@@ -32661,3 +32661,25 @@ other seven green — and that is where `show the biological assembly` was
 found reading as a question. Parity agrees on all seven scripts (7, 7, 6,
 64, 20, 171 and 15 statements) on a bundle built after the last source
 edit, and both audits exit 0.
+
+## 1.105 on four surfaces — and not submitted for review
+
+Marc, 2026-12-30: *"By the morning, I want a new build on TestFlight, gawp,
+and git, with all changes, including an updated README, committed and
+pushed."* It went out at about 13:30 UTC on 2026-12-31, not by the
+morning: the session it was being cut in ended overnight.
+
+1. **Notarized download** — `status: Accepted`; accepted, stapled, strict,
+   and the shipped zip round-trips. `build/dist/GAWP-1.105-notarized.zip`,
+   25,062,086 bytes, sha256 `1d9893e0…4a50de9a`, version read out of the
+   app inside the zip.
+2. **gawp.mdeller.com** — live. The page links `GAWP-1.105.zip` and says
+   version 1.105; `/download/GAWP-1.105.zip` and `/download/GAWP-latest.zip`
+   each answer 200 with a content-length of 25062086.
+3. **TestFlight** — build 105 is `VALID`, `IN_BETA_TESTING`, installable by
+   internal testers, read back from App Store Connect after the upload; the
+   package was `GAWP-1.105.pkg` and not a dry run.
+4. **App Store review** — not touched. Version 1.103 with build 103 is
+   still `WAITING_FOR_REVIEW`, read after the upload as before it.
+5. **GitHub** — pushed by `publish-github.sh`; the hashes are in the commit
+   that follows this one's push, read with `ls-remote`.
