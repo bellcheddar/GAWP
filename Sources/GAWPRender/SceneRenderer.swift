@@ -880,6 +880,24 @@ public enum SceneRenderer {
                                             max: r.upperBound)
                 }
             }
+            // **THE SCALE IN THE COLOURS THE SCRIPT NAMED.** `colour the
+            // protein by B-factor from blue to white to red`: the atoms'
+            // slots are unchanged — a position along the scale — and the
+            // scale they index is drawn in these colours, so the figure
+            // and its key are still one ramp. A property with no
+            // continuous scale has no colours to rename, and says so.
+            if let hues = scene.colourRampHues[key] {
+                let named = hues.compactMap { try? ColourParser.parse($0) }
+                if named.count == hues.count,
+                   let ramp = shown?.inColours(named, named: hues) {
+                    shown = ramp
+                } else {
+                    notify("colour    `from \(hues.joined(separator: " to "))`"
+                           + " NOT APPLIED to \(key): \(property) is not "
+                           + "drawn on a continuous scale, so there are no "
+                           + "scale colours to name")
+                }
+            }
             // **THE KEY AND THE FIGURE ARE NOW ONE RAMP, not two.**
             //
             // `ColourScheme` emits indices into 64 slots that hold

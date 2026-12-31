@@ -544,13 +544,16 @@ enum ChimeraXDialect {
                     + "along \(ax)"]
 
         case "stop":
-            // `FamiliarSpellingsTests`: `stop` on its own stays refused,
-            // because §4's verb list is closed and a bare `stop` has no
-            // object to say what should. The refusal can at least name
-            // the sentence.
+            // **ChimeraX's `stop` IS `spin nothing`, SINCE 2026-12-31.** It
+            // halts whatever is moving, and in GAWP the only motion is a
+            // spin. This refused, with a message naming the sentence to
+            // type instead — while `stop the motion`, the same request in
+            // English, had been read as that sentence all along. The
+            // PARSER still has no verb `stop`: `stop the ligand` and `stop
+            // the export` are refused, as `FamiliarSpellingsTests` pins,
+            // and only the bare command is read here.
             guard r.atEnd else { return nil }
-            throw refuse("it halts whatever is moving. In GAWP the only "
-                + "motion is a spin, and the sentence is `stop spinning`.")
+            return ["spin nothing"]
 
         case "clip", "~clip":
             if name == "~clip" || r.low == "off" {

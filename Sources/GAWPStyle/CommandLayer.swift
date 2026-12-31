@@ -594,6 +594,12 @@ public struct SceneState: Sendable {
     /// because the script says one thing and the image does another.
     public private(set) var colourRanges: [String: ClosedRange<Float>] = [:]
 
+    /// The colours the script named for a continuous scale, low to high:
+    /// `colour the protein by B-factor from blue to white to red`. Read by
+    /// `SceneRenderer`, where the figure's one scale is chosen, and by
+    /// nothing else — the legend and the palette are drawn from that scale.
+    public private(set) var colourRampHues: [String: [String]] = [:]
+
     /// `colour NOUN by PROPERTY`, keyed the same way.
     ///
     /// The scene tracked only `in COLOUR`, so `colour the protein by chain`
@@ -1358,6 +1364,17 @@ public struct SceneState: Sendable {
                     }
                 } else {
                     colourRanges.removeValue(forKey: key)
+                }
+                // The scale's own colours ride on the same clause, as
+                // operands after the property. A number is a bound, which
+                // the lines above have taken.
+                let named = Array(m.operands.dropFirst())
+                if named.count >= 2,
+                   named.allSatisfy({ Float($0) == nil }) {
+                    colourRampHues[key] = named
+                    colourRanges.removeValue(forKey: key)
+                } else {
+                    colourRampHues.removeValue(forKey: key)
                 }
             }
         default:

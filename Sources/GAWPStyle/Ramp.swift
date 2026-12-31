@@ -227,6 +227,26 @@ public struct Ramp: Sendable, Equatable {
     /// nothing because the default makes the call legal. The test was green
     /// the whole time because it measured the CONSTANT and the figure is
     /// drawn from a COPY.
+    /// This ramp's range, units and threshold in the colours a script
+    /// named, evenly spaced from low to high. Nil for a ramp that is not a
+    /// continuous scale: bands and categories are a convention, and their
+    /// colours are the meaning.
+    public func inColours(_ colours: [Colour], named: [String]) -> Ramp? {
+        guard kind == .sequential || kind == .diverging,
+              colours.count >= 2 else { return nil }
+        let stops = colours.enumerated().map { n, c in
+            RampStop(t: Float(n) / Float(colours.count - 1), colour: c)
+        }
+        var copy = Ramp(name: name, kind: .sequential, stops: stops,
+                        bands: [], domain: domain, centre: nil,
+                        units: units,
+                        convention: named.joined(separator: " to ")
+                            + ", as the script names them",
+                        threshold: threshold)
+        copy.selectProperty = selectProperty
+        return copy
+    }
+
     public func withDomain(min lo: Float, max hi: Float) -> Ramp {
         var copy = Ramp(name: name, kind: kind, stops: stops, bands: bands,
                         domain: (lo, hi), centre: centre, units: units,

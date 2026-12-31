@@ -409,12 +409,21 @@ struct ResidueCodeAndNumberTests {
     /// **AND `stop` ON ITS OWN STAYS REFUSED.** §4 is a closed verb list,
     /// and a rewrite that turns any `stop …` into a spin statement would
     /// answer `stop the ligand` by stopping a spin nobody started.
+    ///
+    /// **THE BARE COMMAND LEFT THIS LIST ON 2026-12-31.** `stop` alone is
+    /// ChimeraX's command for halting whatever is moving, the ChimeraX
+    /// reader takes it, and GAWP's only motion is a spin — so it is `spin
+    /// nothing`, as `stop the motion` already was. With an object it is
+    /// still nobody's verb.
     @Test("stop is not a verb for anything else")
     func stopIsNotAVerb() throws {
-        for line in ["stop", "stop the ligand", "stop the export"] {
+        for line in ["stop the ligand", "stop the export"] {
             #expect((try? render(line)) == nil,
                     "`\(line)` was given a meaning")
         }
+        #expect(try render("stop") == "spin nothing")
+        #expect(try ForeignCommand.read("stop")?.dialect == "ChimeraX")
+        #expect(try ForeignCommand.read("stop the ligand") == nil)
     }
 
     /// **A JOINED MODIFIER AND A NEGATED NOUN**, both read as names before.

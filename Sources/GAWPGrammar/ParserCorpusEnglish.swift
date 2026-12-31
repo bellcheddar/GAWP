@@ -77,6 +77,50 @@ extension Parser {
             return
         }
 
+        // `color the residues by their B-factors with a blue white red
+        // spectrum`: the scale's colours, said as a palette. Written as
+        // `by B-factor from blue to white to red`. The noun at the end is
+        // required, so `with a red outline` is nobody's ramp.
+        if first.lower == "colour" || first.lower == "color",
+           let by = t[i...].firstIndex(where: { $0.lower == "by" }),
+           let w = t[by...].firstIndex(where: {
+               $0.lower == "with" || $0.lower == "using"
+           }), w + 3 < t.count,
+           ["spectrum", "ramp", "gradient", "scale", "palette"]
+               .contains(t[t.count - 1].lower) {
+            var k = w + 1
+            if ["a", "an", "the"].contains(t[k].lower) { k += 1 }
+            var hues: [Token] = []
+            var allColours = true
+            while k < t.count - 1 {
+                if t[k].kind == .comma || ["to", "and"].contains(t[k].lower) {
+                    k += 1
+                    continue
+                }
+                var p = self
+                p.i = k
+                if (try? p.matchColour()) != nil, p.i == k + 1 {
+                    hues.append(t[k])
+                } else {
+                    allColours = false
+                }
+                k += 1
+            }
+            if allColours, (2...5).contains(hues.count) {
+                var head = Array(t[0..<w])
+                if by + 1 < head.count, head[by + 1].lower == "their" {
+                    head.remove(at: by + 1)
+                }
+                var tail: [Token] = Parser.ws("from")
+                for (n, h) in hues.enumerated() {
+                    if n > 0 { tail += Parser.ws("to") }
+                    tail.append(h)
+                }
+                t = head + tail
+                return
+            }
+        }
+
         // `show the density fit along the chain`: the real-space
         // correlation of each residue with the map, which is a colouring.
         if ["show the density fit along the chain",

@@ -39,18 +39,20 @@ struct SpecExampleTests {
     /// Every entry is asserted to still fail below, so this list cannot
     /// outlive its reason — the same guard shape as `fromDirection`'s.
     static let knownUnparsable: [String: String] = [
-        // **A COLOUR-TO-COLOUR RAMP.** PyMOL spells this `spectrum count,
-        // blue_red`. GAWP has named ramps (`by rainbow`, `by pLDDT`) but no
-        // two-colour ramp built from a pair the author names, so there is
-        // nothing to canonicalise this into. Quoted in the 2026-12-19 log as
-        // the control proving `rewriteNToCTerminus` does not claim every
-        // `from … to …`.
+        // **A COLOUR-TO-COLOUR RAMP WITH NO PROPERTY.** PyMOL spells this
+        // `spectrum count, blue_red`. Since 2026-12-31 a scale's colours
+        // can be named — `colour the protein by B-factor from blue to red`,
+        // `NamedScaleTests` — but only for a property drawn on a
+        // continuous scale. With no property there is no scale: position
+        // along the chain is `by rainbow`, which is drawn from its own
+        // block of the palette. Quoted in the 2026-12-19 log as the control
+        // proving `rewriteNToCTerminus` does not claim every `from … to …`.
         //
-        // **DELETE THIS ENTRY** the day a two-colour ramp exists.
+        // **DELETE THIS ENTRY** the day `by rainbow` takes named colours.
         "colour the protein from blue to red":
-            "GAWP has named ramps but no author-named two-colour ramp, so "
-            + "there is nothing to canonicalise this into — GRAMMAR.md log "
-            + "2026-12-19",
+            "a scale's colours are named on a property (`by B-factor from "
+            + "blue to red`); with no property there is no scale to draw "
+            + "them on — GRAMMAR.md log 2026-12-19 and 2026-12-31",
 
         // **A CONJUNCT WITH NOTHING IN FRONT OF IT.** `nearby` takes its
         // referent from the conjunct before it, and here there is none, so

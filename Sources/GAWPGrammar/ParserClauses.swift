@@ -1182,6 +1182,39 @@ extension Parser {
                             kind: .byProperty,
                             canonical: "by \(prop) from \(a.raw) to \(b.raw)",
                             operands: [prop, a.raw, b.raw]))
+                    } else if isWord("from"), colourAhead(1) != nil {
+                        // **THE SCALE'S COLOURS, NAMED — 2026-12-31.**
+                        // `colour the protein by B-factor from blue to
+                        // red`, and PyMOL's `spectrum b, blue_white_red`,
+                        // which the PyMOL reader has written as this
+                        // sentence since it was built and been refused
+                        // for. Two to five colours, low to high; the
+                        // property keeps its range and its units, and the
+                        // figure's one continuous scale (STYLE.md §4 rule
+                        // ③) is drawn in the colours the author named.
+                        // `through` and `via` are read as `to`.
+                        let save = i
+                        i += 1
+                        var hues: [String] = []
+                        if let c = try matchColour() { hues.append(c) }
+                        while hues.count < 5, let w = cur,
+                              ["to", "through", "via"].contains(w.lower),
+                              colourAhead(1) != nil {
+                            i += 1
+                            if let c = try matchColour() { hues.append(c) }
+                        }
+                        if hues.count >= 2 {
+                            out.append(Modifier(
+                                kind: .byProperty,
+                                canonical: "by \(prop) from "
+                                    + hues.joined(separator: " to "),
+                                operands: [prop] + hues))
+                        } else {
+                            i = save
+                            out.append(Modifier(kind: .byProperty,
+                                                canonical: "by \(prop)",
+                                                operands: [prop]))
+                        }
                     } else {
                         out.append(Modifier(kind: .byProperty,
                                             canonical: "by \(prop)", operands: [prop]))
