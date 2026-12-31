@@ -260,7 +260,10 @@ struct ForeignCommandTests {
         "surface the protein",
         "enable shadows",
         "fit the model into the map",
-        "rename the model to kinase",
+        // `rename the model to kinase` left this list on 2026-12-31: it is
+        // still not ChimeraX, and it is now read as English that is two
+        // statements. `EnglishStepsTests` holds it.
+        "rename the view to front",
         // Found by the unit suite: lines GAWP writes into its own
         // scripts, which ChimeraX also means something by.
         "hide atoms",

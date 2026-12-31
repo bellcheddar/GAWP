@@ -244,6 +244,7 @@ struct Parser {
 
     mutating func parseStatement(raw: String) throws -> Statement {
         dropComplaintBeforeTheRequest()
+        rewriteCentreOfRotation()
         // Before anything asks what the first word is. `ParserSymmetry`.
         dropSetBeforeColour()
         // Another viewer's words for things GAWP has, before any rule that

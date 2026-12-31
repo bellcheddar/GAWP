@@ -99,7 +99,9 @@ public enum ForeignCommand {
         // nobody claims the line.
         var firstRefusal: ForeignLineRefused?
         for (dialect, reader) in [("PyMOL", PyMOLDialect.read),
-                                  ("ChimeraX", ChimeraXDialect.read)] {
+                                  ("ChimeraX", ChimeraXDialect.read),
+                                  // English that is several statements.
+                                  ("English", EnglishSteps.read)] {
             let out: ForeignOutput?
             do {
                 out = try reader(trimmed)

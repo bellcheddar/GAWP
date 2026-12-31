@@ -24,6 +24,25 @@ extension Parser {
         t.removeSubrange(i...comma)
     }
 
+    /// **BEFORE THE OTHER VIEWERS' WORDS**, which read `set` as a
+    /// setting and would take `set the center of rotation` for a colour.
+    ///
+    /// The camera turns about what it looks at, so the centre of rotation
+    /// is `look at` — as ChimeraX's `cofr` is already read.
+    mutating func rewriteCentreOfRotation() {
+        let low = t[i...].map(\.lower)
+        for lead in [["set", "the", "center", "of", "rotation", "to"],
+                     ["set", "the", "centre", "of", "rotation", "to"],
+                     ["set", "the", "center", "of", "rotation", "on"],
+                     ["set", "the", "centre", "of", "rotation", "on"]]
+        where low.count > lead.count
+            && Array(low.prefix(lead.count)) == lead {
+            t = Array(t[0..<i]) + Parser.ws("look at")
+                + Array(t[(i + lead.count)...])
+            return
+        }
+    }
+
     mutating func rewriteCorpusEnglish() {
         guard let first = cur else { return }
         let low = t[i...].map(\.lower)
@@ -34,6 +53,33 @@ extension Parser {
         let styles: Set<String> = ["dots", "sticks", "spheres", "lines",
                                    "surface", "mesh", "cartoon", "ribbon"]
         let showing: Set<String> = ["show", "display", "draw"]
+
+        // `measure the RMSD without fitting`: a comparison, which reports
+        // and moves nothing. Of the two structures, because none is named.
+        if ["measure the rmsd without fitting", "report the rmsd without fitting",
+            "calculate the rmsd without fitting",
+            "measure the rmsd without superposition"].contains(said) {
+            put("compare the two structures")
+            return
+        }
+
+        // `show the density fit along the chain`: the real-space
+        // correlation of each residue with the map, which is a colouring.
+        if ["show the density fit along the chain",
+            "show the fit to density along the chain",
+            "show the density fit per residue"].contains(said) {
+            put("colour the protein by RSCC")
+            return
+        }
+
+        // `measure the solvent accessible surface area excluding the
+        // solvent`: of everything that is not water.
+        if low.count >= 4, Array(low.suffix(3)) == ["excluding", "the", "solvent"]
+            || Array(low.suffix(2)) == ["excluding", "solvent"],
+           low.contains("area") || low.contains("sasa") {
+            put("compute SASA of atoms not in the water")
+            return
+        }
 
         // `color by chainbows`: PyMOL's word for a rainbow along each
         // chain, which is what its `util.chainbow` is already read as.
@@ -245,7 +291,9 @@ extension Parser {
                 .contains(what.map(\.lower).joined(separator: " ")) {
                 what = Parser.ws("the atoms")
             }
-            put("show the map with carve around", then: what)
+            // 2 Å is the carve the renderer uses when none is said, and
+            // `with carve around the atoms` alone is not applied.
+            put("show the map with 2 Å carve around", then: what)
             return
         }
 

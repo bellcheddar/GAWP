@@ -22,7 +22,12 @@ struct CorpusEnglishTests {
         ("show the surface only around the ligand",
          "show atoms within 5 Å of the ligand as surface"),
         ("show the density only near the model",
-         "show the map with carve around the atoms"),
+         "show the map with 2 Å carve around the atoms"),
+        ("measure the RMSD without fitting", "compare the two structures"),
+        ("set the center of rotation to the ligand", "look at the ligand"),
+        ("show the density fit along the chain", "colour the protein by RSCC"),
+        ("measure the solvent accessible surface area excluding the solvent",
+         "compute SASA of the atoms not in the water"),
         ("show the protein only in cartoon mode",
          "show the protein as cartoon"),
         ("show the interfaces between the chains", "show the interface"),
@@ -125,5 +130,49 @@ struct LabelColourSentenceTests {
     ])
     func reads(_ said: String, _ expected: String) throws {
         #expect(try Canon.parse(said).render() == expected)
+    }
+}
+
+@Suite("English that is several statements is written as the steps")
+struct EnglishStepsTests {
+
+    @Test("a list inside another clause is the named steps", arguments: [
+        ("select the arginines and lysines in helices",
+         ["select residues named ARG and LYS",
+          "call the selection the named residues",
+          "select the helices in the named residues"]),
+        ("select the sidechains of the phenylalanines and tyrosines",
+         ["select residues named PHE and TYR",
+          "call the selection the named residues",
+          "select the sidechains in the named residues"]),
+        ("select the CA atoms of residues 50 and 70 to 85",
+         ["select residues 50 and 70 to 85",
+          "call the selection the listed residues",
+          "select atoms named CA in the listed residues"]),
+        ("select the atoms within 3.8 Å of the lysine NZ atoms",
+         ["select residues named LYS",
+          "call the selection the named residues",
+          "select atoms named NZ in the named residues",
+          "call the selection the named atoms",
+          "select atoms within 3.8 Å of the named atoms"]),
+        ("rename the model to kinase",
+         ["select atoms", "call the selection kinase"]),
+    ])
+    func steps(said: String, want: [String]) throws {
+        let reading = try ForeignCommand.read(said)
+        #expect(reading?.sentences == want, "\(said)")
+        #expect(reading?.dialect == "English", "\(said)")
+        // Every step is a sentence the parser takes on its own.
+        for s in want { _ = try Canon.parse(s) }
+    }
+
+    @Test("one statement is left to the parser", arguments: [
+        "select the ligand", "select the helices in chain E",
+        "select the arginines", "select residues 50 and 70 to 85",
+        "select the sidechains of chain E", "rename the view to front",
+        "select atoms within 4 Å of the ligand",
+    ])
+    func alone(said: String) throws {
+        #expect(try ForeignCommand.read(said) == nil, "\(said)")
     }
 }

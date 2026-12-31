@@ -415,7 +415,7 @@ class Bench:
             if other:
                 also.append("load %s" % ("1ubq" if "1ubq" in other
                                          else other[0]))
-        if self.map and re.search(r"\b(map|density)\b", text) \
+        if self.map and re.search(r"\b(map|density|rscc)\b", text) \
                 and not loads:
             also.append("load %s" % self.map)
         return also

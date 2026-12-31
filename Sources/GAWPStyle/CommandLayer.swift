@@ -655,6 +655,35 @@ public struct SceneState: Sendable {
 
     /// `the labels`, `labels`, `all the labels` — the decoration itself
     /// rather than a thing that has one.
+    /// `the sticks of ATP` → (`sticks`, `ATP`): a style named WITH the
+    /// selection it is to come off.
+    ///
+    /// **FOUND 2026-12-31 BY READING TWO LINES OF ONE REPORT.** `hide the
+    /// sticks of ATP` printed *not applied — 'the sticks' is not an atom
+    /// selection* and, four lines on, *hide the sticks of ATP → 31 atoms*:
+    /// the scene hid the key, the engine resolved the key to the `of`
+    /// clause alone, and the ligand left the figure under a sentence that
+    /// asked for its sticks to. The style comes off the selection it was
+    /// put on, or nothing happens and the report says so; the atoms are
+    /// never hidden.
+    public static func styleOfSelection(_ key: String)
+        -> (style: String, of: String)? {
+        let words = key.split(separator: " ").map(String.init)
+        guard let at = words.firstIndex(where: {
+            ["of", "on", "from"].contains($0.lowercased())
+        }), at >= 1, at + 1 < words.count,
+              let style = namesAStyle(words[..<at].joined(separator: " "))
+        else { return nil }
+        return (style, words[(at + 1)...].joined(separator: " "))
+    }
+
+    /// A selection phrase as a style key is compared: case and a leading
+    /// article do not make two selections.
+    public static func bareKey(_ key: String) -> String {
+        let k = key.lowercased().trimmingCharacters(in: .whitespaces)
+        return k.hasPrefix("the ") ? String(k.dropFirst(4)) : k
+    }
+
     public static func namesTheLabels(_ key: String) -> Bool {
         let k = key.lowercased().trimmingCharacters(in: .whitespaces)
         return ["the labels", "labels", "all the labels", "all labels",
@@ -1233,6 +1262,15 @@ public struct SceneState: Sendable {
                 // that hid none of them.
                 return SceneEffect(verb: s.verb, line: line)
             }
+            if let part = Self.styleOfSelection(key) {
+                let want = Self.bareKey(part.of)
+                for k in styles.filter({
+                    $0.value == part.style && Self.bareKey($0.key) == want
+                }).map(\.key) {
+                    styles.removeValue(forKey: k)
+                }
+                return SceneEffect(verb: s.verb, line: line)
+            }
             hidden.insert(key)
         case .colour:
             // **`colour the background in white` IS THE FIGURE'S GROUND, NOT
@@ -1580,7 +1618,9 @@ public enum CommandLayer {
                 }
                 return Echo(utterance: utterance, lines: lines,
                             problem: nil, authoredWith: nil,
-                            notes: ["Read as \(reading.dialect)."]
+                            notes: [reading.dialect == "English"
+                                ? "That is \(lines.count) statements in GAWP."
+                                : "Read as \(reading.dialect)."]
                                 + reading.notes)
             }
         } catch let refused as ForeignLineRefused {

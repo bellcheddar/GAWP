@@ -592,6 +592,8 @@ public enum SceneRenderer {
             // looked perfect. Measured by rendering it — a scene is not a
             // figure, and my first test for this asserted the dictionary.
             if SceneState.namesAStyle(key) != nil { continue }
+            // `hide the sticks of ATP` takes a style off; it hides no atom.
+            if SceneState.styleOfSelection(key) != nil { continue }
             // The scale bar and the legend are switched by the scene and
             // drawn by the exporter; there are no atoms here to hide, and
             // "HID NOTHING" under a bar that has just gone is a wrong line.

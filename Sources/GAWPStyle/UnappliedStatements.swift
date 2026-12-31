@@ -229,7 +229,32 @@ extension UnappliedStatements {
         resolve: (Statement, ObjectPhrase, String?) -> EmptyOrCount
     ) -> [Notice] {
         var out: [Notice] = []
+        // Which selection each style was put on, so `hide the sticks of
+        // ATP` can be told from one naming a selection that never had
+        // them. `SceneState.apply` compares the same two keys.
+        var styled: [String: String] = [:]
         for st in statements {
+            if st.verb == .show, let t = st.object?.text,
+               let style = st.modifiers
+                .first(where: { $0.kind == .asStyle })?.operands.first {
+                styled[SceneState.bareKey(t)] = style
+            }
+            if st.verb == .hide, let t = st.object?.text,
+               let part = SceneState.styleOfSelection(t) {
+                let key = SceneState.bareKey(part.of)
+                if styled[key] == part.style {
+                    styled.removeValue(forKey: key)
+                } else {
+                    out.append(Notice(
+                        verb: "hide",
+                        reason: "`\(st.render())` — no `show \(part.of) as "
+                            + "\(part.style)` put them there. A style "
+                            + "comes off the selection it was put on; "
+                            + "`hide the \(part.style)` takes it off "
+                            + "everything, and nothing was hidden"))
+                }
+                continue
+            }
             let ground = SceneState.declaredGround(st)
             // **THE GROUND IS NOT AN ATOM SELECTION AND IS NOT A FAILURE.**
             // `colour the background in white` sets the figure's ground in
