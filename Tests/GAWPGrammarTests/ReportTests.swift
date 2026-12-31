@@ -224,3 +224,17 @@ struct LoadedByNumberTests {
         }
     }
 }
+
+/// `show the biological assembly` draws the assembly. It was a spelling
+/// of the assemblies report for a day, found only by the full suite.
+@Suite("a statement that draws is not a question")
+struct ReportIsNotAStatementTests {
+    @Test("showing the biological assembly is not a report")
+    func assembly() throws {
+        let st = try Canon.parse("show the biological assembly")
+        #expect(Report.kind(of: st) == nil)
+        #expect(st.render() == "show the biological assembly")
+        #expect(Report.kind(of: try Canon.parse("show the assemblies"))
+                    == .assemblies)
+    }
+}

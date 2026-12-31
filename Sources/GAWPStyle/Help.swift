@@ -71,6 +71,8 @@ enum Help {
         }
         if topic.hasPrefix("the ") { topic = String(topic.dropFirst(4)) }
         topic = topic.trimmingCharacters(in: .whitespaces)
+        // A word, not an abbreviation: `help c` is not `help colour`.
+        guard topic.count > 2 else { return topic }
         return GrammarVocabulary.verb(for: topic) ?? topic
     }
 

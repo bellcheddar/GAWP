@@ -17147,16 +17147,10 @@ struct CanvasWorkspace: View {
                     ViewportLabelOverlay(structure: structure,
                                          residues: labelled,
                                          notes: labelNotes,
-                                         // `show atoms with label size 9`:
-                                         // the canvas grows its labels by
-                                         // the same factor the file does.
                                          scale: sceneState.labelPoints
                                             / FigureSize.labelSize.usual,
-                                         // `colour the labels in red`.
-                                         ink: sceneState.labelColour
-                                            .flatMap {
-                                                try? ColourParser.parse($0)
-                                            },
+                                         ink: ViewportLabelOverlay.ink(
+                                            sceneState.labelColour),
                                          camera: { engine.overlayCamera },
                                          theme: theme)
                 }
@@ -19795,6 +19789,11 @@ struct ViewportLabelOverlay: View {
     var scale: Double = 1
     /// The colour the script asked for its labels; nil is the theme's.
     var ink: Colour? = nil
+    /// `colour the labels in red`, through the colour parser every other
+    /// colour goes through.
+    static func ink(_ name: String?) -> Colour? {
+        name.flatMap { try? ColourParser.parse($0) }
+    }
     let camera: () -> Camera
     let theme: Theme
 

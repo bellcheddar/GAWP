@@ -171,7 +171,10 @@ struct AppSurfaceTests {
             // AND THE CHOICE IS A SENTENCE. Without this the panel would be
             // the parameter dialog the tell refuses: a way to change the
             // figure that leaves no line behind it.
-            #expect(src.contains("onStatement(options.sentence)"),
+            // One line per thing chosen since 2026-12-30: the bar and the
+            // key are sentences of their own, said before the export.
+            #expect(src.contains("for line in options.statements(")
+                    && src.contains("onStatement(line)"),
                     "the panel's choice never reaches the script — §1")
         }
         // IT DECIDES NOTHING. `FigureOptions` owns every rule; the view may

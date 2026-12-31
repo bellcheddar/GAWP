@@ -278,7 +278,8 @@ struct BuildEightySevenTests {
         // two keys became tabs of one panel. Same rule, same force: both
         // keys are nil without a structure, so neither can sit over the
         // splash captioning three doors.
-        #expect(src.contains("colour: structure == nil ? nil"), "\(ungated)")
+        // …and since 2026-12-30 it is also nil when a script hid it.
+        #expect(src.contains("colour: structure == nil ||"), "\(ungated)")
         #expect(src.contains("map: structure == nil ? nil"), """
             the density key draws whenever a map was last shown, with no \
             test for a loaded structure, so it shows through the splash \

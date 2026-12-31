@@ -50,7 +50,9 @@ public enum Report: String, CaseIterable, Sendable {
                       "structure summary", "model summary"]),
         (.assemblies, ["assemblies", "biological assemblies",
                        "biological units", "bioassemblies",
-                       "biological assembly", "assembly information"]),
+                       // Not `biological assembly`: `show the biological
+                       // assembly` DRAWS it, and was read as a question.
+                       "assembly information"]),
     ]
 
     /// The report a phrase names, with or without `the`.
