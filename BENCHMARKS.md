@@ -32650,3 +32650,14 @@ another clause's target are each a feature.
 about 00:15 UTC with the corpus run unfinished, and was resumed at 11:12.
 Nothing in the working tree was lost; the build Marc asked for by the
 morning was not out by the morning.
+
+### The gate on it — 2026-12-31
+
+`./scripts/ci.sh` exit 0 on the first attempt after the fast suite's six
+were fixed: 3,844 tests, 0 failures, searched for by `grep` in the log and
+not read off its end; coverage agrees with the README at 86.0%. Before it,
+`test-fast.sh` was red on one bundle — GAWPStyleTests, six failures, the
+other seven green — and that is where `show the biological assembly` was
+found reading as a question. Parity agrees on all seven scripts (7, 7, 6,
+64, 20, 171 and 15 statements) on a bundle built after the last source
+edit, and both audits exit 0.
