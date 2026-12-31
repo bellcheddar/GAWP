@@ -32774,3 +32774,23 @@ Before it `test-fast.sh` was red on two bundles, and both were real:
 Parity agrees on all seven scripts (7, 7, 6, 64, 20, 171 and 15
 statements) on a bundle and a release binary built after the last source
 edit; both audits exit 0 (85 and 100 passed, 0 failed).
+
+## 1.106 on four surfaces — and not submitted for review
+
+Marc, 2026-12-31: *"version 1.106 with improved whole corpus, English,
+pymol and ChimeraX on all surfaces except Apple Store review."*
+
+1. **Download** — `GAWP-1.106.zip`, 25,085,136 bytes, notarised (Apple:
+   Accepted), stapled. The zip fetched back from
+   `gawp.mdeller.com/download/GAWP-latest.zip` has SHA-256
+   `3cd7b16f…ace416f1`, the digest in the manifest.
+2. **Site** — `deploy-site.sh` without `--provision`; the live page names
+   1.106 and the server's copy of the zip is the same size as the local.
+3. **TestFlight** — build 106 `VALID`, `IN_BETA_TESTING` for the internal
+   group, export compliance answered, the hand-written notes attached
+   (2,707 characters of 4,000).
+4. **App Store review** — not touched. `upload.sh` printed *listing NOT
+   updated — version 1.103 is WAITING_FOR_REVIEW*, and `asc.py submit` was
+   not run.
+5. **GitHub** — pushed with tag `build-1.106`; the hashes are in the push
+   commit's log.
