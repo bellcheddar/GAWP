@@ -292,7 +292,7 @@ struct ForeignCommandTests {
         ("molmap #2 10", "ChimeraX"),
         ("coulombic protein", "ChimeraX"),
         ("select down", "ChimeraX"),
-        ("select @@display", "ChimeraX"),
+        ("select @@idatm_type", "ChimeraX"),
         ("volume #1 level 0.9", "ChimeraX"),
     ])
     func refused(_ line: String, _ dialect: String) {

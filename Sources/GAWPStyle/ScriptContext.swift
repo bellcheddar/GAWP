@@ -41,11 +41,23 @@ enum ScriptContext {
         var pronoun: Selection?
         var selection: Selection?
         var names: [String: Selection] = [:]
+        // What the hides so far have left: see `SceneState.onShow`, whose
+        // rules these are. Atoms, like everything else in this walk.
+        let total = structure.atomCount
+        var visible = [Bool](repeating: true, count: total)
 
-        func bound() -> SelectionEngine {
+        // `asking` is false inside the walk for a phrase that does not
+        // mention visibility: the mask is every atom, and this walk is
+        // already the expensive one.
+        func bound(asking: Bool = true) -> SelectionEngine {
             var e = pronoun.map { plain.binding(pronounsTo: $0) } ?? plain
             if let selection { e = e.binding(selectionTo: selection) }
             for (name, atoms) in names { e.named[name] = atoms }
+            if asking {
+                e.onShow = Selection(
+                    universe: total,
+                    atoms: (0..<total).lazy.filter { visible[$0] })
+            }
             return e
         }
 
@@ -62,11 +74,20 @@ enum ScriptContext {
                 selection = nil
                 continue
             }
-            guard let sel = try? bound().resolve(
+            guard let sel = try? bound(
+                asking: SelectionEngine.mentionsVisibility(said)).resolve(
                 object, honouringRecord: st.bindings.first?.resolution)
             else { continue }
             pronoun = sel
             if st.verb == .select { selection = sel }
+            if st.verb == .show, !SceneState.isFigureStatement(st) {
+                for i in 0..<total where sel.contains(i) { visible[i] = true }
+            } else if st.verb == .hide,
+                      SceneState.namesAStyle(object.text) == nil,
+                      SceneState.styleOfSelection(object.text) == nil,
+                      !Furniture.names(object.text) {
+                for i in 0..<total where sel.contains(i) { visible[i] = false }
+            }
         }
         return bound()
     }

@@ -242,6 +242,10 @@ func executeScript(_ script: Script, to outPath: String,
     var scene = SceneState()
     var loaded: Structure?
     var frozenBindings = 0
+    // The opening look's own statements, as applied. A statement that
+    // asks what is on show has to be answered from them too: the script
+    // never says `hide the water`, and the figure has none.
+    var openingLook: [Statement] = []
     /// Every measurement this script made, in order, so the figure can
     /// draw them. See the note where they are appended.
     var measured: [MeasureResult] = []
@@ -460,8 +464,9 @@ func executeScript(_ script: Script, to outPath: String,
                          .compare, .export, .spin, .reResolve:
                         return nil
                     default:
-                        return (try? SelectionEngine(structure: st)
-                            .resolve(object))?.count
+                        return (try? scene.answeringVisibility(
+                            SelectionEngine(structure: st),
+                            for: object.text).resolve(object))?.count
                     }
                 }
                 print(ScriptReport.Line(
@@ -797,6 +802,7 @@ func executeScript(_ script: Script, to outPath: String,
                 for line in look.emit {
                     guard let parsed = try? Canon.parse(line) else { continue }
                     scene.apply(parsed)
+                    openingLook.append(parsed)
                     print("default   \(line)")
                 }
                 for (key, add) in look.graft { grafts[key] = add }
@@ -1023,8 +1029,10 @@ func executeScript(_ script: Script, to outPath: String,
             // is what is printed, and a disagreement between the two is
             // said out loud rather than drawn in silence.
             if statement.verb == .measure, let s = loaded,
-               let result = LoadDefaults.evaluate(
-                   statement, in: s, antecedent: scene.lastSelection) {
+               let result = scene.answering(statement, in: s, {
+                   LoadDefaults.evaluate(
+                       statement, in: s, antecedent: scene.lastSelection)
+               }) {
                 measured.append(result)
                 // **AND THE RESIDUES IT IS TO.** Marc, 2026-12-13. A
                 // dashed line to a ribbon has nothing nameable at its far
@@ -1124,8 +1132,10 @@ func executeScript(_ script: Script, to outPath: String,
             continue
         }
         if statement.verb == .measure, let s = loaded,
-           LoadDefaults.evaluate(statement, in: s,
-                                 antecedent: scene.lastSelection) == nil {
+           scene.answering(statement, in: s, {
+               LoadDefaults.evaluate(statement, in: s,
+                                     antecedent: scene.lastSelection)
+           }) == nil {
             // SHARED WITH THE APP, which said nothing at all here. One
             // sentence, one place, so the two binaries cannot explain the
             // same failure differently -- the rule this project already
@@ -1136,8 +1146,10 @@ func executeScript(_ script: Script, to outPath: String,
             continue
         }
         if statement.verb == .measure, let s = loaded,
-           let result = LoadDefaults.evaluate(
-               statement, in: s, antecedent: scene.lastSelection) {
+           let result = scene.answering(statement, in: s, {
+               LoadDefaults.evaluate(
+                   statement, in: s, antecedent: scene.lastSelection)
+           }) {
             var statement = statement
             // Likewise for a measurement: `re-resolve` replaces its record.
             statement.bindings = []
@@ -1555,7 +1567,8 @@ func executeScript(_ script: Script, to outPath: String,
             guard let s = loaded else { break }
             if let r = CountDispatch.evaluate(
                 statement, in: s,
-                after: Array(script.statements[..<statementIndex])) {
+                after: openingLook
+                    + Array(script.statements[..<statementIndex])) {
                 print("count     \(r.sentence)")
                 answeredAloud = true
             } else {
@@ -1579,7 +1592,9 @@ func executeScript(_ script: Script, to outPath: String,
             // would be the duplicate FFT I created and deleted on the same
             // afternoon, so this delegates rather than duplicates.
             guard let s = loaded else { break }
-            if let r = ComputeDispatch.evaluate(statement, in: s) {
+            if let r = scene.answering(statement, in: s, {
+                ComputeDispatch.evaluate(statement, in: s)
+            }) {
                 print("compute   \(r.line)")
             } else {
                 let kind = (statement.object?.text ?? "").lowercased()
@@ -2637,6 +2652,9 @@ func executeScript(_ script: Script, to outPath: String,
         var engine = SelectionEngine(structure: s)
         engine.selfName = memberOrder.first ?? s.id
         engine.peers = peerSet(members, alignments: alignments)
+        // `label the visible residues`: what the finished script has
+        // left in the figure. See `SceneState.onShow`.
+        engine.onShow = scene.onShow(in: s, engine: engine)
         let aspect = Float(plan.pixelWidth) / Float(height)
         let vp = camera.viewProjection(aspect: aspect)
         // From the SCENE's resolved keys, not the raw script lines.

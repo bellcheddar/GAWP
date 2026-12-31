@@ -291,6 +291,10 @@ struct PyMOLSelection {
     static let keywords: [String: FSel] = [
         "all": .all, "*": .all, "everything": .all,
         "none": .none,
+        // What the script's hides have left in the figure — read since
+        // 2026-12-31; see `SelectionEngine.onShow`.
+        "visible": .entity("the visible atoms"),
+        "v.": .entity("the visible atoms"),
         "hydro": .entity("hydrogens"), "hydrogens": .entity("hydrogens"),
         "h.": .entity("hydrogens"),
         "hetatm": .entity("heteroatoms"), "het": .entity("heteroatoms"),
@@ -328,7 +332,6 @@ struct PyMOLSelection {
         "formal_charge": "formal charges", "fc.": "formal charges",
         "text_type": "force-field types", "numeric_type": "force-field types",
         "stereo": "stereo labels", "p.": "atom properties",
-        "visible": "what is on screen", "v.": "what is on screen",
         "enabled": "which objects are enabled",
         "present": "atoms with coordinates in this state",
         "first": "the first atom of a set", "last": "the last atom of a set",

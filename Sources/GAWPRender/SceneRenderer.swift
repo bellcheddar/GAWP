@@ -568,6 +568,14 @@ public enum SceneRenderer {
             guard st.verb == .hide || st.verb == .show,
                   st.object != nil else { continue }
             let key = resolved
+            // **WHAT IS ON SHOW, AT THIS STATEMENT.** `hide the visible
+            // atoms` asks about the figure BEFORE it. Only when the
+            // phrase asks: the mask is every atom, per statement.
+            if SelectionEngine.mentionsVisibility(scene.names[key] ?? key) {
+                engine.onShow = Selection(
+                    universe: total,
+                    atoms: (0..<total).lazy.filter { visible[$0] })
+            }
             if st.verb == .show {
                 // `show atoms with outlines` is about the figure; see
                 // `SceneState.isFigureStatement`. It un-hid the waters.
@@ -663,6 +671,28 @@ public enum SceneRenderer {
             }
         }
         let inFigure = visible
+        // **AND FOR EVERYTHING RESOLVED BELOW — colours, styles, labels —
+        // what is on show is the finished figure.** Not the figure as it
+        // stood at each statement: those are resolved by phrase, in other
+        // walks, with no position to ask about. The two differ only when
+        // something is hidden or shown again AFTER the statement that
+        // asked, and then only on atoms that are hidden anyway or were
+        // not on show when it asked.
+        engine.onShow = Selection(
+            universe: total, atoms: (0..<total).lazy.filter { inFigure[$0] })
+        // The selection was resolved above, before there was a mask.
+        if let key = scene.selected, selectedAtoms.isEmpty,
+           SelectionEngine.mentionsVisibility(scene.names[key] ?? key) {
+            let text = scene.names[key] ?? key
+            if let object = try? Canon.parse("show \(text)").object,
+               let sel = resolving(object, text) {
+                for i in 0..<total where sel.contains(i) {
+                    selectedAtoms.append(i)
+                    let r = Int(structure.atoms.residueIndex[i])
+                    if r >= 0 { selectedResidues.insert(r) }
+                }
+            }
+        }
         // **WHAT THE EYE READS.**
         //
         // Taken here, with the hides applied and no style yet, because

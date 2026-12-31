@@ -10128,8 +10128,10 @@ struct ShellView: View {
                 note(FrozenRecords.note(for: st))
                 continue
             }
-            guard let result = LoadDefaults.evaluate(
-                st, in: s, antecedent: scene.scene.lastSelection) else {
+            guard let result = scene.scene.answering(st, in: s, {
+                LoadDefaults.evaluate(
+                    st, in: s, antecedent: scene.scene.lastSelection)
+            }) else {
                 // A measurement that cannot resolve is NOT recorded as a
                 // blank row. §3's frozen record is a claim about a number
                 // that exists; an empty row in the Sheet would look like a
@@ -10430,7 +10432,9 @@ struct ShellView: View {
             guard let st = try? Canon.parse(line), st.verb == .compute else {
                 continue
             }
-            if let r = ComputeDispatch.evaluate(st, in: s) {
+            if let r = scene.scene.answering(st, in: s, {
+                ComputeDispatch.evaluate(st, in: s)
+            }) {
                 note(r.line)
             } else {
                 // NAMED, not swallowed. A `compute` v1 has no answer for is
@@ -10586,7 +10590,11 @@ struct ShellView: View {
         // One list, shared with the two reporters — see
         // `Verb.objectIsNotAnAtomSelection`.
         if st.verb.objectIsNotAnAtomSelection { return nil }
-        guard let sel = try? SelectionEngine(structure: s).resolve(object) else {
+        // `answeringVisibility`: `select the visible atoms` is answered
+        // from what this scene's script has hidden so far.
+        guard let sel = try? scene.scene.answeringVisibility(
+            SelectionEngine(structure: s), for: object.text)
+            .resolve(object) else {
             return nil
         }
         return sel.count
@@ -11019,7 +11027,9 @@ struct ShellView: View {
         // worked — the largest single group — and the model saw none of
         // them, because parsing counted as understanding.
         do {
-            let sel = try SelectionEngine(structure: s).resolve(object)
+            let sel = try scene.scene.answeringVisibility(
+                SelectionEngine(structure: s), for: object.text)
+                .resolve(object)
             if sel.count == 0 {
                 note("`\(st.render())` changed nothing: "
                      + "`\(object.text)` selects no atoms in "
@@ -15679,7 +15689,8 @@ struct CanvasWorkspace: View {
         let selection: Selection
         if let phrase {
             guard let object = try? Canon.parse("select \(phrase)").object,
-                  let sel = try? SelectionEngine(structure: structure)
+                  let sel = try? sceneState.answeringVisibility(
+                      SelectionEngine(structure: structure), for: phrase)
                       .resolve(object) else {
                 onExportRefused("`export \(phrase) as \(format)` NOT "
                     + "WRITTEN — `\(phrase)` does not resolve to any atoms "
@@ -16383,7 +16394,8 @@ struct CanvasWorkspace: View {
         guard let object = try? Canon.parse("show \(text)").object else {
             return nil
         }
-        return try? SelectionEngine(structure: s).resolve(object)
+        return try? scene.answeringVisibility(
+            SelectionEngine(structure: s), for: text).resolve(object)
     }
 
     /// Which residues the script's `label` statements name.

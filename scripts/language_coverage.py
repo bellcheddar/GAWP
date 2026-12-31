@@ -126,6 +126,83 @@ def resolve_in_a_script(cli: str, structure: str, line: str) -> tuple[int, bool]
     return (0 if said else 1), said
 
 
+VISIBILITY = re.compile(r"\bthe (visible|hidden) (atoms|residues)\b")
+
+
+def resolve_on_show(cli: str, structure: str, line: str) -> tuple[int, bool]:
+    """Score a sentence about what is ON SHOW, after something is hidden.
+
+    `render` runs one statement with nothing hidden, where "the visible
+    atoms" is every atom and a reader that ignored the question entirely
+    would score the same. So the sentence is run in a script, after `hide
+    chain I` (and the opening look's own `hide the water`), three times:
+
+      A  as written
+      B  with the phrase replaced by the same set SPELLED OUT — `atoms not
+         in the water not in chain I`, or `the water and chain I` for what
+         is hidden — which is plain set algebra and asks nothing about the
+         scene
+      C  with the phrase replaced by `atoms`, everything
+
+    A must report the numbers B reports, and must not report the numbers C
+    reports. The second half is what makes the first worth having: if the
+    hide changed nothing about the answer, A, B and C all agree and this
+    returns a failure, not a pass.
+    """
+    import tempfile as _tf
+    m = VISIBILITY.search(line)
+    if not m:
+        return 0, False
+    spelled = ("the water and chain I" if m.group(1) == "hidden"
+               else "atoms not in the water not in chain I")
+    verb = line.split()[0]
+
+    def numbers(statement: str, phrase: str):
+        """The count the script reports for `phrase` after `statement`.
+
+        A `select` is asked for its selection; any other verb is asked to
+        have reported a line of its own, and then for the count of the
+        phrase it was given. (Not for the label's position or the like:
+        the opening look, and so the camera, depends on the words in the
+        script, and two spellings of one set were measured 12 pixels
+        apart for that reason alone.)
+        """
+        with _tf.TemporaryDirectory() as d:
+            path = os.path.join(d, "probe.gawp")
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write("load %s\nhide the water\nhide chain I\n%s\n" % (
+                    os.path.abspath(structure), statement))
+                fh.write("count atoms in selection\n" if verb == "select"
+                         else "count %s\n" % phrase)
+                fh.write("export at 160x120\n")
+            # `cli` is a relative path and the figure is written beside
+            # the script, so the script's directory is the working one.
+            r = subprocess.run([os.path.abspath(cli), "run", path],
+                               capture_output=True, text=True, timeout=300,
+                               cwd=d)
+        o = (r.stdout or "") + (r.stderr or "")
+        if "not applied" in o or "error:" in o or "NOT DRAWN" in o:
+            return None
+        lines = o.splitlines()
+        if verb != "select" and not any(
+                ln.startswith(verb + " ") for ln in lines):
+            return None
+        got = []
+        for ln in lines:
+            if ln.startswith("count "):
+                got += re.findall(r"\d+", ln)
+        return got or None
+
+    a = numbers(line, m.group(0))
+    if a is None:
+        return 0, True
+    b = numbers(line.replace(m.group(0), spelled), spelled)
+    c = numbers(line.replace(m.group(0), "atoms"), "atoms")
+    if a == b and a != c:
+        return 1, False
+    return 0, False
+
+
 def resolve(cli: str, structure: str, line: str, png: str) -> tuple[int, bool]:
     """(atoms selected, did GAWP say anything about selecting none).
 
@@ -357,7 +434,9 @@ def main() -> int:
         quiet_here = False
         not_atoms = False
         for l in selecting:
-            if needs_an_antecedent(l):
+            if VISIBILITY.search(l):
+                n, spoken = resolve_on_show(cli, structure, l)
+            elif needs_an_antecedent(l):
                 n, spoken = resolve_in_a_script(cli, structure, l)
             else:
                 n, spoken = resolve(cli, structure, l, png)

@@ -834,6 +834,26 @@ check 4.17 "a transparent figure regenerates transparent" \
   "written transparent" \
   $G regenerate "$T/4_17tg.png" "$T/4_17tg2.png"
 
+# **WHAT IS ON SHOW, in a script.** 2026-12-31. 1ATP is 3,070 atoms; the
+# opening look hides its 103 waters and the script hides chain I's 171, of
+# which 14 are waters already hidden: 2,810 are left. The second check is
+# what the first is not — everything hidden, by the same phrase.
+cat > "$T/4_17os.gawp" <<'EOF_OS'
+load fixtures/cif/1atp.cif
+hide chain I
+select the visible atoms
+count atoms in selection
+hide the visible atoms
+count the visible atoms
+export at 320x240 as png
+EOF_OS
+check 4.17 "the visible atoms are what the hides have left" \
+  "count     2810 atoms" \
+  $G run "$T/4_17os.gawp" --out "$T/4_17os.png"
+check 4.17 "…and hiding them leaves none" \
+  "count     0 atoms" \
+  $G run "$T/4_17os.gawp" --out "$T/4_17os.png"
+
 # §1.4's reference register: `call that the site`, then style the name. Four
 # statements passed in silence and the figure showed none of them.
 # §5.3's pronouns. `label them` failed with "nothing in this structure is

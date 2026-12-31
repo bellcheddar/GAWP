@@ -768,13 +768,13 @@ would type, and the literal commands PyMOL and ChimeraX users already know:
 
 | | | |
 |---|---|---|
-| **understood** | **88.7%** | it parsed, **and GAWP did it** |
-| &nbsp;&nbsp;· of those, a selection resolved | 260 | what it names was found in a real structure |
+| **understood** | **89.3%** | it parsed, **and GAWP did it** |
+| &nbsp;&nbsp;· of those, a selection resolved | 266 | what it names was found in a real structure |
 | &nbsp;&nbsp;· of those, the verb's own check | 702 | a number came back, the picture moved, a file arrived, a name was bound |
 | &nbsp;&nbsp;· of those, not checkable here | 12 | each with its reason in the harness output |
-| **refused** | 8.3% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
-| **dead** | **3.0%** | it parsed, and GAWP did not do it |
-| &nbsp;&nbsp;· of those, GAWP said so | 33 | in a line that names what is missing |
+| **refused** | 7.9% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
+| **dead** | **2.8%** | it parsed, and GAWP did not do it |
+| &nbsp;&nbsp;· of those, GAWP said so | 31 | in a line that names what is missing |
 | **silently wrong** | **0** | — |
 
 **One number hides which part moved, so every sentence carries where it
@@ -783,9 +783,9 @@ came from** and the same run reports each origin:
 | origin | n | understood | dead | refused |
 |---|---:|---:|---:|---:|
 | `F323` — one author's sentences; the grammar was tuned on these | 323 | 99.1% | 2 | 1 |
-| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 82.4% | 26 | 52 |
+| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 83.3% | 24 | 50 |
 | `PML` — the literal PyMOL command | 171 | 90.1% | 4 | 13 |
-| `CXC` — the literal ChimeraX command | 162 | 84.0% | 1 | 25 |
+| `CXC` — the literal ChimeraX command | 162 | 85.2% | 1 | 23 |
 
 The first row is a regression figure: those sentences have been in view
 since 2026-11-27 and nearly all of them work. The other three are the ones
@@ -1366,10 +1366,10 @@ project thinks it owes next, in roughly the order they matter.
 - [ ] **The same bands, on other people's sentences — and 95% of all of
       them.** The target, set on 2026-12-30, is for GAWP to do more than 95
       in 100 of the whole 1098-sentence corpus; it is an aim and not a gate,
-      and it stands at 88.7%. Of 442 plain-English sentences drawn from the
-      PyMOL and ChimeraX documentation GAWP does 82.4%, refuses 11.8% and
-      parses-but-does-not-do 5.9%; of the 333 literal commands beside them
-      it does 87.1% — 90.1% of PyMOL's and 84.0% of ChimeraX's. Since 1.105
+      and it stands at 89.3%. Of 442 plain-English sentences drawn from the
+      PyMOL and ChimeraX documentation GAWP does 83.3%, refuses 11.3% and
+      parses-but-does-not-do 5.4%; of the 333 literal commands beside them
+      it does 87.7% — 90.1% of PyMOL's and 85.2% of ChimeraX's. Since 1.105
       a scale takes named colours
       (`colour the protein by B-factor from blue to red`), chains and
       component codes join with `and`, and a list
@@ -1377,10 +1377,11 @@ project thinks it owes next, in roughly the order they matter.
       1.106, and not yet in a build: a script's own size in pixels is the
       figure's (`export at 1024x768`, at any shape, when it names no
       journal page); `export as png with a transparent background` writes
-      a figure with no ground, its edges carrying their own coverage; and
-      `select the first 10 residues` goes by the order of the sequence.
-      What is left is features: a selection by what is on show (five
-      separate walks over the script would each have to learn it); one
+      a figure with no ground, its edges carrying their own coverage;
+      `select the first 10 residues` goes by the order of the sequence;
+      and `select the visible atoms` is what the script's hides have left
+      in the figure, at the point in the script where it is asked.
+      What is left is features: one
       chain aligned onto another within a structure; going back to the
       opening look (a style sheet is applied over the scene and nothing
       takes one off); and movies, and splitting, renaming and combining

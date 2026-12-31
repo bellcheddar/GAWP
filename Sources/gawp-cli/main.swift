@@ -606,6 +606,11 @@ do {
             // the same walk as `ScriptContext`, kept incremental here
             // because a 1,500-line script cannot afford it per statement.
             var givenNames: [String: Selection] = [:]
+            // What the hides so far have left in the figure, for a phrase
+            // that asks (`select the visible atoms`). The rules are
+            // `SceneState.onShow`'s; this walk is incremental and that
+            // one is not, which is the only reason they are two.
+            var onShowNow = [Bool](repeating: true, count: s.atomCount)
             var cursor = 0
             let loadedNames = Set(script.statements
                 .filter { $0.verb == .load }
@@ -688,10 +693,29 @@ do {
                                     for: object.text, in: bound)
                                     .flatMap { try? Canon.parse(
                                         "select " + $0).object } ?? object
+                                if SelectionEngine.mentionsVisibility(
+                                    asked.text) {
+                                    bound0.onShow = Selection(
+                                        universe: s.atomCount,
+                                        atoms: (0..<s.atomCount).lazy
+                                            .filter { onShowNow[$0] })
+                                }
                                 let sel = try bound0.resolve(
                                     asked, honouringRecord: record)
                                 pronoun = sel
                                 if st.verb == .select { selection = sel }
+                                if st.verb == .hide {
+                                    for i in 0..<s.atomCount
+                                    where sel.contains(i) {
+                                        onShowNow[i] = false
+                                    }
+                                } else if st.verb == .show,
+                                          !SceneState.isFigureStatement(st) {
+                                    for i in 0..<s.atomCount
+                                    where sel.contains(i) {
+                                        onShowNow[i] = true
+                                    }
+                                }
                                 return .count(sel.count)
                             } catch let e as SelectionError {
                                 return .refused(e.description)
@@ -1359,6 +1383,10 @@ do {
         // the engine sees only the noun phrase, so a superlative cannot know
         // what to rank by unless the caller says.
         var engine = SelectionEngine(structure: structure)
+        // One statement and no script: nothing has been hidden, so
+        // everything loaded is on show. `run` is where a script's hides
+        // are read, and the coverage harness asks the question there.
+        engine.onShow = structure.selection { _ in true }
         engine.rankingProperty = statement.modifiers
             .first { $0.kind == .byProperty }?
             .canonical.replacingOccurrences(of: "by ", with: "")
@@ -1468,6 +1496,10 @@ do {
             phrase.hasPrefix("select ") ? phrase : "select " + phrase)
         guard let object = statement.object else { usage() }
         var engine = SelectionEngine(structure: structure)
+        // One statement and no script: nothing has been hidden, so
+        // everything loaded is on show. `run` is where a script's hides
+        // are read, and the coverage harness asks the question there.
+        engine.onShow = structure.selection { _ in true }
         engine.rankingProperty = statement.modifiers
             .first { $0.kind == .byProperty }?
             .canonical.replacingOccurrences(of: "by ", with: "")
@@ -3031,6 +3063,10 @@ do {
         // to know what to rank by unless the caller says. Without it `the top
         // 5 residues by B-factor` selected all 134 residues of ubiquitin.
         var engine = SelectionEngine(structure: structure)
+        // One statement and no script: nothing has been hidden, so
+        // everything loaded is on show. `run` is where a script's hides
+        // are read, and the coverage harness asks the question there.
+        engine.onShow = structure.selection { _ in true }
         engine.rankingProperty = statement.modifiers
             .first { $0.kind == .byProperty }?
             .canonical.replacingOccurrences(of: "by ", with: "")

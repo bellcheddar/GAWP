@@ -240,6 +240,60 @@ public struct SelectionEngine {
     private let gridCutoff: Float = 12.0
     private let grid: NeighbourGrid
 
+    /// **WHAT THE SCRIPT HAS LEFT IN THE FIGURE, at the point this engine
+    /// resolves for** — the atoms no `hide` has taken out, or a later
+    /// `show` has put back. Marc, 2026-12-31 (“Do them all”): `select the
+    /// visible atoms`, ChimeraX's `@@display`, PyMOL's `visible`.
+    ///
+    /// The engine reads a structure and nothing else, and what is on show
+    /// is a fact about the SCRIPT. So whoever resolves a statement hands
+    /// the answer in; nil means nobody did, and a phrase that asks is
+    /// refused by name rather than answered with every atom or with none.
+    /// `SceneState.onShow` computes it, by the walk the scene builder
+    /// does.
+    public var onShow: Selection? = SelectionEngine.ambientOnShow
+
+    /// **THE SAME ANSWER, FOR A VERB THAT BUILDS ITS OWN ENGINES.**
+    /// `measure` and `compute` resolve their operands several calls deep,
+    /// each with a bare engine, and know nothing of the script. Rather
+    /// than thread a parameter through every one of them, the caller that
+    /// does know sets this for the length of the call —
+    /// `SceneState.answering(_:in:_:)` — and an engine made inside it
+    /// starts with the answer. Task-local, so it cannot leak into another
+    /// statement or another thread.
+    @TaskLocal public static var ambientOnShow: Selection?
+
+    /// Whether a name asks about visibility, and what it asks. `the
+    /// visible atoms`, `visible`, `the displayed residues`, `the hidden
+    /// atoms`.
+    public static func visibility(_ lower: String)
+        -> (hidden: Bool, wholeResidues: Bool)? {
+        var words = lower.split(separator: " ").map(String.init)
+        while let w = words.first, ["the", "all", "any"].contains(w) {
+            words.removeFirst()
+        }
+        guard let first = words.first else { return nil }
+        let hidden: Bool
+        switch first {
+        case "visible", "displayed", "shown": hidden = false
+        case "hidden", "undisplayed", "invisible": hidden = true
+        default: return nil
+        }
+        switch words.dropFirst().joined(separator: " ") {
+        case "", "atoms", "atom": return (hidden, false)
+        case "residues", "residue": return (hidden, true)
+        default: return nil
+        }
+    }
+
+    /// Whether a phrase mentions visibility anywhere in it — the cheap
+    /// test a caller makes before paying for `onShow`.
+    public static func mentionsVisibility(_ phrase: String) -> Bool {
+        let low = phrase.lowercased()
+        return ["visible", "displayed", "shown", "hidden", "undisplayed",
+                "invisible"].contains(where: low.contains)
+    }
+
     public init(structure: Structure, named: [String: Selection] = [:],
                 peers: StructureSet? = nil, selfName: String? = nil,
                 secondary: SecondaryStructure? = nil, sasa: SASA? = nil) {
@@ -2497,6 +2551,34 @@ public struct SelectionEngine {
         let lower = text.lowercased()
 
         if let n = boundName(lower) { return n }
+
+        // **WHAT IS ON SHOW.** See `onShow`. Ahead of everything else: no
+        // structure has a chain, a component or a motif called `visible`,
+        // and before this the phrase fell to the last line of this
+        // function and was told nothing in the structure is called that.
+        if let asked = Self.visibility(lower) {
+            guard let onShow else {
+                throw SelectionError.couldNotResolveHere(
+                    "which atoms are on show depends on what the script has "
+                    + "hidden so far, and `\(text)` was read here without "
+                    + "the script. It can be selected, counted, shown, "
+                    + "hidden, coloured and labelled.")
+            }
+            // A residue is on show if any atom of it is, and hidden only
+            // if none is: `the residues that have atoms displayed`.
+            var residuesOnShow = Set<Int32>()
+            if asked.wholeResidues {
+                for i in 0..<s.atomCount where onShow.contains(i) {
+                    residuesOnShow.insert(s.atoms.residueIndex[i])
+                }
+            }
+            return s.selection { i in
+                let shown = asked.wholeResidues
+                    ? residuesOnShow.contains(s.atoms.residueIndex[i])
+                    : onShow.contains(i)
+                return shown != asked.hidden
+            }
+        }
 
         // **A MOTIF A DATABASE NAMED.** `ANNOTATION.md` §2's own examples:
         // `select the DFG motif`, `select 6.48`, `select CDR-H3`, `select

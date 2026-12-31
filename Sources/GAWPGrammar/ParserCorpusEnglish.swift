@@ -80,6 +80,51 @@ extension Parser {
             return
         }
 
+        // **WHAT IS ON SHOW, in the words people use for it.** `the
+        // atoms that are not displayed`, `the residues that have atoms
+        // displayed`, `the atoms on show`. The engine's words are `the
+        // visible atoms`, `the hidden atoms` and the same two for
+        // residues (`SelectionEngine.visibility`); these are spliced in
+        // token for token, so a number or a name elsewhere in the
+        // sentence keeps the token it was read as.
+        let on = ["displayed", "visible", "shown"]
+        var spellings: [([String], String)] = [
+            (["the", "atoms", "on", "show"], "the visible atoms"),
+            (["what", "is", "on", "show"], "the visible atoms"),
+            (["everything", "on", "show"], "the visible atoms"),
+            (["the", "atoms", "that", "are", "hidden"], "the hidden atoms"),
+            (["the", "residues", "that", "are", "hidden"],
+             "the hidden residues"),
+        ]
+        for word in on {
+            spellings += [
+                (["the", "atoms", "that", "are", "not", word],
+                 "the hidden atoms"),
+                (["the", "atoms", "not", word], "the hidden atoms"),
+                (["the", "atoms", "that", "are", word], "the visible atoms"),
+                (["the", "residues", "that", "have", "atoms", word],
+                 "the visible residues"),
+                (["the", "residues", "with", "atoms", word],
+                 "the visible residues"),
+                (["the", "residues", "with", word, "atoms"],
+                 "the visible residues"),
+                (["the", "residues", "that", "are", "not", word],
+                 "the hidden residues"),
+                (["the", "residues", "that", "are", word],
+                 "the visible residues"),
+            ]
+        }
+        // Longest first: `that are not displayed` before `that are …`.
+        for (said, means) in spellings.sorted(by: { $0.0.count > $1.0.count })
+        where low.count >= said.count {
+            for at in 0...(low.count - said.count)
+            where Array(low[at..<(at + said.count)]) == said {
+                t = Array(t[0..<(i + at)]) + Parser.ws(means)
+                    + Array(t[(i + at + said.count)...])
+                return
+            }
+        }
+
         // **A FIGURE WITH NO GROUND, however it is asked for.** `render
         // the image with a transparent background`, `save a transparent
         // background image`, `make the background transparent`, `use a

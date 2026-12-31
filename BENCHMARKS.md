@@ -32896,3 +32896,72 @@ gets. The command line was re-run after all three.
 - **Not fixed:** “give the figure a very light grey background” is read
   as light grey, with the word in front of it carried into the canonical
   line. The grammar has no such step of lightness.
+
+## Toward 95 in 100 — 89.3%: what is on show is a selection (not yet in a build)
+
+2026-12-31, the second cluster of Marc's “Do them all”. The design, and
+where it is positional and where it is not, is in `GRAMMAR.md` §14 under
+the same date.
+
+| | transparent ground | now |
+|---|---|---|
+| understood, of 1098 | 974 · 88.7% | **980 · 89.3%** |
+| dead (of those, silent) | 33 (0) | 31 (0) |
+| refused | 91 | 87 |
+| `F323` | 99.1% | 99.1% |
+| `EN` (442) | 82.4% | 83.3% |
+| `PML` (171) | 90.1% | 90.1% |
+| `CXC` (162) | 84.0% | 85.2% |
+
+Six up, none down: “select the visible atoms”, “select the displayed
+atoms”, “select the atoms that are not displayed”, “label the residues
+that have atoms displayed”, and ChimeraX's “select @@display” and “label
+@@display”. Two of the six had parsed before and selected nothing.
+
+**How they are scored.** Not through the one-statement path, where nothing
+is hidden and the phrase is every atom. Each is run in a script after
+`hide the water` and `hide chain I`, three times — as written, with the
+phrase spelled out as set algebra, and with the phrase replaced by
+everything — and must count what the second counts and not what the third
+does. With the positional engine made to answer every atom, the three
+forms tried all fail the check; restored, they pass.
+
+| check | result |
+|---|---|
+| on show after the opening look, 1ATP | 2,967 of 3,070 (103 waters hidden) |
+| after `hide chain I` as well | 2,810 on show, 260 hidden; 14 waters are in chain I |
+| `hide the visible atoms`, then count them | 0 |
+| a selection made before a later hide | keeps its 2,899 |
+| surface area over the visible atoms after `hide chain I` | 14,363 Å², chain E's to the Å² |
+| …over the hidden atoms | 1,210 Å², chain I's |
+| walk against the scene builder, 15 scripts | the same atoms in every one |
+| the walk's show rule broken | 2 of the 15 and a third test fail |
+| on-show suites | 15 tests pass |
+| fast suite | 7 bundles pass; `GAWPGrammarTests` failed 1 of 571 and passes on a rerun after the fix below |
+| parity, 7 scripts | all agree (7, 7, 6, 64, 20, 171, 15 statements) |
+| audits | 109 of 109 (two new) and 87 of 87 |
+| spec statements, spec examples, README against the log | pass; 89.3% |
+
+**Not measured in the app.** The session is locked. The picture goes
+through the scene builder, which the agreement test covers. The app's own
+statement-time paths — atoms affected, the “changed nothing” notice,
+coordinate export, `measure` and `compute` — call the same function and
+were compiled and not run.
+
+**Found on the way.**
+
+- An older test listed `select @@display` among the ChimeraX commands that
+  must be refused. It is read now; `select @@idatm_type`, which is still
+  refused by name, takes its place.
+- `compute the surface area for the visible atoms` answered that the
+  phrase “selects no atoms in this structure” — false, and the kind of
+  answer this feature exists to stop. `measure` and `compute` are handed
+  the answer now.
+- The first version of the corpus check compared a label's position
+  between two spellings of one set and found them 12 pixels apart: the
+  camera's opening frame depends on the script. It compares counts.
+- **Not fixed:** `mutate` refuses the phrase. A colour, style or label
+  drawn from it reads the finished figure, not the point in the script
+  where it was written; the two differ only on atoms hidden afterwards.
+  `select visible and chain E`, PyMOL's intersection, is read in English
+  as a union when typed without PyMOL's commas.

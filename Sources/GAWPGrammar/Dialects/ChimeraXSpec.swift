@@ -265,6 +265,11 @@ struct ChimeraXSpec {
             throw ForeignRefusal(why: "`\(tok)` tests a residue or model "
                 + "attribute, and GAWP's filters are on atoms")
         }
+        // `@@display`: the atoms that are drawn. GAWP's word for it is
+        // what the script's hides have left; see `SelectionEngine.onShow`.
+        if value.lowercased() == "display" {
+            return .entity("the visible atoms")
+        }
         for op in [">=", "<=", ">", "<"] {
             guard let r = value.range(of: op) else { continue }
             let key = value[value.startIndex..<r.lowerBound].lowercased()
