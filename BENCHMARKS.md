@@ -32751,3 +32751,26 @@ dead.
 **For Marc.** Two sentences name `C5'` in residue 4 of chain I; chain I of
 1ATP begins at residue 5 and is a peptide. They are wrong about the
 fixture, not about their source, so they are left dead and asked about.
+
+### The gate on it — 2026-12-31, second of the day
+
+`./scripts/ci.sh` exit 0 on the first attempt: 3,870 tests across 8
+bundles, 0 failures — searched for by `grep` in the log, not read off its
+end — and coverage agrees with the README at 87.6%, dead 38, silent 0.
+Before it `test-fast.sh` was red on two bundles, and both were real:
+
+- **GAWPCorpusTests** — the multi-turn training set came out at 4,455 of
+  20,000. `show chains A and H as cartoon` had become chain A and the
+  hydrogens, because the conjunction change ended a chain list at a word
+  that begins a noun phrase and `h` is one. The generator refuses to write
+  a target that does not parse back to itself and threw. One character
+  after a chain is a chain; all 26 letters swept in three sentence shapes,
+  and the new test cases fail with the fix stashed. The corpus has no such
+  sentence, so the coverage run could not have seen it.
+- **GAWPStyleTests** — the privacy policy said 1.105 and the release notes
+  still said 1.104: 1.105 went out with its notes unwritten, so TestFlight
+  testers read 1.104's. The notes for 106 cover both builds.
+
+Parity agrees on all seven scripts (7, 7, 6, 64, 20, 171 and 15
+statements) on a bundle and a release binary built after the last source
+edit; both audits exit 0 (85 and 100 passed, 0 failed).
