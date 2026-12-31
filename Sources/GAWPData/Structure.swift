@@ -337,7 +337,11 @@ public struct AtomTable: Sendable {
 public struct Structure: Sendable {
     public let id: String
     public let title: String?
-    public let atoms: AtomTable
+    /// Settable inside this module only, and by one function: `moving`.
+    /// A copy with some atoms somewhere else keeps every other field —
+    /// the cell, the header, the motifs — which rebuilding the value field
+    /// by field does not unless somebody remembers each one.
+    public internal(set) var atoms: AtomTable
     public let residues: [Residue]
     public let chains: [Chain]
     public let entities: [String: StructureEntity]

@@ -854,6 +854,27 @@ check 4.17 "…and hiding them leaves none" \
   "count     0 atoms" \
   $G run "$T/4_17os.gawp" --out "$T/4_17os.png"
 
+# **ONE CHAIN ONTO ANOTHER OF THE SAME STRUCTURE.** 2026-12-31. 1HVR is the
+# HIV protease dimer: two copies of one 99-residue chain. The centroids are
+# 21.60 Å apart in the file; with B fitted onto A they are 0.56 Å apart, and
+# a fit that was reported and not applied would leave them at 21.60.
+cat > "$T/4_17wa.gawp" <<'EOF_WA'
+load fixtures/cif/1hvr.cif
+align chain B to chain A
+measure the distance between chain A and chain B
+unalign chain B
+export at 320x240 as png
+EOF_WA
+check 4.17 "chain B of a dimer is fitted onto chain A" \
+  "RMSD 0.27 Å over 99 CA atoms, chains B→A · 922 atoms moved" \
+  $G run "$T/4_17wa.gawp" --out "$T/4_17wa.png"
+check 4.17 "…and its atoms are there" \
+  "-> 0.56 Å" \
+  $G run "$T/4_17wa.gawp" --out "$T/4_17wa.png"
+check 4.17 "…and unalign puts them back" \
+  "chain B — put back where the file has it" \
+  $G run "$T/4_17wa.gawp" --out "$T/4_17wa.png"
+
 # §1.4's reference register: `call that the site`, then style the name. Four
 # statements passed in silence and the figure showed none of them.
 # §5.3's pronouns. `label them` failed with "nothing in this structure is

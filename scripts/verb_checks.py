@@ -578,9 +578,55 @@ class Bench:
         told = [ln for ln in fresh
                 if ln.lower().startswith(tags) and "#" in ln
                 and not any(e in ln for e in echoes)]
+        if told and verb == "align":
+            moved = self.moved_within(canon)
+            if moved is not None:
+                return moved
         if told:
             return "did", told[0]
         return "silent", "the report gained no %s line with a number" % verb
+
+    WITHIN = re.compile(r"^align (.+?) to (.+?)( by their .*)?$")
+    LOADED_NAME = re.compile(
+        r"^([0-9][a-z0-9]{3}|model \d+|the (two|other) \w+|both \w+|#\d+)$",
+        re.I)
+
+    def moved_within(self, canon):
+        """`align chain I to chain E`: one part of a structure onto another.
+
+        The report's RMSD line is the same line an alignment of two loaded
+        structures prints, and that one moves nothing in the file's
+        coordinates. This one says atoms moved, so it is asked whether
+        they did: the distance between the two parts is measured in a
+        script with the statement and in one without, and must differ.
+        A fit computed and never applied reports the same RMSD and leaves
+        the distance where it was.
+
+        None when the statement is of two loaded structures.
+        """
+        m = self.WITHIN.match(canon[-1])
+        if not m or self.LOADED_NAME.match(m.group(1)) \
+                or self.LOADED_NAME.match(m.group(2)):
+            return None
+        ask = "measure the distance between %s and %s" % (m.group(1),
+                                                         m.group(2))
+
+        def distance(lines):
+            ok, report, _ = self.run(lines + [ask])
+            got = [ln for ln in report
+                   if ln.startswith("measure") and "->" in ln and "Å" in ln]
+            return got[-1].split("->")[1].split("Å")[0].strip() if ok and got \
+                else None
+
+        before, after = distance(canon[:-1]), distance(canon)
+        if before is None or after is None:
+            return "declined", ("the distance between the two could not be "
+                                "measured, so nothing says the atoms moved")
+        if before == after:
+            return "silent", ("it reported a fit, and %s is still %s Å from "
+                              "%s" % (m.group(1), after, m.group(2)))
+        return "did", ("%s was %s Å from %s and is %s Å after the fit"
+                       % (m.group(1), before, m.group(2), after))
 
     def camera(self, canon, pre=()):
         _, base_fig = self.base("displaced", DISPLACED)

@@ -144,12 +144,22 @@ public enum Aligner {
     public static func align(mobile: Structure, named mobileName: String? = nil,
                              to reference: Structure, named referenceName: String? = nil,
                              by selector: AtomSelector = .caAtoms,
+                             mobileResidues: Set<Int>? = nil,
+                             referenceResidues: Set<Int>? = nil,
                              frozen: String = Aligner.today()) throws -> Alignment {
         let mName = mobileName ?? mobile.id
         let rName = referenceName ?? reference.id
 
-        let mChains = polymerChains(mobile)
-        let rChains = polymerChains(reference)
+        // **A PART OF A STRUCTURE, 2026-12-31.** `align chain I to chain E`
+        // is one structure on both sides. The residue sets say which part
+        // of each side takes part: a chain with no residue in its set is
+        // not a candidate, and a residue outside it is not in the sequence.
+        func has(_ s: Structure, _ chain: Int, _ only: Set<Int>?) -> Bool {
+            guard let only else { return true }
+            return s.chains[chain].residues.contains { only.contains($0) }
+        }
+        let mChains = polymerChains(mobile).filter { has(mobile, $0, mobileResidues) }
+        let rChains = polymerChains(reference).filter { has(reference, $0, referenceResidues) }
         guard !mChains.isEmpty else { throw AlignError.noPolymerChains(structure: mName) }
         guard !rChains.isEmpty else { throw AlignError.noPolymerChains(structure: rName) }
 
@@ -162,7 +172,9 @@ public enum Aligner {
             for ri in rChains {
                 let (pairs, identity) = correspondence(
                     mobile: mobile, mobileChain: mi,
-                    reference: reference, referenceChain: ri)
+                    reference: reference, referenceChain: ri,
+                    mobileOnly: mobileResidues,
+                    referenceOnly: referenceResidues)
                 guard !pairs.isEmpty else { continue }
                 candidates.append(Candidate(m: mi, r: ri, score: identity, pairs: pairs))
             }
@@ -253,16 +265,20 @@ public enum Aligner {
     /// buys nothing. Distant homologues need a structural aligner, which is a
     /// different tool and a later task.
     static func correspondence(mobile: Structure, mobileChain: Int,
-                               reference: Structure, referenceChain: Int)
+                               reference: Structure, referenceChain: Int,
+                               mobileOnly: Set<Int>? = nil,
+                               referenceOnly: Set<Int>? = nil)
         -> ([ResiduePair], Float) {
         // Only observed residues can be superposed; an unobserved one has no
         // coordinates, so it is excluded from the sequence here rather than
         // silently contributing a zero.
         let mIdx = mobile.residues[mobile.chains[mobileChain].residues].indices.filter {
             mobile.residues[$0].isObserved && oneLetter(mobile.residues[$0].compID) != nil
+                && (mobileOnly?.contains($0) ?? true)
         }
         let rIdx = reference.residues[reference.chains[referenceChain].residues].indices.filter {
             reference.residues[$0].isObserved && oneLetter(reference.residues[$0].compID) != nil
+                && (referenceOnly?.contains($0) ?? true)
         }
         guard !mIdx.isEmpty, !rIdx.isEmpty else { return ([], 0) }
 
@@ -285,6 +301,24 @@ public enum Aligner {
     /// short termini and loops rather than long indels, and affine gaps would
     /// add a parameter without changing the answer.
     static func needlemanWunsch(_ a: [Character], _ b: [Character]) -> [(Int, Int)] {
+        // **THE SHORTER SEQUENCE IS PLACED INSIDE THE LONGER, 2026-12-31.**
+        //
+        // This was global at both ends: every residue of the longer one
+        // that the shorter does not reach was a gap, and each gap cost the
+        // same wherever it fell. So half a chain against the whole of an
+        // identical chain scored the same laid end to end as scattered
+        // along it, the traceback took the scattered one, and `align
+        // residues 1 to 50 of chain B to chain A` in the HIV protease
+        // dimer — a fit of a protein onto itself — reported 5.12 Å. It is
+        // 0.3 Å.
+        //
+        // The residues of the longer sequence before the shorter begins
+        // and after it ends are free. Gaps inside are charged as before,
+        // and the shorter is still aligned whole, so two sequences of one
+        // length align exactly as they did.
+        if a.count > b.count {
+            return needlemanWunsch(b, a).map { ($0.1, $0.0) }
+        }
         let n = a.count, m = b.count
         let match: Int32 = 2, mismatch: Int32 = -1, gap: Int32 = -2
         var score = [Int32](repeating: 0, count: (n + 1) * (m + 1))
@@ -295,10 +329,9 @@ public enum Aligner {
             score[i * (m + 1)] = Int32(i) * gap
             trace[i * (m + 1)] = 1
         }
-        for j in 1...max(m, 1) where m > 0 {
-            score[j] = Int32(j) * gap
-            trace[j] = 2
-        }
+        // The first row stays at zero: the longer sequence's leading
+        // residues cost nothing.
+        for j in 1...max(m, 1) where m > 0 { trace[j] = 2 }
         guard n > 0, m > 0 else { return [] }
 
         for i in 1...n {
@@ -315,8 +348,16 @@ public enum Aligner {
             }
         }
 
+        // And its trailing ones: the alignment ends wherever on the last
+        // row it scores best. Searched from the corner, taking only a
+        // strictly better cell, so equal lengths end at the corner and the
+        // answer does not depend on anything but the two sequences.
+        var end = m
+        for j in stride(from: m - 1, through: 1, by: -1)
+        where score[n * (m + 1) + j] > score[n * (m + 1) + end] { end = j }
+
         var out: [(Int, Int)] = []
-        var i = n, j = m
+        var i = n, j = end
         while i > 0 && j > 0 {
             switch trace[i * (m + 1) + j] {
             case 0: out.append((i - 1, j - 1)); i -= 1; j -= 1
@@ -406,5 +447,30 @@ public struct PlacedStructure: Sendable {
         attrs = RenderAttributes(positionRadius: pr, colourIndex: attrs.colourIndex,
                                  visible: attrs.visible, ramp: attrs.ramp)
         return attrs
+    }
+}
+
+
+// MARK: - one part of a structure onto another part of it
+
+extension Structure {
+    /// This structure with some of its atoms carried through a rigid
+    /// transform, and everything else as it was.
+    ///
+    /// `PlacedStructure` moves a whole structure at draw time and leaves
+    /// the coordinates alone, which is why `unalign` is exact. A part of a
+    /// structure cannot be placed that way — there is one structure and
+    /// one placement — so the atoms themselves move, and what restores
+    /// them is replaying the script from the file without the statement
+    /// (`MutationDispatch`), not an inverse applied to moved numbers.
+    public func moving(_ which: Selection, by transform: Transform) -> Structure {
+        var out = self
+        for i in which.atomIndices {
+            let p = transform.apply(x: atoms.x[i], y: atoms.y[i], z: atoms.z[i])
+            out.atoms.x[i] = p.x
+            out.atoms.y[i] = p.y
+            out.atoms.z[i] = p.z
+        }
+        return out
     }
 }

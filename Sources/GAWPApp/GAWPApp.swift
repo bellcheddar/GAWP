@@ -5722,12 +5722,18 @@ struct ShellView: View {
     /// figure down with it.
     private func applyMutations() {
         guard let pristine else { return }
+        // A mutation, or one part of the structure aligned onto another
+        // (`align chain I to chain E`, 2026-12-31) — the two things that
+        // replace atoms. An alignment of two loaded structures is neither:
+        // it is a placement, and `MutationDispatch.concerns` leaves it out.
         let lines = scene.scene.script.compactMap { line -> Statement? in
-            guard let st = try? Canon.parse(line), st.verb == .mutate
+            guard let st = try? Canon.parse(line),
+                  [Verb.mutate, .align, .unalign].contains(st.verb)
             else { return nil }
             return st
         }
-        guard !lines.isEmpty else {
+        guard MutationDispatch.concerns(lines, in: pristine,
+                                        loaded: memberOrder) else {
             // **A GUARD THAT COULD NOT FIRE FOR HALF THE MUTATIONS GAWP
             // MAKES.** It compared ATOM COUNTS, and a substitution of the
             // same size changes none: `mutate residue 45 of chain A to LEU`
@@ -5762,7 +5768,7 @@ struct ShellView: View {
         // carried over rather than rewritten.
         let outcome = MutationDispatch.apply(
             scene.scene.script.compactMap { try? Canon.parse($0) },
-            to: pristine)
+            to: pristine, loaded: memberOrder)
         let current = outcome.structure
         let changed = outcome.changed
         for reason in outcome.refusals { problem(reason) }
@@ -10327,6 +10333,14 @@ struct ShellView: View {
                     continue
                 }
                 let mobile = object.text, reference = target
+                // **BOTH SIDES IN THIS STRUCTURE.** Not a placement of one
+                // loaded structure on another: the atoms move, and
+                // `applyMutations` has moved them and said so.
+                if let s = pristine,
+                   MutationDispatch.within(st, in: s,
+                                           loaded: memberOrder) != nil {
+                    continue
+                }
                 // LOUD WHEN A NAME WAS NEVER LOADED. Aligning onto something
                 // the script never loaded is a mistake worth stopping for,
                 // not a line to skip — the CLI says so too.
@@ -10368,6 +10382,22 @@ struct ShellView: View {
             case .unalign:
                 guard let object = st.object else { continue }
                 let name = object.text
+                // A part of this structure that an earlier line moved onto
+                // another part: the replay in `applyMutations` leaves the
+                // move out, and the atoms are the file's again.
+                // The script may or may not hold this line yet — a new
+                // statement arrives before it is journalled, a rebuild
+                // after — so what came before it is found by looking.
+                let all = scene.scene.script
+                    .compactMap { try? Canon.parse($0) }
+                let here = all.lastIndex { $0.render() == st.render() }
+                if alignments[name.lowercased()] == nil,
+                   MutationDispatch.releases(
+                       st, after: here.map { Array(all[..<$0]) } ?? all,
+                       loaded: memberOrder) {
+                    note("\(name) is back where the file has it")
+                    continue
+                }
                 guard alignments[name.lowercased()] != nil else {
                     // The CLI records the same lesson: "nothing in this
                     // script is aligned" was printed by a run that had just
@@ -11257,7 +11287,24 @@ struct ShellView: View {
             // Distinct from `hide the catalytic triad`, which IS recorded:
             // that is a valid statement whose selection is empty, where this
             // names structures that do not exist in the session at all.
-            if [.align, .unalign, .compare].contains(st.verb) {
+            // **UNLESS BOTH SIDES ARE IN THIS STRUCTURE**, 2026-12-31:
+            // `align chain B to chain A` names nothing that was loaded and
+            // is not asking for anything that was. Found by `parity.sh`:
+            // the CLI applied it and this guard refused it, with the rest
+            // of the app's wiring for it sitting unreached below.
+            let ofThisStructure: Bool = {
+                guard let s = pristine else { return false }
+                if st.verb == .align {
+                    return MutationDispatch.within(
+                        st, in: s, loaded: memberOrder) != nil
+                }
+                return MutationDispatch.releases(
+                    st, after: scene.scene.script
+                        .compactMap { try? Canon.parse($0) },
+                    loaded: memberOrder)
+            }()
+            if [.align, .unalign, .compare].contains(st.verb),
+               !ofThisStructure {
                 // `structures.structure(_:)` IS THE LOOKUP, not
                 // `structures.names`. The first version compared lowercased
                 // display names and refused `align the mutant to 1ubq` with
@@ -11427,7 +11474,12 @@ struct ShellView: View {
         // the structure stays a function of the script. See
         // `applyMutations`.
         if echo.lines.contains(where: {
-            (try? Canon.parse($0))?.verb == .mutate
+            guard let v = (try? Canon.parse($0))?.verb else { return false }
+            // An `align` or `unalign` may be of a part of this structure,
+            // which moves atoms as a mutation replaces them;
+            // `applyMutations` asks which, and does nothing for one that
+            // is of two loaded structures.
+            return v == .mutate || v == .align || v == .unalign
         }) {
             applyMutations()
             if let m = lastMutation {

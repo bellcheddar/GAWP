@@ -47,6 +47,9 @@ public enum MutationDispatch {
         public let refusals: [String]
         /// The reports behind `applied`, for a surface that shows the last.
         public let reports: [Mutation.Report]
+        /// The parts of the structure the script moved onto other parts,
+        /// in script order, each with the fit that moved it.
+        public var fits: [Fit] = []
         /// **What was DONE, not inferred from a count.** A substitution of
         /// the same size changes no atom count, so a caller asking "did the
         /// coordinates move" cannot ask arithmetic.
@@ -59,14 +62,171 @@ public enum MutationDispatch {
     /// Always from the pristine structure, never from an already-mutated
     /// one, so re-running a script is idempotent and undoing a mutation is
     /// dropping its line.
+    /// One part of a structure fitted onto another part of it.
+    public struct Fit: Sendable {
+        public let statement: Statement
+        public let alignment: Alignment
+        /// How many atoms the statement moved: the mobile selection's.
+        public let moved: Int
+        /// What a frozen statement carries: the same words an alignment
+        /// of two structures freezes, so one reader reads both.
+        public var resolution: String {
+            let chains = alignment.chainPairs
+                .map { "\($0.mobile)→\($0.reference)" }
+                .joined(separator: " ")
+            // No word here about whether the two are alike. The pairing
+            // is a global alignment scored on identity, and a 20-residue
+            // peptide against a 350-residue kinase pairs every one of its
+            // residues with an identical letter somewhere, so “identity”
+            // reads high exactly when it means least. The RMSD is the
+            // honest number and it is the one printed.
+            return String(format: "RMSD %.2f Å over ", alignment.rmsd)
+                + alignment.countedAtoms
+                + (chains.isEmpty ? "" : ", chains \(chains)")
+                + " · \(moved) atoms moved"
+        }
+    }
+
+    /// **`align chain I to chain E`: BOTH SIDES ARE IN ONE STRUCTURE.**
+    /// Marc, 2026-12-31. An alignment is otherwise of one loaded structure
+    /// to another, by the names they were loaded under, and this sentence
+    /// was answered “chain I was never loaded”.
+    ///
+    /// It is this kind when neither side is the name of something loaded
+    /// and both sides select atoms in the structure. Nil otherwise, and
+    /// the caller's own answer stands.
+    public static func within(_ st: Statement, in s: Structure,
+                              loaded: [String])
+        -> (mobile: Selection, reference: Selection, said: (String, String))? {
+        guard st.verb == .align, let object = st.object,
+              let target = st.modifiers
+                .first(where: { $0.kind == .toTarget })?.operands.first
+        else { return nil }
+        let names = Set(loaded.map { $0.lowercased() } + [s.id.lowercased()])
+        guard !names.contains(object.text.lowercased()),
+              !names.contains(target.lowercased()) else { return nil }
+        let engine = SelectionEngine(structure: s)
+        func atoms(_ text: String) -> Selection? {
+            guard let o = (try? Canon.parse("select \(text)"))?.object,
+                  let sel = try? engine.resolve(o), sel.count > 0
+            else { return nil }
+            return sel
+        }
+        guard let m = atoms(object.text), let r = atoms(target)
+        else { return nil }
+        return (m, r, (object.text, target))
+    }
+
+    /// The statements that change coordinates, with every `unalign X`
+    /// applied to the list and not to the atoms: it takes out the latest
+    /// earlier alignment of X within the structure, and the replay from
+    /// the file then never makes the move. That is what makes it exact —
+    /// an inverse applied to moved coordinates is exact only in the
+    /// rotation's arithmetic, and a mutation in between would be lost.
+    ///
+    /// `released` is each `unalign` that found its alignment.
+    public static func effective(_ statements: [Statement],
+                                 loaded: [String])
+        -> (kept: [Statement], released: [String]) {
+        let names = Set(loaded.map { $0.lowercased() })
+        var kept: [Statement] = []
+        var released: [String] = []
+        for st in statements {
+            switch st.verb {
+            case .mutate:
+                kept.append(st)
+            case .align:
+                guard let o = st.object,
+                      !names.contains(o.text.lowercased()) else { continue }
+                kept.append(st)
+            case .unalign:
+                guard let who = st.object?.text.lowercased(),
+                      let i = kept.lastIndex(where: {
+                          $0.verb == .align
+                              && $0.object?.text.lowercased() == who
+                      }) else { continue }
+                kept.remove(at: i)
+                released.append(st.object?.text ?? who)
+            default:
+                continue
+            }
+        }
+        return (kept, released)
+    }
+
+    /// Whether `st`, an `unalign`, puts back a part of the structure that
+    /// a statement in `earlier` moved — asked of a script that does not
+    /// hold `st` yet, which is how both callers have it.
+    public static func releases(_ st: Statement, after earlier: [Statement],
+                                loaded: [String]) -> Bool {
+        guard st.verb == .unalign else { return false }
+        return effective(earlier + [st], loaded: loaded).released.count
+            > effective(earlier, loaded: loaded).released.count
+    }
+
+    /// Whether a script has anything in it this function would act on:
+    /// a mutation, or an alignment within the structure. An alignment of
+    /// two loaded structures is not one, and a script with only those
+    /// leaves the coordinates the file's.
+    public static func concerns(_ statements: [Statement], in s: Structure,
+                                loaded: [String]) -> Bool {
+        effective(statements, loaded: loaded).kept.contains {
+            $0.verb == .mutate || within($0, in: s, loaded: loaded) != nil
+        }
+    }
+
     public static func apply(_ statements: [Statement],
-                             to pristine: Structure) -> Outcome {
+                             to pristine: Structure,
+                             loaded: [String] = []) -> Outcome {
         var current = pristine
         var applied: [String] = []
         var refusals: [String] = []
         var reports: [Mutation.Report] = []
+        var fits: [Fit] = []
 
-        for st in statements where st.verb == .mutate {
+        for st in effective(statements, loaded: loaded).kept {
+            if st.verb == .align {
+                guard let w = within(st, in: current, loaded: loaded)
+                else { continue }
+                // Asked of the residues: a selection that shares atoms
+                // with the other has nothing to be fitted onto.
+                let m = Set(w.mobile.atomIndices)
+                let shared = w.reference.atomIndices.filter(m.contains).count
+                guard shared == 0 else {
+                    refusals.append("`\(st.render())` NOT APPLIED — "
+                        + "`\(w.said.0)` and `\(w.said.1)` share \(shared) "
+                        + "atoms, and a thing is not fitted onto itself.")
+                    continue
+                }
+                guard let subset = AtomSelector.forAlignment(st) else {
+                    refusals.append("`\(st.render())` NOT APPLIED — "
+                        + (AtomSelector.refusal(for: st) ?? "its `by` "
+                           + "clause names no atoms to fit over."))
+                    continue
+                }
+                func residues(_ sel: Selection) -> Set<Int> {
+                    Set(sel.atomIndices.map {
+                        Int(current.atoms.residueIndex[$0])
+                    })
+                }
+                do {
+                    let a = try Aligner.align(
+                        mobile: current, named: w.said.0,
+                        to: current, named: w.said.1,
+                        by: subset.selector,
+                        mobileResidues: residues(w.mobile),
+                        referenceResidues: residues(w.reference))
+                    current = current.moving(w.mobile, by: a.transform)
+                    let fit = Fit(statement: st, alignment: a,
+                                  moved: w.mobile.count)
+                    fits.append(fit)
+                    applied.append("\(w.said.0) onto \(w.said.1): "
+                                   + fit.resolution)
+                } catch {
+                    refusals.append("`\(st.render())` NOT APPLIED — \(error)")
+                }
+                continue
+            }
             guard let object = st.object,
                   let target = st.modifiers
                     .first(where: { $0.kind == .toTarget })?.operands.first
@@ -124,6 +284,6 @@ public enum MutationDispatch {
             }
         }
         return Outcome(structure: current, applied: applied,
-                       refusals: refusals, reports: reports)
+                       refusals: refusals, reports: reports, fits: fits)
     }
 }

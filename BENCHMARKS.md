@@ -32965,3 +32965,67 @@ were compiled and not run.
   where it was written; the two differ only on atoms hidden afterwards.
   `select visible and chain E`, PyMOL's intersection, is read in English
   as a union when typed without PyMOL's commas.
+
+## Toward 95 in 100 — 89.5%: one chain aligned onto another of the same structure (not yet in a build)
+
+2026-12-31, the third cluster of Marc's “Do them all”. The design is in
+`GRAMMAR.md` §14 under the same date.
+
+| | on show | now |
+|---|---|---|
+| understood, of 1098 | 980 · 89.3% | **983 · 89.5%** |
+| dead (of those, silent) | 31 (0) | 28 (0) |
+| refused | 87 | 87 |
+| `F323` | 99.1% | 99.1% |
+| `EN` (442) | 83.3% | 83.7% |
+| `PML` (171) | 90.1% | 90.6% |
+| `CXC` (162) | 85.2% | 85.2% |
+
+Three up, none down: “align chain I to chain E”, “superimpose chain I
+onto chain E” and PyMOL's “align chain I, chain E”. All three had been
+answered “chain I was never loaded”. The verb's own check is asked of 705
+sentences, three more.
+
+| check | result |
+|---|---|
+| 1HVR, chain B onto chain A | 0.27 Å over 99 CA atoms; 922 atoms moved |
+| the RMSD taken again from the coordinates that came out | within 0.01 Å of the report |
+| centroid of A to centroid of B: file, fitted, after `unalign` | 21.60 Å, 0.56 Å, 21.60 Å |
+| after `unalign`, against the file | every coordinate equal |
+| a mutation between the align and the `unalign` | still there |
+| atoms outside chain B that moved | 0 |
+| residues 1 to 50 of chain B onto chain A | 0.27 Å over 50 CA atoms, residue for residue; it was 5.12 Å |
+| 1ATP, chain I onto chain E | 5.86 Å over 18 CA atoms; 171 atoms moved |
+| the picture, 1HVR | chain B drawn on chain A; looked at |
+| app against CLI, `parity-within.gawp` | 8 statements and the geometry agree; the same RMSD and atom counts in both |
+| the other seven parity scripts | all agree |
+| fit computed and not applied | the three corpus sentences fail the check; two unit tests fail |
+| within-alignment suite | 10 tests pass |
+| every other suite that touches alignment | 85 tests pass, unchanged |
+| audits | 112 of 112 (three new) and 87 of 87 |
+
+**A number that changed, and is still not worth reading.** The sequence
+alignment under every alignment places the shorter sequence inside the
+longer now, where it was global at both ends. Sequences of one length
+align as they did. A fit of two unrelated proteins of different lengths
+gives a different meaningless number: 1UBQ onto 1ATP was 18.47 Å over 76
+CA atoms and is 13.95 Å over 66.
+
+**Found on the way.**
+
+- **The app refused the statement before reaching the code written for
+  it.** A guard ahead of the journal refuses an alignment naming something
+  never loaded. The CLI was right and the app was not, and it was the
+  parity script, written to check the app, that said so — the unit tests
+  and the corpus run through the CLI and were green.
+- **Half a chain fitted onto its identical twin reported 5.12 Å.** Above.
+  It was not specific to this feature: a fragment loaded as its own
+  structure and aligned to the whole would have had the same answer.
+- **Not fixed: a legend that outlives its colours.** `colour chain A in
+  blue` and `colour chain B in orange` after the opening look leave the
+  chain legend on the figure, with the two colours nothing is drawn in.
+  The rule that drops a stale legend asks whether ONE statement repaints
+  every atom the legend speaks for; two statements that do it between
+  them are not seen. Seen in the 1HVR pictures.
+- **Not fixed:** a range on the target side (`… to residues 1 to 50 in
+  chain A`) does not parse; the target of `align` is one phrase.

@@ -1,0 +1,16 @@
+# **ONE PART OF A STRUCTURE ONTO ANOTHER, THROUGH BOTH BINARIES.** 2026-12-31.
+#
+# `align chain B to chain A` names nothing that was loaded: both sides are
+# in the one structure, and the atoms of the first move. The app replays
+# the script's coordinate statements from the file in `applyMutations`; the
+# CLI applies each as it reaches it. The distance is measured before, after
+# and after the `unalign`, so each binary says where chain B is three times
+# and the two are compared on all three.
+load 1hvr.cif
+show the protein as cartoon
+measure the distance between chain A and chain B
+align chain B to chain A
+measure the distance between chain A and chain B
+unalign chain B
+measure the distance between chain A and chain B
+align residues 1 to 50 of chain B to chain A

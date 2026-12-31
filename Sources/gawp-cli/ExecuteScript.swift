@@ -284,6 +284,12 @@ func executeScript(_ script: Script, to outPath: String,
     var memberOrder: [String] = []
     /// Frozen alignments, mobile name → the superposition onto its reference.
     var alignments: [String: Alignment] = [:]
+    /// **WHAT HAS CHANGED THE COORDINATES, AND WHAT THEY WERE.** A
+    /// mutation and an alignment within the structure both replace atoms;
+    /// `unalign chain I` is exact because the statements are replayed
+    /// from these without the alignment, not because anything is undone.
+    var coordinatePristine: Structure?
+    var coordinateStatements: [Statement] = []
     /// Maps the script loaded, by the name it gave them.
     var mapsLoaded: [String: URL] = [:]
 
@@ -911,6 +917,39 @@ func executeScript(_ script: Script, to outPath: String,
                .first(where: { $0.kind == .toTarget })?.operands.first {
             let mobileName = object.text
             let refName = target
+            // **BOTH SIDES IN ONE STRUCTURE**, 2026-12-31: `align chain I
+            // to chain E`. Neither is a name anything was loaded under and
+            // both select atoms, so the atoms of the first are moved onto
+            // the second. See `MutationDispatch.within`.
+            if let s = loaded,
+               MutationDispatch.within(statement, in: s,
+                                       loaded: memberOrder) != nil {
+                let memberKey = memberOrder.first
+                let before = memberKey.flatMap { members[$0] } ?? s
+                if coordinatePristine == nil { coordinatePristine = before }
+                let outcome = MutationDispatch.apply(
+                    [statement], to: before, loaded: memberOrder)
+                for reason in outcome.refusals {
+                    print("align     \(reason)", to: &stdErr)
+                    refusedAloud = true
+                }
+                if let fit = outcome.fits.first {
+                    coordinateStatements.append(statement)
+                    if let memberKey { members[memberKey] = outcome.structure }
+                    if loaded?.id == before.id { loaded = outcome.structure }
+                    var frozen = statement
+                    frozen.bindings.append(FreezeBinding(
+                        subject: nil, resolution: fit.resolution,
+                        stamp: AssertedAnnotation.stampToday()))
+                    print("align     \(frozen.render())")
+                    for b in frozen.bindings {
+                        print("align       " + b.render())
+                    }
+                    scene.apply(frozen)
+                    frozenBindings += 1
+                }
+                continue
+            }
             guard let mobile = member(mobileName, in: members),
                   let reference = member(refName, in: members) else {
                 // LOUD: aligning to something the script never loaded is a
@@ -1546,6 +1585,7 @@ func executeScript(_ script: Script, to outPath: String,
             guard let s = loaded else { break }
             let memberKey = memberOrder.first
             let before = memberKey.flatMap { members[$0] } ?? s
+            if coordinatePristine == nil { coordinatePristine = before }
             let outcome = MutationDispatch.apply([statement], to: before)
             for reason in outcome.refusals {
                 print("mutate    \(reason)", to: &stdErr)
@@ -1553,6 +1593,7 @@ func executeScript(_ script: Script, to outPath: String,
             }
             for said in outcome.applied { print("mutate    \(said)") }
             if outcome.changed {
+                coordinateStatements.append(statement)
                 if let memberKey { members[memberKey] = outcome.structure }
                 if loaded?.id == before.id { loaded = outcome.structure }
             }
@@ -1660,6 +1701,24 @@ func executeScript(_ script: Script, to outPath: String,
             let who = statement.object?.text ?? ""
             let key = alignments.keys.first {
                 $0.caseInsensitiveCompare(who) == .orderedSame
+            }
+            // **A PART OF THE STRUCTURE, PUT BACK.** The statements that
+            // changed the coordinates are replayed from the file without
+            // the alignment, so what comes back is the file's numbers and
+            // any mutation made since is still there.
+            let replay = MutationDispatch.effective(
+                coordinateStatements + [statement], loaded: memberOrder)
+            if key == nil, !replay.released.isEmpty,
+               let pristine = coordinatePristine {
+                let outcome = MutationDispatch.apply(
+                    replay.kept, to: pristine, loaded: memberOrder)
+                coordinateStatements = replay.kept
+                if let memberKey = memberOrder.first {
+                    members[memberKey] = outcome.structure
+                }
+                if loaded?.id == pristine.id { loaded = outcome.structure }
+                print("unalign   \(who) — put back where the file has it")
+                continue
             }
             if let key {
                 alignments.removeValue(forKey: key)
