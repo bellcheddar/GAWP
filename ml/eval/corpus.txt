@@ -399,6 +399,15 @@
 # Sentences are never removed to improve the figure; one that turns out to
 # be wrong about the SOURCE is corrected in place and logged.
 #
+# CORRECTED 2026-12-31, on Marc's decision of that day ("Point them at ATP,
+# and log it"). Sentences 288 and 367 named the atom C5' in residue 4 of
+# chain I. Chain I of 1ATP is a peptide beginning at residue 5; the only
+# C5' in the file is ATP's, residue 355 of chain E. They were right about
+# ChimeraX's syntax and wrong about the FIXTURE, selected nothing, and were
+# scored dead. They now name /E:355@C5' — the same thing asked, an atom by
+# name inside a residue inside a chain, of an atom the fixture has. (The
+# question put to Marc said residue 400; the file says 355.)
+#
 # FORMAT: number <TAB> stratum:source <TAB> sentence.
 # ── A. opening and closing ─────────────────────────────────────────────
 1	EN:pw-practical	open the PDB file
@@ -691,7 +700,7 @@
 285	EN:cx-binding	name residues 50 to 55 the glycine loop
 286	EN:cx-binding	select the glycine loop
 287	EN:cx-binding	name the residues 250, 253, 256 and 301 resist
-288	EN:cx-quick	select the atom C5' of residue 4 in chain I
+288	EN:cx-quick	select the atom C5' of residue 355 in chain E
 289	EN:cx-quick	select up
 290	EN:cx-quick	broaden the selection
 291	EN:cx-quick	narrow the selection
@@ -770,7 +779,7 @@
 364	CXC:cx-binding	select :ATP
 365	CXC:cx-binding	name gloop :50-55
 366	CXC:cx-binding	select gloop
-367	CXC:cx-quick	select /I:4@C5'
+367	CXC:cx-quick	select /E:355@C5'
 368	CXC:cx-quick	select down
 369	CXC:cx-atomspec	select /E
 370	CXC:cx-atomspec	select /E:43-256
