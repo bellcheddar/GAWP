@@ -707,7 +707,14 @@ enum PyMOLDialect {
             return ["show \(try r.phrase(c.kw["selection"] ?? arg(0))) "
                     + "as ball and stick"]
         case "preset.simple", "preset.default":
-            return ["use the default style"]
+            // This returned `use the default style`, which names a style
+            // sheet GAWP does not have: the CLI answered NOT FOUND and the
+            // translation was reported as read. See the ChimeraX reader's
+            // `preset`.
+            throw refuse("it goes back to PyMOL's opening look. GAWP opens "
+                + "a structure in its own, and no sentence goes back to "
+                + "it yet; its looks are style sheets: `use the press "
+                + "style`")
 
         case "set":
             guard n >= 2, isToken(a[0]) else { return nil }

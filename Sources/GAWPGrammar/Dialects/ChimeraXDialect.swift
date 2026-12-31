@@ -357,10 +357,18 @@ enum ChimeraXDialect {
                 + "sticks or surface only")
 
         case "preset":
+            // **THIS SAID "`use the default style` goes back" UNTIL
+            // 2026-12-31, AND NO SUCH SHEET EXISTS.** I went to read
+            // `preset original` as that sentence, ran it, and the CLI
+            // answered NOT FOUND — no style sheet called 'default'. A
+            // sheet's lines are applied over the scene; nothing takes
+            // them off again. So the refusal no longer names a sentence
+            // that does not work, and the PyMOL reader's `preset.default`
+            // no longer writes one.
             throw refuse("ChimeraX's presets are its own looks. GAWP's "
                 + "are style sheets — `use the press style`, `use the "
-                + "ink style`, `use the wash style` — and `use the "
-                + "default style` goes back.")
+                + "ink style`, `use the wash style`. No sentence goes "
+                + "back to the look a structure opened in yet.")
 
         // MARK: colour
 
