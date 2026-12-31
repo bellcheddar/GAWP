@@ -453,7 +453,8 @@ public enum TracedFigure {
             }
         }
         if reframe {
-            traceCam.frame(points: framingPoints, aspect: 4.0 / 3.0)
+            traceCam.frame(points: framingPoints,
+                           aspect: Float(width) / Float(max(height, 1)))
         } else {
             // **THE CALLER'S VIEW, with only the projection changed.**
             //

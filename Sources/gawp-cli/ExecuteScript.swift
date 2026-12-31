@@ -155,7 +155,21 @@ func executeScript(_ script: Script, to outPath: String,
                    regenerated: Bool = false,
                    // The frame this many seconds into a `spin`. See
                    // `CameraSpin.swift`; nil renders the still it always did.
-                   atSeconds: Double? = nil) throws {
+                   atSeconds: Double? = nil,
+                   // **THE SIZE THE SCRIPT NAMES, when it names no journal
+                   // page.** See `PixelPage`. Nil is every figure before
+                   // 2026-12-31: the preset's width, at 4:3.
+                   pixels: PixelPage.Size? = nil) throws {
+    // 4:3 unless the script says otherwise. Three things below assumed
+    // it — the first framing, the view statements, and the height — and
+    // a fourth inside `TracedFigure.render`, which now reads its own
+    // width and height.
+    let figureAspect = Float(pixels?.aspect ?? (4.0 / 3.0))
+    // The page's width as printed: the preset's, or the script's pixels at
+    // the plan's resolution.
+    let pageMillimetres = pixels.map {
+        PixelPage.millimetres(pixels: $0.width, dpi: plan.dpi)
+    } ?? Double(preset.widthMillimetres)
     // **THE SCRIPT SAYS THE GROUND NOW**, which closes GRAMMAR.md's open
     // item of 2026-11-24 from the executing end. `--ground` was refused
     // there and is still refused, for the reason the refusal gives: a flag
@@ -1820,7 +1834,7 @@ func executeScript(_ script: Script, to outPath: String,
     // plus whatever else has to be inside the frame — today the cell box,
     // which came out correct and ran off all four edges of the real window
     // while every camera went on framing the protein.
-    camera.frame(points: state.framingPoints, aspect: 4.0 / 3.0)
+    camera.frame(points: state.framingPoints, aspect: figureAspect)
 
     // `look at ATP` — GRAMMAR.md §12.1's WORKED EXAMPLE, which did nothing.
     //
@@ -1858,7 +1872,7 @@ func executeScript(_ script: Script, to outPath: String,
         // answer from a fresh engine. See `SelectionBinding`.
         let binding = SelectionBinding(s)
         let said = ViewStatements.apply(
-            scene.script, to: &camera,
+            scene.script, to: &camera, aspect: figureAspect,
             spheres: { binding.spheres($0) }, observe: binding.observe)
         for line in said { print("camera    \(line)") }
         cameraWasPlaced = !said.isEmpty
@@ -1897,7 +1911,7 @@ func executeScript(_ script: Script, to outPath: String,
         }
     }
 
-    let height = Int(Double(plan.pixelWidth) * 0.75)
+    let height = pixels?.height ?? Int(Double(plan.pixelWidth) * 0.75)
     // The FIGURE's ground, not the app's (STYLE.md §7). A figure exported on
     // the app's dark chrome would carry a background the journal never asked
     // for and the author never chose.
@@ -3168,7 +3182,8 @@ func executeScript(_ script: Script, to outPath: String,
             script: scene.script.joined(separator: "\n"),
             stamp: stamp, application: "GAWP", created: Date(),
             canvas: .init(pixelWidth: plan.pixelWidth, pixelHeight: height,
-                          dpi: plan.dpi, preset: preset.exportID))
+                          dpi: plan.dpi,
+                          preset: pixels == nil ? preset.exportID : nil))
         // THE BUILD ITSELF IS IN `VectorFigure`, SHARED WITH THE APP.
         //
         // Task 4b.5: it lived here and nowhere else, which is why the app
@@ -3181,7 +3196,7 @@ func executeScript(_ script: Script, to outPath: String,
         let layers = try VectorFigure.write(
             state: state, camera: camera, renderer: renderer,
             pixelWidth: plan.pixelWidth, pixelHeight: height,
-            widthMillimetres: Double(preset.widthMillimetres),
+            widthMillimetres: pageMillimetres,
             ground: ground, samples: samples,
             provenance: record, measurements: placedMeasurements,
             // **THE CLI'S ANSWER IS THE OLD BEHAVIOUR, UNLESS THE SCRIPT
@@ -3230,9 +3245,8 @@ func executeScript(_ script: Script, to outPath: String,
         // class of defect §8 of `V1_4.md` is about, a status written from
         // the wrong variable.
         let millimetres = String(
-            format: "%.1f×%.1f mm", Double(preset.widthMillimetres),
-            Double(preset.widthMillimetres) * Double(height)
-                / Double(plan.pixelWidth))
+            format: "%.1f×%.1f mm", pageMillimetres,
+            pageMillimetres * Double(height) / Double(plan.pixelWidth))
         print("wrote     \(outPath)  " + millimetres
               + " · spec \(stamp.version) · hybrid "
               + vectorContainer.rawValue.uppercased())
@@ -3330,7 +3344,8 @@ func executeScript(_ script: Script, to outPath: String,
         // THE SHAPE TRAVELS TOO. See `FigureProvenance.canvas`: without it
         // `regenerate` had to pick a preset, and picked a literal.
         canvas: .init(pixelWidth: plan.pixelWidth, pixelHeight: height,
-                      dpi: plan.dpi, preset: preset.exportID))
+                      dpi: plan.dpi,
+                          preset: pixels == nil ? preset.exportID : nil))
     if !record.keysFit(.png) {
         // Reported, not truncated. A PNG keyword silently truncates past 79
         // characters, and a half-written provenance block is worse than none
@@ -3550,7 +3565,10 @@ func locateTrajectory(_ name: String) -> URL? {
 /// duplication of the session.
 @MainActor
 func runScript(path: String, exportPreset: String,
-               outPath: String) throws {
+               outPath: String,
+               // A figure whose script named its own size in pixels and no
+               // journal page is regenerated at that size. See `PixelPage`.
+               obeyScriptPixels: Bool = false) throws {
     let text = try String(contentsOfFile: path, encoding: .utf8)
     let script = try Script.parse(text)
     // The same prefix rule, now shared with what a figure RECORDS: see
@@ -3579,17 +3597,25 @@ func runScript(path: String, exportPreset: String,
     //
     // A dpi ABOVE the floor is the real use: §8 asks for 600 for line art.
     let requestedDPI = Int(flagValue("--dpi") ?? "")
-    let plan = try Exporter.plan(ExportRequest(
+    let pixels = obeyScriptPixels
+        ? PixelPage.asked(in: script.statements) : nil
+    let planned = try Exporter.plan(ExportRequest(
         preset: preset,
         composedWidthMillimetres: preset.widthMillimetres,
         labelPoints: labels,
-        dpi: requestedDPI,
+        dpi: pixels == nil ? requestedDPI : nil,
         contents: [.cartoon, .label, .surface]))
+    let plan = pixels.map {
+        planned.sized(pixelWidth: $0.width,
+                      dpi: PixelPage.dpi(in: script.statements)
+                        ?? requestedDPI)
+    } ?? planned
     let stamp = ScriptStamp(locale: script.locale, authoredWith: nil)
     // `runScript` has one caller, `regenerate`, so the script it is
     // handed always came out of a figure.
     try executeScript(script, to: outPath, plan: plan, preset: preset,
-                      figure: figure, stamp: stamp, regenerated: true)
+                      figure: figure, stamp: stamp, regenerated: true,
+                      pixels: pixels)
 }
 
 enum ScriptRunFailure: Error, CustomStringConvertible {

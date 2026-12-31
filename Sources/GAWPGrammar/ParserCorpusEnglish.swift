@@ -41,6 +41,44 @@ extension Parser {
                 + Array(t[(i + lead.count)...])
             return
         }
+
+        // `set the window size to 1000 by 800`, `set the viewport to 1024
+        // by 768`: GAWP has no window a script can size, and what the
+        // other viewers size it FOR is the picture. `export at WxH` is
+        // the statement that carries a figure's size; in the app it
+        // writes nothing until ⌘E, which is what a window size does too.
+        if low.count >= 6, low[0] == "set",
+           low.contains(where: { ["window", "viewport", "canvas"]
+               .contains($0) }) {
+            var tail = low
+            if let last = tail.last, ["pixels", "px"].contains(last) {
+                tail.removeLast()
+            }
+            let k = tail.count
+            if k >= 3, tail[k - 2] == "by" || tail[k - 2] == "x",
+               let w = Int(tail[k - 3]), let h = Int(tail[k - 1]) {
+                t = Array(t[0..<i]) + [Parser.w("export"), Parser.w("at"),
+                                       Parser.w("\(w)x\(h)")]
+                return
+            }
+        }
+
+        // `ray trace at 2400 by 2400 pixels`: there is nothing to trace —
+        // the figure is always fully rendered — and the size is the one
+        // it is written at, as the PyMOL reader says of `ray 2400, 2400`.
+        for lead in [["ray", "trace"], ["raytrace"], ["ray-trace"],
+                     ["render"], ["ray", "trace", "the", "image"],
+                     ["ray", "trace", "the", "scene"],
+                     ["render", "the", "image"]]
+        where low.count > lead.count + 1
+            && Array(low.prefix(lead.count)) == lead
+            && low[lead.count] == "at"
+            && Int(low[lead.count + 1].split(separator: "x").first ?? "")
+                != nil {
+            t = Array(t[0..<i]) + [Parser.w("export")]
+                + Array(t[(i + lead.count)...])
+            return
+        }
     }
 
     mutating func rewriteCorpusEnglish() {

@@ -1550,7 +1550,18 @@ extension Parser {
                                     operands: [n]))
             case "at":
                 i += 1
-                let size = try advance().raw
+                var size = try advance().raw
+                // `at 1000 by 800`, `at 1000 x 800`: the same size as
+                // `at 1000x800`, and until 2026-12-31 a width followed by
+                // a `by` clause naming a property called 800.
+                if Int(size) != nil, let sep = cur,
+                   sep.lower == "by" || sep.lower == "x" || sep.lower == "×",
+                   let h = peek(1), Int(h.raw) != nil {
+                    i += 2
+                    size = "\(size)x\(h.raw)"
+                }
+                if size.contains("x"), let unit = cur,
+                   ["pixels", "pixel", "px"].contains(unit.lower) { i += 1 }
                 out.append(Modifier(kind: .atSize, canonical: "at \(size)", operands: [size]))
             default:
                 return out

@@ -25,10 +25,21 @@ import GAWPGrammar
 /// unless asked for. That is a change to what GAWP exports by default and is
 /// recorded as one.
 public struct FigureOptions: Sendable, Equatable {
-    public var preset: JournalPreset
+    /// Choosing a layout names a page, and a page wins over the script's
+    /// pixels — so changing either pulldown in the export panel drops
+    /// them. (An initialiser's own assignment does not run `didSet`.)
+    public var preset: JournalPreset {
+        didSet { if preset != oldValue { pixels = nil } }
+    }
     /// Nil means the preset's own minimum, which is what every figure got
     /// before today.
-    public var dpi: Int?
+    public var dpi: Int? {
+        didSet { if dpi != oldValue { pixels = nil } }
+    }
+    /// **THE SIZE THE SCRIPT NAMES IN PIXELS, when it names no journal
+    /// page.** See `PixelPage`; Marc's decision of 2026-12-31. It is the
+    /// script's and only the script's: nothing in the panel sets it.
+    public var pixels: PixelPage.Size?
     public var legend: Bool
     public var scaleBar: Bool
     /// The length the script stated for the bar — `show a 10 Å scale bar`
@@ -66,7 +77,9 @@ public struct FigureOptions: Sendable, Equatable {
                 dpi: Int? = nil,
                 legend: Bool = legendByDefault,
                 scaleBar: Bool = scaleBarByDefault,
-                scaleBarÅngströms: Double? = nil) {
+                scaleBarÅngströms: Double? = nil,
+                pixels: PixelPage.Size? = nil) {
+        self.pixels = pixels
         self.preset = preset
         self.dpi = dpi
         self.legend = legend
@@ -85,7 +98,13 @@ public struct FigureOptions: Sendable, Equatable {
     /// resolution is how finely that width is sampled. Offering "pixels"
     /// instead would make the reader do the division, and getting it wrong
     /// is the submission failure §8's whole preset table exists to prevent.
-    public var pixelWidth: Int { preset.pixelWidth(dpi: effectiveDPI) }
+    public var pixelWidth: Int {
+        pixels?.width ?? preset.pixelWidth(dpi: effectiveDPI)
+    }
+
+    /// The height a pixel page fixes. Nil leaves it to the caller: the
+    /// command line's 4:3, or the app's window.
+    public var pixelHeight: Int? { pixels?.height }
 
     /// Whether the chosen dpi is below what this layout requires.
     ///
@@ -139,7 +158,8 @@ public struct FigureOptions: Sendable, Equatable {
             preset: clause.preset, dpi: clause.dpi,
             legend: furniture.legend ?? legendByDefault,
             scaleBar: furniture.scaleBar?.shown ?? scaleBarByDefault,
-            scaleBarÅngströms: furniture.scaleBar?.ångströms)
+            scaleBarÅngströms: furniture.scaleBar?.ångströms,
+            pixels: PixelPage.asked(inLines: script))
     }
 
     /// **EVERY LINE THESE CHOICES NEED, given what the script says now.**

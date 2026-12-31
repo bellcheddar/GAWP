@@ -265,6 +265,19 @@ MAGIC = {"png": b"\x89PNG", "pdf": b"%PDF", "tiff": (b"II*\x00", b"MM\x00*"),
          "tif": (b"II*\x00", b"MM\x00*"), "svg": (b"<?xml", b"<svg")}
 
 
+# A journal page named in a sentence: it decides the size, whatever else
+# the sentence says.
+PAGE = re.compile(r"\b(column|slide|poster|thesis)\b", re.I)
+
+
+def png_size(path):
+    """(width, height) from a PNG's IHDR."""
+    with open(path, "rb") as fh:
+        head = fh.read(24)
+    return (int.from_bytes(head[16:20], "big"),
+            int.from_bytes(head[20:24], "big"))
+
+
 def shape(lines):
     """Report lines with every number replaced, so a timing is not news."""
     return {NUMBERS.sub("#", ln.rstrip()) for ln in lines if ln.strip()}
@@ -348,11 +361,17 @@ class Bench:
     def close(self):
         shutil.rmtree(self.dir, ignore_errors=True)
 
-    def run(self, lines, out="png", at=None):
+    def run(self, lines, out="png", at=None, page=True):
         """Run a script. Returns (ran, report lines, figure path or None).
 
         `out`: "png" names a figure outright; None passes no `--out`, so a
         figure is written only if the SCRIPT asks for one.
+
+        `page`: False passes no `--export`, so the page is whatever the
+        SCRIPT names. A journal preset on the command line wins over a
+        size in the script, so with it a sentence asking for 1000 by 800
+        pixels gets a file — 1051 by 788 — and a file is all `file` used
+        to ask for.
         """
         self.n += 1
         stem = "p%04d" % self.n
@@ -364,7 +383,9 @@ class Bench:
             fh.write("show the protein as cartoon\n")
             for line in lines:
                 fh.write(line + "\n")
-        argv = [self.cli, "run", script, "--export", "nature-single"]
+        argv = [self.cli, "run", script]
+        if page:
+            argv += ["--export", "nature-single"]
         figure = None
         if out:
             figure = os.path.join(self.dir, stem + "." + out)
@@ -732,8 +753,19 @@ class Bench:
                                    "the export check cannot be trusted"
                                    % stray)
             self._base["nofile"] = True
+        # **A SENTENCE THAT NAMES A SIZE IS ASKED FOR THE SIZE.** Run with
+        # no page on the command line, so the script's own is the only one,
+        # and the file's dimensions are read out of it. Before 2026-12-31
+        # `export at 1000x800` was understood on any file arriving, and the
+        # file that arrived was 1051 by 788.
+        sized = None
+        if not any(PAGE.search(c) for c in canon):
+            for c in canon:
+                hit = re.search(r"\bat (\d+)x(\d+)\b", c)
+                if hit:
+                    sized = (int(hit.group(1)), int(hit.group(2)))
         before = set(os.listdir(self.dir))
-        ok, report, _ = self.run(canon, out=None)
+        ok, report, _ = self.run(canon, out=None, page=sized is None)
         made = [f for f in self.new_files(before) if not f.endswith(".gawp")]
         for name in made:
             path = os.path.join(self.dir, name)
@@ -742,6 +774,16 @@ class Bench:
             want = MAGIC.get(ext)
             if want and head.startswith(want) and os.path.getsize(path) > 64:
                 size = os.path.getsize(path)
+                if sized and ext == "png":
+                    got = png_size(path)
+                    os.remove(path)
+                    if got != sized:
+                        return "silent", ("the sentence asks for %d by %d "
+                                          "pixels and the file is %d by %d"
+                                          % (sized + got))
+                    return "did", ("%s arrived at %d by %d pixels, the "
+                                   "size asked for" % (("probe." + ext,)
+                                                       + got))
                 os.remove(path)
                 shown = name if not name.startswith("p0") else "probe." + ext
                 return "did", "%s arrived, %d bytes of %s" % (shown, size, ext)

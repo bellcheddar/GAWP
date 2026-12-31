@@ -314,6 +314,15 @@ public struct ExportPlan: Sendable, Equatable {
     /// refuse. Always populated, so a warning cannot be silently dropped.
     public let warnings: [String]
 
+    /// The same plan at a width the SCRIPT names in pixels. See
+    /// `PixelPage`: with no journal page named, the script's size is the
+    /// figure's.
+    public func sized(pixelWidth: Int, dpi: Int? = nil) -> ExportPlan {
+        ExportPlan(pixelWidth: pixelWidth, dpi: dpi ?? self.dpi,
+                   vectorContents: vectorContents,
+                   rasterContents: rasterContents, warnings: warnings)
+    }
+
     public var isHybrid: Bool {
         !vectorContents.isEmpty && !rasterContents.isEmpty
     }
@@ -476,11 +485,14 @@ public struct ExportClause: Sendable, Equatable {
                 .operands.first, let v = Int(n) {
                 dpi = v
             }
+            // The page, in either spelling: see `PixelPage.journalPage`.
+            if let page = PixelPage.journalPage(namedBy: st),
+               let p = JournalPreset(rawValue: page) {
+                preset = p
+            }
             for m in st.modifiers where m.kind == .asName {
                 guard let operand = m.operands.first else { continue }
-                if let p = JournalPreset(rawValue: operand) {
-                    preset = p
-                } else if formats.contains(operand.lowercased()) {
+                if formats.contains(operand.lowercased()) {
                     format = operand.lowercased()
                 }
             }

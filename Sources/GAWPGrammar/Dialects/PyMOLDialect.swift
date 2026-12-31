@@ -423,13 +423,16 @@ enum PyMOLDialect {
             guard n == 0 || (n == 2 && Int(a[0]) != nil && Int(a[1]) != nil)
             else { return nil }
             r.evidence = true
-            r.notes.append(n == 2
-                ? "GAWP's figure is always fully rendered, so there is "
-                    + "nothing to ray-trace. The size is said where the "
-                    + "file is written: `export figure.png at \(a[0]) by "
-                    + "\(a[1]) pixels`."
-                : "GAWP's figure is always fully rendered, so there is "
-                    + "nothing to ray-trace; `export` writes it.")
+            // With a size it is no longer nothing: since 2026-12-31 a
+            // script's pixels are the size its figure is written at.
+            if n == 2 {
+                r.notes.append("GAWP's figure is always fully rendered, so "
+                    + "there is nothing to ray-trace; the size is the one "
+                    + "the figure is written at.")
+                return ["export at \(a[0])x\(a[1])"]
+            }
+            r.notes.append("GAWP's figure is always fully rendered, so "
+                + "there is nothing to ray-trace; `export` writes it.")
             return []
 
         case "count_atoms":

@@ -9765,11 +9765,16 @@ struct ShellView: View {
                 // which is the exact mistake this message was written to
                 // prevent for the figure.
                 let format = ExportClause.read([line]).format
+                // A size in pixels with no journal page is the size ⌘E
+                // writes, and saying "preset" to it would be wrong.
+                let sized = PixelPage.asked(inLines: [line])
                 note("`export` does not write a file by itself. It sets the "
                      + (FigureFormat.isCoordinates(format)
                         ? "format and what to write; ⌘E writes the "
                           + "coordinates."
-                        : "preset and format; ⌘E writes the figure."))
+                        : sized.map { "size, \($0.text) pixels; ⌘E writes "
+                                      + "the figure." }
+                          ?? "preset and format; ⌘E writes the figure."))
             } else {
                 note("`\(st.verb.rawValue)` is not applied in the viewport — "
                      + "it runs in a script.")
@@ -15842,7 +15847,8 @@ struct CanvasWorkspace: View {
             // makes the script the state — so a script saying one size
             // and a file being another has to be stated. The CLI states
             // it; the app wrote the preset's size in silence.
-            if asked.sizeDiffersFromPreset, let size = asked.askedSize {
+            if asked.sizeDiffersFromPreset, let size = asked.askedSize,
+               PixelPage.asked(inLines: sceneState.script) == nil {
                 onExportRefused(
                     "The script asks for \(size); \(asked.preset.rawValue) "
                     + "wins, because it is what the journal requires.")
@@ -15920,8 +15926,10 @@ struct CanvasWorkspace: View {
             let width = options.pixelWidth
             let (vw, vh) = engine.host.drawableSize
             guard vw > 0, vh > 0 else { return }
-            let height = Int((Double(width) * Double(vh)
-                              / Double(vw)).rounded())
+            // The script's own height on a pixel page; the window's shape
+            // otherwise. See `PixelPage`.
+            let height = options.pixelHeight
+                ?? Int((Double(width) * Double(vh) / Double(vw)).rounded())
             // **THE STATED GROUND WINS, HERE AS IN THE VIEWPORT.**
             //
             // This read `figureGround(figureAppearance)` alone, and

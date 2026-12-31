@@ -127,6 +127,13 @@ final class ExportOptionsView: NSView {
     private func refresh() {
         var text = "\(Int(options.preset.widthMillimetres)) mm wide · "
             + "\(options.pixelWidth) px at \(options.effectiveDPI) dpi"
+        // The script named its own size and no journal page. Until a
+        // layout or a resolution is chosen here, that is what is written.
+        if let px = options.pixels {
+            summary.stringValue = "\(px.text) px — the size the script "
+                + "names. Choose a layout to use a journal page instead."
+            return
+        }
         if options.isBelowPresetMinimum {
             // SAID, NOT REFUSED — the rule the legibility warning in the same
             // exporter already follows. The user asked for a figure and gets

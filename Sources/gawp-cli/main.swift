@@ -743,19 +743,26 @@ do {
         // was given. §1 makes the script the state, so the script's own
         // statement wins and `--export` is the override.
         var scriptPreset: String?
+        // **AND IT MAY NAME THE SIZE IN PIXELS INSTEAD — 2026-12-31.**
+        // `export at 1024x768` with no journal page is the author choosing
+        // the page. See `PixelPage`. A `--export` flag still overrides it,
+        // as it overrides a preset the script names.
+        var scriptPixels: PixelPage.Size?
         if let text = try? String(contentsOfFile: path, encoding: .utf8),
            let parsed = try? Script.parse(text) {
-            for st in parsed.statements where st.verb == .export {
-                if let m = st.modifiers.first(where: {
-                    $0.kind == .asName
-                        && GrammarVocabulary.journalPresets.contains(
-                            $0.operands.first ?? "") }) {
-                    scriptPreset = m.operands.first
+            if !rest.contains("--export") {
+                scriptPixels = PixelPage.asked(in: parsed.statements)
+            }
+            // In either spelling — `as a …` or `for …`. See
+            // `PixelPage.journalPage`.
+            for st in parsed.statements {
+                if let page = PixelPage.journalPage(namedBy: st) {
+                    scriptPreset = page
                 }
             }
         }
         if rest.contains("--out"), !rest.contains("--export"),
-           scriptPreset == nil {
+           scriptPreset == nil, scriptPixels == nil {
             print("""
                 --out names a file but no --export preset was given, so there \
                 is nothing to write it from.
@@ -783,6 +790,11 @@ do {
                 args.append("--export")
                 args.append(p)
             }
+        } else if scriptPixels != nil {
+            // A page for the type to be set against; its width is not
+            // used. The plan below is resized to the script's pixels.
+            args.append("--export")
+            args.append(JournalPreset.natureSingle.rawValue)
         }
 
         if let i = args.firstIndex(of: "--export") {
@@ -934,11 +946,18 @@ do {
                 preset: preset,
                 composedWidthMillimetres: preset.widthMillimetres,
                 labelPoints: labels,
-                dpi: scriptDPI ?? flagDPI,
+                // On a pixel page the resolution is not the preset's to
+                // refuse: it changes how large the figure prints, not how
+                // many pixels it has.
+                dpi: scriptPixels == nil ? (scriptDPI ?? flagDPI) : nil,
                 contents: [.cartoon, .label, .surface])
             let plan: ExportPlan
             do {
-                plan = try Exporter.plan(request)
+                let planned = try Exporter.plan(request)
+                plan = scriptPixels.map {
+                    planned.sized(pixelWidth: $0.width,
+                                  dpi: scriptDPI ?? flagDPI)
+                } ?? planned
             } catch {
                 print("\(error)", to: &stdErr)
                 exit(1)
@@ -948,9 +967,21 @@ do {
             let provenance = FigureProvenance(script: script.text,
                                               stamp: stamp)
 
-            print("export    \(preset.rawValue) · "
-                  + "\(Int(preset.widthMillimetres)) mm · \(plan.dpi) dpi · "
-                  + "\(plan.pixelWidth) px")
+            if let px = scriptPixels {
+                // **THE SIZE THE SCRIPT NAMES.** No journal page was
+                // named, so none is claimed: the millimetres are what
+                // these pixels print at, not a column width.
+                print("export    \(px.text) px, the size the script names · "
+                      + "\(plan.dpi) dpi · "
+                      + String(format: "%.1f mm wide in print",
+                               PixelPage.millimetres(pixels: px.width,
+                                                     dpi: plan.dpi))
+                      + " · no journal page")
+            } else {
+                print("export    \(preset.rawValue) · "
+                      + "\(Int(preset.widthMillimetres)) mm · \(plan.dpi) dpi · "
+                      + "\(plan.pixelWidth) px")
+            }
             // THE SCRIPT ASKED FOR A SIZE AND THE PRESET OVERRODE IT.
             //
             // `export at 1200x900` is GRAMMAR.md §12.1's own worked example,
@@ -958,7 +989,8 @@ do {
             // said. The preset is the right winner — it is what a journal
             // requires — but §1 makes the script the state, so a script
             // saying one size and a file being another has to be stated.
-            if let sized = script.statements.first(where: { st in
+            if scriptPixels == nil,
+               let sized = script.statements.first(where: { st in
                 st.verb == .export && st.modifiers.contains { $0.kind == .atSize }
             }), let asked = sized.modifiers
                 .first(where: { $0.kind == .atSize })?.operands.first,
@@ -1051,7 +1083,8 @@ do {
                                   reportParity: rest.contains("--report"),
                                   annotate: rest.contains("--annotate"),
                                   bare: rest.contains("--bare"),
-                                  atSeconds: atSeconds)
+                                  atSeconds: atSeconds,
+                                  pixels: scriptPixels)
             } else {
                 print("      (no --out given and the script exports "
                       + "nothing; nothing written)", to: &stdErr)
@@ -1067,12 +1100,18 @@ do {
             // demo — `run fixtures/figure3.gawp --dry-run` — with exit 2
             // for not naming a page it had not been asked to write, and
             // only the full gate noticed, forty minutes in.
+            // The script DID name a size, and it is one nothing prints:
+            // "names no page size" would be false of it.
+            if let why = PixelPage.refusal(in: script.statements) {
+                print("export    NOT WRITTEN — \(why).", to: &stdErr)
+                exit(2)
+            }
             print("export    NOT WRITTEN — the script asks for a figure "
                   + "(\(wanted)) and names no page size. Say which: "
-                  + "`export for Nature single column` in the script, or "
-                  + "`--export nature-single` here. The preset decides the "
-                  + "figure's physical width and dpi, so GAWP will not "
-                  + "choose one for you.", to: &stdErr)
+                  + "`export for Nature single column` or `export at "
+                  + "1200x900` in the script, or `--export nature-single` "
+                  + "here. The page decides the figure's width, so GAWP "
+                  + "will not choose one for you.", to: &stdErr)
             exit(2)
         }
 
@@ -2049,14 +2088,19 @@ do {
         if let canvas {
             print("canvas    \(canvas.rendered)")
         }
-        if canvas?.preset == nil {
+        // A figure written at a size its script names records no preset
+        // and needs none: the script says the size again.
+        let scriptSized = canvas?.preset == nil
+            && ((try? Script.parse(String(contentsOf: tmp, encoding: .utf8)))
+                    .flatMap { PixelPage.asked(in: $0.statements) }) != nil
+        if canvas?.preset == nil, !scriptSized {
             print("canvas    the figure records no preset, so this "
                   + "regeneration is nature-single — its shape is GAWP's "
                   + "choice, not the original's")
         }
         print("regenerate → \(out)")
         try runScript(path: tmp.path, exportPreset: preset,
-                      outPath: out)
+                      outPath: out, obeyScriptPixels: scriptSized)
         try? FileManager.default.removeItem(at: tmp)
         exit(0)
 

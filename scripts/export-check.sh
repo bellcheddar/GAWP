@@ -101,6 +101,48 @@ run_case surface "255 255 255" "load 1ubq" "show the protein as surface"
 run_case ground "0 0 0" "load 1ubq" "show the protein as cartoon" \
                         "colour the background in black"
 
+# **IS THE FILE THE SIZE THE SCRIPT NAMES?** — 2026-12-31.
+#
+# `export at 900x500` with no journal page is the author choosing the page
+# (`PixelPage`), and ⌘E has to write 900 by 500. `export for Nature double
+# column` has to write a double column: until the same day the app read a
+# page only from `as a …`, so the sentence the command line recommends
+# wrote a SINGLE column, 1051 pixels wide, and said nothing. And a page
+# beside a size still wins.
+#
+# $1 label · $2 WIDTHxHEIGHT, or a width alone where the window's shape
+# decides the height · $3… statements
+run_size_case() {
+    label="$1"; want="$2"; shift 2
+    out="$DIR/export-check-$label.png"
+    scr="$DIR/export-check-$label.gawp"
+    rm -f "$out"
+    : > "$scr"
+    for s in "$@"; do printf '%s\n' "$s" >> "$scr"; done
+    log=$(timeout 180 "$BIN" -ApplePersistenceIgnoreState YES \
+          --window 1440x900 --open "$scr" --exportto "$out" 2>&1)
+    if [ ! -s "$out" ]; then
+        echo "export    $label NOT WRITTEN — ⌘E produced no file" >&2
+        printf '%s\n' "$log" | sed 's/^/          /' >&2
+        fail=1; return
+    fi
+    w=$(sips -g pixelWidth "$out" 2>/dev/null | awk 'NR>1{print $2}')
+    h=$(sips -g pixelHeight "$out" 2>/dev/null | awk 'NR>1{print $2}')
+    case "$want" in
+        *x*) got="${w}x${h}" ;;
+        *)   got="$w" ;;
+    esac
+    if [ "$got" != "$want" ]; then
+        echo "export    $label is ${w}x${h} and the script asks for $want" >&2
+        fail=1; return
+    fi
+    echo "export    $label ok · ${w}x${h}, as the script asks"
+}
+run_size_case pixels 900x500 "load 1ubq" "export at 900x500"
+run_size_case forpage 2161 "load 1ubq" "export for Nature double column"
+run_size_case pagewins 1051 "load 1ubq" \
+              "export at 900x500 for Nature single column"
+
 # **DOES THE EXPORTED FIGURE CARRY THE KEY TO ITS OWN COLOURS?**
 #
 # A motif coloured by name gets a legend entry naming it, so a reader can
