@@ -787,6 +787,30 @@ check 4.17 "a regenerated figure keeps its measurement lines" \
   "15 line(s) drawn" \
   $G regenerate "$T/4_17c.png" "$T/4_17d.png"
 
+# **AND IT IS THE SAME SHAPE, FOR THE REASON THE FIGURE RECORDS.**
+#
+# 2026-12-31. A figure written for a journal page records the page, and one
+# written at a size its script names records none and says the size again
+# on the way back. For an hour both recorded none: the size parameter I
+# added to the figure writer shared a name with a local declared below it,
+# `x == nil` compared an array with nil, and it compiled. Nothing in the
+# gate read the record, so nothing would have said so.
+check 4.17 "a figure for a journal page records the page" \
+  "preset=nature-single-column" \
+  $G regenerate "$T/4_17c.png" "$T/4_17e.png"
+cat > "$T/4_17px.gawp" <<'EOF_PX'
+load fixtures/cif/1ubq.cif
+export at 640x360 as png
+EOF_PX
+$G run "$T/4_17px.gawp" --out "$T/4_17px.png" >/dev/null 2>&1
+check 4.17 "a script's own size in pixels is the figure's" \
+  "640" sips -g pixelWidth "$T/4_17px.png"
+check 4.17 "…and its height, at any shape" \
+  "360" sips -g pixelHeight "$T/4_17px.png"
+check 4.17 "a pixel figure regenerates at its own size" \
+  "640×360" \
+  $G regenerate "$T/4_17px.png" "$T/4_17px2.png"
+
 # §1.4's reference register: `call that the site`, then style the name. Four
 # statements passed in silence and the figure showed none of them.
 # §5.3's pronouns. `label them` failed with "nothing in this structure is
