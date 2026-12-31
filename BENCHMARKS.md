@@ -32681,6 +32681,6 @@ morning: the session it was being cut in ended overnight.
    package was `GAWP-1.105.pkg` and not a dry run.
 4. **App Store review** — not touched. Version 1.103 with build 103 is
    still `WAITING_FOR_REVIEW`, read after the upload as before it.
-5. **GitHub** — `6caaaf74..a506f831`, ten commits, and tag `build-1.105`
+5. **GitHub** — `6caaaf74..a506f831`, nine commits, and tag `build-1.105`
    at `25833102`; both read back with `ls-remote`, which gives the same two
    hashes as `rev-parse` here.
