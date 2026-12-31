@@ -79,7 +79,42 @@ extension Parser {
                 + Array(t[(i + lead.count)...])
             return
         }
+
+        // **A FIGURE WITH NO GROUND, however it is asked for.** `render
+        // the image with a transparent background`, `save a transparent
+        // background image`, `make the background transparent`, `use a
+        // transparent background`. One thing, and GAWP has one sentence
+        // for it: the ground a figure is WRITTEN on is the export's, so
+        // it is `export with a transparent background` — which in the app
+        // writes nothing until ⌘E and in a script is how the figure is
+        // written. Before this the first became `show the image with a
+        // transparent background`, a decoration nobody draws, and the
+        // third `colour the background in transparent`, a colour nobody
+        // has.
+        //
+        // Only when the sentence says NOTHING ELSE. `export as png at
+        // 1200x900 with a transparent background` is already the grammar
+        // and is left alone, and so is anything that names a file or a
+        // selection: a rule that took those would drop the rest of the
+        // sentence and call it read.
+        if low.first != "export", low.contains("transparent"),
+           low.contains(where: { ["background", "ground"].contains($0) }),
+           low.allSatisfy({ Self.transparentGroundFiller.contains($0) }) {
+            t = Array(t[0..<i])
+                + Parser.ws("export with a transparent background")
+        }
     }
+
+    /// Every word a request for a transparent ground may be made of. A
+    /// word outside it means the sentence asks for something more.
+    static let transparentGroundFiller: Set<String> = [
+        "transparent", "background", "ground",
+        "use", "set", "make", "give", "show", "turn", "render", "save",
+        "write", "colour", "color", "ray", "trace", "raytrace", "want",
+        "a", "an", "the", "it", "to", "in", "as", "with", "and", "on",
+        "be", "is", "i", "please", "image", "picture", "figure", "scene",
+        "png",
+    ]
 
     mutating func rewriteCorpusEnglish() {
         guard let first = cur else { return }

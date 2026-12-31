@@ -207,7 +207,7 @@ decides what a word means, and never sees a structure.
 
 | | |
 |---|---|
-| **1. The parser tries first** | Canonical English parses with no model at all. 88% of a 1098-sentence corpus takes this path, in microseconds |
+| **1. The parser tries first** | Canonical English parses with no model at all. 89% of a 1098-sentence corpus takes this path, in microseconds |
 | **2. If it does not parse** | The sentence goes to the on-device model with GAWP's own vocabulary in the prompt — the 27 verbs, the nouns, the styles |
 | **3. The model proposes** | One line of canonical English. Nothing else; it is not asked to explain or to chat |
 | **4. The real parser checks it** | The same parser from step 1. A proposal that does not parse is discarded, not shown |
@@ -768,13 +768,13 @@ would type, and the literal commands PyMOL and ChimeraX users already know:
 
 | | | |
 |---|---|---|
-| **understood** | **87.6%** | it parsed, **and GAWP did it** |
-| &nbsp;&nbsp;· of those, a selection resolved | 257 | what it names was found in a real structure |
-| &nbsp;&nbsp;· of those, the verb's own check | 693 | a number came back, the picture moved, a file arrived, a name was bound |
+| **understood** | **88.7%** | it parsed, **and GAWP did it** |
+| &nbsp;&nbsp;· of those, a selection resolved | 260 | what it names was found in a real structure |
+| &nbsp;&nbsp;· of those, the verb's own check | 702 | a number came back, the picture moved, a file arrived, a name was bound |
 | &nbsp;&nbsp;· of those, not checkable here | 12 | each with its reason in the harness output |
-| **refused** | 8.9% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
-| **dead** | **3.5%** | it parsed, and GAWP did not do it |
-| &nbsp;&nbsp;· of those, GAWP said so | 38 | in a line that names what is missing |
+| **refused** | 8.3% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
+| **dead** | **3.0%** | it parsed, and GAWP did not do it |
+| &nbsp;&nbsp;· of those, GAWP said so | 33 | in a line that names what is missing |
 | **silently wrong** | **0** | — |
 
 **One number hides which part moved, so every sentence carries where it
@@ -783,9 +783,9 @@ came from** and the same run reports each origin:
 | origin | n | understood | dead | refused |
 |---|---:|---:|---:|---:|
 | `F323` — one author's sentences; the grammar was tuned on these | 323 | 99.1% | 2 | 1 |
-| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 80.8% | 29 | 56 |
-| `PML` — the literal PyMOL command | 171 | 88.9% | 4 | 15 |
-| `CXC` — the literal ChimeraX command | 162 | 82.1% | 3 | 26 |
+| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 82.4% | 26 | 52 |
+| `PML` — the literal PyMOL command | 171 | 90.1% | 4 | 13 |
+| `CXC` — the literal ChimeraX command | 162 | 84.0% | 1 | 25 |
 
 The first row is a regression figure: those sentences have been in view
 since 2026-11-27 and nearly all of them work. The other three are the ones
@@ -1357,7 +1357,7 @@ project thinks it owes next, in roughly the order they matter.
       carry — it had been counted understood because its object matched
       atoms. `make it look nice` is now answered with the press style, and
       says so.
-- [x] **A behavioural check for every verb.** 682 sentences are asked their
+- [x] **A behavioural check for every verb.** 702 sentences are asked their
       verb's own question — a number, a moved picture, a file, a bound name —
       and 12 cannot be asked on a machine with no network and no window.
       `show`, `hide` and `colour` joined them in the build after 1.104: they
@@ -1366,22 +1366,27 @@ project thinks it owes next, in roughly the order they matter.
 - [ ] **The same bands, on other people's sentences — and 95% of all of
       them.** The target, set on 2026-12-30, is for GAWP to do more than 95
       in 100 of the whole 1098-sentence corpus; it is an aim and not a gate,
-      and it stands at 87.6%. Of 442 plain-English sentences drawn from the
-      PyMOL and ChimeraX documentation GAWP does 80.8%, refuses 12.7% and
-      parses-but-does-not-do 6.6%; of the 333 literal commands beside them
-      it does 85.6% — 88.9% of PyMOL's and 82.1% of ChimeraX's. Since 1.105
+      and it stands at 88.7%. Of 442 plain-English sentences drawn from the
+      PyMOL and ChimeraX documentation GAWP does 82.4%, refuses 11.8% and
+      parses-but-does-not-do 5.9%; of the 333 literal commands beside them
+      it does 87.1% — 90.1% of PyMOL's and 84.0% of ChimeraX's. Since 1.105
       a scale takes named colours
       (`colour the protein by B-factor from blue to red`), chains and
       component codes join with `and`, and a list
-      inside another clause's target is written out as named steps. What is
-      left is features, and each was sized this round and not built: a
-      selection by what is on show (five separate walks over the script
-      would each have to learn it); a transparent ground and a figure size
-      in pixels (the export pipeline, in the app and the CLI); going back
-      to the opening look (a style sheet is applied over the scene and
-      nothing takes one off); and splitting, renaming and combining
-      objects. Most of what the two viewers' commands still lack GAWP
-      declines by name, with the reason.
+      inside another clause's target is written out as named steps. Since
+      1.106, and not yet in a build: a script's own size in pixels is the
+      figure's (`export at 1024x768`, at any shape, when it names no
+      journal page); `export as png with a transparent background` writes
+      a figure with no ground, its edges carrying their own coverage; and
+      `select the first 10 residues` goes by the order of the sequence.
+      What is left is features: a selection by what is on show (five
+      separate walks over the script would each have to learn it); one
+      chain aligned onto another within a structure; going back to the
+      opening look (a style sheet is applied over the scene and nothing
+      takes one off); and movies, and splitting, renaming and combining
+      objects, which Marc has asked to be built and not only declined.
+      Most of what the two viewers' commands still lack GAWP declines by
+      name, with the reason.
 - [ ] **Electrostatics.** `colour the surface by electrostatics` is one of
       the two dead sentences in the first corpus and it needs a Poisson–Boltzmann
       solver, not a grammar rule.

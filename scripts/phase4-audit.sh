@@ -811,6 +811,29 @@ check 4.17 "a pixel figure regenerates at its own size" \
   "640×360" \
   $G regenerate "$T/4_17px.png" "$T/4_17px2.png"
 
+# **AND A FIGURE ASKED FOR WITH NO GROUND HAS NONE.** 2026-12-31. Read
+# out of the file: the share of pixels that are fully clear. The second
+# check is the control — the pixel figure above has no such clause and
+# must have no clear pixel, or the first would pass on anything.
+cat > "$T/4_17tg.gawp" <<'EOF_TG'
+load fixtures/cif/1ubq.cif
+export at 640x360 as png with a transparent background
+EOF_TG
+$G run "$T/4_17tg.gawp" --out "$T/4_17tg.png" >/dev/null 2>&1
+clear_share() {
+  python3 -c 'import sys
+sys.path.insert(0, "scripts")
+import verb_checks
+print("clear %d%%" % round(verb_checks.png_clear(sys.argv[1]) * 100))' "$1"
+}
+check 4.17 "a transparent background is transparent in the file" \
+  "clear [5-9][0-9]%" clear_share "$T/4_17tg.png"
+check 4.17 "…and an ordinary figure has no clear pixel" \
+  "clear 0%" clear_share "$T/4_17px.png"
+check 4.17 "a transparent figure regenerates transparent" \
+  "written transparent" \
+  $G regenerate "$T/4_17tg.png" "$T/4_17tg2.png"
+
 # §1.4's reference register: `call that the site`, then style the name. Four
 # statements passed in silence and the figure showed none of them.
 # §5.3's pronouns. `label them` failed with "nothing in this structure is

@@ -750,12 +750,22 @@ do {
         var scriptPixels: PixelPage.Size?
         if let text = try? String(contentsOfFile: path, encoding: .utf8),
            let parsed = try? Script.parse(text) {
-            if !rest.contains("--export") {
+            // **NOT ON `--dry-run`, which asks for the canonical text and
+            // nothing else** — the second time this command has had to be
+            // told so; the first is recorded further down. Once a size in
+            // pixels became a page, `run fixtures/figure3.gawp --dry-run`
+            // wrote `fixtures/figure3.png` beside the fixture and printed
+            // the figure's size into the text it was asked for, so the
+            // saved script no longer parsed. The phase-1 audit's
+            // save/load/save check said so. A journal page named by the
+            // script did the same before that and nothing had asked.
+            let dry = rest.contains("--dry-run")
+            if !rest.contains("--export"), !dry {
                 scriptPixels = PixelPage.asked(in: parsed.statements)
             }
             // In either spelling — `as a …` or `for …`. See
             // `PixelPage.journalPage`.
-            for st in parsed.statements {
+            for st in parsed.statements where !dry {
                 if let page = PixelPage.journalPage(namedBy: st) {
                     scriptPreset = page
                 }
@@ -1006,8 +1016,14 @@ do {
             // so the report and the figure cannot disagree.
             let declared = script.statements
                 .compactMap(SceneState.declaredGround).last
-            print("ground    \(declared ?? figure.background) "
-                  + "(app chrome \(FigureAppearance.appChrome), not exported)")
+            // And not at all when the script asks for none: the line
+            // that says so is printed where the figure is made, with the
+            // share of the frame that came out clear.
+            if !TransparentGround.asked(in: script.statements) {
+                print("ground    \(declared ?? figure.background) "
+                      + "(app chrome \(FigureAppearance.appChrome), "
+                      + "not exported)")
+            }
             // WHAT THE CONTAINER CAN CARRY, not what this figure contains.
             //
             // This line read `vector: cartoon, label` on every export,

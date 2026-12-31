@@ -143,6 +143,52 @@ run_size_case forpage 2161 "load 1ubq" "export for Nature double column"
 run_size_case pagewins 1051 "load 1ubq" \
               "export at 900x500 for Nature single column"
 
+# **AND A FIGURE ASKED FOR WITH NO GROUND HAS NONE — 2026-12-31.**
+#
+# `export … with a transparent background`. The alpha is read out of the
+# FILE, by the reader the corpus harness uses, because the clause parsed
+# for months while the figure came out on white. `opaque` is the control
+# and is not decoration: the same script without the clause must have no
+# clear pixel at all, or "some of it is clear" would be true of every
+# figure and this would be a check that cannot fail.
+#
+# $1 label · $2 `clear` or `opaque` · $3… statements
+run_alpha_case() {
+    label="$1"; want="$2"; shift 2
+    out="$DIR/export-check-$label.png"
+    scr="$DIR/export-check-$label.gawp"
+    rm -f "$out"
+    : > "$scr"
+    for s in "$@"; do printf '%s\n' "$s" >> "$scr"; done
+    log=$(timeout 180 "$BIN" -ApplePersistenceIgnoreState YES \
+          --window 1440x900 --open "$scr" --exportto "$out" 2>&1)
+    if [ ! -s "$out" ]; then
+        echo "export    $label NOT WRITTEN — ⌘E produced no file" >&2
+        printf '%s\n' "$log" | sed 's/^/          /' >&2
+        fail=1; return
+    fi
+    share=$(python3 -c 'import sys
+sys.path.insert(0, sys.argv[1])
+import verb_checks
+print("%.1f" % (verb_checks.png_clear(sys.argv[2]) * 100))' \
+        "$(cd "$(dirname "$0")" && pwd)" "$out" 2>&1)
+    case "$want:$share" in
+        opaque:0.0)
+            echo "export    $label ok · no clear pixel, as an ordinary figure has" ;;
+        opaque:*)
+            echo "export    $label is $share% clear and its script asks for no such thing" >&2
+            fail=1 ;;
+        clear:[1-9][0-9].[0-9])
+            echo "export    $label ok · $share% of the frame is transparent" ;;
+        *)
+            echo "export    $label is $share% clear and its script asks for a transparent background" >&2
+            fail=1 ;;
+    esac
+}
+run_alpha_case noground clear "load 1ubq" \
+               "export at 900x500 with a transparent background"
+run_alpha_case withground opaque "load 1ubq" "export at 900x500"
+
 # **DOES THE EXPORTED FIGURE CARRY THE KEY TO ITS OWN COLOURS?**
 #
 # A motif coloured by name gets a legend entry naming it, so a reader can

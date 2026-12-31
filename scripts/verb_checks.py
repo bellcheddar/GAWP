@@ -278,6 +278,58 @@ def png_size(path):
             int.from_bytes(head[20:24], "big"))
 
 
+def png_clear(path):
+    """The share of a PNG's pixels that are fully transparent, 0.0 to 1.0.
+
+    Read out of the file, not out of the report: 0.0 for a PNG with no
+    alpha channel at all, and for one whose alpha is 255 throughout —
+    which is what every GAWP figure was before 2026-12-31, whatever the
+    sentence said about its background.
+    """
+    import struct
+    import zlib
+    data = open(path, "rb").read()
+    pos, idat, width, height, kind = 8, b"", 0, 0, 0
+    while pos + 8 <= len(data):
+        (length,) = struct.unpack(">I", data[pos:pos + 4])
+        tag = data[pos + 4:pos + 8]
+        body = data[pos + 8:pos + 8 + length]
+        if tag == b"IHDR":
+            width, height, depth, kind = struct.unpack(">IIBB", body[:10])
+            if depth != 8 or kind != 6:
+                return 0.0
+        elif tag == b"IDAT":
+            idat += body
+        pos += 12 + length
+    raw = zlib.decompress(idat)
+    stride = width * 4
+    prev = bytearray(stride)
+    clear = 0
+    at = 0
+    for _ in range(height):
+        f = raw[at]
+        row = bytearray(raw[at + 1:at + 1 + stride])
+        at += 1 + stride
+        for i in range(stride):
+            a = row[i - 4] if i >= 4 else 0
+            b = prev[i]
+            c = prev[i - 4] if i >= 4 else 0
+            if f == 1:
+                row[i] = (row[i] + a) & 255
+            elif f == 2:
+                row[i] = (row[i] + b) & 255
+            elif f == 3:
+                row[i] = (row[i] + ((a + b) >> 1)) & 255
+            elif f == 4:
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                pr = a if pa <= pb and pa <= pc else (b if pb <= pc else c)
+                row[i] = (row[i] + pr) & 255
+        clear += row[3::4].count(0)
+        prev = row
+    return clear / float(max(1, width * height))
+
+
 def shape(lines):
     """Report lines with every number replaced, so a timing is not news."""
     return {NUMBERS.sub("#", ln.rstrip()) for ln in lines if ln.strip()}
@@ -774,6 +826,27 @@ class Bench:
             want = MAGIC.get(ext)
             if want and head.startswith(want) and os.path.getsize(path) > 64:
                 size = os.path.getsize(path)
+                # **AND ONE THAT ASKS FOR NO GROUND IS ASKED FOR NONE.**
+                # The clause parsed for months and the file came out on
+                # white. A tenth of the frame clear is far below what any
+                # figure leaves (three quarters, on the fixture) and far
+                # above what an opaque file has, which is exactly none.
+                if any("transparent background" in c.lower() for c in canon):
+                    if ext != "png":
+                        os.remove(path)
+                        return "silent", ("the sentence asks for a "
+                                          "transparent background and the "
+                                          "file is a %s, which has none"
+                                          % ext)
+                    share = png_clear(path)
+                    os.remove(path)
+                    if share < 0.10:
+                        return "silent", ("the sentence asks for a "
+                                          "transparent background and "
+                                          "%.1f%% of the file is clear"
+                                          % (share * 100))
+                    return "did", ("probe.png arrived with %.0f%% of the "
+                                   "frame transparent" % (share * 100))
                 if sized and ext == "png":
                     got = png_size(path)
                     os.remove(path)

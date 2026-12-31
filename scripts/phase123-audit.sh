@@ -1000,7 +1000,33 @@ fi
 # 1.8's acceptance is "byte-identical save/load/save". Every cycle added one
 # newline: the file's terminator was parsed as a blank line and re-emitted with
 # a terminator of its own, so ten saves gave ten blank lines.
+rm -f fixtures/figure3.png
 $G run fixtures/figure3.gawp --dry-run > "$T/rt1.gawp" 2>/dev/null
+# **AND A DRY RUN WRITES NO FIGURE.** 2026-12-31: once a size in pixels
+# became a page, this command wrote `fixtures/figure3.png` beside the
+# fixture and its size line into the text. The check below caught the
+# second; this one is for the first, which nothing was looking at.
+if [ -e fixtures/figure3.png ]; then
+  printf '  %-5s ✘ %s\n' 1.8 "a dry run wrote fixtures/figure3.png"
+  rm -f fixtures/figure3.png; fail=$((fail+1))
+else
+  printf '  %-5s ✔ %s\n' 1.8 "a dry run writes no figure"; pass=$((pass+1))
+fi
+# The same for a script that names a journal page. Its own files are
+# cleared first: this directory outlives a run, and a figure left by a
+# binary that had the defect failed the check on the one that did not.
+rm -f "$T"/rtpage*
+printf 'load fixtures/cif/1ubq.cif\nexport for Nature single column\n' \
+  > "$T/rtpage.gawp"
+$G run "$T/rtpage.gawp" --dry-run > "$T/rtpage1.gawp" 2>/dev/null
+$G run "$T/rtpage1.gawp" --dry-run > "$T/rtpage2.gawp" 2>/dev/null
+if [ -s "$T/rtpage1.gawp" ] && cmp -s "$T/rtpage1.gawp" "$T/rtpage2.gawp" \
+   && ! ls "$T"/rtpage*.png >/dev/null 2>&1; then
+  printf '  %-5s ✔ %s\n' 1.8 "…nor for a script that names a page"; pass=$((pass+1))
+else
+  printf '  %-5s ✘ %s\n' 1.8 "a dry run of a page script wrote a figure, or text that does not reload"
+  fail=$((fail+1))
+fi
 $G run "$T/rt1.gawp" --dry-run > "$T/rt2.gawp" 2>/dev/null
 $G run "$T/rt2.gawp" --dry-run > "$T/rt3.gawp" 2>/dev/null
 if cmp -s "$T/rt1.gawp" "$T/rt2.gawp" && cmp -s "$T/rt2.gawp" "$T/rt3.gawp"

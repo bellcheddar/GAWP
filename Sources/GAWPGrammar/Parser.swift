@@ -3249,6 +3249,13 @@ extension Parser {
                       GrammarVocabulary.beginsWithAVerb(lead) {
                 return
             }
+            // `a dark blue background`, with no lead-in: the article is
+            // not part of the colour either, and went through as one —
+            // `colour the background in a in dark blue`.
+            while let w = words.first, ["a", "an"].contains(w),
+                  words.count > 1 {
+                words.removeFirst()
+            }
             colourWords = words
             // `the background` — an article before it is not a colour.
             if colourWords.last == "the" { return }
@@ -3256,6 +3263,18 @@ extension Parser {
             return
         }
         guard !colourWords.isEmpty else { return }
+        // **A COLOUR IS A FEW WORDS; A SENTENCE IS NOT A COLOUR.** `make
+        // the ligand transparent on a white background` ends in the word,
+        // so everything in front of it was handed on as the colour and
+        // came back `colour the background in ligand transparent on a in
+        // white` — accepted, because the clause found `in white` at the
+        // end and the noun phrase took the rest. The colour is still not
+        // checked here; only its LENGTH is, and four words is more than
+        // any colour the grammar has with its preposition (`in light
+        // grey`, `by secondary structure`). Anything longer is a sentence
+        // about something else that happens to end in `background`, and
+        // is left to be read as itself.
+        guard colourWords.count <= 4 else { return }
         _ = bgAt
         // **THE COLOUR IS NOT CHECKED HERE, AND THAT IS DELIBERATE.**
         //

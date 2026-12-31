@@ -115,6 +115,27 @@ func memberKey(_ name: String, in members: [String: Structure]) -> String? {
                    in: members)
 }
 
+/// Where the `matte` run of `executeScript` leaves its frame.
+final class MatteBox {
+    var pixels: [UInt8] = []
+}
+
+/// Runs something with nothing printed: the second render of a transparent
+/// figure reports everything the first already has.
+enum Quietly {
+    static func run(_ body: () throws -> Void) rethrows {
+        fflush(stdout); fflush(stderr)
+        let out = dup(1), err = dup(2)
+        let null = open("/dev/null", O_WRONLY)
+        dup2(null, 1); dup2(null, 2); close(null)
+        defer {
+            fflush(stdout); fflush(stderr)
+            dup2(out, 1); dup2(err, 2); close(out); close(err)
+        }
+        try body()
+    }
+}
+
 @MainActor
 func executeScript(_ script: Script, to outPath: String,
                    plan: ExportPlan, preset: JournalPreset,
@@ -166,7 +187,24 @@ func executeScript(_ script: Script, to outPath: String,
                    // `pixels == nil` after that line compared an array
                    // with nil — always false — so every figure recorded
                    // no preset. It compiled.
-                   pixelPage: PixelPage.Size? = nil) throws {
+                   pixelPage: PixelPage.Size? = nil,
+                   // **THE SECOND RENDER A TRANSPARENT GROUND NEEDS.** See
+                   // `TransparentGround`. Given a box, this run draws the
+                   // same figure on BLACK, hands back the frame before any
+                   // ink pass or furniture touches it, and writes nothing.
+                   matte: MatteBox? = nil) throws {
+    // A figure with no ground is a PNG's to carry: a PDF or an SVG has a
+    // page, and a TIFF written here has no alpha.
+    let transparentGround = matte == nil
+        && TransparentGround.asked(in: script.statements)
+        && outPath.lowercased().hasSuffix(".png")
+    if matte == nil, TransparentGround.asked(in: script.statements),
+       !transparentGround {
+        print("ground    a transparent ground NOT WRITTEN — it is written "
+              + "in a png, and this is "
+              + "\((outPath as NSString).pathExtension.lowercased()). The "
+              + "figure keeps its ground.", to: &stdErr)
+    }
     // 4:3 unless the script says otherwise. Three things below assumed
     // it — the first framing, the view statements, and the height — and
     // a fourth inside `TracedFigure.render`, which now reads its own
@@ -1936,6 +1974,21 @@ func executeScript(_ script: Script, to outPath: String,
         figure.background = phrase
         print("ground    \(phrase) · \(figure.groundColour.hex)")
     }
+    // Rendered on white, and again on black by the `matte` run below; the
+    // difference between the two is the ground's share of each pixel. A
+    // ground the script also states is not written, and that is said.
+    if matte != nil {
+        figure.background = "black"
+    } else if transparentGround {
+        if let stated = scene.ground {
+            print("ground    \(stated) is not written: the script asks "
+                  + "for a transparent ground, so the figure has none. "
+                  + "It is taken as what the figure will be laid on, and "
+                  + "the labels, scale bar and legend are inked to be "
+                  + "read against it.")
+        }
+        figure.background = "white"
+    }
     let ground = figure.groundColour
     let g = ground.r
     // TIER B ON EXPORT. A still figure is the case that benefits most: it is
@@ -2762,6 +2815,30 @@ func executeScript(_ script: Script, to outPath: String,
         return Double(height) / (2 * halfHeight) * 72 / Double(plan.dpi)
     }()
 
+    if let matte {
+        matte.pixels = frame.colour
+        return
+    }
+    var onBlack: [UInt8]?
+    if transparentGround {
+        let box = MatteBox()
+        try Quietly.run {
+            try executeScript(script, to: outPath, plan: plan, preset: preset,
+                              figure: figureIn, stamp: stamp,
+                              annotate: annotate, bare: bare,
+                              regenerated: regenerated, atSeconds: atSeconds,
+                              pixelPage: pixelPage, matte: box)
+        }
+        if box.pixels.count == frame.colour.count {
+            onBlack = box.pixels
+        } else {
+            print("ground    a transparent ground NOT WRITTEN — the second "
+                  + "render came back a different size "
+                  + "(\(box.pixels.count / 4) pixels against "
+                  + "\(frame.colour.count / 4)). The figure is on white.",
+                  to: &stdErr)
+        }
+    }
     var pixels = frame.colour
 
     // **THE TITLE'S WORDS.** `label the figure as …` carries its own;
@@ -2865,6 +2942,38 @@ func executeScript(_ script: Script, to outPath: String,
         let drawn = OutlinePass.apply(to: &pixels, depth: frame.depth,
                                       width: plan.pixelWidth, height: height)
         print("outlines  \(drawn) edge pixels (cel-shaded edges, STYLE.md §3)")
+    }
+    // **THE FIGURE BECOMES A LAYER, and the furniture gets one of its
+    // own.** Everything above is the figure — the render and its ink
+    // passes — and everything below is drawn over it by CoreGraphics. From
+    // here `pixels` starts clear, so a label's edge carries its own
+    // coverage instead of a fringe of the white it was drawn on.
+    var figureLayer: [UInt8]?
+    if let onBlack {
+        let layer = TransparentGround.layer(onWhite: pixels, onBlack: onBlack)
+        let share = TransparentGround.coverage(of: layer)
+        print(String(format: "ground    none — written transparent. "
+                     + "%.1f%% of the frame is clear and %.1f%% opaque; "
+                     + "the rest is edge. Rendered twice, on white and on "
+                     + "black, to tell figure from ground.",
+                     share.clear * 100, share.opaque * 100))
+        figureLayer = layer
+        pixels = [UInt8](repeating: 0, count: pixels.count)
+        // **WHAT THE FURNITURE IS INKED FOR.** It was drawn in the dark
+        // ink a white ground wants, and a figure with no ground is most
+        // often wanted for a DARK slide: the first one looked at on
+        // indigo had a scale bar nobody could see. A script that states
+        // a ground and asks for none has said what the figure will sit
+        // on, so that is what the ink is chosen against.
+        if let stated = scene.ground {
+            figure.background = stated
+        } else {
+            print("ground    its labels, scale bar and legend are inked "
+                  + "for a light ground. For a dark one, state it: "
+                  + "`colour the background in black` before the export "
+                  + "inks them to be read on black, and is still not "
+                  + "written.")
+        }
     }
     // **A PASS TAKEN OFF IS SAID TO BE OFF.** `show atoms without
     // shadows` used to print *not applied in v1* and leave the figure
@@ -3392,6 +3501,10 @@ func executeScript(_ script: Script, to outPath: String,
     // figure GAWP writes is a simulation of a molecule; one seen through a
     // reader's cones is not a lesser figure, so it is recorded and not
     // disclaimed.
+    // The furniture, over the figure. Both layers carry their coverage.
+    if let figureLayer {
+        pixels = TransparentGround.over(pixels, figureLayer)
+    }
     if let name = flagValue("--simulate")
         ?? scriptLens.flatMap({ $0 })?.rawValue {
         guard let kind = ColourVision(rawValue: name.lowercased()) else {
@@ -3402,13 +3515,18 @@ func executeScript(_ script: Script, to outPath: String,
             exit(2)
         }
         for i in stride(from: 0, to: pixels.count, by: 4) {
-            // BGRA, as the renderer writes it.
-            let out = kind.simulate(r: Float(pixels[i + 2]) / 255,
-                                    g: Float(pixels[i + 1]) / 255,
-                                    b: Float(pixels[i]) / 255)
-            pixels[i + 2] = UInt8(max(0, min(255, out.r * 255)).rounded())
-            pixels[i + 1] = UInt8(max(0, min(255, out.g * 255)).rounded())
-            pixels[i] = UInt8(max(0, min(255, out.b * 255)).rounded())
+            // BGRA, as the renderer writes it — and, on a transparent
+            // ground, multiplied by its coverage. The lens is a function
+            // of a COLOUR, so an edge pixel is divided out first and
+            // multiplied back; a clear pixel has no colour to change.
+            let cover = figureLayer == nil ? Float(255) : Float(pixels[i + 3])
+            guard cover > 0 else { continue }
+            let out = kind.simulate(r: Float(pixels[i + 2]) / cover,
+                                    g: Float(pixels[i + 1]) / cover,
+                                    b: Float(pixels[i]) / cover)
+            pixels[i + 2] = UInt8(max(0, min(cover, out.r * cover)).rounded())
+            pixels[i + 1] = UInt8(max(0, min(cover, out.g * cover)).rounded())
+            pixels[i] = UInt8(max(0, min(cover, out.b * cover)).rounded())
         }
         // **NO CAVEAT.** Marc, 2026-12-18: *"remove the simulated rules,
         // all of these figures are simulated, so the figure is what it

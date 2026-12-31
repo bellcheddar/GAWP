@@ -393,18 +393,25 @@ struct ImpliedExportTests {
     }
 
     /// `export with transparent background` wrote a white-ground figure
-    /// and said nothing about the clause. It is refused, by the rule both
+    /// and said nothing about the clause. It was refused, by the rule both
     /// binaries read, and a refused export implies no file.
+    ///
+    /// 2026-12-31: that clause is READ now (`TransparentGround`), so it
+    /// has moved to the controls and the refused one is a clause nothing
+    /// reads. The rule is the same rule.
     @Test("a clause an export does not take is refused, and writes nothing")
     func unknownExportClause() throws {
-        let st = try Canon.parse("export with transparent background")
+        let st = try Canon.parse("export with a drop shadow")
         let why = try #require(UnknownClause.refusal(for: st))
         #expect(why.contains("colour the background"), "\(why)")
-        #expect(try path("export with transparent background") == nil)
+        #expect(why.contains("with a transparent background"), "\(why)")
+        #expect(try path("export with a drop shadow") == nil)
         // The controls: what an export does take, and the one clause
         // that is true of every export.
         for ok in ["export at 1200x900", "export as pdf", "export at 600 dpi",
-                   "export with ray tracing"] {
+                   "export with ray tracing",
+                   "export with transparent background",
+                   "export as png with a transparent background"] {
             let st = try Canon.parse(ok)
             #expect(UnknownClause.refusal(for: st) == nil,
                     "`\(ok)` was refused: \(UnknownClause.refusal(for: st) ?? "")")

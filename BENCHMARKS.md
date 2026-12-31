@@ -32794,3 +32794,105 @@ pymol and ChimeraX on all surfaces except Apple Store review."*
    not run.
 5. **GitHub** — pushed with tag `build-1.106`; the hashes are in the push
    commit's log.
+
+## Toward 95 in 100 — 88.7% of the merged corpus, after 1.106 (not yet in a build)
+
+2026-12-31. Marc answered four questions on the decisions page the same
+afternoon 1.106 went out: the headline stays strict and what GAWP declines
+is to be built; picture size and a transparent ground first, then the
+other clusters (“Do them all”); a size with no page is the size the script
+names; and two corpus sentences that named an atom the fixture lacks are
+corrected in place. This is the first cluster, both halves.
+
+| | 1.106 | now |
+|---|---|---|
+| understood, of 1098 | 962 · 87.6% | **974 · 88.7%** |
+| dead (of those, silent) | 38 (0) | 33 (0) |
+| refused | 98 | 91 |
+| `F323` | 99.1% | 99.1% |
+| `EN` (442) | 80.8% | 82.4% |
+| `PML` (171) | 88.9% | 90.1% |
+| `CXC` (162) | 82.1% | 84.0% |
+
+Twelve sentences up, none down, across two runs:
+
+- **A size in pixels is the page** (five): “set the viewport to 1024 by
+  768”, “ray trace at 2400 by 2400 pixels”, “set the window size to 1000
+  by 800”, PyMOL's “viewport 1024,768” and ChimeraX's “windowsize 1000
+  800”. The harness reads the dimensions out of the PNG and scores a wrong
+  size as silent.
+- **First and last go by sequence** (one): “select the N-terminal ten
+  residues”. Counts equal `awk` on the file.
+- **The corrected pair** (two): the atom C5' of residue 355 in chain E, in
+  English and in ChimeraX's spelling. One atom of 3,070 each.
+- **No ground** (four): “render the image with a transparent background”,
+  “save a transparent background image”, PyMOL's “set
+  ray_opaque_background, 0” and ChimeraX's “save image.png
+  transparentBackground true”.
+
+### The transparent ground, measured
+
+The figure is rendered on white and on black, and the difference is the
+ground's share of each pixel (`TransparentGround`; the reasoning is in
+`GRAMMAR.md` §14).
+
+| check | result |
+|---|---|
+| white against black on 1ATP, before any code | 84.4% clear, 12.3% opaque, 3.3% edge; no pixel brighter on black |
+| the transparent figure laid on white, against the ordinary white export | 807 pixels of 270,000 differ, none by more than 1 level |
+| clear pixels in the file, command line, four figures | 66.2%, 74.1%, 78.3%, 81.4% |
+| clear pixels in an ordinary figure (the control) | 0.0% |
+| the app's ⌘E, screen off | 81.3% clear; the same script without the clause 0.0% |
+| the app's second render disabled | its check fails: 0.0% clear |
+| the corpus check with its threshold moved to 99% | all four sentences go dead, “81.4% of the file is clear”; restored |
+| a regenerated transparent figure | transparent; 74.1% clear both times |
+| a TIFF asked for with no ground | written on its ground, and says so |
+| round trip over 4,000 arbitrary pixels | exact, after the floor was moved from the brightest channel to the darkest |
+
+Two pictures were looked at laid over a colour: on teal the edges are
+clean with no white fringe; on indigo the scale bar, inked for white,
+could not be seen — so a script that states a ground and asks for none
+now has its furniture inked for the ground it states, and that picture was
+looked at too.
+
+**Not re-measured in the app.** The session locked during this work, and
+`scripts/export-check.sh` declines to measure behind a lock. Its two
+transparent cases passed, and failed with the feature disabled, before
+three later edits on the app's side: the alpha floor (shared code, unit
+tested), the furniture inked for a stated ground, and the line a TIFF now
+gets. The command line was re-run after all three.
+
+### Found on the way
+
+- **Every figure recorded no preset, for an hour.** The size parameter
+  added to the figure writer shared a name with a local declared two
+  thousand lines below it; a comparison with nil was always false, and it
+  compiled. Nothing in the gate read the record. The phase-4 audit does
+  now — seven new checks, 107 passed and 0 failed — and the first of them
+  failed against the release binary built before the fix.
+- **An older test said the clause must be refused.** It was right when it
+  was written. The fast suite failed on it and on nothing else; the
+  clause has moved to that test's controls and a clause nothing reads
+  stands in its place.
+- **A dry run wrote a figure, and its own report into the script.** The
+  pixel-page commit made a size in pixels a page, and the run command
+  wrote the figure for any script that names a page — `--dry-run`
+  included. So the phase-1 demo wrote `fixtures/figure3.png` beside the
+  fixture and printed the figure's size into the canonical text, which
+  then did not parse. The phase-1 audit's save/load/save check failed
+  (84 passed, 1 failed) before any gate was run on it; the commit was
+  local and had not been pushed. A dry run now names no page. Two checks
+  joined that audit — no figure beside the fixture, and the same for a
+  script that names a journal page, which had always done it and had
+  never been asked — and both fail against the binary built before the
+  fix. 87 passed, 0 failed.
+- **A sentence was taken for a colour.** “make the ligand transparent on
+  a white background” ends in the word, so the older rule that reads such
+  a sentence handed everything in front of it on as the colour, and the
+  canonical line was a background colour made of the sentence's own
+  words. More than four words is not a colour: it is refused now and goes
+  to the model. “a dark blue background” kept its article as part of the
+  colour; it does not now.
+- **Not fixed:** “give the figure a very light grey background” is read
+  as light grey, with the word in front of it carried into the canonical
+  line. The grammar has no such step of lightness.

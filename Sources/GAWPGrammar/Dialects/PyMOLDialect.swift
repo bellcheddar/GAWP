@@ -789,8 +789,17 @@ enum PyMOLDialect {
                 + "drawn in perspective, and a rastered one in parallel "
                 + "projection")
         case "ray_opaque_background", "opaque_background":
-            return [try flag() ? "make the background opaque"
-                               : "make the background transparent"]
+            // The ground a figure is written on is the export's. Off is
+            // a figure with none; on is what a figure already is, and
+            // there is no sentence that puts a ground back because no
+            // script needs one — it never took it away.
+            if try flag() {
+                r.notes.append("A GAWP figure is written on its ground "
+                    + "unless an export asks otherwise, so this is "
+                    + "already so.")
+                return []
+            }
+            return ["export with a transparent background"]
         case "ray_shadows", "ray_shadow":
             return [try flag() ? "add shadows"
                                : "show atoms without shadows"]

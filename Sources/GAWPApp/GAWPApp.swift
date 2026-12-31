@@ -15945,7 +15945,15 @@ struct CanvasWorkspace: View {
             // The DEFAULT is unchanged and still `figureGround`: a figure
             // that says nothing about its ground leaves the app on white,
             // whatever appearance the window happens to be wearing.
-            let g = engine.statedGround ?? Self.figureGround(figureAppearance)
+            // **NO GROUND — `export … with a transparent background`.**
+            // See `TransparentGround`: the figure is drawn on white and
+            // again on black, and the difference between the two is the
+            // ground's share of each pixel. A PNG's to carry; a TIFF or
+            // a page keeps its ground and is told so below.
+            let noGround = container == .png
+                && TransparentGround.asked(inLines: sceneState.script)
+            let g = noGround ? Palette.grey(percent: 100)
+                : (engine.statedGround ?? Self.figureGround(figureAppearance))
             // The raster frame is for the RASTER containers only. A PDF
             // re-renders its own raster layer without the ribbon, inside
             // `VectorFigure`, because a hybrid figure that carried a
@@ -15953,158 +15961,183 @@ struct CanvasWorkspace: View {
             // forbids wearing a better disguise.
             var frame: ImpostorRenderer.Frame?
             var transparentLayers: [TransparentFigure.Layer] = []
-            if container != nil {
-                // THE MATERIAL REACHES THE EXPORT TOO. It took the
-                // `.matte` default here as well, so a figure composed
-                // with `use the Glass style` exported matte from the app
-                // and glossy from the CLI — the same scene, two pictures.
-                // **BUILT FOR EXPORT, NOT TAKEN FROM THE VIEWPORT.**
-                //
-                // This rendered `engine.geometry/bonds/ribbon/instances` —
-                // the LIVE scene, which `Engine.apply` builds with the
-                // default `.raymarch` surfaces. A raymarched surface hides
-                // the atoms under it and lives as an SDF field that
-                // `ImpostorRenderer.render` has no path for, so a PNG of
-                // `show the protein as surface` contained neither the
-                // surface nor the atoms it covers: an empty figure, written
-                // without a word. The live scene also carries no peers, so
-                // a superposition exported as one structure, unaligned.
-                //
-                // Rebuilt here with `.mesh` and the peers, exactly as
-                // `writeScriptFigure` and `gawp-cli` do — three callers of
-                // one builder rather than one of them improvising. Found in
-                // fable's end-to-end review, 2026-11-29.
-                let forExport = structure.flatMap {
-                    try? SceneRenderer.build(
-                        scene: sceneState, structure: $0,
-                        device: engine.renderer.device,
-                        surfaces: .mesh, selfName: structureName,
-                        peers: peers, notify: { _ in })
-                }
-                frame = try? engine.renderer.render(
-                    geometry: forExport?.geometry ?? engine.geometry,
-                    bonds: forExport?.bonds ?? engine.bonds,
-                    ribbon: forExport?.ribbon ?? engine.ribbon,
-                    instances: forExport?.instances ?? engine.instances,
-                    camera: exportCamera, width: width, height: height,
-                    clear: MTLClearColorMake(Double(g.r), Double(g.g),
-                                             Double(g.b), 1),
-                    // **SETTLED, like the CLI's.** This was 1, so the
-                    // same script written by the same person produced an
-                    // anti-aliased figure from `gawp-cli` and an aliased
-                    // one from the app — in a tool whose output is meant
-                    // for journals. The comment a few lines above
-                    // records the previous instance of this exact
-                    // divergence, in this exact function.
-                    samples: ExportSampling.settle,
-                    material: Self.figureMaterial(sceneState),
-                    // Only `forExport` can carry one: the engine's own
-                    // fields are buffers, not a built scene, so there is
-                    // nothing to fall back to and nothing lost by saying
-                    // so plainly.
-                    transparent: forExport?.transparentSurface.map {
-                        ($0, forExport?.surfaceAlpha ?? 1)
-                    })
-                // A render that produced nothing says so. It returned
-                // in silence, and the caller's "The figure was written"
-                // ran only on the branch below — so an export that failed
-                // here simply stopped, with the save panel already
-                // dismissed and nothing on screen to say why.
-                guard frame != nil else {
-                    onExportRefused(
-                        "`export as \(asked.format)` NOT WRITTEN — the "
-                        + "renderer produced no frame at \(width)x\(height). "
-                        + "Nothing was saved.")
-                    return
-                }
-                // **`with shadows`, which the app accepted and dropped.**
-                //
-                // It routes to tier C, which path-traces, and the app had
-                // no tier C at all: `reportUnrunVerbs` covers VERBS, and
-                // `show … with shadows` is a `show`, so nothing noticed
-                // the modifier it could not honour. The figure came out
-                // without shadows and said nothing — v1.1 item 4,
-                // delivered and accepted on the strength of the CLI.
-                //
-                // On the export, like the other passes: a path trace is
-                // seconds of work, not a frame of it.
-                if TracedFigure.wanted(sceneState), let st = engine.scene {
-                    do {
-                        let traced = try TracedFigure.render(
-                            scene: sceneState, state: st,
-                            renderer: engine.renderer,
-                            camera: exportCamera,
-                            // **NEVER RE-FRAMED.** `exportCamera` is the
-                            // camera on screen: the user dragged, zoomed
-                            // and typed it there, and §9's promise is
-                            // that the export is what the viewport
-                            // shows. Re-framing it threw a zoom away and
-                            // left the scale bar describing the view the
-                            // reader did not get.
-                            reframe: false,
-                            width: width, height: height,
-                            // The same ground the raster branch below
-                            // clears to. Omitted, this traced a white
-                            // page for a dark viewport — §9's promise is
-                            // that the export is what the viewport shows,
-                            // and the background is the first thing a
-                            // reader sees of it.
-                            // The export is what the viewport shows, and
-                            // that now includes which lighting the script
-                            // asked for. See `TracedFigure.lighting`.
-                            lighting: TracedFigure.lighting(sceneState),
-                            background: SIMD3(g.r, g.g, g.b))
-                        frame = traced.frame
-                        // Both counts, for the reason the CLI states:
-                        // a traced cartoon has no atoms in it.
-                        var what = "\(traced.atoms) atoms"
-                        if traced.triangles > 0 {
-                            what = traced.atoms > 0
-                                ? "\(traced.atoms) atoms and "
-                                  + "\(traced.triangles) ribbon triangles"
-                                : "\(traced.triangles) ribbon triangles"
-                        }
-                        let how = TracedFigure.lighting(sceneState)
-                            == .ambientOnly
-                            ? "with ambient occlusion" : "with shadows"
-                        onExportRefused("Path traced: \(what) \(how).")
-                    } catch {
-                        // REFUSED WITH THE REASON, and the figure is
-                        // still written — without shadows, which is what
-                        // the user gets and therefore what they must be
-                        // told. A cartoon is the commonest figure in the
-                        // tool, so the commonest way to ask for shadows
-                        // is the one tier C cannot draw.
-                        onExportRefused("Shadows not applied: \(error)")
+            // The figure on one ground. Called once for every figure,
+            // and a second time — saying nothing — for one with none.
+            func draw(on g: Colour, say: Bool) -> ImpostorRenderer.Frame? {
+                var frame: ImpostorRenderer.Frame?
+                    // THE MATERIAL REACHES THE EXPORT TOO. It took the
+                    // `.matte` default here as well, so a figure composed
+                    // with `use the Glass style` exported matte from the app
+                    // and glossy from the CLI — the same scene, two pictures.
+                    // **BUILT FOR EXPORT, NOT TAKEN FROM THE VIEWPORT.**
+                    //
+                    // This rendered `engine.geometry/bonds/ribbon/instances` —
+                    // the LIVE scene, which `Engine.apply` builds with the
+                    // default `.raymarch` surfaces. A raymarched surface hides
+                    // the atoms under it and lives as an SDF field that
+                    // `ImpostorRenderer.render` has no path for, so a PNG of
+                    // `show the protein as surface` contained neither the
+                    // surface nor the atoms it covers: an empty figure, written
+                    // without a word. The live scene also carries no peers, so
+                    // a superposition exported as one structure, unaligned.
+                    //
+                    // Rebuilt here with `.mesh` and the peers, exactly as
+                    // `writeScriptFigure` and `gawp-cli` do — three callers of
+                    // one builder rather than one of them improvising. Found in
+                    // fable's end-to-end review, 2026-11-29.
+                    let forExport = structure.flatMap {
+                        try? SceneRenderer.build(
+                            scene: sceneState, structure: $0,
+                            device: engine.renderer.device,
+                            surfaces: .mesh, selfName: structureName,
+                            peers: peers, notify: { _ in })
                     }
-                }
-
-                // **TRANSPARENCY, which the app never composed.**
-                //
-                // `show the protein as cartoon in light grey, 60%
-                // transparent` is the first example in the App Store
-                // description. It parsed, round-tripped, wrote a card,
-                // and the figure came out byte-identical with and
-                // without it. `gawp-cli` has composed it since task 4.12
-                // and the composition lived in a loop no other caller
-                // could reach.
-                //
-                // On the export and not the viewport, for the same
-                // reason as the pen passes: it renders TWO more scenes
-                // and blends them, which is work a 120 Hz drawable path
-                // cannot do per frame.
-                if let f = frame, let s = structure {
-                    let composed = TransparentFigure.compose(
-                        f, scene: sceneState, structure: s,
-                        device: engine.renderer.device,
-                        renderer: engine.renderer, camera: exportCamera,
-                        width: width, height: height,
+                    frame = try? engine.renderer.render(
+                        geometry: forExport?.geometry ?? engine.geometry,
+                        bonds: forExport?.bonds ?? engine.bonds,
+                        ribbon: forExport?.ribbon ?? engine.ribbon,
+                        instances: forExport?.instances ?? engine.instances,
+                        camera: exportCamera, width: width, height: height,
                         clear: MTLClearColorMake(Double(g.r), Double(g.g),
                                                  Double(g.b), 1),
-                        material: Self.figureMaterial(sceneState))
-                    frame = composed.frame
-                    transparentLayers = composed.layers
+                        // **SETTLED, like the CLI's.** This was 1, so the
+                        // same script written by the same person produced an
+                        // anti-aliased figure from `gawp-cli` and an aliased
+                        // one from the app — in a tool whose output is meant
+                        // for journals. The comment a few lines above
+                        // records the previous instance of this exact
+                        // divergence, in this exact function.
+                        samples: ExportSampling.settle,
+                        material: Self.figureMaterial(sceneState),
+                        // Only `forExport` can carry one: the engine's own
+                        // fields are buffers, not a built scene, so there is
+                        // nothing to fall back to and nothing lost by saying
+                        // so plainly.
+                        transparent: forExport?.transparentSurface.map {
+                            ($0, forExport?.surfaceAlpha ?? 1)
+                        })
+                    // A render that produced nothing says so. It returned
+                    // in silence, and the caller's "The figure was written"
+                    // ran only on the branch below — so an export that failed
+                    // here simply stopped, with the save panel already
+                    // dismissed and nothing on screen to say why.
+                    guard frame != nil else {
+                        onExportRefused(
+                            "`export as \(asked.format)` NOT WRITTEN — the "
+                            + "renderer produced no frame at \(width)x\(height). "
+                            + "Nothing was saved.")
+                        return nil
+                    }
+                    // **`with shadows`, which the app accepted and dropped.**
+                    //
+                    // It routes to tier C, which path-traces, and the app had
+                    // no tier C at all: `reportUnrunVerbs` covers VERBS, and
+                    // `show … with shadows` is a `show`, so nothing noticed
+                    // the modifier it could not honour. The figure came out
+                    // without shadows and said nothing — v1.1 item 4,
+                    // delivered and accepted on the strength of the CLI.
+                    //
+                    // On the export, like the other passes: a path trace is
+                    // seconds of work, not a frame of it.
+                    if TracedFigure.wanted(sceneState), let st = engine.scene {
+                        do {
+                            let traced = try TracedFigure.render(
+                                scene: sceneState, state: st,
+                                renderer: engine.renderer,
+                                camera: exportCamera,
+                                // **NEVER RE-FRAMED.** `exportCamera` is the
+                                // camera on screen: the user dragged, zoomed
+                                // and typed it there, and §9's promise is
+                                // that the export is what the viewport
+                                // shows. Re-framing it threw a zoom away and
+                                // left the scale bar describing the view the
+                                // reader did not get.
+                                reframe: false,
+                                width: width, height: height,
+                                // The same ground the raster branch below
+                                // clears to. Omitted, this traced a white
+                                // page for a dark viewport — §9's promise is
+                                // that the export is what the viewport shows,
+                                // and the background is the first thing a
+                                // reader sees of it.
+                                // The export is what the viewport shows, and
+                                // that now includes which lighting the script
+                                // asked for. See `TracedFigure.lighting`.
+                                lighting: TracedFigure.lighting(sceneState),
+                                background: SIMD3(g.r, g.g, g.b))
+                            frame = traced.frame
+                            // Both counts, for the reason the CLI states:
+                            // a traced cartoon has no atoms in it.
+                            var what = "\(traced.atoms) atoms"
+                            if traced.triangles > 0 {
+                                what = traced.atoms > 0
+                                    ? "\(traced.atoms) atoms and "
+                                      + "\(traced.triangles) ribbon triangles"
+                                    : "\(traced.triangles) ribbon triangles"
+                            }
+                            let how = TracedFigure.lighting(sceneState)
+                                == .ambientOnly
+                                ? "with ambient occlusion" : "with shadows"
+                            if say { onExportRefused("Path traced: \(what) \(how).") }
+                        } catch {
+                            // REFUSED WITH THE REASON, and the figure is
+                            // still written — without shadows, which is what
+                            // the user gets and therefore what they must be
+                            // told. A cartoon is the commonest figure in the
+                            // tool, so the commonest way to ask for shadows
+                            // is the one tier C cannot draw.
+                            if say { onExportRefused("Shadows not applied: \(error)") }
+                        }
+                    }
+
+                    // **TRANSPARENCY, which the app never composed.**
+                    //
+                    // `show the protein as cartoon in light grey, 60%
+                    // transparent` is the first example in the App Store
+                    // description. It parsed, round-tripped, wrote a card,
+                    // and the figure came out byte-identical with and
+                    // without it. `gawp-cli` has composed it since task 4.12
+                    // and the composition lived in a loop no other caller
+                    // could reach.
+                    //
+                    // On the export and not the viewport, for the same
+                    // reason as the pen passes: it renders TWO more scenes
+                    // and blends them, which is work a 120 Hz drawable path
+                    // cannot do per frame.
+                    if let f = frame, let s = structure {
+                        let composed = TransparentFigure.compose(
+                            f, scene: sceneState, structure: s,
+                            device: engine.renderer.device,
+                            renderer: engine.renderer, camera: exportCamera,
+                            width: width, height: height,
+                            clear: MTLClearColorMake(Double(g.r), Double(g.g),
+                                                     Double(g.b), 1),
+                            material: Self.figureMaterial(sceneState))
+                        frame = composed.frame
+                        transparentLayers = composed.layers
+                    }
+                return frame
+            }
+            var onBlack: [UInt8]?
+            if container != nil {
+                frame = draw(on: g, say: true)
+                guard frame != nil else { return }
+                if noGround {
+                    let layers = transparentLayers
+                    onBlack = draw(on: Palette.grey(percent: 0),
+                                   say: false)?.colour
+                    transparentLayers = layers
                 }
+            }
+            // Said for a TIFF as for a page: the first version said it
+            // only where there was no raster container at all, and a
+            // TIFF — which has one — kept its ground in silence.
+            if !noGround,
+               TransparentGround.asked(inLines: sceneState.script) {
+                onExportRefused(
+                    "A transparent background NOT WRITTEN — it is written "
+                    + "in a png, and this is \(asked.format). The figure "
+                    + "keeps its ground.")
             }
             // **A DESTINATION THE HARNESS CAN GIVE, so this function can
             // be RUN.**
@@ -16152,7 +16185,11 @@ struct CanvasWorkspace: View {
                         container: container,
                         measurements: placed,
                         pointsPerAngstrom: perAngstrom,
-                        ground: g, to: url)
+                        // With no ground, a stated one is what the
+                        // figure will be laid on: the furniture is
+                        // inked to be read against it. See the CLI.
+                        ground: noGround ? (engine.statedGround ?? g) : g,
+                        onBlack: onBlack, to: url)
                 } catch {
                     // The write failed and the user is told, rather than
                     // being told the opposite. See the `writePNG` call.
@@ -16660,6 +16697,10 @@ struct CanvasWorkspace: View {
                       // is how it would happen again.
                       measurements: [MeasurementLines.Placed],
                       pointsPerAngstrom: Double, ground: Colour,
+                      /// The same frame drawn on black, when the figure
+                      /// is to have no ground: see `TransparentGround`.
+                      /// `frame` is then the one drawn on white.
+                      onBlack: [UInt8]? = nil,
                       to url: URL)
         throws -> (inked: Int, screened: Int, flattened: Int, softened: Int,
                    edged: Int, illegiblePoints: Double?) {
@@ -16736,6 +16777,16 @@ struct CanvasWorkspace: View {
             edged = OutlinePass.apply(to: &pixels, depth: frame.depth,
                                       width: frame.width, height: frame.height)
         }
+        // The figure becomes a layer and the furniture gets its own,
+        // which starts clear — as in `gawp-cli`, and for its reason: a
+        // scale bar's edge then carries its own coverage and no fringe
+        // of the white it would otherwise have been drawn on.
+        var figureLayer: [UInt8]?
+        if let onBlack, onBlack.count == pixels.count {
+            figureLayer = TransparentGround.layer(onWhite: pixels,
+                                                  onBlack: onBlack)
+            pixels = [UInt8](repeating: 0, count: pixels.count)
+        }
         // The furniture before the legend, so a legend box is never drawn
         // under a dashed rule -- the raster exporter's own order.
         MeasurementRenderer.draw(measurements, into: &pixels,
@@ -16784,6 +16835,9 @@ struct CanvasWorkspace: View {
                                 width: frame.width, height: frame.height,
                                 points: 7, dpi: dpi,
                                 dark: FigureInk.isDark(ground))
+        }
+        if let figureLayer {
+            pixels = TransparentGround.over(pixels, figureLayer)
         }
         // §7: the script travels inside the figure. An empty script would be
         // a provenance block claiming a figure came from nothing, so a

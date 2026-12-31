@@ -94,13 +94,16 @@ public enum UnknownClause {
         if statement.verb == .export,
            let bad = statement.modifiers.first(where: {
                $0.kind == .withDecoration
+                   // Read since 2026-12-31: see `TransparentGround`.
+                   && !TransparentGround.names($0)
                    && !exportIsAlready.contains($0.canonical.lowercased()) }) {
             return "`\(bad.canonical)` is not something an export takes, so "
                  + "the figure would have been written without it and "
                  + "called done. An export takes a size (`at 1200x900`), a "
-                 + "resolution (`at 600 dpi`), a format (`as pdf`) and a "
-                 + "file (`to figure.png`). The ground is its own "
-                 + "statement: `colour the background in white`."
+                 + "resolution (`at 600 dpi`), a format (`as pdf`), a "
+                 + "file (`to figure.png`) and no ground at all (`with a "
+                 + "transparent background`). A ground of some colour is "
+                 + "its own statement: `colour the background in white`."
         }
         return nil
     }
