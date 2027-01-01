@@ -57,6 +57,32 @@ struct ComputeDispatchTests {
         #expect(r.summary.contains("outlier"), "\(r.summary)")
     }
 
+    /// **A VOLUME IS A NUMBER OF CUBIC ÅNGSTRÖMS, AND SAYS HOW IT WAS
+    /// COUNTED.** 2027-01-01. The arithmetic is `MolecularVolumeTests`';
+    /// this is that the statement reaches it, for the scope it names, and
+    /// that a smaller scope is a smaller number.
+    @Test("a volume is computed, for the scope the statement names")
+    func volume() throws {
+        func cubic(_ text: String) throws -> Double {
+            let r = try #require(try Self.run(text), "\(text) was not run")
+            #expect(r.summary.contains("Å³") && r.summary.contains("molecular surface"),
+                    "\(r.summary)")
+            #expect(r.method.contains("1.4 Å probe") && r.method.contains("van der Waals"),
+                    "the method is not stated: \(r.method)")
+            let words = r.summary.split(separator: " ")
+            let k = try #require(words.firstIndex(of: "Å³"))
+            return try #require(Double(words[k - 1]))
+        }
+        // Small scopes, because the count is over a grid and a debug
+        // build takes minutes over a whole protein. Residue 1 is inside
+        // residues 1 to 3, so its volume is the smaller; a methionine is
+        // some 160 Å³ and three residues cannot be under twice one.
+        let one = try cubic("compute the volume of residue 1")
+        let three = try cubic("compute the volume of residues from 1 to 3")
+        #expect(one > 100 && one < 250, "\(one)")
+        #expect(three > 1.5 * one, "\(three) against \(one)")
+    }
+
     /// A KIND v1 HAS NO ANSWER FOR RETURNS NIL, so the caller can say so.
     /// Returning an empty result instead would print a blank line where a
     /// number should be, which reads as a computation that came out zero.

@@ -28,6 +28,36 @@ extension Parser {
     /// setting and would take `set the center of rotation` for a colour.
     ///
     /// The projection a whole sentence asks for, or nil.
+    /// The number in a sentence that sets the field of view and says
+    /// nothing else: a setting verb, `field of view` (or `fov`), one
+    /// number, and only filler besides.
+    static func fieldOfViewAsked(_ low: [String]) -> String? {
+        guard let lead = low.first,
+              ["set", "use", "change", "make", "give"].contains(lead)
+        else { return nil }
+        var rest = Array(low.dropFirst())
+        if let k = rest.firstIndex(of: "field"), k + 2 < rest.count,
+           rest[k + 1] == "of", rest[k + 2] == "view" {
+            rest.removeSubrange(k...(k + 2))
+        } else if let k = rest.firstIndex(of: "fov") {
+            rest.remove(at: k)
+        } else {
+            return nil
+        }
+        let filler: Set<String> = ["a", "an", "the", "to", "of", "with",
+                                   "at", "be", "is", "camera", "camera's",
+                                   "view", "it", "degree", "degrees", "°"]
+        var numbers: [String] = []
+        for w in rest where !filler.contains(w) {
+            var n = w
+            if n.hasSuffix("°") { n.removeLast() }
+            guard !n.isEmpty, n.allSatisfy({ $0.isNumber || $0 == "." }),
+                  Double(n) != nil else { return nil }
+            numbers.append(n)
+        }
+        return numbers.count == 1 ? numbers[0] : nil
+    }
+
     static func projectionAsked(_ low: [String]) -> String? {
         var w = low.filter { !["a", "an", "the", "to", "mode"].contains($0) }
         guard let lead = w.first else { return nil }
@@ -205,6 +235,13 @@ extension Parser {
         // still a style sheet somebody named.
         if let projection = Self.projectionAsked(low),
            let said = try? Lexer.tokenise("use the \(projection) view") {
+            t = Array(t[0..<i]) + said
+            return
+        }
+        // “set the field of view to 40 degrees”, “use a 40° field of
+        // view”: the same statement PyMOL's `set field_of_view` becomes.
+        if let angle = Self.fieldOfViewAsked(low),
+           let said = try? Lexer.tokenise("use the \(angle)° perspective view") {
             t = Array(t[0..<i]) + said
             return
         }

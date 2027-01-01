@@ -401,6 +401,33 @@ extension Parser {
                                   with: Parser.ws("compute SASA of") + scope)
                 return
             }
+            // **AND SO IS A VOLUME.** `measure the volume of the surface`
+            // is ChimeraX's `measure volume`: what the molecular surface
+            // encloses. `the surface` there is the one GAWP draws when no
+            // atoms are named, which covers the polymer and not its
+            // solvent — so that is the scope written into the script,
+            // where a reader can see it.
+            //
+            // Not after `show`: `show the volume of the map` is ChimeraX's
+            // word for a density map, and that is not a number.
+            for head in [["the", "solvent", "excluded", "volume", "of"],
+                         ["the", "enclosed", "volume", "of"],
+                         ["the", "molecular", "volume", "of"],
+                         ["the", "volume", "enclosed", "by"],
+                         ["the", "volume", "inside"],
+                         ["the", "volume", "of"]]
+            where verb != "show" && has(head, at: after)
+                && after + head.count < t.count {
+                var scope = Array(t[(after + head.count)...])
+                if [["the", "surface"], ["the", "molecular", "surface"],
+                    ["surface"]].contains(scope.map(\.lower)) {
+                    scope = Parser.ws("the polymer")
+                }
+                t.replaceSubrange(i..<t.count,
+                                  with: Parser.ws("compute the volume of")
+                                      + scope)
+                return
+            }
         }
 
         // A centre of mass and a radius of gyration are MEASURED. `compute`

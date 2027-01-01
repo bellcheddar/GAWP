@@ -147,6 +147,29 @@ public struct Camera: Sendable, Equatable {
         isOrthographic = projection == .orthographic
     }
 
+    /// The field of view a camera has when no statement names one.
+    public static let unsaidFieldOfView: Float = 30
+    /// What a statement may ask for. Below a few degrees the eye is so
+    /// far away that the picture is the orthographic one; at 180° the
+    /// tangent is infinite.
+    public static let fieldOfViewRange: ClosedRange<Float> = 5...120
+
+    /// Change the field of view and leave the thing looked at the size
+    /// it was: the eye moves back as the angle narrows.
+    ///
+    /// `distance · tan(fieldOfView / 2)` is half the height of what is
+    /// seen at the target — every reader of `fieldOfView` in the renderer
+    /// uses it in that product — so holding the product holds the
+    /// framing, the scale bar and the orthographic picture, and only
+    /// how fast things shrink with depth changes. Setting the angle
+    /// alone would be a zoom, which is another sentence.
+    public mutating func setFieldOfView(_ degrees: Float) {
+        guard degrees > 0, degrees < 180, degrees != fieldOfView else { return }
+        let before = tan(fieldOfView * .pi / 360)
+        fieldOfView = degrees
+        distance *= before / tan(degrees * .pi / 360)
+    }
+
     /// **WHERE THE CENTRE OF THE PICTURE IS, when the chrome covers part of
     /// the viewport.**
     ///

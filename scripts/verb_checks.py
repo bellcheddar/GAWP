@@ -736,6 +736,28 @@ class Bench:
         # the sentence that asks for perspective. Asked of the saved-view
         # check below it would be scored silent for being right: nothing
         # saved under that name comes back.
+        # **AND A FIELD OF VIEW IS ASKED AGAINST ANOTHER FIELD OF VIEW.**
+        # Against the orthographic figure any perspective would pass, the
+        # angle having done nothing. So the other figure is in perspective
+        # too, at an angle this sentence did not ask for.
+        fov = re.match(r"([0-9.]+)(°| degrees?) perspective$", m.group(1), re.I)
+        if fov:
+            other = "60" if abs(float(fov.group(1)) - 60) > 15 else "20"
+            lead = list(canon[:-1]) + ["use the %s° perspective view" % other]
+            ok_o, rep_o, fig_o = self.run(lead)
+            ok_t, rep_t, fig_t = self.run(lead + canon[-1:])
+            if not (ok_o and ok_t):
+                bad = rep_t if ok_o else rep_o
+                return "declined", (bad[-1] if bad else "did not run")
+            no = self.declined(self.fresh(rep_t))
+            if no:
+                return "declined", no
+            moved = figure_diff.changed_fraction(fig_o, fig_t)
+            if moved > FLOOR:
+                return "did", ("%.1f%% of the figure changed, from a %s° "
+                               "field of view" % (100 * moved, other))
+            return "silent", ("the figure is as it was at %s° (%.4f%%)"
+                              % (other, 100 * moved))
         if m.group(1).lower() in ("orthographic", "perspective"):
             other = ("perspective" if m.group(1).lower() == "orthographic"
                      else "orthographic")

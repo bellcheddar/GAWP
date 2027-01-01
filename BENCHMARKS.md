@@ -33590,3 +33590,40 @@ another, and the window stages (about 400 s) are one window.
 
 The coverage harness then runs beside the two audits instead of after
 them: the gate is **1,000 s**, green, 4,064 tests, 92.8%.
+
+## A volume, a field of view and a preset: 92.8% to 93.1% (never in a build)
+
+2027-01-01. Whole corpus 1,022 of 1,098 understood (93.1%), from 1,019.
+Up: EN “measure the volume of the surface”, EN “apply the ligand sites
+preset”, PML `set field_of_view, 30`. Down: none. No other verdict moved.
+
+| stratum | n | understood |
+|---|---|---|
+| F323 | 323 | 322 (99.7%) |
+| EN | 442 | 395 (89.4%) |
+| PML | 171 | 159 (93.0%) |
+| CXC | 162 | 146 (90.1%) |
+
+**Volume.** Solvent-excluded, 1.4 Å probe, counted on a 0.25 Å grid (the
+spacing doubles until the grid fits 32 million cells). On 1ATP: the
+polymer 46,006 Å³ (31,576 inside the van der Waals spheres), ATP 348 Å³,
+chain I 2,375 Å³; five volumes and an export in 5.9 s. A first version
+that eroded the accessible region on the grid put a lone carbon a fifth
+too large and was thrown away; the one kept finds the probe's centres on
+the grid's edges. Checks: a lone carbon against 4/3·π·r³; a two-sphere
+neck, 43.05 Å³ against 42.85 from an independent numpy count; crambin's
+counted volume against the volume its drawn surface mesh encloses, 4,818
+against 4,916 Å³ (2%). The mesh's own winding could not be trusted for
+that — 9,552 of 27,956 faces face inward by winding — so faces are
+oriented by their vertex normals.
+
+**Field of view.** `distance · tan(fov/2)` is held, so the subject keeps
+its size and only the foreshortening changes: at 100 Å and 30° → 60° the
+eye moves to 46.41 Å. Pictures of 1ATP at 10°, 30°, 60° differ from the
+30° one over 21%, 0% and 16% of the figure. Inverted: with
+`setFieldOfView` commented out the coverage check scores the sentence
+dead (“the figure is as it was at 60°”), and understood again restored.
+
+Fast suite 4,082 tests; figure audit 139 (three new), language audit 87;
+parity 10 of 10 scripts, the volume and both angles among them.
+

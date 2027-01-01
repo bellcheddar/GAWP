@@ -15263,6 +15263,10 @@ struct CanvasWorkspace: View {
         // been run on the commit that wrote it.
         engine.camera.statedProjection = nil
         engine.camera.isOrthographic = true
+        // And so is the field of view, for the same reason: a `use the
+        // 60° perspective view` taken out of the script again must not
+        // leave its angle behind. The framing is kept either way.
+        engine.camera.setFieldOfView(Camera.unsaidFieldOfView)
         ViewStatements.apply(lines, to: &engine.camera,
                              aspect: box.aspect, padding: box.padding,
                              fit: .sphereAboutPivot, spheres: resolve,

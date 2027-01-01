@@ -77,7 +77,7 @@ not Liquid Glass, and a cloud model is not an on-device one.
 **How it is tested.** 30 verbs, **4,064 tests green**, and acceptance checks
 that are not unit tests at all: they run the built binary, read what it prints,
 and compare it against what the figure actually contains:
-**87 on the language** and the data, **136 on the figures**. Sixteen of
+**87 on the language** and the data, **139 on the figures**. Sixteen of
 them drive the real mouse pointer at the real window. Every figure claim in
 this README is a number some check measured — the scale bar's length, the
 percentage of pixels that change when a surface is hidden, the contrast between
@@ -768,13 +768,13 @@ would type, and the literal commands PyMOL and ChimeraX users already know:
 
 | | | |
 |---|---|---|
-| **understood** | **92.8%** | it parsed, **and GAWP did it** |
+| **understood** | **93.1%** | it parsed, **and GAWP did it** |
 | &nbsp;&nbsp;· of those, a selection resolved | 275 | what it names was found in a real structure |
-| &nbsp;&nbsp;· of those, the verb's own check | 732 | a number came back, the picture moved, a file arrived, a name was bound |
+| &nbsp;&nbsp;· of those, the verb's own check | 735 | a number came back, the picture moved, a file arrived, a name was bound |
 | &nbsp;&nbsp;· of those, not checkable here | 12 | each with its reason in the harness output |
-| **refused** | 5.8% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
-| **dead** | **1.4%** | it parsed, and GAWP did not do it |
-| &nbsp;&nbsp;· of those, GAWP said so | 15 | in a line that names what is missing |
+| **refused** | 5.6% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
+| **dead** | **1.3%** | it parsed, and GAWP did not do it |
+| &nbsp;&nbsp;· of those, GAWP said so | 14 | in a line that names what is missing |
 | **silently wrong** | **0** | — |
 
 **One number hides which part moved, so every sentence carries where it
@@ -783,8 +783,8 @@ came from** and the same run reports each origin:
 | origin | n | understood | dead | refused |
 |---|---:|---:|---:|---:|
 | `F323` — one author's sentences; the grammar was tuned on these | 323 | 99.7% | 1 | 0 |
-| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 88.9% | 12 | 37 |
-| `PML` — the literal PyMOL command | 171 | 92.4% | 2 | 11 |
+| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 89.4% | 11 | 36 |
+| `PML` — the literal PyMOL command | 171 | 93.0% | 2 | 10 |
 | `CXC` — the literal ChimeraX command | 162 | 90.1% | 0 | 16 |
 
 The first row is a regression figure: those sentences have been in view
@@ -1411,6 +1411,12 @@ project thinks it owes next, in roughly the order they matter.
       chains come apart: `split atoms by chain` makes an object of each,
       `tile` lays them out on a grid, first one top left, and `combine`
       puts them back where the file has them.
+      And three more: `compute the volume of the ligand` is what its
+      molecular surface encloses, in Å³, counted on a grid against a
+      1.4 Å probe; `use the 40° perspective view` is a field of view —
+      PyMOL's `set field_of_view` — which keeps what is looked at the
+      size it was; and PyMOL's “ligand sites” preset is the pocket as
+      sticks, with a note saying so.
       What is left is features: movies, renaming, and objects of several
       loaded structures, which Marc has asked to be built and not only
       declined.

@@ -957,6 +957,27 @@ check 4.17 "…and clipping with no thickness is ten ångströms" \
 check 4.17 "a script asks for parallel rays, and is told what they are" \
   "use the orthographic view — parallel rays: a thing is the same size near and far" \
   $G run "$T/4_17cl.gawp" --out "$T/4_17cl.png"
+# A field of view, and what a molecular surface encloses, 2027-01-01.
+# 348 Å³ for ATP's 31 atoms; `MolecularVolumeTests` holds the method to a
+# sphere's formula and `SurfaceVolumeAgreesWithMeshTests` to the surface
+# that is drawn.
+cat > "$T/4_17fv.gawp" <<'EOF_FV'
+load fixtures/cif/1atp.cif
+show the protein as cartoon
+use the 40° perspective view
+use the 150° perspective view
+compute the volume of the ligand
+export at 320x240 as png
+EOF_FV
+check 4.17 "a field of view is an angle, and the view is then in perspective" \
+  "use the 40° perspective view — perspective, 40° from the top of the picture to the bottom" \
+  $G run "$T/4_17fv.gawp" --out "$T/4_17fv.png"
+check 4.17 "…and an angle that is not one is refused aloud" \
+  "use the 150° perspective view NOT APPLIED — a field of view is between 5° and 120°" \
+  $G run "$T/4_17fv.gawp" --out "$T/4_17fv.png"
+check 4.17 "the volume inside a molecular surface is a number" \
+  "volume 348 Å³ inside the molecular surface of the ligand · solvent-excluded, 1.4 Å probe" \
+  $G run "$T/4_17fv.gawp" --out "$T/4_17fv.png"
 # A kinase's motifs live at KLIFS. `--annotate --offline` replays the
 # committed recording, and the plain `run` report reads it as the export
 # does — it had not, and answered *no KLIFS annotation is loaded* with

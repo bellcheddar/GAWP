@@ -786,7 +786,16 @@ enum PyMOLDialect {
         case "label_size": return try length("label size")
         case "mesh_width": return try length("mesh width")
         case "line_width": return try length("line width")
-        case "field_of_view": return try length("field of view")
+        case "field_of_view":
+            // PyMOL's view is in perspective unless `orthoscopic` is on,
+            // so its field of view is a perspective's, and the statement
+            // that sets one says so (`ViewStatements`).
+            guard let angle = Double(v), angle > 0 else {
+                return try length("field of view")
+            }
+            let text = angle == angle.rounded()
+                ? String(Int(angle)) : String(angle)
+            return ["use the \(text)° perspective view"]
         case "orthoscopic", "ortho":
             // **TRANSLATED SINCE 2026-12-31, WHEN THE SENTENCE BECAME
             // TRUE.** `use the orthographic view` was written for this on

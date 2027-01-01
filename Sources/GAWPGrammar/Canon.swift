@@ -371,6 +371,14 @@ public enum Canon {
                                + "nearest is its press style — the others "
                                + "are cut, elora, ink and wash")
         }
+        if st.verb == .show, st.render() == "show the pocket as sticks",
+           said.hasSuffix(" preset") {
+            st.supplied.append("a preset is another viewer's look; GAWP's "
+                               + "nearest to `ligand sites` is the pocket — "
+                               + "the residues within 5 Å of the ligand — "
+                               + "as sticks. The ligand itself is `show "
+                               + "the ligand as sticks`")
+        }
         if st.verb == .use,
            Parser.asksForANiceLook(said.split(separator: " ")
                                        .map(String.init)) {

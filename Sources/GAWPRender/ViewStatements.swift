@@ -48,6 +48,29 @@ public enum ViewStatements {
     /// `use the Elora style` and `use the closed view` are the same verb with
     /// the same literal object, so the two are told apart by the noun the
     /// phrase ends in — which is also how a reader tells them apart.
+    /// The angle in `40° perspective`, `40 degree perspective` — a view
+    /// name that is a field of view and not somewhere saved.
+    public static func fieldOfView(named name: String) -> Float? {
+        var words = name.lowercased().split(separator: " ").map(String.init)
+        guard words.last == "perspective" else { return nil }
+        words.removeLast()
+        if words.count == 2, ["degree", "degrees", "°"].contains(words[1]) {
+            words.removeLast()
+        }
+        guard words.count == 1 else { return nil }
+        var number = words[0]
+        if number.hasSuffix("°") { number.removeLast() }
+        guard !number.isEmpty,
+              number.allSatisfy({ $0.isNumber || $0 == "." }),
+              let angle = Float(number) else { return nil }
+        return angle
+    }
+
+    static func degrees(_ angle: Float) -> String {
+        angle == angle.rounded() ? String(Int(angle))
+                                 : String(format: "%.1f", angle)
+    }
+
     public static func viewName(of st: Statement) -> String? {
         guard st.verb == .use, case .literal(let text, _)? = st.object else {
             return nil
@@ -402,6 +425,12 @@ public enum ViewStatements {
                         + "\(name.lowercased()) view` asks for it")
                     continue
                 }
+                if fieldOfView(named: name) != nil {
+                    said.append("no view is saved as \(name): that is a "
+                        + "field of view, and `use the \(name) view` asks "
+                        + "for it")
+                    continue
+                }
                 saved[name] = camera
                 said.append("save the view as \(name)")
             case .use:
@@ -410,6 +439,33 @@ public enum ViewStatements {
                 // is and the rays change: parallel, so a thing is the same
                 // size near and far and a distance can be compared across
                 // the picture; or converging on the eye.
+                // **A FIELD OF VIEW IS A PERSPECTIVE'S.** `use the 40°
+                // perspective view`: PyMOL's `set field_of_view`, whose
+                // own view is in perspective unless told otherwise. In
+                // parallel rays the angle changes nothing that can be
+                // seen, so asking for one asks for perspective too — and
+                // the line says so, because a projection nobody named is
+                // how a figure ends up compared with one it cannot be
+                // compared with.
+                if let angle = fieldOfView(named: name) {
+                    guard Camera.fieldOfViewRange.contains(angle) else {
+                        said.append("use the \(name) view NOT APPLIED — a "
+                            + "field of view is between "
+                            + "\(Int(Camera.fieldOfViewRange.lowerBound))° "
+                            + "and "
+                            + "\(Int(Camera.fieldOfViewRange.upperBound))°, "
+                            + "top of the picture to bottom")
+                        continue
+                    }
+                    camera.setFieldOfView(angle)
+                    camera.use(.perspective)
+                    said.append("use the \(name) view — perspective, "
+                        + "\(degrees(angle))° from the top of the picture "
+                        + "to the bottom; what is looked at stays the size "
+                        + "it was. `use the orthographic view` goes back "
+                        + "to parallel rays")
+                    continue
+                }
                 if let projection = Camera.Projection(viewNamed: name) {
                     camera.use(projection)
                     said.append(projection == .orthographic

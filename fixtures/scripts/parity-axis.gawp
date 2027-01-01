@@ -35,6 +35,9 @@ look along the long axis of the protein
 clip the view to residues within 5 Å of the ligand
 use the orthographic view
 use the perspective view
+# A field of view, 2027-01-01: an angle, and one that is not one.
+use the 40° perspective view
+use the 150° perspective view
 save the view as front
 turn the view 40 degrees about y
 use the front view
@@ -57,3 +60,6 @@ count the visible atoms
 # A style comes off a PART of what wears it, 2027-01-01: the opening look
 # puts the sticks on the small molecules, and this names ATP.
 hide the sticks of ATP
+# What a molecular surface encloses, 2027-01-01: one number, from the one
+# dispatcher both binaries ask.
+compute the volume of the ligand

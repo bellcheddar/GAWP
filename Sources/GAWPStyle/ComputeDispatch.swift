@@ -50,7 +50,7 @@ public enum ComputeDispatch {
 
     /// Why a `compute` statement produced nothing, in the user's terms.
     public static func unsupported(_ rendered: String, kind: String) -> String {
-        "\(rendered) NOT RUN — v1 computes SASA, secondary structure, "
+        "\(rendered) NOT RUN — v1 computes SASA, volume, secondary structure, "
         + "Ramachandran and hydrogens from a `compute` statement; contacts, "
         + "clashes and hydrogen bonds come from `measure`, which freezes its "
         + "criteria into the script. `\(kind)` is none of those."
@@ -100,6 +100,27 @@ public enum ComputeDispatch {
         }
 
         switch kind {
+        // **THE VOLUME IS WHAT THE MOLECULAR SURFACE ENCLOSES.** Before
+        // `the surface area` below, so that `the surface volume` is a
+        // volume. `MolecularVolume` says which surface and how it is
+        // counted; the van der Waals figure is given beside it because
+        // the two are both called "the volume" and differ by a fifth.
+        case let k where k.contains("volume"):
+            let atoms = sel.map { picked in
+                (0..<s.atomCount).filter(picked.contains)
+            } ?? Array(0..<s.atomCount)
+            guard let v = MolecularVolume.compute(s, atoms: atoms) else {
+                return nil
+            }
+            return Result(
+                summary: "volume \(String(format: "%.0f", v.excluded)) Å³ "
+                    + "inside the molecular surface of \(scopeText)",
+                method: "solvent-excluded, \(String(format: "%.1f", v.probe)) "
+                    + "Å probe, counted on a "
+                    + "\(String(format: "%.2f", v.spacing)) Å grid; "
+                    + "\(String(format: "%.0f", v.vanDerWaals)) Å³ inside "
+                    + "the van der Waals spheres",
+                scope: forNoun)
         // `the surface area` is SASA too: it is what the phrase means to
         // the people who say it, and the method line says which area.
         case let k where k.contains("sasa") || k.contains("accessib")

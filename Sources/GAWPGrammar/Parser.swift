@@ -2407,6 +2407,13 @@ extension Parser {
             line = ["show", "atoms", "as", "ball", "and", "stick"]
         case "default", "simple":
             line = ["use", "the", "default", "style"]
+        // PyMOL's `ligand sites`: the residues around the ligand, drawn
+        // so they can be read. GAWP has the same 5 Å as `the pocket`
+        // (`ParserClauses`, where the distance is argued), and the
+        // statement's note says what the preset also does that one line
+        // does not.
+        case "ligand sites", "ligand site", "ligand - sites":
+            line = ["show", "the", "pocket", "as", "sticks"]
         default:
             return
         }
