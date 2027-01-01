@@ -33467,3 +33467,27 @@ first variance left, and no direction on a 5° lattice wider). Every opening
 view comes from the camera's routine, so it is untouched in this batch.
 Asked on the decisions page, Marc answered the same day: correct it, and
 re-make the pictures. That is the next batch.
+
+## The opening view is the broadest face (not yet in a build)
+
+2027-01-01. Marc's decision that day (`GRAMMAR.md` §14): correct it, and
+re-make the pictures. The defect and its measurements are in the section
+above.
+
+The corpus is where it was: 1019 of 1098, 92.8%, and no sentence changed
+its answer.
+
+| check | result |
+|---|---|
+| six structures opened before and after, 480 by 360 | 1ATP 0.2107, 1CRN 0.1504, 1HHO 0.3151, 2RH1 0.2071 of the figure differs; 1BNA and 1BL8 0.0000 |
+| 1ATP and 1HHO, after | looked at: each lies across the frame and fills it; 1HHO is seen down its two-fold |
+| the camera's own axes, asked the definition (`OpeningViewTests`, 1ATP, 1BNA, 1CRN, 1HHO) | widest across, thinnest toward the viewer, under a thousandth left between across and up, no coordinate axis wider than across |
+| …the same questions of the routine it replaces | fails three of the four on 1ATP — the table in the section above |
+| a known way up | kept to 1e-4, and across is the widest direction square to it |
+| the kinase of 1ATP tiled, against the untiled figure | looked at: the same side |
+| parity, all 10 scripts | agree |
+| phase 4 audit; phase 1–3 audit | 136 passed, 0 failed; 87 passed, 0 failed |
+| `test-fast.sh`, before the new test was added | green: 4061 tests across 8 bundles — the same count as before the correction, which is the finding: nothing was looking |
+| the README images and the store screenshots | NOT RE-MADE — they show the old view, and are owed at the next build |
+| the full gate's figure checks | NOT RUN against this yet |
+| the app's window | NOT MEASURED — the session is locked |

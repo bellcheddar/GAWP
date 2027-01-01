@@ -1029,56 +1029,20 @@ public struct Camera: Sendable, Equatable {
     /// is far more than a symmetric 3×3 needs and still costs nothing against
     /// a single frame.
     public mutating func orient(_ points: [SIMD3<Float>]) {
-        guard points.count >= 3 else { return }
-        var centre = SIMD3<Float>.zero
-        for p in points { centre += p }
-        centre /= Float(points.count)
-
-        var c = simd_float3x3(0)
-        for p in points {
-            let d = p - centre
-            c.columns.0 += d * d.x
-            c.columns.1 += d * d.y
-            c.columns.2 += d * d.z
-        }
-        let n = Float(points.count)
-        c.columns.0 /= n; c.columns.1 /= n; c.columns.2 /= n
-
-        var a = c
-        var v = matrix_identity_float3x3
-        for _ in 0..<12 {
-            // The largest off-diagonal element decides which plane to rotate.
-            var p = 0, q = 1
-            var best = abs(a[1][0])
-            if abs(a[2][0]) > best { best = abs(a[2][0]); p = 0; q = 2 }
-            if abs(a[2][1]) > best { best = abs(a[2][1]); p = 1; q = 2 }
-            guard best > 1e-7 else { break }
-            let app = a[p][p], aqq = a[q][q], apq = a[q][p]
-            let theta = 0.5 * atan2(2 * apq, aqq - app)
-            let cs = cos(theta), sn = sin(theta)
-            var r = matrix_identity_float3x3
-            r[p][p] = cs; r[q][q] = cs
-            r[q][p] = -sn; r[p][q] = sn
-            a = r.transpose * a * r
-            v = v * r
-        }
-
-        // Sorted by eigenvalue: the widest extent first.
-        var axes = [(value: a[0][0], axis: SIMD3(v[0][0], v[0][1], v[0][2])),
-                    (value: a[1][1], axis: SIMD3(v[1][0], v[1][1], v[1][2])),
-                    (value: a[2][2], axis: SIMD3(v[2][0], v[2][1], v[2][2]))]
-        axes.sort { $0.value > $1.value }
-
-        let right = simd_normalize(axes[0].axis)
-        var up = simd_normalize(axes[1].axis)
-        // The view direction is the SMALLEST axis, so the molecule presents
-        // its broadest face rather than its thinnest.
-        var forward = simd_normalize(simd_cross(right, up))
-        // Re-orthogonalise: twelve Jacobi sweeps leave a little drift, and a
-        // non-orthonormal basis shears the whole scene.
-        up = simd_normalize(simd_cross(forward, right))
-        if simd_length(forward) < 1e-6 { forward = SIMD3(0, 0, 1) }
-        orientation = simd_quatf(simd_float3x3(columns: (right, up, forward)))
+        // **THIS DID NOT COMPUTE WHAT IT IS DESCRIBED AS, until
+        // 2027-01-01.** The Jacobi rotation written here did not zero the
+        // element it was aimed at, so its twelve sweeps stopped where they
+        // stopped: for 1ATP the axis it called widest had a variance of
+        // 151 Å² where the true one has 196, with 50 Å² of covariance
+        // left between its first two; for 1BNA, 80 against 124. Every
+        // opening view of a structure with no known way up came from it.
+        // Found when `tile` had to agree with the camera about which way
+        // is across; measured in BENCHMARKS.md; put to Marc, who chose to
+        // correct it and re-make the pictures (GRAMMAR.md §14). The
+        // arithmetic is `PrincipalFrame`'s, which is held to the
+        // definition by `PrincipalFrameTests`, and is the one `tile` uses.
+        guard let axes = PrincipalFrame.broadest(points) else { return }
+        orientation = simd_quatf(axes)
     }
 
     /// **THE SAME ORIENTATION, WITH BIOLOGY DECIDING WHICH WAY IS UP.**
@@ -1101,36 +1065,14 @@ public struct Camera: Sendable, Equatable {
     /// that could disagree with the first.
     public mutating func orient(_ points: [SIMD3<Float>],
                                 up hint: SIMD3<Float>?) {
-        guard let hint, simd_length(hint) > 1e-6, points.count >= 3 else {
-            orient(points)
+        // One routine, and the same one `tile` lays its grid out by.
+        // With `up` given this path was already right — the principal
+        // angle of a 2×2 has a closed form — so a kinase, a receptor, an
+        // antibody and a duplex open as they did.
+        guard let axes = PrincipalFrame.broadest(points, up: hint) else {
             return
         }
-        let up = simd_normalize(hint)
-        var centre = SIMD3<Float>.zero
-        for p in points { centre += p }
-        centre /= Float(points.count)
-
-        // The 2×2 covariance of the points IN THE PLANE, in any basis of
-        // that plane; its principal axis is the widest in-plane direction.
-        var e0 = simd_cross(up, SIMD3<Float>(0, 0, 1))
-        if simd_length(e0) < 1e-3 { e0 = simd_cross(up, SIMD3<Float>(1, 0, 0)) }
-        e0 = simd_normalize(e0)
-        let e1 = simd_normalize(simd_cross(up, e0))
-        var sxx: Float = 0, syy: Float = 0, sxy: Float = 0
-        for p in points {
-            let d = p - centre
-            let x = simd_dot(d, e0), y = simd_dot(d, e1)
-            sxx += x * x; syy += y * y; sxy += x * y
-        }
-        // The principal angle of a symmetric 2×2.
-        let angle = 0.5 * atan2(2 * sxy, sxx - syy)
-        var right = simd_normalize(cos(angle) * e0 + sin(angle) * e1)
-        var forward = simd_normalize(simd_cross(right, up))
-        // Re-orthogonalise, as `orient` does: a non-orthonormal basis
-        // shears the whole scene.
-        right = simd_normalize(simd_cross(up, forward))
-        if simd_length(forward) < 1e-6 { forward = SIMD3(0, 0, 1) }
-        orientation = simd_quatf(simd_float3x3(columns: (right, up, forward)))
+        orientation = simd_quatf(axes)
     }
 
     /// The bounding sphere of a set of points, for `frame`.

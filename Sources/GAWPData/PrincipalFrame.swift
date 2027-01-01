@@ -6,16 +6,12 @@ import simd
 /// toward the viewer — as a basis.
 ///
 /// Written 2027-01-01 for `tile`, which lays objects out across that
-/// face. It is NOT `Camera.orient`'s arithmetic, and the reason is a
-/// finding: that routine is described as this and does not compute it.
-/// Its rotation does not zero the element it is aimed at, so its twelve
-/// sweeps stop where they stop — for 1ATP the "widest" axis it returns
-/// has a variance of 151 Å² where the true one has 196, and 50 Å² of
-/// covariance is left between its first two axes. Every opening view
-/// has come from it, so changing it changes every figure, and that is
-/// asked of Marc and not done here. This one is checked against the
-/// definition (`PrincipalFrameTests`): nothing left between the axes,
-/// and no direction wider than the first.
+/// face, and found then that `Camera.orient` — described as this — did
+/// not compute it (the numbers are in BENCHMARKS.md under that date).
+/// Marc chose to correct the camera, so this is now the one routine:
+/// the opening view and the grid cannot disagree about which way is
+/// across. It is checked against the definition (`PrincipalFrameTests`):
+/// nothing left between the axes, and no direction wider than the first.
 public enum PrincipalFrame {
 
     /// Right, up and forward, as the columns; nil for fewer than three
@@ -104,8 +100,13 @@ public enum PrincipalFrame {
         }
         // The principal angle of a symmetric 2×2.
         let angle = 0.5 * atan2(2 * sxy, sxx - syy)
-        let right = facing(simd_normalize(cos(angle) * e0 + sin(angle) * e1))
+        // NOT turned to face a fixed way, as the unhinted axes are: this
+        // is the arithmetic the camera has always used when `up` is
+        // known, sign and all, and turning it would show the back of
+        // every kinase that has opened from the front.
+        var right = simd_normalize(cos(angle) * e0 + sin(angle) * e1)
         let forward = simd_normalize(simd_cross(right, up))
+        right = simd_normalize(simd_cross(up, forward))
         return simd_float3x3(columns: (SIMD3<Float>(right), SIMD3<Float>(up),
                                        SIMD3<Float>(forward)))
     }
