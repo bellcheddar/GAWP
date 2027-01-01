@@ -957,6 +957,22 @@ check 4.17 "…and clipping with no thickness is ten ångströms" \
 check 4.17 "a script asks for parallel rays, and is told what they are" \
   "use the orthographic view — parallel rays: a thing is the same size near and far" \
   $G run "$T/4_17cl.gawp" --out "$T/4_17cl.png"
+# A kinase's motifs live at KLIFS. `--annotate --offline` replays the
+# committed recording, and the plain `run` report reads it as the export
+# does — it had not, and answered *no KLIFS annotation is loaded* with
+# `--annotate` on the command line.
+cat > "$T/4_17kl.gawp" <<'EOF_KL'
+load 1atp
+select the glycine-rich loop
+count atoms in selection
+export at 320x240 as png
+EOF_KL
+check 4.17 "a kinase's motifs are replayed from the recording, offline" \
+  "count     36 atoms (6 residues)" \
+  $G run "$T/4_17kl.gawp" --annotate --offline --out "$T/4_17kl.png"
+check 4.17 "…and a single statement reads them too" \
+  "selected  36 of 3070 atoms" \
+  $G render fixtures/cif/1atp.cif "$T/4_17kr.png" "select the glycine-rich loop" --annotate --offline
 check 4.17 "two flat colours between them take a chain legend away" \
   "legend    dropped: 2 flat colours between them" \
   $G run "$T/4_17cl.gawp" --out "$T/4_17cl.png"

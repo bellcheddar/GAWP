@@ -768,13 +768,13 @@ would type, and the literal commands PyMOL and ChimeraX users already know:
 
 | | | |
 |---|---|---|
-| **understood** | **91.5%** | it parsed, **and GAWP did it** |
-| &nbsp;&nbsp;· of those, a selection resolved | 273 | what it names was found in a real structure |
+| **understood** | **91.7%** | it parsed, **and GAWP did it** |
+| &nbsp;&nbsp;· of those, a selection resolved | 275 | what it names was found in a real structure |
 | &nbsp;&nbsp;· of those, the verb's own check | 720 | a number came back, the picture moved, a file arrived, a name was bound |
 | &nbsp;&nbsp;· of those, not checkable here | 12 | each with its reason in the harness output |
-| **refused** | 6.7% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
-| **dead** | **1.7%** | it parsed, and GAWP did not do it |
-| &nbsp;&nbsp;· of those, GAWP said so | 19 | in a line that names what is missing |
+| **refused** | 6.6% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
+| **dead** | **1.6%** | it parsed, and GAWP did not do it |
+| &nbsp;&nbsp;· of those, GAWP said so | 18 | in a line that names what is missing |
 | **silently wrong** | **0** | — |
 
 **One number hides which part moved, so every sentence carries where it
@@ -783,9 +783,9 @@ came from** and the same run reports each origin:
 | origin | n | understood | dead | refused |
 |---|---:|---:|---:|---:|
 | `F323` — one author's sentences; the grammar was tuned on these | 323 | 99.4% | 1 | 1 |
-| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 87.3% | 14 | 42 |
+| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 87.6% | 14 | 41 |
 | `PML` — the literal PyMOL command | 171 | 91.2% | 3 | 12 |
-| `CXC` — the literal ChimeraX command | 162 | 87.7% | 1 | 19 |
+| `CXC` — the literal ChimeraX command | 162 | 88.3% | 0 | 19 |
 
 The first row is a regression figure: those sentences have been in view
 since 2026-11-27 and nearly all of them work. The other three are the ones
@@ -1368,10 +1368,10 @@ project thinks it owes next, in roughly the order they matter.
 - [ ] **The same bands, on other people's sentences — and 95% of all of
       them.** The target, set on 2026-12-30, is for GAWP to do more than 95
       in 100 of the whole 1098-sentence corpus; it is an aim and not a gate,
-      and it stands at 91.5%. Of 442 plain-English sentences drawn from the
-      PyMOL and ChimeraX documentation GAWP does 87.3%, refuses 9.5% and
+      and it stands at 91.7%. Of 442 plain-English sentences drawn from the
+      PyMOL and ChimeraX documentation GAWP does 87.6%, refuses 9.3% and
       parses-but-does-not-do 3.2%; of the 333 literal commands beside them
-      it does 89.5% — 91.2% of PyMOL's and 87.7% of ChimeraX's. Since 1.105
+      it does 89.8% — 91.2% of PyMOL's and 88.3% of ChimeraX's. Since 1.105
       a scale takes named colours
       (`colour the protein by B-factor from blue to red`), chains and
       component codes join with `and`, and a list
@@ -1400,7 +1400,10 @@ project thinks it owes next, in roughly the order they matter.
       `measure contacts between the ligand and the protein within 3.2 Å`
       is every pair of atoms that close; and `use the orthographic view`
       draws with parallel rays, rastered or traced, with
-      `use the perspective view` to go back.
+      `use the perspective view` to go back. A name may begin with an
+      amino acid — `select the glycine loop`, once something has been
+      called that — and on a kinase `select the DFG motif` is the three
+      residues, from KLIFS's annotation.
       What is left is features: going back to the
       opening look (a style sheet is applied over the scene and nothing
       takes one off); and movies, and splitting, renaming and combining

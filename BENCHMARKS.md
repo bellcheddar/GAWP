@@ -33251,3 +33251,52 @@ What is not done: a field of view the script can set; going back to the
 opening look; renaming a chain; and what “split the chains” and “tile the
 models” should mean in a program with one structure and no objects.
 
+## Toward 95 in 100 — 91.7%: a name given on one line and used on the next (not yet in a build)
+
+2027-01-01. The design is in `GRAMMAR.md` §14 under the same date.
+
+| | the projection | now |
+|---|---|---|
+| understood, of 1098 | 1005 · 91.5% | **1007 · 91.7%** |
+| dead (of those, silent) | 19 (0) | 18 (0) |
+| refused | 74 | 73 |
+| `F323` | 99.4% | 99.4% |
+| `EN` (442) | 87.3% | 87.6% |
+| `PML` (171) | 91.2% | 91.2% |
+| `CXC` (162) | 87.7% | 88.3% |
+
+Two up, none down: “select the glycine loop” and ChimeraX's “select
+gloop”, each the second line of a naming pair.
+
+| check | result |
+|---|---|
+| `select the glycine loop`, before | *Expected end of statement, found "loop"* — and the same for `colour the glycine loop in red`, “select the proline loop” |
+| …after, in a script that binds it, selects the protein, then asks | 36 atoms, 6 residues: residues 50 to 55 of chain E |
+| `select gloop` after ChimeraX's “name gloop :50-55”, the same way | 36 atoms, 6 residues |
+| a residue is still the residue: `select glycine`, `show glycine as sticks`, `colour glycine in red`, `select glycine and proline`, `count the glycine`, `mutate residue 72 to glycine` | unchanged, each |
+| a sentence neither reading finishes | the first reading's error, naming the word it stopped at |
+| with the second reading switched off | all six named cases of `NameBeginsWithResidueTests` fail; restored, they pass |
+| the corpus check, first version: every line after a binding held to the bound set | **one down**: PyMOL's “select act_site, byres atp around 3.5” went understood → dead, and silent. The line before it binds “atp”, and this one selects what is around it |
+| …second version: only a line that does not resolve alone, and only a select OF the name held to the bound set | 1007, none down, none silent |
+| a name nobody bound, “select the wobbly loop” | dead, and says so |
+| KLIFS's two recorded answers for 1ATP, asked for by URL through the recorded transport | before: not found. After: the committed bytes, each |
+| …with the new rule switched off | both replay cases fail; restored, they pass |
+| a kinase nobody recorded (“9zzz”) | refused, not answered with another file |
+| the plain run report with the annotate and offline flags, `select the glycine-rich loop`: before | *named by KLIFS, and no KLIFS annotation is loaded* |
+| …after | applied; 36 atoms, 6 residues, sequence GTGSFG |
+| `select the DFG motif` with the annotation loaded: before | *nothing in this structure is called 'the DFG motif'* |
+| …after | 23 atoms, 3 residues, sequence DFG — the same count as `select residues from 184 to 186 in chain E`; `select the xDFG motif` is 30 atoms, TDFG |
+| …with no annotation loaded | refused as before, naming KLIFS |
+| the motif suites (`RecordedKlifsTests`, `FamilyMotifTests`, `SubdomainTests`, `MotifRegionsTests`) | 74 tests pass |
+| phase 4 audit; phase 1–3 audit | 128 passed, 0 failed — two new; 87 passed, 0 failed |
+| parity, all 9 scripts | agree (21, 7, 7, 6, 64, 20, 171, 8, 15 statements); `parity-axis.gawp` now binds a name that begins with an amino acid, selects it and colours it |
+| `test-fast.sh` | RED, one failure of 4016: `ScriptExecutionTests` — “script execution never reaches the network” reads the executor's file for the word for a network transport, and the new annotation-source type, written at the foot of that file, named one |
+| …moved to a file of its own | RED again, one failure: `SourceAssertionReachTests` — “the cli target has not gained a file either” |
+| …moved into the tool's main file, beside the transport `fetch` already chooses; neither check reworded | the style bundle, 1489 tests, passes |
+| every bundle again on the final code (a plain `swift test`, all of it) | 4016 tests pass: 1, 70, 975, 33, 584, 32, 832, 1489 |
+| release tool rebuilt after the move; audits; mini corpus; parity | 128 and 87 pass; the ten-line mini corpus scores as before; 9 of 9 agree. The 1098-sentence figure above was measured on the binary BEFORE the move, which changed where one type is declared and nothing it does |
+| the app | NOT MEASURED — the session is locked. The app fetches KLIFS itself and resolves names through the same engine; neither was looked at |
+
+What the coverage run does NOT do: load the KLIFS annotation. Nothing in
+the corpus is scored on it.
+

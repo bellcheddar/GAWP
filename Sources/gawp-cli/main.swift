@@ -167,7 +167,9 @@ let commandFlags: [String: Set<String>] = [
     "density": ["--ao", "--resolution", "--samples", "--sigma"],
     "pathtrace": ["--bounces", "--denoise", "--samples"],
     "raymarch": ["--ao", "--lighting", "--material", "--samples"],
-    "render": ["--ground", "--preset"],
+    // `--annotate` and `--offline` as `run` reads them: see
+    // `AnnotationSource`.
+    "render": ["--ground", "--preset", "--annotate", "--offline"],
     "fetch": ["--air-gap", "--endpoint", "--offline", "--out"],
     "plan": ["--model", "--offline"],
     "constrain": ["--print"],
@@ -545,6 +547,10 @@ do {
                 .object?.text,
            let url = locateStructure(name),
            var s = try? StructureFile.read(contentsOf: url) {
+            // The motifs the export would have fetched: see
+            // `AnnotationSource`. Nothing is printed here — this engine
+            // only answers for the report, and the export says it.
+            _ = AnnotationSource.annotate(&s, at: url)
             // **AND THE MAP THE SCRIPT LOADS, 2026-12-19 — the third time
             // this report has not known something the run did.**
             //
@@ -2974,8 +2980,12 @@ do {
                   + "[\"<statement>\"] [--preset <name>]", to: &stdErr)
             exit(2)
         }
-        let structure = try StructureFile.read(
+        var structure = try StructureFile.read(
             contentsOf: URL(fileURLWithPath: rargs[0]))
+        if let note = AnnotationSource.annotate(
+            &structure, at: URL(fileURLWithPath: rargs[0])) {
+            print(note, to: &stdErr)
+        }
         let outPath = rargs[1]
         // **THE DEFAULT SUBJECT, named once.** A camera-only statement
         // falls back to exactly this, so `render … "look at the ligand"`
@@ -4492,5 +4502,77 @@ final class PlannerLink: @unchecked Sendable {
 
     func close() {
         toServer.fileHandleForWriting.closeFile()
+    }
+}
+
+// MARK: - Family annotations
+
+/// **HERE, AND NOT IN `ExecuteScript.swift` OR A FILE OF ITS OWN — two
+/// suites decided that between them.** `ScriptExecutionTests` fails if
+/// the executor's file names a network transport ("script execution
+/// never reaches the network"), and this was written at the foot of that
+/// file first. `SourceAssertionReachTests` fails if this target gains a
+/// third file, because tests that name `main.swift` by hand would not be
+/// reading it — and it was moved to one second. Both went red, each
+/// doing its job, and neither check was reworded.
+///
+/// What the first guards is unchanged. The executor has been able to ask
+/// KLIFS since `--annotate` was added, through a default argument three
+/// modules away where that check could not see it; it still asks only
+/// when told to, it constructs nothing that can reach the network, and
+/// the choice of transport is now written down beside `fetch`'s, which
+/// is the other place this tool makes one.
+/// **WHETHER A STRUCTURE'S FAMILY MOTIFS ARE FETCHED, AND FROM WHERE.**
+///
+/// The app asks KLIFS and GPCRdb on every load. This tool asks only when
+/// told to (`--annotate`), because the gate renders through it and R7 is
+/// "no network in tests". That left three of its paths — the export, the
+/// plain `run` report and `render` — each with its own answer, and two of
+/// them with none: `select the glycine-rich loop` said *named by KLIFS,
+/// and no KLIFS annotation is loaded* in a `run` with `--annotate` on the
+/// command line, because only the export read the flag.
+///
+/// One function, so the three cannot disagree, and two ways to ask with
+/// no network at all:
+///
+/// - `--annotate --offline` replays `fixtures/recorded`, the same
+///   directory `gawp-cli fetch --offline` replays;
+/// - `GAWP_RECORDED=<directory>` does the same from anywhere, for a
+///   harness that runs the tool in a scratch directory. It is how the
+///   language-coverage run scores a kinase's motifs the way the app draws
+///   them without putting a request in the middle of a check.
+enum AnnotationSource {
+    static func transport(asked: Bool) -> (any Transport)? {
+        let env = ProcessInfo.processInfo.environment["GAWP_RECORDED"] ?? ""
+        if !env.isEmpty {
+            return RecordedTransport(
+                directory: URL(fileURLWithPath: env))
+        }
+        let args = CommandLine.arguments
+        guard asked || args.contains("--annotate") else { return nil }
+        if args.contains("--offline") {
+            return RecordedTransport(
+                directory: URL(fileURLWithPath: "fixtures/recorded"))
+        }
+        return URLSessionTransport()
+    }
+
+    /// Applies what was found and returns the line to print, or nil.
+    /// Silent when it finds nothing: most structures are neither a
+    /// kinase nor a receptor.
+    static func annotate(_ s: inout Structure, at url: URL,
+                         asked: Bool = false) -> String? {
+        guard s.motifs == nil,
+              let transport = transport(asked: asked) else { return nil }
+        let code = url.deletingPathExtension()
+            .lastPathComponent.lowercased()
+        let chain = s.chains.first?.authAsymID ?? "A"
+        guard let got = FamilyAnnotations.motifsSync(
+            for: s, pdb: code, chain: chain, transport: transport)
+        else { return nil }
+        s.apply(annotation: got)
+        let kinds = Set(got.motifs.values).count
+        return "motifs    \(kinds) \(got.source) motif(s) over "
+            + "\(got.motifs.count) residue(s) for \(code.uppercased())"
     }
 }

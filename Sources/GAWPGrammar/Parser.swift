@@ -57,6 +57,13 @@ struct Parser {
     /// hand-written sentence with a shorter spelling, and the error names
     /// the spelling.
     var andDepth = 0
+
+    /// Set for the second reading of a statement the first could not
+    /// finish; see `Parser.statement`.
+    var residueWordMayBeginAName = false
+    /// Whether that second reading actually took a name that way. If it
+    /// did not, it is the same parse as the first and is not used.
+    var readANameFromAResidueWord = false
     static let conjunctionLimit = 8
 
     /// **THE SENTENCE AS THE AUTHOR WROTE IT**, kept so a refusal can quote
@@ -233,6 +240,27 @@ struct Parser {
             if p.conjunctionOverrun {
                 throw GrammarError.tooManyConjuncts(
                     limit: Parser.conjunctionLimit)
+            }
+            // **A NAME THAT BEGINS WITH AN AMINO ACID COULD BE GIVEN AND
+            // NEVER USED.** `call the selection the glycine loop` binds
+            // the name — a name is whatever follows. `select the glycine
+            // loop` then read `the glycine` as the residue and came back
+            // *Expected end of statement, found "loop"*: the one sentence
+            // the name was made for. Both viewers' own example is this
+            // pair (ChimeraX's `name gloop :50-55`, a kinase's glycine
+            // loop), which is how it was found — the second corpus
+            // scored the first line and refused the second.
+            //
+            // Read again only when the plain reading FAILED, so a
+            // sentence that means the residue still means it, and only
+            // with the residue word standing exactly where a name would:
+            // see `parseObjectPhrase`. If the second reading fails too,
+            // the first error is the true one and is what is thrown.
+            var again = Parser(p.t, original: input)
+            again.residueWordMayBeginAName = true
+            if let st = try? again.parseStatement(raw: input),
+               !again.conjunctionOverrun, again.readANameFromAResidueWord {
+                return st
             }
             throw error
         }
@@ -1041,6 +1069,13 @@ struct Parser {
 
         let save = i
         if let np = try parseNounPhrase() {
+            if residueWordMayBeginAName, strandedAfterResidueWord(from: save) {
+                i = save
+                readANameFromAResidueWord = true
+                let name = try consumeName()
+                let filters = try parseFilters()
+                return try conjoin(.literal(name, filters: filters))
+            }
             return try conjoin(.noun(np))
         }
         i = save
@@ -1113,6 +1148,26 @@ struct Parser {
     /// parse and the three verb flags are set once, before the object — and
     /// a cache keyed on the pair is exact rather than an approximation of
     /// the grammar. Linear thereafter: 60 residues parse in milliseconds.
+    /// True when the noun phrase just read was an amino acid's name and
+    /// nothing else — `glycine`, `the glycine` — and the word after it is
+    /// one no clause begins with. `the glycine residues` is not that (the
+    /// phrase took `residues`); nor is `glycine as sticks`, `glycine in
+    /// red`, `glycine and proline` or `glycine within 4 Å of …`.
+    func strandedAfterResidueWord(from start: Int) -> Bool {
+        var k = start
+        if k < t.count, t[k].lower == "the" { k += 1 }
+        guard k < t.count, Vocab.residueNameWords[t[k].lower] != nil,
+              i == k + 1, let next = cur, next.kind == .word else {
+            return false
+        }
+        if ["and", "or", "than"].contains(next.lower) { return false }
+        if verbTakesTarget, Vocab.targetSynonyms.contains(next.lower) {
+            return false
+        }
+        var probe = self
+        return probe.modifierHead() == nil && probe.filterHead() == nil
+    }
+
     struct AndLookahead: Hashable {
         let at: Int
         let stopAtFilters: Bool

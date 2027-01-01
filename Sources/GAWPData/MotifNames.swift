@@ -189,6 +189,31 @@ enum MotifNames {
         return nil
     }
 
+    /// **THE DFG MOTIF, WHERE THE SOURCE STORES `xDFG`.**
+    ///
+    /// The header of this file gives `select the DFG motif` as the
+    /// sentence the whole type exists for, and on 1ATP with KLIFS loaded
+    /// it answered *nothing in this structure is called 'the DFG motif'*
+    /// — seen on 2027-01-01, the first time the offline path could load
+    /// the annotation and so the first time anything but the app could
+    /// ask. KLIFS numbers the pocket `xDFG.80` to `xDFG.83`: four
+    /// positions under one name, the residue before the motif and then
+    /// the three. So no stored motif is called DFG, and the match failed.
+    ///
+    /// The three are the last three of the four. When the structure does
+    /// not model all four the run cannot be counted off, and the whole of
+    /// what KLIFS named is returned rather than a guess at which went
+    /// missing. Nil when the phrase is not the DFG motif or there is no
+    /// `xDFG` to read it from.
+    static func dfg(_ query: String, in motifs: [Int: String]) -> [Int]? {
+        guard normalise(query) == normalise("DFG motif"),
+              let stored = Set(motifs.values).sorted()
+                .first(where: { normalise($0) == normalise("xDFG") })
+        else { return nil }
+        let all = residues(named: stored, in: motifs)
+        return all.count == 4 ? Array(all.dropFirst()) : all
+    }
+
     /// The residue indices one stored motif covers.
     static func residues(named name: String,
                                 in motifs: [Int: String]) -> [Int] {

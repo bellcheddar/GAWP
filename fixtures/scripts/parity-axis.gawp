@@ -20,6 +20,9 @@
 # so it had refused every saved view since 2026-11-25 and every lens since
 # 2026-12-17 as *No style sheet called front view*. The four lines at the
 # end are here so that cannot come back unseen.
+#
+# And a name that begins with an amino acid, given and then used: the
+# second line did not parse in either binary until 2027-01-01.
 load 1atp.cif
 show the protein as cartoon
 show the ligand as sticks
@@ -36,3 +39,8 @@ save the view as front
 turn the view 40 degrees about y
 use the front view
 use the deuteranopia vision
+select residues from 50 to 55
+call the selection the glycine loop
+select the protein
+select the glycine loop
+colour the glycine loop in red

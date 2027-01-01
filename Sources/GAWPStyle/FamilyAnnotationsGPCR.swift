@@ -81,9 +81,11 @@ extension FamilyAnnotations {
     }
 
     /// The same, for a command-line tool that is not already async.
-    public static func gpcrdbMotifsSync(for s: Structure, pdb: String,
-                                        chain: String) -> [Int: String]? {
-        sync { await gpcrdbMotifs(for: s, pdb: pdb, chain: chain) }
+    public static func gpcrdbMotifsSync(
+        for s: Structure, pdb: String, chain: String,
+        transport: any Transport = URLSessionTransport()) -> [Int: String]? {
+        sync { await gpcrdbMotifs(for: s, pdb: pdb, chain: chain,
+                                  transport: transport) }
     }
 
     /// **WHICHEVER FAMILY THIS IS, or nil.**
@@ -93,13 +95,15 @@ extension FamilyAnnotations {
     /// in turn costs one failed lookup on the structure that is neither.
     /// KLIFS first because it is keyed by PDB ID and so answers in one
     /// request whether this is a kinase at all.
-    public static func motifsSync(for s: Structure, pdb: String,
-                                  chain: String) -> (motifs: [Int: String],
-                                                     source: String)? {
-        if let m = klifsMotifsSync(for: s, pdb: pdb) {
+    public static func motifsSync(
+        for s: Structure, pdb: String, chain: String,
+        transport: any Transport = URLSessionTransport())
+        -> (motifs: [Int: String], source: String)? {
+        if let m = klifsMotifsSync(for: s, pdb: pdb, transport: transport) {
             return (m, "KLIFS")
         }
-        if let m = gpcrdbMotifsSync(for: s, pdb: pdb, chain: chain) {
+        if let m = gpcrdbMotifsSync(for: s, pdb: pdb, chain: chain,
+                                    transport: transport) {
             return (m, "GPCRdb")
         }
         return nil

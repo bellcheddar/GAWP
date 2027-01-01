@@ -622,18 +622,9 @@ func executeScript(_ script: Script, to outPath: String,
             // Silent when it finds nothing: most structures are not
             // kinases, and `klifsMotifs` returns nil rather than throwing
             // for exactly that reason.
-            if annotate, read.motifs == nil {
-                let code = url.deletingPathExtension()
-                    .lastPathComponent.lowercased()
-                let chain = read.chains.first?.authAsymID ?? "A"
-                if let got = FamilyAnnotations.motifsSync(
-                    for: read, pdb: code, chain: chain) {
-                    read.apply(annotation: got)
-                    let kinds = Set(got.motifs.values).count
-                    print("motifs    \(kinds) \(got.source) motif(s) over "
-                          + "\(got.motifs.count) residue(s) for "
-                          + "\(code.uppercased())")
-                }
+            if let note = AnnotationSource.annotate(&read, at: url,
+                                                    asked: annotate) {
+                print(note)
             }
             // EVERY STRUCTURE THE SCRIPT LOADS, KEYED BY ITS NAME.
             //

@@ -112,8 +112,9 @@ public enum FamilyAnnotations {
     /// reach one optional lookup would be a large change to the one path
     /// the gate depends on. Safe here because the tool's caller is not an
     /// actor and nothing else is waiting on this thread.
-    public static func klifsMotifsSync(for s: Structure,
-                                       pdb: String) -> [Int: String]? {
-        sync { await klifsMotifs(for: s, pdb: pdb) }
+    public static func klifsMotifsSync(
+        for s: Structure, pdb: String,
+        transport: any Transport = URLSessionTransport()) -> [Int: String]? {
+        sync { await klifsMotifs(for: s, pdb: pdb, transport: transport) }
     }
 }

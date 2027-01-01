@@ -126,6 +126,97 @@ def resolve_in_a_script(cli: str, structure: str, line: str) -> tuple[int, bool]
     return (0 if said else 1), said
 
 
+BINDS = re.compile(r"^call (?:the selection|that|it) (.+)$")
+
+
+def binding_before(cli: str, rows: list, index: int, line: str):
+    """The canonical lines of the sentence before this one, if that
+    sentence binds a name and this line uses it.
+
+    **A NAME IS USED ON THE LINE AFTER IT IS GIVEN, AND EVERY LINE HERE
+    WAS SCORED ALONE.** Both viewers' documentation shows naming as a
+    pair — `name gloop :50-55`, then `select gloop` — and the corpus took
+    both lines. Scored one at a time, the second asks a fresh structure
+    for a name nobody has given it and is dead by construction, whatever
+    GAWP does. (What GAWP did, for the English pair, was worse than dead:
+    `select the glycine loop` did not parse at all. That was real, and is
+    why this was looked at.)
+
+    Only the line immediately before, only when its last statement is a
+    `call`, and only when the name it binds appears in this line — and
+    the caller comes here only for a line that did NOT resolve alone, so
+    a sentence that stands alone is still scored alone. (The first
+    version came here first, and PyMOL's `select act_site, byres atp
+    around 3.5` went from understood to dead: the line before it binds
+    `atp`, which is also the residue's own name, and the line was being
+    held to selecting the bound set when it selects what is AROUND it.)
+
+    Returns (the bare name, the lines that bind it) or None.
+    """
+    if index == 0:
+        return None
+    ok, before = render_of(cli, rows[index - 1])
+    if not ok or not before:
+        return None
+    m = BINDS.match(before[-1])
+    if not m:
+        return None
+    bare = re.sub(r"^the ", "", m.group(1).strip().lower())
+    if not bare or not re.search(r"\b%s\b" % re.escape(bare), line.lower()):
+        return None
+    return bare, before
+
+
+def resolve_after_its_binding(cli: str, structure: str, given: tuple,
+                              line: str) -> tuple[int, bool]:
+    """Score a line that uses the name the sentence before it bound.
+
+    The script gives the name, then selects the whole protein so that
+    the selection is no longer the bound set, then runs the line. A
+    `select` OF THE NAME must come back with exactly the atoms the name
+    was given — the count taken straight after the binding — and not the
+    protein's. A `select` that uses the name inside something larger
+    must select atoms, and not the protein; any other verb must have
+    been applied without a notice.
+    """
+    import tempfile as _tf
+    bare, before = given
+    is_select = line.startswith("select ")
+    of_the_name = re.fullmatch(r"select (?:the )?%s" % re.escape(bare),
+                               line.strip(), re.I) is not None
+    with _tf.TemporaryDirectory() as d:
+        path = os.path.join(d, "bound.gawp")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("load %s\n" % os.path.abspath(structure))
+            for b in before:
+                fh.write(b + "\n")
+            fh.write("count atoms in selection\n")
+            fh.write("select the protein\n")
+            fh.write("count atoms in selection\n")
+            fh.write(line + "\n")
+            if is_select:
+                fh.write("count atoms in selection\n")
+            fh.write("export at 160x120\n")
+        r = subprocess.run([os.path.abspath(cli), "run", path],
+                           capture_output=True, text=True, timeout=300,
+                           cwd=d)
+    o = (r.stdout or "") + (r.stderr or "")
+    said = "not applied" in o or "error:" in o or "NOT DRAWN" in o
+    if said:
+        return 0, True
+    counts = [int(n) for n in re.findall(r"^count\s+(\d+) atoms", o, re.M)]
+    if not is_select:
+        return (1, False) if len(counts) == 2 and counts[0] > 0 else (0, False)
+    if len(counts) != 3:
+        return 0, False
+    bound, protein, got = counts
+    if of_the_name:
+        ok = bound > 0 and got == bound and bound != protein
+    else:
+        ok = bound > 0 and got > 0 and got != protein
+    return (got, False) if ok else (0, False)
+
+
 VISIBILITY = re.compile(r"\bthe (visible|hidden) (atoms|residues)\b")
 
 
@@ -440,6 +531,15 @@ def main() -> int:
                 n, spoken = resolve_in_a_script(cli, structure, l)
             else:
                 n, spoken = resolve(cli, structure, l, png)
+                # Alone it found nothing: was it given its name on the
+                # line before? See `binding_before`.
+                if n in (0, -1):
+                    given = binding_before(cli, rows, index, l)
+                    if given:
+                        again = resolve_after_its_binding(
+                            cli, structure, given, l)
+                        if again[0] > 0:
+                            n, spoken = again
             if n > 0:
                 alive = True
                 break

@@ -40,6 +40,31 @@ public struct RecordedTransport: Transport {
         for file in candidates where file.hasSuffix(name) {
             return try Data(contentsOf: directory.appendingPathComponent(file))
         }
+        // **A REQUEST KEYED BY ITS QUERY, which is how KLIFS is asked.**
+        // `klifs.net/api/structures_pdb_list?pdb-codes=1atp` has nothing
+        // of `klifs.structures.1atp.json` in its last path component, so
+        // the two rules around this one could not find a recording that
+        // had been committed since the connector was written — and a
+        // kinase's motifs, the one annotation the app fetches on every
+        // load, could not be replayed by anything but a test that read
+        // the file by name. The recording is the connector's (the host's
+        // first label) and ends with a value the query carries.
+        let service = (url.host ?? "").split(separator: ".").first
+            .map(String.init) ?? ""
+        let asked = Set((URLComponents(url: url,
+                                       resolvingAgainstBaseURL: false)?
+            .queryItems ?? []).compactMap(\.value).filter { !$0.isEmpty })
+        if !service.isEmpty, !asked.isEmpty {
+            for file in candidates.sorted()
+            where file.hasPrefix(service + ".") {
+                let key = URL(fileURLWithPath: file)
+                    .deletingPathExtension().pathExtension
+                if asked.contains(key) {
+                    return try Data(
+                        contentsOf: directory.appendingPathComponent(file))
+                }
+            }
+        }
         // Accession-keyed fallback: the recorded name ends with the accession
         // and extension, which is how EMDB's nested paths resolve.
         for file in candidates

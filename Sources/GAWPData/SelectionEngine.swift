@@ -2725,6 +2725,13 @@ public struct SelectionEngine {
             // subset that happens to carry the motif's own atoms.
             return hit
         }
+        if let three = MotifNames.dfg(text, in: assigned) {
+            var hit = Selection(universe: s.atomCount)
+            for r in three where r >= 0 && r < s.residues.count {
+                for a in s.residues[r].atoms { hit.insert(a) }
+            }
+            return hit
+        }
 
         // **DOMAINS AND TOPOLOGY BANDS ARE NAMED REGIONS TOO, AND NOTHING
         // COULD SELECT ONE — 2026-12-25.**
