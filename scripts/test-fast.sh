@@ -31,8 +31,16 @@ set -u
 cd "$(dirname "$0")/.."
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 
-echo "── build ──"
-swift build --build-tests || exit 1
+# `GAWP_TESTS_BUILT=1` is the gate saying it has just built them: a
+# debug build here would throw away the release build it has running
+# (`ci.sh`, "every debug build before the release one"). Nobody else
+# should set it; a stale bundle is a test run of yesterday's code.
+if [ -n "${GAWP_TESTS_BUILT:-}" ]; then
+  echo "── build (already done by the caller) ──"
+else
+  echo "── build ──"
+  swift build --build-tests || exit 1
+fi
 
 T="${TMPDIR:-/tmp}/gawp-test-fast"
 rm -rf "$T"; mkdir -p "$T"
@@ -71,19 +79,12 @@ echo "── $# bundles, together ──"
 # Which is also why cutting GAWPCorpusTests and GAWPGrammarTests from 744 s
 # to 66 s between them moved the stage by 8 s. The per-bundle line below is
 # what makes that visible, and it is the reason this comment can be written.
-pids=""
-for b in .build/debug/*.xctest; do
-  n=$(basename "$b" .xctest)
-  # PERF GATES STAY OFF HERE. They are release-only by design (PerfGate
-  # disables itself in debug), so running them from a debug bundle would
-  # measure the wrong binary and report a number nobody should trust.
-  ( s0=$(date +%s)
-    GAWP_SKIP_PERF=1 xcrun xctest "$b" > "$T/$n.log" 2>&1
-    echo "$?" > "$T/$n.rc"
-    echo "$(( $(date +%s) - s0 ))" > "$T/$n.secs" ) &
-  pids="$pids $!"
-done
-for p in $pids; do wait "$p"; done
+# **ONE SUITE PER PROCESS, FROM ONE QUEUE** (2027-01-01). This was a loop
+# starting `xcrun xctest` once per bundle, and the stage took as long as
+# the slowest bundle: 1,226 s. `test-pool.py` says why a bundle is too big
+# a unit and checks that every test a bundle lists was run. It writes the
+# same three files per bundle the loop wrote, so what follows is unchanged.
+GAWP_SKIP_PERF=1 python3 -I scripts/test-pool.py "$T" .build/debug/*.xctest
 
 total=0; bad=0; missing=""
 for n in $expected; do

@@ -33527,3 +33527,63 @@ regenerated from its own provenance: *9 bytes differ, worst by 247*.
 
 It had passed since 2026-12-15 because the figure it is run on had no
 such pixel. The opening view changed, and 1UBQ then had one.
+
+## The gate: 57 minutes to 19
+
+2027-01-01. Marc asked why the gate took 55 minutes. Four things, each
+measured before it was changed.
+
+| stage | before | after | what it was |
+|---|---|---|---|
+| test | 1,436 s | 306 s | see the next table |
+| language coverage | 995 s | 110 s | every probe figure was traced at the export's 256 samples, and six processes queued for one GPU |
+| bundle | 195 s | 17 s | the release build compiled a second time |
+| all stages | 3,417 s | 1,147 s | |
+
+**The tests.** Not spread thin: one test.
+
+| measurement | result |
+|---|---|
+| the suite's 4,064 tests, one suite per process, 12 at once | 599 s, 13,115 CPU-seconds |
+| “every constrained sample parses”, alone | 571 s, **12,580 CPU-seconds**: 24 cores for nine and a half minutes |
+| `sample` of it | 15,595 of 26,132 samples under `parseStatement` in `rewriteOtherViewersWords`, 4,191 in `rewriteCentreOfRotation` |
+| the first: a table of some 150 phrases, each split into words again and looked for, for every statement | made once; a phrase with a word the statement lacks is not looked for |
+| the second: its tables were array literals inside the function, and one was sorted, for every statement | made once |
+| the test alone, afterwards | 166 s, 3,569 CPU-seconds |
+| 1,364 sentences (the corpus and every fixture script) through `canon`, the build before against the build after | 0 differ; with the second build's output upper-cased, 1,364 differ |
+| the exported automaton | unchanged |
+| the whole suite through `test-fast.sh` | 246 s, 4,064 tests |
+| the runner with one suite taken out of its queue | rc 1: “ran 589 of the 596 tests it lists” |
+| the runner with one test made to fail | rc 1, and the bundle's own rc 1 |
+
+Every parse in the app and the tool was paying for those two tables as
+well. Nothing measured that.
+
+**Coverage.** More workers made it slower (166 s at 6, 186 s at 16,
+199 s at 24, one stratum), and processes in place of threads did not
+help (160 s). `sample` of a waiting probe: `renderTraced`.
+
+| measurement | result |
+|---|---|
+| one probe figure alone, at the export's 256 samples | 1.24 s traced |
+| at 64, 16, 4 | 0.37 s, 0.15 s, 0.23 s |
+| one stratum at 16 samples, 6 processes | 43 s, the same verdicts |
+| …10 and 16 processes | 30 s, 24 s, the same verdicts |
+| the whole corpus at 16 samples, against the last run at 256 | 237 s at 6 processes; **all 1,098 verdicts the same**; 92.8% |
+
+`GAWP_COVERAGE_SAMPLES=0` traces the probes as an export would.
+
+**The release build.** A debug build invalidates the release build in
+the same `.build`.
+
+| measurement | result |
+|---|---|
+| release app, then release tool, then release app | 29 s, 5 s, 3 s |
+| the whole release package, the app, the package | 2 s, 4 s, 3 s |
+| debug tests, then the release app, no source changed | 27 s, then **183 s** |
+| the gate, as it was | release in the background; the tests built in debug, after three minutes waiting for the build lock; `bundle.sh` built release again |
+
+The tests are built before the release build starts.
+
+Not done: the two audits (176 s) make some ninety figures one after
+another, and the window stages (about 400 s) are one window.

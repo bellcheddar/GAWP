@@ -133,6 +133,65 @@ extension Parser {
 
     /// The camera turns about what it looks at, so the centre of rotation
     /// is `look at` — as ChimeraX's `cofr` is already read.
+    // **THE TABLES BELOW ARE MADE ONCE.** They were array literals inside
+    // `rewriteCentreOfRotation`, rebuilt for every statement, and that
+    // function was 40% of a parse on 2027-01-01 (`sample`, 10,183 of
+    // 25,728) for sentences that used none of them. What each matches is
+    // what it matched.
+    static let viewAlongLeads: [[String]] = [["orient", "the", "view", "along"],
+                     ["align", "the", "view", "along"],
+                     ["align", "the", "view", "with"],
+                     ["look", "down"], ["view", "down"], ["view", "along"],
+                     ["orient", "along"]]
+    static let clipAroundLeads: [[String]] = [["set", "the", "clipping", "planes", "around"],
+                     ["put", "the", "clipping", "planes", "around"],
+                     ["place", "the", "clipping", "planes", "around"],
+                     ["set", "the", "clip", "planes", "around"],
+                     ["set", "the", "slab", "around"],
+                     ["clip", "the", "view", "around"],
+                     ["clip", "around"]]
+    static let centreOfRotationLeads: [[String]] = [["set", "the", "center", "of", "rotation", "to"],
+                     ["set", "the", "centre", "of", "rotation", "to"],
+                     ["set", "the", "center", "of", "rotation", "on"],
+                     ["set", "the", "centre", "of", "rotation", "on"]]
+    static let rayTraceLeads: [[String]] = [["ray", "trace"], ["raytrace"], ["ray-trace"],
+                     ["render"], ["ray", "trace", "the", "image"],
+                     ["ray", "trace", "the", "scene"],
+                     ["render", "the", "image"]]
+    /// Ways of saying what is on show and what is not, longest first.
+    /// Made once: this was built and sorted again for every statement.
+    static let onShowSpellings: [([String], String)] = {
+        let on = ["displayed", "visible", "shown"]
+        var spellings: [([String], String)] = [
+            (["the", "atoms", "on", "show"], "the visible atoms"),
+            (["what", "is", "on", "show"], "the visible atoms"),
+            (["everything", "on", "show"], "the visible atoms"),
+            (["the", "atoms", "that", "are", "hidden"], "the hidden atoms"),
+            (["the", "residues", "that", "are", "hidden"],
+             "the hidden residues"),
+        ]
+        for word in on {
+            spellings += [
+                (["the", "atoms", "that", "are", "not", word],
+                 "the hidden atoms"),
+                (["the", "atoms", "not", word], "the hidden atoms"),
+                (["the", "atoms", "that", "are", word], "the visible atoms"),
+                (["the", "residues", "that", "have", "atoms", word],
+                 "the visible residues"),
+                (["the", "residues", "with", "atoms", word],
+                 "the visible residues"),
+                (["the", "residues", "with", word, "atoms"],
+                 "the visible residues"),
+                (["the", "residues", "that", "are", "not", word],
+                 "the hidden residues"),
+                (["the", "residues", "that", "are", word],
+                 "the visible residues"),
+            ]
+        }
+        // Longest first: `that are not displayed` before `that are …`.
+        return spellings.sorted(by: { $0.0.count > $1.0.count })
+    }()
+
     mutating func rewriteCentreOfRotation() {
         let low = t[i...].map(\.lower)
         if Self.openingLookAsked(low),
@@ -189,13 +248,9 @@ extension Parser {
         }
         // `orient the view along the longest axis of the protein`, `look
         // down the long axis of chain I`: `look along the long axis of …`.
-        for lead in [["orient", "the", "view", "along"],
-                     ["align", "the", "view", "along"],
-                     ["align", "the", "view", "with"],
-                     ["look", "down"], ["view", "down"], ["view", "along"],
-                     ["orient", "along"]]
+        for lead in Self.viewAlongLeads
         where low.count > lead.count + 3
-            && Array(low.prefix(lead.count)) == lead {
+            && low.starts(with: lead) {
             var k = lead.count
             if low[k] == "the" { k += 1 }
             if k + 2 < low.count,
@@ -211,25 +266,16 @@ extension Parser {
         // as a colouring and `around` as `within 5 Å of` — which made
         // this sentence “colour the clipping planes within 5 Å of the
         // ligand”.
-        for lead in [["set", "the", "clipping", "planes", "around"],
-                     ["put", "the", "clipping", "planes", "around"],
-                     ["place", "the", "clipping", "planes", "around"],
-                     ["set", "the", "clip", "planes", "around"],
-                     ["set", "the", "slab", "around"],
-                     ["clip", "the", "view", "around"],
-                     ["clip", "around"]]
+        for lead in Self.clipAroundLeads
         where low.count > lead.count
-            && Array(low.prefix(lead.count)) == lead {
+            && low.starts(with: lead) {
             t = Array(t[0..<i]) + Parser.ws("clip the view to")
                 + Array(t[(i + lead.count)...])
             return
         }
-        for lead in [["set", "the", "center", "of", "rotation", "to"],
-                     ["set", "the", "centre", "of", "rotation", "to"],
-                     ["set", "the", "center", "of", "rotation", "on"],
-                     ["set", "the", "centre", "of", "rotation", "on"]]
+        for lead in Self.centreOfRotationLeads
         where low.count > lead.count
-            && Array(low.prefix(lead.count)) == lead {
+            && low.starts(with: lead) {
             t = Array(t[0..<i]) + Parser.ws("look at")
                 + Array(t[(i + lead.count)...])
             return
@@ -259,12 +305,9 @@ extension Parser {
         // `ray trace at 2400 by 2400 pixels`: there is nothing to trace —
         // the figure is always fully rendered — and the size is the one
         // it is written at, as the PyMOL reader says of `ray 2400, 2400`.
-        for lead in [["ray", "trace"], ["raytrace"], ["ray-trace"],
-                     ["render"], ["ray", "trace", "the", "image"],
-                     ["ray", "trace", "the", "scene"],
-                     ["render", "the", "image"]]
+        for lead in Self.rayTraceLeads
         where low.count > lead.count + 1
-            && Array(low.prefix(lead.count)) == lead
+            && low.starts(with: lead)
             && low[lead.count] == "at"
             && Int(low[lead.count + 1].split(separator: "x").first ?? "")
                 != nil {
@@ -280,53 +323,18 @@ extension Parser {
         // residues (`SelectionEngine.visibility`); these are spliced in
         // token for token, so a number or a name elsewhere in the
         // sentence keeps the token it was read as.
-        let on = ["displayed", "visible", "shown"]
-        var spellings: [([String], String)] = [
-            (["the", "atoms", "on", "show"], "the visible atoms"),
-            (["what", "is", "on", "show"], "the visible atoms"),
-            (["everything", "on", "show"], "the visible atoms"),
-            (["the", "atoms", "that", "are", "hidden"], "the hidden atoms"),
-            (["the", "residues", "that", "are", "hidden"],
-             "the hidden residues"),
-        ]
-        for word in on {
-            spellings += [
-                (["the", "atoms", "that", "are", "not", word],
-                 "the hidden atoms"),
-                (["the", "atoms", "not", word], "the hidden atoms"),
-                (["the", "atoms", "that", "are", word], "the visible atoms"),
-                (["the", "residues", "that", "have", "atoms", word],
-                 "the visible residues"),
-                (["the", "residues", "with", "atoms", word],
-                 "the visible residues"),
-                (["the", "residues", "with", word, "atoms"],
-                 "the visible residues"),
-                (["the", "residues", "that", "are", "not", word],
-                 "the hidden residues"),
-                (["the", "residues", "that", "are", word],
-                 "the visible residues"),
-            ]
-        }
-        // Longest first: `that are not displayed` before `that are …`.
-        for (said, means) in spellings.sorted(by: { $0.0.count > $1.0.count })
-        where low.count >= said.count {
+        let present = Set(low)
+        for (said, means) in Self.onShowSpellings
+        where low.count >= said.count
+            && said.allSatisfy(present.contains) {
             for at in 0...(low.count - said.count)
-            where Array(low[at..<(at + said.count)]) == said {
+            where low[at..<(at + said.count)].elementsEqual(said) {
                 t = Array(t[0..<(i + at)]) + Parser.ws(means)
                     + Array(t[(i + at + said.count)...])
                 return
             }
         }
 
-        // **FOUR SELECTIONS IN OTHER WORDS**, 2026-12-31.
-        //
-        // `the neighbors of X` is PyMOL's `neighbor`: what is bonded to X
-        // and is not X. The PyMOL reader already writes that as `atoms
-        // within 2 Å of X not in X` — past every bond to a first-row atom
-        // and short of every contact — and the English is given the same
-        // sentence, so the two cannot disagree. Only as the whole object
-        // of a `select`: X is written twice, and a clause after it would
-        // be written twice with it.
         if low.first == "select" {
             for lead in [["the", "neighbors", "of"], ["the", "neighbours", "of"],
                          ["neighbors", "of"], ["neighbours", "of"],

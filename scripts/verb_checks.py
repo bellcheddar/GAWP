@@ -375,6 +375,17 @@ ACCESSION = re.compile(
     r"|EMD-?[0-9]{3,6})\b")
 
 
+# **HOW MANY SAMPLES A PROBE FIGURE IS TRACED WITH.** A figure with
+# shadows traces, and every probe here is one; at the export's own count
+# a probe takes 1.24 s of the one GPU and at 16 it takes 0.15 s. These
+# figures are compared with each other for whether a sentence changed
+# the picture, at a threshold of 24 levels a channel, and are not kept.
+# `GAWP_COVERAGE_SAMPLES=0` traces them as an export would.
+PROBE_SAMPLES = os.environ.get("GAWP_COVERAGE_SAMPLES", "16")
+if PROBE_SAMPLES == "0":
+    PROBE_SAMPLES = ""
+
+
 class Bench:
     """A scratch directory a script can run in, with what sentences name.
 
@@ -448,6 +459,8 @@ class Bench:
             argv += ["--out", figure]
         if at is not None:
             argv += ["--at-seconds", str(at)]
+        if PROBE_SAMPLES:
+            argv += ["--samples", PROBE_SAMPLES]
         try:
             r = subprocess.run(argv, capture_output=True, text=True,
                                timeout=300, cwd=self.dir)

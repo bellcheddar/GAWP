@@ -49,7 +49,7 @@ the harness never loaded.
 """
 import os
 import re
-import concurrent.futures
+import multiprocessing
 import subprocess
 import sys
 import tempfile
@@ -414,6 +414,30 @@ def render_of(cli: str, said: str) -> tuple[bool, list[str]]:
 # the next verb without a check would quietly land.
 
 
+# **PROCESSES, NOT THREADS.** Both passes below were thread pools, and
+# on 2027-01-01 adding threads made the harness SLOWER: 166 s at 6, 186 s
+# at 16, 199 s at 24, for one stratum. More than half of those 166 s was
+# this interpreter at 100% of one core — reading figures pixel by pixel
+# is Python, and Python threads take turns. The work is the same and so
+# is its order; each worker is now a fork of this process, so a closure
+# is still a closure and nothing has to be pickled but what comes back.
+_WORK = None
+
+
+def _apply(item):
+    return _WORK(item)
+
+
+def each(work, items, jobs):
+    """`work` over `items`, in order, `jobs` processes at once."""
+    global _WORK
+    _WORK = work
+    if jobs <= 1 or len(items) <= 1:
+        return [work(x) for x in items]
+    with multiprocessing.get_context("fork").Pool(processes=jobs) as pool:
+        return pool.map(_apply, items, chunksize=1)
+
+
 def main() -> int:
     corpus, structure, cli = sys.argv[1], sys.argv[2], sys.argv[3]
     loaded = os.path.basename(structure).split(".")[0].lower()
@@ -603,10 +627,12 @@ def main() -> int:
             silent.append((said, text))
         return found
 
+    # 16, measured on one stratum once the probes stopped queueing for
+    # the GPU: 43 s at 6, 30 s at 10, 24 s at 16, the same verdicts.
     jobs = int(os.environ.get("GAWP_COVERAGE_JOBS", "0")) or min(
-        6, os.cpu_count() or 1)
-    with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
-        for found in pool.map(classify, list(enumerate(rows))):
+        16, os.cpu_count() or 1)
+    if True:
+        for found in each(classify, list(enumerate(rows)), jobs):
             for into, new in zip((understood, dead, refused, elsewhere, absent, silent, scene_level, parse_only), found):
                 into.extend(new)
 
@@ -651,8 +677,8 @@ def main() -> int:
         not_atoms_said = set(scene_level)
         shares = [parse_only[k::jobs] for k in range(jobs)]
         by_sentence = {}
-        with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
-            for verdicts in pool.map(check_some, [m for m in shares if m]):
+        if True:
+            for verdicts in each(check_some, [m for m in shares if m], jobs):
                 for said, verdict, why, verb in verdicts:
                     by_sentence[said] = (verdict, why, verb)
         for said in parse_only:

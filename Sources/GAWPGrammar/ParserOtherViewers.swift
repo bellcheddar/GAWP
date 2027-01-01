@@ -51,8 +51,13 @@ extension Parser {
         guard k >= 0, !phrase.isEmpty, k + phrase.count <= t.count else {
             return false
         }
-        for (n, p) in phrase.enumerated() where t[k + n].lower != p {
-            return false
+        // An index loop, not `enumerated()`: unoptimised, the tuple it
+        // yields asks the runtime for its type on every word, and this is
+        // the innermost line of every rewrite in this file.
+        var n = 0
+        while n < phrase.count {
+            if t[k + n].lower != phrase[n] { return false }
+            n += 1
         }
         return true
     }
@@ -68,12 +73,52 @@ extension Parser {
 
     fileprivate mutating func swapAll(_ phrase: String, for replacement: String,
                                       from start: Int) {
-        let p = phrase.split(separator: " ").map(String.init)
-        let r = Parser.ws(replacement)
+        swapAll(words: phrase.split(separator: " ").map(String.init),
+                with: Parser.ws(replacement), from: start)
+    }
+
+    /// Whether anything was swapped.
+    @discardableResult
+    fileprivate mutating func swapAll(words p: [String], with r: [Token],
+                                      from start: Int) -> Bool {
         var k = start
+        var swapped = false
         while let hit = find(p, from: k) {
             t.replaceSubrange(hit..<(hit + p.count), with: r)
             k = hit + r.count
+            swapped = true
+        }
+        return swapped
+    }
+
+    /// `otherViewersPhrases`, split into words once.
+    ///
+    /// **THIS TABLE WAS 58% OF EVERY PARSE** (2027-01-01, `sample` on the
+    /// constrained-decoding test: 15,595 of 26,132 samples under
+    /// `parseStatement` were here). Each statement split every phrase
+    /// into words again, built its replacement's tokens again, and walked
+    /// the statement looking for it — some hundred and fifty times, for a
+    /// table of which a sentence usually uses none. The words and tokens
+    /// are made once now, and a phrase with a word the statement does
+    /// not have is not looked for. The order the phrases are tried in,
+    /// and what each one does, are what they were.
+    static let otherViewersCompiled: [(words: [String], with: [Token])] =
+        otherViewersPhrases.map {
+            ($0.0.split(separator: " ").map(String.init), ws($0.1))
+        }
+
+    /// The table above, applied from `start` on.
+    fileprivate mutating func swapOtherViewersPhrases(from start: Int) {
+        func words() -> Set<String> {
+            Set(t[min(max(start, 0), t.count)...].map(\.lower))
+        }
+        var present = words()
+        for rule in Parser.otherViewersCompiled {
+            // Every word, not the first: most of these begin with `the`.
+            guard rule.words.allSatisfy(present.contains) else { continue }
+            if swapAll(words: rule.words, with: rule.with, from: start) {
+                present = words()
+            }
         }
     }
 
@@ -828,9 +873,7 @@ extension Parser {
         // GAWP already had stopped parsing. Its operands are structures,
         // which this table has no words for.
         if !["align", "compare"].contains(meaning) {
-            for (from, to) in Parser.otherViewersPhrases {
-                swapAll(from, for: to, from: after)
-            }
+            swapOtherViewersPhrases(from: after)
         }
         // `colour the protein surface by hydrophobicity`: the surface, of
         // which there is one. ONLY UNDER `colour` — `show the protein

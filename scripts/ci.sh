@@ -233,12 +233,35 @@ fi
 # eight test bundles run through `xcrun xctest` and hold no SwiftPM lock, so a
 # release build can proceed throughout. It is started here and collected before
 # the first thing that needs it.
+# **EVERY DEBUG BUILD BEFORE THE RELEASE ONE** (2027-01-01).
+#
+# A debug build invalidates the release build in the same `.build`.
+# Measured, with no source changed between them: `swift build
+# --build-tests`, then `swift build -c release --product GAWPApp` —
+# 182 s, a full recompile; the same release line run twice in a row —
+# 3 s. This gate built release here, in the background; `test-fast.sh`
+# then built the tests in debug, having waited three minutes on the
+# build lock to do it; and `bundle.sh` built release again from nothing.
+# That was six minutes of every run: the release compile twice, and the
+# tests idle behind the first one.
+#
+# So the tests are built here, before release starts, and `test-fast.sh`
+# is told they are (`GAWP_TESTS_BUILT`). Nothing after this line may
+# build debug until `bundle.sh` has run.
+stage "build the tests"
+swift build --build-tests > /tmp/gawp-ci-build-tests.log 2>&1 || {
+  sed $'s/\x1b\\[[0-9;]*m//g' /tmp/gawp-ci-build-tests.log \
+    | grep -E "error" | head -20 >&2
+  echo "error: the test bundles did not build" >&2
+  exit 1
+}
+
 stage "release (background)"
 ( swift build -c release > /tmp/gawp-ci-release.log 2>&1; echo $? > /tmp/gawp-ci-release.rc ) &
 releasepid=$!
 
 stage "test "
-./scripts/test-fast.sh 2>&1 | tee /tmp/gawp-ci-test.log
+GAWP_TESTS_BUILT=1 ./scripts/test-fast.sh 2>&1 | tee /tmp/gawp-ci-test.log
 testrc=${PIPESTATUS[0]}
 [ "$testrc" -eq 0 ] || exit "$testrc"
 
