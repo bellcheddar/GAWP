@@ -33587,3 +33587,6 @@ The tests are built before the release build starts.
 
 Not done: the two audits (176 s) make some ninety figures one after
 another, and the window stages (about 400 s) are one window.
+
+The coverage harness then runs beside the two audits instead of after
+them: the gate is **1,000 s**, green, 4,064 tests, 92.8%.

@@ -3810,6 +3810,17 @@ stage "phase 1-3 and phase 4, together"
 pid123=$!
 ./scripts/phase4-audit.sh > /tmp/gawp-ci-audit.log 2>&1 &
 pid4=$!
+# **AND THE COVERAGE HARNESS, A THIRD** (2027-01-01). It reads the release
+# tool and the fixtures and writes to its own temporary directory, as the
+# two audits do, and none of the three holds a timing budget. It is
+# collected HERE, with them, and not at its own stage below: every `exit`
+# between this line and that stage would otherwise leave it running
+# behind a gate that had already reported.
+cov=/tmp/gawp-ci-coverage.log
+rm -f /tmp/gawp-ci-coverage.rc
+( ./scripts/language-coverage.sh > "$cov" 2>&1
+  echo $? > /tmp/gawp-ci-coverage.rc ) &
+covpid=$!
 # **THE DIAGNOSTIC BELOW WAS UNREACHABLE.**
 #
 # `set -euo pipefail` is on, so `wait $pid4` returning non-zero exited the
@@ -3823,6 +3834,7 @@ pid4=$!
 # same defect as a guard that cannot fail, pointed the other way.
 rc123=0; wait $pid123 || rc123=$?
 rc4=0;   wait $pid4   || rc4=$?
+wait $covpid || true
 
 if [ "$rc123" -ne 0 ]; then
   echo "a Phase 1-3 acceptance criterion no longer holds:"
@@ -3996,8 +4008,8 @@ echo "      cited counts agree: README $rmP4/$rmP13, BUILD $bd, actual $a4/$a123
 # edits a heading. If a claim this stage asserts is gone, the build fails and
 # says which one.
 stage "language coverage"
-cov=/tmp/gawp-ci-coverage.log
-if ! ./scripts/language-coverage.sh > "$cov" 2>&1; then
+# Run beside the audits above; what it left is read here.
+if [ "$(cat /tmp/gawp-ci-coverage.rc 2>/dev/null)" != "0" ]; then
   echo "error: scripts/language-coverage.sh failed" >&2
   tail -20 "$cov" >&2
   exit 1
