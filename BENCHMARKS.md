@@ -33627,3 +33627,39 @@ dead (“the figure is as it was at 60°”), and understood again restored.
 Fast suite 4,082 tests; figure audit 139 (three new), language audit 87;
 parity 10 of 10 scripts, the volume and both angles among them.
 
+## Polar contacts were every contact: 93.1% to 93.3% (never in a build)
+
+2027-01-01. Whole corpus 1,024 of 1,098 understood (93.3%), from 1,022.
+Up: EN “find polar contacts to other atoms excluding solvent”, PML
+“select altconf, alt A+""”. Down: none.
+
+The finding is not the two sentences. Three corpus sentences about polar
+contacts were already scored understood, and all three were answered
+with the wrong measurement:
+
+| sentence, on 1ATP, ligand against protein | pairs |
+|---|---|
+| `measure polar contacts …`, before | 86 (van der Waals contacts) |
+| `measure contacts …` | 86 |
+| `measure hydrogen bonds …` | 22 |
+| `measure polar contacts …`, now | 22, and a note that says why |
+
+The coverage check for a measurement asks that lines were drawn and a
+number reported, which 86 wrong pairs satisfy as well as 22 right ones.
+`MeasureDispatchTests.polarContacts` now holds the three numbers apart.
+
+Whole structure: 577 hydrogen bonds; without water on either side 366;
+with a water on one side 211. 366 + 211 = 577.
+
+The first coverage run after the change scored the new sentence DEAD,
+not understood: the measurement printed its 366 bonds and the default
+line it implies was refused beside it. Fixed in the dispatch, not in the
+harness.
+
+“alt A+""” on 1EJG: 637 atoms, as `conformer A`; the file has 462 shared,
+175 A, 172 B, 34 C. The corpus sentence is scored on 1EJG because 1ATP
+has no alternates, by the harness's standing rule for a selection that
+is empty on the bench structure.
+
+Fast suite 4,095 tests; audits 87 and 139; parity 10 of 10.
+

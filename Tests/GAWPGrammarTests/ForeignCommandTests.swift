@@ -288,7 +288,10 @@ struct ForeignCommandTests {
         ("alter chain E and resi 72, resn='ALA'", "PyMOL"),
         ("mplay", "PyMOL"),
         ("set ambient, 0.4", "PyMOL"),
-        ("select altconf, alt A+\"\"", "PyMOL"),
+        // `alt A+""` is `conformer A` since 2027-01-01
+        // (`PyMOLAltGrammarTests`); the labelled atoms alone are still
+        // not something GAWP selects, and this row is that sentence now.
+        ("select altconf, alt A", "PyMOL"),
         ("molmap #2 10", "ChimeraX"),
         // `coulombic protein` itself is a sentence since 2026-12-31; an
         // option that changes the calculation is still not.

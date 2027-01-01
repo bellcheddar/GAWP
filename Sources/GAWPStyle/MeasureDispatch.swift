@@ -215,8 +215,20 @@ public enum LoadDefaults {
         // carry a clause — so the measurement printed its 29 bonds and the
         // default beside it printed an error. When the far side is only
         // "everything else", the near side is the thing being looked at.
-        let partner = operands[1].lowercased().hasPrefix("atoms not in ")
-            ? operands[0] : operands[1]
+        //
+        // **AND WHEN BOTH SIDES ARE "EVERYTHING BUT", THERE IS NO NEAR
+        // SIDE**, 2027-01-01. `measure hydrogen bonds between atoms not
+        // in water and atoms not in water` is the whole structure against
+        // itself: the line above took the first operand, wrote the
+        // refused sentence again, and the measurement's 366 bonds came
+        // with an error beside them. The one-operand form, `in atoms`,
+        // has never implied a line, and this is that form with the water
+        // left out.
+        func everythingBut(_ operand: String) -> Bool {
+            operand.lowercased().hasPrefix("atoms not in ")
+        }
+        if everythingBut(operands[0]), everythingBut(operands[1]) { return [] }
+        let partner = everythingBut(operands[1]) ? operands[0] : operands[1]
         let line = "show sidechains touching \(partner) as sticks"
         // **UNLESS INSTRUCTED OTHERWISE.** Any `show` the author wrote
         // about this partner is theirs, and a default that argues with a

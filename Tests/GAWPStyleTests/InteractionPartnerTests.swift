@@ -46,6 +46,22 @@ struct InteractionPartnerTests {
                 "a salt bridge is an interaction and has a residue at one end")
     }
 
+    /// 2027-01-01. Everything but the water against everything but the
+    /// water has no near side, and the line this wrote — `show sidechains
+    /// touching atoms not in water as sticks` — is one the engine refuses.
+    @Test("everything-but against everything-but implies nothing")
+    func noNearSide() throws {
+        let st = try parse("measure hydrogen bonds between atoms not in "
+                           + "water and atoms not in water")
+        #expect(LoadDefaults.impliedLines(for: st).isEmpty,
+                "\(LoadDefaults.impliedLines(for: st))")
+        // And the one-sided form still names its near side.
+        let one = try parse("measure hydrogen bonds between the ligand "
+                            + "and atoms not in the ligand")
+        #expect(LoadDefaults.impliedLines(for: one)
+                == ["show sidechains touching the ligand as sticks"])
+    }
+
     /// **THE CONTROLS**, because a default that fires on everything is not
     /// a default, and this one reaches a figure the author is composing.
     @Test("a distance is not an interaction")

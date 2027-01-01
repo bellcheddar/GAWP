@@ -768,11 +768,11 @@ would type, and the literal commands PyMOL and ChimeraX users already know:
 
 | | | |
 |---|---|---|
-| **understood** | **93.1%** | it parsed, **and GAWP did it** |
-| &nbsp;&nbsp;· of those, a selection resolved | 275 | what it names was found in a real structure |
-| &nbsp;&nbsp;· of those, the verb's own check | 735 | a number came back, the picture moved, a file arrived, a name was bound |
+| **understood** | **93.3%** | it parsed, **and GAWP did it** |
+| &nbsp;&nbsp;· of those, a selection resolved | 276 | what it names was found in a real structure |
+| &nbsp;&nbsp;· of those, the verb's own check | 736 | a number came back, the picture moved, a file arrived, a name was bound |
 | &nbsp;&nbsp;· of those, not checkable here | 12 | each with its reason in the harness output |
-| **refused** | 5.6% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
+| **refused** | 5.5% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
 | **dead** | **1.3%** | it parsed, and GAWP did not do it |
 | &nbsp;&nbsp;· of those, GAWP said so | 14 | in a line that names what is missing |
 | **silently wrong** | **0** | — |
@@ -783,8 +783,8 @@ came from** and the same run reports each origin:
 | origin | n | understood | dead | refused |
 |---|---:|---:|---:|---:|
 | `F323` — one author's sentences; the grammar was tuned on these | 323 | 99.7% | 1 | 0 |
-| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 89.4% | 11 | 36 |
-| `PML` — the literal PyMOL command | 171 | 93.0% | 2 | 10 |
+| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 89.6% | 11 | 35 |
+| `PML` — the literal PyMOL command | 171 | 93.6% | 2 | 9 |
 | `CXC` — the literal ChimeraX command | 162 | 90.1% | 0 | 16 |
 
 The first row is a regression figure: those sentences have been in view
@@ -1417,6 +1417,10 @@ project thinks it owes next, in roughly the order they matter.
       PyMOL's `set field_of_view` — which keeps what is looked at the
       size it was; and PyMOL's “ligand sites” preset is the pocket as
       sticks, with a note saying so.
+      “Polar contacts” are measured as the hydrogen bonds they are —
+      they had been answered with every van der Waals contact, 86 where
+      there are 22 — and PyMOL's whole-conformer selection is
+      `select conformer A`.
       What is left is features: movies, renaming, and objects of several
       loaded structures, which Marc has asked to be built and not only
       declined.

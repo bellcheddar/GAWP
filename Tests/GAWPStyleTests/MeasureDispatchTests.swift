@@ -53,6 +53,30 @@ struct MeasureDispatchTests {
         return try MMCIFReader().read(contentsOf: url)
     }
 
+    /// **POLAR CONTACTS ARE NOT EVERY CONTACT.** Until 2027-01-01 the
+    /// word "polar" was read by nothing, and this sentence answered 86
+    /// van der Waals contacts for ATP and the kinase under the name of the
+    /// kind that was asked for. It is the hydrogen-bond measurement: the
+    /// same pairs as the sentence that says so, which is 22, and not the
+    /// 86 the plain contacts are.
+    @Test("polar contacts are the hydrogen bonds, and not every contact")
+    func polarContacts() throws {
+        let s = try Self.kinase()
+        func pairs(_ text: String) throws -> Int {
+            let st = try Canon.parse(text)
+            let r = try #require(LoadDefaults.evaluate(st, in: s, antecedent: nil),
+                                 "\(text) did not resolve")
+            return r.pairs.count
+        }
+        let polar = try pairs("measure polar contacts between the ligand and the protein")
+        let bonds = try pairs("measure hydrogen bonds between the ligand and the protein")
+        let all = try pairs("measure contacts between the ligand and the protein")
+        #expect(polar == bonds, "\(polar) polar contacts against \(bonds) hydrogen bonds")
+        #expect(polar == 22, "\(polar)")
+        #expect(all == 86 && all != polar,
+                "plain contacts moved, or are the polar ones: \(all)")
+    }
+
     /// **THE DISTANCE WITHIN A PAIR.** 1ATP has two manganese ions, so
     /// `the distance between the manganese ions` is a question with one
     /// answer. Checked against the two-ended sentence, which is the

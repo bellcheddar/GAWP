@@ -928,6 +928,56 @@ struct Parser {
         }
 
         if verb == .measure {
+            // **POLAR CONTACTS ARE HYDROGEN BONDS**, 2027-01-01. The word
+            // "polar" was read by nothing: `measure polar contacts between
+            // the ligand and the protein` reached the dispatch's
+            // `contains("contact")` and answered 86 van der Waals contacts
+            // on 1ATP, under the name of the kind that was asked for —
+            // the defect `MeasureDispatch` records for "hydrophobic
+            // contacts", a second time. PyMOL's polar contacts are its
+            // hydrogen-bond search run without hydrogens, which is what
+            // `measure hydrogen bonds` is here (22 for that pair), so the
+            // phrase is that statement and `Canon` says so in a note.
+            do {
+                var at = i
+                if at < t.count, ["the", "all", "any"].contains(t[at].lower) {
+                    at += 1
+                }
+                if at + 1 < t.count, t[at].lower == "polar",
+                   ["contacts", "contact", "interactions", "interaction"]
+                       .contains(t[at + 1].lower) {
+                    t.replaceSubrange(i...(at + 1),
+                                      with: Parser.ws("hydrogen bonds"))
+                }
+                // PyMOL's menu, read aloud: “polar contacts to other
+                // atoms, excluding solvent”. With nothing selected that
+                // is every atom against every other, and no water on
+                // either side.
+                let tail = t[i...].filter { $0.kind != .comma }.map(\.lower)
+                // `excluding` is already `not in` by now: the synonym
+                // pass above this one wrote it.
+                let noWater: Set<[String]> = [
+                    ["not", "in", "solvent"], ["not", "in", "water"],
+                    ["not", "in", "the", "solvent"], ["not", "in", "waters"],
+                    ["not", "in", "the", "water"],
+                    ["without", "solvent"], ["without", "water"],
+                ]
+                if tail.starts(with: ["hydrogen", "bonds"]) {
+                    var rest = Array(tail.dropFirst(2))
+                    for lead in [["to", "other", "atoms", "in", "object"],
+                                 ["to", "other", "atoms"],
+                                 ["to", "any", "atoms"]]
+                    where rest.starts(with: lead) {
+                        rest.removeFirst(lead.count)
+                        break
+                    }
+                    if noWater.contains(rest) {
+                        t = Array(t[0..<i]) + Parser.ws(
+                            "hydrogen bonds between atoms not in water "
+                            + "and atoms not in water")
+                    }
+                }
+            }
             // SYMMETRY_MAPS.md §3 writes several kinds with a leading article —
             // "measure the radius of gyration of the protein" — so the article
             // is skipped before matching the kind.
@@ -4861,6 +4911,8 @@ extension Parser {
             (["h-bonds"], "hydrogen bonds"),
             (["hbonds"], "hydrogen bonds"),
             (["h", "bonds"], "hydrogen bonds"),
+            (["polar", "contacts"], "hydrogen bonds"),
+            (["polar", "interactions"], "hydrogen bonds"),
         ]
         kinds += Vocab.measureKinds
             // **AND THE ONES THAT STAND ALONE**, 2026-12-19. "Not

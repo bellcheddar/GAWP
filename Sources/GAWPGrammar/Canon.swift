@@ -363,6 +363,16 @@ public enum Canon {
                 + "\(size.noun) in the figure — say a number to choose: "
                 + "`show atoms with \(size.name) \(size.example)`")
         }
+        // “Polar contacts”, which `Parser` reads as hydrogen bonds.
+        if st.verb == .measure, said.contains("polar contact")
+            || said.contains("polar interaction"),
+           st.verb == .measure,
+           st.object?.text.lowercased().contains("hydrogen bond") == true {
+            st.supplied.append("polar contacts are PyMOL's name for the "
+                               + "hydrogen bonds it finds without "
+                               + "hydrogens; GAWP measures hydrogen bonds, "
+                               + "and the line below says by what rule")
+        }
         // `apply the pretty preset`: PyMOL's look, and the same note the
         // command gets from `PyMOLDialect`.
         if st.verb == .use, st.render() == "use the press style",

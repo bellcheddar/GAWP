@@ -363,6 +363,30 @@ struct PyMOLSelection {
         case "elem", "e.", "symbol", "element":
             evidence = true
             return .elem(Self.items(try next()))
+        case "alt":
+            // **`alt A+""` IS `conformer A`**, 2027-01-01: the atoms
+            // labelled A and the ones every conformer shares, which is
+            // how PyMOL writes "one whole copy of the molecule" and is
+            // exactly GAWP's noun — 637 of 1EJG's 843 atoms either way.
+            // `alt A` alone is the 175 labelled atoms and nothing that
+            // joins them up; GAWP has no noun for that, and says so
+            // rather than answer with the 637.
+            evidence = true
+            let value = try next()
+            let parts = value.split(separator: "+",
+                                    omittingEmptySubsequences: false)
+                .map { $0.filter { $0 != "\"" && $0 != "'" } }
+            let letters = parts.filter { !$0.isEmpty }
+            guard letters.count == 1, parts.count == 2,
+                  letters[0].count == 1, letters[0].allSatisfy(\.isLetter)
+            else {
+                throw ForeignRefusal(why: "`alt \(value)` selects by "
+                    + "alternate locations, and GAWP selects a whole "
+                    + "conformer — the labelled atoms and the ones every "
+                    + "conformer shares — which PyMOL writes `alt A+\"\"` "
+                    + "and GAWP `conformer A`")
+            }
+            return .entity("conformer \(letters[0].uppercased())")
         case "ss":
             evidence = true
             return try Self.secondary(try next())
