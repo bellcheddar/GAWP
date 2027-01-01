@@ -44,3 +44,13 @@ call the selection the glycine loop
 select the protein
 select the glycine loop
 colour the glycine loop in red
+# **THE OPENING LOOK**, 2027-01-01. Everything above is taken back — the
+# red loop included — and each binary applies its defaults again: the CLI
+# as lines under the statement, the app as cards after it. What parity
+# compares is that both took the sentence and that the geometry they end
+# with is the same. A sphere style follows so that a reset which left the
+# scene empty, or left the red loop, would differ in the count of colours.
+hide chain I
+use the opening look
+show the ligand as spheres
+count the visible atoms

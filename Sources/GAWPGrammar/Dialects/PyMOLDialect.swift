@@ -709,15 +709,21 @@ enum PyMOLDialect {
         case "preset.ball_and_stick":
             return ["show \(try r.phrase(c.kw["selection"] ?? arg(0))) "
                     + "as ball and stick"]
-        case "preset.simple", "preset.default":
+        case "preset.default":
             // This returned `use the default style`, which names a style
             // sheet GAWP does not have: the CLI answered NOT FOUND and the
             // translation was reported as read. See the ChimeraX reader's
-            // `preset`.
-            throw refuse("it goes back to PyMOL's opening look. GAWP opens "
-                + "a structure in its own, and no sentence goes back to "
-                + "it yet; its looks are style sheets: `use the press "
-                + "style`")
+            // `preset`. Since 2027-01-01 there is a sentence that goes
+            // back — to GAWP's opening look, not PyMOL's, and the note
+            // says which.
+            r.notes.append("This goes back to the look GAWP opened the "
+                + "structure in, which is not PyMOL's.")
+            return ["use the opening look"]
+        case "preset.simple":
+            throw refuse("it is one of PyMOL's own looks. GAWP's looks "
+                + "are style sheets (`use the press style`), and `use "
+                + "the opening look` goes back to the one a structure "
+                + "opened in")
 
         case "set":
             guard n >= 2, isToken(a[0]) else { return nil }

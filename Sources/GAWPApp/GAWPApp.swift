@@ -9805,9 +9805,11 @@ struct ShellView: View {
             guard let st = try? Canon.parse(line), st.verb == .use,
                   let raw = st.object?.text else { continue }
             // A view or a lens is not a sheet. See the submit guard,
-            // which had the same hole.
+            // which had the same hole. Nor is the opening look, which
+            // is applied AFTER its own line: see `reapplyOpeningLook`.
             if ViewStatements.viewName(of: st) != nil
-                || VisionStatements.namesAVision(st) { continue }
+                || VisionStatements.namesAVision(st)
+                || OpeningLookStatement.names(st) { continue }
             let wanted = StyleSheetStore.nameOf(raw)
             // The BUNDLE is searched as well as the working directory,
             // because a shipped app's working directory is `/`. LocateTests
@@ -11398,8 +11400,14 @@ struct ShellView: View {
             // 2027-01-01, and parity said *app said, cli applied*.
             //
             // The order is the CLI's: a view, then a lens, then a sheet.
+            if OpeningLookStatement.names(st), structure == nil {
+                problem("`\(st.render())` NOT APPLIED — nothing is "
+                     + "loaded, so there is no look to go back to.")
+                return
+            }
             if st.verb == .use, let raw = st.object?.text,
-               ViewStatements.viewName(of: st) == nil {
+               ViewStatements.viewName(of: st) == nil,
+               !OpeningLookStatement.names(st) {
                 if VisionStatements.namesAVision(st) {
                     if VisionStatements.lens(of: st) == nil {
                         problem("`\(st.render())` NOT A LENS — vision is "
@@ -11548,6 +11556,16 @@ struct ShellView: View {
             }
             _ = script.append(parsed)
         }
+        // **AFTER ITS OWN LINE, NOT BEFORE.** A style sheet's statements
+        // go in ahead of the `use` line (`applyStyleSheets`, above),
+        // which is harmless because that line does nothing to the scene.
+        // This one does: it is the reset, so the defaults have to follow
+        // it or it takes them back as well.
+        if echo.lines.contains(where: {
+            (try? Canon.parse($0)).map(OpeningLookStatement.names) ?? false
+        }) {
+            reapplyOpeningLook()
+        }
         loadedInThisRun.removeAll()
         utterance = ""
         pending = nil
@@ -11557,6 +11575,66 @@ struct ShellView: View {
         // carry on.
         assert(scene.invariantHolds,
                "a command changed the scene without writing a script line")
+    }
+
+    /// **THE LOOK THE STRUCTURE OPENED IN, PUT BACK.** See
+    /// `OpeningLookStatement`. The scene has just forgotten every style,
+    /// colour, label and hide; these are the lines `applyLoadDefaults`
+    /// wrote at load, written again as cards, so the script still says
+    /// everything the figure shows.
+    ///
+    /// The horizon is what FOLLOWS this reset in the file being replayed
+    /// — nothing, when the line was typed. Which reset this is, in a file
+    /// with several, is how many the script now holds.
+    ///
+    /// A kinase or a receptor whose motifs were fetched opened coloured
+    /// by them (`adoptMotifs`), so that line follows the default colour
+    /// here as it did there.
+    private func reapplyOpeningLook() {
+        guard let s = structure else { return }
+        let asked = script.activeStatements
+            .filter(OpeningLookStatement.names).count
+        let inFile = replayStatements.indices.filter {
+            OpeningLookStatement.names(replayStatements[$0])
+        }
+        let horizon = asked >= 1 && asked <= inFile.count
+            ? OpeningLookStatement.horizon(after: inFile[asked - 1],
+                                           in: replayStatements)
+            : []
+        let look = Defaults.scriptLines(
+            chainCount: LoadDefaults.polymerChainCount(s),
+            isPredicted: LoadDefaults.looksPredicted(s),
+            subject: LoadDefaults.polymerSubject(s),
+            hasSmallMolecules: LoadDefaults.hasSmallMolecules(s),
+            hasMetals: LoadDefaults.hasMetals(s),
+            hasWater: LoadDefaults.hasWater(s),
+            hasBasePairs: LoadDefaults.hasBasePairs(s),
+            notOverwriting: horizon)
+        var lines = look.emit
+        if !motifMap.isEmpty,
+           lines.contains(where: { $0.hasPrefix("colour ") }) {
+            lines.append("colour the protein by motif")
+        }
+        for line in lines {
+            let echo = CommandLayer.compile(
+                line, known: Set(scene.scene.names.keys))
+            guard let card = try? CommandLayer.run(
+                echo, on: &scene,
+                atomsIn: { atomsAffected(by: $0) },
+                tallyOf: { tally(of: $0) },
+                frozenBinding: { frozenResolution(of: $0) }) else {
+                continue
+            }
+            cards.append(card)
+            for l in echo.lines {
+                guard let parsed = try? Canon.parse(l) else { continue }
+                _ = script.append(parsed)
+            }
+            FileHandle.standardError.write(Data("default   \(line)\n".utf8))
+            if line.hasPrefix("colour "), !line.hasSuffix("by motif") {
+                defaultColourLine = line
+            }
+        }
     }
 
     /// **A FRESH SESSION: every piece of state this view owns, back to the

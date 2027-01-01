@@ -33300,3 +33300,51 @@ gloop”, each the second line of a naming pair.
 What the coverage run does NOT do: load the KLIFS annotation. Nothing in
 the corpus is scored on it.
 
+
+## Toward 95 in 100 — 91.9%: a sentence that goes back to the opening look (not yet in a build)
+
+2027-01-01. The design is in `GRAMMAR.md` §14 under the same date.
+
+| | a name used | now |
+|---|---|---|
+| understood, of 1098 | 1007 · 91.7% | **1009 · 91.9%** |
+| dead (of those, silent) | 18 (0) | 17 (0) |
+| refused | 73 | 72 |
+| `F323` | 99.4% | 99.4% |
+| `EN` (442) | 87.6% | 87.8% |
+| `PML` (171) | 91.2% | 91.2% |
+| `CXC` (162) | 88.3% | 88.9% |
+
+Two up, none down: “restore the original look” (dead: no style sheet
+called “original”) and ChimeraX's “preset original” (refused).
+
+Pictures are 1ATP at 480 by 360 from the debug tool, compared with
+`figure_diff.py`'s changed fraction.
+
+| check | result |
+|---|---|
+| `restore the original look`, before | read as a style sheet called “original”; NOT FOUND |
+| “preset original”, “preset.default”, before | refused: no sentence goes back |
+| a look changed five ways (red, a chain hidden, spheres, a label, a surface) against the untouched figure | 0.3364 of the figure differs |
+| …the same, then `use the opening look`, against the untouched figure | **0.0000** |
+| …and against the changed one | 0.3364 |
+| red, a chain hidden, the reset, then `show the protein as surface` — against a script that only shows the surface: first version | **0.4535 differs.** The report said the surface was “drawn over the polymer style rather than replacing it”; the cartoon asked for above the reset was still being drawn. `count the visible atoms` was right (2967), so the scene had reset and the renderer had not |
+| …after the seven script readers start at the last reset | **0.0000** |
+| the five changes, the reset, then `hide the sticks of the small molecules` — against that one line alone | 0.0000; and both differ from the untouched figure by 0.0108 |
+| the report, CLI | *every style, colour, label and hide before this line is taken back, and 5 default(s) applied*, with the five lines under it |
+| `count the visible atoms` after a hidden chain and the reset | 2967 — a fresh load's count |
+| with the scene's reset switched off | five of the six cases of `OpeningLookTests` fail; restored, they pass |
+| the spellings (`OpeningLookGrammarTests`): twelve that go back, eight that must not, two presets still declined by name | 22 cases pass; the suites that pinned the old refusals (`ForeignCommandTests`, `OtherViewersWordsTests`) pass unchanged |
+| mini corpus, five lines | the two sentences understood on the verb's own check — the look changed three ways has to come back to the opening figure, not merely move; “reset the view” and `hide the water` as before; “preset sticks” still refused |
+| the app, first run | two probes through parity: the reset then a count **agree** (8 statements and the geometry); the reset then a surface **diverge** in ribbon triangles, app 277596, CLI 186972 |
+| …a load and the surface alone, no reset in it | the same divergence, the same two numbers. Not this change: see the decision log. Not fixed |
+| parity, all 9 scripts | agree (25, 7, 7, 6, 64, 20, 171, 8, 15 statements); `parity-axis.gawp` now hides a chain, resets, shows the ligand as spheres and counts |
+| phase 4 audit; phase 1–3 audit | 130 passed, 0 failed — two new; 87 passed, 0 failed |
+| the automaton, regenerated | no difference |
+| `test-fast.sh` | green on the first run: 4025 tests across 8 bundles (1, 70, 975, 33, 587, 32, 832, 1495), nine more than before — three spelling tests and six of the scene's |
+| the app's window | NOT MEASURED — the session is locked. The cards the app writes after the reset were compared with the CLI's lines by verdict and geometry only |
+
+What is not built: the reset does not take back the camera, the
+background, a map or the figure's furniture, and says so in its report
+only by naming what it does take back. A reset in a file with style
+sheets re-applies the defaults and not the sheet.

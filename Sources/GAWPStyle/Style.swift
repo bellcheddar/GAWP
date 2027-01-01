@@ -372,6 +372,64 @@ public struct Appearance: Sendable, Equatable {
 }
 
 /// Defaults on load (`STYLE.md` §5).
+/// **`use the opening look` — THE FOURTH NOUN `use` TAKES.**
+///
+/// A style sheet (`use the press style`), a saved view (`use the front
+/// view`), a lens (`use the deuteranopia vision`), and this: the look the
+/// structure opened in. Told apart by the word the phrase ends in, as the
+/// other three are.
+///
+/// Both viewers have it — ChimeraX's “preset original look”, PyMOL's
+/// default preset — and until 2027-01-01 GAWP refused both by name with
+/// *no sentence goes back to the look a structure opened in yet*. A user
+/// who had coloured, hidden and labelled their way somewhere they did not
+/// want to be could only open the file again.
+///
+/// **IT IS A RESET AND THEN THE DEFAULTS, in that order, and the reset is
+/// the part a style sheet could not do.** A sheet's statements are
+/// applied on top of what is there: `show the ligand as spheres` and
+/// `hide chain I` would survive it, because the opening look speaks of
+/// “the small molecules” and says nothing about chain I. So
+/// `SceneState.apply` clears what the figure LOOKS like — and only that:
+/// the names a script gave, the selection, the camera, the ground, the
+/// map, the furniture and the coordinates are not a look — and the
+/// caller then applies `Defaults.scriptLines`, exactly as it did at load.
+///
+/// **THE HORIZON IS WHAT FOLLOWS, not the whole script.** A default does
+/// not overwrite a statement the author made, and at load “made” means
+/// anywhere in the file. After a reset it can only mean AFTER the reset:
+/// the `show the protein as surface` above it is one of the things being
+/// taken back.
+public enum OpeningLookStatement {
+    public static let canonical = "use the opening look"
+
+    public static func names(_ st: Statement) -> Bool {
+        guard st.verb == .use, let raw = st.object?.text else { return false }
+        let k = raw.lowercased().trimmingCharacters(in: .whitespaces)
+        return k == "the opening look" || k == "opening look"
+    }
+
+    /// What a reset at `index` must not overwrite: the statements after
+    /// it, as far as the next reset.
+    public static func horizon(after index: Int,
+                               in statements: [Statement]) -> [Statement] {
+        guard index + 1 < statements.count else { return [] }
+        let rest = statements[(index + 1)...]
+        let end = rest.firstIndex(where: names) ?? rest.endIndex
+        return Array(rest[..<end])
+    }
+
+    /// What the opening look at LOAD must not overwrite: the statements
+    /// before the first reset. Without one, the whole script.
+    public static func horizonAtLoad(in statements: [Statement])
+        -> [Statement] {
+        guard let first = statements.firstIndex(where: names) else {
+            return statements
+        }
+        return Array(statements[..<first])
+    }
+}
+
 public enum Defaults {
 
     /// The predicted-model default is deliberate: if you load an AlphaFold or

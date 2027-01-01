@@ -640,8 +640,17 @@ do {
                         resolve: { st, object, record in
                             if let at = script.statements[cursor...]
                                 .firstIndex(of: st) {
-                                for earlier in script.statements[cursor..<at]
-                                where earlier.verb == .call {
+                                for earlier in script.statements[cursor..<at] {
+                                    // What is on show starts again at a
+                                    // `use the opening look`.
+                                    if OpeningLookStatement.names(earlier) {
+                                        onShowNow = [Bool](
+                                            repeating: true,
+                                            count: s.atomCount)
+                                    }
+                                    guard earlier.verb == .call else {
+                                        continue
+                                    }
                                     if let name = earlier.object?.text,
                                        let pronoun {
                                         givenNames[name.lowercased()] = pronoun

@@ -1361,6 +1361,8 @@ public struct SceneState: Sendable {
             if let m = s.modifiers.first(where: { $0.kind == .byProperty }) {
                 applyScheme(m, key: key)
             }
+        case .use where OpeningLookStatement.names(s):
+            resetLook()
         default:
             // Every other verb still writes its line; the scene model here
             // simply does not track its effect yet. Writing the line matters
@@ -1425,6 +1427,65 @@ public struct SceneState: Sendable {
         } else {
             colourRampHues.removeValue(forKey: key)
         }
+    }
+
+    /// **THE SCRIPT FROM WHERE THE CURRENT LOOK BEGINS**: the last `use
+    /// the opening look` onwards, or all of it.
+    ///
+    /// `resetLook` clears the fields, and seven readers in the renderer
+    /// do not read the fields — they walk the script again to find out
+    /// whether a polymer style was ever asked for, which colour painted
+    /// last, what the ribbon's clauses were. Found by the first picture
+    /// of a reset followed by `show the protein as surface`: the surface
+    /// came out laid over a cartoon, because a line ABOVE the reset had
+    /// once asked for one. A reader that derives the LOOK from the
+    /// script reads this; one that wants the record, the names or the
+    /// selection reads `script`.
+    ///
+    /// Computed, not stored, so undoing the line moves it back without
+    /// anyone remembering to.
+    public var lookScript: ArraySlice<String> {
+        let from = script.lastIndex(of: OpeningLookStatement.canonical) ?? 0
+        return script[from...]
+    }
+
+    /// **WHAT THE FIGURE LOOKS LIKE, FORGOTTEN.** See
+    /// `OpeningLookStatement`: the caller applies the defaults next.
+    ///
+    /// Everything a `show`, `hide`, `colour` or `label` wrote, and the
+    /// clauses that ride on them. NOT the script or its effects (the
+    /// record), the names and the selection (what the author called
+    /// things), the frozen bindings (provenance), the ground, the map,
+    /// the unit cell, the symmetry mates or the furniture — none of
+    /// which a structure "opened in", and none of which either viewer's
+    /// own reset touches.
+    ///
+    /// Written as a list of what goes rather than a fresh state with a
+    /// list of what stays, so a field added tomorrow is KEPT until
+    /// somebody decides it is a look. The other way round it would be
+    /// dropped without anyone having decided anything.
+    mutating func resetLook() {
+        styles = [:]
+        colours = [:]
+        carbonColour = [:]
+        colourSchemes = [:]
+        colourRanges = [:]
+        colourRampHues = [:]
+        decorations = [:]
+        materials = [:]
+        transparency = [:]
+        carve = [:]
+        withheld = []
+        hidden = []
+        stickRadius = nil
+        sphereScale = nil
+        labelled = []
+        labelContent = [:]
+        labelEachResidue = []
+        labelColour = nil
+        labelSize = nil
+        rankingBy = [:]
+        writeOrder = [:]
     }
 
     /// The script as a `.gawp` file, stamped per `LLM.md` §7.

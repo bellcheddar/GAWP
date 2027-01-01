@@ -251,6 +251,21 @@ func executeScript(_ script: Script, to outPath: String,
     // asks what is on show has to be answered from them too: the script
     // never says `hide the water`, and the figure has none.
     var openingLook: [Statement] = []
+    /// The defaults a `use the opening look` put back, by the index of
+    /// the statement that asked. Anything that replays "the script so
+    /// far" has to see them where they were applied — see `history`.
+    var reapplied: [Int: [Statement]] = [:]
+    /// Everything applied before statement `index`, in the order it was
+    /// applied: the opening look, then each statement followed by
+    /// whatever defaults it put back.
+    func history(before index: Int) -> [Statement] {
+        var out = openingLook
+        for i in 0..<index {
+            out.append(script.statements[i])
+            out += reapplied[i] ?? []
+        }
+        return out
+    }
     /// Every measurement this script made, in order, so the figure can
     /// draw them. See the note where they are appended.
     var measured: [MeasureResult] = []
@@ -800,7 +815,11 @@ func executeScript(_ script: Script, to outPath: String,
                     hasMetals: LoadDefaults.hasMetals(s),
                     hasWater: LoadDefaults.hasWater(s),
                     hasBasePairs: LoadDefaults.hasBasePairs(s),
-                    notOverwriting: script.statements)
+                    // As far as the first `use the opening look`: what
+                    // follows one is that reset's to weigh, not the
+                    // load's. See `OpeningLookStatement`.
+                    notOverwriting: OpeningLookStatement
+                        .horizonAtLoad(in: script.statements))
                 for line in look.emit {
                     guard let parsed = try? Canon.parse(line) else { continue }
                     scene.apply(parsed)
@@ -1357,6 +1376,45 @@ func executeScript(_ script: Script, to outPath: String,
             // opacity §1 forbids, so the report names every statement the
             // sheet contributed. The script stays short; the record does not.
             guard let raw = statement.object?.text else { break }
+            // **`use the opening look` — THE FOURTH NOUN.** The scene
+            // has already forgotten its look (`scene.apply` above); what
+            // is left is to give it the one the structure opened in,
+            // less whatever the script goes on to say for itself.
+            if OpeningLookStatement.names(statement) {
+                guard let s = loaded else {
+                    print("use       \(raw) NOT APPLIED — nothing is "
+                          + "loaded, so there is no look to go back to",
+                          to: &stdErr)
+                    refusedAloud = true
+                    break
+                }
+                let look = Defaults.scriptLines(
+                    chainCount: LoadDefaults.polymerChainCount(s),
+                    isPredicted: LoadDefaults.looksPredicted(s),
+                    subject: LoadDefaults.polymerSubject(s),
+                    hasSmallMolecules: LoadDefaults.hasSmallMolecules(s),
+                    hasMetals: LoadDefaults.hasMetals(s),
+                    hasWater: LoadDefaults.hasWater(s),
+                    hasBasePairs: LoadDefaults.hasBasePairs(s),
+                    notOverwriting: OpeningLookStatement.horizon(
+                        after: statementIndex, in: script.statements))
+                print("use       the opening look — every style, colour, "
+                      + "label and hide before this line is taken back, "
+                      + "and \(look.emit.count) default(s) applied")
+                for line in look.emit {
+                    guard let parsed = try? Canon.parse(line) else { continue }
+                    scene.apply(parsed)
+                    reapplied[statementIndex, default: []].append(parsed)
+                    print("  ↳ \(line)")
+                }
+                for line in look.kept {
+                    print("  ↳ kept `\(line)` out: the script says it "
+                          + "after this line")
+                }
+                grafts = [:]
+                for (key, add) in look.graft { grafts[key] = add }
+                break
+            }
             // **`use the closed view` IS NOT A STYLE SHEET.**
             //
             // `use` names a thing the author made, and since 2026-11-25 that
@@ -1555,8 +1613,7 @@ func executeScript(_ script: Script, to outPath: String,
             }
             do {
                 let which = try CoordinateExport.atoms(
-                    ask, after: openingLook
-                        + Array(script.statements[..<statementIndex]),
+                    ask, after: history(before: statementIndex),
                     in: current)
                 guard which.count > 0 else {
                     print("structure `\(statement.render())` NOT WRITTEN — "
@@ -1634,8 +1691,7 @@ func executeScript(_ script: Script, to outPath: String,
             guard let s = loaded else { break }
             if let r = CountDispatch.evaluate(
                 statement, in: s,
-                after: openingLook
-                    + Array(script.statements[..<statementIndex])) {
+                after: history(before: statementIndex)) {
                 print("count     \(r.sentence)")
                 answeredAloud = true
             } else {

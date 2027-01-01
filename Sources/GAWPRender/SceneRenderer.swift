@@ -565,6 +565,12 @@ public enum SceneRenderer {
                                          selected: &selectedThen,
                                          antecedent: &antecedentThen)
             }
+            // `use the opening look` takes every hide back. The referents
+            // above are not a look and carry on.
+            if OpeningLookStatement.names(st) {
+                visible = [Bool](repeating: true, count: total)
+                continue
+            }
             guard st.verb == .hide || st.verb == .show,
                   st.object != nil else { continue }
             let key = resolved
@@ -1420,7 +1426,7 @@ public enum SceneRenderer {
         if !legendAtoms.isEmpty, let describing = pendingLegend?.title {
             var stillDescribed = legendAtoms
             var painters = 0
-            for line in scene.script.reversed() {
+            for line in scene.lookScript.reversed() {
                 // `show … in deep blue` REPAINTS TOO, and this looked only
                 // at `colour`. The first version of this check left the
                 // stale legend exactly where it was for the case that
@@ -1551,7 +1557,7 @@ public enum SceneRenderer {
         // A flag rather than moving the resolution: the loop below does more
         // than answer this question, and moving it put a 200-line block
         // through a text edit that corrupted the file.
-        let wantsPolymerStyle = scene.script.contains { line in
+        let wantsPolymerStyle = scene.lookScript.contains { line in
             guard let st = try? Canon.parse(line), st.verb == .show,
                   let name = st.modifiers
                       .first(where: { $0.kind == .asStyle })?.operands.first
@@ -2154,7 +2160,7 @@ public enum SceneRenderer {
                 .filter { $0.kind == .withDecoration }
                 .compactMap { Decoration(decorationWord: $0.canonical) })
         }
-        for line in scene.script.reversed() {
+        for line in scene.lookScript.reversed() {
             guard let st = try? Canon.parse(line), st.verb == .show,
                   let name = st.modifiers
                       .first(where: { $0.kind == .asStyle })?.operands.first,
@@ -2196,7 +2202,7 @@ public enum SceneRenderer {
         // own clause, and what is said after it is laid over that.
         if polymerStyle != nil {
             var later: [Decoration] = []
-            for line in scene.script {
+            for line in scene.lookScript {
                 guard let st = try? Canon.parse(line), st.verb == .show
                 else { continue }
                 if let name = st.modifiers

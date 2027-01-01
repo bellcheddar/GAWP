@@ -681,6 +681,34 @@ class Bench:
 
     def use(self, canon):
         # The name as it was written: `F1` and `f1` are two views.
+        # **THE OPENING LOOK IS SEEN ONLY FROM SOMEWHERE ELSE.** Asked of
+        # the opening figure the sentence is right to change nothing, and
+        # `figure` below would score it silent for that. So the look is
+        # changed three ways first — a colour, a hide, a style — and the
+        # sentence has to bring back the figure the structure opened in:
+        # not merely a different one, which undoing any one of the three
+        # would also be.
+        if canon[-1].lower() == "use the opening look":
+            _, base_fig = self.base("plain", [])
+            away = list(canon[:-1]) + ["colour the protein in red",
+                                       "hide chain I",
+                                       "show the ligand as spheres"]
+            ok_a, rep_a, fig_a = self.run(away)
+            ok_b, rep_b, fig_b = self.run(away + canon[-1:])
+            if not (ok_a and ok_b):
+                bad = rep_b if ok_a else rep_a
+                return "declined", (bad[-1] if bad else "did not run")
+            no = self.declined(self.fresh(rep_b))
+            if no and "opening look" in no:
+                return "declined", no
+            left = figure_diff.changed_fraction(base_fig, fig_a)
+            back = figure_diff.changed_fraction(base_fig, fig_b)
+            if left > FLOOR and back <= FLOOR:
+                return "did", ("a look changed over %.0f%% of the figure "
+                               "came back to the one the structure opened "
+                               "in" % (100 * left))
+            return "silent", ("after it %.1f%% of the figure is still not "
+                              "the opening one" % (100 * back))
         m = re.match(r"use the (.+) view$", canon[-1], re.I)
         if not m:
             return self.figure(canon)

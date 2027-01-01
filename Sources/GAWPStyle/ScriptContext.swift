@@ -62,6 +62,12 @@ enum ScriptContext {
         }
 
         for st in statements {
+            // Every hide is taken back; the defaults that follow are in
+            // the list if the caller applied them.
+            if OpeningLookStatement.names(st) {
+                visible = [Bool](repeating: true, count: total)
+                continue
+            }
             guard let object = st.object else { continue }
             if st.verb == .call {
                 // `call that the site` names what `that` is NOW.

@@ -973,6 +973,24 @@ check 4.17 "a kinase's motifs are replayed from the recording, offline" \
 check 4.17 "…and a single statement reads them too" \
   "selected  36 of 3070 atoms" \
   $G render fixtures/cif/1atp.cif "$T/4_17kr.png" "select the glycine-rich loop" --annotate --offline
+# `use the opening look`, 2027-01-01. A chain hidden and the protein
+# painted; the sentence takes both back and says how many defaults it
+# applied, and the count after it is the count a fresh load gives (2967:
+# everything but the 103 waters the opening look hides).
+cat > "$T/4_17ol.gawp" <<'EOF_OL'
+load 1atp
+colour the protein in red
+hide chain I
+use the opening look
+count the visible atoms
+export at 320x240 as png
+EOF_OL
+check 4.17 "the opening look takes back what was done to the figure" \
+  "use       the opening look — every style, colour, label and hide before this line is taken back" \
+  $G run "$T/4_17ol.gawp" --out "$T/4_17ol.png"
+check 4.17 "…and the hidden chain is on show again" \
+  "count     2967 atoms" \
+  $G run "$T/4_17ol.gawp" --out "$T/4_17ol.png"
 check 4.17 "two flat colours between them take a chain legend away" \
   "legend    dropped: 2 flat colours between them" \
   $G run "$T/4_17cl.gawp" --out "$T/4_17cl.png"

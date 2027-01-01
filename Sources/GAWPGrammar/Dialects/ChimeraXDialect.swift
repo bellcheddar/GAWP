@@ -365,10 +365,26 @@ enum ChimeraXDialect {
             // them off again. So the refusal no longer names a sentence
             // that does not work, and the PyMOL reader's `preset.default`
             // no longer writes one.
+            //
+            // **AND SINCE 2027-01-01 ONE DOES.** ChimeraX's “original
+            // look” is the look a model opened in, and `use the opening
+            // look` is GAWP's: every style, colour, label and hide taken
+            // back and the defaults applied again. Not ChimeraX's own
+            // opening look — GAWP opens a structure its own way — and
+            // the note says so. The other presets are still ChimeraX's.
+            let named = r.rest.joined(separator: " ").lowercased()
+                .trimmingCharacters(in: CharacterSet(charactersIn: "\"' "))
+            if ["original", "original look", "orig"].contains(named) {
+                r.i = r.t.count
+                r.notes.append("This goes back to the look GAWP opened "
+                    + "the structure in, which is not ChimeraX's.")
+                return ["use the opening look"]
+            }
             throw refuse("ChimeraX's presets are its own looks. GAWP's "
                 + "are style sheets — `use the press style`, `use the "
-                + "ink style`, `use the wash style`. No sentence goes "
-                + "back to the look a structure opened in yet.")
+                + "ink style`, `use the wash style` — and `use the "
+                + "opening look` goes back to the one a structure "
+                + "opened in.")
 
         // MARK: colour
 

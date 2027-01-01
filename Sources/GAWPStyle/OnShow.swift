@@ -60,6 +60,12 @@ extension SceneState {
                                          selected: &selectedThen,
                                          antecedent: &antecedentThen)
             }
+            // The opening look takes every hide back; its own `hide the
+            // water` is the next line of the script and is read there.
+            if OpeningLookStatement.names(st) {
+                visible = [Bool](repeating: true, count: total)
+                continue
+            }
             guard st.verb == .hide || st.verb == .show,
                   st.object != nil else { continue }
             if st.verb == .show {

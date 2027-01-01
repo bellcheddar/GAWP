@@ -234,6 +234,14 @@ extension UnappliedStatements {
         // them. `SceneState.apply` compares the same two keys.
         var styled: [String: String] = [:]
         for st in statements {
+            // The scene applies it, and every style above it is gone —
+            // so nothing above it is a style a later `hide the sticks
+            // of …` could take off. Not resolved as atoms: it names a
+            // look.
+            if OpeningLookStatement.names(st) {
+                styled = [:]
+                continue
+            }
             if st.verb == .show, let t = st.object?.text,
                let style = st.modifiers
                 .first(where: { $0.kind == .asStyle })?.operands.first {

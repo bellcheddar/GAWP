@@ -263,6 +263,10 @@ public enum TracedFigure {
         for line in scene.script {
             guard let st = try? Canon.parse(line) else { continue }
             _ = prefix.apply(st)
+            // A request for shadows above a `use the opening look` was
+            // taken back with everything else; the default that follows
+            // asks again if it is going to.
+            if OpeningLookStatement.names(st) { atShadows = nil }
             let asks = st.modifiers.contains {
                 // `without shadows` contains `shadows`; it does not ask.
                 $0.kind == .withDecoration
@@ -287,6 +291,10 @@ public enum TracedFigure {
         for line in scene.script {
             guard let st = try? Canon.parse(line) else { continue }
             _ = prefix.apply(st)
+            // A request for shadows above a `use the opening look` was
+            // taken back with everything else; the default that follows
+            // asks again if it is going to.
+            if OpeningLookStatement.names(st) { atShadows = nil }
             let asks = st.modifiers.contains {
                 // `without shadows` contains `shadows`; it does not ask.
                 $0.kind == .withDecoration

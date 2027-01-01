@@ -84,10 +84,62 @@ extension Parser {
         return asked == "orthographic" ? "perspective" : "orthographic"
     }
 
+    /// **“restore the original look”, “reset the display”, “go back to
+    /// the default appearance”** — `use the opening look`, 2027-01-01.
+    ///
+    /// A whole sentence or nothing, as the projection is. Two things it
+    /// must not take: a camera (“reset the view” is `look at atoms`, and
+    /// stays), and a style sheet somebody named “default” — so a `style`
+    /// is only the opening look when the verb can only mean going back.
+    /// By the time this runs “restore” has become `use` and “reset” has
+    /// become `look at`, so both spellings of each are read.
+    static func openingLookAsked(_ low: [String]) -> Bool {
+        guard !low.contains("view"), !low.contains("camera"),
+              !low.contains("selection") else { return false }
+        var w = low.filter { !["a", "an", "the", "to", "back", "its",
+                               "my"].contains($0) }
+        guard let lead = w.first else { return false }
+        let goesBack: Set<String> = ["reset", "revert", "return", "go",
+                                     "bring", "put", "recall", "restore"]
+        let takes: Set<String> = ["use", "apply", "show"]
+        var onlyBack = goesBack.contains(lead)
+        if lead == "look", w.count > 1, w[1] == "at" {
+            // What “reset …” has become.
+            w.removeFirst(2)
+            onlyBack = true
+        } else if goesBack.contains(lead) || takes.contains(lead) {
+            w.removeFirst()
+        } else {
+            return false
+        }
+        let first: Set<String> = ["original", "default", "initial",
+                                  "opening", "starting", "first"]
+        let looks: Set<String> = ["look", "appearance", "display",
+                                  "representation", "representations",
+                                  "rendering"]
+        switch w.count {
+        case 2:
+            guard first.contains(w[0]) else { return false }
+            if looks.contains(w[1]) { return true }
+            return onlyBack && lead != "restore"
+                && ["style", "styles"].contains(w[1])
+        case 1:
+            // “reset the look”: nothing to go back to but the first.
+            return onlyBack && lead != "restore" && looks.contains(w[0])
+        default:
+            return false
+        }
+    }
+
     /// The camera turns about what it looks at, so the centre of rotation
     /// is `look at` — as ChimeraX's `cofr` is already read.
     mutating func rewriteCentreOfRotation() {
         let low = t[i...].map(\.lower)
+        if Self.openingLookAsked(low),
+           let said = try? Lexer.tokenise("use the opening look") {
+            t = Array(t[0..<i]) + said
+            return
+        }
         // **THE PROJECTION**, 2026-12-31: “use an orthographic camera”,
         // “switch to parallel projection”, “turn off perspective”. A
         // whole sentence or nothing, so “use the orthographic style” is
