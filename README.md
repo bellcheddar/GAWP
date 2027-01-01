@@ -768,13 +768,13 @@ would type, and the literal commands PyMOL and ChimeraX users already know:
 
 | | | |
 |---|---|---|
-| **understood** | **91.9%** | it parsed, **and GAWP did it** |
+| **understood** | **92.1%** | it parsed, **and GAWP did it** |
 | &nbsp;&nbsp;· of those, a selection resolved | 275 | what it names was found in a real structure |
-| &nbsp;&nbsp;· of those, the verb's own check | 722 | a number came back, the picture moved, a file arrived, a name was bound |
+| &nbsp;&nbsp;· of those, the verb's own check | 724 | a number came back, the picture moved, a file arrived, a name was bound |
 | &nbsp;&nbsp;· of those, not checkable here | 12 | each with its reason in the harness output |
 | **refused** | 6.6% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
-| **dead** | **1.5%** | it parsed, and GAWP did not do it |
-| &nbsp;&nbsp;· of those, GAWP said so | 17 | in a line that names what is missing |
+| **dead** | **1.4%** | it parsed, and GAWP did not do it |
+| &nbsp;&nbsp;· of those, GAWP said so | 15 | in a line that names what is missing |
 | **silently wrong** | **0** | — |
 
 **One number hides which part moved, so every sentence carries where it
@@ -783,8 +783,8 @@ came from** and the same run reports each origin:
 | origin | n | understood | dead | refused |
 |---|---:|---:|---:|---:|
 | `F323` — one author's sentences; the grammar was tuned on these | 323 | 99.4% | 1 | 1 |
-| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 87.8% | 13 | 41 |
-| `PML` — the literal PyMOL command | 171 | 91.2% | 3 | 12 |
+| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 88.0% | 12 | 41 |
+| `PML` — the literal PyMOL command | 171 | 91.8% | 2 | 12 |
 | `CXC` — the literal ChimeraX command | 162 | 88.9% | 0 | 18 |
 
 The first row is a regression figure: those sentences have been in view
@@ -1405,7 +1405,9 @@ project thinks it owes next, in roughly the order they matter.
       called that — and on a kinase `select the DFG motif` is the three
       residues, from KLIFS's annotation. And `use the opening look`
       goes back: every style, colour, label and hide before it is taken
-      off and the structure is drawn as it opened.
+      off and the structure is drawn as it opened. A style comes off a
+      part of what wears it — `hide the sticks of ATP`, when it was the
+      small molecules that were shown as sticks.
       What is left is features: movies, and splitting, renaming and
       combining objects, which Marc has asked to be built and not only
       declined.

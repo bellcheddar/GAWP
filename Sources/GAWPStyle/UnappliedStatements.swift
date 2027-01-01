@@ -224,8 +224,20 @@ extension UnappliedStatements {
     /// it is looking at. Marc's ruling separated `the selection` from `that`
     /// (`GRAMMAR.md` §14); a caller that cannot see the verb can only bind
     /// them to the same thing, which is the defect the ruling was about.
+    ///
+    /// `defaults`: the opening look's statements for a load or a `use the
+    /// opening look` whose script goes on to say `horizon` — the CLI does
+    /// not write them into the file, so they are not in `statements`, and
+    /// `hide the sticks of the small molecules` was reported NOT APPLIED
+    /// beside a figure it had just taken the sticks off (2027-01-01). The
+    /// app writes them as cards, so its statements already hold them.
+    ///
+    /// `overlaps(a, b)`: whether any atom of selection `a` is in `b`. With
+    /// none given, a style taken off a part is taken on trust.
     public static func forEmptyResolution(
         statements: [Statement],
+        defaults: ([Statement]) -> [Statement] = { _ in [] },
+        overlaps: ((String, String) -> Bool)? = nil,
         resolve: (Statement, ObjectPhrase, String?) -> EmptyOrCount
     ) -> [Notice] {
         var out: [Notice] = []
@@ -233,13 +245,25 @@ extension UnappliedStatements {
         // ATP` can be told from one naming a selection that never had
         // them. `SceneState.apply` compares the same two keys.
         var styled: [String: String] = [:]
-        for st in statements {
+        func wear(_ sts: [Statement]) {
+            for d in sts where d.verb == .show {
+                if let t = d.object?.text,
+                   let style = d.modifiers
+                    .first(where: { $0.kind == .asStyle })?.operands.first {
+                    styled[SceneState.bareKey(t)] = style
+                }
+            }
+        }
+        wear(defaults(OpeningLookStatement.horizonAtLoad(in: statements)))
+        for (index, st) in statements.enumerated() {
             // The scene applies it, and every style above it is gone —
             // so nothing above it is a style a later `hide the sticks
-            // of …` could take off. Not resolved as atoms: it names a
-            // look.
+            // of …` could take off; the defaults that follow it are.
+            // Not resolved as atoms: it names a look.
             if OpeningLookStatement.names(st) {
                 styled = [:]
+                wear(defaults(OpeningLookStatement.horizon(
+                    after: index, in: statements)))
                 continue
             }
             if st.verb == .show, let t = st.object?.text,
@@ -250,15 +274,28 @@ extension UnappliedStatements {
             if st.verb == .hide, let t = st.object?.text,
                let part = SceneState.styleOfSelection(t) {
                 let key = SceneState.bareKey(part.of)
+                // A part of what wears it: see `SceneState.apply`, which
+                // re-keys every selection in that style and cannot count.
+                // This can, when it is given the means.
+                let wearers = Style(rawValue: part.style)?.group == .atomic
+                    ? styled.filter { $0.value == part.style }.map(\.key)
+                        .filter { overlaps?($0, part.of) ?? true }
+                    : []
                 if styled[key] == part.style {
                     styled.removeValue(forKey: key)
+                } else if !wearers.isEmpty {
+                    for k in wearers {
+                        styled.removeValue(forKey: k)
+                        styled[SceneState.bareKey(
+                            SceneState.excluding(part.of, from: k))]
+                            = part.style
+                    }
                 } else {
                     out.append(Notice(
                         verb: "hide",
-                        reason: "`\(st.render())` — no `show \(part.of) as "
-                            + "\(part.style)` put them there. A style "
-                            + "comes off the selection it was put on; "
-                            + "`hide the \(part.style)` takes it off "
+                        reason: "`\(st.render())` — nothing in \(part.of) "
+                            + "is shown as \(part.style). `hide the "
+                            + "\(part.style)` takes the style off "
                             + "everything, and nothing was hidden"))
                 }
                 continue

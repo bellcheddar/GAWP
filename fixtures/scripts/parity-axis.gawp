@@ -54,3 +54,6 @@ hide chain I
 use the opening look
 show the ligand as spheres
 count the visible atoms
+# A style comes off a PART of what wears it, 2027-01-01: the opening look
+# puts the sticks on the small molecules, and this names ATP.
+hide the sticks of ATP

@@ -991,6 +991,17 @@ check 4.17 "the opening look takes back what was done to the figure" \
 check 4.17 "…and the hidden chain is on show again" \
   "count     2967 atoms" \
   $G run "$T/4_17ol.gawp" --out "$T/4_17ol.png"
+# A style comes off a part of what wears it. The opening look shows the
+# small molecules as sticks; PyMOL's “hide sticks, resn ATP” names ATP,
+# and was a no-op reported as NOT APPLIED.
+cat > "$T/4_17hs.gawp" <<'EOF_HS'
+load 1atp
+hide the sticks of ATP
+export at 320x240 as png
+EOF_HS
+check 4.17 "sticks come off a part of what the opening look put them on" \
+  "sticks    the small molecules not in ATP → 2 atoms" \
+  $G run "$T/4_17hs.gawp" --out "$T/4_17hs.png"
 check 4.17 "two flat colours between them take a chain legend away" \
   "legend    dropped: 2 flat colours between them" \
   $G run "$T/4_17cl.gawp" --out "$T/4_17cl.png"

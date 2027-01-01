@@ -33348,3 +33348,52 @@ What is not built: the reset does not take back the camera, the
 background, a map or the figure's furniture, and says so in its report
 only by naming what it does take back. A reset in a file with style
 sheets re-applies the defaults and not the sheet.
+
+## Toward 95 in 100 — 92.1%: a style off a part of what wears it (not yet in a build)
+
+2027-01-01. The design, and Marc's decision to build separate objects,
+are in `GRAMMAR.md` §14 under the same date.
+
+| | the opening look | now |
+|---|---|---|
+| understood, of 1098 | 1009 · 91.9% | **1011 · 92.1%** |
+| dead (of those, silent) | 17 (0) | 15 (0) |
+| refused | 72 | 72 |
+| `F323` | 99.4% | 99.4% |
+| `EN` (442) | 87.8% | 88.0% |
+| `PML` (171) | 91.2% | 91.8% |
+| `CXC` (162) | 88.9% | 88.9% |
+
+Two up, none down: PyMOL's “hide sticks, resn ATP” and “show the side
+view”, both dead before.
+
+Pictures are 1ATP at 480 by 360 from the debug tool, each against the
+untouched figure unless it says otherwise.
+
+| check | result |
+|---|---|
+| `hide the sticks of ATP`, before | NOT APPLIED: no show of ATP as sticks put them there; the figure unchanged |
+| …after | 0.0098 of the figure differs; the report: *the small molecules not in ATP → 2 atoms* |
+| `hide the sticks of the small molecules`, before | the sticks came off and the report said NOT APPLIED |
+| …after | no such line; and it differs from `hide the sticks of ATP` by 0.0013, the two manganese ions |
+| `hide the sticks of chain I`, which wears none | 0.0000, and *nothing in chain I is shown as sticks … nothing was hidden* |
+| `hide the sticks of ATP`, then `show ATP as sticks` | 0.0000 |
+| `show the ligand as spheres`, then `hide the spheres of ATP` | 0.0000: the spheres are gone and the opening sticks are under them |
+| `hide the spheres of residue 351` | **0.0000 and no notice** — a silent no-op, not fixed; see the decision log |
+| `hide ATP`: the bondless count, before | *33 atom(s) have no bonds — drawn as spheres*, in a figure that traced 2 atoms |
+| …after | *2 atom(s)*; the picture is the same to the pixel, before and after, for this script and the untouched one |
+| `HideStyleOfSelectionTests` | 12 cases pass, eight of them new; the one that pinned the old rule is rewritten |
+| “show the side view”, “show the top view”, before | `show the side view` (atoms of that name: none); `show the top the view` |
+| …after (`FaceViewTests`, 11 cases) | `look along the x axis`, `look along the y axis`; a saved view, the side chains and the protein left alone |
+| “tile”, the refusal | no longer names a figure with panels |
+| mini corpus, eight lines | seven understood; “tile” refused |
+| parity, all 9 scripts | agree (26, 7, 7, 6, 64, 20, 171, 8, 15 statements); `parity-axis.gawp` now ends with `hide the sticks of ATP` |
+| phase 4 audit; phase 1–3 audit | 131 passed, 0 failed — one new; 87 passed, 0 failed |
+| the automaton, regenerated | no difference |
+| `test-fast.sh` | green on the first run: 4035 tests across 8 bundles (1, 70, 975, 33, 590, 32, 832, 1502) |
+| the app's window | NOT MEASURED — the session is locked |
+
+Looked at and left: `colour the surface in orange`, then `hide the
+surface`, against the cartoon alone — 0.3664 of the figure differs. The
+statement says *the surface orange → palette index 26, 3070 atoms*: it
+paints every atom, and the surface takes its colour from them.

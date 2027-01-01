@@ -626,6 +626,38 @@ do {
             for line in UnappliedStatements.lines(
                     UnappliedStatements.forEmptyResolution(
                         statements: script.statements,
+                        // The opening look is applied by the executor and
+                        // is not in the file, so this report never saw it:
+                        // `hide the sticks of the small molecules` was
+                        // called NOT APPLIED beside a figure that had
+                        // lost them. The same call the executor makes.
+                        defaults: { horizon in
+                            Defaults.scriptLines(
+                                chainCount: LoadDefaults.polymerChainCount(s),
+                                isPredicted: LoadDefaults.looksPredicted(s),
+                                subject: LoadDefaults.polymerSubject(s),
+                                hasSmallMolecules:
+                                    LoadDefaults.hasSmallMolecules(s),
+                                hasMetals: LoadDefaults.hasMetals(s),
+                                hasWater: LoadDefaults.hasWater(s),
+                                hasBasePairs: LoadDefaults.hasBasePairs(s),
+                                notOverwriting: horizon
+                            ).emit.compactMap { try? Canon.parse($0) }
+                        },
+                        // Whether taking `b` out of `a` leaves fewer
+                        // atoms. A phrase this engine cannot resolve — a
+                        // name the script gave — is taken on trust.
+                        overlaps: { a, b in
+                            guard let whole = (try? Canon.parse(
+                                      "select \(a)"))?.object,
+                                  let rest = (try? Canon.parse("select "
+                                      + SceneState.excluding(b, from: a)))?
+                                      .object,
+                                  let w = try? engine.resolve(whole),
+                                  let r = try? engine.resolve(rest)
+                            else { return true }
+                            return r.count < w.count
+                        },
                         // **THE PRONOUN CARRIES FORWARD**, so the sentences
                         // the parser itself writes — `select atoms not in it`
                         // from `invert the selection` — resolve here exactly

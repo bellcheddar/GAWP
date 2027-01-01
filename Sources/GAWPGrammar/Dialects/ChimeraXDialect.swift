@@ -1065,8 +1065,16 @@ enum ChimeraXDialect {
                 + "under; `\(new)` now names its atoms as well.")
             return ["select \(m)", "call the selection \(new)"]
         case "tile":
-            throw refuse("it lays several models out side by side; "
-                + "GAWP's side-by-side is a figure with panels")
+            // **THIS SAID "GAWP's side-by-side is a figure with panels"
+            // UNTIL 2027-01-01, AND GAWP HAS NO FIGURE WITH PANELS.** Found
+            // by going to propose panels as the answer and looking for
+            // them: no statement, no exporter, no spec. The second refusal
+            // in two days to name something that is not there (see
+            // `preset`, above). Whether there should be one is asked of
+            // Marc on the decisions page.
+            throw refuse("it lays several models out side by side, and "
+                + "GAWP draws one figure of one scene; there is no "
+                + "side-by-side yet")
 
         default:
             return nil

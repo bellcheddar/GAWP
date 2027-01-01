@@ -2604,7 +2604,8 @@ public enum SceneRenderer {
                   let sel = atoms(of: key) else { continue }
             for i in sel.atomIndices where i < attrs.atomCount {
                 lastAtomic[i] = st
-                openingMetals[i] = key == Self.openingMetalsKey
+                openingMetals[i] = SceneState.key(
+                    key, isOrExcludesFrom: Self.openingMetalsKey)
             }
         }
         //
@@ -2718,8 +2719,13 @@ public enum SceneRenderer {
             var kept = 0
             for key in stickKeys.keys {
                 guard let sel = atoms(of: key) else { continue }
+                // **ON SHOW ONLY.** The bond table above is restricted to
+                // the visible stick atoms, so a hidden atom has no bond in
+                // it — and `hide ATP` was answered “33 atom(s) have no
+                // bonds — drawn as spheres” about a figure that drew two
+                // (2027-01-01). The count was of what was hidden.
                 let selected = (0..<attrs.atomCount).filter {
-                    sel.contains($0) && sticksOwn($0)
+                    sel.contains($0) && visible[$0] && sticksOwn($0)
                 }
                 let spared = Set(table.bondless(among: selected,
                                                 atomCount: attrs.atomCount))

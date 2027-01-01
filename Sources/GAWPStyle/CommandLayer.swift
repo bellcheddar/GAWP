@@ -1282,10 +1282,31 @@ public struct SceneState: Sendable {
             }
             if let part = Self.styleOfSelection(key) {
                 let want = Self.bareKey(part.of)
-                for k in styles.filter({
+                let exact = styles.filter({
                     $0.value == part.style && Self.bareKey($0.key) == want
-                }).map(\.key) {
-                    styles.removeValue(forKey: k)
+                }).map(\.key)
+                for k in exact { styles.removeValue(forKey: k) }
+                // **AND OFF A PART OF WHAT IT WAS PUT ON**, 2027-01-01.
+                // The opening look shows the small molecules as sticks, so
+                // PyMOL's “hide sticks, resn ATP” named a selection no
+                // `show` had named and did nothing: “a style comes off the
+                // selection it was put on” was the rule, and it made the
+                // commonest way to ask a no-op. The scene has no atoms to
+                // ask whether ATP is among the small molecules, so it does
+                // not ask: every selection wearing that style wears it
+                // from here on `not in` the one named, which is the same
+                // atoms where the two never met. The report, which can
+                // count, says whether anything came off.
+                //
+                // Atom styles only. A ribbon's style is also read from the
+                // script by the renderer, and a re-keyed entry here would
+                // disagree with it.
+                if exact.isEmpty,
+                   Style(rawValue: part.style)?.group == .atomic {
+                    for k in styles.filter({ $0.value == part.style })
+                        .map(\.key) {
+                        restyle(k, as: Self.excluding(part.of, from: k))
+                    }
                 }
                 return SceneEffect(verb: s.verb, line: line)
             }
@@ -1426,6 +1447,49 @@ public struct SceneState: Sendable {
             colourRanges.removeValue(forKey: key)
         } else {
             colourRampHues.removeValue(forKey: key)
+        }
+    }
+
+    /// The key for `key` without `part`: a selection phrase the engine
+    /// resolves, so every reader of `styles` draws the remainder without
+    /// knowing one was taken.
+    public static func excluding(_ part: String, from key: String) -> String {
+        "\(key) not in \(part)"
+    }
+
+    /// Whether a style key is `base`, or `base` with parts taken off it.
+    /// The renderer knows the opening look's metals by their key, and a
+    /// `hide the spheres of …` must not make them strangers to it.
+    public static func key(_ key: String, isOrExcludesFrom base: String)
+        -> Bool {
+        key == base || key.hasPrefix(base + " not in ")
+    }
+
+    /// Moves a style from one key to another, keeping its place in the
+    /// order it was written in, and takes what was said WITH the style —
+    /// its carbons, its transparency, its carve — along as copies. A
+    /// colour is not moved: `show X as sticks in red` painted X, and X is
+    /// still red wherever it is still drawn.
+    private mutating func restyle(_ old: String, as new: String) {
+        guard let style = styles.removeValue(forKey: old) else { return }
+        styles[new] = style
+        if let at = writeOrder[.styles]?.removeValue(forKey: old) {
+            writeOrder[.styles, default: [:]][new] = at
+        }
+        if let c = carbonColour[old] {
+            carbonColour[new] = c
+            writeOrder[.carbonColour, default: [:]][new]
+                = writeOrder[.carbonColour]?[old]
+        }
+        if let t = transparency[old] {
+            transparency[new] = t
+            writeOrder[.transparency, default: [:]][new]
+                = writeOrder[.transparency]?[old]
+        }
+        if let c = carve[old] {
+            carve[new] = c
+            writeOrder[.carve, default: [:]][new]
+                = writeOrder[.carve]?[old]
         }
     }
 

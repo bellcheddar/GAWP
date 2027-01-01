@@ -4370,6 +4370,24 @@ extension Parser {
             return
         }
 
+        // **“show the side view”, “show the top view”, 2027-01-01.** The
+        // first was read as showing atoms called “the side view” and
+        // selected nothing; the second came out as `show the top the
+        // view`, which is not a sentence. The six faces and the same
+        // table. `use the front view` is untouched: that is a view
+        // somebody saved under that name.
+        if ["show", "display", "see"].contains(first.lower) {
+            var at = i + 1
+            if at < t.count, ["the", "a"].contains(t[at].lower) { at += 1 }
+            if at + 2 == t.count, t[at + 1].lower == "view",
+               let a = Parser.viewAxis(t[at].lower) {
+                t.replaceSubrange(i..<t.count,
+                                  with: [word("look"), word("along"),
+                                         word("the"), word(a), word("axis")])
+                return
+            }
+        }
+
         // **AND THE SHORT SPELLINGS, 2026-12-20.** `view front`, `view top`,
         // `orient front` and `look at front` all canonicalised to **`look at
         // front`** — the direction read as a BOUND NAME, which at execution
