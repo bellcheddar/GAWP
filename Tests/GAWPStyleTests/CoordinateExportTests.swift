@@ -125,6 +125,8 @@ struct CoordinateExportAskTests {
         ("save only the ligand as cif", "cif", "the ligand", nil),
         ("save 1atp.pdb", "pdb", nil, nil),
         ("save the molecule", "pdb", nil, nil),
+        ("save the selection", "pdb", "selection", nil),
+        ("save the selected atoms to a file", "pdb", "selection", nil),
         ("export the structure", "pdb", nil, nil),
         ("export the sequence", "fasta", nil, nil),
         ("save wat.pdb, resn HOH", "pdb", "the water", "wat.pdb"),

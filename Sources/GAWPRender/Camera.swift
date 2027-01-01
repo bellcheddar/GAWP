@@ -801,6 +801,32 @@ public struct Camera: Sendable, Equatable {
     /// orients, it does not frame, so `look along` keeps whatever the camera
     /// was centred on. Framing after it is the caller's business, exactly as
     /// it is for `look(from:)`.
+    /// Look along a direction of the structure's own, with a second
+    /// direction across the page. `look along the long axis of …`.
+    ///
+    /// `eye` is `target + orientation·(0, 0, distance)`, so the camera's
+    /// z points back at the eye and looking ALONG `direction` puts z at
+    /// its negative. Right is `across` with whatever of it lies along the
+    /// direction taken out, and up completes the right hand.
+    public mutating func look(alongDirection direction: SIMD3<Float>,
+                              across: SIMD3<Float>) {
+        let length = simd_length(direction)
+        guard length > 1e-6 else { return }
+        let forward = direction / length
+        var right = across - forward * simd_dot(across, forward)
+        if simd_length(right) < 1e-6 {
+            // Nothing across: any direction at right angles will do, and
+            // this one is the same every time.
+            let other: SIMD3<Float> = abs(forward.x) < 0.9
+                ? SIMD3(1, 0, 0) : SIMD3(0, 1, 0)
+            right = other - forward * simd_dot(other, forward)
+        }
+        right = simd_normalize(right)
+        let up = simd_cross(right, forward)
+        orientation = simd_normalize(simd_quatf(
+            simd_float3x3(columns: (right, up, -forward))))
+    }
+
     public mutating func look(along axis: String) {
         let quarter = Float.pi / 2
         switch axis.lowercased() {

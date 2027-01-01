@@ -165,6 +165,35 @@ public enum ViewStatements {
                 // `look along the x axis` — an ABSOLUTE orientation, and no
                 // object to frame. Handled before the framing branch
                 // because it shares the verb and shares nothing else.
+                // **`look along the long axis of the protein`**,
+                // 2026-12-31. The thing's own axis: the direction its
+                // atoms are most spread in. The camera looks down it with
+                // the next-longest direction across the page, and frames
+                // the thing, since an axis nobody is looking at the end
+                // of is no view of anything.
+                if let a = st.modifiers.first(where: { $0.kind == .alongAxis }),
+                   a.operands.count == 2, a.operands[0] == "long" {
+                    let target = a.operands[1]
+                    guard let object = try? Canon.parse("select " + target)
+                              .object,
+                          let points = spheres(object), points.count >= 3,
+                          let axes = PrincipalAxes(points)
+                    else {
+                        said.append("look along the long axis of \(target) "
+                            + "NOT DONE — \(target) selects "
+                            + "too little to have an axis")
+                        continue
+                    }
+                    camera.look(alongDirection: axes.long, across: axes.across)
+                    camera.frame(points: points, aspect: aspect,
+                                 padding: padding,
+                                 minimumHalfExtent: Camera.lookAtMinimumExtent,
+                                 fit: fit)
+                    said.append("look along the long axis of \(target) — "
+                        + String(format: "%.1f Å long, %.1f Å across",
+                                 axes.length, axes.width))
+                    continue
+                }
                 if let a = st.modifiers.first(where: { $0.kind == .alongAxis }),
                    let axis = a.operands.first {
                     camera.look(along: axis)
@@ -312,6 +341,42 @@ public enum ViewStatements {
                     camera.slab = nil
                     continue
                 }
+                // **`clip the view to the ligand`: A SLAB THAT HOLDS IT**,
+                // 2026-12-31. The slab is centred on what the camera
+                // looks at and has no position of its own (`Camera.Slab`
+                // says why), so the camera is turned to look at the
+                // thing — its direction and its distance kept, nothing
+                // re-framed — and the slab is as thick as the thing is
+                // wide: the sphere that holds it, so that no later turn
+                // cuts into it.
+                if let target = st.modifiers
+                       .first(where: { $0.kind == .toTarget })?
+                       .operands.first {
+                    guard let object = try? Canon.parse("select " + target)
+                              .object,
+                          let points = spheres(object), !points.isEmpty
+                    else {
+                        said.append("clip to \(target) NOT DONE — "
+                            + "\(target) selects nothing")
+                        continue
+                    }
+                    var centre = SIMD3<Float>(repeating: 0)
+                    for p in points { centre += SIMD3(p.x, p.y, p.z) }
+                    centre /= Float(points.count)
+                    var radius: Float = 0
+                    for p in points {
+                        let d = SIMD3(p.x, p.y, p.z) - centre
+                        radius = max(radius, (d * d).sum().squareRoot() + p.w)
+                    }
+                    let thickness = max(2 * radius,
+                                        Camera.Slab.minimumThickness)
+                    camera.target = centre
+                    camera.slab = Camera.Slab(thickness: thickness)
+                    said.append("clip to \(target) — the view is centred "
+                        + "on it, in a slab "
+                        + String(format: "%.1f", thickness) + " Å thick")
+                    continue
+                }
                 guard let m = st.modifiers
                         .first(where: { $0.kind == .toDistance }),
                       let t = m.operands.first.flatMap(Float.init),
@@ -422,5 +487,87 @@ public final class SelectionBinding {
             return
         }
         engine = engine.binding(selectionTo: sel)
+    }
+}
+
+
+/// The directions a set of atoms is most spread in: the first, and the
+/// next at right angles to it. `look along the long axis of …`.
+///
+/// Found by power iteration on the covariance of the centres, which for
+/// a 3×3 symmetric matrix converges in a few dozen steps and needs no
+/// library. **THE SIGN IS FIXED, because an axis has none**: each
+/// direction is turned so its largest component is positive, so the same
+/// atoms give the same view on every run and on both surfaces.
+// Internal: `ViewStatements.apply` is its one caller, and a public type no
+// other module mentions is what `ReachabilityTests` exists to refuse.
+struct PrincipalAxes: Sendable {
+    let long: SIMD3<Float>
+    let across: SIMD3<Float>
+    /// The extent of the atoms along `long`, radii included, in Å.
+    let length: Float
+    /// And along `across`.
+    let width: Float
+
+    init?(_ spheres: [SIMD4<Float>]) {
+        guard spheres.count >= 3 else { return nil }
+        var mean = SIMD3<Double>(repeating: 0)
+        for p in spheres { mean += SIMD3(Double(p.x), Double(p.y), Double(p.z)) }
+        mean /= Double(spheres.count)
+        var c = simd_double3x3(0)
+        for p in spheres {
+            let d = SIMD3(Double(p.x), Double(p.y), Double(p.z)) - mean
+            c += simd_double3x3(columns: (d * d.x, d * d.y, d * d.z))
+        }
+        func dominant(_ m: simd_double3x3) -> (SIMD3<Double>, Double)? {
+            var best: (SIMD3<Double>, Double)?
+            // Three starts, so a start at right angles to the answer
+            // cannot hide it.
+            for start in [SIMD3<Double>(1, 0.3, 0.1), SIMD3(0.1, 1, 0.3),
+                          SIMD3(0.3, 0.1, 1)] {
+                var v = simd_normalize(start)
+                var value = 0.0
+                for _ in 0..<200 {
+                    let w = m * v
+                    let n = simd_length(w)
+                    guard n > 1e-12 else { break }
+                    v = w / n
+                    value = n
+                }
+                if best == nil || value > best!.1 { best = (v, value) }
+            }
+            guard let b = best, b.1 > 1e-9 else { return nil }
+            return b
+        }
+        func signed(_ v: SIMD3<Double>) -> SIMD3<Double> {
+            let a = [abs(v.x), abs(v.y), abs(v.z)]
+            let k = a.firstIndex(of: a.max()!)!
+            return v[k] < 0 ? -v : v
+        }
+        guard let (first, l1) = dominant(c) else { return nil }
+        let v1 = signed(first)
+        // Deflated: the same matrix with the first direction taken out.
+        let outer = simd_double3x3(columns: (v1 * v1.x, v1 * v1.y, v1 * v1.z))
+        let rest = c - outer * l1
+        var v2: SIMD3<Double>
+        if let (second, _) = dominant(rest) {
+            v2 = second - v1 * simd_dot(second, v1)
+            v2 = simd_length(v2) > 1e-9 ? signed(simd_normalize(v2)) : .zero
+        } else {
+            v2 = .zero
+        }
+        func extent(_ v: SIMD3<Double>) -> Float {
+            guard simd_length(v) > 0 else { return 0 }
+            var lo = Double.infinity, hi = -Double.infinity
+            for p in spheres {
+                let s = simd_dot(SIMD3(Double(p.x), Double(p.y), Double(p.z)), v)
+                lo = min(lo, s - Double(p.w)); hi = max(hi, s + Double(p.w))
+            }
+            return Float(hi - lo)
+        }
+        long = SIMD3(Float(v1.x), Float(v1.y), Float(v1.z))
+        across = SIMD3(Float(v2.x), Float(v2.y), Float(v2.z))
+        length = extent(v1)
+        width = extent(v2)
     }
 }

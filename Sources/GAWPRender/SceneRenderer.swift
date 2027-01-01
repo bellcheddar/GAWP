@@ -1391,7 +1391,18 @@ public enum SceneRenderer {
         // The script is the authority, not the order these dictionaries
         // happen to be walked in: `assertionOrder` keys on the selection, and
         // a ramp and a flat colour naming the same selection share a key.
+        //
+        // **AND SEVERAL FLAT COLOURS CAN DO IT BETWEEN THEM**, 2026-12-31.
+        // This asked for ONE statement covering every atom the legend
+        // speaks for. `colour chain E in deep red` and then `colour chain
+        // I in blue`, after a chain legend, repaint all of them and
+        // neither covers them all — so the figure was red and blue under
+        // a key in two other colours. Walking back from the end, each
+        // flat colour takes the atoms it paints out of what the legend
+        // still describes; when none are left, nothing is.
         if !legendAtoms.isEmpty, let describing = pendingLegend?.title {
+            var stillDescribed = legendAtoms
+            var painters = 0
             for line in scene.script.reversed() {
                 // `show … in deep blue` REPAINTS TOO, and this looked only
                 // at `colour`. The first version of this check left the
@@ -1403,9 +1414,11 @@ public enum SceneRenderer {
                 guard let st = try? Canon.parse(line),
                       st.verb == .colour || st.verb == .show,
                       let object = st.object,
-                      let sel = resolving(object, object.text),
-                      legendAtoms.allSatisfy({ sel.contains($0) })
+                      let sel = resolving(object, object.text)
                 else { continue }
+                let painted = stillDescribed.filter { sel.contains($0) }
+                guard !painted.isEmpty else { continue }
+                let coversAll = painted.count == legendAtoms.count
                 // A MATERIAL ALONE REPAINTS NOTHING. `colour atoms in
                 // glossy` changes how the atoms take the light and leaves
                 // each its colour, so the legend still describes them.
@@ -1419,13 +1432,26 @@ public enum SceneRenderer {
                 // decides what the legend describes.
                 guard flat || ramp else { continue }
                 // The last statement covering them wins, whichever kind it
-                // is — a ramp applied last keeps its legend.
-                if !ramp {
-                    notify("legend    dropped: `\(line)` repaints every atom "
-                           + "the \(describing) legend speaks for")
-                    pendingLegend = nil
+                // is — a ramp applied last keeps its legend. A ramp over
+                // PART of them is left out of the count both ways: it may
+                // be a scheme with no key (`by element`), which says
+                // nothing about whether the rest still wear the scale.
+                if ramp {
+                    if coversAll { break }
+                    continue
                 }
-                break
+                stillDescribed.subtract(painted)
+                painters += 1
+                if stillDescribed.isEmpty {
+                    notify(painters == 1
+                        ? "legend    dropped: `\(line)` repaints every atom "
+                          + "the \(describing) legend speaks for"
+                        : "legend    dropped: \(painters) flat colours "
+                          + "between them repaint every atom the "
+                          + "\(describing) legend speaks for")
+                    pendingLegend = nil
+                    break
+                }
             }
         }
         // **LAST, because the rules above take legends AWAY.**

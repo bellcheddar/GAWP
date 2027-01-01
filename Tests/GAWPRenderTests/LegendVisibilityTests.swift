@@ -72,4 +72,45 @@ struct LegendVisibilityTests {
         ], "1hho.cif")
         #expect(title != nil, "a chain-coloured figure lost its key")
     }
+
+    /// **SEVERAL FLAT COLOURS CAN REPAINT A LEGEND'S ATOMS BETWEEN THEM**,
+    /// 2026-12-31. The rule asked for one statement covering them all, so
+    /// a chain legend stood over a figure coloured red and blue by hand.
+    @Test("two flat colours that cover a legend's atoms take it away")
+    func twoFlatsBetweenThem() throws {
+        let title = try Self.legendTitle([
+            "colour the protein by chain",
+            "colour chain E in deep red",
+            "colour chain I in blue",
+        ], "1atp.cif")
+        #expect(title == nil, "the key is still: \(title ?? "none")")
+    }
+
+    @Test("one of the two leaves the other chain its colour, and the key")
+    func oneFlatLeavesTheRest() throws {
+        let title = try Self.legendTitle([
+            "colour the protein by chain",
+            "colour chain E in deep red",
+        ], "1atp.cif")
+        #expect(title != nil, "chain I is still coloured by chain")
+    }
+
+    @Test("a scale applied after them puts the key back")
+    func rampAfterFlats() throws {
+        let title = try Self.legendTitle([
+            "colour chain E in deep red",
+            "colour chain I in blue",
+            "colour the protein by chain",
+        ], "1atp.cif")
+        #expect(title != nil)
+    }
+
+    @Test("and one flat colour over all of them still does, as it did")
+    func oneFlatOverAll() throws {
+        let title = try Self.legendTitle([
+            "colour the protein by chain",
+            "colour the protein in grey",
+        ], "1atp.cif")
+        #expect(title == nil, "the key is still: \(title ?? "none")")
+    }
 }

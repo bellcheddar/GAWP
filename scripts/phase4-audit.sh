@@ -906,6 +906,34 @@ check 4.17 "a figure is not atoms, and the run says so" \
   "is not atoms" \
   $G run "$T/4_17cf.gawp"
 
+# **A SLAB THAT HOLDS A THING, AND A VIEW DOWN ITS LONG AXIS.** 2026-12-31.
+# ATP's atoms lie within 8.9 Å of their centre, radii included, so the slab
+# is 17.8; chain I is 41.7 Å long and 20.5 across, which is
+# `numpy.linalg.eigh` over its centres (38.4, 17.6) and two atomic radii.
+cat > "$T/4_17cl.gawp" <<'EOF_CL'
+load fixtures/cif/1atp.cif
+show the protein as cartoon
+look along the long axis of chain I
+clip the view to the ligand
+clip the view
+colour the protein by chain
+colour chain E in deep red
+colour chain I in blue
+export at 320x240 as png
+EOF_CL
+check 4.17 "the view is turned down a chain's own long axis" \
+  "look along the long axis of chain I — 41.7 Å long, 20.5 Å across" \
+  $G run "$T/4_17cl.gawp" --out "$T/4_17cl.png"
+check 4.17 "…a slab is put about the ligand, as thick as it is wide" \
+  "clip to the ligand — the view is centred on it, in a slab 17.8 Å thick" \
+  $G run "$T/4_17cl.gawp" --out "$T/4_17cl.png"
+check 4.17 "…and clipping with no thickness is ten ångströms" \
+  "clip to 10 Å" \
+  $G run "$T/4_17cl.gawp" --out "$T/4_17cl.png"
+check 4.17 "two flat colours between them take a chain legend away" \
+  "legend    dropped: 2 flat colours between them" \
+  $G run "$T/4_17cl.gawp" --out "$T/4_17cl.png"
+
 # §1.4's reference register: `call that the site`, then style the name. Four
 # statements passed in silence and the figure showed none of them.
 # §5.3's pronouns. `label them` failed with "nothing in this structure is

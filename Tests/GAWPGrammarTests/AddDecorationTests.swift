@@ -144,15 +144,58 @@ struct AddDecorationTests {
         #expect(got == "clip nothing", "\(said) → \(got)")
     }
 
-    /// The form that puts it on is unchanged, and a bare `clip` is still
-    /// not a sentence: it has no thickness.
+    /// The form that puts it on is unchanged.
+    ///
+    /// A bare `clip` was not a sentence until 2026-12-31 — it has no
+    /// thickness — and ChimeraX's `clip` was refused as “`clip the
+    /// view`, which GAWP cannot say yet”. It can: ten ångströms, WRITTEN
+    /// into the statement, so the script says what was done.
     @Test("and the slab's own sentence is as it was")
     func clipOn() throws {
         #expect(try render("clip the view to 12 Å")
                 == "clip the view to 12 angstroms")
-        #expect(throws: GrammarError.self) { try Canon.parse("clip") }
         #expect(throws: GrammarError.self) {
             try Canon.parse("clip nothing at all")
+        }
+    }
+
+    @Test("clipping is switched on, and the thickness is written down",
+          arguments: ["clip the view", "clip", "clip on", "turn on clipping",
+                      "enable clipping", "turn the clipping on",
+                      "show the clipping planes"])
+    func clipDefault(_ said: String) throws {
+        let got = try render(said)
+        #expect(got == "clip the view to 10 angstroms", "\(said) → \(got)")
+        // And what it writes reads back as itself.
+        #expect(try render(got) == got)
+    }
+
+    @Test("a slab that holds something is clipped TO it", arguments: [
+        ("clip the view to the ligand", "clip the view to the ligand"),
+        ("set the clipping planes around the ligand",
+         "clip the view to the ligand"),
+        ("clip around the ligand", "clip the view to the ligand"),
+        ("clip the view around chain I", "clip the view to chain I"),
+        ("clip the view to residues within 5 Å of the ligand",
+         "clip the view to residues within 5 Å of the ligand"),
+        ("clip the view to the selection", "clip the view to the selection"),
+    ])
+    func clipTo(_ said: String, _ expected: String) throws {
+        let got = try render(said)
+        #expect(got == expected, "\(said) → \(got)")
+        #expect(try render(got) == got, "it does not read back as itself")
+        let st = try Canon.parse(said)
+        #expect(st.verb == .clip)
+        #expect(st.modifiers.contains { $0.kind == .toTarget })
+        #expect(!st.modifiers.contains { $0.kind == .toDistance })
+    }
+
+    @Test("a thickness is still a thickness, and a style is not a target")
+    func clipToANumber() throws {
+        let st = try Canon.parse("clip the view to 4 Å")
+        #expect(st.modifiers.map(\.kind) == [.toDistance])
+        #expect(throws: GrammarError.self) {
+            try Canon.parse("clip the view to the ligand as sticks")
         }
     }
 

@@ -480,6 +480,7 @@ struct Parser {
         rewriteStyleFirst()
         rewriteHideStyle()
         rewriteStopSpinning()
+        rewriteStartClipping()
         rewriteStopClipping()
         rewriteAddHydrogens()
         // **AFTER `rewriteAddHydrogens`, AND THAT ORDER IS THE RULE.**
@@ -661,6 +662,28 @@ struct Parser {
         // selection no structure has.
         if verbPhrase == "look along" {
             if isWord("the") { _ = advanceWord() }
+            // **`look along the long axis of the protein`**, 2026-12-31:
+            // down a helix, a barrel, a duplex. The axis is the thing's
+            // own — the direction it is longest in — and the rest of the
+            // line is the thing, in the words a `select` takes.
+            if let w = cur, ["long", "longest", "principal", "main"]
+                   .contains(w.lower),
+               peek(1)?.lower == "axis", peek(2)?.lower == "of",
+               i + 3 < t.count {
+                let said = t[(i + 3)...].map(\.raw).joined(separator: " ")
+                let inner = try Canon.parse("select " + said)
+                guard inner.object != nil, inner.modifiers.isEmpty else {
+                    throw GrammarError.expected("what the axis is of",
+                                                got: t[i + 3].raw)
+                }
+                let phrase = String(inner.render().dropFirst("select ".count))
+                i = t.count
+                st.modifiers.append(Modifier(
+                    kind: .alongAxis,
+                    canonical: "the long axis of \(phrase)",
+                    operands: ["long", phrase]))
+                return st
+            }
             guard let axis = cur, Vocab.axes.contains(axis.lower) else {
                 throw GrammarError.expected("an axis — x, y or z",
                                             got: cur?.raw ?? "end")
@@ -714,6 +737,20 @@ struct Parser {
             _ = advanceWord()
             st.object = .noun(NounPhrase(entity: .view, plural: false,
                                          definite: true))
+            // **`clip the view`, AND NO THICKNESS: TEN ÅNGSTRÖMS**,
+            // 2026-12-31. “Turn on clipping” and ChimeraX's bare `clip`
+            // name no number, and were refused for it — “which GAWP
+            // cannot say yet”. Ten is a slab that shows a ligand and the
+            // residues against it and cuts away what stands in front.
+            // The number is WRITTEN into the statement, so the script
+            // says what was done and the next line can change it.
+            if verb == .clip, done {
+                st.modifiers.append(Modifier(
+                    kind: .toDistance,
+                    canonical: "to \(Parser.defaultSlab) angstroms",
+                    operands: [Parser.defaultSlab]))
+                return st
+            }
             // **`by` IS THE FACTOR, `to` IS THE PLACE**, and only `zoom`
             // takes both. `pan the view by 0.8` means nothing — a pan has
             // no scalar to multiply — and `clip the view by 0.8` would be a
@@ -754,6 +791,25 @@ struct Parser {
             _ = advanceWord()
             if verb == .pan {
                 st.modifiers.append(try consumePoint())
+            } else if verb == .clip, let c = cur,
+                      c.kind != .number, c.kind != .measure {
+                // **`clip the view to the ligand`: A SLAB THAT HOLDS IT.**
+                // The rest of the line is what to clip to, in the words a
+                // `select` takes. The slab is centred on what the camera
+                // looks at (`Camera.Slab`), so the camera is turned to
+                // look at it: see `ViewStatements`.
+                let said = t[i...].map(\.raw).joined(separator: " ")
+                let inner = try Canon.parse("select " + said)
+                guard inner.object != nil, inner.modifiers.isEmpty else {
+                    throw GrammarError.expected(
+                        "a distance in ångströms, or what to clip to",
+                        got: c.raw)
+                }
+                let phrase = String(inner.render().dropFirst("select ".count))
+                i = t.count
+                st.modifiers.append(Modifier(kind: .toTarget,
+                                             canonical: "to \(phrase)",
+                                             operands: [phrase]))
             } else {
                 // `zoom the view to N angstroms` and, since 2026-12-17,
                 // `clip the view to N angstroms`. One length in ångströms
@@ -4706,6 +4762,43 @@ extension Parser {
                                       .map { word(String($0)) })
             return
         }
+    }
+
+    /// The thickness `clip the view` means when it names none, as the
+    /// statement writes it.
+    static let defaultSlab = "10"
+
+    /// `turn on clipping`, `enable clipping`, `clip on` → `clip the view`.
+    /// `rewriteOnOffSwitches` has made `turn on clipping` into `show
+    /// clipping` by the time this runs.
+    mutating func rewriteStartClipping() {
+        guard let first = cur else { return }
+        let words = t[i...].map(\.lower)
+        let nouns: Set<String> = [
+            "clipping", "the clipping", "clipping planes",
+            "the clipping planes", "the clip planes", "clip planes",
+            "the slab", "the view clipping",
+        ]
+        var rest: [String]?
+        switch first.lower {
+        case "show", "enable", "start", "activate", "use":
+            rest = Array(words.dropFirst())
+        case "turn", "switch":
+            if words.count > 2, words[1] == "on" {
+                rest = Array(words.dropFirst(2))
+            } else if words.count > 2, words.last == "on" {
+                rest = Array(words.dropFirst().dropLast())
+            }
+        case "clip":
+            if words == ["clip", "on"] || words == ["clip"] {
+                rest = ["clipping"]
+            }
+        default:
+            return
+        }
+        guard let rest, nouns.contains(rest.joined(separator: " "))
+        else { return }
+        t.replaceSubrange(i..<t.count, with: Parser.ws("clip the view"))
     }
 
     /// `turn off clipping`, `stop clipping`, `remove the clipping planes`,

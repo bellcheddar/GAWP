@@ -31,6 +31,43 @@ extension Parser {
     /// is `look at` — as ChimeraX's `cofr` is already read.
     mutating func rewriteCentreOfRotation() {
         let low = t[i...].map(\.lower)
+        // `orient the view along the longest axis of the protein`, `look
+        // down the long axis of chain I`: `look along the long axis of …`.
+        for lead in [["orient", "the", "view", "along"],
+                     ["align", "the", "view", "along"],
+                     ["align", "the", "view", "with"],
+                     ["look", "down"], ["view", "down"], ["view", "along"],
+                     ["orient", "along"]]
+        where low.count > lead.count + 3
+            && Array(low.prefix(lead.count)) == lead {
+            var k = lead.count
+            if low[k] == "the" { k += 1 }
+            if k + 2 < low.count,
+               ["long", "longest", "principal", "main"].contains(low[k]),
+               low[k + 1] == "axis", low[k + 2] == "of" {
+                t = Array(t[0..<i]) + Parser.ws("look along the long axis of")
+                    + Array(t[(i + k + 3)...])
+                return
+            }
+        }
+        // `set the clipping planes around the ligand`, `clip around the
+        // ligand`: a slab that holds it. Here, before `set X …` is read
+        // as a colouring and `around` as `within 5 Å of` — which made
+        // this sentence “colour the clipping planes within 5 Å of the
+        // ligand”.
+        for lead in [["set", "the", "clipping", "planes", "around"],
+                     ["put", "the", "clipping", "planes", "around"],
+                     ["place", "the", "clipping", "planes", "around"],
+                     ["set", "the", "clip", "planes", "around"],
+                     ["set", "the", "slab", "around"],
+                     ["clip", "the", "view", "around"],
+                     ["clip", "around"]]
+        where low.count > lead.count
+            && Array(low.prefix(lead.count)) == lead {
+            t = Array(t[0..<i]) + Parser.ws("clip the view to")
+                + Array(t[(i + lead.count)...])
+            return
+        }
         for lead in [["set", "the", "center", "of", "rotation", "to"],
                      ["set", "the", "centre", "of", "rotation", "to"],
                      ["set", "the", "center", "of", "rotation", "on"],

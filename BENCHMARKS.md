@@ -33106,3 +33106,48 @@ reader (`awk` over `_atom_site`, or a twenty-line Python parse of it).
 What is not done: target-side residue ranges; “narrow the selection”; a
 bond list for “bonded to” in place of 2 Å, which misses a disulphide; and
 a FASTA from a PDB file with no SEQRES is the observed residues only.
+
+## Toward 95 in 100 — 90.7%: a slab that holds a thing, a view down its long axis (not yet in a build)
+
+2026-12-31, more of the small ones in Marc's “Do them all”. The design is
+in `GRAMMAR.md` §14 under the same date.
+
+| | an export of atoms | now |
+|---|---|---|
+| understood, of 1098 | 991 · 90.3% | **996 · 90.7%** |
+| dead (of those, silent) | 25 (0) | 23 (0) |
+| refused | 82 | 79 |
+| `F323` | 99.1% | 99.1% |
+| `EN` (442) | 85.5% | 86.4% |
+| `PML` (171) | 90.6% | 90.6% |
+| `CXC` (162) | 85.2% | 85.8% |
+
+Five up, none down: “turn on clipping”, “set the clipping planes around
+the ligand”, ChimeraX's “clip”, “orient the view along the longest axis
+of the protein” and “save the selection”. The verb's own check is asked
+of 711 sentences, five more.
+
+| check | result |
+|---|---|
+| 1ATP, the slab about the ligand | 17.8 Å; ATP's atoms lie within 8.9 Å of their centre, radii included |
+| the picture, clipped to the ligand | the ligand at the centre of the frame, the fold cut either side of it; looked at |
+| 1ATP, the long axis of the protein: reported | 67.7 Å long, 49.6 Å across |
+| the same by `numpy.linalg.eigh` over the ATOM records' centres | 64.3 and 45.8 — the report less two atomic radii |
+| chain I: reported, and by numpy | 41.7 by 20.5; 38.4 by 17.6 |
+| the picture, down chain I's axis | its helix seen end on, as a ring; looked at |
+| a rod of known length and direction | the axis to four places, 43.0 Å long and 7.0 across; the camera's forward is the axis and its right the next one |
+| the same atoms in the other order | the same axis, the same sign |
+| a chain legend, then one flat colour a chain | the key goes (“2 flat colours between them repaint every atom”); with the old rule put back, the new test fails |
+| …one chain only | the key stays |
+| phase 4 audit | 121 passed, 0 failed — four of them new |
+| parity, `parity-axis.gawp`, 10 statements | agree — on each statement's verdict; parity has no line for the camera |
+| parity, all 9 scripts | agree (10, 7, 7, 6, 64, 20, 171, 8, 15 statements) |
+| phase 1–3 audit | 87 passed, 0 failed |
+| `test-fast.sh`, first run | RED, one failure: `PrincipalAxes` was public and no other module mentions it, which `ReachabilityTests` refuses. Made internal |
+| `test-fast.sh`, after | 3980 tests passed across 8 bundles |
+| `spec-statements.sh`; README against the log | pass; “coverage agrees with the README: understood 90.7%” |
+| the app's pictures for either statement | NOT MEASURED — the session is locked. Both binaries run the one `ViewStatements.apply` |
+
+What is not done: an orthographic camera the script can ask for (four
+sentences; it is a change to the tracer's rays); “look down the helix
+axis”, which names no helix.

@@ -697,6 +697,23 @@ extension Parser {
             }
         }
 
+        // `save the selection`, and nothing after it: its atoms, to a
+        // file. With a name after it the sentence names the selection
+        // (below); with none there is nothing to name it, and what the
+        // other viewers mean by it is the atoms written out — as `save
+        // the molecule` is `export the structure`.
+        if ["save", "write"].contains(verb), !writesAtoms {
+            let rest = t[after...].map(\.lower)
+            if rest == ["the", "selection"]
+                || rest == ["the", "selection", "to", "a", "file"]
+                || rest == ["the", "selected", "atoms"]
+                || rest == ["the", "selected", "atoms", "to", "a", "file"] {
+                t.replaceSubrange(i..<t.count,
+                                  with: Parser.ws("export the selection as pdb"))
+                writesAtoms = true
+            }
+        }
+
         // ── views: PyMOL's `view key, store` and `view key, recall` ─────
         let viewNouns: Set<String> = ["view", "scene", "orientation",
                                       "viewpoint"]

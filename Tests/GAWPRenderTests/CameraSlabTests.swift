@@ -223,6 +223,68 @@ struct CameraSlabTests {
                 "said: \(again)")
     }
 
+    /// **`clip the view to the ligand`: A SLAB THAT HOLDS IT**, 2026-12-31.
+    /// The slab is about what the camera looks at, so the camera looks at
+    /// the thing; the direction and the distance are kept, and the slab is
+    /// the diameter of the sphere that holds it.
+    @Test("clipping to a thing centres the view on it and holds all of it")
+    func clipToATarget() {
+        // Three atoms of radius 1.5 on a line, centred on (10, 0, 0).
+        let atoms: [SIMD4<Float>] = [SIMD4(6, 0, 0, 1.5), SIMD4(10, 0, 0, 1.5),
+                                     SIMD4(14, 0, 0, 1.5)]
+        var asked: [String] = []
+        let spheres: (ObjectPhrase) -> [SIMD4<Float>]? = { object in
+            asked.append(object.text)
+            return object.text.contains("ligand") ? atoms : nil
+        }
+        var camera = Camera()
+        _ = ViewStatements.apply(["turn the view 30 degrees about y"],
+                                 to: &camera, aspect: 1.6, padding: 0.06,
+                                 spheres: spheres)
+        let before = camera
+        let said = ViewStatements.apply(["clip the view to the ligand"],
+                                        to: &camera, aspect: 1.6,
+                                        padding: 0.06, spheres: spheres)
+        #expect(asked.contains { $0.contains("ligand") },
+                "the target was never resolved: \(asked)")
+        #expect(simd_distance(camera.target, SIMD3(10, 0, 0)) < 1e-4)
+        // 4 Å to the furthest centre, and its 1.5 Å of radius, twice.
+        #expect(abs((camera.slab?.thickness ?? 0) - 11) < 1e-4,
+                "\(String(describing: camera.slab))")
+        // Nothing else moved: the same direction, the same distance.
+        var expected = before
+        expected.target = camera.target
+        expected.slab = camera.slab
+        #expect(camera == expected, "something other than the target moved")
+        #expect(said.contains { $0.contains("11.0 Å") }, "said: \(said)")
+        // Every atom is inside the slab, from any direction.
+        for p in atoms {
+            let d = simd_distance(SIMD3(p.x, p.y, p.z), camera.target) + p.w
+            #expect(d <= (camera.slab?.thickness ?? 0) / 2 + 1e-4)
+        }
+    }
+
+    @Test("clipping to what is not there says so and moves nothing")
+    func clipToNothing() {
+        let spheres: (ObjectPhrase) -> [SIMD4<Float>]? = { _ in nil }
+        var camera = Camera()
+        let before = camera
+        let said = ViewStatements.apply(["clip the view to banana"],
+                                        to: &camera, aspect: 1.6,
+                                        padding: 0.06, spheres: spheres)
+        #expect(camera == before)
+        #expect(said.contains { $0.contains("NOT DONE") }, "said: \(said)")
+    }
+
+    @Test("clip the view with no thickness is ten ångströms")
+    func clipDefault() {
+        let spheres: (ObjectPhrase) -> [SIMD4<Float>]? = { _ in nil }
+        var camera = Camera()
+        _ = ViewStatements.apply(["clip the view"], to: &camera,
+                                 aspect: 1.6, padding: 0.06, spheres: spheres)
+        #expect(camera.slab?.thickness == 10)
+    }
+
     /// **THE PAN MOVES THE VIEW, BY THE AMOUNT WRITTEN.** Along x and y
     /// the target moves on the screen's own axes and the camera keeps its
     /// distance; along z only the distance changes. Checked on the

@@ -1,0 +1,20 @@
+# **THE CAMERA'S TWO NEW SENTENCES, THROUGH BOTH BINARIES.** 2026-12-31.
+#
+# `look along the long axis of …` turns the camera to a direction computed
+# from the atoms, and `clip the view to …` moves what the camera looks at
+# and sets a slab from the atoms' extent. Both binaries run the one
+# `ViewStatements.apply` and each hands it its own way of finding the
+# atoms. What is compared here is each statement's verdict — that both
+# took it, and neither refused — and NOT the camera that results: parity
+# has no line for the camera. `LongAxisTests` and `CameraSlabTests` hold
+# the arithmetic.
+load 1atp.cif
+show the protein as cartoon
+show the ligand as sticks
+look along the long axis of chain I
+clip the view to the ligand
+turn the view 20 degrees about y
+clip the view
+clip nothing
+look along the long axis of the protein
+clip the view to residues within 5 Å of the ligand
