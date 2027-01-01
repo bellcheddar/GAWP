@@ -290,7 +290,9 @@ struct ForeignCommandTests {
         ("set ambient, 0.4", "PyMOL"),
         ("select altconf, alt A+\"\"", "PyMOL"),
         ("molmap #2 10", "ChimeraX"),
-        ("coulombic protein", "ChimeraX"),
+        // `coulombic protein` itself is a sentence since 2026-12-31; an
+        // option that changes the calculation is still not.
+        ("coulombic protein dielectric 10", "ChimeraX"),
         ("select down", "ChimeraX"),
         ("select @@idatm_type", "ChimeraX"),
         ("volume #1 level 0.9", "ChimeraX"),

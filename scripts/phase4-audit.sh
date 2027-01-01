@@ -723,8 +723,31 @@ show the protein as cartoon
 colour the protein by electrostatics
 export at 900x700 as png
 S
-check 4.4  "electrostatics says computation, not a missing file" "COMPUTATION" \
+# **IT DRAWS SINCE 2026-12-31**: a Coulomb potential of the formal charges,
+# and the line that says so says what it is not. 1UBQ has eleven acids,
+# eleven bases and both termini: 44 charged atoms that add to nothing.
+check 4.4  "electrostatics is a Coulomb potential, and says it is not a PB solve" \
+  "Coulomb potential of 44 charged atoms (net 0 e), ε = 4d, sampled 1.4 Å above each atom; formal charges only, histidine neutral, and not a Poisson–Boltzmann solve" \
   $G run "$T/ele.gawp" --export nature-single --out "$T/ele.png"
+
+cat > "$T/ele2.gawp" <<'S'
+load 1atp
+show the protein as surface by electrostatics
+measure contacts between the ligand and the protein within 3.2 Å
+export at 320x240 as png
+S
+check 4.4  "…on 1ATP it counts the phosphates, the manganese and one true terminus" \
+  "by electrostatics → 64 distinct over 2934 atoms over ±10 kcal/(mol·e) — the Coulomb potential of 197 charged atoms (net +1 e)" \
+  $G run "$T/ele2.gawp" --out "$T/ele2.png"
+check 4.4  "…and \`show … by\` a property colours the surface it shows" \
+  "surface   .* 64 colours" \
+  $G run "$T/ele2.gawp" --out "$T/ele2.png"
+check 4.4  "…under a key that names the potential, not the word in the sentence" \
+  "legend    Coulomb potential, 5 entries" \
+  $G run "$T/ele2.gawp" --out "$T/ele2.png"
+check 4.17 "contacts within a distance are the pairs of atoms that close" \
+  "21 contacts · atom pairs within 3.2 Å, centre to centre" \
+  $G run "$T/ele2.gawp" --out "$T/ele2.png"
 
 cat > "$T/rmsf.gawp" <<'S'
 load 1ubq

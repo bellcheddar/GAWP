@@ -872,6 +872,23 @@ public enum SceneRenderer {
             case "rmsd" where scene.colourRanges[key] == nil:
                 scale = " over 0…5 Å, the default range — "
                       + "`from 0 to N` sets another"
+            // **THE METHOD, ON THE LINE THAT SAYS IT WAS DRAWN.** The word
+            // in the sentence is “electrostatics”, and a reader who sees
+            // only that will take it for a Poisson–Boltzmann surface. The
+            // range is fixed, not fitted, so “auto-scaled” would be false
+            // as well as unhelpful.
+            case "electrostatics" where scene.colourRanges[key] == nil:
+                let census = Coulomb.census(structure)
+                // Thirds of a charge do not add to exactly nothing, and
+                // “net -0 e” is not a thing to print.
+                let whole = census.net.rounded()
+                let net = whole == 0 ? "0" : String(format: "%+.0f", whole)
+                scale = " over ±\(Int(Coulomb.limit)) kcal/(mol·e) — the "
+                      + "Coulomb potential of \(census.atoms) charged atoms "
+                      + "(net " + net
+                      + " e), ε = 4d, sampled 1.4 Å above each atom; "
+                      + "formal charges only, histidine neutral, and not a "
+                      + "Poisson–Boltzmann solve"
             default:
                 scale = scene.colourRanges[key].map {
                     " over \($0.lowerBound)…\($0.upperBound) [frozen]"

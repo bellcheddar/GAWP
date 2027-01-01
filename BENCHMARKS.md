@@ -33151,3 +33151,56 @@ of 711 sentences, five more.
 What is not done: an orthographic camera the script can ask for (four
 sentences; it is a change to the tracer's rays); “look down the helix
 axis”, which names no helix.
+
+## Toward 95 in 100 — 91.3%: electrostatics drawn, and a `show` that had been colouring nothing (not yet in a build)
+
+2026-12-31, continuing Marc's “Keep it strict and build what is declined”.
+The design, and the rule that was wrong once, are in `GRAMMAR.md` §14 under
+the same date.
+
+| | a slab that holds a thing | now |
+|---|---|---|
+| understood, of 1098 | 996 · 90.7% | **1002 · 91.3%** |
+| dead (of those, silent) | 23 (0) | 20 (0) |
+| refused | 79 | 76 |
+| `F323` | 99.1% | 99.4% |
+| `EN` (442) | 86.4% | 87.1% |
+| `PML` (171) | 90.6% | 90.6% |
+| `CXC` (162) | 85.8% | 87.0% |
+
+Six up, none down: the three spellings of a surface coloured by its
+electrostatic potential, ChimeraX's “coulombic protein” with and without
+its key, and “show all distances shorter than 3.2 Å between the ligand and
+the protein”. The verb's own check is asked of 717 sentences, six more.
+One sentence of the first corpus is left dead and one refused.
+
+| check | result |
+|---|---|
+| 1ATP, charged atoms and net charge: GAWP | 197, +1 e |
+| the same by `scripts/coulomb_check.py` (numpy over the mmCIF, no GAWP code) | 197, +1.000 |
+| the net a third way, by residue name | 33 Lys + 18 Arg − 24 Glu − 21 Asp − 2 C-termini − 2 (TPO) − 2 (SEP) − 4 (ATP) + 4 (two Mn) = 0, and chain I's true N-terminus makes +1 |
+| ATP, each Mn, TPO 197, SEP 338 | −4, +2, −2, −2 |
+| **SEP 338 before the bond limit was tightened** | **0 — in GAWP and in numpy alike.** Two of its phosphate oxygens are 1.78 Å apart and were bonded to each other under a 1.85 Å limit. The two calculations agreed because the second restated the first's rule; asking for −2 by name is what found it |
+| the potential at eight named atoms, GAWP against numpy | within 0.01 kcal/(mol·e) at each: Lys 72 NZ −2.03, Glu 91 OE1 −4.93, ATP PG −8.89, ATP O1G −6.24, Mn 351 −0.95, Asp 184 OD1 −5.36, Arg 18 NH1 +1.24, Gly 50 CA +0.01 |
+| its extremes and mean over 3070 atoms | −16.94, +15.64, −0.18; the same in both |
+| 1UBQ | 44 charged atoms, net 0: eleven acids, eleven bases, both termini |
+| the picture, 1ATP's surface | red and blue patches under a key titled “Coulomb potential”, −10 to 10 kcal/(mol·e); looked at |
+| `show the protein as surface by electrostatics`, before | a grey surface, “1 colours”, no colouring line, and no chain colouring either; looked at |
+| …after | “64 colours”, the colouring line, the key |
+| `show the protein as cartoon by B-factor`, before and after | no colouring line; “by B-factor → 64 distinct over 2934 atoms” and a B-factor key; looked at |
+| `show the top 5 residues by B-factor as sticks` | still a ranking: 13 atoms as sticks, no scheme |
+| pairs within 3.2, 4.0 and 0.5 Å of ATP and the protein: GAWP | 21, 131, 0 |
+| the same by `scripts/contact_pairs_check.py` (a numpy distance matrix) | 21, 131, 0 |
+| without a distance | 86, “van der Waals contact within 0.5 Å”, as before |
+| phase 4 audit | 125 passed, 0 failed — five new, one rewritten (it had asked for the refusal) |
+| phase 1–3 audit | 87 passed, 0 failed |
+| parity, all 9 scripts | agree (10, 7, 7, 6, 64, 20, 171, 8, 15 statements); `parity-wide.gawp` holds `colour the protein by electrostatics`, which both binaries now draw |
+| `test-fast.sh` | RED, one failure of 3997: `ForeignCommandTests` pinned “coulombic protein” as a command with no GAWP sentence. It names an option that is still refused now (“dielectric 10”) |
+| …the grammar bundle again, after | 577 tests in 90 suites passed; the other seven bundles passed in the run above (1, 70, 971, 33, 32, 824, 1489) |
+| `spec-statements.sh`; README against the log | pass; “coverage agrees with the README: understood 91.3%” |
+| the app's pictures | NOT MEASURED — the session is locked. The app and the CLI apply a statement through the one `SceneState.apply` and colour through the one `ColourScheme.indices` |
+
+What is not done: partial charges, and a potential sampled at the
+surface's own points rather than once per atom, so the surface is coloured
+in atom-sized patches; an orthographic camera; going back to the opening
+look; renaming a chain.

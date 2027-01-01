@@ -453,9 +453,52 @@ enum ChimeraXDialect {
                 + "`colour the surface by hydrophobicity`.")
 
         case "coulombic":
-            throw refuse("it colours a surface by Coulombic electrostatic "
-                + "potential, which needs charges and a calculation GAWP "
-                + "does not do yet")
+            // **REFUSED UNTIL 2026-12-31 for wanting "charges and a
+            // calculation GAWP does not do yet".** It does now:
+            // `Coulomb.swift`. ChimeraX makes the surface and colours it
+            // in the one command, and `show … as surface by …` is the
+            // one sentence that does both.
+            let s = try r.spec()
+            var range: String?
+            var key = true
+            while let k = r.low {
+                r.i += 1
+                guard let v = r.cur else {
+                    throw refuse("`\(k)` is given no value")
+                }
+                r.i += 1
+                switch k {
+                case "key":
+                    key = ["true", "t", "1", "on", "yes"]
+                        .contains(v.lowercased())
+                case "range":
+                    let ends = v.split(separator: ",").compactMap {
+                        Double($0)
+                    }
+                    guard ends.count == 2, ends[0] < ends[1] else {
+                        throw refuse("`range` wants two numbers, low then "
+                            + "high")
+                    }
+                    range = " from \(ForeignEmitter.number(ends[0])) to "
+                          + ForeignEmitter.number(ends[1])
+                default:
+                    throw refuse("`\(k)` changes how the potential is "
+                        + "worked out or drawn, and GAWP's is one "
+                        + "calculation — formal charges, ε = 4d, 1.4 Å "
+                        + "above the atoms, red to white to blue")
+                }
+            }
+            let who = try r.plain(s)
+            let what = s == nil ? "the protein" : who
+            r.notes.append("GAWP's potential is Coulomb's law over formal "
+                + "charges — acidic and basic side chains, phosphates, "
+                + "termini, ions — where ChimeraX assigns partial charges "
+                + "to every atom. The pattern is the same; the numbers "
+                + "are not.")
+            var out = ["show \(what) as surface by electrostatics"
+                       + (range ?? "")]
+            if !key { out.append("hide the legend") }
+            return out
 
         case "key":
             throw refuse("it draws a colour key from colours and values "

@@ -104,7 +104,7 @@ struct ColourSchemeTests {
     @Test("unsupported properties are refused")
     func unsupportedAreRefused() throws {
         let s = try ColourSchemeTests.structure("1ubq")
-        for p in ["conservation", "pae", "electrostatics"] {
+        for p in ["conservation", "pae", "local resolution"] {
             #expect(ColourScheme.indices(for: p, in: s) == nil,
                     "\(p) claimed to be drawable")
             #expect(!ColourScheme.canDraw(p))
@@ -217,9 +217,9 @@ struct PerceptualRampTests {
                 "+2 and -2 got the same colour")
     }
 
-    /// Charge is the residue-level count a structural biologist does by hand,
-    /// not a Poisson-Boltzmann solve — `electrostatics` needs data a
-    /// coordinate file does not carry and still reports as undrawable.
+    /// Charge is the residue-level count a structural biologist does by hand.
+    /// `electrostatics` was "honestly undrawable" here until 2026-12-31 and
+    /// is a Coulomb potential of those same charges now: `CoulombTests`.
     @Test("charge colours the charged residues and nothing else")
     func chargeIsResidueLevel() throws {
         let root = URL(fileURLWithPath: #filePath)
@@ -230,9 +230,11 @@ struct PerceptualRampTests {
         let idx = try #require(ColourScheme.indices(for: "charge", in: s))
         #expect(Set(idx).count > 1, "charge produced one colour")
         #expect(ColourScheme.canDraw("charge"))
-        // And electrostatics remains honestly undrawable.
-        #expect(!ColourScheme.canDraw("electrostatics"))
-        #expect(ColourScheme.indices(for: "electrostatics", in: s) == nil)
+        // And electrostatics is a different colouring of the same atoms:
+        // a potential, which reaches residues that carry no charge.
+        let potential = try #require(
+            ColourScheme.indices(for: "electrostatics", in: s))
+        #expect(potential != idx)
     }
 }
 

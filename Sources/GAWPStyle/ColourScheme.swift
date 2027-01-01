@@ -181,6 +181,16 @@ public enum ColourScheme {
         case "flexibility":
             guard let f = Flexibility.perAtom(structure) else { return nil }
             return ramp(f, count: n, range: range)
+        // **COULOMB'S LAW OVER THE FORMAL CHARGES, 2026-12-31.** Refused
+        // until now for wanting a Poisson–Boltzmann solve; `Coulomb` says
+        // what this is instead and the legend carries the method. The
+        // range is FIXED at ±10 kcal/(mol·e) rather than fitted, because a
+        // potential scaled to its own extremes makes every protein look
+        // equally charged.
+        case "electrostatics":
+            guard let v = Coulomb.perAtom(structure) else { return nil }
+            return ramp(v, count: n, diverging: true,
+                        range: range ?? (-Coulomb.limit)...Coulomb.limit)
         // **THE OTHER TWO OF MARC'S FOUR, and these two need a second
         // INPUT rather than a second calculation.**
         //
@@ -248,6 +258,7 @@ public enum ColourScheme {
                                    "secondary structure", "rainbow",
                                    "chemistry", "motif", "domain",
                                    "depth", "flexibility",
+                                   "electrostatics",
                                    // Supported CONDITIONALLY: both need a
                                    // second input, and `indices` returns nil
                                    // without it. They belong here because
@@ -1660,10 +1671,12 @@ public enum MissingInput {
                  + "works — `fixtures/cif/1d3z.cif` has ten. A trajectory "
                  + "read as models counts; v1 has no .xtc reader"
         case "electrostatics":
-            return "needs a Poisson–Boltzmann solve, which v1 does not do; "
-                 + "this is missing COMPUTATION, not a missing file. "
-                 + "`colour by charge` is formal charge per residue and "
-                 + "works now"
+            // **IT DRAWS NOW, so this is only read for a structure with
+            // nothing charged in it** — a hydrocarbon, a lone sugar.
+            return "is a Coulomb potential of the formal charges, and "
+                 + "nothing here carries one: no acidic or basic side "
+                 + "chain, no phosphate or sulfate, no terminus, no ion. "
+                 + "That is a missing CHARGE, not a missing file"
         case "local resolution":
             return "needs a local-resolution map from cryo-EM processing, "
                  + "a separate volume from the one being displayed"

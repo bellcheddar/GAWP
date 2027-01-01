@@ -237,6 +237,26 @@ public enum LoadDefaults {
         return r.scoped(note)
     }
 
+    /// The distance a `measure contacts … within N Å` names, taken off
+    /// the operand it was written after. Nil when there is none, or when
+    /// the statement is not about contacts: `measure the distance between
+    /// the ligand and residues within 4 Å of it` has a `within` that IS
+    /// part of a name.
+    static func pairCutoff(subject: String,
+                           operands: inout [String]) -> Float? {
+        guard subject.lowercased().contains("contact"),
+              let last = operands.last,
+              let r = last.range(
+                  of: #" within ([0-9]+(\.[0-9]+)?) ?(Å|angstroms?)$"#,
+                  options: .regularExpression)
+        else { return nil }
+        let number = last[r].dropFirst(" within ".count)
+            .prefix { $0.isNumber || $0 == "." }
+        guard let value = Float(number), value > 0 else { return nil }
+        operands[operands.count - 1] = String(last[..<r.lowerBound])
+        return value
+    }
+
     @MainActor
     static func measure(_ statement: Statement,
                          in s: Structure,
@@ -289,6 +309,11 @@ public enum LoadDefaults {
             return try? engine.resolve(object)
         }
         let subject = statement.object?.text ?? ""
+        // **`… within 3.2 Å` IS THE CUTOFF, not part of the second name.**
+        // It rode on the last operand — “the protein within 3.2 Å” — which
+        // names nothing, so the statement was answered *"GAWP could not
+        // resolve two selections"* about two selections it could resolve.
+        let cutoff = Self.pairCutoff(subject: subject, operands: &operands)
         let a = operands.count > 0 ? resolve(operands[0]) : nil
         // **AND NAMING NOTHING MEANS THE WHOLE STRUCTURE — Marc,
         // 2026-12-19:** *"Unless an object is specified shouldn't it default
@@ -388,6 +413,10 @@ public enum LoadDefaults {
             return Measure.clashes(s, between: a, and: b)
         case let k where k.contains("contact"):
             guard let a, let b else { return nil }
+            if let cutoff {
+                return Measure.pairsWithin(s, between: a, and: b,
+                                           cutoff: cutoff)
+            }
             return Measure.contacts(s, between: a, and: b)
         case let k where k.contains("buried"):
             guard let a, let b else { return nil }

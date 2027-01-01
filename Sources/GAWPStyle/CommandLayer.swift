@@ -1162,6 +1162,18 @@ public struct SceneState: Sendable {
                     }
                 }
             }
+            // `show … by <property>` with no count is a colouring; with
+            // one it is a ranking — `show the top 5 residues by B-factor` —
+            // which `rankingBy` above has already taken.
+            if !Self.isCounted(s.object), !Self.namesTheMap(key),
+               let m = s.modifiers.first(where: { $0.kind == .byProperty }),
+               let prop = m.operands.first,
+               ColourProperty.names.contains(where: {
+                   $0.lowercased() == prop.lowercased()
+               }) {
+                applyScheme(m, key: key)
+                colours.removeValue(forKey: key)
+            }
         case .hide:
             // The other half: `hide the symmetry mates` clears the request,
             // and does NOT go through `hidden`, which is a set of selection
@@ -1347,35 +1359,7 @@ public struct SceneState: Sendable {
                 colourSchemes.removeValue(forKey: key)
             }
             if let m = s.modifiers.first(where: { $0.kind == .byProperty }) {
-                let word = m.canonical.hasPrefix("by ")
-                    ? String(m.canonical.dropFirst(3)) : m.canonical
-                let parts = word.components(separatedBy: " from ")
-                colourSchemes[key] = parts[0]
-                stamp(.colourSchemes, key)
-                colours.removeValue(forKey: key)
-                // The range, which used to be discarded with the rest of the
-                // string after " from ".
-                if parts.count > 1 {
-                    let bounds = parts[1].components(separatedBy: " to ")
-                        .compactMap { Float($0.trimmingCharacters(
-                            in: .whitespaces)) }
-                    if bounds.count == 2, bounds[0] < bounds[1] {
-                        colourRanges[key] = bounds[0]...bounds[1]
-                    }
-                } else {
-                    colourRanges.removeValue(forKey: key)
-                }
-                // The scale's own colours ride on the same clause, as
-                // operands after the property. A number is a bound, which
-                // the lines above have taken.
-                let named = Array(m.operands.dropFirst())
-                if named.count >= 2,
-                   named.allSatisfy({ Float($0) == nil }) {
-                    colourRampHues[key] = named
-                    colourRanges.removeValue(forKey: key)
-                } else {
-                    colourRampHues.removeValue(forKey: key)
-                }
+                applyScheme(m, key: key)
             }
         default:
             // Every other verb still writes its line; the scene model here
@@ -1388,6 +1372,59 @@ public struct SceneState: Sendable {
         let e = SceneEffect(verb: s.verb, line: line, atomsAffected: atomsAffected)
         effects.append(e)
         return e
+    }
+
+    /// Whether a phrase asks for a number of things — `the 5 residues`,
+    /// `the top 3 predictions` — which is what makes a `by` clause on it
+    /// a ranking rather than a colouring.
+    static func isCounted(_ object: ObjectPhrase?) -> Bool {
+        guard let object else { return false }
+        return object.parts.contains {
+            if case .noun(let n) = $0 { return n.count != nil }
+            return false
+        }
+    }
+
+    /// **ONE WAY TO PUT A SCHEME ON A SELECTION**, called by `colour … by
+    /// <property>` and by `show … by <property>`.
+    ///
+    /// `show the protein as cartoon by B-factor` parsed, canonicalised,
+    /// and coloured nothing — and took the opening look's colouring away
+    /// as well, because `Defaults` saw a sentence that colours the protein
+    /// and stood down. The figure was a grey cartoon. The grammar had
+    /// read the clause as a colouring since 2026-12-20 and the legend
+    /// walk since 2026-12-31; this was the one reader that had not. Found
+    /// by looking at a surface that should have been red and blue.
+    mutating func applyScheme(_ m: Modifier, key: String) {
+        let word = m.canonical.hasPrefix("by ")
+            ? String(m.canonical.dropFirst(3)) : m.canonical
+        let parts = word.components(separatedBy: " from ")
+        colourSchemes[key] = parts[0]
+        stamp(.colourSchemes, key)
+        colours.removeValue(forKey: key)
+        // The range, which used to be discarded with the rest of the
+        // string after " from ".
+        if parts.count > 1 {
+            let bounds = parts[1].components(separatedBy: " to ")
+                .compactMap { Float($0.trimmingCharacters(
+                    in: .whitespaces)) }
+            if bounds.count == 2, bounds[0] < bounds[1] {
+                colourRanges[key] = bounds[0]...bounds[1]
+            }
+        } else {
+            colourRanges.removeValue(forKey: key)
+        }
+        // The scale's own colours ride on the same clause, as
+        // operands after the property. A number is a bound, which
+        // the lines above have taken.
+        let named = Array(m.operands.dropFirst())
+        if named.count >= 2,
+           named.allSatisfy({ Float($0) == nil }) {
+            colourRampHues[key] = named
+            colourRanges.removeValue(forKey: key)
+        } else {
+            colourRampHues.removeValue(forKey: key)
+        }
     }
 
     /// The script as a `.gawp` file, stamped per `LLM.md` §7.

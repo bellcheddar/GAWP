@@ -31,6 +31,44 @@ extension Parser {
     /// is `look at` — as ChimeraX's `cofr` is already read.
     mutating func rewriteCentreOfRotation() {
         let low = t[i...].map(\.lower)
+        // `show all distances shorter than 3.2 Å between the ligand and
+        // the protein`: every pair of atoms within that distance, which
+        // is `measure contacts between … within 3.2 Å`.
+        // (`select`, because `find` is `select` by the time this runs.)
+        if ["show", "find", "measure", "draw", "display", "list", "select"]
+            .contains(low.first ?? "") {
+            var k = 1
+            if k < low.count, low[k] == "all" { k += 1 }
+            if k < low.count, low[k] == "the" { k += 1 }
+            if k < low.count, low[k] == "distances" {
+                k += 1
+                var lead = 0
+                for words in [["shorter", "than"], ["less", "than"],
+                              ["smaller", "than"], ["below"], ["under"],
+                              ["within"], ["up", "to"]]
+                where k + words.count < low.count
+                    && Array(low[k..<(k + words.count)]) == words {
+                    lead = words.count
+                }
+                let at = i + k + lead
+                if lead > 0, at < t.count, let value = t[at].value,
+                   t[at].kind == .measure || t[at].kind == .number {
+                    var next = at + 1
+                    if t[at].kind == .number, next < t.count,
+                       t[next].kind == .unit
+                        || ["angstroms", "angstrom"].contains(t[next].lower) {
+                        next += 1
+                    }
+                    if next < t.count, t[next].lower == "between",
+                       let head = try? Lexer.tokenise("measure contacts"),
+                       let tail = try? Lexer.tokenise(
+                           "within \(Parser.oneDecimal(value)) Å") {
+                        t = Array(t[0..<i]) + head + Array(t[next...]) + tail
+                        return
+                    }
+                }
+            }
+        }
         // `orient the view along the longest axis of the protein`, `look
         // down the long axis of chain I`: `look along the long axis of …`.
         for lead in [["orient", "the", "view", "along"],

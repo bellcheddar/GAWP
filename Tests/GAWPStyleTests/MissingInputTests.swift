@@ -29,11 +29,15 @@ struct MissingInputTests {
     ///
     /// It also names what DOES work, because a refusal that offers nothing is
     /// how a user concludes the tool cannot do the job at all.
-    @Test("electrostatics says computation, not data")
+    ///
+    /// **IT DRAWS SINCE 2026-12-31**, so this reason is only read for a
+    /// structure with nothing charged in it — and then what is missing is
+    /// a charge, which is still not a file.
+    @Test("electrostatics says a charge is missing, not a file")
     func electrostaticsSaysComputation() {
         let r = MissingInput.reason(for: "electrostatics")
-        #expect(r.contains("COMPUTATION"), "\(r)")
-        #expect(r.contains("charge"), "it does not name the thing that works")
+        #expect(r.contains("CHARGE"), "\(r)")
+        #expect(r.contains("not a missing file"), "\(r)")
     }
 
     /// **THE RMSF MESSAGE WENT STALE THE MOMENT RMSF WORKED.**

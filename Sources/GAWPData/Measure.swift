@@ -568,6 +568,55 @@ public enum Measure {
             frozen: frozen)
     }
 
+    /// **`measure contacts between X and Y within 3.2 Å`: A DISTANCE, NOT
+    /// A CONTACT OF RADII**, 2026-12-31. Every pair of atoms, one from
+    /// each side, whose centres are within the cutoff — what the other
+    /// viewers draw for “all distances shorter than 3.2 Å”. Atoms of one
+    /// residue are left out, as they are everywhere in this file: they
+    /// are bonded, or next to it.
+    ///
+    /// The criteria line says which rule was used, because `contacts`
+    /// without a cutoff is the van der Waals rule above and the two give
+    /// different numbers for the same two selections.
+    public static func pairsWithin(_ s: Structure, between a: Selection,
+                                   and b: Selection, cutoff: Float,
+                                   frozen: String = Aligner.today())
+        -> MeasureResult {
+        let bIdx = b.atomIndices
+        var out: [MeasuredPair] = []
+        if !bIdx.isEmpty, cutoff > 0 {
+            let grid = NeighbourGrid(x: s.atoms.x, y: s.atoms.y, z: s.atoms.z,
+                                     atoms: bIdx, cellSize: max(cutoff, 3.0))
+            var seen = Set<Int64>()
+            for i in a.atomIndices {
+                for j in grid.neighbours(ofX: s.atoms.x[i], s.atoms.y[i],
+                                         s.atoms.z[i], radius: cutoff)
+                where j != i {
+                    if s.atoms.residueIndex[i] == s.atoms.residueIndex[j] {
+                        continue
+                    }
+                    let dx = s.atoms.x[j] - s.atoms.x[i]
+                    let dy = s.atoms.y[j] - s.atoms.y[i]
+                    let dz = s.atoms.z[j] - s.atoms.z[i]
+                    let d = (dx * dx + dy * dy + dz * dz).squareRoot()
+                    guard d <= cutoff, d > 0.1 else { continue }
+                    let lo = min(i, j), hi = max(i, j)
+                    if seen.insert(Int64(lo) << 32 | Int64(hi)).inserted {
+                        out.append(MeasuredPair(a: lo, b: hi, value: d,
+                                                usedHydrogen: false))
+                    }
+                }
+            }
+            out.sort { ($0.a, $0.b) < ($1.a, $1.b) }
+        }
+        return MeasureResult(
+            kind: .contacts, subject: "", value: nil, pairs: out,
+            criteria: String(format: "atom pairs within %.1f Å, centre to "
+                                     + "centre, atoms of one residue left out",
+                             cutoff),
+            frozen: frozen)
+    }
+
     /// **ANY PLIP KIND, from the profile that already computes them all.**
     ///
     /// Marc, 2026-12-12: *"displays all PLIP interactions with the

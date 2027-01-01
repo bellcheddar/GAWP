@@ -768,13 +768,13 @@ would type, and the literal commands PyMOL and ChimeraX users already know:
 
 | | | |
 |---|---|---|
-| **understood** | **90.7%** | it parsed, **and GAWP did it** |
+| **understood** | **91.3%** | it parsed, **and GAWP did it** |
 | &nbsp;&nbsp;· of those, a selection resolved | 273 | what it names was found in a real structure |
-| &nbsp;&nbsp;· of those, the verb's own check | 711 | a number came back, the picture moved, a file arrived, a name was bound |
+| &nbsp;&nbsp;· of those, the verb's own check | 717 | a number came back, the picture moved, a file arrived, a name was bound |
 | &nbsp;&nbsp;· of those, not checkable here | 12 | each with its reason in the harness output |
-| **refused** | 7.2% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
-| **dead** | **2.1%** | it parsed, and GAWP did not do it |
-| &nbsp;&nbsp;· of those, GAWP said so | 23 | in a line that names what is missing |
+| **refused** | 6.9% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
+| **dead** | **1.8%** | it parsed, and GAWP did not do it |
+| &nbsp;&nbsp;· of those, GAWP said so | 20 | in a line that names what is missing |
 | **silently wrong** | **0** | — |
 
 **One number hides which part moved, so every sentence carries where it
@@ -782,10 +782,10 @@ came from** and the same run reports each origin:
 
 | origin | n | understood | dead | refused |
 |---|---:|---:|---:|---:|
-| `F323` — one author's sentences; the grammar was tuned on these | 323 | 99.1% | 2 | 1 |
-| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 86.4% | 17 | 43 |
+| `F323` — one author's sentences; the grammar was tuned on these | 323 | 99.4% | 1 | 1 |
+| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 87.1% | 15 | 42 |
 | `PML` — the literal PyMOL command | 171 | 90.6% | 3 | 13 |
-| `CXC` — the literal ChimeraX command | 162 | 85.8% | 1 | 22 |
+| `CXC` — the literal ChimeraX command | 162 | 87.0% | 1 | 20 |
 
 The first row is a regression figure: those sentences have been in view
 since 2026-11-27 and nearly all of them work. The other three are the ones
@@ -877,8 +877,10 @@ are measured, a figure can be exported part-way through a `spin` so there
 is a frame to look at, and a script that says `export` writes the file.
 
 **Nothing in the dead band is silent.** One sentence is left there —
-`colour the surface by electrostatics` — and GAWP says what it did not do
-and why: the potential needs a Poisson–Boltzmann solve it does not have. In
+`colour by conservation` — and GAWP says what it did not do and why: it
+needs an alignment a single structure does not carry. (`colour the surface
+by electrostatics` was there too, until it was drawn as a Coulomb
+potential.) In
 the second corpus the dead band is 16.3%, and every sentence in it is either
 a selection that matches nothing in any test structure or a line in which
 GAWP says it would not. The first full run of that corpus found five that
@@ -1350,14 +1352,14 @@ project thinks it owes next, in roughly the order they matter.
 
 - [x] **The refused and dead bands, on the first corpus.** Refused went
       from 1.9% to 0.3% and dead from 1.2% to 0.6%, on a stricter check than
-      the one that produced the old figures. Three sentences are left and
-      each is a decision rather than a gap: “split the chains” is refused
-      on purpose, electrostatics is the item below, and `colour by
+      the one that produced the old figures. Three sentences were left and
+      each was a decision rather than a gap: “split the chains” is refused
+      on purpose, electrostatics has since been drawn (below), and `colour by
       conservation` says it needs an alignment a single structure does not
       carry — it had been counted understood because its object matched
       atoms. `make it look nice` is now answered with the press style, and
       says so.
-- [x] **A behavioural check for every verb.** 711 sentences are asked their
+- [x] **A behavioural check for every verb.** 717 sentences are asked their
       verb's own question — a number, a moved picture, a file, a bound name —
       and 12 cannot be asked on a machine with no network and no window.
       `show`, `hide` and `colour` joined them in the build after 1.104: they
@@ -1366,10 +1368,10 @@ project thinks it owes next, in roughly the order they matter.
 - [ ] **The same bands, on other people's sentences — and 95% of all of
       them.** The target, set on 2026-12-30, is for GAWP to do more than 95
       in 100 of the whole 1098-sentence corpus; it is an aim and not a gate,
-      and it stands at 90.7%. Of 442 plain-English sentences drawn from the
-      PyMOL and ChimeraX documentation GAWP does 86.4%, refuses 9.7% and
-      parses-but-does-not-do 3.8%; of the 333 literal commands beside them
-      it does 88.3% — 90.6% of PyMOL's and 85.8% of ChimeraX's. Since 1.105
+      and it stands at 91.3%. Of 442 plain-English sentences drawn from the
+      PyMOL and ChimeraX documentation GAWP does 87.1%, refuses 9.5% and
+      parses-but-does-not-do 3.4%; of the 333 literal commands beside them
+      it does 88.9% — 90.6% of PyMOL's and 87.0% of ChimeraX's. Since 1.105
       a scale takes named colours
       (`colour the protein by B-factor from blue to red`), chains and
       component codes join with `and`, and a list
@@ -1391,16 +1393,28 @@ project thinks it owes next, in roughly the order they matter.
       sequence; `clip the view to the ligand` puts a slab about it and
       `clip the view` one of ten ångströms; and
       `look along the long axis of chain I` looks down a thing's own
-      axis.
+      axis; `colour the surface by electrostatics` draws the Coulomb
+      potential of the structure's formal charges, under a key that says
+      that is what it is; `show the protein as cartoon by B-factor`
+      colours what it shows — it had parsed and drawn it grey; and
+      `measure contacts between the ligand and the protein within 3.2 Å`
+      is every pair of atoms that close.
       What is left is features: going back to the
       opening look (a style sheet is applied over the scene and nothing
       takes one off); and movies, and splitting, renaming and combining
       objects, which Marc has asked to be built and not only declined.
       Most of what the two viewers' commands still lack GAWP declines by
       name, with the reason.
-- [ ] **Electrostatics.** `colour the surface by electrostatics` is one of
-      the two dead sentences in the first corpus and it needs a Poisson–Boltzmann
-      solver, not a grammar rule.
+- [x] **Electrostatics, as a Coulomb potential.** `colour the surface by
+      electrostatics` was one of the two dead sentences in the first corpus,
+      for want of a Poisson–Boltzmann solver. It is drawn now as what the
+      other viewers draw for those words: Coulomb's law over the formal
+      charges, a dielectric that grows with distance, and a key that says
+      so. Not yet in a build.
+- [ ] **Partial charges and a solvent boundary.** The potential counts
+      formal charges only — histidine and a ligand's amines are neutral —
+      and is one value per atom, so a surface is coloured in patches. A
+      Poisson–Boltzmann solve is still not something GAWP does.
 - [ ] **Annotation for the families that have none.** Kinases (KLIFS), GPCRs
       (GPCRdb), antibodies (IMGT), G proteins and nuclear-receptor boxes are
       covered. Proteases want MEROPS, nuclear receptors want NucleaRDB generic

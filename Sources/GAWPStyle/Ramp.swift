@@ -645,6 +645,17 @@ public enum Ramps {
             convention: nil)
     }
 
+    /// **THE COULOMB POTENTIAL, and its key says it is one.** The words
+    /// “electrostatics” alone would let a reader take this for a
+    /// Poisson–Boltzmann surface; `Coulomb.swift` has what it is.
+    public static let coulomb = Ramp(
+        name: "Coulomb potential",
+        kind: .diverging,
+        stops: charge().stops,
+        bands: [], domain: (-Coulomb.limit, Coulomb.limit), centre: 0,
+        units: "kcal/(mol·e)",
+        convention: "formal charges, ε = 4d, 1.4 Å above each atom")
+
     public static let rmsf = Ramp(
         name: "RMSF",
         kind: .sequential,
@@ -812,7 +823,8 @@ public enum Ramps {
         case "pae": PAE
         case "b-factor", "bfactor": bFactor
         case "conservation": conservation
-        case "charge", "electrostatics": charge()
+        case "charge": charge()
+        case "electrostatics": coulomb
         case "rmsf": rmsf
         // **ITS OWN RAMP SINCE 2026-12-18**, and this line is the reason:
         // `flexibility` shared `rmsf` here, so the day it started drawing it
