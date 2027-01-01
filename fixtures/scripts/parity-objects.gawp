@@ -1,0 +1,40 @@
+# **SEPARATE OBJECTS, THROUGH BOTH BINARIES.** 2027-01-01.
+#
+# `split atoms by chain` makes an object of each chain, `tile` gives each
+# a place of its own and `combine` takes both back. All three are worked
+# out by `MutationDispatch` from the script's coordinate statements,
+# replayed from the file: the CLI does it in `executeScript`, the app in
+# `applyMutations`. What is compared is each statement's verdict and the
+# geometry both end with — after the combine, the file's.
+#
+# The refusals are here too: a tiling with nothing split, and a second
+# combining. A binary that moved atoms for either would differ in verdict.
+#
+# What is near chain I is selected three times: where the file has it
+# (354 atoms within 5 Å, the kinase's among them), tiled (171: its own
+# and nothing else's) and where the file has it again (354). The number
+# is resolved against the structure each binary is holding, so an app
+# that reported a tiling and moved nothing says 354 three times.
+#
+# THAT IT WOULD BE CAUGHT WAS CHECKED, and took three tries. With the
+# tiling withheld from the app's replay this file must diverge, and does:
+# "app touched 354 atoms, cli 171". Before that:
+#
+#   - the comparison keyed a line by its statement and kept the first, so
+#     the same sentence asked three times was compared once
+#     (`ScriptReport.divergences`, corrected the same day);
+#   - and the first switch I threw was not the switch: it took `tile` out
+#     of a list that only decides WHETHER to replay, and the replay reads
+#     the whole script. The file agreed because the app was still tiling.
+load 1atp.cif
+select the atoms within 5 Å of chain I
+tile
+split atoms by chain
+tile
+select the atoms within 5 Å of chain I
+count the atoms within 5 Å of chain I
+combine
+select the atoms within 5 Å of chain I
+combine
+split the protein by chain
+tile

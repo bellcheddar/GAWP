@@ -459,14 +459,44 @@ struct Parser {
         // `split the file` is a different request and must not be answered
         // with an explanation of chains — which it was, until this guard
         // stopped accepting a bare article.
+        //
+        // **AND SINCE 2027-01-01 IT HAS.** Marc's decision of that day:
+        // separate objects, as the other programs have. The advice that
+        // stood here is gone and the sentence is `split atoms by chain`.
+        // Still scoped to a chain: `split the file` is not this.
+        //
+        //   split the chains · split chains · split the chain
+        //   split the chains into separate objects
+        //   split the model by chain · split the protein by chain
         if first.lower == "split",
            t.contains(where: { ["chain", "chains"].contains($0.lower) }) {
+            let low = t[i...].map(\.lower)
+            // What is split: the words before `by`, when they name
+            // something narrower than the whole of what is loaded.
+            let whole: Set<String> = [
+                "the", "model", "models", "structure", "molecule",
+                "complex", "everything", "all", "it", "atoms", "this"]
+            var subject = "atoms"
+            if let by = low.firstIndex(of: "by"), by >= 1,
+               by + 2 == low.count {
+                let named = low[1..<by]
+                if !named.allSatisfy(whole.contains) {
+                    subject = t[(i + 1)..<(i + by)].map(\.raw)
+                        .joined(separator: " ")
+                }
+            }
+            if let said = try? Lexer.tokenise("split \(subject) by chain") {
+                t = Array(t[0..<i]) + said
+            }
+        } else if first.lower == "split" {
+            // `split the file`, `split the ligand in two`: a verb now, and
+            // one that does a single thing.
             throw GrammarError.refusedWithAdvice(
                 said,
-                because: "GAWP draws one structure rather than a set of "
-                       + "objects, so chains are selected, not split apart.",
-                instead: "`show chain A`, `colour by chain`, and `hide chain "
-                       + "B` address them one at a time.")
+                because: "GAWP splits what is loaded into its chains, "
+                       + "and into nothing else.",
+                instead: "`split atoms by chain` makes an object of each "
+                       + "chain.")
         }
         if ["extend", "expand", "byres"].contains(first.lower),
            t.contains(where: { ["residue", "residues"].contains($0.lower) }) {
@@ -643,6 +673,26 @@ struct Parser {
         // followed by a word it does not expect. `Report` knows the whole
         // phrase, so it is taken whole, and only when it is the whole of
         // what is left.
+        // `tile` and `combine` act on the objects a `split` made, or on
+        // the structures loaded, and take no noun: “tile the models” and
+        // “combine the two models” name them anyway, and the words are
+        // read past. Anything else after the verb is a sentence GAWP does
+        // not have — “combine chain E and chain I” picks two of several,
+        // and there is no sentence for that.
+        if verb == .tile || verb == .combine {
+            let theObjects: Set<String> = [
+                "the", "all", "two", "both", "models", "objects",
+                "structures", "chains", "parts", "them"]
+            while let w = cur, theObjects.contains(w.lower) {
+                _ = advanceWord()
+            }
+            guard done else {
+                throw GrammarError.nothingMayFollow("end of statement",
+                                                    got: cur!.raw)
+            }
+            return st
+        }
+
         if verb == .show, i < t.count,
            let report = Report.named(
                t[i...].map(\.lower).joined(separator: " ")) {

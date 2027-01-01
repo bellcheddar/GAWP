@@ -687,8 +687,12 @@ enum PyMOLDialect {
             return [s]
 
         case "split_chains":
-            // GAWP has its own answer to this, in its own words.
-            return ["split the chains"]
+            // GAWP has its own answer to this, in its own words — and
+            // since 2027-01-01 the answer is yes. PyMOL also names each
+            // new object; GAWP's are addressed as the chains they are.
+            r.notes.append("Each chain is an object, addressed as the "
+                + "chain it is (`chain A`), not under a new name.")
+            return ["split atoms by chain"]
 
         case "set_name":
             guard n == 2, isToken(a[0]), isToken(a[1]) else { return nil }

@@ -288,6 +288,11 @@ public enum MenuCatalogue {
         "align the mutant to wild type by their CA atoms",
         "unalign the mutant",
         "compare the mutant to wild type by RMSD",
+        // Objects (GRAMMAR.md §7.6), 2027-01-01: a structure's chains
+        // apart, on a grid, and together again.
+        "split atoms by chain",
+        "tile",
+        "combine",
         // Maps (§4)
         "sharpen the map by 20",
         "slice the map through the ligand",

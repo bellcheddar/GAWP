@@ -255,6 +255,10 @@ VERBS = {
                               "`spin nothing` leaves it at rest"),
     "export":     ("file",    "a file arrives because the script asked"),
     "call":       ("binding", "the name resolves to the atoms it was given"),
+    "split":      ("objects", "a tiling after it moves the picture, and "
+                              "without it is refused"),
+    "tile":       ("objects", "objects a split made are moved apart"),
+    "combine":    ("objects", "a tiled figure comes back to the opening one"),
 }
 
 # Where each verb's report lines begin.
@@ -845,6 +849,71 @@ class Bench:
         return "silent", ("after `use the %s view` %.1f%% of the figure is "
                           "still elsewhere" % (name, 100 * back))
 
+    def objects(self, verb, canon):
+        """`split atoms by chain`, `tile`, `combine`.
+
+        A split moves nothing, in GAWP as in the programs it comes from,
+        so its report line alone would be a sentence taken on its word.
+        What it is FOR is the tiling after it: so the tiling is run with
+        the split and without, and only the first may move the picture.
+        A tiling needs objects, and is given them. A combining needs
+        something to put back, and has to put back all of it.
+        """
+        _, base_fig = self.base("plain", [])
+        lead = list(canon[:-1])
+        if verb == "split":
+            ok_s, rep_s, fig_s = self.run(canon + ["tile"])
+            ok_t, rep_t, fig_t = self.run(lead + ["tile"])
+            no = self.declined(self.fresh(rep_s))
+            if no or not ok_s:
+                return "declined", (no or (rep_s[-1] if rep_s else
+                                           "did not run"))
+            made = [ln for ln in self.fresh(rep_s)
+                    if ln.lower().startswith("split") and "objects" in ln]
+            moved = figure_diff.changed_fraction(base_fig, fig_s)
+            alone = (figure_diff.changed_fraction(base_fig, fig_t)
+                     if ok_t and fig_t else 0.0)
+            if made and moved > FLOOR and alone <= FLOOR:
+                return "did", ("%s; a tiling after it moves %.0f%% of the "
+                               "figure, and without it none"
+                               % (made[0], 100 * moved))
+            return "silent", ("a tiling moved %.1f%% of the figure after "
+                              "it and %.1f%% without it"
+                              % (100 * moved, 100 * alone))
+        if verb == "tile":
+            pre = lead + ["split atoms by chain"]
+            ok_a, rep_a, fig_a = self.run(pre)
+            ok_b, rep_b, fig_b = self.run(pre + canon[-1:])
+            if not (ok_a and ok_b):
+                bad = rep_b if ok_a else rep_a
+                return "declined", (bad[-1] if bad else "did not run")
+            no = self.declined([ln for ln in self.fresh(rep_b)
+                                if ln.lower().startswith("tile")])
+            if no:
+                return "declined", no
+            moved = figure_diff.changed_fraction(fig_a, fig_b)
+            if moved > FLOOR:
+                return "did", ("the objects of a split were moved apart: "
+                               "%.0f%% of the figure" % (100 * moved))
+            return "silent", "after a split, the figure is where it was"
+        pre = lead + ["split atoms by chain", "tile"]
+        ok_a, rep_a, fig_a = self.run(pre)
+        ok_b, rep_b, fig_b = self.run(pre + canon[-1:])
+        if not (ok_a and ok_b):
+            bad = rep_b if ok_a else rep_a
+            return "declined", (bad[-1] if bad else "did not run")
+        no = self.declined([ln for ln in self.fresh(rep_b)
+                            if ln.lower().startswith("combine")])
+        if no:
+            return "declined", no
+        away = figure_diff.changed_fraction(base_fig, fig_a)
+        back = figure_diff.changed_fraction(base_fig, fig_b)
+        if away > FLOOR and back <= FLOOR:
+            return "did", ("a tiling that had moved %.0f%% of the figure "
+                           "was put back" % (100 * away))
+        return "silent", ("after it %.1f%% of the figure is still not "
+                          "the opening one" % (100 * back))
+
     def report_tagged(self, canon, tags):
         ok, report, _ = self.run(canon)
         fresh = self.fresh(report)
@@ -1399,6 +1468,8 @@ class Bench:
             verdict, why = self.file(canon, pre)
         elif kind == "binding":
             verdict, why = self.binding(canon)
+        elif kind == "objects":
+            verdict, why = self.objects(verb, canon)
         else:
             # A selection verb whose object is not atoms — the ground, an
             # overlay, a decoration, another structure by name.

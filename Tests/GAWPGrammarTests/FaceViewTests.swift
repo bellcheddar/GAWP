@@ -31,15 +31,14 @@ struct FaceViewTests {
         #expect(try Canon.parse(pair.0).render() == pair.1)
     }
 
-    /// The refusal named a figure with panels until 2027-01-01, and GAWP
-    /// has none.
-    @Test("tiling is declined without naming a feature GAWP lacks")
-    func tile() {
-        do {
-            let st = try Canon.parse("tile")
-            Issue.record("tile was read as \(st.render())")
-        } catch {
-            #expect(!"\(error)".contains("panels"), "\(error)")
-        }
+    /// This asserted that `tile` was DECLINED, and only that the refusal
+    /// did not name a figure with panels. Marc chose the same day to
+    /// build separate objects (GRAMMAR.md §7.6), so it is a statement;
+    /// what it does is `ObjectsTests`' and `ObjectsGrammarTests`'.
+    @Test("tiling is a statement, and says nothing of panels")
+    func tile() throws {
+        let st = try Canon.parse("tile")
+        #expect(st.verb == .tile)
+        #expect(st.render() == "tile")
     }
 }

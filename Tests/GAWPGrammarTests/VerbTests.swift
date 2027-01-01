@@ -79,7 +79,10 @@ struct VerbTests {
         // and the first that needed new camera STATE — `nearPlane` and
         // `farPlane` are derived from the framed extent and `zoom(factor:)`
         // rewrites both, so a slab could not live in them. 27.
-        #expect(Verb.allCases.count == 27, "\(Verb.allCases.count)")
+        //
+        // **AND `split`, `tile`, `combine`, 2027-01-01** — Marc's decision
+        // that day to build separate objects (GRAMMAR.md §7.6). 30.
+        #expect(Verb.allCases.count == 30, "\(Verb.allCases.count)")
     }
 
     /// **THE CAMERA'S OWN SHAPES**, kept beside §4's because they are the

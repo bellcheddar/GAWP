@@ -1072,9 +1072,14 @@ enum ChimeraXDialect {
             // in two days to name something that is not there (see
             // `preset`, above). Whether there should be one is asked of
             // Marc on the decisions page.
-            throw refuse("it lays several models out side by side, and "
-                + "GAWP draws one figure of one scene; there is no "
-                + "side-by-side yet")
+            // (Kept for the record of what this said. Since Marc's
+            // decision the same day, `tile` is a sentence.)
+            guard r.atEnd else {
+                throw refuse("`tile` with options lays the models out to "
+                    + "a column count or spacing, and GAWP's `tile` "
+                    + "chooses its own grid")
+            }
+            return ["tile"]
 
         default:
             return nil

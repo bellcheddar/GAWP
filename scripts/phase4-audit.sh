@@ -1002,6 +1002,44 @@ EOF_HS
 check 4.17 "sticks come off a part of what the opening look put them on" \
   "sticks    the small molecules not in ATP → 2 atoms" \
   $G run "$T/4_17hs.gawp" --out "$T/4_17hs.png"
+# Separate objects, Marc's decision of 2027-01-01: a split by chain, a
+# tiling, and the combine that takes both back. The distance between the
+# two chains is the check that atoms moved and came back.
+cat > "$T/4_17ob.gawp" <<'EOF_OB'
+load 1atp
+split atoms by chain
+tile
+combine
+tile
+export at 320x240 as png
+EOF_OB
+check 4.17 "a structure is split into an object for each chain" \
+  "split     2 objects: chain E (2899 atoms), chain I (171 atoms)" \
+  $G run "$T/4_17ob.gawp" --out "$T/4_17ob.png"
+check 4.17 "…the objects are tiled" \
+  "tile      2 objects on a grid of 2 by 1" \
+  $G run "$T/4_17ob.gawp" --out "$T/4_17ob.png"
+check 4.17 "…and combined again, where the file has them" \
+  "combine   2 objects are one again, back where the file has them" \
+  $G run "$T/4_17ob.gawp" --out "$T/4_17ob.png"
+check 4.17 "…after which there is nothing to tile, and it says so" \
+  "NOT APPLIED — there is one object" \
+  $G run "$T/4_17ob.gawp" --out "$T/4_17ob.png"
+# …and the picture, because the report says "2 by 2" whichever way round
+# the four are drawn. The first tiled picture of 1BL8 had them in columns,
+# read from the bottom: the camera chose its view again from the tiled
+# atoms, and a square grid has no widest direction.
+cat > "$T/4_17oq.gawp" <<'EOF_OQ'
+load 1bl8
+split atoms by chain
+tile
+hide the legend
+export at 480x360 as png
+EOF_OQ
+$G run "$T/4_17oq.gawp" --out "$T/4_17oq.png" >/dev/null 2>&1
+check 4.17 "…and four objects are drawn in the order they are read" \
+  "^red teal / magenta green$" \
+  python3 -I scripts/quadrant_colours.py "$T/4_17oq.png"
 check 4.17 "two flat colours between them take a chain legend away" \
   "legend    dropped: 2 flat colours between them" \
   $G run "$T/4_17cl.gawp" --out "$T/4_17cl.png"

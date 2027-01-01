@@ -56,6 +56,20 @@ public enum Verb: String, CaseIterable, Sendable, Equatable {
     /// replaying a script would land somewhere else.
     case pan
     case zoom
+    /// **SEPARATE OBJECTS, 2027-01-01.** Marc's decision of that day, on
+    /// the eight corpus sentences that split a structure by chain, tile
+    /// what was split and combine it again: build objects, as the other
+    /// programs have, each a thing with its own place.
+    ///
+    /// `split atoms by chain` makes an object of each chain in what it
+    /// names. `tile` gives each object a place of its own on a grid.
+    /// `combine` makes them one again, where the file has them. An object
+    /// is still addressed by what it is — `chain E` — so no name is made
+    /// that a later line could depend on and a deleted line could orphan
+    /// (§7.3).
+    case split
+    case tile
+    case combine
     /// **THE DEPTH SLAB, 2026-12-17.** `clip the view to 12 angstroms` — the
     /// front-to-back thickness of what is drawn, centred on the camera's
     /// target.
@@ -162,6 +176,9 @@ public enum Verb: String, CaseIterable, Sendable, Equatable {
              // `clip` names the camera, not a selection — the fifth camera
              // verb and the same answer as the other four.
              .turn, .save, .pan, .zoom, .clip,
+             // `tile` and `combine` name no atoms: they act on the
+             // objects a `split` made. `split` does name atoms.
+             .tile, .combine,
              .count:
             return true
         case .show, .hide, .colour, .select, .label, .call, .lookAt,
@@ -171,7 +188,10 @@ public enum Verb: String, CaseIterable, Sendable, Equatable {
              // alanine` resolving to nothing is exactly the dead end the
              // reporter exists for, and a mutation that silently touched no
              // atoms would be the worst of them.
-             .mutate:
+             .mutate,
+             // `split the ligand by chain` naming nothing is a dead end
+             // too.
+             .split:
             return false
         }
     }

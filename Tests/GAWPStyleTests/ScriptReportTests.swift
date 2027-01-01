@@ -81,6 +81,35 @@ struct ScriptReportTests {
                 "an unknown count was reported as a divergence")
     }
 
+    /// **A STATEMENT SAID TWICE IS TWO LINES**, 2027-01-01. The reports
+    /// were keyed by statement and the first kept, so a script asking the
+    /// same thing before and after a change was compared on the first
+    /// asking alone: this pair read "3 statements agree".
+    @Test("a repeated statement is compared each time it is said")
+    func repeated() {
+        let app = ScriptReport.parse("""
+            said     count the atoms near it  354
+            said     count the atoms near it  354
+            said     count the atoms near it  354
+            """)
+        let cli = ScriptReport.parse("""
+            said     count the atoms near it  354
+            said     count the atoms near it  171
+            said     count the atoms near it  354
+            """)
+        #expect(app.count == 3 && cli.count == 3,
+                "parsed \(app.count) and \(cli.count) lines")
+        let d = ScriptReport.divergences(app: app, cli: cli)
+        #expect(d.count == 1, "divergences: \(d)")
+        #expect(d.first?.contains("2nd") == true, "message: \(d)")
+        #expect(d.first?.contains("354") == true
+                    && d.first?.contains("171") == true, "message: \(d)")
+        #expect(ScriptReport.divergences(app: cli, cli: cli).isEmpty)
+        // One binary saying it twice and the other once is a divergence.
+        let once = ScriptReport.parse("said     count the atoms near it  354")
+        #expect(ScriptReport.divergences(app: app, cli: once).count == 2)
+    }
+
     @Test("a statement only one binary reports is a divergence")
     func missingAltogether() {
         let app = Self.lines("applied show the protein as cartoon")

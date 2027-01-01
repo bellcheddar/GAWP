@@ -27,7 +27,10 @@ struct RefusalWiringTests {
 
     @Test("the reason survives the command layer", arguments: [
         ("expand to whole residues", "already means WHOLE residues"),
-        ("split the chains", "draws one structure"),
+        // Was "split the chains", declined as something GAWP does not
+        // do; it is a statement since 2027-01-01 (GRAMMAR.md §7.6). A
+        // split that is not by chain is still declined, with its reason.
+        ("split the file", "into its chains"),
     ])
     func reasonSurvives(_ said: String, _ fragment: String) {
         let got = problem(said)
@@ -40,7 +43,7 @@ struct RefusalWiringTests {
     /// back with no explanation at all.
     @Test("it arrives as refused, not as not-understood", arguments: [
         "expand to whole residues",
-        "split the chains",
+        "split the file",
     ])
     func arrivesAsRefused(_ said: String) {
         let got = problem(said)

@@ -1,4 +1,5 @@
 import Foundation
+import simd
 import GAWPData
 import GAWPGrammar
 
@@ -50,6 +51,15 @@ public enum MutationDispatch {
         /// The parts of the structure the script moved onto other parts,
         /// in script order, each with the fit that moved it.
         public var fits: [Fit] = []
+        /// The objects the script has made and not combined again, as
+        /// they stand after its last statement. Empty when nothing was
+        /// split. See `Objects`.
+        public var objects: [Objects.Part] = []
+        /// Whether a `tile` moved them.
+        public var tiled = false
+        /// The grid's directions when tiled: across, and up. A figure
+        /// that says nothing of its view is shown square to them.
+        public var face: (across: SIMD3<Float>, up: SIMD3<Float>)?
         /// **What was DONE, not inferred from a count.** A substitution of
         /// the same size changes no atom count, so a caller asking "did the
         /// coordinates move" cannot ask arithmetic.
@@ -139,6 +149,13 @@ public enum MutationDispatch {
                 guard let o = st.object,
                       !names.contains(o.text.lowercased()) else { continue }
                 kept.append(st)
+            // **OBJECTS.** A split and a tiling are kept; `combine` takes
+            // every one of them out, as `unalign` takes out an alignment,
+            // and the replay then never makes the move. See `Objects`.
+            case .split where Objects.isSplit(st), .tile:
+                kept.append(st)
+            case .combine:
+                kept.removeAll { $0.verb == .split || $0.verb == .tile }
             case .unalign:
                 guard let who = st.object?.text.lowercased(),
                       let i = kept.lastIndex(where: {
@@ -157,6 +174,45 @@ public enum MutationDispatch {
     /// Whether `st`, an `unalign`, puts back a part of the structure that
     /// a statement in `earlier` moved — asked of a script that does not
     /// hold `st` yet, which is how both callers have it.
+    /// What one `split`, `tile` or `combine` did, coming after `earlier`:
+    /// the whole list replayed from the file with it and without it.
+    public struct Step: Sendable {
+        public let structure: Structure
+        /// What the statement says it did. Empty when it was refused.
+        public let said: [String]
+        public let refused: [String]
+        public let objects: [Objects.Part]
+        /// The grid's directions if the figure is tiled after this step.
+        public var face: (across: SIMD3<Float>, up: SIMD3<Float>)? = nil
+    }
+
+    public static func step(_ st: Statement, after earlier: [Statement],
+                            from pristine: Structure,
+                            loaded: [String] = []) -> Step {
+        let before = apply(earlier, to: pristine, loaded: loaded)
+        let after = apply(earlier + [st], to: pristine, loaded: loaded)
+        if st.verb == .combine {
+            guard before.objects.count >= 2 else {
+                return Step(structure: after.structure, said: [],
+                            refused: ["`combine` NOT APPLIED — nothing "
+                                + "has been split, so there is one "
+                                + "object already."],
+                            objects: after.objects, face: after.face)
+            }
+            return Step(structure: after.structure,
+                        said: ["\(before.objects.count) objects are one "
+                            + "again" + (before.tiled
+                                ? ", back where the file has them" : "")],
+                        refused: [], objects: after.objects, face: after.face)
+        }
+        return Step(structure: after.structure,
+                    said: Array(after.applied.dropFirst(
+                        before.applied.count)),
+                    refused: Array(after.refusals.dropFirst(
+                        before.refusals.count)),
+                    objects: after.objects, face: after.face)
+    }
+
     public static func releases(_ st: Statement, after earlier: [Statement],
                                 loaded: [String]) -> Bool {
         guard st.verb == .unalign else { return false }
@@ -170,8 +226,11 @@ public enum MutationDispatch {
     /// leaves the coordinates the file's.
     public static func concerns(_ statements: [Statement], in s: Structure,
                                 loaded: [String]) -> Bool {
+        // A split moves nothing, and is here so that the caller runs the
+        // replay and hears what it made.
         effective(statements, loaded: loaded).kept.contains {
-            $0.verb == .mutate || within($0, in: s, loaded: loaded) != nil
+            $0.verb == .mutate || $0.verb == .tile || $0.verb == .split
+                || within($0, in: s, loaded: loaded) != nil
         }
     }
 
@@ -183,8 +242,78 @@ public enum MutationDispatch {
         var refusals: [String] = []
         var reports: [Mutation.Report] = []
         var fits: [Fit] = []
+        // The split in force: re-read at each `tile`, not held as atoms,
+        // because a mutation between the two changes the atom list.
+        var split: Statement?
+        var tiled = false
+        var face: (across: SIMD3<Float>, up: SIMD3<Float>)?
+        func parts(of st: Statement, in s: Structure) -> [Objects.Part] {
+            guard let o = st.object,
+                  let sel = try? SelectionEngine(structure: s).resolve(o)
+            else { return [] }
+            return Objects.byChain(sel, in: s)
+        }
 
         for st in effective(statements, loaded: loaded).kept {
+            // One structure's chains. Several loaded structures are each
+            // placed by an alignment, at draw time; laying THOSE out is
+            // not built, and is said here, for both binaries, rather
+            // than half done in one.
+            if st.verb == .split || st.verb == .tile, loaded.count > 1 {
+                refusals.append("`\(st.render())` NOT APPLIED — "
+                    + "\(loaded.count) structures are loaded, and objects "
+                    + "are the chains of one. Each loaded structure is "
+                    + "placed by `align`.")
+                continue
+            }
+            if st.verb == .split {
+                let made = parts(of: st, in: current)
+                guard made.count >= 2 else {
+                    refusals.append("`\(st.render())` NOT APPLIED — "
+                        + (made.isEmpty
+                           ? "`\(st.object?.text ?? "")` is not in this "
+                             + "structure."
+                           : "`\(st.object?.text ?? "")` is one chain, "
+                             + "\(made[0].phrase), and one chain is "
+                             + "already one object."))
+                    continue
+                }
+                split = st
+                applied.append(Objects.said(made)
+                    + " — each addressed as the chain it is")
+                continue
+            }
+            if st.verb == .tile {
+                guard let by = split else {
+                    refusals.append("`tile` NOT APPLIED — there is one "
+                        + "object, and nothing to lay out beside it. "
+                        + "`split atoms by chain` makes an object of "
+                        + "each chain.")
+                    continue
+                }
+                let now = parts(of: by, in: current)
+                guard !tiled, let grid = Objects.grid(now, in: current)
+                else {
+                    if tiled {
+                        refusals.append("`tile` NOT APPLIED — the objects "
+                            + "are already tiled. `combine` puts them "
+                            + "back where the file has them.")
+                    }
+                    continue
+                }
+                for (part, shift) in zip(now, grid.shifts) {
+                    current = current.moving(part.atoms, by: Transform(
+                        rotation: Transform.identity.rotation,
+                        translation: shift))
+                }
+                tiled = true
+                face = (grid.across, grid.up)
+                applied.append("\(now.count) objects on a grid of "
+                    + "\(grid.columns) by \(grid.rows), "
+                    + String(format: "%.1f Å", grid.pitch)
+                    + " centre to centre, across their broadest face")
+                continue
+            }
             if st.verb == .align {
                 guard let w = within(st, in: current, loaded: loaded)
                 else { continue }
@@ -283,7 +412,12 @@ public enum MutationDispatch {
                 refusals.append("`\(st.render())` NOT APPLIED — \(error)")
             }
         }
-        return Outcome(structure: current, applied: applied,
-                       refusals: refusals, reports: reports, fits: fits)
+        var outcome = Outcome(structure: current, applied: applied,
+                              refusals: refusals, reports: reports,
+                              fits: fits)
+        if let split { outcome.objects = parts(of: split, in: current) }
+        outcome.tiled = tiled
+        outcome.face = face
+        return outcome
     }
 }

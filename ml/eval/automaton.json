@@ -102,6 +102,18 @@
           "to" : "afterVerb"
         },
         {
+          "symbol" : "split",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "tile",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "combine",
+          "to" : "afterVerb"
+        },
+        {
           "symbol" : "pan",
           "to" : "afterVerb"
         },
@@ -4543,6 +4555,9 @@
       "turn",
       "save",
       "look along",
+      "split",
+      "tile",
+      "combine",
       "pan",
       "zoom",
       "count",

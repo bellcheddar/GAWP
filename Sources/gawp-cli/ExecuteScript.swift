@@ -310,6 +310,8 @@ func executeScript(_ script: Script, to outPath: String,
     /// from these without the alignment, not because anything is undone.
     var coordinatePristine: Structure?
     var coordinateStatements: [Statement] = []
+    /// The grid's directions while the figure is tiled. See the camera.
+    var tiledFace: (across: SIMD3<Float>, up: SIMD3<Float>)?
     /// Maps the script loaded, by the name it gave them.
     var mapsLoaded: [String: URL] = [:]
 
@@ -1680,6 +1682,38 @@ func executeScript(_ script: Script, to outPath: String,
                 if let memberKey { members[memberKey] = outcome.structure }
                 if loaded?.id == before.id { loaded = outcome.structure }
             }
+        case .split, .tile, .combine:
+            // **OBJECTS**, Marc's decision of 2027-01-01. See `Objects`.
+            // The whole list of coordinate statements is replayed from the
+            // file with this one on the end, which is what makes
+            // `combine` exact and a mutation in between survive it.
+            guard let s = loaded else {
+                print("\(statement.verb.canonical.padding(toLength: 9, withPad: " ", startingAt: 0)) "
+                      + "`\(statement.render())` NOT APPLIED — nothing is "
+                      + "loaded.", to: &stdErr)
+                refusedAloud = true
+                break
+            }
+            let memberKey = memberOrder.first
+            let before = memberKey.flatMap { members[$0] } ?? s
+            if coordinatePristine == nil { coordinatePristine = before }
+            guard let pristine = coordinatePristine else { break }
+            let tag = statement.verb.canonical
+                .padding(toLength: 9, withPad: " ", startingAt: 0)
+            let step = MutationDispatch.step(
+                statement, after: coordinateStatements, from: pristine,
+                loaded: memberOrder)
+            for reason in step.refused {
+                print("\(tag) \(reason)", to: &stdErr)
+                refusedAloud = true
+            }
+            for said in step.said { print("\(tag) \(said)") }
+            if !step.said.isEmpty {
+                tiledFace = step.face
+                coordinateStatements.append(statement)
+                if let memberKey { members[memberKey] = step.structure }
+                if loaded?.id == before.id { loaded = step.structure }
+            }
         case .count:
             // **THE THIRD PATH, wired 2026-12-18.** The app answered a
             // `count` on its card and `gawp-cli count` answered one from
@@ -2029,6 +2063,17 @@ func executeScript(_ script: Script, to outPath: String,
     let up = loaded.flatMap { LoadOrientation.upDirection($0) }
     camera.orient(state.visiblePoints.map { SIMD3($0.x, $0.y, $0.z) },
                   up: up)
+    // **A TILED FIGURE IS SHOWN SQUARE TO ITS GRID.** The line above
+    // chooses from the atoms where they now are, and a grid of objects
+    // is not a molecule: two by two it is as wide as it is tall, and
+    // the four chains of 1BL8 came out in columns, read from the bottom
+    // (2027-01-01, seen in the picture). The grid is laid out across
+    // the objects' broadest face, so that face is what is shown, with
+    // the first object top left.
+    if let face = tiledFace {
+        camera.orientation = simd_quatf(
+            Objects.view(across: face.across, up: face.up))
+    }
     // Framed on the SCREEN extents, not on a bounding sphere: every figure
     // this tool exports is 4:3 (`height = width * 0.75` below), and fitting a
     // sphere to the height left the width mostly empty.

@@ -2722,9 +2722,25 @@ struct ShellView: View {
             // binaries instead of the input.
             let parsed = probe.lines.first.flatMap { try? Canon.parse($0) }
                 ?? (try? Canon.parse(line))
+            // **A COUNT'S NUMBER IS ITS ANSWER, AND WAS NOT ON THE LINE.**
+            // The CLI's line carries it and this one carried nothing, and
+            // the comparison lets a missing number agree with any. So a
+            // count could never tell the two binaries apart — and a count
+            // of what is near a chain is how `parity-objects.gawp` asks
+            // whether a tiling moved the atoms this binary is holding
+            // (2027-01-01). The number is the one the answer gives for
+            // ATOMS, which is what the CLI's line carries: `count the
+            // chains` opens with 7 and is of 3070 atoms, and reading the
+            // opening number had the two disagreeing about a sentence
+            // they agree on. An answer that names no atoms gives none.
+            let counted: Int? = parsed?.verb == .count
+                ? said.firstMatch(of: /(\d+) atoms?\b/)
+                    .flatMap { Int($0.1) }
+                : nil
             print(ScriptReport.Line(outcome: outcome,
                                     statement: parsed?.render() ?? line,
-                                    atoms: atomsAffected(by: parsed)).rendered)
+                                    atoms: atomsAffected(by: parsed)
+                                        ?? counted).rendered)
             // The explanation, on its own line and NOT part of the report.
             // `parity.sh` greps only the four outcome words, so this is
             // visible to a reader and invisible to the comparison -- which
@@ -5728,7 +5744,8 @@ struct ShellView: View {
         // it is a placement, and `MutationDispatch.concerns` leaves it out.
         let lines = scene.scene.script.compactMap { line -> Statement? in
             guard let st = try? Canon.parse(line),
-                  [Verb.mutate, .align, .unalign].contains(st.verb)
+                  [Verb.mutate, .align, .unalign,
+                   .split, .tile, .combine].contains(st.verb)
             else { return nil }
             return st
         }
@@ -5771,8 +5788,22 @@ struct ShellView: View {
             to: pristine, loaded: memberOrder)
         let current = outcome.structure
         let changed = outcome.changed
-        for reason in outcome.refusals { problem(reason) }
-        for said in outcome.applied { note(said) }
+        // **ONLY WHAT IS NEW IS SAID.** Every statement that touches the
+        // coordinates replays all of them, and each replay said all of it
+        // again: a `tile` was answered with the split's line as well as
+        // its own (2027-01-01). What the last replay already said, in the
+        // order it said it, is not said twice.
+        func fresh(_ now: [String], _ then: [String]) -> [String] {
+            var same = 0
+            while same < now.count, same < then.count,
+                  now[same] == then[same] { same += 1 }
+            return Array(now[same...])
+        }
+        for reason in fresh(outcome.refusals, replaySaid.refusals) {
+            problem(reason)
+        }
+        for said in fresh(outcome.applied, replaySaid.applied) { note(said) }
+        replaySaid = (outcome.applied, outcome.refusals)
         lastMutation = outcome.reports.last
         // **WHETHER THESE ATOMS ARE THE FILE'S.** See the guard above: the
         // restore cannot be inferred from a count.
@@ -5792,6 +5823,10 @@ struct ShellView: View {
     /// `applyMutations`, which used to compare atom counts and therefore
     /// missed every same-size substitution.
     @State private var mutationsApplied = false
+    /// What the last replay of the coordinate statements said. See
+    /// `applyMutations`.
+    @State private var replaySaid: (applied: [String], refusals: [String])
+        = ([], [])
 
     /// Everything that has to follow a change of atoms: the ribbon, the
     /// derived annotations and the renderer's own geometry. Shared by the
@@ -9709,6 +9744,9 @@ struct ShellView: View {
         // since task 2.x. The one binary that can spin was the one that
         // said it could not.
         .compute, .spin,
+        // Objects, 2027-01-01: `MutationDispatch` does the work and
+        // `applyMutations` replays it.
+        .split, .tile, .combine,
         // **ALIGN, UNALIGN, COMPARE** — the three verbs that need more than
         // one structure, which the app could not hold until it kept a
         // `StructureSet`. `Aligner`, `Alignment` and `PlacedStructure` have
@@ -11380,6 +11418,34 @@ struct ShellView: View {
                     return
                 }
             }
+            // **A SPLIT, A TILING OR A COMBINING THAT CANNOT BE DONE IS NOT
+            // WRITTEN DOWN.** The coordinates are replayed from the script
+            // (`applyMutations`), so a refused `tile` left in it is refused
+            // again at every replay: the first parity run of these three
+            // had `tile` NOT APPLIED printed under the `split` that came
+            // after it, and the line reported as applied. Asked here,
+            // before the scene sees the statement; what the CLI does by
+            // not keeping it in its list.
+            if [.split, .tile, .combine].contains(st.verb) {
+                guard let pristine else {
+                    problem("`\(st.render())` NOT APPLIED — nothing is "
+                         + "loaded.")
+                    return
+                }
+                let step = MutationDispatch.step(
+                    st, after: scene.scene.script
+                        .compactMap { try? Canon.parse($0) },
+                    from: pristine, loaded: memberOrder)
+                if let reason = step.refused.first {
+                    problem(reason)
+                    return
+                }
+                // `combine` is applied to the list, so the replay has
+                // nothing of it left to report. It is said here.
+                if st.verb == .combine {
+                    for said in step.said { note("combine: \(said)") }
+                }
+            }
             if st.verb == .sharpen, volumeMap == nil {
                 problem("`\(st.render())` NOT APPLIED — no map is loaded. "
                      + "`load refine.mtz as the map` first "
@@ -11516,7 +11582,10 @@ struct ShellView: View {
             // which moves atoms as a mutation replaces them;
             // `applyMutations` asks which, and does nothing for one that
             // is of two loaded structures.
+            // And the objects: a split, a tiling, and the `combine` that
+            // takes both back. See `Objects`.
             return v == .mutate || v == .align || v == .unalign
+                || v == .split || v == .tile || v == .combine
         }) {
             applyMutations()
             if let m = lastMutation {
@@ -11740,6 +11809,7 @@ struct ShellView: View {
         problemDismissed = false
         liveAnswer = nil
         lastTally = nil
+        replaySaid = ([], [])
         actBegan = 0
         pointed = nil
         ribbonColours = []

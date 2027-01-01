@@ -127,6 +127,14 @@ public enum ScriptReport {
         }
     }
 
+    private static func ordinal(_ n: Int) -> String {
+        switch n {
+        case 2: return "2nd"
+        case 3: return "3rd"
+        default: return "\(n)th"
+        }
+    }
+
     /// Where two reports disagree, as sentences.
     ///
     /// **THE ATOM COUNT IS COMPARED ONLY WHEN BOTH SIDES GIVE ONE.** One
@@ -135,8 +143,23 @@ public enum ScriptReport {
     /// check noisy on the day it is most needed.
     public static func divergences(app: [Line], cli: [Line]) -> [String] {
         var out: [String] = []
+        // **A STATEMENT SAID TWICE IS TWO LINES.** This keyed each report
+        // by its statement and kept the first, so a script that asks the
+        // same thing before and after a change — which is what a script
+        // checking a change does — was compared on the first asking alone.
+        // Found 2027-01-01: three identical counts, the middle one 354 in
+        // one report and 171 in the other, and "3 statements agree". The
+        // key is the statement and which time it is.
         let byStatement = { (ls: [Line]) -> [String: Line] in
-            Dictionary(ls.map { ($0.statement, $0) }, uniquingKeysWith: { a, _ in a })
+            var seen: [String: Int] = [:]
+            var out: [String: Line] = [:]
+            for l in ls {
+                let n = seen[l.statement, default: 0] + 1
+                seen[l.statement] = n
+                out[n == 1 ? l.statement
+                           : "\(l.statement)` (asked a \(ordinal(n)) time) `"] = l
+            }
+            return out
         }
         let a = byStatement(app), c = byStatement(cli)
         for statement in Set(a.keys).union(c.keys).sorted() {

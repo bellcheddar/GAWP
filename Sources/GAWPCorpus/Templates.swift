@@ -359,6 +359,29 @@ public enum Templates {
             Template(id: "clip.view.thin",
                      pattern: "clip the view to {closeDistance}",
                      features: ["verb:clip", "mod:toDistance"]),
+            // **THE 28TH, 29TH AND 30TH VERBS, 2027-01-01** (GRAMMAR.md
+            // §7.6).
+            //
+            // `tile` and `combine` are whole statements: one word, one
+            // spelling, and no second context to show. `no vocabulary
+            // item lives in only one template` asks that holding one
+            // template out never removes a word from training, and the
+            // only way to give it that for a one-word statement is the
+            // statement twice. So each is here twice, and that is what
+            // this is — not two contexts.
+            Template(id: "split.chains", pattern: "split atoms by chain",
+                     features: ["verb:split", "mod:byChain"]),
+            Template(id: "split.protein",
+                     pattern: "split the protein by chain",
+                     features: ["verb:split", "mod:byChain"]),
+            Template(id: "tile.objects", pattern: "tile",
+                     features: ["verb:tile"]),
+            Template(id: "combine.objects", pattern: "combine",
+                     features: ["verb:combine"]),
+            Template(id: "tile.objects.again", pattern: "tile",
+                     features: ["verb:tile"]),
+            Template(id: "combine.objects.again", pattern: "combine",
+                     features: ["verb:combine"]),
             Template(id: "look.at.chain", pattern: "look at chain {chain}",
                      features: ["verb:lookAt", "filter:chain"]),
             Template(id: "label.names", pattern: "label chain {chain} with their names",

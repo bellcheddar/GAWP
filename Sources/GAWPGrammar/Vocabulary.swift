@@ -204,6 +204,8 @@ enum Vocab {
         // without either shadowing the other, since neither is a prefix of
         // the other.
         ("turn", .turn), ("save", .save), ("look along", .lookAt),
+        // Separate objects, Marc's decision of 2027-01-01. See `Verb.split`.
+        ("split", .split), ("tile", .tile), ("combine", .combine),
         // **THE CAMERA'S CENTRE AND SCALE, 2026-11-26.** `pan the view to
         // X Y Z` and `zoom the view to N angstroms`. 24 verbs now.
         //

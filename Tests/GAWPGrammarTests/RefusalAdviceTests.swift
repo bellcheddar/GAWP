@@ -41,31 +41,39 @@ struct RefusalAdviceTests {
         #expect(got.contains("nothing to extend"), "\(got)")
     }
 
-    /// **`split the chains` HAS NO OBJECT TO SPLIT INTO.** PyMOL's
-    /// `split_chains` makes one object per chain; GAWP draws ONE structure
-    /// (§1) and selects chains rather than separating them. The words that
-    /// do the job are named.
-    @Test("splitting chains names what addresses them instead", arguments: [
+    /// **`split the chains` HAD NO OBJECT TO SPLIT INTO, AND WAS TOLD
+    /// SO HERE UNTIL 2027-01-01.** This test asserted the advice: GAWP
+    /// draws one structure and selects chains. Marc decided that day to
+    /// build separate objects, so the sentence is a statement now.
+    @Test("splitting chains is a sentence", arguments: [
         "split the chains", "split the chain", "split chains",
     ])
-    func splittingChainsAdvises(_ said: String) {
-        let got = message(said)
-        #expect(got.contains("draws one structure"), "\(got)")
-        #expect(got.contains("colour by chain"), "\(got)")
+    func splittingChains(_ said: String) throws {
+        #expect(try Canon.parse(said).render() == "split atoms by chain")
     }
 
-    /// **THE ADVICE IS SCOPED TO WHAT IT IS ABOUT.** `split the file` is a
-    /// different request and must not be answered with an explanation of
-    /// chains — which it was, until the guard stopped accepting a bare
-    /// article. Same for `extend` with no residue in the sentence.
+    /// **THE ADVICE IS SCOPED TO WHAT IT IS ABOUT.** `extend` with no
+    /// residue in the sentence must not be answered with an explanation
+    /// of residues. (`split the file` stood beside it until `split`
+    /// became a verb; it has its own answer below.)
     @Test("an unrelated request gets the ordinary refusal", arguments: [
-        "split the file",
         "extend the selection",
     ])
     func unrelatedGetsOrdinaryRefusal(_ said: String) {
         let got = message(said)
         #expect(got.contains("is not one of the"),
                 "a sentence got advice meant for another: \(got)")
+    }
+
+    /// `split` does one thing, and a sentence asking it for another is
+    /// told which.
+    @Test("a split that is not by chain names the one that is", arguments: [
+        "split the file", "split the ligand in two",
+    ])
+    func splitSomethingElse(_ said: String) {
+        let got = message(said)
+        #expect(got.contains("split atoms by chain"), "\(got)")
+        #expect(!got.contains("is not one of the"), "\(got)")
     }
 
     /// **AND THE REFUSAL QUOTES THE AUTHOR, NOT THE MACHINE.** The rewrites
@@ -92,7 +100,9 @@ struct RefusalAdviceTests {
     /// a path it would finish into a refusal.
     @Test("neither is a viable prefix", arguments: [
         "expand to whole residues",
-        "split the chains",
+        // `split the chains` stood here until it became a sentence; a
+        // split that is not by chain is still one that finishes nowhere.
+        "split the file",
     ])
     func deadToTheDecoder(_ said: String) {
         let words = said.split(separator: " ").map(String.init)

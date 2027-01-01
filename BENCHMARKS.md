@@ -33397,3 +33397,73 @@ Looked at and left: `colour the surface in orange`, then `hide the
 surface`, against the cartoon alone — 0.3664 of the figure differs. The
 statement says *the surface orange → palette index 26, 3070 atoms*: it
 paints every atom, and the surface takes its colour from them.
+
+## Toward 95 in 100 — 92.8%: a structure's chains as separate objects (not yet in a build)
+
+2027-01-01. Marc's decision that day, and the design, are in `GRAMMAR.md`
+§7.6 and §14.
+
+| | a style off a part | now |
+|---|---|---|
+| understood, of 1098 | 1011 · 92.1% | **1019 · 92.8%** |
+| dead (of those, silent) | 15 (0) | 15 (0) |
+| refused | 72 | 64 |
+| `F323` | 99.4% | 99.7% |
+| `EN` (442) | 88.0% | 88.9% |
+| `PML` (171) | 91.8% | 92.4% |
+| `CXC` (162) | 88.9% | 90.1% |
+
+Eight up, none down, and they are the eight the decision was about: “split
+the chains”, “split the model by chain”, “split the chains into separate
+objects”, “split_chains”, “split chains”, “tile”, “tile the models” and
+“combine the two models”.
+
+Pictures are from the tool at 480 by 360 unless a preset is named; a
+fraction is how much of the figure differs.
+
+| check | result |
+|---|---|
+| `split atoms by chain` on 1ATP | *2 objects: chain E (2899 atoms), chain I (171 atoms)*; the figure unchanged, 0.0000 |
+| …then `tile` | *2 objects on a grid of 2 by 1, 71.7 Å centre to centre, across their broadest face*; 0.1768 of the figure differs |
+| …then `combine` | *2 objects are one again, back where the file has them*; 0.0000 against the untouched figure, and the coordinates equal bit for bit (`ObjectsTests`) |
+| `tile` alone; `combine` alone; a second `tile`; a split of the ligand | each NOT APPLIED with its reason, the figure unchanged |
+| 1BL8, four chains, tiled | a grid of 2 by 2, 63.1 Å; 0.1681 differs |
+| …the first picture of it | **the four in columns, read from the bottom** — the camera chose its view again from the tiled atoms |
+| …now, by the colours of the four quarters | *red teal / magenta green*: chains A, B over C, D. The earlier picture reads *red green / magenta magenta* by the same script |
+| …at the slide preset, 1500 by 1125 | looked at: four chains, apart, the legend and the scale bar clear of them. At 480 by 360 the legend covers part of the left column |
+| the first tiling of 1ATP, with the grid in the file's x and y | looked at: the two chains on a diagonal |
+| the untiled figures, before and after this batch (1ATP, 1BL8) | 0.0000 |
+| the harness, with the tiling made to move nothing | 8 of the 9 sentences dead and silent; restored, all understood |
+| the app, a refused `tile` before a split — first run | the refusal printed again under the split that followed it, and the tiling reported as applied; the app disagreed with the tool |
+| …now | refused before it is written down; both binaries say the same |
+| what is within 5 Å of chain I, through both binaries: before, tiled, combined | 354, 171, 354 atoms in each |
+| …with the app's tiling withheld from its replay | *app touched 419 atoms, cli 171* on the tiled line — the check fails when it should |
+| …my first two attempts at that inversion | the file still agreed. The switch I had thrown decided only whether to replay, and the replay reads the whole script; the app was still tiling |
+| the parity comparison on a statement said three times, the middle answer different | **“3 statements agree”** — it kept the first of a repeated statement. Now one divergence, naming the 2nd time (`ScriptReportTests`) |
+| parity, all 10 scripts, under the stricter comparison | agree (26, 7, 12, 7, 6, 64, 20, 171, 8, 15 statements) |
+| phase 4 audit; phase 1–3 audit | 136 passed, 0 failed — five new; 87 passed, 0 failed |
+| the automaton, regenerated | 15 lines added: the three verbs |
+| `test-fast.sh`, first run | **red: nine tests**, every one a list a new verb has to be added to (the verb count, a template and a help sentence for each, the README's four counts, the session reset, two tests that used the old refusal as their example) — none a defect in what was built |
+| …second run | green: 4061 tests across 8 bundles |
+| the app's window after a tiling | NOT MEASURED — the session is locked. Its atoms are checked above; its camera is not |
+
+**Found on the way, measured, and not changed: the opening camera does not
+show the broadest face.** The spread of a structure's atoms along the three
+axes its routine returns, in Å², and what is left between the first two:
+
+| | across | up | toward the viewer | left between across and up | the widest of x, y, z |
+|---|---|---|---|---|---|
+| 1ATP | 151.4 | 146.5 | 102.2 | −50.5 | 196.4 |
+| 1BL8 | 190.8 | 118.5 | 115.4 | −15.3 | 183.6 |
+| 1BNA | 79.8 | 68.7 | 24.2 | −51.8 | 123.6 |
+| 1CRN | 52.6 | 20.5 | 20.4 | 2.2 | 37.3 |
+| 1HHO | 185.1 | 100.7 | 80.4 | 2.5 | 171.4 |
+
+Principal axes leave nothing between them, and no direction is wider than
+the first. For 1ATP and 1BNA a plain coordinate axis is wider than the one
+called widest. The routine the grid uses is held to both conditions on the
+same five structures (`PrincipalFrameTests`: under a thousandth of the
+first variance left, and no direction on a 5° lattice wider). Every opening
+view comes from the camera's routine, so it is untouched in this batch.
+Asked on the decisions page, Marc answered the same day: correct it, and
+re-make the pictures. That is the next batch.
