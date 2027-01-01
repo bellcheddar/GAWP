@@ -8,6 +8,18 @@
 # took it, and neither refused — and NOT the camera that results: parity
 # has no line for the camera. `LongAxisTests` and `CameraSlabTests` hold
 # the arithmetic.
+#
+# And the projection, the same day: `use the orthographic view` sets a
+# flag on the camera that both binaries' renderers read. Again it is the
+# verdict that is compared; `OrthographicViewTests` measures the rays.
+#
+# **AND A SAVED VIEW AND A LENS, WHICH NO PARITY SCRIPT HAD EVER USED.**
+# Adding the projection above made this the first script to run a
+# `use … view` through both binaries, and parity answered *app said, cli
+# applied*: the app's guard on `use` knew style sheets and nothing else,
+# so it had refused every saved view since 2026-11-25 and every lens since
+# 2026-12-17 as *No style sheet called front view*. The four lines at the
+# end are here so that cannot come back unseen.
 load 1atp.cif
 show the protein as cartoon
 show the ligand as sticks
@@ -18,3 +30,9 @@ clip the view
 clip nothing
 look along the long axis of the protein
 clip the view to residues within 5 Å of the ligand
+use the orthographic view
+use the perspective view
+save the view as front
+turn the view 40 degrees about y
+use the front view
+use the deuteranopia vision

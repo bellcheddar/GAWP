@@ -427,7 +427,14 @@ public enum TracedFigure {
         guard traced.atoms > 0 || traced.triangles > 0 || traced.bonds > 0
         else { throw Refusal.nothingVisible }
         var traceCam = camera
-        traceCam.isOrthographic = false
+        // **PERSPECTIVE UNLESS THE SCRIPT ASKED OTHERWISE.** This line
+        // read `= false` since 2026-11-22, so a traced figure was in
+        // perspective whatever the camera said — and the camera a figure
+        // is handed says orthographic by default, which is why it could
+        // not simply be believed. `statedProjection` is what the script
+        // said, and the tracer's rays are unprojected from the matrix, so
+        // parallel ones need nothing else.
+        traceCam.isOrthographic = camera.statedProjection == .orthographic
         // FRAMED ON THE RIBBON WHEN THERE ARE NO VISIBLE ATOMS. A cartoon's
         // `visiblePoints` is empty, and framing on an empty set points the
         // camera at the origin with nothing in shot.

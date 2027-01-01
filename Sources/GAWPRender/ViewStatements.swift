@@ -394,11 +394,32 @@ public enum ViewStatements {
                 said.append("clip to \(m.operands[0]) Å")
             case .save:
                 guard let name = savedName(of: st) else { continue }
+                // The two names a saved view cannot have, or `use the
+                // orthographic view` would mean two things.
+                if Camera.Projection(viewNamed: name) != nil {
+                    said.append("no view is saved as \(name): that is the "
+                        + "name of a projection, and `use the "
+                        + "\(name.lowercased()) view` asks for it")
+                    continue
+                }
                 saved[name] = camera
                 said.append("save the view as \(name)")
             case .use:
                 guard let name = viewName(of: st) else { continue }
-                guard let c = saved[name] else {
+                // **A PROJECTION, NOT A PLACE.** The camera stays where it
+                // is and the rays change: parallel, so a thing is the same
+                // size near and far and a distance can be compared across
+                // the picture; or converging on the eye.
+                if let projection = Camera.Projection(viewNamed: name) {
+                    camera.use(projection)
+                    said.append(projection == .orthographic
+                        ? "use the orthographic view — parallel rays: a "
+                          + "thing is the same size near and far"
+                        : "use the perspective view — rays that meet at "
+                          + "the eye: a nearer thing is larger")
+                    continue
+                }
+                guard var c = saved[name] else {
                     // **LOUD, because the alternative is a no-op.** `use the
                     // closed view` before any `save the view as closed` is a
                     // typo or a reordered script, and leaving the camera
@@ -407,6 +428,10 @@ public enum ViewStatements {
                     said.append("no view called \(name) has been saved")
                     continue
                 }
+                // A saved view is where the camera was, and the projection
+                // is the figure's: going back to a view does not undo it.
+                c.statedProjection = camera.statedProjection
+                c.isOrthographic = camera.isOrthographic
                 camera = c
                 said.append("use the \(name) view")
             default:

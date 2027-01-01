@@ -176,20 +176,20 @@ struct ForeignCommandTests {
 
     /// PyMOL's fog has no counterpart, so switching it off is answered
     /// and not translated: there is nothing for GAWP to do.
-    /// **THE PROJECTION IS DECLINED, WITH THE TRUE REASON.** A sentence
-    /// for it was written and removed on 2026-12-30: the path tracer
-    /// overrides the camera's flag, so the default figure is in
-    /// perspective whatever a script says, and a line that claimed
+    /// **THE PROJECTION WAS DECLINED UNTIL 2027-01-01, WITH THE TRUE
+    /// REASON.** A sentence for it was written and removed on 2026-12-30:
+    /// the path tracer overrode the camera's flag, so the default figure
+    /// was in perspective whatever a script said, and a line that claimed
     /// otherwise would have been the first translation here that lied.
-    @Test("a projection is declined by name", arguments: [
-        "set orthoscopic, 1", "set orthoscopic, 0", "camera ortho",
+    /// The tracer draws what the script states now
+    /// (`OrthographicViewTests` measures it), so the sentence is said.
+    @Test("a projection is the sentence for it", arguments: [
+        ("set orthoscopic, 1", "use the orthographic view"),
+        ("set orthoscopic, 0", "use the perspective view"),
+        ("camera ortho", "use the orthographic view"),
     ])
-    func projection(_ line: String) {
-        #expect {
-            try ForeignCommand.read(line)
-        } throws: { error in
-            "\(error)".contains("chooses the projection itself")
-        }
+    func projection(_ line: String, _ want: String) throws {
+        #expect(try ForeignCommand.read(line)?.sentences == [want])
     }
 
     /// Both viewers' `move` shifts the model on the screen. GAWP's

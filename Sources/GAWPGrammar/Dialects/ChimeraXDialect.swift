@@ -619,11 +619,16 @@ enum ChimeraXDialect {
 
         case "camera":
             switch r.low {
-            case "ortho", "mono", "perspective":
-                throw refuse("GAWP chooses the projection itself and has no sentence for it "
-                    + "yet: a traced figure — the default, with shadows — is "
-                    + "drawn in perspective, and a rastered one in parallel "
-                    + "projection")
+            case "ortho":
+                r.i += 1
+                guard r.atEnd else { return nil }
+                return ["use the orthographic view"]
+            case "mono", "perspective":
+                // `mono` is ChimeraX's ordinary camera: perspective, one
+                // eye.
+                r.i += 1
+                guard r.atEnd else { return nil }
+                return ["use the perspective view"]
             default:
                 throw refuse("`camera \(r.low ?? "")` is a stereo or "
                     + "headset mode; GAWP has orthographic and "

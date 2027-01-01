@@ -942,6 +942,7 @@ clip the view
 colour the protein by chain
 colour chain E in deep red
 colour chain I in blue
+use the orthographic view
 export at 320x240 as png
 EOF_CL
 check 4.17 "the view is turned down a chain's own long axis" \
@@ -952,6 +953,9 @@ check 4.17 "…a slab is put about the ligand, as thick as it is wide" \
   $G run "$T/4_17cl.gawp" --out "$T/4_17cl.png"
 check 4.17 "…and clipping with no thickness is ten ångströms" \
   "clip to 10 Å" \
+  $G run "$T/4_17cl.gawp" --out "$T/4_17cl.png"
+check 4.17 "a script asks for parallel rays, and is told what they are" \
+  "use the orthographic view — parallel rays: a thing is the same size near and far" \
   $G run "$T/4_17cl.gawp" --out "$T/4_17cl.png"
 check 4.17 "two flat colours between them take a chain legend away" \
   "legend    dropped: 2 flat colours between them" \

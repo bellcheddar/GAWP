@@ -778,16 +778,15 @@ enum PyMOLDialect {
         case "line_width": return try length("line width")
         case "field_of_view": return try length("field of view")
         case "orthoscopic", "ortho":
-            // **NOT TRANSLATED, BECAUSE THE SENTENCE WOULD NOT BE TRUE.**
-            // `use the orthographic view` was written for this on
-            // 2026-12-30 and taken out the same day: the camera has the
-            // flag and the path tracer overrides it, so the default
-            // figure is in perspective whatever the script says.
-            _ = try flag()
-            throw refuse("GAWP chooses the projection itself and has no sentence for it "
-                + "yet: a traced figure — the default, with shadows — is "
-                + "drawn in perspective, and a rastered one in parallel "
-                + "projection")
+            // **TRANSLATED SINCE 2026-12-31, WHEN THE SENTENCE BECAME
+            // TRUE.** `use the orthographic view` was written for this on
+            // 2026-12-30 and taken out the same day: the camera had the
+            // flag and the path tracer overrode it, so the default figure
+            // was in perspective whatever the script said. The tracer
+            // draws what the script states now — two equal atoms 60 Å
+            // apart in depth come out 42 px and 42 px — so it is said.
+            return [try flag() ? "use the orthographic view"
+                               : "use the perspective view"]
         case "ray_opaque_background", "opaque_background":
             // The ground a figure is written on is the export's. Off is
             // a figure with none; on is what a figure already is, and

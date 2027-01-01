@@ -684,6 +684,28 @@ class Bench:
         m = re.match(r"use the (.+) view$", canon[-1], re.I)
         if not m:
             return self.figure(canon)
+        # **A PROJECTION IS NOT A SAVED VIEW.** `use the orthographic
+        # view` changes the rays and leaves the camera where it is, so the
+        # question is whether the picture changed — from the opening
+        # figure, which is in perspective, or from an orthographic one for
+        # the sentence that asks for perspective. Asked of the saved-view
+        # check below it would be scored silent for being right: nothing
+        # saved under that name comes back.
+        if m.group(1).lower() in ("orthographic", "perspective"):
+            other = ("perspective" if m.group(1).lower() == "orthographic"
+                     else "orthographic")
+            lead = list(canon[:-1]) + ["use the %s view" % other]
+            ok_o, rep_o, fig_o = self.run(lead)
+            ok_t, rep_t, fig_t = self.run(lead + canon[-1:])
+            if not (ok_o and ok_t):
+                bad = rep_t if ok_o else rep_o
+                return "declined", (bad[-1] if bad else "did not run")
+            moved = figure_diff.changed_fraction(fig_o, fig_t)
+            if moved > FLOOR:
+                return "did", ("%.1f%% of the figure changed, from the %s "
+                               "view" % (100 * moved, other))
+            return "silent", ("the figure is as it was in the %s view "
+                              "(%.4f%%)" % (other, 100 * moved))
         # **A VIEW HAS TO HAVE BEEN SAVED TO BE USED.** Asked of a script
         # that saved none, `use the front view` says "no view called front
         # has been saved" — correctly — and the sentence is scored dead

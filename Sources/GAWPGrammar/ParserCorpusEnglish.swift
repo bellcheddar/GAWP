@@ -27,10 +27,76 @@ extension Parser {
     /// **BEFORE THE OTHER VIEWERS' WORDS**, which read `set` as a
     /// setting and would take `set the center of rotation` for a colour.
     ///
+    /// The projection a whole sentence asks for, or nil.
+    static func projectionAsked(_ low: [String]) -> String? {
+        var w = low.filter { !["a", "an", "the", "to", "mode"].contains($0) }
+        guard let lead = w.first else { return nil }
+        let ortho: Set<String> = ["orthographic", "orthoscopic", "ortho",
+                                  "orthogonal", "parallel"]
+        let nouns: Set<String> = ["camera", "projection", "view"]
+        var turnedOff = false
+        guard !low.contains("style") else { return nil }
+        switch lead {
+        case "use", "enable", "set", "activate", "want":
+            w.removeFirst()
+        case "switch", "change", "go", "turn":
+            w.removeFirst()
+            if w.first == "into" { w.removeFirst() }
+            // “turn off perspective”, “turn perspective off”, “switch on
+            // orthographic mode”: this runs before those become `hide`
+            // and `show`.
+            if let k = w.firstIndex(where: { $0 == "off" || $0 == "on" }) {
+                turnedOff = w[k] == "off"
+                w.remove(at: k)
+            } else if lead == "turn" {
+                return nil
+            }
+        // “turn off perspective” is `hide perspective` by the time this
+        // runs, and “turn on …” is `show …`.
+        case "show":
+            w.removeFirst()
+        case "hide":
+            w.removeFirst()
+            turnedOff = true
+        case "make":
+            // “make the view orthographic”
+            guard w.count == 3, nouns.contains(w[1]) else { return nil }
+            if ortho.contains(w[2]) { return "orthographic" }
+            return w[2] == "perspective" ? "perspective" : nil
+        case "disable":
+            w.removeFirst()
+            turnedOff = true
+        default:
+            return nil
+        }
+        // What is left is the kind, and then perhaps the noun.
+        guard let kind = w.first, w.count <= 2,
+              w.count == 1 || nouns.contains(w[1]) else { return nil }
+        let asked: String
+        if ortho.contains(kind) {
+            asked = "orthographic"
+        } else if kind == "perspective" {
+            asked = "perspective"
+        } else {
+            return nil
+        }
+        guard turnedOff else { return asked }
+        return asked == "orthographic" ? "perspective" : "orthographic"
+    }
+
     /// The camera turns about what it looks at, so the centre of rotation
     /// is `look at` — as ChimeraX's `cofr` is already read.
     mutating func rewriteCentreOfRotation() {
         let low = t[i...].map(\.lower)
+        // **THE PROJECTION**, 2026-12-31: “use an orthographic camera”,
+        // “switch to parallel projection”, “turn off perspective”. A
+        // whole sentence or nothing, so “use the orthographic style” is
+        // still a style sheet somebody named.
+        if let projection = Self.projectionAsked(low),
+           let said = try? Lexer.tokenise("use the \(projection) view") {
+            t = Array(t[0..<i]) + said
+            return
+        }
         // `show all distances shorter than 3.2 Å between the ligand and
         // the protein`: every pair of atoms within that distance, which
         // is `measure contacts between … within 3.2 Å`.

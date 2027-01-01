@@ -231,6 +231,15 @@ public final class RayTracedTierC {
     }
     nonisolated(unsafe)
     private static var compiled: [ObjectIdentifier: Compiled] = [:]
+    /// **THE CACHE IS SHARED AND WAS NOT GUARDED.** Two tracers made at
+    /// the same moment both found it empty, both compiled, and both wrote
+    /// the dictionary: *-[NSTaggedPointerString count]: unrecognized
+    /// selector*, an uncaught exception from inside `programs(for:)`.
+    /// The app makes its tracers on one thread, so it showed only when
+    /// three tests that trace the same scene started together
+    /// (`OrthographicViewTests`, 2026-12-31). Held across the compile, so
+    /// the second caller waits and takes the first one's programs.
+    private static let compiledLock = NSLock()
 
     private let device: MTLDevice
     private let queue: MTLCommandQueue
@@ -294,6 +303,8 @@ public final class RayTracedTierC {
     /// Compiles the library and the four pipelines, or hands back the
     /// ones this device already has. See `compiled`.
     private static func programs(for device: MTLDevice) throws -> Compiled {
+        compiledLock.lock()
+        defer { compiledLock.unlock() }
         if let c = compiled[ObjectIdentifier(device)] { return c }
         librariesCompiled += 1
         let library = try device.makeLibrary(source: Self.shader, options: nil)

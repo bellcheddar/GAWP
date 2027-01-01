@@ -9804,6 +9804,10 @@ struct ShellView: View {
         for line in echo.lines {
             guard let st = try? Canon.parse(line), st.verb == .use,
                   let raw = st.object?.text else { continue }
+            // A view or a lens is not a sheet. See the submit guard,
+            // which had the same hole.
+            if ViewStatements.viewName(of: st) != nil
+                || VisionStatements.namesAVision(st) { continue }
             let wanted = StyleSheetStore.nameOf(raw)
             // The BUNDLE is searched as well as the working directory,
             // because a shipped app's working directory is `/`. LocateTests
@@ -11380,18 +11384,43 @@ struct ShellView: View {
                      + "(SYMMETRY_MAPS.md §2.1).")
                 return
             }
-            if st.verb == .use, let raw = st.object?.text {
-                let wanted = StyleSheetStore.nameOf(raw)
-                let sheet = StyleSheetStore.find(
-                    wanted, bundle: Bundle.main.resourceURL)
-                let usable = sheet.flatMap { sh in
-                    (try? sh.validate(verbOf: { l in
-                        (try? Canon.parse(l))?.verb.rawValue
-                    })) != nil ? sh : nil
-                }
-                if usable == nil {
-                    problem("No style sheet called \(wanted).")
-                    return
+            // **`use` IS THREE THINGS, AND THIS KNEW ONE.** `use the
+            // Elora style` is a sheet; `use the front view` is a camera
+            // somebody saved; `use the deuteranopia vision` is a lens.
+            // This guard was written on 2026-11-23, when there were only
+            // sheets. Saved views arrived two days later and lenses on
+            // 2026-12-17, each with the exception added to the CLI — and
+            // not here. So in the app all three weeks of them were
+            // answered *No style sheet called front view* and never
+            // reached the script: the view did not come back and the lens
+            // did not go on. No check ran a `use … view` through both
+            // binaries until `parity-axis.gawp` gained the projection on
+            // 2027-01-01, and parity said *app said, cli applied*.
+            //
+            // The order is the CLI's: a view, then a lens, then a sheet.
+            if st.verb == .use, let raw = st.object?.text,
+               ViewStatements.viewName(of: st) == nil {
+                if VisionStatements.namesAVision(st) {
+                    if VisionStatements.lens(of: st) == nil {
+                        problem("`\(st.render())` NOT A LENS — vision is "
+                             + "one of "
+                             + VisionStatements.allNames
+                                .joined(separator: ", "))
+                        return
+                    }
+                } else {
+                    let wanted = StyleSheetStore.nameOf(raw)
+                    let sheet = StyleSheetStore.find(
+                        wanted, bundle: Bundle.main.resourceURL)
+                    let usable = sheet.flatMap { sh in
+                        (try? sh.validate(verbOf: { l in
+                            (try? Canon.parse(l))?.verb.rawValue
+                        })) != nil ? sh : nil
+                    }
+                    if usable == nil {
+                        problem("No style sheet called \(wanted).")
+                        return
+                    }
                 }
             }
         }
@@ -15069,6 +15098,13 @@ struct CanvasWorkspace: View {
         // plus `look at the protein` drew the same molecule clipped on all
         // four edges, with the scale bar stepping 10 Å to 5 Å to say so.
         let box = engine.visibleFrame
+        // **THE PROJECTION IS THE SCRIPT'S, SO IT STARTS UNSAID.** This
+        // camera outlives the walk — it is the one the mouse moves — and
+        // `use the orthographic view` sets a flag on it. Without this, a
+        // script that had the line taken out again (undo, a deleted card)
+        // would stay orthographic, with no sentence saying why.
+        engine.camera.statedProjection = nil
+        engine.camera.isOrthographic = false
         ViewStatements.apply(lines, to: &engine.camera,
                              aspect: box.aspect, padding: box.padding,
                              fit: .sphereAboutPivot, spheres: resolve,

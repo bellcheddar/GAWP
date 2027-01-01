@@ -119,6 +119,34 @@ public struct Camera: Sendable, Equatable {
     /// comparable across the image.
     public var isOrthographic: Bool
 
+    /// **THE PROJECTION THE SCRIPT ASKED FOR, or nil when it asked for
+    /// none** — `use the orthographic view`, 2026-12-31.
+    ///
+    /// `isOrthographic` alone could not carry this, because its value
+    /// when nobody has said anything differs by path and always has: a
+    /// rastered figure starts orthographic, the viewport starts in
+    /// perspective, and a traced figure was FORCED to perspective
+    /// whatever the camera said. So a script that asked had no way to be
+    /// told apart from one that did not. With this set, every path draws
+    /// what was asked; with it nil, each keeps the default it had.
+    public var statedProjection: Projection?
+
+    public enum Projection: String, Sendable, CaseIterable {
+        case orthographic, perspective
+
+        /// The projection a view's name is, if it is one: the two names a
+        /// saved view cannot have.
+        public init?(viewNamed name: String) {
+            self.init(rawValue: name.lowercased())
+        }
+    }
+
+    /// Ask for a projection, on every path.
+    public mutating func use(_ projection: Projection) {
+        statedProjection = projection
+        isOrthographic = projection == .orthographic
+    }
+
     /// **WHERE THE CENTRE OF THE PICTURE IS, when the chrome covers part of
     /// the viewport.**
     ///
@@ -170,6 +198,7 @@ public struct Camera: Sendable, Equatable {
             && a.orientation.vector == b.orientation.vector
             && a.fieldOfView == b.fieldOfView && a.nearPlane == b.nearPlane
             && a.farPlane == b.farPlane && a.isOrthographic == b.isOrthographic
+            && a.statedProjection == b.statedProjection
             // Without this a slab change compares equal to no slab and the
             // engine skips the redraw, so ⌥-scroll would move a number
             // nothing ever drew. `CameraSlabTests.equalityNoticesTheSlab`.

@@ -33204,3 +33204,50 @@ What is not done: partial charges, and a potential sampled at the
 surface's own points rather than once per atom, so the surface is coloured
 in atom-sized patches; an orthographic camera; going back to the opening
 look; renaming a chain.
+
+## Toward 95 in 100 — 91.5%: the projection is something a script says (not yet in a build)
+
+2027-01-01. The design is in `GRAMMAR.md` §14 under the same date.
+
+| | electrostatics drawn | now |
+|---|---|---|
+| understood, of 1098 | 1002 · 91.3% | **1005 · 91.5%** |
+| dead (of those, silent) | 20 (0) | 19 (0) |
+| refused | 76 | 74 |
+| `F323` | 99.4% | 99.4% |
+| `EN` (442) | 87.1% | 87.3% |
+| `PML` (171) | 90.6% | 91.2% |
+| `CXC` (162) | 87.0% | 87.7% |
+
+Three up, none down: “use an orthographic camera”, PyMOL's “set
+orthoscopic, 1” and ChimeraX's “camera ortho”. The verb's own check is
+asked of 720 sentences, three more.
+
+| check | result |
+|---|---|
+| two alpha carbons of 1ATP (residues 263 and 339), 60 Å apart along the view, rastered at 1200×900: orthographic | 55 px and 55 px across; 2369 and 2373 px of area |
+| …perspective | 77 px and 43 px |
+| the same, traced: orthographic | 42 px and 42 px; 1398 and 1397 px |
+| …perspective | 54 px and 35 px |
+| …traced with nothing stated | 54 px and 35 px: the perspective figure, to the blob |
+| the default 1ATP figure, traced: nothing stated against perspective | 0.0000 of the figure differs |
+| …nothing stated against orthographic | 14.4% differs; the orthographic picture looked at — whole, shaded, no artefact |
+| `OrthographicViewTests`, the tracer's two atoms of 1UBQ, by pixel ids | equal within 6% in the orthographic view; the nearer more than 1.4× the farther in perspective and with nothing stated |
+| …with `TracedFigure`'s old line put back | the orthographic test fails; restored, 8 pass |
+| three tests that trace the same scene, started together | an uncaught exception inside the tracer's program cache, twice in two runs; behind a lock, three runs clean |
+| the corpus check, asked of `use the perspective view` and `use the front view` as well | both did: one changes the picture from the orthographic view, the other brings a saved view back |
+| “set field_of_view, 30” | refused still |
+| phase 4 audit; phase 1–3 audit | 126 passed, 0 failed — one new; 87 passed, 0 failed |
+| parity, `parity-axis.gawp` with the two sentences added | **DISAGREE: “app said, cli applied” for both** |
+| …a probe with `use the front view` after a save, and `use the deuteranopia vision` | the same for both of those: the app answered *No style sheet called …* for every view and every lens, and had since they were written (2026-11-25, 2026-12-17) |
+| …after the app's two `use` checks were given the CLI's exceptions | the probe agrees, 6 statements |
+| parity, all 9 scripts | agree (16, 7, 7, 6, 64, 20, 171, 8, 15 statements); `parity-axis.gawp` now holds both projections, a saved view used, and a lens |
+| `test-fast.sh` | RED, three failures of 4009, all one test: `ForeignCommandTests` pinned the three projection commands as declined. It expects the sentences now |
+| …the grammar bundle again, after | 581 tests in 91 suites passed; the other seven bundles passed in the run above (1, 70, 971, 33, 32, 832, 1489) |
+| `spec-statements.sh`; README against the log | pass; “coverage agrees with the README: understood 91.5%” |
+| the app's pictures | NOT MEASURED — the session is locked. The viewport, its settled trace and the export all read the camera this statement sets, through the one `ViewStatements.apply`; none of that was looked at |
+
+What is not done: a field of view the script can set; going back to the
+opening look; renaming a chain; and what “split the chains” and “tile the
+models” should mean in a program with one structure and no objects.
+
