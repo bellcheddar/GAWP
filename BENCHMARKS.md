@@ -33491,3 +33491,22 @@ its answer.
 | the README images and the store screenshots | NOT RE-MADE — they show the old view, and are owed at the next build |
 | the full gate's figure checks | NOT RUN against this yet |
 | the app's window | NOT MEASURED — the session is locked |
+
+## The window had been left in perspective by any view statement (never in a build)
+
+2027-01-01. Found by the full gate, which had not been run since 1.106.
+
+The commit that made the projection sayable (`463099bb`, 2026-12-31)
+reset the app's camera to perspective before each walk of the view
+statements. The viewport opens orthographic, as the tool's camera does,
+so every `look at` and every turn left the window in perspective with no
+sentence asking for it. It was in no build.
+
+| check | result |
+|---|---|
+| the gate's interaction stage on 1UBQ: “the figure is centred on the visible canvas” | **FAIL**, three runs alike: the atoms centre on (841, 538) where the visible canvas centres on (564, 352) |
+| …at 1.106 | ok: (551, 347) |
+| …with the corrected camera taken out again | still failing, (865, 546) — so not the opening view |
+| …on the app built from `040930b4`, then from `463099bb` | ok, then FAIL |
+| …with unsaid meaning orthographic | ok on 1UBQ (523, 338) and on 1CRN (555, 366); 17 of 17 on both |
+| the fast suite, parity and both audits, through all of it | green — none of them opens a window |

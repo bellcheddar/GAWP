@@ -15251,8 +15251,18 @@ struct CanvasWorkspace: View {
         // `use the orthographic view` sets a flag on it. Without this, a
         // script that had the line taken out again (undo, a deleted card)
         // would stay orthographic, with no sentence saying why.
+        //
+        // **UNSAID IS ORTHOGRAPHIC, WHICH IS WHAT THIS VIEWPORT OPENS
+        // WITH** (`Camera(isOrthographic: true)`, twice above, and the
+        // tool's camera the same). This line said `false` from the day
+        // the projection became sayable until 2027-01-01: every walk of
+        // the view statements — any `look at`, any turn — left the window
+        // in perspective with no sentence asking for it. The full gate
+        // found it, as "the figure is centred on the visible canvas"
+        // failing by 277 pt; no unit test could, and the gate had not
+        // been run on the commit that wrote it.
         engine.camera.statedProjection = nil
-        engine.camera.isOrthographic = false
+        engine.camera.isOrthographic = true
         ViewStatements.apply(lines, to: &engine.camera,
                              aspect: box.aspect, padding: box.padding,
                              fit: .sphereAboutPivot, spheres: resolve,
