@@ -33510,3 +33510,20 @@ sentence asking for it. It was in no build.
 | …on the app built from `040930b4`, then from `463099bb` | ok, then FAIL |
 | …with unsaid meaning orthographic | ok on 1UBQ (523, 338) and on 1CRN (555, 366); 17 of 17 on both |
 | the fast suite, parity and both audits, through all of it | green — none of them opens a window |
+
+## The regeneration check had been comparing the encoding, not the picture
+
+2027-01-01. The full gate's `regenerate` stage refused a figure
+regenerated from its own provenance: *9 bytes differ, worst by 247*.
+
+| check | result |
+|---|---|
+| one script, one binary, six renders, each against the first — as the check measured it | 5, 5, 9, 4 and 15 bytes differ; worst by 1, 1, **247, 247, 247** |
+| the same six, pixel by pixel through the other PNG reader in the tree | no channel differs by more than 2 anywhere |
+| what the check was reading | the decompressed image stream: each row's filter type, then the row as differences from its neighbours modulo 256 — where a channel one above its neighbour in one render and one below in the next is a stored 1 against a stored 255 |
+| the same six, with the rows unfiltered first | 2, 2, 3, 1 and 7 bytes differ; worst by 1 every time. The bound is what it was: 64 bytes, none by more than 2 |
+| the new reader against the other one, on a 2161 by 1620 figure | the same 14,003,280 bytes |
+| controls: the cartoon in another colour; one residue added as sticks | refused: 987,798 bytes, worst by 169; 28,474 bytes, worst by 233 |
+
+It had passed since 2026-12-15 because the figure it is run on had no
+such pixel. The opening view changed, and 1UBQ then had one.
