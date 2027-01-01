@@ -33,7 +33,7 @@ struct CorpusEnglishTests {
         ("show the protein only in cartoon mode",
          "show the protein as cartoon"),
         ("show the interfaces between the chains", "show the interface"),
-        ("save just the waters to a file", "export the water"),
+        ("save just the waters to a file", "export the water as pdb"),
         ("the model disappeared, bring it back into view", "look at atoms"),
         ("measure the distance between atom NZ of residue 72 and atom O1B "
          + "of ATP",

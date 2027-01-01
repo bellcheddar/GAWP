@@ -15732,11 +15732,27 @@ struct CanvasWorkspace: View {
         guard let writing = CoordinateWriter.Format(
                 rawValue: format == "mmcif" ? "cif" : format) else {
             onExportRefused("`export as \(format)` NOT WRITTEN — GAWP writes "
-                + "coordinates as `pdb` or `cif`.")
+                + "coordinates as `pdb` or `cif`, and a sequence as `fasta`.")
             return
         }
         // The sentence's own object, then the selection, then everything.
-        let phrase = ExportClause.objectOf(sceneState.script)
+        //
+        // One reading of the statement, the CLI's: `CoordinateExport`.
+        // `the structure` and `the coordinates` are every atom, a file
+        // named in the statement is not an object, and a figure is not
+        // atoms.
+        let stated = sceneState.script.reversed().lazy
+            .compactMap { try? Canon.parse($0) }
+            .first { $0.verb == .export }
+        if let stated, let why = CoordinateExport.refusal(for: stated) {
+            onExportRefused(why)
+            return
+        }
+        let ask = stated.flatMap(CoordinateExport.ask)
+        let phrase: String? = ask.map {
+            $0.object ?? ((stated?.object?.text ?? "").isEmpty
+                              ? sceneState.selected : nil)
+        } ?? ExportClause.objectOf(sceneState.script)
             ?? sceneState.selected
         let selection: Selection
         if let phrase {
@@ -15777,9 +15793,13 @@ struct CanvasWorkspace: View {
         panel.nameFieldStringValue =
             (structureName?.lowercased() ?? structure.id.lowercased())
             + "." + writing.rawValue
-        panel.message = "\(selection.count) atom(s) of "
-            + "\(structure.atomCount) — serials renumbered, author residue "
-            + "numbering kept."
+        panel.message = writing == .fasta
+            ? "\(CoordinateWriter.sequenceLength(structure, selection: selection) ?? 0) "
+              + "residue(s) — a whole chain is written as the entry "
+              + "declares it, unobserved residues included."
+            : "\(selection.count) atom(s) of "
+              + "\(structure.atomCount) — serials renumbered, author residue "
+              + "numbering kept."
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             try text.write(to: url, atomically: true, encoding: .utf8)

@@ -272,7 +272,7 @@ meter shows.
 | **Move it with your hands** | See the table below. Every gesture writes its own line, so a figure you arrived at by hand is still a script you can replay |
 | **Clip into a pocket** | `clip the view to 12 Å` — a slab through the molecule, centred on whatever you are looking at. ⌥-scroll thickens it, ⇧⌥-scroll walks it through the structure, and framing anything clears it |
 | **Mutate** | `mutate residue 45 of chain A to alanine`, built at measured geometry |
-| **Write coordinates out** | `export the ligand as pdb` (or `cif`), to send to somebody |
+| **Write coordinates out** | `export the ligand as pdb` (or `cif`), to send to somebody; `export chain A as fasta` for its sequence |
 | **Export a figure** | At a journal's preset, with resolution, legend and scale bar on the panel: vector where it can be, with the script inside the file |
 | **Save the session** | ⌘S writes the script. Opening it brings the session back |
 | **Undo** | ⌘Z removes the last line and replays the rest, which is exactly what undo means here |
@@ -768,13 +768,13 @@ would type, and the literal commands PyMOL and ChimeraX users already know:
 
 | | | |
 |---|---|---|
-| **understood** | **89.5%** | it parsed, **and GAWP did it** |
-| &nbsp;&nbsp;· of those, a selection resolved | 266 | what it names was found in a real structure |
-| &nbsp;&nbsp;· of those, the verb's own check | 705 | a number came back, the picture moved, a file arrived, a name was bound |
+| **understood** | **90.3%** | it parsed, **and GAWP did it** |
+| &nbsp;&nbsp;· of those, a selection resolved | 273 | what it names was found in a real structure |
+| &nbsp;&nbsp;· of those, the verb's own check | 706 | a number came back, the picture moved, a file arrived, a name was bound |
 | &nbsp;&nbsp;· of those, not checkable here | 12 | each with its reason in the harness output |
-| **refused** | 7.9% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
-| **dead** | **2.6%** | it parsed, and GAWP did not do it |
-| &nbsp;&nbsp;· of those, GAWP said so | 28 | in a line that names what is missing |
+| **refused** | 7.5% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
+| **dead** | **2.3%** | it parsed, and GAWP did not do it |
+| &nbsp;&nbsp;· of those, GAWP said so | 25 | in a line that names what is missing |
 | **silently wrong** | **0** | — |
 
 **One number hides which part moved, so every sentence carries where it
@@ -783,7 +783,7 @@ came from** and the same run reports each origin:
 | origin | n | understood | dead | refused |
 |---|---:|---:|---:|---:|
 | `F323` — one author's sentences; the grammar was tuned on these | 323 | 99.1% | 2 | 1 |
-| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 83.7% | 22 | 50 |
+| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 85.5% | 19 | 45 |
 | `PML` — the literal PyMOL command | 171 | 90.6% | 3 | 13 |
 | `CXC` — the literal ChimeraX command | 162 | 85.2% | 1 | 23 |
 
@@ -1357,7 +1357,7 @@ project thinks it owes next, in roughly the order they matter.
       carry — it had been counted understood because its object matched
       atoms. `make it look nice` is now answered with the press style, and
       says so.
-- [x] **A behavioural check for every verb.** 705 sentences are asked their
+- [x] **A behavioural check for every verb.** 706 sentences are asked their
       verb's own question — a number, a moved picture, a file, a bound name —
       and 12 cannot be asked on a machine with no network and no window.
       `show`, `hide` and `colour` joined them in the build after 1.104: they
@@ -1366,9 +1366,9 @@ project thinks it owes next, in roughly the order they matter.
 - [ ] **The same bands, on other people's sentences — and 95% of all of
       them.** The target, set on 2026-12-30, is for GAWP to do more than 95
       in 100 of the whole 1098-sentence corpus; it is an aim and not a gate,
-      and it stands at 89.5%. Of 442 plain-English sentences drawn from the
-      PyMOL and ChimeraX documentation GAWP does 83.7%, refuses 11.3% and
-      parses-but-does-not-do 5.0%; of the 333 literal commands beside them
+      and it stands at 90.3%. Of 442 plain-English sentences drawn from the
+      PyMOL and ChimeraX documentation GAWP does 85.5%, refuses 10.2% and
+      parses-but-does-not-do 4.3%; of the 333 literal commands beside them
       it does 88.0% — 90.6% of PyMOL's and 85.2% of ChimeraX's. Since 1.105
       a scale takes named colours
       (`colour the protein by B-factor from blue to red`), chains and
@@ -1383,7 +1383,12 @@ project thinks it owes next, in roughly the order they matter.
       in the figure, at the point in the script where it is asked; and
       `align chain B to chain A` fits one chain of a structure onto
       another of the same structure and moves it there, with
-      `unalign chain B` to put it back.
+      `unalign chain B` to put it back; `select the donors`,
+      `select the carboxylates`, `select the first atom of each residue`
+      and `select residues with atom count above 9` are selections; and
+      `export chain I as pdb` in a script writes that chain's atoms — it
+      had written a picture — with `export chain E as fasta` for the
+      sequence.
       What is left is features: going back to the
       opening look (a style sheet is applied over the scene and nothing
       takes one off); and movies, and splitting, renaming and combining

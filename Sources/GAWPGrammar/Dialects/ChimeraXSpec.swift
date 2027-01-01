@@ -261,9 +261,24 @@ struct ChimeraXSpec {
 
     static func attribute(_ value: String, level: Character,
                           in tok: String) throws -> FSel {
+        // `::num_atoms>=10`: the one residue attribute GAWP has a filter
+        // for. Whole numbers, so `>=10` is `above 9` exactly — the filter
+        // is strict — and not the rounding it is for a B-factor.
+        if level == ":" {
+            for op in [">=", "<=", ">", "<"] {
+                guard let r = value.range(of: op) else { continue }
+                guard value[value.startIndex..<r.lowerBound].lowercased()
+                        == "num_atoms",
+                      let n = Int(value[r.upperBound...]) else { break }
+                let bound = op == ">=" ? n - 1 : (op == "<=" ? n + 1 : n)
+                return .property("with atom count "
+                    + (op.hasPrefix(">") ? "above" : "below") + " \(bound)")
+            }
+        }
         guard level == "@" else {
             throw ForeignRefusal(why: "`\(tok)` tests a residue or model "
-                + "attribute, and GAWP's filters are on atoms")
+                + "attribute, and GAWP's filters are on atoms (it reads "
+                + "`::num_atoms>=10`)")
         }
         // `@@display`: the atoms that are drawn. GAWP's word for it is
         // what the script's hides have left; see `SelectionEngine.onShow`.

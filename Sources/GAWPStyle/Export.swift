@@ -490,11 +490,18 @@ public struct ExportClause: Sendable, Equatable {
                let p = JournalPreset(rawValue: page) {
                 preset = p
             }
+            var stated = false
             for m in st.modifiers where m.kind == .asName {
                 guard let operand = m.operands.first else { continue }
                 if formats.contains(operand.lowercased()) {
                     format = operand.lowercased()
+                    stated = true
                 }
+            }
+            // `export the water to wat.pdb`: the file's name says it, and
+            // no `as` does. Read as `png`, it was a picture.
+            if !stated, let atoms = CoordinateExport.ask(st) {
+                format = atoms.format.rawValue
             }
         }
         return ExportClause(preset: preset, format: format,

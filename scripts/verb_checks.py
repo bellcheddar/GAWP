@@ -833,7 +833,87 @@ class Bench:
             return "declined", no
         return "silent", "the frame %.0f s in is the frame at rest" % at
 
-    def file(self, canon):
+    # **AN EXPORT OF ATOMS IS CHECKED BY ITS ATOMS.** `export chain I as
+    # pdb` was scored on a file arriving, and a file did: a PNG of the
+    # whole figure. Five sentences passed on it until 2026-12-31.
+    ATOMS = re.compile(r"\bas (pdb|cif|mmcif|fasta)\b|\.(pdb|cif|fasta)\b",
+                       re.I)
+
+    @staticmethod
+    def atoms_in(path, ext):
+        """How many atoms (or residues, for a sequence) a file holds."""
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            lines = fh.read().splitlines()
+        if ext == "fasta":
+            if not lines or not lines[0].startswith(">"):
+                return 0
+            return sum(len(ln) for ln in lines if not ln.startswith(">"))
+        return sum(1 for ln in lines if ln.startswith(("ATOM", "HETATM")))
+
+    def written_atoms(self, canon):
+        """(extension, count, report) of the atoms file a script writes."""
+        before = set(os.listdir(self.dir))
+        ok, report, _ = self.run(canon, out=None, page=False)
+        made = [f for f in self.new_files(before) if not f.endswith(".gawp")]
+        found = None
+        for name in made:
+            path = os.path.join(self.dir, name)
+            ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+            if ext in ("pdb", "cif", "fasta") and found is None:
+                found = (ext, self.atoms_in(path, ext))
+            os.remove(path)
+        others = [f for f in made if not f.endswith((".pdb", ".cif", ".fasta"))]
+        return found, others, ok, report
+
+    def atoms_file(self, canon):
+        hit = self.ATOMS.search(canon[-1])
+        # No format named: the structure is a PDB, the sequence a FASTA.
+        want = (hit.group(1) or hit.group(2)).lower() if hit else (
+            "fasta" if "sequence" in canon[-1].lower() else "pdb")
+        want = "cif" if want == "mmcif" else want
+        found, others, ok, report = self.written_atoms(canon)
+        if found is None:
+            no = self.declined(self.fresh(report))
+            if no or not ok:
+                return "declined", (no or (report[-1] if report
+                                           else "did not run"))
+            return "silent", ("the sentence asks for %s and no %s arrived%s"
+                              % (want, want, ("; %s did" % ", ".join(others))
+                                 if others else ""))
+        ext, count = found
+        if ext != want:
+            return "silent", "the sentence asks for %s and a %s arrived" % (
+                want, ext)
+        if count == 0:
+            return "silent", "the %s that arrived holds nothing" % ext
+        unit = "residues" if ext == "fasta" else "atoms"
+        # A part is fewer than the whole; the whole is what
+        # `export the structure` writes to the same format.
+        low = canon[-1].lower()
+        whole = any(w in low for w in ("the structure", "the coordinates",
+                                       "the sequence as")) \
+            or low.strip() == "export the sequence"
+        key = "atoms-" + ext
+        if key not in self._base:
+            every, _, _, _ = self.written_atoms(
+                ["export the structure as %s" % ext])
+            self._base[key] = every[1] if every else 0
+        total = self._base[key]
+        if not whole and total and count >= total:
+            return "silent", ("the sentence names a part and the %s holds "
+                              "all %d %s" % (ext, count, unit))
+        if whole and total and count != total:
+            return "silent", ("the sentence names the whole and the %s "
+                              "holds %d of %d %s" % (ext, count, total, unit))
+        return "did", "a %s arrived holding %d %s%s" % (
+            ext, count, unit, "" if whole else " of %d" % total)
+
+    def file(self, canon, pre=()):
+        if self.ATOMS.search(canon[-1]) or canon[-1].lower().strip() in (
+                "export the structure", "export the sequence"):
+            # `the selection` is the ligand the bench selects, as it is
+            # for every other sentence that needs one.
+            return self.atoms_file(list(pre) + canon)
         low = canon[0].lower()
         if any(w in low for w in ("the structure", "the session",
                                   "the coordinates")):
@@ -1266,7 +1346,7 @@ class Bench:
         elif kind == "spin":
             verdict, why = self.spin(canon)
         elif kind == "file":
-            verdict, why = self.file(canon)
+            verdict, why = self.file(canon, pre)
         elif kind == "binding":
             verdict, why = self.binding(canon)
         else:

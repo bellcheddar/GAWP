@@ -27,6 +27,11 @@ public enum CoordinateWriter {
 
     public enum Format: String, Sendable, CaseIterable {
         case pdb, cif
+        /// **THE SEQUENCE, 2026-12-31.** Not coordinates, and written by
+        /// the same sentence — `export chain E as fasta` — for the same
+        /// reason `pdb` is: the object says which atoms and the format
+        /// says what is written about them.
+        case fasta
     }
 
     /// What PDB's fixed columns cannot hold, in the words the user needs.
@@ -86,7 +91,97 @@ public enum CoordinateWriter {
             return pdb(s, selection: selection, title: title)
         case .cif:
             return cif(s, selection: selection, title: title)
+        case .fasta:
+            return try fasta(s, selection: selection, title: title)
         }
+    }
+
+    /// How many residues a FASTA of this selection would hold, for the
+    /// line that says what was written. Nil when it would hold none.
+    public static func sequenceLength(_ s: Structure,
+                                      selection: Selection) -> Int? {
+        let n = records(s, selection: selection)
+            .reduce(0) { $0 + $1.letters.count }
+        return n > 0 ? n : nil
+    }
+
+    private struct Record {
+        let chain: String
+        let letters: [Character]
+        let header: String
+    }
+
+    /// One record a chain, in the order the file has them.
+    ///
+    /// **A WHOLE CHAIN IS WRITTEN WHOLE.** When every residue of a chain
+    /// that has atoms is in the selection, the record is the chain's
+    /// sequence as the entry declares it — the residues the crystal did
+    /// not resolve included, because “the sequence of chain E” is the
+    /// protein's and not the model's. The header says how many were not
+    /// observed. A part of a chain is written as the part, and the header
+    /// says which.
+    ///
+    /// A residue with no one-letter code is `X`. Water, ligands and ions
+    /// are not in a sequence and are left out.
+    private static func records(_ s: Structure,
+                                selection: Selection) -> [Record] {
+        var selected = Set<Int>()
+        for a in selection.atomIndices {
+            selected.insert(Int(s.atoms.residueIndex[a]))
+        }
+        var out: [Record] = []
+        for chain in s.chains {
+            let polymer = chain.residues.filter {
+                s.residues[$0].labelSeqID != nil
+            }
+            guard !polymer.isEmpty else { continue }
+            let observed = polymer.filter { s.residues[$0].isObserved }
+            let mine = polymer.filter(selected.contains)
+            guard !mine.isEmpty else { continue }
+            let whole = observed.allSatisfy(selected.contains)
+            let written = whole ? polymer : mine
+            let letters = written.map {
+                Aligner.oneLetter(s.residues[$0].compID) ?? "X"
+            }
+            var header = ">\(s.id.uppercased())_\(chain.authAsymID) "
+            if whole {
+                header += "chain \(chain.authAsymID), \(written.count) residues"
+                let missing = polymer.count - observed.count
+                if missing > 0 {
+                    header += ", \(missing) not observed in the structure"
+                }
+            } else {
+                func number(_ r: Int) -> String {
+                    s.residues[r].authSeqID.map(String.init) ?? "?"
+                }
+                header += "chain \(chain.authAsymID), residues "
+                    + "\(number(written.first!))-\(number(written.last!)), "
+                    + "\(written.count) of \(polymer.count)"
+            }
+            out.append(Record(chain: chain.authAsymID, letters: letters,
+                              header: header))
+        }
+        return out
+    }
+
+    private static func fasta(_ s: Structure, selection: Selection,
+                              title: String?) throws -> String {
+        let all = records(s, selection: selection)
+        guard !all.isEmpty else {
+            throw Refusal(reason: "nothing selected is a residue of a "
+                + "protein or a nucleic acid, so there is no sequence to "
+                + "write. Water, ligands and ions have none.")
+        }
+        var lines: [String] = []
+        for r in all {
+            lines.append(r.header)
+            var k = 0
+            while k < r.letters.count {
+                lines.append(String(r.letters[k..<min(k + 60, r.letters.count)]))
+                k += 60
+            }
+        }
+        return lines.joined(separator: "\n") + "\n"
     }
 
     // MARK: - PDB

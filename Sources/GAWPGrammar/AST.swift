@@ -300,6 +300,14 @@ public enum Entity: String, Sendable, Equatable, CaseIterable {
     /// the first thing you check in a new fold — and GAWP could not say the
     /// word.
     case disulfides = "the disulfides"
+    /// **THE ATOMS A HYDROGEN BOND IS MADE WITH, AND THE CARBOXYLATES**,
+    /// 2026-12-31. PyMOL has `donors` and `acceptors` and the reader
+    /// already turned them into these words; nothing resolved them, and
+    /// as literal names they could not stand on the right of an `and`
+    /// (“select the donors and the acceptors”).
+    case donors = "the donors"
+    case acceptors = "the acceptors"
+    case carboxylates = "the carboxylates"
     /// **THE CHAIN ENDS.** `the N terminus` and `the C terminus`, which
     /// every figure of a construct labels and which had no spelling.
     case nTerminus = "the N terminus"
@@ -443,6 +451,9 @@ public enum Entity: String, Sendable, Equatable, CaseIterable {
         case .ligand: return "the ligand"
         case .heteroatoms: return "heteroatoms"
         case .disulfides: return "the disulfides"
+        case .donors: return "the donors"
+        case .acceptors: return "the acceptors"
+        case .carboxylates: return "the carboxylates"
         case .nTerminus: return "the N terminus"
         case .cTerminus: return "the C terminus"
         case .cofactor: return "the cofactor"

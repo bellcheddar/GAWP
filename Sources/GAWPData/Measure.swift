@@ -479,7 +479,7 @@ public enum Measure {
     /// nitrogens as acceptors only hid its interaction with Asp113, which is
     /// the single most important contact in the 2RH1 paper. The criteria line
     /// declares the assumption so a reader can discount it.
-    private static func isDonor(_ s: Structure, _ atom: Int) -> Bool {
+    static func isDonor(_ s: Structure, _ atom: Int) -> Bool {
         let r = s.residue(ofAtom: atom)
         let name = s.atomName(atom)
         if name == "N", r.compID != "PRO", Aligner.oneLetter(r.compID) != nil { return true }
@@ -497,7 +497,7 @@ public enum Measure {
         return z == 7 || z == 8
     }
 
-    private static func isAcceptor(_ s: Structure, _ atom: Int) -> Bool {
+    static func isAcceptor(_ s: Structure, _ atom: Int) -> Bool {
         let r = s.residue(ofAtom: atom)
         let name = s.atomName(atom)
         if (name == "O" || name == "OXT"), Aligner.oneLetter(r.compID) != nil { return true }

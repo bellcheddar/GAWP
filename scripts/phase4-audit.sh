@@ -875,6 +875,37 @@ check 4.17 "…and unalign puts them back" \
   "chain B — put back where the file has it" \
   $G run "$T/4_17wa.gawp" --out "$T/4_17wa.png"
 
+# **AN EXPORT OF ATOMS WRITES ATOMS.** 2026-12-31. `export chain I as pdb` in
+# a script wrote a PNG of the whole figure and no coordinates. Chain I of
+# 1ATP is 171 atoms and its sequence 20 residues; chain E's sequence is 350,
+# 14 of them with no atoms. No `--export`: nothing is drawn, so no page.
+cat > "$T/4_17ce.gawp" <<'EOF_CE'
+load fixtures/cif/1atp.cif
+select the ligand
+export chain I as pdb
+export the selection to 4_17ce_site.cif
+export chain E as fasta
+EOF_CE
+check 4.17 "a chain exported as pdb is that chain's atoms" \
+  "4_17ce.pdb  171 atom(s) of \`chain I\`, pdb" \
+  $G run "$T/4_17ce.gawp"
+check 4.17 "…the selection goes to the file the statement names" \
+  "4_17ce_site.cif  31 atom(s) of \`selection\`, cif" \
+  $G run "$T/4_17ce.gawp"
+check 4.17 "…a sequence is the chain's, unobserved residues and all" \
+  "4_17ce.fasta  350 residue(s) of \`chain E\`, fasta" \
+  $G run "$T/4_17ce.gawp"
+check 4.17 "…and the pdb on disk holds 171 atoms and no picture was drawn" \
+  "171 0" \
+  sh -c "echo \$(grep -c '^ATOM\|^HETATM' '$T/4_17ce.pdb') \$(ls '$T' | grep -c '4_17ce.*png')"
+cat > "$T/4_17cf.gawp" <<'EOF_CF'
+load fixtures/cif/1atp.cif
+export the figure as pdb
+EOF_CF
+check 4.17 "a figure is not atoms, and the run says so" \
+  "is not atoms" \
+  $G run "$T/4_17cf.gawp"
+
 # §1.4's reference register: `call that the site`, then style the name. Four
 # statements passed in silence and the figure showed none of them.
 # §5.3's pronouns. `label them` failed with "nothing in this structure is

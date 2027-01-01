@@ -49,7 +49,7 @@ public enum FigureFormat: String, Sendable, CaseIterable {
     /// pdb` would have parsed, been read as the default `png`, and written a
     /// PICTURE — the silent wrong answer this file was created to stop, one
     /// release after it was created to stop it.
-    public static let coordinates = ["pdb", "cif", "mmcif"]
+    public static let coordinates = ["pdb", "cif", "mmcif", "fasta"]
 
     /// Whether a requested format writes coordinates rather than a figure.
     public static func isCoordinates(_ format: String) -> Bool {

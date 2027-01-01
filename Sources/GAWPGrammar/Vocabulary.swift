@@ -532,6 +532,43 @@ enum Vocab {
         ("hetatms", .heteroatoms), ("hetatm", .heteroatoms),
         // **DISULPHIDES AND THE CHAIN ENDS**, 2026-11-27. Each parsed as a
         // literal name before today and selected nothing.
+        ("the donors", .donors), ("donors", .donors),
+        ("the hydrogen bond donors", .donors),
+        ("hydrogen bond donors", .donors),
+        ("the hydrogen-bond donors", .donors),
+        ("hydrogen-bond donors", .donors),
+        ("the h-bond donors", .donors), ("h-bond donors", .donors),
+        ("the acceptors", .acceptors), ("acceptors", .acceptors),
+        ("the hydrogen bond acceptors", .acceptors),
+        ("hydrogen bond acceptors", .acceptors),
+        ("the hydrogen-bond acceptors", .acceptors),
+        ("hydrogen-bond acceptors", .acceptors),
+        ("the h-bond acceptors", .acceptors), ("h-bond acceptors", .acceptors),
+        ("the carboxylates", .carboxylates), ("carboxylates", .carboxylates),
+        ("the carboxylate groups", .carboxylates),
+        ("carboxylate groups", .carboxylates),
+        ("the carboxyl groups", .carboxylates),
+        ("carboxyl groups", .carboxylates),
+        // And each in the singular: `PluralCoverageTests`. A noun that
+        // answers to one number only is a sentence somebody types and
+        // is told names nothing.
+        ("the donor", .donors), ("donor", .donors),
+        ("the hydrogen bond donor", .donors),
+        ("hydrogen bond donor", .donors),
+        ("the hydrogen-bond donor", .donors),
+        ("hydrogen-bond donor", .donors),
+        ("the h-bond donor", .donors), ("h-bond donor", .donors),
+        ("the acceptor", .acceptors), ("acceptor", .acceptors),
+        ("the hydrogen bond acceptor", .acceptors),
+        ("hydrogen bond acceptor", .acceptors),
+        ("the hydrogen-bond acceptor", .acceptors),
+        ("hydrogen-bond acceptor", .acceptors),
+        ("the h-bond acceptor", .acceptors), ("h-bond acceptor", .acceptors),
+        ("the carboxylate", .carboxylates), ("carboxylate", .carboxylates),
+        ("the carboxylate group", .carboxylates),
+        ("carboxylate group", .carboxylates),
+        ("the carboxyl group", .carboxylates),
+        ("carboxyl group", .carboxylates),
         ("the disulfides", .disulfides), ("disulfides", .disulfides),
         ("the disulphides", .disulfides), ("disulphides", .disulfides),
         ("the disulfide bridges", .disulfides),
@@ -1318,7 +1355,7 @@ enum Vocab {
     /// `mmcif` is a spelling of `cif`; both are accepted and the canonical
     /// one is `cif`, which is what the file extension is.
     static let formats: Set<String> = ["png", "pdf", "svg", "tiff",
-                                       "pdb", "cif", "mmcif"]
+                                       "pdb", "cif", "mmcif", "fasta"]
 
     // MARK: Properties for `colour by` / `with <property>`
 

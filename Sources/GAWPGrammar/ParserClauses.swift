@@ -78,6 +78,24 @@ extension Parser {
             // `with ipTM below 0.7` is a filter; `with cyan carbons` is a modifier.
             if let c2 = peek(2), Vocab.comparators.contains(c2.lower) { return "with" }
             if let c2 = peek(2), c2.lower == "above" || c2.lower == "below" { return "with" }
+            // **`with atom count above 9`: A PROPERTY OF TWO WORDS**,
+            // 2026-12-31. The comparator is one token further on, so the
+            // clause was not a filter and — the failure described below —
+            // became a decoration: `select residues with atom count above
+            // 9` selected all 3,070 atoms, and so did `above 9000`.
+            //
+            // ANY two words, not only those two. `with banana count above
+            // 9` selected everything as well, and a property nobody has
+            // is for the engine to refuse by name (“this structure
+            // carries no banana count values”), not for the grammar to
+            // wave through as a decoration.
+            if let a = peek(1), a.kind == .word,
+               !Vocab.articles.contains(a.lower),
+               let b = peek(2), b.kind == .word,
+               let c3 = peek(3),
+               Vocab.comparators.contains(c3.lower) || c3.lower == "between" {
+                return "with"
+            }
             // **AND THE SAME SENTENCE WITH AN ARTICLE IN IT — 2026-12-25.**
             //
             // The comparator sits at `peek(2)` only when the property is
@@ -1642,11 +1660,24 @@ extension Parser {
         if let phrase = matchPhrase(Vocab.properties.filter { $0.contains(" ") }) {
             return Vocab.propertyDisplay[phrase] ?? phrase
         }
+        // How many atoms a residue has. A filter's property and not a
+        // colour's, so it is named here and not in `Vocab.properties`,
+        // which is the list `colour by` offers.
+        if let phrase = matchPhrase(["atom count"]) { return phrase }
         let key = c.lower
         if let display = Vocab.propertyDisplay[key] { i += 1; return display }
         // The VOCABULARY'S spelling, not the typist's: `by Chain` was
         // written into the script with its capital.
         if Vocab.properties.contains(key) { i += 1; return key }
+        // Two words and then a comparator: both are the property's name.
+        // See the `with` case in `filterAhead`, which is what lets such a
+        // clause reach here.
+        if c.kind == .word, let b = peek(1), b.kind == .word,
+           let cmp = peek(2),
+           Vocab.comparators.contains(cmp.lower) || cmp.lower == "between" {
+            i += 2
+            return c.raw + " " + b.raw
+        }
         // Multi-word properties and acronyms keep their author capitalisation.
         if c.kind == .word { i += 1; return c.raw }
         throw GrammarError.expected("a property", got: c.raw)

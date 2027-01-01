@@ -56,6 +56,10 @@ public enum ImpliedExport {
     }
 
     static func isFigure(_ st: Statement) -> Bool {
+        // An export of atoms is not an export of a picture. Before
+        // 2026-12-31 `export chain I as pdb` passed this test, so the
+        // script “asked for a figure” and got one.
+        if CoordinateExport.ask(st) != nil { return false }
         let object = (st.object?.text ?? "").lowercased()
         return !["structure", "session", "coordinates", "sequence"]
             .contains { object.contains($0) }

@@ -3671,10 +3671,15 @@ extension Parser {
         if at == 1, subject.raw.contains("."),
            let ext = subject.raw.split(separator: ".").last.map(String.init),
            Vocab.formats.contains(ext.lowercased()) {
+            // `save 1atp.pdb` is the STRUCTURE: a pdb is written from
+            // atoms. It read `export the figure as pdb` until 2026-12-31,
+            // which nothing could carry out, and a PNG was written.
+            let atoms = ["pdb", "cif", "mmcif", "fasta"]
+                .contains(ext.lowercased())
             t.replaceSubrange(i..<min(i + 2, t.count),
                               with: [word("export"), word("the"),
-                                     word("figure"), word("as"),
-                                     word(ext.lowercased())])
+                                     word(atoms ? "structure" : "figure"),
+                                     word("as"), word(ext.lowercased())])
         }
     }
 

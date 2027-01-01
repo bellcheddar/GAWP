@@ -362,6 +362,18 @@ public struct SelectionEngine {
                 ?? ((inSequence || (rankingProperty != nil
                                     && count.superlative != nil)) ? 1 : 0)
             if n > 0 {
+                // **`the first atom of each residue`**, 2026-12-31: the
+                // first, in every one of them. The filter that names the
+                // group passes everything (see `reference`), and the count
+                // is taken within each.
+                if inSequence, np.entity != .chains,
+                   let group = np.filters.lazy
+                    .flatMap(\.operands)
+                    .compactMap({ Self.eachOf[$0.lowercased()] }).first,
+                   !(np.entity == .residues && group == .residues) {
+                    return inEach(group, base, take: n, of: np.entity,
+                                  fromTheEnd: count.superlative == "the last")
+                }
                 if inSequence {
                     return inFileOrder(base, take: n, of: np.entity,
                                        fromTheEnd:
@@ -386,6 +398,61 @@ public struct SelectionEngine {
     /// entry per model for each, and `the first 10 residues` of 1D3Z must
     /// not be residue 1 ten times. Every copy of a chosen residue is
     /// selected, so the answer is the same residues in every model.
+    /// The names that mean “within every one of these”, and what the
+    /// one is. `the first atom of each residue`, `the last residue in
+    /// every chain`.
+    static let eachOf: [String: Entity] = [
+        "each residue": .residues, "every residue": .residues,
+        "each chain": .chains, "every chain": .chains,
+    ]
+
+    /// The first (or last) `n` atoms or residues of `base` within each
+    /// residue or chain, in the order the file has them.
+    private func inEach(_ group: Entity, _ base: Selection, take n: Int,
+                        of entity: Entity, fromTheEnd: Bool) -> Selection {
+        let s = structure
+        func residue(_ atom: Int) -> Int { Int(s.atoms.residueIndex[atom]) }
+        // **A CHAIN IS WHAT `chain E` MEANS: the author's.** The file
+        // splits chain E of 1ATP into five — the protein, two ions, the
+        // ATP and the water — and grouping on those made `the last 2
+        // atoms of every chain` twelve atoms of a structure with two
+        // chains. Each of the file's pieces is keyed to the first piece
+        // carrying the same author name.
+        var firstWithName: [String: Int] = [:]
+        let authorChain: [Int] = s.chains.indices.map { c in
+            let name = s.chains[c].authAsymID
+            if let first = firstWithName[name] { return first }
+            firstWithName[name] = c
+            return c
+        }
+        func groupKey(_ atom: Int) -> Int {
+            let r = residue(atom)
+            guard group == .chains, r >= 0, r < s.residues.count
+            else { return r }
+            let c = s.residues[r].chainIndex
+            return c >= 0 && c < authorChain.count ? authorChain[c] : c
+        }
+        // Per group, the units in file order: atoms, or residues.
+        var units: [Int: [Int]] = [:]
+        var seen: [Int: Set<Int>] = [:]
+        for a in base.atomIndices {
+            let g = groupKey(a)
+            let unit = entity == .residues ? residue(a) : a
+            if seen[g, default: []].insert(unit).inserted {
+                units[g, default: []].append(unit)
+            }
+        }
+        var keep: [Int: Set<Int>] = [:]
+        for (g, list) in units {
+            keep[g] = Set(fromTheEnd ? list.suffix(n) : list.prefix(n))
+        }
+        return s.selection { a in
+            guard base.contains(a) else { return false }
+            let unit = entity == .residues ? residue(a) : a
+            return keep[groupKey(a)]?.contains(unit) ?? false
+        }
+    }
+
     private func inFileOrder(_ base: Selection, take n: Int, of entity: Entity,
                              fromTheEnd: Bool) -> Selection {
         let s = structure
@@ -911,6 +978,38 @@ public struct SelectionEngine {
                     + list + ". Say which one")
             }
 
+        case .donors:
+            // **THE RULE `measure the hydrogen bonds` USES, and not a
+            // second one.** A selection of donors that the bond finder
+            // would not donate from is two answers to one question. So a
+            // ligand's N and O are both donor and acceptor here too, for
+            // the reason given there: its hydrogens are not known.
+            return s.selection { Measure.isDonor(s, $0) }
+
+        case .acceptors:
+            return s.selection { Measure.isAcceptor(s, $0) }
+
+        case .carboxylates:
+            // The carbon and its two oxygens: the side chains of aspartate
+            // and glutamate, and the end of a chain that has its second
+            // oxygen in the file. By name, from the residue — a ligand's
+            // carboxylate needs its chemistry, which is not read.
+            return s.selection { i in
+                let r = s.residue(ofAtom: i)
+                let name = s.atomName(i)
+                switch r.compID {
+                case "ASP" where ["CG", "OD1", "OD2"].contains(name):
+                    return true
+                case "GLU" where ["CD", "OE1", "OE2"].contains(name):
+                    return true
+                default:
+                    break
+                }
+                guard ["C", "O", "OXT"].contains(name),
+                      Aligner.oneLetter(r.compID) != nil else { return false }
+                return r.atoms.contains { s.atomName($0) == "OXT" }
+            }
+
         case .disulfides:
             // **GEOMETRY, BECAUSE A CIF'S BOND TABLE IS OPTIONAL.**
             //
@@ -1250,7 +1349,8 @@ public struct SelectionEngine {
     /// table is asked.
     static let atomBearingTargets: Set<Entity> = [
         .protein, .ligand, .cofactor, .water, .metals, .sheets, .helices,
-        .loops, .smallMolecules, .heteroatoms, .disulfides, .nTerminus,
+        .loops, .smallMolecules, .heteroatoms, .disulfides, .donors,
+        .acceptors, .carboxylates, .nTerminus,
         .cTerminus, .nucleicAcid, .sidechains, .backbone, .hydrogens,
         .pocket, .interface,
         // The four nouns of 2026-12-18. All four ARE atoms, so all four can
@@ -1283,6 +1383,9 @@ public struct SelectionEngine {
         "the solvent": .water, "solvent": .water,
         "the heteroatoms": .heteroatoms, "heteroatoms": .heteroatoms,
         "the disulfides": .disulfides, "disulfides": .disulfides,
+        "the donors": .donors, "donors": .donors,
+        "the acceptors": .acceptors, "acceptors": .acceptors,
+        "the carboxylates": .carboxylates, "carboxylates": .carboxylates,
         "the disulphides": .disulfides, "disulphides": .disulfides,
         "the n terminus": .nTerminus, "the c terminus": .cTerminus,
         "sidechains": .sidechains, "backbone": .backbone,
@@ -2309,6 +2412,14 @@ public struct SelectionEngine {
         switch name {
         case "B-factor", "pLDDT": values = s.atoms.bFactor
         case "occupancy":         values = s.atoms.occupancy
+        case "atom count":
+            // Of the residue the atom is in: every atom of a residue
+            // carries its residue's count, so the residue's mean is the
+            // count and `atoms with atom count above 9` is the atoms of
+            // such residues.
+            values = (0..<s.atomCount).map {
+                Float(s.residue(ofAtom: $0).atoms.count)
+            }
         // SASA IS COMPUTED, NOT CARRIED.
         //
         // `select residues with SASA above 50` threw *"this structure
@@ -2551,6 +2662,10 @@ public struct SelectionEngine {
         let lower = text.lowercased()
 
         if let n = boundName(lower) { return n }
+
+        // `of each residue`, `in every chain`: all of them. What it means
+        // is in the count it is written with — see `inEach`.
+        if Self.eachOf[lower] != nil { return s.selection { _ in true } }
 
         // **WHAT IS ON SHOW.** See `onShow`. Ahead of everything else: no
         // structure has a chain, a component or a motif called `visible`,

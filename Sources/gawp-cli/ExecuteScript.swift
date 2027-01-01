@@ -192,7 +192,12 @@ func executeScript(_ script: Script, to outPath: String,
                    // `TransparentGround`. Given a box, this run draws the
                    // same figure on BLACK, hands back the frame before any
                    // ink pass or furniture touches it, and writes nothing.
-                   matte: MatteBox? = nil) throws {
+                   matte: MatteBox? = nil,
+                   // **A SCRIPT THAT WRITES ATOMS AND NO PICTURE.** The
+                   // statements run — loads, mutations, fits, selections —
+                   // the coordinate exports are written, and nothing is
+                   // rendered. See `CoordinateExport`.
+                   atomsOnly: Bool = false) throws {
     // A figure with no ground is a PNG's to carry: a PDF or an SVG has a
     // page, and a TIFF written here has no alpha.
     let transparentGround = matte == nil
@@ -1525,41 +1530,71 @@ func executeScript(_ script: Script, to outPath: String,
                       to: &stdErr)
                 refusedAloud = true
             }
-        case .export where (statement.object?.text ?? "")
-                              .lowercased().contains("structure"):
-            // **COORDINATES, which `gawp-cli write` has written all along.**
-            // `CoordinateWriter` is in `GAWPData` and reached from the app
-            // and from that subcommand; a script asking for the same thing
-            // got silence. The format comes from the sentence, the path
-            // from the figure's own, and `CoordinateWriter.Refusal` is
-            // printed rather than swallowed — PDB's fixed columns cannot
-            // hold every structure and saying so is the point of it.
-            guard let s = loaded else { break }
-            let asked = statement.modifiers
-                .first { $0.kind == .asName }?.operands.first?.lowercased()
-            let ext = (asked == "cif" || asked == "mmcif") ? "cif" : "pdb"
-            guard let format = CoordinateWriter.Format(rawValue: ext)
+        case .export where CoordinateExport.ask(statement) != nil:
+            // **ATOMS, AND NOT A PICTURE.** `export the structure as pdb`
+            // was the only form of this a script could run: the branch
+            // tested for the word “structure”, and `export chain I as pdb`
+            // fell past it to the figure, which was written and reported
+            // as written. See `CoordinateExport`.
+            //
+            // The object is resolved where the statement stands — the
+            // selection, a name, what is on show — by the engine `count`
+            // uses. The path is the one the statement names, beside the
+            // figure, or else the figure's own name with the format's
+            // extension. `CoordinateWriter.Refusal` is printed rather than
+            // swallowed: PDB's fixed columns cannot hold every structure
+            // and saying so is the point of it.
+            guard let s = loaded, let ask = CoordinateExport.ask(statement)
             else { break }
-            let target = (outPath as NSString)
-                .deletingPathExtension + "." + ext
-            var engine = SelectionEngine(structure: s)
-            engine.rankingProperty = nil
+            if let why = CoordinateExport.refusal(for: statement) {
+                print("structure \(why)", to: &stdErr)
+                refusedAloud = true
+                break
+            }
+            let current = memberOrder.first.flatMap { members[$0] } ?? s
+            let ext = ask.format.rawValue
+            let folder = (outPath as NSString).deletingLastPathComponent
+            let target: String
+            if let named = ask.path {
+                target = (named as NSString).isAbsolutePath || folder.isEmpty
+                    ? named
+                    : (folder as NSString).appendingPathComponent(named)
+            } else {
+                target = (outPath as NSString).deletingPathExtension + "." + ext
+            }
             do {
-                let everything = try engine.resolve(
-                    Canon.parse("select atoms").object!)
+                let which = try CoordinateExport.atoms(
+                    ask, after: openingLook
+                        + Array(script.statements[..<statementIndex]),
+                    in: current)
+                guard which.count > 0 else {
+                    print("structure `\(statement.render())` NOT WRITTEN — "
+                          + "`\(ask.object ?? "")` selects no atoms, and an "
+                          + "empty file is not a file anybody wants.",
+                          to: &stdErr)
+                    refusedAloud = true
+                    break
+                }
                 let text = try CoordinateWriter.text(
-                    s, selection: everything, as: format, title: s.id)
+                    current, selection: which, as: ask.format,
+                    title: current.id)
                 try text.write(toFile: target, atomically: true,
                                encoding: .utf8)
-                print("structure \(target)  \(everything.count) atom(s), "
-                      + "\(format.rawValue) · no path was given, so the "
-                      + "figure's own named it")
+                let held = ask.format == .fasta
+                    ? "\(CoordinateWriter.sequenceLength(current, selection: which) ?? 0) residue(s)"
+                    : "\(which.count) atom(s)"
+                print("structure \(target)  \(held)"
+                      + (ask.object.map { " of `\($0)`" } ?? "")
+                      + ", \(ext)"
+                      + (ask.path == nil
+                         ? " · no path was given, so the figure's own named it"
+                         : ""))
             } catch let r as CoordinateWriter.Refusal {
                 print("structure REFUSED — \(r.reason)", to: &stdErr)
                 refusedAloud = true
             } catch {
-                print("structure could not write \(target): \(error)",
-                      to: &stdErr)
+                print("structure `\(statement.render())` NOT WRITTEN — "
+                      + "\(error)", to: &stdErr)
                 refusedAloud = true
             }
         case .mutate:
@@ -1765,6 +1800,7 @@ func executeScript(_ script: Script, to outPath: String,
     if frozenBindings > 0 {
         print("provenance \(frozenBindings) frozen binding(s) after execution")
     }
+    if atomsOnly { return }
 
     // THE FIRST MEMBER IS THE PRIMARY, and it must be the one whose name
     // the build is given.

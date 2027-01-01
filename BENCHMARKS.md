@@ -33029,3 +33029,80 @@ CA atoms and is 13.95 Å over 66.
   them are not seen. Seen in the 1HVR pictures.
 - **Not fixed:** a range on the target side (`… to residues 1 to 50 in
   chain A`) does not parse; the target of `align` is one phrase.
+
+## Toward 95 in 100 — 90.3%: seven selections, and an export of atoms that writes atoms (not yet in a build)
+
+2026-12-31, the fourth cluster of Marc's “Do them all” and the first of
+the small ones. The design is in `GRAMMAR.md` §14 under the same date, in
+two rows.
+
+| | one chain onto another | now |
+|---|---|---|
+| understood, of 1098 | 983 · 89.5% | **991 · 90.3%** |
+| dead (of those, silent) | 28 (0) | 25 (0) |
+| refused | 87 | 82 |
+| `F323` | 99.1% | 99.1% |
+| `EN` (442) | 83.7% | 85.5% |
+| `PML` (171) | 90.6% | 90.6% |
+| `CXC` (162) | 85.2% | 85.2% |
+
+Eight up, none down: “select the neighbors of the ligand”, “extend the
+selection by one bond”, “select the donors and the acceptors”, “select
+the first atom of each residue”, “broaden the selection”, “select the
+carboxylate groups”, “select the residues with 10 or more atoms” and
+“save the sequence of chain E as FASTA”. The verb's own check is asked of
+706 sentences, one more.
+
+**Found on the way, and worth more than the eight.** In a script run by
+the command line, “export chain I as pdb” wrote a PNG of the whole figure
+and no coordinates, and reported `wrote`. Five corpus sentences had been
+scored as done on that PNG arriving. They are still understood — and now
+on the atoms in the file. Two sentences that selected everything,
+whatever they said, now select what they say or are refused by name.
+
+### The selections, on 1ATP
+
+Every count is the file's, taken by a script that shares no code with the
+reader (`awk` over `_atom_site`, or a twenty-line Python parse of it).
+
+| sentence | selected | the file says |
+|---|---|---|
+| the first atom of each residue | 462 | 462 residues with atoms |
+| residues with atom count above 9 | 891 | 891 atoms in residues of more than nine |
+| residues with atom count below 5 | 193 | 193 |
+| residues with atom count below 2 | 105 | 105 — the water and the two ions |
+| residues with atom count above 9000 | 0 | 0; it had been all 3,070 |
+| the carboxylates | 141 | 141 |
+| the donors / the acceptors / either | 654 / 672 / 1,138 | every reported hydrogen bond runs from one to the other |
+| the last 2 atoms of every chain | 4 | two chains, E and I; grouped on the file's seven pieces of them it was 12 |
+| “residues with banana count above 9” | refused: “this structure carries no banana count values” | it had selected all 3,070 |
+
+### The exports, on 1ATP
+
+| script line | written | the file says |
+|---|---|---|
+| export chain I as pdb | 171 atoms, chain I only | 171 atoms with author chain I |
+| export the water to wat.pdb | `wat.pdb`, 103 atoms | 103 water atoms |
+| export the selection to site.cif, after “select the ligand” | 31 atoms | ATP is 31 atoms |
+| export the structure as pdb | 3,070 atoms | 3,070 |
+| export chain E as fasta | 350 residues, header “14 not observed in the structure” | `_entity_poly_seq` declares 350 for the entity; letter for letter the same |
+| export the structure as fasta | two records, 350 and 20 | 350 and 20; the same |
+| export the water as fasta | refused: water has no sequence | |
+| “export the figure as pdb” | refused: a figure is not atoms | it had written a PNG |
+| no page given, only atoms asked for | the atoms, and no picture | it had printed `ok` and written nothing |
+
+| check | result |
+|---|---|
+| the new unit tests (chemistry, atom count, each, bonded, the export's reading, FASTA) | pass |
+| the harness's export check, with the export made to ignore its object | five sentences go dead: “the sentence names a part and the pdb holds all 3070 atoms”; restored, they pass |
+| phase 4 audit | 117 passed, 0 failed — five of them new, run end to end through the command line |
+| phase 1–3 audit | 87 passed, 0 failed |
+| parity, app against command line, 8 scripts | all agree (7, 7, 6, 64, 20, 171, 8, 15 statements) |
+| `test-fast.sh`, first run | RED, five failures: the automaton export was stale; one expectation was the old picture-export reading; three were mine — the new nouns had no singular, and I had given “extend the selection to whole residues” a second spelling that two committed tests already pinned |
+| `test-fast.sh`, after | 3961 tests passed across 8 bundles |
+| `spec-statements.sh`; README against the log | pass; “coverage agrees with the README: understood 90.3%” |
+| the app's ⌘E path for an export of atoms | compiled; NOT MEASURED — the session is locked |
+
+What is not done: target-side residue ranges; “narrow the selection”; a
+bond list for “bonded to” in place of 2 Å, which misses a disulphide; and
+a FASTA from a PDB file with no SEQRES is the observed residues only.

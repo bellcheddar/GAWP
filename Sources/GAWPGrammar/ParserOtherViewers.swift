@@ -663,6 +663,40 @@ extension Parser {
             }
         }
 
+        // ── atoms written out: `save the selection as a PDB file` ───────
+        //
+        // The tail names a FORMAT that is written from atoms, so the
+        // sentence is `export <those atoms> as <format>`. Before
+        // 2026-12-31 `save the selection as a PDB file` was read by the
+        // naming rule below as `call the selection a PDB file`, and it
+        // named the selection “a PDB file”. `the sequence of chain E` is
+        // chain E: the format says a sequence is what is written.
+        var writesAtoms = false
+        if ["save", "write", "export"].contains(verb), t.count - after >= 2 {
+            var k = t.count - 1
+            if ["file", "format"].contains(t[k].lower) { k -= 1 }
+            if k > after,
+               ["pdb", "cif", "mmcif", "fasta"].contains(t[k].lower) {
+                let format = t[k].lower
+                var p = k - 1
+                if p > after, ["a", "an", "the"].contains(t[p].lower) { p -= 1 }
+                if p >= after, ["to", "as", "in"].contains(t[p].lower) {
+                    var what = Array(t[after..<p])
+                    if let f = what.first, ["just", "only"].contains(f.lower) {
+                        what.removeFirst()
+                    }
+                    if what.count > 3,
+                       what.prefix(3).map(\.lower) == ["the", "sequence", "of"] {
+                        what.removeFirst(3)
+                    }
+                    t.replaceSubrange(i..<t.count,
+                                      with: Parser.ws("export") + what
+                                          + Parser.ws("as " + format))
+                    writesAtoms = true
+                }
+            }
+        }
+
         // ── views: PyMOL's `view key, store` and `view key, recall` ─────
         let viewNouns: Set<String> = ["view", "scene", "orientation",
                                       "viewpoint"]
@@ -727,7 +761,7 @@ extension Parser {
         }
 
         // ── naming what is selected ─────────────────────────────────────
-        if verb == "rename" || verb == "save",
+        if verb == "rename" || verb == "save", !writesAtoms,
            has(["the", "selection"], at: after), after + 2 < t.count {
             var name = Array(t[(after + 2)...])
             if let f = name.first, ["to", "as"].contains(f.lower) {

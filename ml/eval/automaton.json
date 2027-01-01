@@ -368,6 +368,182 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "the donors",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "donors",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the hydrogen bond donors",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hydrogen bond donors",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the hydrogen-bond donors",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hydrogen-bond donors",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the h-bond donors",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "h-bond donors",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the acceptors",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "acceptors",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the hydrogen bond acceptors",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hydrogen bond acceptors",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the hydrogen-bond acceptors",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hydrogen-bond acceptors",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the h-bond acceptors",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "h-bond acceptors",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the carboxylates",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "carboxylates",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the carboxylate groups",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "carboxylate groups",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the carboxyl groups",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "carboxyl groups",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the donor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "donor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the hydrogen bond donor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hydrogen bond donor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the hydrogen-bond donor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hydrogen-bond donor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the h-bond donor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "h-bond donor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the acceptor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "acceptor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the hydrogen bond acceptor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hydrogen bond acceptor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the hydrogen-bond acceptor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hydrogen-bond acceptor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the h-bond acceptor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "h-bond acceptor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the carboxylate",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "carboxylate",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the carboxylate group",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "carboxylate group",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the carboxyl group",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "carboxyl group",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "the disulfides",
           "to" : "afterEntity"
         },
@@ -1595,6 +1771,182 @@
         },
         {
           "symbol" : "hetatm",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the donors",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "donors",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the hydrogen bond donors",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hydrogen bond donors",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the hydrogen-bond donors",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hydrogen-bond donors",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the h-bond donors",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "h-bond donors",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the acceptors",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "acceptors",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the hydrogen bond acceptors",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hydrogen bond acceptors",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the hydrogen-bond acceptors",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hydrogen-bond acceptors",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the h-bond acceptors",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "h-bond acceptors",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the carboxylates",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "carboxylates",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the carboxylate groups",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "carboxylate groups",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the carboxyl groups",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "carboxyl groups",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the donor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "donor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the hydrogen bond donor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hydrogen bond donor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the hydrogen-bond donor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hydrogen-bond donor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the h-bond donor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "h-bond donor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the acceptor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "acceptor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the hydrogen bond acceptor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hydrogen bond acceptor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the hydrogen-bond acceptor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "hydrogen-bond acceptor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the h-bond acceptor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "h-bond acceptor",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the carboxylate",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "carboxylate",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the carboxylate group",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "carboxylate group",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the carboxyl group",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "carboxyl group",
           "to" : "afterEntity"
         },
         {
@@ -3777,6 +4129,50 @@
       "het atoms",
       "hetatms",
       "hetatm",
+      "the donors",
+      "donors",
+      "the hydrogen bond donors",
+      "hydrogen bond donors",
+      "the hydrogen-bond donors",
+      "hydrogen-bond donors",
+      "the h-bond donors",
+      "h-bond donors",
+      "the acceptors",
+      "acceptors",
+      "the hydrogen bond acceptors",
+      "hydrogen bond acceptors",
+      "the hydrogen-bond acceptors",
+      "hydrogen-bond acceptors",
+      "the h-bond acceptors",
+      "h-bond acceptors",
+      "the carboxylates",
+      "carboxylates",
+      "the carboxylate groups",
+      "carboxylate groups",
+      "the carboxyl groups",
+      "carboxyl groups",
+      "the donor",
+      "donor",
+      "the hydrogen bond donor",
+      "hydrogen bond donor",
+      "the hydrogen-bond donor",
+      "hydrogen-bond donor",
+      "the h-bond donor",
+      "h-bond donor",
+      "the acceptor",
+      "acceptor",
+      "the hydrogen bond acceptor",
+      "hydrogen bond acceptor",
+      "the hydrogen-bond acceptor",
+      "hydrogen-bond acceptor",
+      "the h-bond acceptor",
+      "h-bond acceptor",
+      "the carboxylate",
+      "carboxylate",
+      "the carboxylate group",
+      "carboxylate group",
+      "the carboxyl group",
+      "carboxyl group",
       "the disulfides",
       "disulfides",
       "the disulphides",

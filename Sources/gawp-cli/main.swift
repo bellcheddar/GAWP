@@ -831,7 +831,31 @@ do {
             args.append(JournalPreset.natureSingle.rawValue)
         }
 
-        if let i = args.firstIndex(of: "--export") {
+        // **A SCRIPT THAT ASKS FOR ATOMS AND NO PICTURE**, 2026-12-31.
+        // `export chain I as pdb` and nothing else: no page is needed,
+        // because nothing is drawn, and none is asked for. Before this
+        // the run printed `ok` and wrote nothing — or, given a page,
+        // wrote a PNG of the whole figure and no coordinates.
+        let atomsOnly = !args.contains("--export")
+            && !rest.contains("--dry-run")
+            && script.statements.contains { CoordinateExport.ask($0) != nil }
+            && ImpliedExport.path(for: script, scriptAt: path) == nil
+        if atomsOnly {
+            let request = ExportRequest(
+                preset: .natureSingle,
+                composedWidthMillimetres:
+                    JournalPreset.natureSingle.widthMillimetres,
+                labelPoints: [], dpi: nil, contents: [.cartoon])
+            // Names the coordinate files and is never itself written.
+            let beside = (path as NSString).deletingPathExtension + ".png"
+            try executeScript(script, to: flagValue("--out") ?? beside,
+                              plan: try Exporter.plan(request),
+                              preset: .natureSingle,
+                              figure: FigureAppearance(),
+                              stamp: ScriptStamp(locale: script.locale,
+                                                 authoredWith: nil),
+                              atomsOnly: true)
+        } else if let i = args.firstIndex(of: "--export") {
             // `args` THROUGHOUT, not `rest`. I appended the script's preset
             // to a local copy and then matched against the original, so the
             // preset was found by index and read from the wrong array —
@@ -1488,7 +1512,7 @@ do {
         guard let format = CoordinateWriter.Format(
                 rawValue: out.pathExtension.lowercased() == "mmcif"
                     ? "cif" : out.pathExtension.lowercased()) else {
-            print("error: write needs a .pdb or .cif output path, not "
+            print("error: write needs a .pdb, .cif or .fasta output path, not "
                   + "`.\(out.pathExtension)`", to: &stdErr)
             exit(2)
         }

@@ -125,6 +125,89 @@ extension Parser {
             }
         }
 
+        // **FOUR SELECTIONS IN OTHER WORDS**, 2026-12-31.
+        //
+        // `the neighbors of X` is PyMOL's `neighbor`: what is bonded to X
+        // and is not X. The PyMOL reader already writes that as `atoms
+        // within 2 Å of X not in X` — past every bond to a first-row atom
+        // and short of every contact — and the English is given the same
+        // sentence, so the two cannot disagree. Only as the whole object
+        // of a `select`: X is written twice, and a clause after it would
+        // be written twice with it.
+        if low.first == "select" {
+            for lead in [["the", "neighbors", "of"], ["the", "neighbours", "of"],
+                         ["neighbors", "of"], ["neighbours", "of"],
+                         ["the", "atoms", "bonded", "to"],
+                         ["atoms", "bonded", "to"]]
+            where low.count > lead.count + 1
+                && Array(low[1...lead.count]) == lead {
+                let x = Array(t[(i + 1 + lead.count)...])
+                let both = Parser.ws("not in") + x
+                // Lexed, not split on spaces: `2 Å` is a measure, one
+                // token with a value, and as two words it is not a
+                // distance.
+                guard let within = try? Lexer.tokenise("atoms within 2 Å of")
+                else { break }
+                t = Array(t[0...i]) + within + x + both
+                return
+            }
+        }
+        // One bond further out, and up to whole residues.
+        let saidAll = low.joined(separator: " ")
+        for verb in ["extend", "expand", "grow"]
+        where saidAll == "\(verb) the selection by one bond"
+            || saidAll == "\(verb) the selection by 1 bond" {
+            guard let line = try? Lexer.tokenise(
+                "select atoms within 2 Å of the selection") else { break }
+            t = Array(t[0..<i]) + line
+            return
+        }
+        if ["broaden the selection", "widen the selection"]
+            .contains(saidAll) {
+            // The sentence `extend the selection to whole residues` has
+            // always been written as. Not `residues of the selection`,
+            // which is the atoms of the selection and no more: `of`
+            // narrows, and `in` here widens.
+            //
+            // My first version wrote `residues within 0 Å of the
+            // selection` and took `extend the selection to whole
+            // residues` with it — the same atoms, and a second spelling
+            // of a sentence two committed tests already pinned.
+            t = Array(t[0..<i]) + Parser.ws("select residues in selection")
+            return
+        }
+        // `residues with 10 or more atoms`: the count is a filter's
+        // property, and the filter has `above` and `below`, both strict.
+        for at in low.indices where low[at] == "with" {
+            let rest = Array(low[(at + 1)...])
+            var means: (take: Int, comparator: String, bound: Int)?
+            if rest.count >= 4, let n = Int(rest[0]), rest[1] == "or",
+               rest[3] == "atoms" {
+                if rest[2] == "more" { means = (4, "above", n - 1) }
+                if rest[2] == "fewer" || rest[2] == "less" {
+                    means = (4, "below", n + 1)
+                }
+            }
+            if rest.count >= 4, rest[0] == "at", rest[3] == "atoms",
+               let n = Int(rest[2]) {
+                if rest[1] == "least" { means = (4, "above", n - 1) }
+                if rest[1] == "most" { means = (4, "below", n + 1) }
+            }
+            if rest.count >= 4, rest[1] == "than", rest[3] == "atoms",
+               let n = Int(rest[2]) {
+                if rest[0] == "more" { means = (4, "above", n) }
+                if rest[0] == "fewer" || rest[0] == "less" {
+                    means = (4, "below", n)
+                }
+            }
+            guard let m = means, let clause = try? Lexer.tokenise(
+                "with atom count \(m.comparator) \(m.bound)")
+            else { continue }
+            t = Array(t[0..<(i + at)]) + clause
+                + Array(t[(i + at + 1 + m.take)...])
+            return
+        }
+
         // **A FIGURE WITH NO GROUND, however it is asked for.** `render
         // the image with a transparent background`, `save a transparent
         // background image`, `make the background transparent`, `use a
@@ -414,8 +497,16 @@ extension Parser {
             var what = Array(t[(i + 2)...])
             let tail = what.map(\.lower).suffix(3)
             if Array(tail) == ["to", "a", "file"] { what.removeLast(3) }
+            // `as pdb`, because a file of atoms is what was asked for
+            // and without a format this is `export the water`, which is
+            // a PICTURE: the sentence was scored as done for months on a
+            // PNG of the whole figure arriving.
+            let formatted = what.contains {
+                ["pdb", "cif", "mmcif", "fasta"].contains($0.lower)
+            }
             if !what.isEmpty {
-                put("export", then: what)
+                put("export", then: what
+                    + (formatted ? [] : Parser.ws("as pdb")))
                 return
             }
         }
