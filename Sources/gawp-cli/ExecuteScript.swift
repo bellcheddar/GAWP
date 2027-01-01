@@ -1519,7 +1519,8 @@ func executeScript(_ script: Script, to outPath: String,
                     print("compare     -> RMSD \(rmsd) Å over "
                           + "\(al.countedAtoms) · chains \(pairs) "
                           + "[\(Aligner.today())] · reported only, "
-                          + "coordinates unmoved (`align` moves them)")
+                          + "coordinates unmoved (`align` moves them) · "
+                          + al.asLoadedClause)
                     frozenBindings += 1
                 } catch {
                     print("compare   \(statement.render()) NOT RUN — "

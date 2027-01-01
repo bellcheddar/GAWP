@@ -1421,6 +1421,10 @@ project thinks it owes next, in roughly the order they matter.
       they had been answered with every van der Waals contact, 86 where
       there are 22 — and PyMOL's whole-conformer selection is
       `select conformer A`.
+      A comparison reports the RMSD as loaded beside the fitted one,
+      which is what “without fitting” asks for, and a PyMOL line in a
+      script file carries the notes about how it was read, as it
+      always has when typed.
       What is left is features: movies, renaming, and objects of several
       loaded structures, which Marc has asked to be built and not only
       declined.

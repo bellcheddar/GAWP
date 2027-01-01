@@ -5,6 +5,16 @@ public enum Canon {
     /// is not PyMOL or ChimeraX. A recognised line GAWP has no sentence
     /// for is thrown as a refusal that names the dialect.
     public static func foreign(_ input: String) throws -> [String]? {
+        try foreignReading(input)?.sentences
+    }
+
+    /// The same, with what the dialect had to say about how it read the
+    /// line. **THE NOTES WERE READ BY THE COMMAND BAR AND BY NOTHING
+    /// ELSE**, 2027-01-01: a `.pml` line in a script file came through
+    /// `foreign` above, which returned the sentences and let the notes
+    /// fall — so "PyMOL's cutoff of 3.2 Å is not carried over" was said
+    /// to a person typing and not to a person running the same line.
+    static func foreignReading(_ input: String) throws -> ForeignReading? {
         do {
             guard let reading = try ForeignCommand.read(input) else {
                 return nil
@@ -16,7 +26,7 @@ public enum Canon {
                         + "nothing for GAWP to do:",
                     instead: reading.notes.joined(separator: " "))
             }
-            return reading.sentences
+            return reading
         } catch let r as ForeignLineRefused {
             throw GrammarError.refusedWithAdvice(
                 r.line, because: "that is \(r.dialect), and \(r.why)",
@@ -27,8 +37,14 @@ public enum Canon {
     /// Every statement a line means: one for GAWP's own sentences, one
     /// or several for another viewer's command.
     public static func parseAll(_ input: String) throws -> [Statement] {
-        if let sentences = try foreign(input) {
-            return try sentences.map { try Parser.statement($0) }
+        if let reading = try foreignReading(input) {
+            var all = try reading.sentences.map { try Parser.statement($0) }
+            // On the first: the notes are about the line, and the line's
+            // first statement is where a reader meets it.
+            if !all.isEmpty {
+                all[0].supplied.append(contentsOf: reading.notes)
+            }
+            return all
         }
         return [try parse(input)]
     }
@@ -39,7 +55,8 @@ public enum Canon {
         // `Dialects/ForeignCommand.swift`. A line that is PyMOL or
         // ChimeraX comes back as GAWP text; one that is neither comes
         // back nil and costs a table lookup.
-        if let sentences = try foreign(input) {
+        if let reading = try foreignReading(input) {
+            let sentences = reading.sentences
             guard sentences.count == 1 else {
                 if sentences.count == 2 {
                     throw GrammarError.meansTwoStatements(
@@ -52,7 +69,9 @@ public enum Canon {
                     instead: "Write: "
                         + sentences.joined(separator: " / "))
             }
-            return try Parser.statement(sentences[0])
+            var st = try Parser.statement(sentences[0])
+            st.supplied.append(contentsOf: reading.notes)
+            return st
         }
         // **`find X` IS A MEASUREMENT OR A SELECTION, AND THE PARSER
         // DECIDES WHICH.**
@@ -362,6 +381,15 @@ public enum Canon {
                 + "\(Parser.oneDecimal2(size.usual)), for every "
                 + "\(size.noun) in the figure — say a number to choose: "
                 + "`show atoms with \(size.name) \(size.example)`")
+        }
+        // “Without fitting”: the comparison reports that number too.
+        if st.verb == .compare,
+           said.contains("without fitting")
+            || said.contains("without superposition") {
+            st.supplied.append("a comparison reports two numbers: the RMSD "
+                               + "after the best superposition, and the "
+                               + "one as loaded — which is the one without "
+                               + "fitting")
         }
         // “Polar contacts”, which `Parser` reads as hydrogen bonds.
         if st.verb == .measure, said.contains("polar contact")

@@ -33663,3 +33663,34 @@ is empty on the bench structure.
 
 Fast suite 4,095 tests; audits 87 and 139; parity 10 of 10.
 
+## Dropped qualifiers, after “polar”: two more, and notes with one reader (never in a build)
+
+2027-01-01. Corpus unchanged: 1,024 of 1,098 (93.3%), no verdict moved —
+these sentences were already scored understood, which is the point.
+
+The sweep: the canonical form of each of the 66 understood corpus
+sentences that mention a contact, bond, interaction, clash, distance,
+angle, area or RMSD, read one at a time for a word that had gone.
+
+| sentence | what was dropped | now |
+|---|---|---|
+| measure the RMSD without fitting | “without fitting”: answered with the fitted RMSD | both numbers reported, and a note |
+| “distance hbonds, resn ATP, chain E, 3.2, mode=2” | the 3.2 Å cutoff | a note that it is not carried over |
+
+| pair | RMSD fitted | RMSD as loaded |
+|---|---|---|
+| 1UBI against 1UBQ | 0.09 Å | 0.09 Å |
+| 1D3Z against 1UBQ | 0.52 Å | 115.06 Å |
+| 7RPZ against 6OIM | 0.98 Å | 32.26 Å |
+| 1UBQ shifted (3, 4, 12), test | 0.00 Å | 13.00 Å |
+
+The corpus pair is the first row, where the two numbers agree to two
+places: the wrong answer and the right one were the same digits on the
+bench structure, which is how it was scored understood.
+
+Then the cutoff note did not appear in a script run, though its test
+passed: `ForeignReading.notes` was read by the command bar and by
+nothing else. A script's foreign line now carries them.
+
+Fast suite 4,103 tests; audits 87 and 139; parity 10 of 10.
+

@@ -10486,7 +10486,8 @@ struct ShellView: View {
         do {
             let al = try structures.align(a, to: other)
             note(String(format: "%@ vs %@ — RMSD %.2f Å over %d residue pairs",
-                        a, other, al.rmsd, al.residuePairs.count))
+                        a, other, al.rmsd, al.residuePairs.count)
+                 + " · " + al.asLoadedClause)
             // The alignment made to MEASURE the difference is dropped again:
             // `compare` answers a question and does not move the figure.
             structures.unalign(a)

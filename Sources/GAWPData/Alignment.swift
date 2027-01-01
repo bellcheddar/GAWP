@@ -79,6 +79,12 @@ public struct Alignment: Sendable, Equatable {
     public let residuePairs: [ResiduePair]
     public let atomPairCount: Int
     public let rmsd: Float
+    /// **THE SAME PAIRS, WHERE THE TWO FILES HAVE THEM**, 2027-01-01: the
+    /// RMSD with no superposition at all. `rmsd` above is after the best
+    /// fit, and “measure the RMSD without fitting” was answered with it —
+    /// 0.09 Å for two structures that might be 40 Å apart as loaded. A
+    /// comparison reports both, and each says which it is.
+    public let rmsdAsLoaded: Float
     public let selector: AtomSelector
     public let frozen: String
 
@@ -101,6 +107,12 @@ public struct Alignment: Sendable, Equatable {
     /// `all atoms` prints as plain "atoms": "over 327 all atoms" is not
     /// English, and with no qualifier the count already means every atom in
     /// correspondence, which is what the spec's own `over 243 atoms` says.
+    /// The clause a comparison adds to its report, one wording for both
+    /// binaries.
+    public var asLoadedClause: String {
+        String(format: "as loaded, without fitting: %.2f Å", rmsdAsLoaded)
+    }
+
     public var countedAtoms: String {
         let basis = selector == .allAtoms ? "atoms" : selector.rawValue
         return "\(atomPairCount) \(basis)"
@@ -231,10 +243,19 @@ public enum Aligner {
             throw AlignError.tooFewPairs(found: mPts.count)
         }
 
+        var squared = 0.0
+        for (m, r) in zip(mPts, rPts) {
+            let dx = Double(m.x - r.x), dy = Double(m.y - r.y)
+            let dz = Double(m.z - r.z)
+            squared += dx * dx + dy * dy + dz * dz
+        }
+        let asLoaded = Float((squared / Double(mPts.count)).squareRoot())
+
         return Alignment(
             mobileID: mName, referenceID: rName, transform: sup.transform,
             chainPairs: chainPairs, residuePairs: residuePairs,
             atomPairCount: sup.pairCount, rmsd: sup.rmsd,
+            rmsdAsLoaded: asLoaded,
             selector: selector, frozen: frozen)
     }
 

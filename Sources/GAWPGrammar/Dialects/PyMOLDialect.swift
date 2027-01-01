@@ -537,6 +537,17 @@ enum PyMOLDialect {
         case "distance":
             guard n >= 2, isName(a[0]) else { return nil }
             let polar = c.kw["mode"] == "2" || arg(4) == "2"
+            // **A CUTOFF GAWP DOES NOT TAKE IS SAID, NOT DROPPED**,
+            // 2027-01-01. `distance hb, resn ATP, chain E, 3.2, mode=2`
+            // became the hydrogen-bond measurement with its own 3.5 Å and
+            // its angle test, and nothing said the 3.2 had gone.
+            if polar, let cutoff = c.kw["cutoff"] ?? arg(3),
+               Double(cutoff) != nil {
+                r.notes.append("PyMOL's cutoff of \(cutoff) Å is not "
+                    + "carried over: GAWP's hydrogen bonds have one rule, "
+                    + "donor–acceptor within 3.5 Å and an angle test, and "
+                    + "the measurement prints it.")
+            }
             if n == 2 {
                 let p = try r.plain(a[1])
                 return [polar ? "show hydrogen bonds in \(p)"
