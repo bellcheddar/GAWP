@@ -34026,3 +34026,55 @@ ChimeraX 93.2%, the 323 at 99.7%.
 | parity | 17 of 17 |
 
 Audits 87 and 139.
+
+### The guard on a model's suggestion, and a legend that “changed nothing”
+
+2027-01-02. Two of the defects owed. Neither moves the corpus: 95.6%.
+
+**The guard.** Marc's ruling of 2026-12-30 (`LLM.md` §9 has the row).
+Measured by replaying the answers both models gave on 2026-12-29 through
+the tool's “suggestion-guard” command, which is new and reads request, tab,
+suggestion on standard input.
+
+| | system model, 111 parsing suggestions | Qwen translator, 88 |
+|---|---:|---:|
+| stopped: an identifier the request named is gone | 3 | 5 |
+| stopped: the verb class flipped | 4 | 1 |
+| kept | 104 | 82 |
+| stopped wrongly on the first run, now tests | 3 | 1 |
+
+| asked | suggested | now |
+|---|---|---|
+| restore the view named side | `save the view as side` | not offered: bring back, write out |
+| save just the waters to a file | `hide the water` | not offered: write out, hide |
+| select the atoms that are not displayed | `hide the atoms` | not offered |
+| color the carbons of ATP salmon | `colour atoms named CA in light pink` | not offered: ATP is gone |
+| measure the distance between atom NZ of residue 72 and atom O1B of ATP | `measure the distance` | not offered: NZ is gone |
+| select the residues farther than 10.5 Å from ATP | `select residues more than 10.5 Å from the ligand` | not offered, and on 1ATP it was right. The price of the rule |
+| hide the protein atoms | `hide the atoms` | still offered. A plain word is not an identifier |
+
+| check | result |
+|---|---|
+| the system model, live, through the app's `--translate`, “restore the view named side” | raw answer `save the view as side`; the guard's line printed; nothing offered, exit 2 |
+| the same, “make residue 72 of chain E stand out” | `label residue 72 in chain E`, offered |
+| a suggestion tried on a copy of the scene, unit test | `hide water` after `hide water` changes nothing; `show water` does; a measurement and a load are passed unasked |
+| a pinned source test, “the suggestion is validated through the parser” | red once: it reads the app's source for the parser call. The guard was given a one-expression form so the call stays as written |
+| the tool's usage test | red once: the new command was not in the usage text |
+
+**The legend.** `show the legend with red at -10, white at 0 and blue at 10`
+and `show the unit cell` were drawn by the app and reported beside the
+drawing as having changed nothing, because neither is an atom selection and
+the only thing the app asked was the verb. Which statements name atoms is
+now asked of the check the tool's own report uses
+(`UnappliedStatements.namesAtoms`), in both places the app asked it, and
+the figure's furniture is in the list the app compares to say a line did
+something.
+
+| the app's script report, 1ATP | before | after |
+|---|---|---|
+| the legend with three stops | recorded, AFFECTED NO ATOMS | applied |
+| `show the unit cell` | applied, with “changed nothing” in the window | applied |
+| `hide the ligand` | applied, 31 | applied, 31 |
+| `show residue 9999 as sticks`, the control | recorded, says it selects no atoms | the same |
+
+Fast suite 4,240 green.

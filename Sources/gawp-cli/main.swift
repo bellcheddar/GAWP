@@ -272,6 +272,7 @@ func usage(_ why: UsageReason = .misuse) -> Never {
       fetch <src> <accession>  fetch through the audited path (--air-gap, --out)
       plan "<request>"         plan a multi-step figure (needs the planner model)
       translate "<English>"    freeform English to a canonical statement, run nothing
+      suggestion-guard         request<tab>suggestion lines on stdin: which would be offered
       typed <line> [<line>…]   what the command bar does with lines typed in order
       parity <app> <cli>       compare two script reports, fail on divergence
       select <file> <phrase>   resolve a selection against a structure
@@ -3880,6 +3881,35 @@ do {
             exit(1)
         }
         print("parity   \(appLines.count) statements and the geometry agree")
+        exit(0)
+
+    case "suggestion-guard":
+        // **THE GUARD, OVER A FILE OF WHAT A MODEL ANSWERED.** Each line
+        // of standard input is a request, a tab, and the line the model
+        // offered for it; what comes back is whether `SuggestionGuard`
+        // would let it be shown, and why not. It is how the guard was
+        // measured against the 111 suggestions recorded on 2026-12-29
+        // (`BENCHMARKS.md`), and how it can be measured again.
+        var kept = 0, stopped = 0, unread = 0
+        while let row = readLine() {
+            let cells = row.components(separatedBy: "\t")
+            guard cells.count >= 2 else { continue }
+            guard let st = try? Canon.parse(cells[1]) else {
+                unread += 1
+                print("unread\t\(cells[0])\t\(cells[1])")
+                continue
+            }
+            if let why = SuggestionGuard.objection(request: cells[0],
+                                                   suggestion: [st]) {
+                stopped += 1
+                print("stopped\t\(cells[0])\t\(cells[1])\t\(why)")
+            } else {
+                kept += 1
+                print("kept\t\(cells[0])\t\(cells[1])")
+            }
+        }
+        print("guard    \(kept) kept, \(stopped) stopped, "
+              + "\(unread) not a statement", to: &stdErr)
         exit(0)
 
     case "translate":

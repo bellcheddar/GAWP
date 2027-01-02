@@ -2029,6 +2029,19 @@ public enum CommandLayer {
             lines.append(t)
             notes.append(contentsOf: s.supplied)
         }
+        // **AND IT MUST STILL BE ABOUT WHAT WAS ASKED.** See
+        // `SuggestionGuard`: a translation that dropped the residue number
+        // or turned a restore into a save is canonical, runnable, and not
+        // the request.
+        if let why = SuggestionGuard.objection(
+            request: trimmed,
+            suggestion: lines.compactMap { try? Canon.parse($0) }) {
+            return Echo(utterance: utterance, lines: [],
+                        problem: .notUnderstood(trimmed), authoredWith: model,
+                        notes: ["The model offered `"
+                            + lines.joined(separator: "; ")
+                            + "`, which is not shown: \(why)."])
+        }
         return Echo(utterance: utterance, lines: lines, problem: nil,
                     authoredWith: model, notes: notes)
     }

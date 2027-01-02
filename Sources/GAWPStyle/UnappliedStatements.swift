@@ -234,6 +234,24 @@ extension UnappliedStatements {
     ///
     /// `overlaps(a, b)`: whether any atom of selection `a` is in `b`. With
     /// none given, a style taken off a part is taken on trust.
+    /// **WHETHER A STATEMENT NAMES ATOMS AT ALL** — 2027-01-02. The legend,
+    /// the unit cell, the ground, a look: each is drawn or set, and none
+    /// is a selection, so "affected no atoms" beside one is a failure
+    /// report about something that worked. The app asked this in two
+    /// places with the verb alone, and `show the legend …` has the verb
+    /// of `show the protein`.
+    ///
+    /// Asked of `forEmptyResolution` rather than decided again: a
+    /// statement it never hands over to be resolved, and says nothing
+    /// about, is not a selection.
+    public static func namesAtoms(_ st: Statement) -> Bool {
+        var asked = false
+        let said = forEmptyResolution(
+            statements: [st],
+            resolve: { _, _, _ in asked = true; return .count(1) })
+        return asked || !said.isEmpty
+    }
+
     public static func forEmptyResolution(
         statements: [Statement],
         defaults: ([Statement]) -> [Statement] = { _ in [] },

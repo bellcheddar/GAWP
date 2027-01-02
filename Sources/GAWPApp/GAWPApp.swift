@@ -2583,6 +2583,9 @@ struct ShellView: View {
                       let st = try? Canon.parse(line),
                       st.object != nil,
                       !st.verb.objectIsNotAnAtomSelection,
+                      // The legend and the unit cell are drawn, not
+                      // selected: see `UnappliedStatements.namesAtoms`.
+                      UnappliedStatements.namesAtoms(st),
                       st.verb != .load {
                 // **AND A STATEMENT THAT RECORDED NO EFFECT AT ALL, which
                 // this could not see.** Both branches above need an effect
@@ -2978,18 +2981,15 @@ struct ShellView: View {
             // blind spot does not report "I cannot see this"; it reports
             // "nothing happened", which is a confident wrong answer about
             // whether a feature works.
-            "\(s.styles)", "\(s.colours)", "\(s.hidden)",
-            "\(s.labelled)", "\(s.labelEachResidue)",
-            "\(s.carbonColour)", "\(s.rankingBy)",
-            "\(s.decorations)", "\(s.transparency)",
-            "\(s.materials)", "\(s.colourSchemes)",
-            "\(s.colourRanges)", "\(s.carve.keys.sorted())",
-            "\(s.colourRampHues)",
-            "\(String(describing: s.mapColour))",
-            "\(String(describing: s.labelColour))",
-            "\(String(describing: s.selected))",
+            // The legend, the scale bar, the unit cell and the rest of
+            // the figure's furniture: a legend that was drawn read as
+            // `recorded`, which is this function's word for "nothing
+            // happened" (2027-01-02).
+            // The scene's own part is the scene's to list, because the
+            // check on a model's suggestion asks the same question of a
+            // copy: `SceneState.whatShows`.
+            s.whatShows,
             "\(String(describing: s.lastSelection))",
-            "\(s.names.keys.sorted())",
             // **AND WHETHER A MAP IS ACTUALLY LOADED, 2026-12-12.**
             //
             // This read the scene's map FLAGS and not the app's map. When
@@ -5216,7 +5216,13 @@ struct ShellView: View {
                     styles: GrammarVocabulary.styles,
                     decorations: GrammarVocabulary.decorationHeads,
                     flags: GrammarVocabulary.flags,
-                    validate: { (try? Canon.parse($0))?.render() })
+                    // Rendered by the parser, and then past the same
+                    // guard the window's offer passes: `SuggestionGuard`.
+                    validate: {
+                        SuggestionGuard.offered(
+                            (try? Canon.parse($0))?.render(), for: request,
+                            say: { print("guard  \($0)") })
+                    })
                 print("translate \(request)")
                 print("       -> \(line ?? "(nothing usable)")")
                 exit(line == nil ? 2 : 0)
@@ -11043,6 +11049,7 @@ struct ShellView: View {
         // it second on its list; it costs one selection per suggestion,
         // on a path that has already spent half a second in the model.
         let subject = structure
+        let sceneWhenAsked = scene.scene
         // A plain capture, not `[weak self]`: this is a SwiftUI
         // `View` struct, and `@State` reads through a reference box, so
         // the staleness check below still sees what the user has typed
@@ -11057,6 +11064,14 @@ struct ShellView: View {
                 flags: GrammarVocabulary.flags,
                 validate: { text in
                     guard let st = try? Canon.parse(text) else { return nil }
+                    // **AND IT MUST STILL BE ABOUT WHAT WAS ASKED.** Marc's
+                    // ruling of 2026-12-30: every identifier in the
+                    // request survives and the verb class has not
+                    // flipped. See `SuggestionGuard`.
+                    if SuggestionGuard.objection(
+                        request: request, suggestion: [st]) != nil {
+                        return nil
+                    }
                     // **AND AN OFFER GAWP WOULD REFUSE ON RETURN IS NOT AN
                     // OFFER EITHER.** Measured 2026-12-01, one request per
                     // member of the vocabulary: the model answered `select
@@ -11067,6 +11082,12 @@ struct ShellView: View {
                     // `UnknownClause` the moment they are submitted. So the
                     // bar said "Did you mean" and then said no.
                     if UnknownClause.refusal(for: st) != nil { return nil }
+                    // **AND IT HAS TO DO SOMETHING.** Tried on a copy of
+                    // the scene: a `hide` of what is hidden, a style that
+                    // is already worn.
+                    if !SuggestionGuard.changes(st, in: sceneWhenAsked) {
+                        return nil
+                    }
                     // **RESOLVED BY THE RULE THE REST OF THE APP USES, not by a
                     // copy of half of it.**
                     //
@@ -11218,6 +11239,16 @@ struct ShellView: View {
         // reason: `count the disulfides` on a structure with none answers
         // "0", which is correct and is why somebody asked.
         if st.verb.objectIsNotAnAtomSelection { return }
+        // **AND THE FIGURE'S FURNITURE IS NOT ATOMS EITHER** (2027-01-02).
+        // `show the legend with red at -10, white at 0 and blue at 10`
+        // and `show the unit cell` were drawn, and reported beside the
+        // drawing as *changed nothing: 'the legend' is not an atom
+        // selection*. The verb is `show`, so the line above lets them
+        // through. Which statements are not selections is the scene's to
+        // say, and `UnappliedStatements.forEmptyResolution` is where it
+        // says it for the tool: a statement it never asks to have
+        // resolved, and has nothing to say about, is not one.
+        if !UnappliedStatements.namesAtoms(st) { return }
         // TWO WAYS TO FAIL, and the engine uses both. A vague term THROWS
         // (`'the catalytic triad' is a vague term …`); an unknown literal
         // RESOLVES TO NOTHING and returns an empty selection. Catching only
