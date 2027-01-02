@@ -853,6 +853,44 @@ public enum Measure {
     // endpoints. These carry three and four, so the number is returned and
     // the figure is not marked. That is owed and is in the decision log.
 
+    // MARK: the atoms that are selected
+
+    /// **WHICH OF THREE ATOMS IS THE MIDDLE ONE — 2027-01-02.**
+    ///
+    /// “Measure the angle between three atoms” is how both other viewers'
+    /// manuals say it: pick three, then ask. A selection is a set and has
+    /// no order, so the middle cannot be the second one picked. It is the
+    /// atom bonded to both of the others, which is what a bond angle is
+    /// an angle AT. nil when no atom is, or when more than one is (a
+    /// three-membered ring): choosing would be inventing the question.
+    public static func bondedMiddle(_ s: Structure, _ three: [Int]) -> Int? {
+        guard three.count == 3, Set(three).count == 3 else { return nil }
+        let bonds = BondInference.infer(s)
+        let middles = three.filter { m in
+            let near = Set(bonds.neighbours(of: m).map(Int.init))
+            return three.allSatisfy { $0 == m || near.contains($0) }
+        }
+        return middles.count == 1 ? middles[0] : nil
+    }
+
+    /// The one way four atoms are bonded in a row, lower index first; nil
+    /// when they are not, or when there is more than one way (a ring).
+    /// A dihedral read from either end is the same number, sign and all.
+    public static func bondedChain(_ s: Structure, _ four: [Int]) -> [Int]? {
+        guard four.count == 4, Set(four).count == 4 else { return nil }
+        let bonds = BondInference.infer(s)
+        func bonded(_ a: Int, _ b: Int) -> Bool {
+            bonds.neighbours(of: a).contains(Int32(b))
+        }
+        var found: [[Int]] = []
+        for a in four { for b in four { for c in four { for d in four
+        where Set([a, b, c, d]).count == 4 && a < d
+            && bonded(a, b) && bonded(b, c) && bonded(c, d) {
+            found.append([a, b, c, d])
+        } } } }
+        return found.count == 1 ? found[0] : nil
+    }
+
     /// The angle at `b`, between `a` and `c`, in degrees.
     public static func angle(_ s: Structure, _ a: Selection, _ b: Selection,
                              _ c: Selection,

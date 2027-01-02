@@ -1,0 +1,13 @@
+# **A MEASUREMENT OF THE ATOMS THAT ARE SELECTED.** 2027-01-02.
+#
+# `measure the angle of it` is of whatever is selected, and a selection
+# has no order: the middle atom is the one bonded to the other two. The
+# app and the tool each hand the measurement what they think is
+# selected, so this is the script where they would differ.
+load 1atp.cif
+select atoms named C, O and CA in residue 72
+measure the angle of it
+select atoms named O, N, C and CA in residue 72
+measure the dihedral of it
+select atoms named O and CA in residue 72
+measure the distance

@@ -606,6 +606,15 @@ class Bench:
             moved = self.moved_within(canon)
             if moved is not None:
                 return moved
+        # **`-> —` IS THE ANSWER "NO NUMBER", AND IT CARRIES A DATE.** The
+        # date has digits in it, so a measurement that said *this residue
+        # has no backbone torsion* passed for one that had measured
+        # (2027-01-02: `measure the dihedral of the ligand`). A line whose
+        # value is the dash is the statement declining, in words.
+        blank = [ln for ln in told if re.search(r"->\s*—", ln)]
+        if told and len(blank) == len(told):
+            return "declined", blank[0]
+        told = [ln for ln in told if ln not in blank]
         if told:
             return "did", told[0]
         return "silent", "the report gained no %s line with a number" % verb
@@ -651,6 +660,52 @@ class Bench:
                               "%s" % (m.group(1), after, m.group(2)))
         return "did", ("%s was %s Å from %s and is %s Å after the fit"
                        % (m.group(1), before, m.group(2), after))
+
+    # **A MEASUREMENT OF THE ATOMS THAT ARE SELECTED.** `measure the angle
+    # of it` is of whatever is selected, and the bench's usual antecedent
+    # is the ligand, which is not three atoms: the statement declines, and
+    # rightly. So this check selects the atoms the sentence is about —
+    # three, four or two of one residue's backbone — and asks for more
+    # than a number: the answer has to be the one the sentence that NAMES
+    # those atoms in order gives. A selection has no order, so a wrong
+    # middle atom is a different angle, and this is where it would show.
+    SELECTED_MEASURE = re.compile(
+        r"^measure the (angle|dihedral|distance) of it$")
+    PICKED = {"angle": ["CA", "C", "O"], "dihedral": ["N", "CA", "C", "O"],
+              "distance": ["CA", "O"]}
+
+    def selected_measure(self, kind, canon):
+        names = ["atoms named %s in residue 72" % n
+                 for n in self.PICKED[kind]]
+        # Selected out of order, so that reading the selection in the
+        # order it was said cannot pass.
+        select = "select " + " and ".join(names[1:] + names[:1])
+        explicit = "measure the %s between %s and %s" % (
+            kind, ", ".join(names[:-1]), names[-1])
+
+        def number(lines):
+            ok, report, _ = self.run(lines)
+            got = [ln for ln in report if "->" in ln
+                   and ("°" in ln or "Å" in ln)]
+            if not ok or not got:
+                return None
+            return got[-1].split("->")[1].split("·")[0].strip()
+
+        if number(canon[:-1] + canon[-1:]) is not None:
+            return "silent", ("it gave a number with nothing selected: "
+                              "a measurement of no atoms")
+        asked = number(canon[:-1] + [select, canon[-1]])
+        named = number([explicit])
+        if asked is None:
+            return "declined", ("with %s selected it measured nothing"
+                                % ", ".join(self.PICKED[kind]))
+        if named is None:
+            return "cannot", "the sentence naming the atoms did not measure"
+        if asked != named:
+            return "silent", ("%s of the selected atoms, and %s when they "
+                              "are named in order" % (asked, named))
+        return "did", ("%s, which is what naming %s in order gives"
+                       % (asked, ", ".join(self.PICKED[kind])))
 
     def camera(self, canon, pre=()):
         _, base_fig = self.base("displaced", DISPLACED)
@@ -1639,6 +1694,10 @@ class Bench:
         if verb is None:
             return "cannot", "no verb this harness knows opens `%s`" % canon[0], "?"
         kind = VERBS[verb][0]
+        picked = self.SELECTED_MEASURE.match(canon[-1])
+        if picked:
+            verdict, why = self.selected_measure(picked.group(1), canon)
+            return verdict, why, "measure"
         pre = ["select the ligand"] if antecedent else []
         if verb == "unalign":
             # Nothing is aligned in a script that has just opened, and

@@ -1062,6 +1062,63 @@ extension Parser {
             }
         }
 
+        // **A MEASUREMENT OF THE ATOMS THAT ARE SELECTED** (2027-01-02).
+        // “Measure the angle between three atoms”, “report the torsion
+        // angle”: both other viewers' manuals say it this way, because in
+        // both you pick the atoms and then ask. The atoms are the
+        // selection, so the sentence is `measure the angle of it`, and
+        // what that does with a selection that is not three bonded atoms
+        // is `MeasureDispatch`'s to say.
+        let reporting = ["monitor", "report", "display", "print", "get",
+                         "give", "calculate", "compute", "find", "show",
+                         "measure"]
+        if reporting.contains(verb) {
+            func whole(_ pattern: String) -> Bool {
+                restText.range(of: "^(the )?" + pattern + "$",
+                               options: .regularExpression) != nil
+            }
+            let picked = "( between (the )?(selected|picked) atoms"
+                + "| of the (selection|selected atoms))"
+            var kind: String?
+            if whole("(bond |valence )?angle( between (the )?(three|3) atoms"
+                     + "|" + String(picked.dropFirst()))
+                || (verb != "measure" && whole("(bond |valence )?angle")) {
+                kind = "angle"
+            } else if whole("(dihedral|torsion)( angle)?"
+                            + "( between (the )?(four|4) atoms"
+                            + "|" + String(picked.dropFirst()))
+                || (verb != "measure"
+                    && whole("(dihedral|torsion)( angle)?")) {
+                kind = "dihedral"
+            } else if whole("distance( between (the )?(two|2) atoms"
+                            + "|" + String(picked.dropFirst())) {
+                kind = "distance"
+            }
+            if let kind {
+                t.replaceSubrange(i..<t.count, with: Parser.ws(
+                    "measure the \(kind) of it"))
+                return
+            }
+            // `the dihedral angle of X` is the dihedral; `the bond angle
+            // between A, B and C` is the angle.
+            var k = after
+            if t[k].lower == "the", k + 1 < t.count { k += 1 }
+            if k + 2 < t.count {
+                if ["dihedral", "torsion"].contains(t[k].lower),
+                   t[k + 1].lower == "angle" {
+                    t[k] = Parser.w("dihedral")
+                    t.remove(at: k + 1)
+                } else if ["bond", "valence"].contains(t[k].lower),
+                          t[k + 1].lower == "angle" {
+                    t.remove(at: k)
+                }
+            }
+            if k + 1 < t.count, t[k].lower == "torsion",
+               t[k + 1].lower == "of" {
+                t[k] = Parser.w("dihedral")
+            }
+        }
+
         // A measurement, asked for with a reporting verb, and a distance
         // said `from A to B`.
         let measured: Set<String> = ["distance", "angle", "dihedral",

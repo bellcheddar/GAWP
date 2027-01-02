@@ -89,7 +89,7 @@ figures cannot be either.
 <sup>What GAWP opens to. Four ways in — a deposited structure by accession,
 a predicted model by UniProt accession, a file on this Mac, or a SMILES string
 you type — six example structures as buttons, and four sentences you can click
-to see what one does. Thirty-four structures ship inside the app, and the six
+to see what one does. Thirty-five structures ship inside the app, and the six
 examples carry their own electron density, so it works with the network
 off.</sup>
 </p>
@@ -207,7 +207,7 @@ decides what a word means, and never sees a structure.
 
 | | |
 |---|---|
-| **1. The parser tries first** | Canonical English parses with no model at all. 95% of a 1098-sentence corpus takes this path, in microseconds |
+| **1. The parser tries first** | Canonical English parses with no model at all. 96% of a 1098-sentence corpus takes this path, in microseconds |
 | **2. If it does not parse** | The sentence goes to the on-device model with GAWP's own vocabulary in the prompt — the 32 verbs, the nouns, the styles |
 | **3. The model proposes** | One line of canonical English. Nothing else; it is not asked to explain or to chat |
 | **4. The real parser checks it** | The same parser from step 1. A proposal that does not parse is discarded, not shown |
@@ -770,11 +770,11 @@ would type, and the literal commands PyMOL and ChimeraX users already know:
 
 | | | |
 |---|---|---|
-| **understood** | **95.2%** | it parsed, **and GAWP did it** |
-| &nbsp;&nbsp;· of those, a selection resolved | 280 | what it names was found in a real structure |
-| &nbsp;&nbsp;· of those, the verb's own check | 753 | a number came back, the picture moved, a file arrived, a name was bound |
+| **understood** | **95.6%** | it parsed, **and GAWP did it** |
+| &nbsp;&nbsp;· of those, a selection resolved | 281 | what it names was found in a real structure |
+| &nbsp;&nbsp;· of those, the verb's own check | 757 | a number came back, the picture moved, a file arrived, a name was bound |
 | &nbsp;&nbsp;· of those, not checkable here | 12 | each with its reason in the harness output |
-| **refused** | 3.7% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
+| **refused** | 3.3% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
 | **dead** | **1.1%** | it parsed, and GAWP did not do it |
 | &nbsp;&nbsp;· of those, GAWP said so | 12 | in a line that names what is missing |
 | **silently wrong** | **0** | — |
@@ -785,7 +785,7 @@ came from** and the same run reports each origin:
 | origin | n | understood | dead | refused |
 |---|---:|---:|---:|---:|
 | `F323` — one author's sentences; the grammar was tuned on these | 323 | 99.7% | 1 | 0 |
-| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 92.1% | 10 | 25 |
+| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 93.2% | 10 | 20 |
 | `PML` — the literal PyMOL command | 171 | 96.5% | 1 | 5 |
 | `CXC` — the literal ChimeraX command | 162 | 93.2% | 0 | 11 |
 
@@ -1478,6 +1478,11 @@ project thinks it owes next, in roughly the order they matter.
       English as it did in PyMOL: “turn on antialiasing”, “color the
       surface to match the atoms”. Nothing is written, because nothing
       changed.
+      Since 1.107, and not yet in a build: with three atoms selected,
+      `measure the angle of it` is the angle at the one bonded to the
+      other two, `measure the dihedral of it` reads four along their
+      bonds, and `measure the distance of it` is between two. The corpus
+      stands at 95.6%.
       What is left is features: a movie from the app, and objects of
       several loaded structures, which Marc has asked to be built and
       not only declined.

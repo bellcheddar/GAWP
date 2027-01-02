@@ -290,10 +290,18 @@ struct AddDecorationTests {
 
     /// `between ATP` is waiting for `and …`, and has to stay unfinished:
     /// that is what stops a constrained decoder ending the sentence there.
-    /// `between two atoms` names no pair at all.
-    @Test("and an unfinished or unnamed pair is still not a sentence",
+    ///
+    /// **REWRITTEN 2027-01-02, AND THIS IS A CHANGE OF BEHAVIOUR, NOT OF
+    /// WORDING.** This list held `measure the distance between two atoms`
+    /// with the reason *"names no pair at all"*. It is now read as the two
+    /// atoms that are selected (`measure the distance of it`), which is
+    /// what the sentence means in the manuals it comes from: pick, then
+    /// ask. `SelectedAtomsGrammarTests` holds it, and
+    /// `SelectedAtomsMeasureTests` holds that it is refused when the
+    /// selection is not two atoms. The two left here are the unfinished
+    /// ones, and the decoder's reason for them stands.
+    @Test("and an unfinished pair is still not a sentence",
           arguments: ["measure the distance between ATP",
-                      "measure the distance between two atoms",
                       "measure the distance between the ligand"])
     func distanceStillUnfinished(_ said: String) {
         #expect(throws: (any Error).self) { try Canon.parse(said) }

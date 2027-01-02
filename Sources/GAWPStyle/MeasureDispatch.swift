@@ -316,11 +316,26 @@ public enum LoadDefaults {
                let antecedent {
                 phrase = antecedent
             }
+            // `the selection` is what is selected, said without a pronoun.
+            if ["the selection", "the selected atoms"]
+                .contains(text.lowercased()), let antecedent {
+                phrase = antecedent
+            }
             guard let parsed = try? Canon.parse("show \(phrase)"),
                   let object = parsed.object else { return nil }
             return try? engine.resolve(object)
         }
         let subject = statement.object?.text ?? ""
+        // **NAMING NOTHING, WITH ATOMS SELECTED, MEANS THOSE ATOMS**
+        // (2027-01-02), for the three measurements that are OF a few
+        // atoms. `measure the angle` after three atoms are selected is
+        // how the other viewers are used: pick, then ask. With nothing
+        // selected the refusal below still says what to name.
+        if operands.isEmpty, antecedent != nil,
+           ["angle", "dihedral", "torsion", "distance"]
+               .contains(where: { subject.contains($0) }) {
+            operands = ["it"]
+        }
         // **`… within 3.2 Å` IS THE CUTOFF, not part of the second name.**
         // It rode on the last operand — “the protein within 3.2 Å” — which
         // names nothing, so the statement was answered *"GAWP could not
@@ -404,9 +419,42 @@ public enum LoadDefaults {
             let residues = Set(sel.atomIndices.map {
                 Int(s.atoms.residueIndex[$0])
             })
+            // **FOUR ATOMS THAT ARE NOT A WHOLE RESIDUE ARE A DIHEDRAL.**
+            // A glycine is four atoms and is a residue: it keeps its φ, ψ
+            // and ω. Four picked atoms are read along their bonds.
+            let wholeResidue = residues.count == 1
+                && sel.count == s.atoms.residueIndex
+                    .filter { Int($0) == residues.first! }.count
+            if sel.count == 4, !wholeResidue {
+                guard let chain = Measure.bondedChain(s, sel.atomIndices)
+                else { return nil }
+                let n = s.atoms.count
+                func one(_ i: Int) -> Selection {
+                    Selection(universe: n, atoms: [i])
+                }
+                return Measure.dihedral(s, one(chain[0]), one(chain[1]),
+                                        one(chain[2]), one(chain[3]))
+                    .adding(criteria: "the four atoms selected, read along "
+                        + "their bonds")
+            }
             guard residues.count == 1, let r = residues.first else { return nil }
             return Measure.backboneTorsions(s, residue: r)
         case let k where k.contains("angle"):
+            // **THREE SELECTED ATOMS, AT THE ONE BONDED TO THE OTHER TWO.**
+            // See `Measure.bondedMiddle`.
+            if operands.count == 1 {
+                guard let sel = resolve(operands[0]), sel.count == 3,
+                      let mid = Measure.bondedMiddle(s, sel.atomIndices)
+                else { return nil }
+                let ends = sel.atomIndices.filter { $0 != mid }
+                let n = s.atoms.count
+                func one(_ i: Int) -> Selection {
+                    Selection(universe: n, atoms: [i])
+                }
+                return Measure.angle(s, one(ends[0]), one(mid), one(ends[1]))
+                    .adding(criteria: "the three atoms selected, at the "
+                        + "one bonded to the other two")
+            }
             guard operands.count == 3 else { return nil }
             let three = operands.compactMap(resolve)
             guard three.count == 3 else { return nil }
@@ -631,13 +679,17 @@ public extension LoadDefaults {
             return "`\(statement.render())` NOT MEASURED: a dihedral is "
                  + "four points, or the backbone of one residue. Say "
                  + "`measure the dihedral between A, B, C and D`, or "
-                 + "`measure the dihedral of residue 45` for its φ, ψ and ω."
+                 + "`measure the dihedral of residue 45` for its φ, ψ and ω. "
+                 + "Or select four atoms bonded in a row and say "
+                 + "`measure the dihedral of it`."
         }
         if k.contains("angle") {
             return "`\(statement.render())` NOT MEASURED: an angle is "
                  + "measured at the middle of three. Say `measure the angle "
                  + "between A, B and C` — each an atom, a residue or anything "
-                 + "else a selection can name."
+                 + "else a selection can name. Or select three atoms, one "
+                 + "of them bonded to the other two, and say "
+                 + "`measure the angle of it`."
         }
         for (needle, kind) in [("rmsd", "an RMSD")] where k.contains(needle) {
             return "`\(statement.render())` NOT MEASURED: GAWP does not "

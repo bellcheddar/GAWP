@@ -33992,3 +33992,37 @@ and torsions, the glycerol fixture, the owed defects, and stopping at 95.
 The first notarise run stopped with *no working credential*: the
 credentials file has to be sourced before it, which the upload script
 does for itself and the notarise script does not.
+
+## Pick, then ask: 95.2% to 95.6% (after 1.107, not yet in a build)
+
+2027-01-02. Corpus 1,050 of 1,098 (95.6%). EN 93.2%, PyMOL 96.5%,
+ChimeraX 93.2%, the 323 at 99.7%.
+
+| sentence | was | now |
+|---|---|---|
+| measure the angle between three atoms (EN 801) | refused | measure the angle of it |
+| report the bond angle (EN 839) | refused | the same |
+| report the torsion angle (EN 840) | refused | measure the dihedral of it |
+| measure the distance between two atoms (EN 837) | refused | measure the distance of it |
+| hide the glycerol (EN 392) | dead: no fixture had one | understood: 3LOE has |
+| measure the dihedral angle of the ligand (EN 802) | refused | dead: parsed, declined in words. Not progress |
+| distance to residue 400 (PML 538, CXC 572) | understood, falsely | dead under the corrected check; corrected to residue 355; understood, truly |
+
+| check | result |
+|---|---|
+| angle of CA, C, O of residue 72, selected; named in order | 121.39° and 121.39° |
+| angle of N, CA, C; dihedral of N, CA, C, O; distance CA to O | 109.13°, −61.77°, 2.43 Å, each equal to the named sentence |
+| the same atoms selected in three orders, unit tests | the same number each time; the angle at an end differs by more than 5° |
+| N, CB, O (nothing bonded to both); the ligand; two atoms asked for an angle | not measured |
+| glycine 52, four atoms | φ, ψ and ω as before |
+| first version of the tests | six red: the antecedent I wrote, “atoms named CA, C and O in residue 72”, is not what a selection is called (`show` of it does not parse); the scene hands on the canonical text, one phrase per atom. The test was wrong and the code was not |
+| app, the parity script | applied; 7 statements and the geometry agree |
+| the report check on `measure the dihedral of the ligand`, before | “did”, on a line that said no backbone torsion: its date has digits |
+| …after | declined; residue 72's torsion and a ligand distance still “did” |
+| hide GOL on 3LOE | 6 atoms, 3.61% of the figure |
+| the listing's structure count | red once, as it should be: thirty-four said, thirty-five on disk. The listing, the review notes and the README now say thirty-five |
+| a pinned refusal, `AddDecorationTests` | red once; rewritten, and it says the behaviour changed |
+| fast suite | 4,230 green |
+| parity | 17 of 17 |
+
+Audits 87 and 139.

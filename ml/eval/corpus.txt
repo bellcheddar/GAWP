@@ -408,6 +408,15 @@
 # name inside a residue inside a chain, of an atom the fixture has. (The
 # question put to Marc said residue 400; the file says 355.)
 #
+# CORRECTED 2027-01-02, under the same decision. Sentences 538 and 572
+# measured from lysine 72's NZ to the atom O1B of residue 400 of chain E.
+# There is no residue 400 in 1ATP: the O1B is ATP's, residue 355, the same
+# mistake as the two above and by the same hand. They were scored
+# UNDERSTOOD until this day, which was the harness's fault and not theirs:
+# GAWP answered "-> —", no distance, and the check read the date on that
+# line as a number. With the check corrected they were dead; they now name
+# residue 355, and are a distance between two atoms the fixture has.
+#
 # FORMAT: number <TAB> stratum:source <TAB> sentence.
 # ── A. opening and closing ─────────────────────────────────────────────
 1	EN:pw-practical	open the PDB file
@@ -952,7 +961,7 @@
 535	EN:cx-index	energy minimize the structure
 536	PML:pw-bsi	distance pol_cont, resn ATP, chain E, mode=2
 537	PML:pw-distance	distance d1, name MN
-538	PML:pw-distance	distance d2, /1atp//E/72/NZ, /1atp//E/400/O1B
+538	PML:pw-distance	distance d2, /1atp//E/72/NZ, /1atp//E/355/O1B
 539	PML:pw-distance	distance hbonds, resn ATP, chain E, 3.2, mode=2
 540	PML:pw-commands	angle a1, E/72/CA, E/72/CB, E/72/CG
 541	PML:pw-commands	dihedral dh1, E/72/N, E/72/CA, E/72/CB, E/72/CG
@@ -986,7 +995,7 @@
 569	CXC:cx-quick	measure sasa #1 & ~solvent
 570	CXC:cx-quick	interfaces #1 & protein
 571	CXC:cx-quick	fit #2 in #1
-572	CXC:cx-index	distance /E:72@NZ /E:400@O1B
+572	CXC:cx-index	distance /E:72@NZ /E:355@O1B
 573	CXC:cx-index	angle /E:72@CA /E:72@CB /E:72@CG
 574	CXC:cx-index	torsion /E:72@N /E:72@CA /E:72@CB /E:72@CG
 575	CXC:cx-index	matchmaker #2 to #1
