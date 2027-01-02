@@ -34108,3 +34108,30 @@ grants the one mp4; a frame is no wider than 1920 pixels.
 Not done: the window does not draw while the movie is written, so a long
 one is a wait with nothing on screen; and I have not seen the panel, which
 needs the Mac unlocked.
+
+## 1.108 on four surfaces, and not submitted for review
+
+2027-01-02, on Marc's answer *"Release 1.108"*. The gate ran green on the
+records commit before anything was published: 4,241 tests.
+
+1. **Download**: `GAWP-1.108.zip`, 25,388,789 bytes, notarised (Apple:
+   Accepted), stapled. The zip fetched back from
+   `gawp.mdeller.com/download/GAWP-latest.zip` has SHA-256
+   `1ffd1818…56ec3a74`, the digest in the manifest.
+2. **Site**: `deploy-site.sh` without `--provision`, once. `upload.sh`'s
+   check: the site serves 1.108 and its pictures are no older than their
+   captures.
+3. **TestFlight**: validated, delivered; build 108 `VALID`,
+   `IN_BETA_TESTING` for the internal group, the hand-written notes
+   attached.
+4. **App Store review**: not touched. `upload.sh` printed *listing NOT
+   updated — version 1.103 is WAITING_FOR_REVIEW*, and `asc.py submit` was
+   not run.
+5. **GitHub**: pushed with tag `build-1.108`; the hashes are in the push's
+   own output.
+
+What is in it that 1.107 lacked: a measurement of the atoms that are
+selected, the movie from the app, the guard on the model's suggestion, and
+a legend no longer reported as having changed nothing. Not in it, and still
+owed: the marker, the key and the label height have not been looked at in
+the app's window, nor has the movie's panel; both need the Mac unlocked.

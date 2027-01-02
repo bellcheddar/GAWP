@@ -1,73 +1,47 @@
-GAWP 1.107 (107) — recent changes
+GAWP 1.108 (108) — recent changes
 
-Build 107 (1.107).
+Build 108 (1.108).
+
+PICK ATOMS, THEN ASK
+
+Select three atoms and say "measure the angle of it": the angle is at
+the atom bonded to the other two, whatever order you picked them in.
+Four atoms and "measure the dihedral of it" reads them along their
+bonds. Two and "measure the distance of it" is the distance. "Measure
+the angle between three atoms" and "report the torsion angle" are read
+the same way.
+
+A MOVIE FROM THE APP
+
+"export a spin movie", then Export Figure: the app writes the MP4. It
+is one whole turn, or the turn the script's last "spin" names, such as
+"spin about x for 2 seconds". Every frame is the figure, with its key
+and scale bar. A long movie takes a while, and the window waits while
+it is written.
+
+SUGGESTIONS THAT ARE ABOUT WHAT YOU ASKED
+
+When GAWP does not understand a sentence, the on-device model may offer
+one it does. An offer is now dropped if it lost a residue number, a
+chain, an atom name or a ligand code you typed, if it would do the
+opposite kind of thing (save for restore, hide for save), or if it
+would change nothing.
 
 MORE OF WHAT YOU TYPE IS UNDERSTOOD
 
-GAWP's language is measured against 1,098 sentences: plain English a
-structural biologist would type, and the literal commands PyMOL and
-ChimeraX users already know. It does 95.2 in 100 of them, up from 87.6
-in the last build: 92.1 of the plain English, 96.5 of PyMOL's commands
-and 93.2 of ChimeraX's.
-
-THE FIGURE IS THE SIZE AND SHAPE YOU SAY
-
-"export at 1024x768" writes that many pixels, at any shape. "export as
-png with a transparent background" writes a figure with no ground.
-"use the orthographic view" draws with parallel rays, and "use the 40
-degree perspective view" sets the field of view.
-
-CHAINS AS THINGS OF THEIR OWN
-
-"split atoms by chain" makes an object of each chain, "tile" lays them
-out on a grid and "combine" puts them back. "align chain B to chain A"
-fits one chain onto another. "rename chain I to chain P" and "renumber
-chain I from 1" hold for the whole script.
-
-MORE TO SELECT AND MEASURE
-
-"select the visible atoms", "select the first 10 residues", "select
-the donors", "select the cavities", and on a kinase "select the DFG
-motif". "compute the volume of the ligand" gives cubic angstroms.
-"measure contacts between the ligand and the protein within 3.2 A"
-lists every pair that close.
-
-MORE TO DRAW
-
-"colour the surface by electrostatics" draws a Coulomb potential from
-formal charges, and the key says that is what it is. "show the
-nucleotides as a ladder", or as stubs. "show atoms with mesh width
-0.5" sets the weight of a map's lines. "clip the view to the ligand".
-"use #3366CC as sky" names a colour; "label the ligand with a marker"
-puts a dot on it; "show the legend with red at -10, white at 0 and
-blue at 10" states a key; "show atoms with label height 1.5" sizes
-labels in angstroms. "use the opening look" goes back to how the
-structure opened.
-
-SCRIPTS AND MOVIES
-
-"load figure.pml" in a script runs that file in the line's place,
-whether it is GAWP, PyMOL or ChimeraX. From the command-line tool,
-"export a spin movie" writes an MP4 of one whole turn. The app does
-not write movies yet, and says so.
-
-THE OPENING VIEW
-
-A structure opens facing its broadest side, as the help always said it
-did. Some structures open turned from where they used to.
+GAWP does 95.6 in 100 of the 1,098 sentences its language is measured
+against, up from 95.2: 93.2 of the plain English, 96.5 of PyMOL's
+commands and 93.2 of ChimeraX's.
 
 FIXED
 
-- "show the protein as cartoon by B-factor" drew it grey.
-- "export chain I as pdb" in a script wrote a picture. It writes the
-  chain's atoms.
-- "polar contacts" were answered with every close contact, 86 where
-  there were 22 hydrogen bonds.
-- "export a spin movie" wrote a still.
-- A white swatch in a legend on a white page could not be seen.
+- A legend or a unit cell was drawn, and reported beside the drawing as
+  having changed nothing.
+- "measure the dihedral angle of the ligand" was reported as done. It
+  is declined, in words.
 
 STILL NOT UNDERSTOOD
 
-About one sentence in twenty. Mostly things GAWP declines by name:
-simulated maps, absolute map levels, fitting a model into a map, energy
-minimisation, and the other programs' own windows.
+About one sentence in twenty-three. Mostly things GAWP declines by
+name: simulated maps, absolute map levels, fitting a model into a map,
+energy minimisation, and the other programs' own windows.
