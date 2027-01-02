@@ -5485,6 +5485,9 @@ struct ShellView: View {
     @State private var focusMode = false
     /// The axis the figure is turning about, or nil when it is still.
     @State private var spinAxis: SIMD3<Float>?
+    /// Which `spin` is turning, so that a `spin for 4 seconds` stops the
+    /// spin it started and not one typed after it.
+    @State private var spinGeneration = 0
     /// **EVERY STRUCTURE THE SCRIPT LOADED, not just the latest.**
     ///
     /// The app held ONE `structure`, so a second `load` replaced the first
@@ -9874,6 +9877,17 @@ struct ShellView: View {
         for line in echo.lines {
             guard let st = try? Canon.parse(line),
                   !Self.runnableVerbs.contains(st.verb) else { continue }
+            // **A MOVIE IS NOT WRITTEN HERE YET**, and ⌘E would write a
+            // still. Said, because "⌘E writes the figure" to somebody
+            // who asked for a movie is the mistake the message below
+            // exists to prevent.
+            if SpinMovie.asks(st) {
+                note("The app does not write a movie yet: ⌘E writes the "
+                     + "still. `gawp-cli run` on this script writes the "
+                     + "movie, as an mp4 beside it; `spin` shows the turn "
+                     + "here.")
+                return
+            }
             // `export` IS NOT UNAPPLIED, it is DEFERRED. The script's
             // export clause chooses the preset and the format that ⌘E will
             // use, so telling the user it "runs in a script" is wrong in a
@@ -10628,10 +10642,24 @@ struct ShellView: View {
     /// its own record, and a card already holds one.
     private func applySpin(_ statements: [Statement]) {
         for st in statements where st.verb == .spin {
+            spinGeneration += 1
             if let axis = Spin.axis(of: st) {
                 spinAxis = axis
-                note("Spinning about \(Spin.name(of: axis)). "
-                     + "`spin nothing` stops it.")
+                // **`for 4 seconds` STOPS IT THEN.** The clause parsed
+                // and nothing read it until 2027-01-01: the window span
+                // until told to stop, whatever the sentence said.
+                if let seconds = SpinMovie.seconds(of: st) {
+                    let mine = spinGeneration
+                    DispatchQueue.main.asyncAfter(
+                        deadline: .now() + seconds) {
+                        if spinGeneration == mine { spinAxis = nil }
+                    }
+                    note("Spinning about \(Spin.name(of: axis)) for "
+                         + String(format: "%g", seconds) + " seconds.")
+                } else {
+                    note("Spinning about \(Spin.name(of: axis)). "
+                         + "`spin nothing` stops it.")
+                }
             } else {
                 spinAxis = nil
                 note("Stopped spinning.")
@@ -11913,6 +11941,8 @@ struct ShellView: View {
         focusRestoreSequence = true
         focusMode = false
         spinAxis = nil
+        // A timed spin still waiting to stop must not stop a later one.
+        spinGeneration += 1
         structures = StructureSet()
         memberOrder = []
         alignments = [:]

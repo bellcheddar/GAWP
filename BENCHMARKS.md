@@ -33812,3 +33812,40 @@ pictures are re-made at the next build.
 
 Fast suite green but for the automaton export, regenerated; audits 87
 and 139; parity 13 of 13.
+
+## The movie, written: 94.0% to 94.3% (never in a build)
+
+2027-01-01. Corpus 1,035 of 1,098 (94.3%). EN 91.0%, PyMOL 95.3%,
+ChimeraX 91.4%, the 323 at 99.7%. Nothing down.
+
+Found first: `export a spin movie` wrote one PNG of the figure at rest,
+and had since December. EN 955, 968 and 985 were scored understood on
+that file. They are understood now on a movie.
+
+| sentence | was | now |
+|---|---|---|
+| mplay (PML 1003) | refused | spin |
+| mset 1 x120 (PML 1004) | refused | spin for 4 seconds |
+| movie record (CXC 1022) | refused | export a spin movie |
+
+| check | result |
+|---|---|
+| tool, 1ATP, export a spin movie, default quality | 120 frames, 1280×720, 4.0 s, 3.3 MB, 147 s to write |
+| the same with --samples 8, 60 frames at 800×600 | 9.4 s |
+| first debug-build run | ten minutes and not finished: the unoptimised tracer, not a hang (sampled). Movies are checked on the release build |
+| movie read back | 120 frames; 16.7% of the picture differs between frame 0 and frame 60; 2 statements carried |
+| frames 0 and 59 of a turn about x, looked at | the still, and the figure nodded 47°; legend and scale bar in both |
+| encoder test, a movie of one still | 0 moved (the control) |
+| coverage check on a sentence that writes a PNG | silent: “no movie was written: it wrote p0002.png” |
+| spin for 400 seconds, then the export | refused: 12000 frames, the most is 1800 |
+| first report lines for a movie | said a figure was written to m.png and that the script named the size. Both corrected |
+| fast suite, first run | four red: a test pinning “mplay” as refused (changed to “mview store”, which still is), the usage text, the session reset, and the rule that the tool target has two files (the driver moved into ExecuteScript.swift) |
+| app and tool, parity-movie | 4 statements and the geometry agree |
+
+Not built: the app writing the movie. It says so where it used to say
+⌘E writes the figure, and a timed spin now stops in the window; neither
+has been seen, the screen being locked. A movie on a transparent ground
+is composited on black. Default quality is the figure's, so a movie is
+two and a half minutes; nothing reports progress while it renders.
+
+Fast suite green; audits 87 and 139; parity 14 of 14.

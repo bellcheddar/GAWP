@@ -121,6 +121,20 @@ final class MatteBox {
     var pixels: [UInt8] = []
 }
 
+/// Where a movie's frame is left, finished — furniture, legend and all —
+/// by a run that writes no file. See `writeSpinMovie`.
+final class MovieFrameBox {
+    var pixels: [UInt8] = []
+    var width = 0
+    var height = 0
+}
+
+/// How far a movie's frame has turned from the figure the script leaves.
+struct SpinTurn {
+    let axis: SIMD3<Float>
+    let degrees: Double
+}
+
 /// Runs something with nothing printed: the second render of a transparent
 /// figure reports everything the first already has.
 enum Quietly {
@@ -198,7 +212,12 @@ func executeScript(_ script: Script, to outPath: String,
                    // statements run — loads, mutations, fits, selections —
                    // the coordinate exports are written, and nothing is
                    // rendered. See `CoordinateExport`.
-                   atomsOnly: Bool = false) throws {
+                   atomsOnly: Bool = false,
+                   // **ONE FRAME OF A MOVIE.** `turn` is how far this
+                   // frame has turned; `movieFrame` takes the finished
+                   // frame, and with it nothing is written.
+                   turn: SpinTurn? = nil,
+                   movieFrame: MovieFrameBox? = nil) throws {
     // A figure with no ground is a PNG's to carry: a PDF or an SVG has a
     // page, and a TIFF written here has no alpha.
     let transparentGround = matte == nil
@@ -2201,8 +2220,17 @@ func executeScript(_ script: Script, to outPath: String,
     // **ONE FRAME OF A SPIN.** The last `spin` statement decides, as it
     // does in the app, where `spin nothing` after `spin` leaves the
     // viewport still: `Spin.axis` is nil for it and nothing turns.
-    if let seconds = atSeconds {
+    if let turn {
+        camera.spin(about: turn.axis,
+                    forSeconds: turn.degrees / Spin.degreesPerSecond)
+        cameraWasPlaced = true
+    }
+    if let asked = atSeconds {
         let last = script.statements.last { $0.verb == .spin }
+        // **A SPIN THAT SAYS HOW LONG STOPS THEN.** `for 4 seconds` was
+        // parsed and read by nothing until 2027-01-01: the frame ten
+        // seconds into a four-second spin had turned for ten.
+        let seconds = min(asked, last.flatMap(SpinMovie.seconds) ?? asked)
         if let axis = last.flatMap({ Spin.axis(of: $0) }) {
             camera.spin(about: axis, forSeconds: seconds)
             cameraWasPlaced = true
@@ -3096,7 +3124,7 @@ func executeScript(_ script: Script, to outPath: String,
                               figure: figureIn, stamp: stamp,
                               annotate: annotate, bare: bare,
                               regenerated: regenerated, atSeconds: atSeconds,
-                              pixelPage: pixelPage, matte: box)
+                              pixelPage: pixelPage, matte: box, turn: turn)
         }
         if box.pixels.count == frame.colour.count {
             onBlack = box.pixels
@@ -3813,6 +3841,12 @@ func executeScript(_ script: Script, to outPath: String,
               + "regenerable; `iTXt` is PNG's own structure. Export png or "
               + "pdf for a figure a reviewer can replay.", to: &stdErr)
     }
+    if let movieFrame {
+        movieFrame.pixels = pixels
+        movieFrame.width = plan.pixelWidth
+        movieFrame.height = height
+        return
+    }
     try RasterExport.writePNG(rgba: pixels, width: plan.pixelWidth,
                               height: height, dpi: plan.dpi, order: .bgra,
                               provenance: record.keysFit(.png) ? record : nil,
@@ -4098,4 +4132,87 @@ func mapFromMTZ(at url: URL, kind: MapKind = .twoFoFc,
                 sharpenB: Float = 0) throws -> (map: VolumeMap, note: String) {
     try MapFile.read(contentsOf: url, kind: kind, grid: grid,
                      sharpenB: sharpenB)
+}
+
+/// **`export a spin movie`, WRITTEN.** 2027-01-01.
+///
+/// Every frame is the whole script run again with the camera turned a
+/// little further, through the same `executeScript` a still goes
+/// through, so a frame has the figure's own legend, labels, scale bar
+/// and lighting and frame 0 is the still. The first run reports what
+/// every run of this script reports; the rest are silent.
+///
+/// A fifth of a second a frame for 1ATP at 720p, so the whole turn is
+/// under half a minute. Running the script again for each is the slow
+/// way to do it and the one that cannot draw a frame differently from
+/// the figure.
+@MainActor
+func writeSpinMovie(_ asked: SpinMovie.Outcome, script: Script,
+                    besideFigure figurePath: String, plan: ExportPlan,
+                    preset: JournalPreset, figure: FigureAppearance,
+                    stamp: ScriptStamp, reportParity: Bool, annotate: Bool,
+                    bare: Bool, pixelPage: PixelPage.Size?) throws {
+    guard case .movie(let movie) = asked else {
+        if case .refused(let why) = asked {
+            print("export    a movie NOT WRITTEN — \(why).", to: &stdErr)
+        }
+        exit(2)
+    }
+    let out = SpinMovie.path(beside: figurePath)
+    // A raster frame whatever the figure would have been: a PDF has no
+    // frame to hand back.
+    let still = (figurePath as NSString).deletingPathExtension + ".png"
+    var writer: MovieWriter?
+    var size = (width: 0, height: 0)
+    for k in 0..<movie.frames {
+        let box = MovieFrameBox()
+        let turn = SpinTurn(axis: movie.axis,
+                            degrees: movie.degrees(atFrame: k))
+        func frame(report: Bool) throws {
+            try executeScript(script, to: still, plan: plan, preset: preset,
+                              figure: figure, stamp: stamp,
+                              reportParity: report, annotate: annotate,
+                              bare: bare, pixelPage: pixelPage,
+                              turn: turn, movieFrame: box)
+        }
+        if k == 0 {
+            try frame(report: reportParity)
+            print("movie     \(movie.said); rendering")
+        } else {
+            try Quietly.run { try frame(report: false) }
+        }
+        guard box.width >= 16, box.height >= 16,
+              box.pixels.count == box.width * box.height * 4 else {
+            print("export    a movie NOT WRITTEN — frame \(k) did not "
+                  + "come back as a picture.", to: &stdErr)
+            exit(1)
+        }
+        // H.264 frames are even each way. A page that is not — a slide
+        // is 1500 by 1125 — loses its last row, and the line below says
+        // what was written.
+        let width = box.width & ~1, height = box.height & ~1
+        var pixels = box.pixels
+        if width != box.width || height != box.height {
+            var cut = [UInt8](repeating: 0, count: width * height * 4)
+            for row in 0..<height {
+                let from = row * box.width * 4
+                cut.replaceSubrange(
+                    (row * width * 4)..<((row + 1) * width * 4),
+                    with: pixels[from..<(from + width * 4)])
+            }
+            pixels = cut
+        }
+        if writer == nil {
+            size = (width, height)
+            writer = try MovieWriter(
+                to: URL(fileURLWithPath: out), width: width, height: height,
+                framesPerSecond: SpinMovie.framesPerSecond,
+                script: script.statements.map { $0.render() }
+                    .joined(separator: "\n"))
+        }
+        try writer?.append(bgra: pixels)
+    }
+    try writer?.finish()
+    print("wrote     \(out)  \(size.width)×\(size.height) · mp4 · "
+          + "\(movie.said) · spec \(stamp.version)")
 }

@@ -286,7 +286,10 @@ struct ForeignCommandTests {
     @Test("a command with no GAWP sentence is refused by name", arguments: [
         ("iterate resn ATP, print(name)", "PyMOL"),
         ("alter chain E and resi 72, resn='ALA'", "PyMOL"),
-        ("mplay", "PyMOL"),
+        // `mplay` was here until 2027-01-01, when Marc's `down-the-list`
+        // decision had the movie built: it is `spin` now
+        // (`MovieTimelineGrammarTests`). Keyframes are still refused.
+        ("mview store", "PyMOL"),
         ("set ambient, 0.4", "PyMOL"),
         // `alt A+""` is `conformer A` since 2027-01-01
         // (`PyMOLAltGrammarTests`); the labelled atoms alone are still

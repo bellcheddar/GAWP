@@ -1130,12 +1130,54 @@ class Bench:
         return "did", "a %s arrived holding %d %s%s" % (
             ext, count, unit, "" if whole else " of %d" % total)
 
+    def movie(self, canon):
+        """`export a spin movie`: a movie, and something moving in it.
+
+        Until 2027-01-01 this sentence was scored by `file` below, on a
+        file arriving, and the file that arrived was a PNG of the figure
+        at rest. Three sentences were understood on it. So: the file has
+        to be a movie the binary can read back, with more than one
+        frame, and the first frame has to differ from the middle one.
+        """
+        before = set(os.listdir(self.dir))
+        ok, report, _ = self.run(canon, out=None)
+        made = [f for f in self.new_files(before) if not f.endswith(".gawp")]
+        movies = [f for f in made if f.lower().endswith(".mp4")]
+        if not movies:
+            no = self.declined(self.fresh(report))
+            if no or not ok:
+                return "declined", (no or (report[-1] if report
+                                           else "did not run"))
+            return "silent", ("no movie was written"
+                              + (": it wrote %s" % ", ".join(sorted(made))
+                                 if made else ""))
+        path = os.path.join(self.dir, movies[0])
+        r = subprocess.run([self.cli, "movie-info", path],
+                           capture_output=True, text=True, cwd=self.dir)
+        out = (r.stdout or "") + (r.stderr or "")
+        frames = re.search(r"^movie\s+(\d+) frames", out, re.M)
+        moved = re.search(r"^moved\s+([\d.]+)%", out, re.M)
+        if r.returncode != 0 or not frames or not moved:
+            return "silent", ("%s was written and is not a movie that "
+                              "reads back" % movies[0])
+        n, share = int(frames.group(1)), float(moved.group(1)) / 100
+        if n < 2:
+            return "silent", "the movie has %d frame" % n
+        if share <= FLOOR:
+            return "silent", ("%d frames, and the middle one is the first "
+                              "one (%.1f%% differs)" % (n, 100 * share))
+        return "did", ("%d frames, and %.0f%% of the picture differs "
+                       "between the first and the middle one"
+                       % (n, 100 * share))
+
     def file(self, canon, pre=()):
         if self.ATOMS.search(canon[-1]) or canon[-1].lower().strip() in (
                 "export the structure", "export the sequence"):
             # `the selection` is the ligand the bench selects, as it is
             # for every other sentence that needs one.
             return self.atoms_file(list(pre) + canon)
+        if re.search(r"\bmovie\b", canon[-1].lower()):
+            return self.movie(list(pre) + canon)
         low = canon[0].lower()
         if any(w in low for w in ("the structure", "the session",
                                   "the coordinates")):

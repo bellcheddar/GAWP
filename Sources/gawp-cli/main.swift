@@ -78,6 +78,7 @@ let knownFlags: Set<String> = [
     "--air-gap", "--all", "--annotate", "--ao", "--as-typed", "--at-seconds", "--backbone",
     "--bare", "--bounces",
     "--check", "--cli", "--denoise", "--depict", "--dpi", "--dry-run",
+    "--frame",
     "--no-denoise", "--endpoint", "--export", "--grid", "--ground", "--help", "--lighting", "--simulate",
     "--material", "--model", "--offline", "--out", "--outliers", "--preset", "--print", "--report", "--resolution", "--sample", "--samples", "--sigma",
     "--trace", "--version", "--json", ]
@@ -94,7 +95,7 @@ let knownFlags: Set<String> = [
 /// three junk files named after lighting presets. Nothing errored.
 let valueFlags: Set<String> = [
     "--ao", "--at-seconds", "--bounces", "--dpi", "--endpoint", "--export",
-    "--grid", "--ground", "--lighting", "--material", "--model", "--out", "--preset",
+    "--frame", "--grid", "--ground", "--lighting", "--material", "--model", "--out", "--preset",
     "--resolution", "--sample", "--samples", "--sigma", ]
 
 /// The positional arguments, with flags AND their values removed.
@@ -139,6 +140,8 @@ let commandFlags: [String: Set<String>] = [
     // The figure path. `--ground` and `--material` are listed because `run`
     // REFUSES them by name with an explanation, which is more useful than
     // "unknown flag", and it can only do that if they reach it.
+    // One frame of a movie, written out to be looked at.
+    "movie-info": ["--frame", "--out"],
     "run": ["--export", "--out", "--samples", "--dpi", "--lighting",
             "--report", "--trace", "--simulate", "--ground", "--material",
             "--air-gap", "--offline", "--print", "--check", "--dry-run",
@@ -300,6 +303,8 @@ func usage(_ why: UsageReason = .misuse) -> Never {
       raymarch <cif> <out.png> surface by raymarching (task 4.1)
                                --material/--lighting name a §6 preset
       pathtrace <cif> <out.png>  tier C path trace (task 4.13)
+      movie-info <file.mp4>    what a movie `run` wrote holds: frames, size,
+                               how much moves; --frame N --out writes one
       density <cif> <out.png>  Gaussian density map and contour (task 4.3)
       omit <cif> <out.png>     omit-map difference contours (task 4.5)
       honesty <cif>            model-honesty flags from the file (task 4.9)
@@ -847,6 +852,19 @@ do {
                     scriptPreset = page
                 }
             }
+            // **A MOVIE HAS NO JOURNAL PAGE.** A figure with no page is
+            // refused, because the page decides its width in print. A
+            // movie is never printed, so one that names no size gets
+            // the ordinary one, and is told.
+            if !dry, !rest.contains("--export"), scriptPreset == nil,
+               scriptPixels == nil,
+               SpinMovie.plan(in: parsed.statements) != nil {
+                scriptPixels = SpinMovie.defaultSize
+                print("export    the script names no size for its movie, "
+                      + "so it is \(SpinMovie.defaultSize.width) by "
+                      + "\(SpinMovie.defaultSize.height). `export a spin "
+                      + "movie at 1920x1080` names one.")
+            }
         }
         if rest.contains("--out"), !rest.contains("--export"),
            scriptPreset == nil, scriptPixels == nil {
@@ -1082,7 +1100,10 @@ do {
                 // **THE SIZE THE SCRIPT NAMES.** No journal page was
                 // named, so none is claimed: the millimetres are what
                 // these pixels print at, not a column width.
-                print("export    \(px.text) px, the size the script names · "
+                print("export    \(px.text) px, "
+                      + (PixelPage.asked(in: script.statements) == nil
+                         ? "a movie's size when none is named"
+                         : "the size the script names") + " · "
                       + "\(plan.dpi) dpi · "
                       + String(format: "%.1f mm wide in print",
                                PixelPage.millimetres(pixels: px.width,
@@ -1189,11 +1210,29 @@ do {
             let implied = flagValue("--out") == nil
                 ? ImpliedExport.path(for: script, scriptAt: path) : nil
             if let out = flagValue("--out") ?? implied {
+                let movieAsked = atSeconds == nil
+                    && SpinMovie.plan(in: script.statements) != nil
                 if implied != nil {
-                    print("export    the script asks for a figure and no "
-                          + "--out was given, so it is written to \(out)",
+                    print("export    the script asks for a "
+                          + (movieAsked ? "movie" : "figure") + " and no "
+                          + "--out was given, so it is written to "
+                          + (movieAsked ? SpinMovie.path(beside: out) : out),
                           to: &stdErr)
                 }
+                // **A MOVIE, WHEN THAT IS WHAT THE SCRIPT EXPORTS.** Not
+                // with `--at-seconds`: that asks for one frame of a spin,
+                // as a still.
+                if atSeconds == nil,
+                   let movie = SpinMovie.plan(in: script.statements) {
+                    try writeSpinMovie(
+                        movie, script: script, besideFigure: out,
+                        plan: plan, preset: preset, figure: figure,
+                        stamp: stamp,
+                        reportParity: rest.contains("--report"),
+                        annotate: rest.contains("--annotate"),
+                        bare: rest.contains("--bare"),
+                        pixelPage: scriptPixels)
+                } else {
                 try executeScript(script, to: out, plan: plan,
                                   preset: preset, figure: figure,
                                   stamp: stamp,
@@ -1202,6 +1241,7 @@ do {
                                   bare: rest.contains("--bare"),
                                   atSeconds: atSeconds,
                                   pixelPage: scriptPixels)
+                }
             } else {
                 print("      (no --out given and the script exports "
                       + "nothing; nothing written)", to: &stdErr)
@@ -1230,6 +1270,42 @@ do {
                   + "here. The page decides the figure's width, so GAWP "
                   + "will not choose one for you.", to: &stdErr)
             exit(2)
+        }
+
+    // **WHAT A MOVIE FILE HOLDS.** `gawp-cli movie-info tumble.mp4`: the
+    // frames, the size, the length, how much of the picture differs
+    // between the first frame and the middle one, and whether it
+    // carries its script. What `export a spin movie` is checked by.
+    case "movie-info":
+        guard let file = positionals(rest).first else {
+            print("usage: gawp-cli movie-info <file.mp4> "
+                  + "[--frame N --out frame.png]", to: &stdErr)
+            exit(2)
+        }
+        do {
+            let m = try MovieInfo.read(URL(fileURLWithPath: file))
+            print("movie     \(m.frames) frames · \(m.width)×\(m.height) · "
+                  + String(format: "%.2f s", m.seconds))
+            print("moved     " + String(format: "%.1f%%", 100 * m.moved)
+                  + " of the picture differs between the first frame and "
+                  + "the middle one")
+            print("script    " + (m.script.map {
+                "\($0.split(separator: "\n").count) statements carried"
+            } ?? "none carried"))
+            // `--frame 60 --out middle.png`: one frame, to look at.
+            if let n = flagValue("--frame").flatMap(Int.init),
+               let out = flagValue("--out") {
+                let f = try MovieInfo.frame(n, of: URL(fileURLWithPath: file))
+                try RasterExport.writePNG(
+                    rgba: f.pixels, width: f.width, height: f.height,
+                    dpi: 72, order: .bgra, provenance: nil,
+                    container: .png, to: out)
+                print("wrote     \(out)  frame \(n), \(f.width)×\(f.height)")
+            }
+        } catch {
+            print("error: \(file) could not be read as a movie: \(error)",
+                  to: &stdErr)
+            exit(1)
         }
 
     case "typed":

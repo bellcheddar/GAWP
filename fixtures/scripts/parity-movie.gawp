@@ -1,0 +1,10 @@
+# **A TURN THAT SAYS HOW LONG, AND THE MOVIE OF IT.** 2027-01-01.
+#
+# `spin about x for 2 seconds` is what PyMOL's timeline of 60 frames
+# is read as, and `export a spin movie` what ChimeraX's recorder
+# starting is. The tool writes the movie; the app says it does not
+# yet. Both have to agree about the statements and the figure at rest.
+load 1atp.cif
+colour chain I in orange
+spin about x for 2 seconds
+export a spin movie

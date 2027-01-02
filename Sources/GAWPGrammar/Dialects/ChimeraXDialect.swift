@@ -1061,9 +1061,23 @@ enum ChimeraXDialect {
             if transparent { s += " with a transparent background" }
             return [s]
 
+        // `movie record` … `movie encode`: ChimeraX records whatever is
+        // drawn between the two. GAWP's movie is the figure turning, so
+        // the one that starts the recording is the export, and says so;
+        // the rest of the recorder has nothing left to do.
         case "movie":
-            throw refuse("GAWP has no movie recorder to start and stop. "
-                + "The one movie it makes is `export a spin movie`.")
+            let what = r.low
+            if what == "record", r.rest.count == 1 {
+                r.evidence = true
+                r.notes.append("ChimeraX records what is drawn until "
+                    + "`movie encode`. GAWP's movie is the figure "
+                    + "turning — one whole turn, or the `spin for N "
+                    + "seconds` the script names — and this writes it.")
+                return ["export a spin movie"]
+            }
+            throw refuse("GAWP has no movie recorder to stop, encode or "
+                + "reset: `movie record` is read as `export a spin "
+                + "movie`, which writes the whole movie.")
 
         // MARK: maps
 

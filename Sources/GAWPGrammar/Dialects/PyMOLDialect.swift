@@ -693,9 +693,54 @@ enum PyMOLDialect {
             throw refuse("GAWP has no separate draw step: the window is "
                 + "always the figure, and `export` writes it.")
 
-        case "mplay", "mstop", "mset", "mview":
-            throw refuse("GAWP has no movie timeline to play or set. The "
-                + "one movie it makes is `export a spin movie`.")
+        // **A TIMELINE, AS FAR AS GAWP HAS ONE.** 2027-01-01. GAWP's
+        // one motion is the turn, and a script says it: `spin for 4
+        // seconds` is a length, `spin` plays it in the window, and
+        // `export a spin movie` writes it. So a timeline of one state
+        // held for N frames is a turn of that length, at PyMOL's 30
+        // frames a second; playing it is spinning; stopping it is
+        // `spin nothing`. Each says what it was read as.
+        case "mplay":
+            guard n == 0 else { return nil }
+            r.evidence = true
+            r.notes.append("PyMOL plays its timeline. GAWP's one motion "
+                + "is the turn, so this spins the view; `export a spin "
+                + "movie` writes it.")
+            return ["spin"]
+
+        case "mstop":
+            guard n == 0 else { return nil }
+            r.evidence = true
+            return ["spin nothing"]
+
+        case "mset":
+            // `mset 1 x120`: state 1, 120 times. Anything else is a
+            // timeline of several states, which is frames of a
+            // trajectory and not a turn.
+            let spec = a.joined(separator: " ")
+                .split(separator: " ").map(String.init)
+            guard spec.count == 2, Int(spec[0]) != nil,
+                  spec[1].lowercased().hasPrefix("x"),
+                  let frames = Int(spec[1].dropFirst()), frames >= 2 else {
+                throw refuse("GAWP's movie is one figure turning, and "
+                    + "this timeline is of several states. `mset 1 "
+                    + "x120` — one state held — is read as a turn of "
+                    + "that length; `export a spin movie` writes it.")
+            }
+            r.evidence = true
+            let seconds = Double(frames) / 30
+            let said = seconds == seconds.rounded()
+                ? String(Int(seconds)) : String(format: "%.1f", seconds)
+            r.notes.append("\(frames) frames at PyMOL's 30 a second is "
+                + "\(said) seconds. GAWP's one motion is the turn, so "
+                + "this is a turn of that length; `export a spin movie` "
+                + "writes it.")
+            return ["spin for \(said) seconds"]
+
+        case "mview":
+            throw refuse("GAWP has no keyframes to store or interpolate. "
+                + "Its movie is one figure turning: `spin for 4 seconds` "
+                + "says how long and `export a spin movie` writes it.")
 
         case "isomesh", "isosurface":
             guard n >= 3, let level = Double(a[2]) else { return nil }

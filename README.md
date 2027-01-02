@@ -770,11 +770,11 @@ would type, and the literal commands PyMOL and ChimeraX users already know:
 
 | | | |
 |---|---|---|
-| **understood** | **94.0%** | it parsed, **and GAWP did it** |
+| **understood** | **94.3%** | it parsed, **and GAWP did it** |
 | &nbsp;&nbsp;· of those, a selection resolved | 280 | what it names was found in a real structure |
-| &nbsp;&nbsp;· of those, the verb's own check | 740 | a number came back, the picture moved, a file arrived, a name was bound |
+| &nbsp;&nbsp;· of those, the verb's own check | 743 | a number came back, the picture moved, a file arrived, a name was bound |
 | &nbsp;&nbsp;· of those, not checkable here | 12 | each with its reason in the harness output |
-| **refused** | 4.9% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
+| **refused** | 4.6% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
 | **dead** | **1.1%** | it parsed, and GAWP did not do it |
 | &nbsp;&nbsp;· of those, GAWP said so | 12 | in a line that names what is missing |
 | **silently wrong** | **0** | — |
@@ -786,8 +786,8 @@ came from** and the same run reports each origin:
 |---|---:|---:|---:|---:|
 | `F323` — one author's sentences; the grammar was tuned on these | 323 | 99.7% | 1 | 0 |
 | `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 91.0% | 10 | 30 |
-| `PML` — the literal PyMOL command | 171 | 94.2% | 1 | 9 |
-| `CXC` — the literal ChimeraX command | 162 | 90.7% | 0 | 15 |
+| `PML` — the literal PyMOL command | 171 | 95.3% | 1 | 7 |
+| `CXC` — the literal ChimeraX command | 162 | 91.4% | 0 | 14 |
 
 The first row is a regression figure: those sentences have been in view
 since 2026-11-27 and nearly all of them work. The other three are the ones
@@ -795,7 +795,7 @@ to believe. PyMOL and ChimeraX lines are read by an interpreter that
 re-says each as one or two GAWP sentences — the script records the GAWP,
 and the card says which viewer the line was read as. What it will not
 translate it declines by name: GAWP has no Python expressions over atoms,
-no movie timeline and no log window, and a corpus taken from other
+no movie keyframes and no log window, and a corpus taken from other
 programs' manuals will always contain some of those.
 
 **How the three borrowed origins got here.** Those 775 sentences were
@@ -1441,9 +1441,15 @@ project thinks it owes next, in roughly the order they matter.
       `renumber chain I from 1`. Both hold for the whole script, labels
       and exported files carry them, and what is looked up by the file's
       own names — domains, motifs, UniProt numbers — still is.
-      What is left is features: movies, and objects of several
-      loaded structures, which Marc has asked to be built and not only
-      declined.
+      `export a spin movie` writes a movie — it had been writing a
+      still. One whole turn, or the `spin for 6 seconds` the script
+      names; an MP4 whose every frame is the figure, and which carries
+      the script. PyMOL's “mset” and “mplay” and ChimeraX's “movie record”
+      are read as that turn. The command-line tool writes it; the app
+      does not yet, and says so.
+      What is left is features: a movie from the app, and objects of
+      several loaded structures, which Marc has asked to be built and
+      not only declined.
       Most of what the two viewers' commands still lack GAWP declines by
       name, with the reason.
 - [x] **Electrostatics, as a Coulomb potential.** `colour the surface by
