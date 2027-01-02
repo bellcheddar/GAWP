@@ -1236,6 +1236,16 @@ extension Parser {
             return
         }
 
+        // `the buried cavities`: every cavity is buried — that is what
+        // makes it one — and `buried` is a filter of its own, which read
+        // the phrase as the buried residues among the lining.
+        for k in after..<max(after, t.count - 1)
+        where t[k].lower == "buried"
+            && ["cavities", "cavity"].contains(t[k + 1].lower) {
+            t.remove(at: k)
+            break
+        }
+
         // The map, by the name of how it is drawn.
         for noun in [["the", "electron", "density", "mesh"],
                      ["the", "electron", "density", "map"],

@@ -297,6 +297,13 @@ public enum Entity: String, Sendable, Equatable, CaseIterable {
     case glycans = "the glycans"
     case lipids = "the lipids"
     case helices, sheets, loops, interface, pocket
+    /// **THE HOLLOWS INSIDE THE POLYMER**, 2027-01-01: the residues that
+    /// line a place a 1.4 Å probe fits in and cannot leave. `find the
+    /// cavities in the protein` was a selection of a thing CALLED "the
+    /// cavities", and `the pocket` with nothing bound declined for want
+    /// of this. See `Cavities` in GAWPData, which says what is and is
+    /// not one: a groove open to the outside is not.
+    case cavities = "the cavities"
     /// **THE CRYSTAL COPIES AROUND THIS ONE** — `SYMMETRY_MAPS.md` §1.3.
     ///
     /// **NOT AN ATOM SELECTION, and that is the whole of its design.** §1.2
@@ -479,6 +486,7 @@ public enum Entity: String, Sendable, Equatable, CaseIterable {
         case .cofactor: return "the cofactor"
         case .interface: return "the interface"
         case .pocket: return "the pocket"
+        case .cavities: return "the cavities"
         case .map: return "the map"
         case .differenceMap: return "the difference map"
         case .ramachandran: return "the ramachandran"

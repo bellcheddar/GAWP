@@ -732,6 +732,18 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "the cavities",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the internal cavities",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the voids",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "the active site",
           "to" : "afterEntity"
         },
@@ -1297,6 +1309,30 @@
         },
         {
           "symbol" : "interfaces",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "cavities",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "cavity",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "internal cavities",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "voids",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "internal cavity",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "void",
           "to" : "afterEntity"
         },
         {
@@ -2138,6 +2174,18 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "the cavities",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the internal cavities",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "the voids",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "the active site",
           "to" : "afterEntity"
         },
@@ -2703,6 +2751,30 @@
         },
         {
           "symbol" : "interfaces",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "cavities",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "cavity",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "internal cavities",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "voids",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "internal cavity",
+          "to" : "afterEntity"
+        },
+        {
+          "symbol" : "void",
           "to" : "afterEntity"
         },
         {
@@ -4229,6 +4301,9 @@
       "main chain atoms",
       "the interface",
       "the pocket",
+      "the cavities",
+      "the internal cavities",
+      "the voids",
       "the active site",
       "the active-site",
       "active site",
@@ -4371,6 +4446,12 @@
       "cells",
       "views",
       "interfaces",
+      "cavities",
+      "cavity",
+      "internal cavities",
+      "voids",
+      "internal cavity",
+      "void",
       "sessions",
       "seed",
       "n termini",

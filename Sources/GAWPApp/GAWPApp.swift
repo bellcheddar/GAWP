@@ -10146,6 +10146,12 @@ struct ShellView: View {
                                  resolution: pocket,
                                  stamp: SelectionEngine.pocketStamp(engine))
         }
+        // And the cavities, by the one function `gawp-cli` asks.
+        if let cavities = engine.frozenCavities(of: statement) {
+            return FreezeBinding(subject: statement.object?.text,
+                                 resolution: cavities.residues,
+                                 stamp: cavities.stamp)
+        }
         return nil
     }
 

@@ -63,3 +63,5 @@ hide the sticks of ATP
 # What a molecular surface encloses, 2027-01-01: one number, from the one
 # dispatcher both binaries ask.
 compute the volume of the ligand
+show the cavities as sticks
+colour the cavities in orange

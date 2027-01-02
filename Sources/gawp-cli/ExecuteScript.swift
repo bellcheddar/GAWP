@@ -1322,6 +1322,21 @@ func executeScript(_ script: Script, to outPath: String,
             frozenBindings += 1
             continue
         }
+        if let st = loaded,
+           let cavities = SelectionEngine(structure: st)
+               .frozenCavities(of: statement) {
+            var frozen = statement
+            frozen.bindings = [FreezeBinding(
+                subject: statement.object?.text,
+                resolution: cavities.residues, stamp: cavities.stamp)]
+            let tag = statement.verb.rawValue
+                .padding(toLength: 10, withPad: " ", startingAt: 0)
+            print("\(tag)\(frozen.render())")
+            for b in frozen.bindings { print("\(tag)  " + b.render()) }
+            scene.apply(frozen)
+            frozenBindings += 1
+            continue
+        }
         if let st = loaded, statement.object?.text.contains("cofactor") == true,
            let resolved = SelectionEngine(structure: st)
                .frozenCofactor(of: statement) {

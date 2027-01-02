@@ -619,6 +619,10 @@ enum Vocab {
         ("backbone atoms", .backbone), ("the backbone atoms", .backbone),
         ("mainchain atoms", .backbone), ("main chain atoms", .backbone),
         ("the interface", .interface), ("the pocket", .pocket),
+        // Closed hollows, 2027-01-01. Not "pockets": a pocket opens to
+        // the outside and `the pocket` is the one round what is bound.
+        ("the cavities", .cavities), ("the internal cavities", .cavities),
+        ("the voids", .cavities),
         // **THE WORDS A BIOLOGIST USES FOR THE POCKET, 2026-11-27.** Four
         // of fable's 323 and the first thing anybody asks a viewer for:
         // `show the active site` parsed as a THING CALLED "the active
@@ -788,6 +792,9 @@ enum Vocab {
         ("\u{03B2} sheet", .sheets), ("\u{03B2} strand", .sheets),
         ("unit cells", .unitCell), ("cells", .unitCell),
         ("views", .view), ("interfaces", .interface),
+        ("cavities", .cavities), ("cavity", .cavities),
+        ("internal cavities", .cavities), ("voids", .cavities),
+        ("internal cavity", .cavities), ("void", .cavities),
         ("sessions", .session), ("seed", .seeds),
         // **THE IRREGULAR ONE.** A chain has two ends and a complex has
         // many, so `termini` is said at least as often as `terminus` — and
@@ -814,6 +821,9 @@ enum Vocab {
     static let pluralExempt: Set<String> = [
         // Quantifiers. There is no `boths`.
         "all", "everything", "both",
+        // `-y` to `-ies`: both numbers are listed by hand, and the
+        // toggles would be `cavitie` and `cavitys`.
+        "cavity", "cavities", "internal cavity", "internal cavities",
         // Mass nouns: density is not counted.
         "density", "electron density", "difference density",
         // Map names carrying coefficients. `2fo-fcs` is not a spelling.

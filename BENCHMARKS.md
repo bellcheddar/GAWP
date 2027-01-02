@@ -33694,3 +33694,38 @@ nothing else. A script's foreign line now carries them.
 
 Fast suite 4,103 tests; audits 87 and 139; parity 10 of 10.
 
+## The cavities: 93.3% to 93.4% (never in a build)
+
+2027-01-01. Corpus 1,025 of 1,098 (93.4%): EN 847, “find the cavities
+in the protein”, dead to understood; nothing down. EN 89.8%, PyMOL
+93.6%, ChimeraX 90.1%, the 323 at 99.7%.
+
+A cavity is a place inside the polymer alone where a 1.4 Å probe fits
+and one of 1.1 Å cannot get out. Counts, polymer only, first model:
+
+| structure | flood at 1.4 Å, faces (first version) | closed to 1.1 Å, 0.5 Å grid | closed to 1.1 Å, 0.25 Å grid |
+|---|---|---|---|
+| 1CRN | 5 | 1 | 1 |
+| 1UBQ | 26 | 0 | 1 |
+| 1HHO | 110 | 11 | 12 |
+| 1BL8 | 124 | 8 | 10 |
+| 1ATP | 125 | 14 | 16 |
+| 2RH1 | 101 | 11 | 18 |
+
+The first column is the defect: hollows of one grid cell lined by two
+atoms, and a different set at each spacing. The ATP site of 1ATP was
+the largest “cavity” in that column, 989 Å³; it opens to the outside
+and is not in the others.
+
+| check | result |
+|---|---|
+| closed 200-atom shell of radius 6 Å | one cavity, 325 to 360 Å³, all 200 atoms lining it |
+| the same shell with a cap cut off | none |
+| a shell too small for the probe | none |
+| crambin | one, 19 Å³: residues 2, 13, 27, 32 to 34 |
+| 1ATP | 16, of 12 to 171 Å³; 64 residues in 2 chains |
+| 1ATP, script with three cavity statements, release | under 1 s |
+
+Audits 87 and 139; parity 10 of 10, with two cavity lines added to
+the axis script.
+

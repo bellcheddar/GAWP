@@ -768,13 +768,13 @@ would type, and the literal commands PyMOL and ChimeraX users already know:
 
 | | | |
 |---|---|---|
-| **understood** | **93.3%** | it parsed, **and GAWP did it** |
-| &nbsp;&nbsp;· of those, a selection resolved | 276 | what it names was found in a real structure |
+| **understood** | **93.4%** | it parsed, **and GAWP did it** |
+| &nbsp;&nbsp;· of those, a selection resolved | 277 | what it names was found in a real structure |
 | &nbsp;&nbsp;· of those, the verb's own check | 736 | a number came back, the picture moved, a file arrived, a name was bound |
 | &nbsp;&nbsp;· of those, not checkable here | 12 | each with its reason in the harness output |
 | **refused** | 5.5% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
-| **dead** | **1.3%** | it parsed, and GAWP did not do it |
-| &nbsp;&nbsp;· of those, GAWP said so | 14 | in a line that names what is missing |
+| **dead** | **1.2%** | it parsed, and GAWP did not do it |
+| &nbsp;&nbsp;· of those, GAWP said so | 13 | in a line that names what is missing |
 | **silently wrong** | **0** | — |
 
 **One number hides which part moved, so every sentence carries where it
@@ -783,7 +783,7 @@ came from** and the same run reports each origin:
 | origin | n | understood | dead | refused |
 |---|---:|---:|---:|---:|
 | `F323` — one author's sentences; the grammar was tuned on these | 323 | 99.7% | 1 | 0 |
-| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 89.6% | 11 | 35 |
+| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 89.8% | 10 | 35 |
 | `PML` — the literal PyMOL command | 171 | 93.6% | 2 | 9 |
 | `CXC` — the literal ChimeraX command | 162 | 90.1% | 0 | 16 |
 
@@ -1425,6 +1425,9 @@ project thinks it owes next, in roughly the order they matter.
       which is what “without fitting” asks for, and a PyMOL line in a
       script file carries the notes about how it was read, as it
       always has when typed.
+      `select the cavities` is the residues lining the hollows inside
+      the protein: where a 1.4 Å probe fits and cannot get out. A
+      pocket that opens to the outside is not one.
       What is left is features: movies, renaming, and objects of several
       loaded structures, which Marc has asked to be built and not only
       declined.

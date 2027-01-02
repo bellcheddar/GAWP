@@ -1265,6 +1265,34 @@ public struct SelectionEngine {
             }
             return lining
 
+        // **THE RESIDUES ROUND A HOLLOW.** `Cavities` finds the hollows
+        // of the polymer with its waters, ligands and ions taken out — a
+        // buried water's site is a cavity, and is the commonest kind —
+        // and this is every residue with an atom a probe in one of them
+        // can touch. Whole residues, as `the pocket` is.
+        //
+        // None is an answer and not an empty selection: most small
+        // proteins are packed solid, and "nothing is selected" would read
+        // as the sentence having failed.
+        case .cavities:
+            let found = try cavities()
+            guard !found.cavities.isEmpty else {
+                throw SelectionError.couldNotResolveHere(
+                    "this structure has no cavity: nowhere inside it that "
+                    + "a 1.4 Å probe fits and cannot leave. A groove or a "
+                    + "pocket that opens to the outside is not one; `the "
+                    + "pocket` is the residues round what is bound")
+            }
+            var out = Selection(universe: s.atomCount)
+            for c in found.cavities {
+                for a in c.lining {
+                    for b in s.residues[Int(s.atoms.residueIndex[a])].atoms {
+                        out.insert(b)
+                    }
+                }
+            }
+            return out
+
         // MODELS ARE PART OF ONE FILE, not a session-level noun.
         //
         // An NMR ensemble is many models in one structure, and `modelNumber`
@@ -1352,7 +1380,7 @@ public struct SelectionEngine {
         .loops, .smallMolecules, .heteroatoms, .disulfides, .donors,
         .acceptors, .carboxylates, .nTerminus,
         .cTerminus, .nucleicAcid, .sidechains, .backbone, .hydrogens,
-        .pocket, .interface,
+        .pocket, .interface, .cavities,
         // The four nouns of 2026-12-18. All four ARE atoms, so all four can
         // be what a distance is measured from — `within 4 Å of the glycans`
         // is the question a glycosylation figure is made to answer. The
@@ -1390,6 +1418,7 @@ public struct SelectionEngine {
         "the n terminus": .nTerminus, "the c terminus": .cTerminus,
         "sidechains": .sidechains, "backbone": .backbone,
         "the interface": .interface, "the pocket": .pocket,
+        "the cavities": .cavities, "cavities": .cavities,
         "the bases": .bases, "bases": .bases,
         "the nucleobases": .bases, "nucleobases": .bases,
         "the sugars": .sugars, "sugars": .sugars,
@@ -1991,6 +2020,71 @@ public struct SelectionEngine {
     /// without the binding the script keeps the WORD, and the word is a
     /// question — the same line against a structure with a different ligand
     /// lines a different pocket and says nothing about it.
+    /// The polymer's cavities: the first model's, with everything that
+    /// is not polymer left out.
+    func cavities() throws -> Cavities.Result {
+        let s = structure
+        let first = s.modelNumbers.first
+        let polymer = (0..<s.atomCount).filter { a in
+            let r = s.residues[Int(s.atoms.residueIndex[a])]
+            guard s.entities[r.entityID]?.type == .polymer
+                    || ComponentRef.aminoAcids.contains(r.compID)
+                    || ComponentRef.nucleotides.contains(r.compID)
+            else { return false }
+            return first == nil || s.atoms.modelNumber[a] == first!
+        }
+        guard !polymer.isEmpty else {
+            throw SelectionError.couldNotResolveHere(
+                "there is no polymer here to have a cavity in")
+        }
+        // **ONE SEARCH PER SET OF COORDINATES.** A statement that names
+        // the cavities asks this three to five times — to resolve it, to
+        // freeze it, to draw it — and the search is seconds on a kinase.
+        // Keyed on the coordinates themselves and not on the structure's
+        // name: a mutation or an alignment moves atoms under one name.
+        var hasher = Hasher()
+        hasher.combine(polymer.count)
+        for a in polymer {
+            hasher.combine(s.atoms.x[a])
+            hasher.combine(s.atoms.y[a])
+            hasher.combine(s.atoms.z[a])
+            hasher.combine(s.atoms.elementZ[a])
+        }
+        let key = hasher.finalize()
+        if let kept = CavityCache.shared.value(for: key) { return kept }
+        guard let found = Cavities.find(s, atoms: polymer) else {
+            throw SelectionError.couldNotResolveHere(
+                "there is no polymer here to have a cavity in")
+        }
+        CavityCache.shared.keep(found, for: key)
+        return found
+    }
+
+    /// What `the cavities` meant, frozen into the statement as `the
+    /// pocket` is: the residues, and under what rule they were found. A
+    /// figure rebuilt later reads the residues back and does not search
+    /// again, so a change to the rule cannot quietly move it.
+    public func frozenCavities(of statement: Statement)
+        -> (residues: String, stamp: String)? {
+        guard statement.object?.text.lowercased().contains("cavities") == true,
+              let found = try? cavities(), !found.cavities.isEmpty,
+              let object = statement.object,
+              let lining = try? resolve(object), lining.count > 0
+        else { return nil }
+        let sizes = found.cavities.map(\.volume)
+        let n = sizes.count
+        let range = n == 1
+            ? String(format: "%.0f Å³", sizes[0])
+            : String(format: "%.0f to %.0f Å³", sizes[n - 1], sizes[0])
+        let stamp = "frozen \(AssertedAnnotation.stampToday()), "
+            + "\(n) \(n == 1 ? "cavity" : "cavities") of \(range): where "
+            + "a \(found.probe) Å probe fits and one of "
+            + String(format: "%.1f", found.probe - Cavities.escapeSlack)
+            + " Å cannot get out, in the polymer alone, on a "
+            + "\(found.spacing) Å grid"
+        return (Self.residueRanges(of: lining, in: structure), stamp)
+    }
+
     public func frozenPocket(of statement: Statement) -> String? {
         let text = statement.object?.text.lowercased() ?? ""
         guard text.contains("pocket") || text.contains("active site")
@@ -3658,5 +3752,27 @@ public struct SelectionEngine {
         // disabled the density filters for the rest of the statement — the
         // kind of loss that shows up as a different defect somewhere else.
         return binding(pronounsTo: sel)
+    }
+}
+
+/// The last few cavity searches, by what was searched. See
+/// `SelectionEngine.cavities`.
+final class CavityCache: @unchecked Sendable {
+    static let shared = CavityCache()
+    private let lock = NSLock()
+    private var kept: [(key: Int, value: Cavities.Result)] = []
+
+    func value(for key: Int) -> Cavities.Result? {
+        lock.lock()
+        defer { lock.unlock() }
+        return kept.first { $0.key == key }?.value
+    }
+
+    func keep(_ value: Cavities.Result, for key: Int) {
+        lock.lock()
+        defer { lock.unlock() }
+        kept.removeAll { $0.key == key }
+        kept.append((key, value))
+        if kept.count > 4 { kept.removeFirst() }
     }
 }

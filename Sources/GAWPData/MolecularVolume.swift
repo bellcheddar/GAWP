@@ -54,10 +54,30 @@ public enum MolecularVolume {
     /// doubled until it fits, and the result says which spacing it used.
     public static let cellBudget = 32_000_000
 
-    public static func compute(positions: [SIMD3<Float>], radii: [Float],
-                               probe: Float = 1.4,
-                               spacing wanted: Float = 0.25,
-                               budget: Int = cellBudget) -> Result? {
+    /// `g` on a grid: at each cell centre, the least of (distance to an
+    /// atom − that atom's radius). `far` where no atom is within its
+    /// radius, the probe and two cells — which is outside everything, or
+    /// deep inside a hollow. Shared with `Cavities`, so the two cannot
+    /// disagree about where the accessible surface is.
+    struct Field {
+        let nx: Int, ny: Int, nz: Int
+        let h: Float
+        let origin: SIMD3<Float>
+        var g: [Float]
+        static let far = Float.greatestFiniteMagnitude
+
+        func centre(_ x: Int, _ y: Int, _ z: Int) -> SIMD3<Float> {
+            origin + (SIMD3(Float(x), Float(y), Float(z))
+                      + SIMD3(repeating: 0.5)) * h
+        }
+        func index(_ x: Int, _ y: Int, _ z: Int) -> Int {
+            (z * ny + y) * nx + x
+        }
+    }
+
+    static func field(positions: [SIMD3<Float>], radii: [Float],
+                      probe: Float, spacing wanted: Float,
+                      budget: Int) -> Field? {
         guard !positions.isEmpty, positions.count == radii.count,
               probe >= 0, wanted > 0, budget > 0 else { return nil }
         var lo = SIMD3<Float>(repeating: .greatestFiniteMagnitude)
@@ -83,16 +103,12 @@ public enum MolecularVolume {
             h *= 2
         }
         guard let (nx, ny, nz) = dims(h) else { return nil }
-        let origin = lo - SIMD3(repeating: 2 * h)
-        func centre(_ x: Int, _ y: Int, _ z: Int) -> SIMD3<Float> {
-            origin + (SIMD3(Float(x), Float(y), Float(z))
-                      + SIMD3(repeating: 0.5)) * h
-        }
+        var f = Field(nx: nx, ny: ny, nz: nz, h: h,
+                      origin: lo - SIMD3(repeating: 2 * h),
+                      g: [Float](repeating: Field.far, count: nx * ny * nz))
 
         // `g`, only as far out as it is needed: one cell past the
         // accessible surface, so a crossing has a value on both sides.
-        let far = Float.greatestFiniteMagnitude
-        var g = [Float](repeating: far, count: nx * ny * nz)
         for (p, r) in zip(positions, radii) {
             let reach = r + probe + 2 * h
             func span(_ c: Float, _ o: Float, _ n: Int) -> ClosedRange<Int>? {
@@ -100,18 +116,33 @@ public enum MolecularVolume {
                 let b = min(n - 1, Int(((c + reach - o) / h).rounded(.up)))
                 return a <= b ? a...b : nil
             }
-            guard let xs = span(p.x, origin.x, nx),
-                  let ys = span(p.y, origin.y, ny),
-                  let zs = span(p.z, origin.z, nz) else { continue }
+            guard let xs = span(p.x, f.origin.x, nx),
+                  let ys = span(p.y, f.origin.y, ny),
+                  let zs = span(p.z, f.origin.z, nz) else { continue }
             for z in zs {
                 for y in ys {
                     let row = (z * ny + y) * nx
                     for x in xs {
-                        let d = simd_distance(centre(x, y, z), p) - r
-                        if d < g[row + x] { g[row + x] = d }
+                        let d = simd_distance(f.centre(x, y, z), p) - r
+                        if d < f.g[row + x] { f.g[row + x] = d }
                     }
                 }
             }
+        }
+        return f
+    }
+
+    public static func compute(positions: [SIMD3<Float>], radii: [Float],
+                               probe: Float = 1.4,
+                               spacing wanted: Float = 0.25,
+                               budget: Int = cellBudget) -> Result? {
+        guard let f = field(positions: positions, radii: radii, probe: probe,
+                            spacing: wanted, budget: budget) else { return nil }
+        let (nx, ny, nz, h, origin) = (f.nx, f.ny, f.nz, f.h, f.origin)
+        let g = f.g
+        let far = Field.far
+        func centre(_ x: Int, _ y: Int, _ z: Int) -> SIMD3<Float> {
+            f.centre(x, y, z)
         }
 
         // The cells a probe on the accessible surface reaches.
