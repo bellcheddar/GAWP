@@ -396,7 +396,7 @@ public actor EntityResolver {
         async throws -> FramedNumber? {
         let r = structure.residues[residueIndex]
         guard let labelSeq = r.labelSeqID else { return nil }
-        let chain = structure.chains[r.chainIndex].authAsymID
+        let chain = structure.fileChainID(r.chainIndex)
         let m = try await sifts(structure.id)
         guard let hit = m.uniprotNumber(labelSeq: labelSeq, authorChain: chain) else {
             return nil

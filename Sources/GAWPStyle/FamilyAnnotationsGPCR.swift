@@ -45,7 +45,8 @@ extension FamilyAnnotations {
         } else {
             return nil
         }
-        guard let accession = mapping.accessions(authorChain: chain).first,
+        guard let accession = mapping.accessions(
+                authorChain: s.fileChainName(said: chain)).first,
               let raw = try? await fetcher.fetch(
                 Connectors.uniprot, endpointID: "entry",
                 accession: accession,
@@ -70,7 +71,8 @@ extension FamilyAnnotations {
         // because the residue INDICES are, so each matching chain is
         // mapped and the results merged.
         var segments: [Int: String] = [:]
-        for c in s.chains where mapping.accessions(authorChain: c.authAsymID)
+        for (i, c) in s.chains.enumerated()
+        where mapping.accessions(authorChain: s.fileChainID(i))
             .contains(accession) {
             let part = MarginPanels.gpcrdbMotifs(
                 parsed, accession: accession, mapping: mapping, in: s,

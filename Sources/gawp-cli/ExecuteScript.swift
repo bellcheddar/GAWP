@@ -310,6 +310,10 @@ func executeScript(_ script: Script, to outPath: String,
     /// `unalign chain I` is exact because the statements are replayed
     /// from these without the alignment, not because anything is undone.
     var coordinatePristine: Structure?
+    /// What each `rename` and `renumber` did when the structure arrived,
+    /// for the line to say where it stands.
+    var renamingSaid: [(line: String, applied: [String],
+                        refusals: [String])] = []
     var coordinateStatements: [Statement] = []
     /// The grid's directions while the figure is tiled. See the camera.
     var tiledFace: (across: SIMD3<Float>, up: SIMD3<Float>)?
@@ -737,6 +741,22 @@ func executeScript(_ script: Script, to outPath: String,
             // — because the load line reads `members` and the colour check
             // reads `loaded`. The same two-paths shape the clause above was
             // written to fix, inside the fix.
+            // **THE NAMES THE SCRIPT GIVES IT, NOW.** A renaming holds for
+            // the whole script (`MutationDispatch.effective`), so the
+            // first structure is renamed as it arrives and each `rename`
+            // line says, where it stands, what was done here.
+            if memberOrder.isEmpty {
+                let pristine = read
+                for st in MutationDispatch.renamings(in: script.statements) {
+                    let o = MutationDispatch.apply([st], to: read)
+                    renamingSaid.append((st.render(), o.applied, o.refusals))
+                    if o.changed {
+                        read = o.structure
+                        coordinatePristine = pristine
+                        coordinateStatements.append(st)
+                    }
+                }
+            }
             loaded = read
             members[asName ?? name.lowercased()] = read
             memberOrder.append(asName ?? name.lowercased())
@@ -1670,6 +1690,23 @@ func executeScript(_ script: Script, to outPath: String,
                       + "\(error)", to: &stdErr)
                 refusedAloud = true
             }
+        case .rename, .renumber:
+            let tag = statement.verb.canonical
+                .padding(toLength: 9, withPad: " ", startingAt: 0)
+            guard let at = renamingSaid.firstIndex(where: {
+                $0.line == statement.render()
+            }) else {
+                print("\(tag) `\(statement.render())` NOT APPLIED — "
+                      + "nothing is loaded.", to: &stdErr)
+                refusedAloud = true
+                break
+            }
+            let done = renamingSaid.remove(at: at)
+            for reason in done.refusals {
+                print("\(tag) \(reason)", to: &stdErr)
+                refusedAloud = true
+            }
+            for said in done.applied { print("\(tag) \(said)") }
         case .mutate:
             // **THE FIGURE CLAIMED A MUTANT AND SHOWED WILD TYPE.**
             //
@@ -1695,11 +1732,15 @@ func executeScript(_ script: Script, to outPath: String,
             let before = memberKey.flatMap { members[$0] } ?? s
             if coordinatePristine == nil { coordinatePristine = before }
             let outcome = MutationDispatch.apply([statement], to: before)
+            // The verb's own word: `rename` and `renumber` come this way
+            // too, since 2027-01-01.
+            let tag = statement.verb.canonical
+                .padding(toLength: 9, withPad: " ", startingAt: 0)
             for reason in outcome.refusals {
-                print("mutate    \(reason)", to: &stdErr)
+                print("\(tag) \(reason)", to: &stdErr)
                 refusedAloud = true
             }
-            for said in outcome.applied { print("mutate    \(said)") }
+            for said in outcome.applied { print("\(tag) \(said)") }
             if outcome.changed {
                 coordinateStatements.append(statement)
                 if let memberKey { members[memberKey] = outcome.structure }

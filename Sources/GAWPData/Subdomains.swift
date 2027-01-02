@@ -115,7 +115,7 @@ public enum Subdomains {
         for (i, r) in s.residues.enumerated() {
             guard let label = r.labelSeqID,
                   Int(r.chainIndex) < s.chains.count else { continue }
-            let chain = s.chains[Int(r.chainIndex)].authAsymID
+            let chain = s.fileChainID(Int(r.chainIndex))
             guard let (_, n) = mapping.uniprotNumber(labelSeq: label,
                                                      authorChain: chain)
             else { continue }

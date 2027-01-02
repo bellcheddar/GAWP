@@ -552,6 +552,11 @@ do {
             // `AnnotationSource`. Nothing is printed here — this engine
             // only answers for the report, and the export says it.
             _ = AnnotationSource.annotate(&s, at: url)
+            // And under the names the script gives it, which hold for
+            // the whole script: see `MutationDispatch.effective`.
+            s = MutationDispatch.apply(
+                MutationDispatch.renamings(in: script.statements),
+                to: s).structure
             // **AND THE MAP THE SCRIPT LOADS, 2026-12-19 — the third time
             // this report has not known something the run did.**
             //

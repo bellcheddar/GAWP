@@ -272,6 +272,9 @@ struct Parser {
 
     mutating func parseStatement(raw: String) throws -> Statement {
         dropComplaintBeforeTheRequest()
+        // Before anything that reads `set` or `change`: three of the
+        // rewrites below take those words for a colour or a style.
+        rewriteChangeAChainsName()
         rewriteCentreOfRotation()
         // Before anything asks what the first word is. `ParserSymmetry`.
         dropSetBeforeColour()
@@ -663,6 +666,9 @@ struct Parser {
 
         var st = Statement(verb: verb)
         st.verbPhrase = verbPhrase
+        if verb == .rename || verb == .renumber {
+            return try parseRenaming(st)
+        }
         // Set BEFORE the object is consumed, which is the whole point: the
         // name has to stop at `against` and `onto`, and by the time the
         // modifiers are parsed the preposition has already been eaten.
@@ -2473,6 +2479,137 @@ extension Parser {
             Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
         }
         t = Array(t[0..<i]) + line.map(word)
+    }
+
+    /// `change the chain ID from I to B` → `rename chain I to chain B`.
+    ///
+    /// The ways a person says it without the verb: change, set or switch
+    /// the chain's ID, name, identifier or letter; and `relabel`.
+    mutating func rewriteChangeAChainsName() {
+        guard let first = cur else { return }
+        var w = Array(t[(i + 1)...])
+        func drop(_ words: String...) -> Bool {
+            guard let f = w.first, words.contains(f.lower) else { return false }
+            w.removeFirst()
+            return true
+        }
+        var from: Token?
+        if first.lower == "relabel" {
+            // relabel chain I as B
+            guard drop("chain") else { return }
+        } else if ["change", "set", "switch", "edit", "alter"]
+                    .contains(first.lower) {
+            _ = drop("the")
+            guard drop("chain") else { return }
+            // **ONLY WITH THE WORD.** `change chain I to red` is a colour,
+            // and `red` is a perfectly good chain name.
+            guard drop("id", "ids", "identifier", "name", "letter", "label")
+            else { return }
+            // … of chain I to B · … from I to B
+            if drop("of") {
+                _ = drop("chain")
+            } else if !drop("from") {
+                return
+            }
+            _ = drop("chain")
+        } else {
+            return
+        }
+        guard let named = w.first else { return }
+        from = named
+        w.removeFirst()
+        guard drop("to", "as", "into") else { return }
+        _ = drop("chain")
+        guard w.count == 1, let to = w.first, let from else { return }
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s.lowercased(), value: nil,
+                  unit: nil)
+        }
+        t = Array(t[0..<i]) + [word("rename"), word("chain"), from,
+                                word("to"), word("chain"), to]
+    }
+
+    /// `rename chain I to chain P` and `renumber chain I from 1`.
+    ///
+    /// Read whole, here, and not by the clause parser: the new name is a
+    /// chain's name and must keep the case it was typed in, which a noun
+    /// phrase does not promise, and `from 1` is neither a direction nor
+    /// a distance, which are the two things `from` heads everywhere else.
+    ///
+    /// The start number is held as the statement's `to` target: it is
+    /// what the numbering goes to, and a second modifier kind read by
+    /// these two lines alone would be one more list to keep in step.
+    mutating func parseRenaming(_ start: Statement) throws -> Statement {
+        var st = start
+        let rest = Array(t[i...])
+        func object(_ words: ArraySlice<Token>) throws -> ObjectPhrase {
+            let said = words.map(\.raw).joined(separator: " ")
+            let inner = try Canon.parse("select " + said)
+            guard let o = inner.object, inner.modifiers.isEmpty else {
+                throw GrammarError.expected("what to \(st.verb.canonical)",
+                                            got: said)
+            }
+            return o
+        }
+        if st.verb == .rename {
+            guard let at = rest.lastIndex(where: {
+                      ["to", "as"].contains($0.lower) }),
+                  at > 0, at + 1 < rest.count else {
+                throw GrammarError.expected(
+                    "a chain and its new name, as in `rename chain I to "
+                    + "chain P`", got: rest.last?.raw ?? "the end")
+            }
+            var name = Array(rest[(at + 1)...])
+            if name.first?.lower == "chain" { name.removeFirst() }
+            guard name.count == 1 else {
+                throw GrammarError.expected(
+                    "one chain name", got: name.map(\.raw)
+                        .joined(separator: " "))
+            }
+            st.object = try object(rest[..<at])
+            let new = name[0].raw
+            st.modifiers = [Modifier(kind: .toTarget,
+                                     canonical: "to chain \(new)",
+                                     operands: [new])]
+        } else {
+            var words = rest
+            guard let last = words.popLast(), var start = Int(last.raw) else {
+                throw GrammarError.expected(
+                    "the number to start from, as in `renumber chain I "
+                    + "from 1`", got: rest.last?.raw ?? "the end")
+            }
+            if words.last?.raw == "-" {
+                words.removeLast()
+                start = -start
+            }
+            let lead: Set<String> = [
+                "from", "starting", "start", "at", "to", "with",
+                "beginning", "begin",
+            ]
+            var led = false
+            while let w = words.last, lead.contains(w.lower) {
+                words.removeLast()
+                led = true
+            }
+            guard led, !words.isEmpty else {
+                throw GrammarError.expected(
+                    "`from` and a number, as in `renumber chain I from 1`",
+                    got: last.raw)
+            }
+            // `the residues of chain I` is chain I.
+            var lower = words.map(\.lower)
+            if lower.first == "the" { words.removeFirst(); lower.removeFirst() }
+            if lower.count >= 3, lower[0] == "residues",
+               ["of", "in"].contains(lower[1]), lower[2] == "chain" {
+                words.removeFirst(2)
+            }
+            st.object = try object(words[...])
+            st.modifiers = [Modifier(kind: .toTarget,
+                                     canonical: "from \(start)",
+                                     operands: ["\(start)"])]
+        }
+        i = t.count
+        return st
     }
 
     /// `run the script figure.pml` → `load figure.pml`, 2027-01-01.

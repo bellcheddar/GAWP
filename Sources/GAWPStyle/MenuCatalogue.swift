@@ -299,6 +299,9 @@ public enum MenuCatalogue {
         // Computing, and the one verb that changes coordinates
         "compute the average structure over the open frames",
         "mutate residue 45 of chain A to alanine",
+        // And the two that change what it is called
+        "rename chain I to chain P",
+        "renumber chain I from 1",
         // A style sheet
         // **`paper` IS NOT ONE OF THE STYLE SHEETS.** It parses, which
         // is all `MenuCatalogueTests` checks, and running it answers

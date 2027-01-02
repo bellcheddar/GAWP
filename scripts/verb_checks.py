@@ -259,6 +259,10 @@ VERBS = {
                               "without it is refused"),
     "tile":       ("objects", "objects a split made are moved apart"),
     "combine":    ("objects", "a tiled figure comes back to the opening one"),
+    "rename":     ("renaming", "the new name counts atoms, and did not "
+                               "before the statement"),
+    "renumber":   ("renaming", "the number it starts from counts different "
+                               "atoms than before the statement"),
 }
 
 # Where each verb's report lines begin.
@@ -884,6 +888,70 @@ class Bench:
         return "silent", ("after `use the %s view` %.1f%% of the figure is "
                           "still elsewhere" % (name, 100 * back))
 
+    RENAME = re.compile(r"^rename (.+) to chain (\S+)$")
+    RENUMBER = re.compile(r"^renumber (.+) from (-?\d+)$")
+    COUNTED = re.compile(r"\((\d+) atoms?\)|\b(\d+) atoms?\b")
+
+    def renaming(self, verb, canon):
+        """`rename chain I to chain P`, `renumber chain I from 1`.
+
+        The report line says a chain has a new name. So the new name is
+        asked for: `count atoms in chain P` has to count atoms after the
+        statement, and count none, or be refused, in the same script
+        without it. A renumbering is asked the number it starts from,
+        which has to hold different atoms than it did.
+
+        The question goes ABOVE the statement as well as below it in
+        nothing here: a renaming holds for the whole script, and that is
+        `parity-rename.gawp`'s to show in both binaries.
+        """
+        ok, report, _ = self.run(canon)
+        no = self.declined(self.fresh(report))
+        if no or not ok:
+            return "declined", (no or (report[-1] if report else "did not run"))
+        line = canon[-1]
+        m = self.RENAME.match(line) if verb == "rename" \
+            else self.RENUMBER.match(line)
+        if not m:
+            return "silent", "not a sentence this check can ask about: " + line
+        if verb == "rename":
+            ask = "count atoms in chain %s" % m.group(2)
+        else:
+            ask = "count atoms in residue %s" % m.group(2)
+            # Where it is said of a chain, the chain's own residue.
+            if re.match(r"^chain \S+$", m.group(1)):
+                ask += " of " + m.group(1)
+
+        def counted(lines):
+            ok, rep, _ = self.run(lines + [ask])
+            if not ok:
+                return None
+            got = [ln for ln in rep if ln.startswith("count")
+                   and not NOT_DONE.search(ln)]
+            for ln in reversed(got):
+                hit = self.COUNTED.search(ln)
+                if hit:
+                    return int(hit.group(1) or hit.group(2))
+            return 0
+
+        after, before = counted(canon), counted(canon[:-1])
+        if after is None:
+            return "declined", "`%s` could not be asked after it" % ask
+        before = before or 0
+        if verb == "rename":
+            if after > 0 and before == 0:
+                return "did", "`%s` counts %d atoms, and none before" \
+                    % (ask, after)
+            return "silent", ("`%s` counts %d atoms after it and %d before"
+                              % (ask, after, before))
+        # (A renumbering onto the numbers the residues already have is
+        # refused by the binary, and is `declined` above.)
+        if after > 0 and after != before:
+            return "did", "`%s` counts %d atoms, and %d before" \
+                % (ask, after, before)
+        return "silent", ("`%s` counts %d atoms after it and %d before"
+                          % (ask, after, before))
+
     def objects(self, verb, canon):
         """`split atoms by chain`, `tile`, `combine`.
 
@@ -1505,6 +1573,8 @@ class Bench:
             verdict, why = self.binding(canon)
         elif kind == "objects":
             verdict, why = self.objects(verb, canon)
+        elif kind == "renaming":
+            verdict, why = self.renaming(verb, canon)
         else:
             # A selection verb whose object is not atoms — the ground, an
             # overlay, a decoration, another structure by name.

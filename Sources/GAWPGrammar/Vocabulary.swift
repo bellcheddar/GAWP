@@ -225,6 +225,9 @@ enum Vocab {
         // residue 45 of chain A to alanine`. 26 verbs now; see `Verb.mutate`
         // for why a coordinate change is allowed to have a sentence.
         ("mutate", .mutate),
+        // **NAMES AND NUMBERS, 2027-01-01.** `rename chain I to chain P`
+        // and `renumber chain I from 1`. 32 verbs now. See `Verb.rename`.
+        ("rename", .rename), ("renumber", .renumber),
         // **THE DEPTH SLAB, 2026-12-17 — the clipping Marc asked for.**
         // `clip the view to 12 angstroms`. 27 verbs now; the count lives in
         // GRAMMAR.md's decision log, as it has for the last six.

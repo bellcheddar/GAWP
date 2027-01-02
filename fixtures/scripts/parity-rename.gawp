@@ -1,0 +1,13 @@
+# **A CHAIN RENAMED AND RENUMBERED, THROUGH BOTH BINARIES.** 2027-01-01.
+#
+# The tool runs a script top to bottom and the app replays the
+# statements that change the structure before it draws. A renaming
+# holds for the whole script in both, which is what the first `count`
+# is here to show: it is ABOVE the line that gives chain P its name.
+load 1atp.cif
+count residues in chain P
+rename chain I to chain P
+renumber chain P from 1
+colour chain P in orange
+label residue 1 of chain P
+measure the distance between chain P and ATP

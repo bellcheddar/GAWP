@@ -2,7 +2,7 @@
 
 > **A molecular viewer you drive in plain English. No command language to learn.**
 
-![swift](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white) ![platform](https://img.shields.io/badge/macOS-26%2B-000000?logo=apple&logoColor=white) ![metal](https://img.shields.io/badge/renderer-Metal-1C244B) ![language](https://img.shields.io/badge/30%20verbs-plain%20English-467FF7) ![model](https://img.shields.io/badge/on--device-Apple%20Foundation%20Models-9b51e0?logo=apple&logoColor=white) ![network](https://img.shields.io/badge/egress-classified%20%C2%B7%20ledgered-00897B) ![tests](https://img.shields.io/badge/tests-4%2C134%20green-00897B) ![mmcif](https://img.shields.io/badge/reads-mmCIF%20%C2%B7%20BinaryCIF%20%C2%B7%20PDB-2C6D60) ![maps](https://img.shields.io/badge/maps-CCP4%20%C2%B7%20MRC%20%C2%B7%20MTZ-2C6D60) ![sources](https://img.shields.io/badge/sources-RCSB%20%C2%B7%20AlphaFold%20DB-1C244B) ![gemmi](https://img.shields.io/badge/space%20groups-gemmi%20IUCr%20tables-8E44AD) ![symops](https://img.shields.io/badge/230%20space%20groups-1184%20settings-5B2C6F) ![export](https://img.shields.io/badge/export-journal%20presets%20at%20300%20dpi-467FF7) [![licence](https://img.shields.io/badge/licence-MIT-6A6F68)](LICENSE) ![author](https://img.shields.io/badge/author-Marc%20C.%20Deller%2C%20D.Phil.-1C244B)
+![swift](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white) ![platform](https://img.shields.io/badge/macOS-26%2B-000000?logo=apple&logoColor=white) ![metal](https://img.shields.io/badge/renderer-Metal-1C244B) ![language](https://img.shields.io/badge/32%20verbs-plain%20English-467FF7) ![model](https://img.shields.io/badge/on--device-Apple%20Foundation%20Models-9b51e0?logo=apple&logoColor=white) ![network](https://img.shields.io/badge/egress-classified%20%C2%B7%20ledgered-00897B) ![tests](https://img.shields.io/badge/tests-4%2C134%20green-00897B) ![mmcif](https://img.shields.io/badge/reads-mmCIF%20%C2%B7%20BinaryCIF%20%C2%B7%20PDB-2C6D60) ![maps](https://img.shields.io/badge/maps-CCP4%20%C2%B7%20MRC%20%C2%B7%20MTZ-2C6D60) ![sources](https://img.shields.io/badge/sources-RCSB%20%C2%B7%20AlphaFold%20DB-1C244B) ![gemmi](https://img.shields.io/badge/space%20groups-gemmi%20IUCr%20tables-8E44AD) ![symops](https://img.shields.io/badge/230%20space%20groups-1184%20settings-5B2C6F) ![export](https://img.shields.io/badge/export-journal%20presets%20at%20300%20dpi-467FF7) [![licence](https://img.shields.io/badge/licence-MIT-6A6F68)](LICENSE) ![author](https://img.shields.io/badge/author-Marc%20C.%20Deller%2C%20D.Phil.-1C244B)
 
 <table>
 <tr>
@@ -74,7 +74,7 @@ and is what lets the script sit over the structure without hiding it. The
 pre-26 approximations for both were tried and removed: a blurred rectangle is
 not Liquid Glass, and a cloud model is not an on-device one.
 
-**How it is tested.** 30 verbs, **4,134 tests green**, and acceptance checks
+**How it is tested.** 32 verbs, **4,134 tests green**, and acceptance checks
 that are not unit tests at all: they run the built binary, read what it prints,
 and compare it against what the figure actually contains:
 **87 on the language** and the data, **139 on the figures**. Sixteen of
@@ -113,7 +113,7 @@ secondary structure and the B-factors; the glass is doing its job, which is to
 let the structure show through the things written over it.</sup>
 
 <p align="center">
-<img src="docs/images/gawp-help.png" alt="GAWP's help page open over a loaded structure: a START HERE panel explaining that the script is the figure, then THE GRAMMAR listing all 30 verbs down the left with a clickable example sentence beside each one. The right margin still shows the script that built the figure underneath." width="100%">
+<img src="docs/images/gawp-help.png" alt="GAWP's help page open over a loaded structure: a START HERE panel explaining that the script is the figure, then THE GRAMMAR listing all 32 verbs down the left with a clickable example sentence beside each one. The right margin still shows the script that built the figure underneath." width="100%">
 
 <sup>The help page, opened over a working session. **Every verb the language
 has, on one page**, each with an example you can click to put straight into
@@ -183,7 +183,7 @@ Building it from source instead needs neither, and is described further down.
 | Stage | What happens | Where |
 |---|---|---|
 | **You type a sentence** | Or click, or drag: all three produce the same sentence | the app |
-| **The parser reads it** | 30 verbs, a closed vocabulary, no model involved | `GAWPGrammar` |
+| **The parser reads it** | 32 verbs, a closed vocabulary, no model involved | `GAWPGrammar` |
 | **The script holds the state** | One statement a line, nothing changes without one | `GAWPStyle` |
 | **The data is read** | mmCIF, BinaryCIF, PDB, maps, trajectories | `GAWPData` |
 | **The figure is drawn** | Metal: impostors, surfaces, path tracing on demand | `GAWPRender` |
@@ -208,7 +208,7 @@ decides what a word means, and never sees a structure.
 | | |
 |---|---|
 | **1. The parser tries first** | Canonical English parses with no model at all. 94% of a 1098-sentence corpus takes this path, in microseconds |
-| **2. If it does not parse** | The sentence goes to the on-device model with GAWP's own vocabulary in the prompt — the 30 verbs, the nouns, the styles |
+| **2. If it does not parse** | The sentence goes to the on-device model with GAWP's own vocabulary in the prompt — the 32 verbs, the nouns, the styles |
 | **3. The model proposes** | One line of canonical English. Nothing else; it is not asked to explain or to chat |
 | **4. The real parser checks it** | The same parser from step 1. A proposal that does not parse is discarded, not shown |
 | **5. You are offered it** | It appears as a suggestion you accept or ignore. **It is never applied for you** |
@@ -276,7 +276,7 @@ meter shows.
 | **Export a figure** | At a journal's preset, with resolution, legend and scale bar on the panel: vector where it can be, with the script inside the file |
 | **Save the session** | ⌘S writes the script. Opening it brings the session back |
 | **Undo** | ⌘Z removes the last line and replays the rest, which is exactly what undo means here |
-| **Tells you what it understands** | The blue `help` link opens one page: all 30 verbs with a worked example of each, the chat tab explained, and the six margin panels. The list is generated from the grammar — it enumerates the verbs and finds each example by parsing, so it cannot drift from what the parser accepts |
+| **Tells you what it understands** | The blue `help` link opens one page: all 32 verbs with a worked example of each, the chat tab explained, and the six margin panels. The list is generated from the grammar — it enumerates the verbs and finds each example by parsing, so it cannot drift from what the parser accepts |
 
 ### Moving the figure
 
@@ -352,7 +352,7 @@ Ask `how many chains are there`, `who deposited this`, `what is the molecular
 weight`, `is the DFG in or out`. **Every answer names the source it came
 from**, and a question nothing can answer says so rather than guessing. The
 same box still takes statements, so it drives the figure as the command bar
-does — a line beginning with one of the 30 verbs is a statement, anything
+does — a line beginning with one of the 32 verbs is a statement, anything
 else is a question, and a trailing `?` settles the ambiguity.
 
 *How it works.* An index of citable facts is built from the coordinates, the
@@ -685,7 +685,7 @@ Three rules make it predictable:
    and the script records `water within 4 Å of the ligand`. The script is the
    figure, so it is kept in one spelling.
 
-### The 30 verbs
+### The 32 verbs
 
 Every verb GAWP has. The list is **closed in the sense that matters**: new
 abilities become new nouns or new qualifiers, not new verbs. It has grown six
@@ -707,6 +707,8 @@ plane is a property of the camera and no noun could carry it.
 | **`measure`** | Measures geometry, and freezes the criteria | `measure the distance between the ATP and Lys72` |
 | **`compute`** | Derives something: a surface, hydrogens, a map | `compute a surface` |
 | **`mutate`** | Replaces a residue at measured geometry | `mutate residue 45 of chain A to alanine` |
+| **`rename`** | Gives a chain another name, for the whole script | `rename chain I to chain P` |
+| **`renumber`** | Numbers residues from somewhere else, gaps kept | `renumber chain I from 1` |
 | **`align`** | Superposes one structure on another | `align the mutant to wild type` |
 | **`unalign`** | Puts it back where it was deposited | `unalign the mutant` |
 | **`compare`** | Reports what differs between two | `compare the mutant with wild type` |
@@ -768,11 +770,11 @@ would type, and the literal commands PyMOL and ChimeraX users already know:
 
 | | | |
 |---|---|---|
-| **understood** | **93.8%** | it parsed, **and GAWP did it** |
+| **understood** | **94.0%** | it parsed, **and GAWP did it** |
 | &nbsp;&nbsp;· of those, a selection resolved | 280 | what it names was found in a real structure |
-| &nbsp;&nbsp;· of those, the verb's own check | 738 | a number came back, the picture moved, a file arrived, a name was bound |
+| &nbsp;&nbsp;· of those, the verb's own check | 740 | a number came back, the picture moved, a file arrived, a name was bound |
 | &nbsp;&nbsp;· of those, not checkable here | 12 | each with its reason in the harness output |
-| **refused** | 5.1% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
+| **refused** | 4.9% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
 | **dead** | **1.1%** | it parsed, and GAWP did not do it |
 | &nbsp;&nbsp;· of those, GAWP said so | 12 | in a line that names what is missing |
 | **silently wrong** | **0** | — |
@@ -783,7 +785,7 @@ came from** and the same run reports each origin:
 | origin | n | understood | dead | refused |
 |---|---:|---:|---:|---:|
 | `F323` — one author's sentences; the grammar was tuned on these | 323 | 99.7% | 1 | 0 |
-| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 90.5% | 10 | 32 |
+| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 91.0% | 10 | 30 |
 | `PML` — the literal PyMOL command | 171 | 94.2% | 1 | 9 |
 | `CXC` — the literal ChimeraX command | 162 | 90.7% | 0 | 15 |
 
@@ -1435,7 +1437,11 @@ project thinks it owes next, in roughly the order they matter.
       `run the script figure.pml`, puts that file's statements in the
       line's place — GAWP, PyMOL or ChimeraX — so the figure still
       carries every sentence that made it.
-      What is left is features: movies, renaming, and objects of several
+      A chain can be renamed and renumbered: `rename chain I to chain P`,
+      `renumber chain I from 1`. Both hold for the whole script, labels
+      and exported files carry them, and what is looked up by the file's
+      own names — domains, motifs, UniProt numbers — still is.
+      What is left is features: movies, and objects of several
       loaded structures, which Marc has asked to be built and not only
       declined.
       Most of what the two viewers' commands still lack GAWP declines by

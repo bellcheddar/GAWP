@@ -289,9 +289,11 @@ public enum UniProtFeatures {
             : Array(feature.start...max(feature.start, feature.end))
         var out: [Int] = []
         for p in positions {
-            guard let label = mapping.labelSeq(uniprotNumber: p,
-                                               accession: accession,
-                                               authorChain: authorChain),
+            // The mapping speaks the file's chain names; `authorChain`
+            // is the one a reader uses. See `Renaming`.
+            guard let label = mapping.labelSeq(
+                    uniprotNumber: p, accession: accession,
+                    authorChain: s.fileChainName(said: authorChain)),
                   let at = residueIndex(labelSeq: label, chain: authorChain,
                                         in: s) else { continue }
             if !out.contains(at) { out.append(at) }

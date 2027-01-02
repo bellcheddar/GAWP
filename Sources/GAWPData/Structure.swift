@@ -342,8 +342,20 @@ public struct Structure: Sendable {
     /// the cell, the header, the motifs — which rebuilding the value field
     /// by field does not unless somebody remembers each one.
     public internal(set) var atoms: AtomTable
-    public let residues: [Residue]
-    public let chains: [Chain]
+    /// Settable inside this module only, and by `Renaming`: a script
+    /// may call a chain something else and number its residues from
+    /// somewhere else, and nothing else about either ever changes.
+    public internal(set) var residues: [Residue]
+    public internal(set) var chains: [Chain]
+    /// **WHAT THE FILE CALLS EACH CHAIN**, by chain index, once a script
+    /// has renamed one; nil until then. Every database that annotates a
+    /// structure — SIFTS, KLIFS, the deposited SITE records — speaks the
+    /// file's names, so a lookup against one asks `fileChainID` and
+    /// `fileSeqID` and never the name a script gave. See `Renaming`.
+    public internal(set) var fileChainIDs: [String]?
+    /// The file's author number of each residue, by residue index, once
+    /// a script has renumbered any; nil until then.
+    public internal(set) var fileSeqIDs: [Int?]?
     public let entities: [String: StructureEntity]
     public let components: [String: ComponentRef]
     public let assemblies: [Assembly]

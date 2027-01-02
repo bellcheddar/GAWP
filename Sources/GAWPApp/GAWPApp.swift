@@ -5755,8 +5755,7 @@ struct ShellView: View {
         // it is a placement, and `MutationDispatch.concerns` leaves it out.
         let lines = scene.scene.script.compactMap { line -> Statement? in
             guard let st = try? Canon.parse(line),
-                  [Verb.mutate, .align, .unalign,
-                   .split, .tile, .combine].contains(st.verb)
+                  MutationDispatch.verbs.contains(st.verb)
             else { return nil }
             return st
         }
@@ -7721,7 +7720,8 @@ struct ShellView: View {
                      + "mapping in the file's own _struct_ref_seq")
                 mapping = fromFile
             }
-            guard let accession = mapping.accessions(authorChain: chain).first
+            guard let accession = mapping.accessions(
+                    authorChain: s.fileChainName(said: chain)).first
             else { settle(.absent("(no UniProt mapping)")); return }
             // Kept, not just used and dropped: see `siftsMapping`.
             if structureRevision == revision { siftsMapping = mapping }
@@ -9854,6 +9854,8 @@ struct ShellView: View {
         // app is where it happens: `applyMutations` re-derives the atoms
         // from the file and the script's own `mutate` lines.
         .mutate,
+        // And the two that change what it is called, by the same replay.
+        .rename, .renumber,
     ]
 
     /// SAYS WHEN A STATEMENT PARSED AND CHANGED NOTHING.
@@ -11666,8 +11668,9 @@ struct ShellView: View {
             // is of two loaded structures.
             // And the objects: a split, a tiling, and the `combine` that
             // takes both back. See `Objects`.
-            return v == .mutate || v == .align || v == .unalign
-                || v == .split || v == .tile || v == .combine
+            // And, since 2027-01-01, a renaming. One list:
+            // `MutationDispatch.verbs`.
+            return MutationDispatch.verbs.contains(v)
         }) {
             applyMutations()
             if let m = lastMutation {

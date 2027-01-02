@@ -33781,3 +33781,34 @@ The PyMOL script reader, found on the way:
 
 Fast suite 4,134 tests; audits 87 and 139; parity 12 of 12.
 
+## Renaming and renumbering: 93.8% to 94.0% (never in a build)
+
+2027-01-01. Corpus 1,032 of 1,098 (94.0%). EN 91.0%, PyMOL 94.2%,
+ChimeraX 90.7%, the 323 at 99.7%. Nothing down. 32 verbs.
+
+| sentence | was | now |
+|---|---|---|
+| renumber the residues of chain I starting from 1 (EN 1071) | refused | chain I numbered from 1 |
+| change the chain ID from I to B (EN 1072) | refused | chain I is chain B |
+
+| check | result |
+|---|---|
+| tool, 1ATP: rename I to P, renumber from 1 | “chain I is chain P: 34 residues”; “5 to 523 are 1 to 519, each moved by -4” |
+| the new name above its own line | counted: 34 residues, 171 atoms |
+| the old name anywhere | refused, and told it is chain P in this script |
+| rename E to P with a P there; rename a chain that is not | both refused with the reason |
+| renumber residues 15 to 40 of chain E from 41 | refused: lands on residue 44, which was not named; first run named a different residue each time (a set's order), now the first in file order |
+| export chain P as pdb, as fasta | 157 atoms, all chain P, numbered 1 to 20; header “1ATP_P” |
+| KLIFS positions 72, 184, 52 after rename and renumber | the same residues as before; by the new names, none |
+| “changechains I B”, first reading | “rename atoms of element I”: I read as iodine. Fixed |
+| “change chain I to red”, first reading | a chain renamed red. Fixed: not a renaming |
+| coverage, first run | **failed**: no check for the two verbs. Written: the new name has to count atoms after the statement and none before |
+| app and tool, parity-rename | 7 statements and the geometry agree; picture looked at |
+
+Known, not from this: a chain recoloured by name keeps its default swatch
+in the chain legend (seen in the parity picture: chain P drawn orange,
+legend teal). The help picture in the README shows 30 verbs until the
+pictures are re-made at the next build.
+
+Fast suite green but for the automaton export, regenerated; audits 87
+and 139; parity 13 of 13.

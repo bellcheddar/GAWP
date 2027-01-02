@@ -297,7 +297,8 @@ extension DomainAnnotations {
         var out: [Int: String] = [:]
         for (index, residue) in structure.residues.enumerated() {
             guard let label = residue.labelSeqID else { continue }
-            let chain = structure.chains[Int(residue.chainIndex)].authAsymID
+            // The file's name for it: SIFTS has not heard of a rename.
+            let chain = structure.fileChainID(Int(residue.chainIndex))
             guard let (accession, number) =
                     mapping.uniprotNumber(labelSeq: label, authorChain: chain)
             else { continue }

@@ -76,9 +76,11 @@ public enum MotifGrouping {
                            chain: String?) -> [Int: String] {
         var byAuthor: [Int: Int] = [:]
         for (index, r) in s.residues.enumerated() {
-            guard let number = r.authSeqID else { continue }
+            // KLIFS numbers and names by the file, whatever a script
+            // has since called things. See `Renaming`.
+            guard let number = s.fileSeqID(index) else { continue }
             if let chain, r.chainIndex < s.chains.count,
-               s.chains[r.chainIndex].authAsymID != chain { continue }
+               s.fileChainID(r.chainIndex) != chain { continue }
             // First wins: an insertion code can repeat a number, and the
             // first is the one KLIFS means.
             if byAuthor[number] == nil { byAuthor[number] = index }

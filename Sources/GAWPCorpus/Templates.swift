@@ -422,6 +422,22 @@ public enum Templates {
             Template(id: "mutate.residue.bare",
                      pattern: "mutate residue {residueNumber} to {residueName}",
                      features: ["verb:mutate", "mod:toTarget"]),
+            // **`rename` AND `renumber`, 2027-01-01.** What a chain is
+            // called and where its numbering starts. Two shapes each, for
+            // `mutate`'s reason above; each pattern is its own canonical
+            // target, so the new name always says `chain`.
+            Template(id: "rename.chain",
+                     pattern: "rename chain {chain} to chain {chain}",
+                     features: ["verb:rename", "mod:toTarget"]),
+            Template(id: "renumber.chain",
+                     pattern: "renumber chain {chain} from {residueNumber}",
+                     features: ["verb:renumber", "mod:toTarget"]),
+            Template(id: "renumber.protein",
+                     pattern: "renumber the protein from {residueNumber}",
+                     features: ["verb:renumber", "mod:toTarget"]),
+            Template(id: "rename.protein",
+                     pattern: "rename the protein to chain {chain}",
+                     features: ["verb:rename", "mod:toTarget"]),
             Template(id: "compute.average", pattern: "compute the average structure over the open frames",
                      features: ["verb:compute"]),
             Template(id: "call.that", pattern: "call that {selectionName}",

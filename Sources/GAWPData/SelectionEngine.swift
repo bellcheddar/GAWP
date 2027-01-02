@@ -675,6 +675,25 @@ public struct SelectionEngine {
     }
 
     public func resolve(_ object: ObjectPhrase) throws -> Selection {
+        do {
+            return try resolveAsSaid(object)
+        } catch SelectionError.unresolvedReference(let text) {
+            // **A CHAIN THE SCRIPT HAS RENAMED.** "Nothing is called
+            // chain I" is true and no help to somebody whose own script
+            // says `rename chain I to chain P` forty lines down.
+            if let old = text.split(separator: " ").last.map(String.init),
+               let now = structure.renamed(fileChain: old) {
+                throw SelectionError.couldNotResolveHere(
+                    "chain \(old) is chain \(now) in this script: "
+                    + "`rename chain \(old) to chain \(now)` renamed it, "
+                    + "and a renaming holds for the whole script, the "
+                    + "lines above it included")
+            }
+            throw SelectionError.unresolvedReference(text)
+        }
+    }
+
+    private func resolveAsSaid(_ object: ObjectPhrase) throws -> Selection {
         switch object {
         case .noun(let n): return try resolve(n)
         case .reference(let r):

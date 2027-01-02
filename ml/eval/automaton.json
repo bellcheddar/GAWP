@@ -130,6 +130,14 @@
           "to" : "afterVerb"
         },
         {
+          "symbol" : "rename",
+          "to" : "afterVerb"
+        },
+        {
+          "symbol" : "renumber",
+          "to" : "afterVerb"
+        },
+        {
           "symbol" : "clip",
           "to" : "afterVerb"
         },
@@ -4652,6 +4660,8 @@
       "zoom",
       "count",
       "mutate",
+      "rename",
+      "renumber",
       "clip",
       "call that",
       "call those",

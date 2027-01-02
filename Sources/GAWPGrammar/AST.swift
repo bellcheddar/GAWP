@@ -139,6 +139,23 @@ public enum Verb: String, CaseIterable, Sendable, Equatable {
     /// change, no repacking of the neighbours.
     case mutate
 
+    /// **A CHAIN CALLED SOMETHING ELSE**, 2027-01-01: `rename chain I to
+    /// chain P`. And **ITS RESIDUES NUMBERED FROM SOMEWHERE ELSE**:
+    /// `renumber chain I from 1`.
+    ///
+    /// Neither moves an atom. They are verbs, and statements in the
+    /// script, for `mutate`'s reason: what a reader types to reach a
+    /// residue, what a label prints and what an exported file carries
+    /// all change, and a figure whose script did not say so could not be
+    /// rebuilt from it. They are replayed from the file with the other
+    /// statements that change the structure (`MutationDispatch`), so a
+    /// renaming holds for the whole script and not from its line down.
+    ///
+    /// What the file is known by elsewhere does not change: see
+    /// `Renaming` in GAWPData.
+    case rename
+    case renumber
+
     /// **VERBS WHOSE OBJECT IS NOT A SET OF ATOMS**, so resolving it as a
     /// selection and reporting the result is answering a question nobody
     /// asked.
@@ -179,6 +196,13 @@ public enum Verb: String, CaseIterable, Sendable, Equatable {
              // `tile` and `combine` name no atoms: they act on the
              // objects a `split` made. `split` does name atoms.
              .tile, .combine,
+             // **`rename` AND `renumber` NAME ATOMS, BY THEIR OLD NAME.**
+             // A renaming holds for the whole script, so by the time this
+             // is asked `chain I` is chain P and resolving the statement's
+             // own object reports a dead end in the one line that cannot
+             // have one. `MutationDispatch` says what each did, and says
+             // so when it named nothing.
+             .rename, .renumber,
              .count:
             return true
         case .show, .hide, .colour, .select, .label, .call, .lookAt,

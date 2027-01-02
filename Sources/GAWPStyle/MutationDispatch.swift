@@ -34,6 +34,15 @@ import GAWPGrammar
 ///   at its own backbone. See `Mutation.mutateEveryModel`.
 public enum MutationDispatch {
 
+    /// **THE VERBS THAT CHANGE THE STRUCTURE**, and so are replayed from
+    /// the file. One list: the app held it in three places and this file
+    /// in a fourth, and `rename` and `renumber` (2027-01-01) would have
+    /// been the second time a verb was added to some of them.
+    public static let verbs: Set<Verb> = [
+        .mutate, .align, .unalign, .split, .tile, .combine,
+        .rename, .renumber,
+    ]
+
     /// What applying a script's mutations did.
     ///
     /// The structure comes back whether or not anything changed, so a caller
@@ -143,7 +152,7 @@ public enum MutationDispatch {
         var released: [String] = []
         for st in statements {
             switch st.verb {
-            case .mutate:
+            case .mutate, .rename, .renumber:
                 kept.append(st)
             case .align:
                 guard let o = st.object,
@@ -168,7 +177,26 @@ public enum MutationDispatch {
                 continue
             }
         }
+        // **A RENAMING HOLDS FOR THE WHOLE SCRIPT**, so the renamings go
+        // first, in the order said. The app replays every one of these
+        // statements before it draws and the tool runs a script top to
+        // bottom; were a name to change at its line, `mutate residue 5 of
+        // chain I` above a `rename chain I` would work in one binary and
+        // not the other, and a `colour chain I` above it would paint
+        // nothing in either, since the scene is resolved against the
+        // structure as the script leaves it. One rule both can keep:
+        // the names a script gives are the names all of it uses.
+        func renames(_ st: Statement) -> Bool {
+            st.verb == .rename || st.verb == .renumber
+        }
+        kept = kept.filter(renames) + kept.filter { !renames($0) }
         return (kept, released)
+    }
+
+    /// The renamings of a script, which are applied before anything
+    /// else in it: see `effective`.
+    public static func renamings(in statements: [Statement]) -> [Statement] {
+        statements.filter { $0.verb == .rename || $0.verb == .renumber }
     }
 
     /// Whether `st`, an `unalign`, puts back a part of the structure that
@@ -230,6 +258,7 @@ public enum MutationDispatch {
         // replay and hears what it made.
         effective(statements, loaded: loaded).kept.contains {
             $0.verb == .mutate || $0.verb == .tile || $0.verb == .split
+                || $0.verb == .rename || $0.verb == .renumber
                 || within($0, in: s, loaded: loaded) != nil
         }
     }
@@ -362,8 +391,68 @@ public enum MutationDispatch {
             else { continue }
             guard let sel = try? SelectionEngine(structure: current)
                     .resolve(object), sel.count > 0 else {
-                refusals.append("`\(st.render())` NOT APPLIED — "
-                                + "`\(object.text)` is not in this structure.")
+                // A chain a line further up has renamed is the likeliest
+                // way to get here from these two verbs.
+                var why = "`\(object.text)` is not in this structure."
+                if let word = object.text.split(separator: " ").last,
+                   let now = current.renamed(fileChain: String(word)) {
+                    why = "chain \(word) is chain \(now) by this point in "
+                        + "the script."
+                }
+                refusals.append("`\(st.render())` NOT APPLIED — " + why)
+                continue
+            }
+            // **A NAME, OR A NUMBERING.** Neither moves an atom; both
+            // are here because what they change is what every later
+            // statement reads. See `Renaming`.
+            if st.verb == .rename || st.verb == .renumber {
+                var touched = Set<Int>()
+                for a in sel.atomIndices {
+                    touched.insert(Int(current.atoms.residueIndex[a]))
+                }
+                do {
+                    if st.verb == .rename {
+                        let names = Set(touched.map {
+                            current.chains[current.residues[$0].chainIndex]
+                                .authAsymID
+                        })
+                        guard names.count == 1, let name = names.first else {
+                            refusals.append("`\(st.render())` NOT APPLIED — "
+                                + "`\(object.text)` is in \(names.count) "
+                                + "chains (\(names.sorted().joined(separator: ", "))), "
+                                + "and a renaming is of one. Write one "
+                                + "line each.")
+                            continue
+                        }
+                        // The whole of it: a name belongs to a chain.
+                        let whole = current.residues.indices.filter {
+                            current.chains[current.residues[$0].chainIndex]
+                                .authAsymID == name
+                                && !current.residues[$0].atoms.isEmpty
+                        }
+                        guard touched.count == whole.count else {
+                            refusals.append("`\(st.render())` NOT APPLIED — "
+                                + "`\(object.text)` is \(touched.count) of "
+                                + "the \(whole.count) residues of chain "
+                                + "\(name), and a name belongs to the whole "
+                                + "chain: `rename chain \(name) to chain "
+                                + "\(target)`.")
+                            continue
+                        }
+                        let (out, said) = try Renaming.chain(
+                            name, to: target, in: current)
+                        current = out
+                        applied.append(said)
+                    } else {
+                        guard let start = Int(target) else { continue }
+                        let (out, said) = try Renaming.residues(
+                            touched, from: start, in: current)
+                        current = out
+                        applied.append(said)
+                    }
+                } catch {
+                    refusals.append("`\(st.render())` NOT APPLIED — \(error).")
+                }
                 continue
             }
             var residues = Set<Int>()

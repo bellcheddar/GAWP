@@ -82,7 +82,11 @@ struct VerbTests {
         //
         // **AND `split`, `tile`, `combine`, 2027-01-01** — Marc's decision
         // that day to build separate objects (GRAMMAR.md §7.6). 30.
-        #expect(Verb.allCases.count == 30, "\(Verb.allCases.count)")
+        //
+        // **AND `rename`, `renumber`, 2027-01-01** — the renaming item of
+        // Marc's `down-the-list` decision of that day (GRAMMAR.md §7.7):
+        // what a chain is called and how it is numbered. 32.
+        #expect(Verb.allCases.count == 32, "\(Verb.allCases.count)")
     }
 
     /// **THE CAMERA'S OWN SHAPES**, kept beside §4's because they are the

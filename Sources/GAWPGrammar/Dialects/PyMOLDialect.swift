@@ -448,11 +448,28 @@ enum PyMOLDialect {
             return n == 0 ? ["show the sequence"]
                 : ["show the sequence of \(try r.phrase(a[0]))"]
 
+        // `alter chain I, chain='B'`: the one expression that is a
+        // sentence, 2027-01-01. Everything else `alter` can say is
+        // Python, and is refused below as it was.
+        case "alter" where n == 1 && c.kw.count == 1
+                && c.kw["chain"] != nil:
+            let value = (c.kw["chain"] ?? "")
+                .trimmingCharacters(in: .whitespaces)
+                .trimmingCharacters(in: CharacterSet(charactersIn: "'\""))
+            guard (1...4).contains(value.count),
+                  value.allSatisfy({ $0.isLetter || $0.isNumber }) else {
+                throw refuse("`chain=\(c.kw["chain"] ?? "")` does not give a chain a name GAWP "
+                    + "can use: one to four letters or digits, in quotes")
+            }
+            return ["rename \(try r.phrase(a[0])) to chain \(value)"]
+
         case "iterate", "alter", "iterate_state", "alter_state":
             throw refuse("it runs a Python expression over atoms, which "
                 + "GAWP does not do. To read values use `label … by "
                 + "name`, `count`, or `show the sequence`; to change a "
-                + "residue use `mutate residue 72 in chain E to ALA`.")
+                + "residue use `mutate residue 72 in chain E to ALA`; "
+                + "to rename a chain or renumber it, `rename chain I to "
+                + "chain P` and `renumber chain I from 1`.")
 
         // MARK: camera
 

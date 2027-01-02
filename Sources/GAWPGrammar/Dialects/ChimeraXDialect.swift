@@ -77,6 +77,7 @@ enum ChimeraXDialect {
         "mmaker", "matchmaker", "hbonds", "cofr", "addh", "swapaa",
         "altlocs", "2dlab", "2dlabels", "scalebar", "windowsize", "molmap",
         "vol", "mousemode", "usage", "nuc", "mlp", "coulombic", "kvfinder",
+        "changechains",
         "dssp", "crystalcontacts", "unitcell", "alphafold",
         "~label", "~select", "~show", "~cartoon", "~ribbon", "~surface",
         "~hbonds", "~contacts", "~clashes", "~clip", "~2dlab",
@@ -351,6 +352,37 @@ enum ChimeraXDialect {
             default:
                 throw refuse("`size \(what)` is not a size GAWP sets")
             }
+
+        // `changechains I P`, and `changechains /I P`: one chain, one
+        // new name. ChimeraX also takes two lists and a specifier that
+        // spans chains; each of those is several of GAWP's lines.
+        case "changechains":
+            // Two bare names first: `I` alone is also how a specifier
+            // spells iodine, and read as one this was "the atoms of
+            // element I".
+            func bare(_ w: String) -> Bool {
+                !w.isEmpty && w.allSatisfy { $0.isLetter || $0.isNumber }
+            }
+            var s: FSel?
+            var words = r.rest
+            var from: String?
+            if words.count == 2, bare(words[0]), bare(words[1]) {
+                from = "chain \(words.removeFirst())"
+            } else {
+                s = try r.spec()
+                words = r.rest
+                guard s != nil else {
+                    throw refuse("GAWP renames one chain a line: "
+                        + "`changechains I P`")
+                }
+            }
+            guard words.count == 1, let to = words.first,
+                  !to.contains(","), !(from ?? "").contains(",") else {
+                throw refuse("GAWP renames one chain a line: "
+                    + "`changechains I P`")
+            }
+            let what = try from ?? r.phrase(s)
+            return ["rename \(what) to chain \(to)"]
 
         case "nuc", "nucleotides":
             // **THIS REFUSED UNTIL 2027-01-01, SAYING GAWP DRAWS A
