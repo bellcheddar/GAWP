@@ -33953,3 +33953,17 @@ name nothing (“measure the angle between three atoms”); and two whose
 structure is not among the fixtures (“hide the glycerol”: no committed
 structure holds one, and fetching one is a download Marc has not been
 asked about).
+
+## 1.107: the records, and the pictures owed since the opening view changed
+
+2027-01-02. Marc, asked whether to release 95.2% as 1.107 to git, the
+download, the site, TestFlight and GitHub and not to App Store review:
+*"Release 1.107 (Recommended)"*. Asked what next, he chose all of angles
+and torsions, the glycerol fixture, the owed defects, and stopping at 95.
+
+| what | result |
+|---|---|
+| README pictures, by the headless method, screen locked | 11 made; 3 differ from the committed ones, by bytes; the 1ATP window looked at: dark, black canvas |
+| store screenshots, the same method | 8 made; seven differ from the committed ones by 0.16% of sampled pixels and 05-surface by 24.93%: haemoglobin opens on a different face since 2027-01-01. Old and new looked at side by side; the new one is the broadest face, ligand in view. Not uploaded: 1.103 is waiting for review and its listing is not touched |
+| release notes | 2,820 characters of 4,000; every quoted sentence is one the corpus or a test runs |
+| the tests that read the notes and the policy | 9 green |

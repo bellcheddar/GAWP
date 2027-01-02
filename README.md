@@ -1199,6 +1199,22 @@ GAWP_SKIP_PERF=1 swift test   # skips the GPU timing tests, which need the GPU
 Only what a user would notice. Builds that carried nothing but release
 plumbing are folded into their neighbour.
 
+**1.107** — 95.2 in 100 of the 1098 sentences: 92.1 of the plain English,
+96.5 of PyMOL's commands and 93.2 of ChimeraX's. A figure is the size a
+script says (`export at 1024x768`), with a transparent ground if asked,
+in perspective or `use the orthographic view`. Chains are things of
+their own: `split atoms by chain`, `tile`, `combine`,
+`align chain B to chain A`, `rename chain I to chain P`. There is more to
+select (`select the visible atoms`, `select the cavities`), to measure
+(`compute the volume of the ligand`) and to draw
+(`colour the surface by electrostatics`, a ladder or stubs for the
+bases, a weight for a map's lines, a named colour, a marker, a stated
+key). A script can run another, and the command-line tool writes
+`export a spin movie` as a movie. A structure opens on its broadest
+face, so some open turned from where they did. The last 0.4 of the 95.2
+is four sentences that ask for what the figure already is, which GAWP
+now answers rather than fails to understand.
+
 **1.106** — 87.6 in 100 of the 1098 sentences, and 80.8 of the plain-English
 ones. A scale takes the colours you name:
 `colour the protein by B-factor from blue to white to red`, which is also
@@ -1367,18 +1383,19 @@ project thinks it owes next, in roughly the order they matter.
       `show`, `hide` and `colour` joined them in the build after 1.104: they
       had been believed when their object matched atoms, and asking for the
       picture found `hide the ligand` drawing the ligand.
-- [ ] **The same bands, on other people's sentences — and 95% of all of
+- [x] **The same bands, on other people's sentences — and 95% of all of
       them.** The target, set on 2026-12-30, is for GAWP to do more than 95
       in 100 of the whole 1098-sentence corpus; it is an aim and not a gate,
-      and it stands at 91.7%. Of 442 plain-English sentences drawn from the
-      PyMOL and ChimeraX documentation GAWP does 87.6%, refuses 9.3% and
-      parses-but-does-not-do 3.2%; of the 333 literal commands beside them
-      it does 89.8% — 91.2% of PyMOL's and 88.3% of ChimeraX's. Since 1.105
+      and it stands at 95.2% in 1.107. Of 442 plain-English sentences drawn
+      from the PyMOL and ChimeraX documentation GAWP does 92.1%, refuses
+      5.7% and parses-but-does-not-do 2.3%; of the 333 literal commands
+      beside them it does 94.9% — 96.5% of PyMOL's and 93.2% of
+      ChimeraX's. Since 1.105
       a scale takes named colours
       (`colour the protein by B-factor from blue to red`), chains and
       component codes join with `and`, and a list
       inside another clause's target is written out as named steps. Since
-      1.106, and not yet in a build: a script's own size in pixels is the
+      1.106, and in 1.107: a script's own size in pixels is the
       figure's (`export at 1024x768`, at any shape, when it names no
       journal page); `export as png with a transparent background` writes
       a figure with no ground, its edges carrying their own coverage;
@@ -1493,9 +1510,10 @@ project thinks it owes next, in roughly the order they matter.
 - [ ] **Difference maps on demand without a download.** The 2mFo−DFc maps ship
       with the examples; Fo−Fc still fetches, and the predicate that tells the
       two apart does not reliably tell them apart.
-- [ ] **The Timeline workspace.** `spin the protein for 5 seconds` is a
-      sentence GAWP parses and then says it did not carry out, because a still
-      export cannot. Animation is the workspace that makes it true.
+- [ ] **The Timeline workspace.** `spin the protein for 5 seconds` followed
+      by `export a spin movie` is a movie from the command-line tool since
+      1.107. The app still writes a still and says so, and a timeline of
+      more than one turn is the workspace that is not built.
 - [ ] **VoiceOver on the canvas.** The panels, menus and legends carry labels;
       the figure itself is barely described to a screen reader.
 - [x] **A second corpus, written by somebody else.** Now the `EN`, `PML`
