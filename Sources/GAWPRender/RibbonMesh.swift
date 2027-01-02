@@ -1463,12 +1463,24 @@ public enum RibbonShaders {
         float4 colour;
     };
 
+    // **HOW HEAVY THE LINE IS.** A line primitive is one pixel wide and
+    // Metal has no other width. A heavier line is the same lines drawn
+    // again, moved by part of a pixel (`MeshStroke.passes`); a lighter
+    // one is drawn once at a fraction of its colour, which is what a
+    // line thinner than a pixel is once it has been sampled.
+    struct MeshStroke {
+        float2 offset;      // in clip space, before the divide by w
+        float  alpha;
+        float  pad;
+    };
+
     vertex MeshOut mesh_vertex(
         uint vid                            [[vertex_id]],
         uint iid                            [[instance_id]],
         const device RibbonVertex *verts    [[buffer(0)]],
         constant CameraUniforms &cam        [[buffer(3)]],
         const device float *instances       [[buffer(4)]],
+        constant MeshStroke &stroke         [[buffer(5)]],
         texture1d<float> palette            [[texture(0)]])
     {
         MeshOut out;
@@ -1485,7 +1497,9 @@ public enum RibbonShaders {
             instances[base + 8] * p.x + instances[base + 9] * p.y
           + instances[base + 10] * p.z + instances[base + 11]);
         out.position = cam.viewProjection * float4(tp, 1.0);
+        out.position.xy += stroke.offset * out.position.w;
         out.colour = palette.read(uint(v.positionColour.w));
+        out.colour.a *= stroke.alpha;
         return out;
     }
 

@@ -119,6 +119,16 @@ public struct SceneGPUState {
     /// built) would be traced as the atoms underneath it. Set where the
     /// triangles actually go in, not inferred from the request.
     public var surfaceInRibbon = false
+    /// `show atoms with mesh width 0.5`, carried to whoever draws: the
+    /// weight is in points and only the drawer knows what a point is in
+    /// its pixels (`linePixels(dpi:)`).
+    public var meshWidthPoints: Float?
+    /// What `ImpostorRenderer.lineWidthPixels` should be for a frame at
+    /// `dpi`. One pixel when no weight was asked for, at any resolution:
+    /// the figure as it was.
+    public func linePixels(dpi: Float) -> Float {
+        meshWidthPoints.map { MeshStroke.pixels(points: $0, dpi: dpi) } ?? 1
+    }
 
     /// **A SURFACE TO DRAW TRANSPARENTLY, and the alpha to draw it at.**
     ///
@@ -1395,6 +1405,7 @@ public enum SceneRenderer {
         }
 
         var state = SceneGPUState(geometry: geometry)
+        state.meshWidthPoints = scene.meshWidth
         // A LEGEND DESCRIBES VISIBLE COLOUR. If everything it speaks for has
         // since been hidden, it is a key to colours the reader cannot see.
         if !legendAtoms.isEmpty,

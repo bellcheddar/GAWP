@@ -2356,8 +2356,7 @@ extension Parser {
                 else { return }
                 found = (size, v)
             } else if let last = low.last, let v = size.from(word: last),
-                      low.count >= 2,
-                      low[low.count - 2] == name[0] + "s" {
+                      size.isMeant(by: low) {
                 // `make the sticks thicker`, `make the ligand sticks
                 // thicker`, `make the spheres smaller`: whatever stands
                 // before the noun names whose, and the figure has one

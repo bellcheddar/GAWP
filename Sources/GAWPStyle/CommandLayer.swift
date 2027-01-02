@@ -450,6 +450,10 @@ public struct SceneState: Sendable {
     /// `show atoms with label size 9` — the size every label and arrow in
     /// the figure is set at, in points on the page; nil is the usual 7.
     public private(set) var labelSize: Float?
+    /// `show atoms with mesh width 0.5` — the weight of the map's lines
+    /// and the cell's, in points on the page; nil is one pixel, as it
+    /// was before there was anything to say.
+    public private(set) var meshWidth: Float?
     /// The size labels are drawn at.
     public var labelPoints: Double {
         Double(labelSize ?? Float(FigureSize.labelSize.usual))
@@ -1086,6 +1090,7 @@ public struct SceneState: Sendable {
                     if size == .stickRadius { stickRadius = value }
                     if size == .sphereScale { sphereScale = value }
                     if size == .labelSize { labelSize = value }
+                    if size == .meshWidth { meshWidth = value }
                     continue
                 }
                 let word = m.canonical
@@ -1548,6 +1553,7 @@ public struct SceneState: Sendable {
         labelEachResidue = []
         labelColour = nil
         labelSize = nil
+        meshWidth = nil
         rankingBy = [:]
         writeOrder = [:]
     }

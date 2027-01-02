@@ -509,8 +509,11 @@ class Bench:
             if other:
                 also.append("load %s" % ("1ubq" if "1ubq" in other
                                          else other[0]))
-        if self.map and re.search(r"\b(map|density|rscc)\b", text) \
-                and not loads:
+        # A mesh width is the weight of a MAP's lines: asked of a figure
+        # with no map it changes nothing, and would be scored silent for
+        # want of anything to draw.
+        if self.map and re.search(r"\b(map|density|rscc)\b|\bmesh width\b",
+                                  text) and not loads:
             also.append("load %s" % self.map)
         return also
 
@@ -815,6 +818,9 @@ class Bench:
         # And a label size on a label.
         if "label size" in canon[-1].lower():
             lead.append("label the ligand")
+        # And a mesh width on a mesh, which is the map's.
+        if "mesh width" in canon[-1].lower():
+            lead.append("show the map as mesh")
         # A label's colour is seen on a label, and a contour's on a
         # contour: the bench opens with neither.
         if canon[-1].lower().startswith("colour the labels "):

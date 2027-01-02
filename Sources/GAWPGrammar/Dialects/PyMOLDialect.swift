@@ -857,7 +857,19 @@ enum PyMOLDialect {
         case "stick_radius": return try length("stick radius") 
         case "sphere_scale": return try length("sphere scale")
         case "label_size": return try length("label size")
-        case "mesh_width": return try length("mesh width")
+        case "mesh_width":
+            // PyMOL counts in its own lines, of which 1 is the usual.
+            // GAWP's usual is a quarter of a point, so `0.5` is half of
+            // that and not half a point, which would be twice as heavy.
+            guard let d = Double(v), d > 0 else {
+                throw refuse("`set \(name), \(v)` wants a positive number")
+            }
+            let points = d * FigureSize.meshWidth.usual
+            r.notes.append("PyMOL's mesh width is in its own lines, 1 "
+                + "being the usual; GAWP's is in points and its usual is "
+                + "\(FigureSize.meshWidth.usual), so \(v) is read as "
+                + "\(ForeignEmitter.number(points)) pt")
+            return ["set the mesh width to \(ForeignEmitter.number(points))"]
         case "line_width": return try length("line width")
         case "field_of_view":
             // PyMOL's view is in perspective unless `orthoscopic` is on,

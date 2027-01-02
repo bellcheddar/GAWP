@@ -2908,6 +2908,8 @@ struct ShellView: View {
             notify: { _ in })
         var camera = Camera()
         camera.frame(points: built.framingPoints, aspect: 4.0 / 3.0)
+        // 1500 pixels across is five inches at 300.
+        renderer.lineWidthPixels = built.linePixels(dpi: 300)
         // As above: the band only where the surface owns the buffer.
         renderer.seamBand = built.surfaceInRibbon
             ? InterleavedMesh.seamBand : 0
@@ -14456,6 +14458,10 @@ struct CanvasWorkspace: View {
         engine.renderer.seamBand =
             engine.scene?.surfaceInRibbon == true
                 ? InterleavedMesh.seamBand : 0
+        // A point in the window is a point of the screen: two pixels on
+        // a Retina one.
+        engine.renderer.lineWidthPixels = engine.scene?.linePixels(
+            dpi: 72 * Float(NSScreen.main?.backingScaleFactor ?? 2)) ?? 1
         FrameCounter.shared.cameraEye = engine.camera.eye
         FrameCounter.shared.canvasAtoms = engine.geometry.atomCount
         FrameCounter.shared.cameraRight = engine.camera.right
@@ -16388,6 +16394,13 @@ struct CanvasWorkspace: View {
                             surfaces: .mesh, selfName: structureName,
                             peers: peers, notify: { _ in })
                     }
+                    // The page's pixels for the export, and the
+                    // window's again when it is done.
+                    let windowLine = engine.renderer.lineWidthPixels
+                    engine.renderer.lineWidthPixels =
+                        (forExport ?? engine.scene)?.linePixels(
+                            dpi: Float(options.effectiveDPI)) ?? 1
+                    defer { engine.renderer.lineWidthPixels = windowLine }
                     frame = try? engine.renderer.render(
                         geometry: forExport?.geometry ?? engine.geometry,
                         bonds: forExport?.bonds ?? engine.bonds,

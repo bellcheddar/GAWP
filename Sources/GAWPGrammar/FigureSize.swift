@@ -59,7 +59,33 @@ public struct FigureSize: Sendable, Equatable {
         unit: " pt", noun: "label", example: "9",
         unitWords: ["pt", "pts", "point", "points"])
 
-    public static let all = [stickRadius, sphereScale, labelSize]
+    /// **THE WEIGHT OF A MAP'S LINES**, 2027-01-01. In points on the
+    /// page, as a label's size is. The usual is 0.24 of a point, which
+    /// is one pixel at 300 to the inch: what the lines were when nothing
+    /// could be said about them, and still are when nothing is.
+    public static let meshWidth = FigureSize(
+        name: "mesh width", least: 0.05, most: 4, usual: 0.24,
+        ångströms: false, wants: "a width in points, such as 0.5",
+        unit: " pt", noun: "mesh line", example: "0.5",
+        unitWords: ["pt", "pts", "point", "points"])
+
+    public static let all = [stickRadius, sphereScale, labelSize, meshWidth]
+
+    /// What stands before `thicker` when this size is meant: `make the
+    /// sticks thicker`, `make the mesh lines thinner`.
+    func isMeant(by words: [String]) -> Bool {
+        guard words.count >= 2 else { return false }
+        let before = words[words.count - 2]
+        let first = name.split(separator: " ").first.map(String.init) ?? ""
+        if self == .meshWidth {
+            // `lines` alone is atoms drawn as lines; a map's are named.
+            if ["mesh", "meshes"].contains(before) { return true }
+            return ["lines", "wires"].contains(before)
+                && words.contains { ["mesh", "map", "density", "contour"]
+                    .contains($0) }
+        }
+        return before == first + "s"
+    }
 
     static func named(_ first: String?, _ second: String?) -> FigureSize? {
         guard let first, let second else { return nil }
@@ -83,6 +109,7 @@ public struct FigureSize: Sendable, Equatable {
                     "small"]
         if more.contains(word) {
             if self == .labelSize { return 10 }
+            if self == .meshWidth { return usual * 2 }
             return self == .stickRadius ? usual * 1.5 : usual * 1.25
         }
         // Half of 7 pt is under §8's floor, so a smaller label is the

@@ -2089,6 +2089,22 @@ func executeScript(_ script: Script, to outPath: String,
                                         mapSigma: scene.mapSigma,
                                         peers: peerSet(members, alignments: alignments),
                                         notify: { print($0) })
+    // The weight of the map's lines, in this page's pixels. Set on the
+    // renderer and not undone: every frame of this figure is this page.
+    renderer.lineWidthPixels = state.linePixels(dpi: Float(plan.dpi))
+    if let asked = state.meshWidthPoints {
+        let px = renderer.lineWidthPixels
+        let drawn = MeshStroke.passes(widthPixels: px)
+        print("mesh      lines \(asked) pt wide: "
+              + String(format: "%.2f", px) + " pixels at \(plan.dpi) dpi, "
+              + (drawn.count == 1
+                 ? "drawn once at \(Int((drawn[0].alpha * 100).rounded()))% "
+                   + "of their colour"
+                 : "drawn \(drawn.count) times over")
+              + (state.mapMesh == nil && !scene.unitCellShown
+                 ? " — and nothing in this figure is drawn in lines: "
+                   + "`show the map as mesh` is what has them" : ""))
+    }
     var camera = Camera(isOrthographic: true)
     if reportParity {
         let n = state.geometry.atomCount

@@ -1,0 +1,11 @@
+# **THE WEIGHT OF THE LINES.** 2027-01-01.
+#
+# `show atoms with mesh width 0.5` is the fourth size a figure has one
+# of, in points on the page; `make the mesh lines thinner` and PyMOL's
+# `set mesh_width` are read as it. The cell box is drawn on the same
+# lines as a map's contour and takes the same weight. The app and the
+# tool have to agree that the statements ran.
+load 1crn.cif
+show the unit cell
+show atoms with mesh width 0.5
+make the mesh lines thinner

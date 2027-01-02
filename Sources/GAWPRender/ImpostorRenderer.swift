@@ -172,6 +172,12 @@ public final class ImpostorRenderer {
     /// that wants it, which is the idiom `boundaryAA` beside it already
     /// uses. See `CameraUniforms.seam`.
     public var seamBand: Float = 0
+
+    /// **HOW WIDE THE MAP'S LINES ARE, IN PIXELS OF THIS FRAME.** 1 is
+    /// a line primitive as Metal draws it, and what every figure before
+    /// 2027-01-01 had. Set by whoever knows what a point is on the page
+    /// being drawn: `show atoms with mesh width 0.5` is in points.
+    public var lineWidthPixels: Float = 1
     /// What `coverage` wrote for the guides now in `liveAlbedo`, or nil
     /// when those guides are not the ones it was traced from.
     private var liveCoverage: RayTracedTierC.Coverage?
@@ -376,6 +382,15 @@ public final class ImpostorRenderer {
         mdesc.colorAttachments[0].pixelFormat = Self.colourFormat
         mdesc.colorAttachments[1].pixelFormat = Self.idFormat
         mdesc.depthAttachmentPixelFormat = Self.depthFormat
+        // Blended, for a line lighter than a pixel (`MeshStroke`). At
+        // full weight the alpha is 1 and this is the write it was.
+        mdesc.colorAttachments[0].isBlendingEnabled = true
+        mdesc.colorAttachments[0].sourceRGBBlendFactor = .sourceAlpha
+        mdesc.colorAttachments[0].destinationRGBBlendFactor =
+            .oneMinusSourceAlpha
+        mdesc.colorAttachments[0].sourceAlphaBlendFactor = .one
+        mdesc.colorAttachments[0].destinationAlphaBlendFactor =
+            .oneMinusSourceAlpha
         meshPipeline = try device.makeRenderPipelineState(descriptor: mdesc)
         // Kept so the same three can be rebuilt for the accumulation
         // target's format the first time a frame needs it.
@@ -2103,11 +2118,22 @@ public final class ImpostorRenderer {
                 enc.setVertexBytes(&identity, length: 48, index: 4)
             }
             enc.setVertexTexture(palette, index: 0)
-            enc.drawIndexedPrimitives(type: .line,
-                                      indexCount: ribbon.lineIndexCount,
-                                      indexType: .uint32, indexBuffer: lb,
-                                      indexBufferOffset: 0,
-                                      instanceCount: instanceCount)
+            for pass in MeshStroke.passes(widthPixels: lineWidthPixels) {
+                // Pixels to clip space: the viewport is two units wide.
+                var stroke = MeshStroke.Uniform(
+                    offset: SIMD2(pass.offset.x * 2 * uniforms.viewport.z,
+                                  pass.offset.y * 2 * uniforms.viewport.w),
+                    alpha: pass.alpha, pad: 0)
+                enc.setVertexBytes(&stroke,
+                                   length: MemoryLayout<MeshStroke.Uniform>
+                                       .stride, index: 5)
+                enc.drawIndexedPrimitives(type: .line,
+                                          indexCount: ribbon.lineIndexCount,
+                                          indexType: .uint32,
+                                          indexBuffer: lb,
+                                          indexBufferOffset: 0,
+                                          instanceCount: instanceCount)
+            }
         }
     }
 

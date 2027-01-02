@@ -33849,3 +33849,31 @@ is composited on black. Default quality is the figure's, so a movie is
 two and a half minutes; nothing reports progress while it renders.
 
 Fast suite green; audits 87 and 139; parity 14 of 14.
+
+## A line's weight: 94.3% to 94.4% (never in a build)
+
+2027-01-01. Corpus 1,037 of 1,098 (94.4%). EN 91.2%, PyMOL 95.9%,
+ChimeraX 91.4%, the 323 at 99.7%. EN 1031 and PML 1049 refused to
+understood; nothing down.
+
+| check | result |
+|---|---|
+| tool, 1ATP with its deposited map, 1200×900, no weight said | the figure as before |
+| the same with mesh width 0.24 | 0.00% of sampled pixels differ from no statement |
+| 0.12 pt | 0.50 px: one pass at 50%; 8.0% of pixels differ; looked at, a lighter mesh |
+| 0.5 pt | 2.08 px: 9 passes; 5.8% differ |
+| 1.5 pt | 6.25 px: 25 passes; looked at, a solid mat: at this zoom the contour is denser than the line is wide |
+| tool, 1CRN cell box, unset and 0.96 pt | 3,013 pixels composited, then 13,257 |
+| app's script figure, 1CRN cell box, 0.96 and 0.1 pt against unset | 1.31% and 0.67% differ; the heavy one looked at: the box, four pixels wide |
+| render test, first version | 16,151 "line" pixels at every weight: each scene framed itself, the box moved the camera, and the pixels were the cartoon. One camera now, and the control is bounded above as well as below |
+| render test, second version | 0 pixels: a scene with no ribbon has no buffer for the box (so the scene build draws no cell box without a cartoon; the tool composites its own) |
+| render test, as committed | 710 pixels for the box at one pixel; 4 px more than 2.5 times that; half weight under 75% of the change |
+| the same with the weight not handed to the renderer | red on both (the inversion) |
+| fast suite | 4,182, green first time |
+| app and tool, parity-meshwidth | 4 statements and the geometry agree |
+
+Seen on the way, not changed: the app reports `show the unit cell` as
+"changed nothing: not an atom selection" while drawing the box. The
+window's weight has not been seen: the screen is locked.
+
+Audits 87 and 139; parity 15 of 15.
