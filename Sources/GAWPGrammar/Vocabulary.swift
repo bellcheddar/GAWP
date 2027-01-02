@@ -1428,7 +1428,7 @@ enum Vocab {
         // requires every decoration the parser accepts to be here.
         "hatching", "halftone", "flat colour", "wash",
         "filled bases", "base blocks", "base slabs", "base ladder",
-        "ladder rungs", "ring fill", "bases",
+        "base stubs", "ladder rungs", "ring fill", "bases",
         "hydrogen bonds", "contacts", "clashes",
     ]
 
@@ -1508,7 +1508,7 @@ enum Vocab {
         // `without bases` — §3's `without arrows` is the precedent for a
         // decoration spelled as a removal.
         "bases", "filled bases", "base blocks", "base slabs",
-        "base ladder", "ladder rungs", "ring fill",
+        "base ladder", "base stubs", "ladder rungs", "ring fill",
     ]
 
     static let measureKinds: [String] = [

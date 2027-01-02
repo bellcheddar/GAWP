@@ -1,0 +1,12 @@
+# **A NUCLEIC ACID, THROUGH BOTH BINARIES.** 2027-01-01.
+#
+# No parity script loaded one: ten scripts, all protein. The four ways a
+# base is drawn are options of the cartoon, each said here the way a
+# person says it, as a representation, and once in ChimeraX's own words.
+load 1bna.cif
+show the nucleotides as a ladder
+show the nucleotide bases as stubs
+show the DNA as slabs
+show the bases as filled rings
+nucleotides stubs
+show the nucleic acid as cartoon without bases

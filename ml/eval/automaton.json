@@ -3634,6 +3634,10 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "base stubs",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "ladder rungs",
           "to" : "afterEntity"
         },
@@ -4012,6 +4016,10 @@
           "to" : "afterEntity"
         },
         {
+          "symbol" : "base stubs",
+          "to" : "afterEntity"
+        },
+        {
           "symbol" : "ladder rungs",
           "to" : "afterEntity"
         },
@@ -4168,6 +4176,7 @@
       "base blocks",
       "base slabs",
       "base ladder",
+      "base stubs",
       "ladder rungs",
       "ring fill",
       "bases",

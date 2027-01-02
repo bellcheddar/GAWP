@@ -715,7 +715,7 @@ public final class RibbonMesh {
                                      halfThickness: bases.halfThickness,
                                      rim: 0, colour: colour,
                                      into: &verts, &idx)
-                case .ladder, .hidden:
+                case .ladder, .stubs, .hidden:
                     break
                 }
             }

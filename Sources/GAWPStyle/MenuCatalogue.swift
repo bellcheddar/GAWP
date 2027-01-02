@@ -522,6 +522,9 @@ public enum MenuCatalogue {
                 "Ladder",
                 "show the nucleic acid as cartoon with a base ladder")),
             .command(MenuCommand(
+                "Stubs",
+                "show the nucleic acid as cartoon with base stubs")),
+            .command(MenuCommand(
                 "None",
                 "show the nucleic acid as cartoon without bases")),
         ]),

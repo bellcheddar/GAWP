@@ -269,6 +269,7 @@ public enum Decoration: Sendable, Equatable, Hashable {
     // | `with filled bases` | `cartoon_ring_mode 3` + `cartoon_ring_finder 1` | `nucleotides fill` | nucleotide-ring |
     // | `with base blocks` | — | `nucleotides slab shape box` | nucleotide-block |
     // | `with a base ladder` | `cartoon_ring_mode 0` + `cartoon_ladder_mode 1` | `nucleotides ladder` | — |
+    // | `with base stubs` | — | `nucleotides stubs` | — |
     // | `without bases` | both modes `0` | `nucleotides atoms` | — |
     //
     // Filled is the default because it is PyMOL's and ChimeraX's own
@@ -276,6 +277,7 @@ public enum Decoration: Sendable, Equatable, Hashable {
     case filledBases
     case baseBlocks
     case baseLadder
+    case baseStubs
     case withoutBases
     case carve(Float)             // Å
     case probe(Float)             // Å
@@ -300,6 +302,7 @@ public enum Decoration: Sendable, Equatable, Hashable {
         case .filledBases: "with filled bases"
         case .baseBlocks: "with base blocks"
         case .baseLadder: "with a base ladder"
+        case .baseStubs: "with base stubs"
         case .withoutBases: "without bases"
         case .carve(let d): String(format: "with %g Å carve", d)
         case .probe(let d): String(format: "with a %g Å probe", d)
@@ -326,7 +329,8 @@ public enum Decoration: Sendable, Equatable, Hashable {
         // duplex is already a bare backbone — which is what PyMOL's two
         // zeroes and ChimeraX's `atoms` produce — so asking for a base
         // option there is a user error worth catching.
-        case .filledBases, .baseBlocks, .baseLadder, .withoutBases:
+        case .filledBases, .baseBlocks, .baseLadder, .baseStubs,
+             .withoutBases:
             style == .cartoon || style == .ribbon
         case .carve, .probe: style.group == .surface
         // Hatching and halftone are screen-space passes over whatever was

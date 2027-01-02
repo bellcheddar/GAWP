@@ -102,7 +102,8 @@ enum ChimeraXDialect {
         "log": ["clear", "show", "hide"],
         "movie": ["record", "stop", "encode", "reset", "status"],
         "volume": ["hide", "show", "zone"],
-        "nucleotides": ["stubs", "ladder", "slab", "fill", "atoms", "tube"],
+        "nucleotides": ["stubs", "ladder", "slab", "fill", "atoms", "tube",
+                        "tube/slab"],
         "sym": ["clear"],
         "select": ["clear", "up", "down"],
         "view": ["list", "name", "orient", "initial", "matrix", "delete"],
@@ -352,9 +353,55 @@ enum ChimeraXDialect {
             }
 
         case "nuc", "nucleotides":
-            throw refuse("it restyles nucleotides as slabs, ladders or "
-                + "stubs, and GAWP draws a nucleic acid as cartoon, "
-                + "sticks or surface only")
+            // **THIS REFUSED UNTIL 2027-01-01, SAYING GAWP DRAWS A
+            // NUCLEIC ACID "AS CARTOON, STICKS OR SURFACE ONLY".** It
+            // had drawn three of ChimeraX's four since `Style.swift`'s
+            // table was written, and that table names this command in
+            // every row. The refusal was older than the feature.
+            let s = try r.spec()
+            guard let what = r.low else {
+                throw refuse("`nucleotides` wants a style: ladder, stubs, "
+                    + "fill, slab or atoms")
+            }
+            r.i += 1
+            let option: String
+            switch what {
+            case "ladder": option = "with a base ladder"
+            case "stubs": option = "with base stubs"
+            case "fill": option = "with filled bases"
+            case "slab":
+                option = "with base blocks"
+                // `shape box` is the one GAWP draws.
+                if r.low == "shape" {
+                    r.i += 1
+                    guard r.low == "box" else {
+                        throw refuse("GAWP's base block is a box, and "
+                            + "`shape \(r.cur ?? "")` is another shape")
+                    }
+                    r.i += 1
+                } else {
+                    r.notes.append("ChimeraX's slab is an ellipsoid "
+                        + "unless told otherwise; GAWP's is a box.")
+                }
+            case "atoms":
+                option = "without bases"
+                r.notes.append("ChimeraX's `atoms` leaves the bases to "
+                    + "their atoms; here the cartoon draws no base, and "
+                    + "the atoms show if a statement shows them.")
+            default:
+                throw refuse("`nucleotides \(what)` is not one of the "
+                    + "base drawings GAWP has: ladder, stubs, fill, "
+                    + "slab or atoms")
+            }
+            guard r.atEnd else {
+                throw refuse("GAWP's base drawings take no options, and "
+                    + "this gives `\(r.rest.joined(separator: " "))`")
+            }
+            if s != nil {
+                r.notes.append("GAWP draws every base of the figure one "
+                    + "way, so the specifier was not used.")
+            }
+            return ["show the nucleic acid as cartoon \(option)"]
 
         case "preset":
             // **THIS SAID "`use the default style` goes back" UNTIL

@@ -162,7 +162,7 @@ public enum VectorExport {
             plate(&out, rung.base.blockOutline(), rung.base.centre,
                   rung.base.planeNormal, bases.halfThickness, 0,
                   colour, vp, view)
-        case .ladder, .hidden:
+        case .ladder, .stubs, .hidden:
             break
         }
     }

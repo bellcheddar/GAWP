@@ -33729,3 +33729,27 @@ and is not in the others.
 Audits 87 and 139; parity 10 of 10, with two cavity lines added to
 the axis script.
 
+## Ladders and stubs: 93.4% to 93.6% (never in a build)
+
+2027-01-01. Corpus 1,028 of 1,098 (93.6%). First item of the list
+chosen on the decisions page.
+
+| sentence | was | now |
+|---|---|---|
+| show the nucleotides as a ladder (EN 409) | refused | the cartoon with a base ladder |
+| show the nucleotide bases as stubs (EN 411) | refused | the cartoon with base stubs |
+| “nuc stubs” (CXC 453) | refused: “cartoon, sticks or surface only” | the cartoon with base stubs |
+
+Nothing down. The ladder, blocks and filled rings were already drawn;
+stubs are new, and the refusal of ChimeraX's command predated all four.
+
+| check | result |
+|---|---|
+| 1BNA, a stub's end, all 24 bases | its own glycosidic nitrogen, handed every partner |
+| 1BNA, a ladder's end against a stub's, 24 paired bases | more than 1 Å apart each |
+| 1BNA drawn both ways and looked at | rungs span the duplex; stubs stop short of the middle |
+| tool's report | “24 bases as stubs (12 purine, 12 pyrimidine), joined to the strand, widest gap 0.000 Å” |
+| parity, new nucleic script | 7 statements and the geometry agree |
+
+Audits 87 and 139; parity 11 of 11.
+

@@ -33,6 +33,10 @@ public enum BaseStyle: String, Sendable, Equatable, CaseIterable {
     /// One rung from the backbone to the glycosidic nitrogen and no fill:
     /// PyMOL `cartoon_ring_mode 0` with `cartoon_ladder_mode 1`.
     case ladder
+    /// One rod per nucleotide, from the backbone to its own base, and
+    /// none spanning a pair: ChimeraX `nucleotides stubs`. What `ladder`
+    /// already draws for a base with no partner, drawn for every base.
+    case stubs
     /// No bases. PyMOL's two zeroes, ChimeraX `nucleotides atoms`.
     case hidden
 
@@ -42,6 +46,7 @@ public enum BaseStyle: String, Sendable, Equatable, CaseIterable {
         case .filled: "as filled rings"
         case .blocks: "as blocks"
         case .ladder: "as rungs"
+        case .stubs: "as stubs"
         case .hidden: "hidden"
         }
     }
@@ -61,7 +66,7 @@ public enum BaseStyle: String, Sendable, Equatable, CaseIterable {
     public var rungRadius: Float {
         switch self {
         case .filled: 0.1875      // ring_width * 3, ring_width = 0.0625
-        case .blocks, .ladder: 0.25   // cartoon_ladder_radius
+        case .blocks, .ladder, .stubs: 0.25   // cartoon_ladder_radius
         case .hidden: 0
         }
     }
@@ -76,7 +81,7 @@ public enum BaseStyle: String, Sendable, Equatable, CaseIterable {
         switch self {
         case .filled: 0.0625
         case .blocks: 0.25
-        case .ladder, .hidden: 0
+        case .ladder, .stubs, .hidden: 0
         }
     }
 }
@@ -122,6 +127,7 @@ public struct RibbonOptions: Sendable, Equatable {
             case .filledBases: bases = .filled
             case .baseBlocks: bases = .blocks
             case .baseLadder: bases = .ladder
+            case .baseStubs: bases = .stubs
             case .withoutBases: bases = .hidden
             default: break
             }
@@ -166,6 +172,8 @@ extension Decoration {
             self = .baseBlocks
         } else if w.contains("base ladder") || w.contains("ladder rung") {
             self = .baseLadder
+        } else if w.contains("base stub") {
+            self = .baseStubs
         } else { return nil }
     }
 }

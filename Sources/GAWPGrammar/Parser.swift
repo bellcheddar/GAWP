@@ -344,6 +344,7 @@ struct Parser {
         rewriteCorpusEnglish()
         rewriteDistanceWithinOne()
         rewriteEnglishPresets()
+        rewriteNucleotideStyles()
         rewriteTheMaterial()
         rewriteAMovie()
         rewriteMakeIntoItsMeaning()
@@ -2471,6 +2472,52 @@ extension Parser {
             Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
         }
         t = Array(t[0..<i]) + line.map(word)
+    }
+
+    /// `show the nucleotides as a ladder` → `show the nucleic acid as
+    /// cartoon with a base ladder`, and the other three ways a base is
+    /// drawn, 2027-01-01. The drawings were all there, as options of the
+    /// cartoon; what was missing was that a person names the drawing
+    /// as if it were a representation, which is how ChimeraX has it.
+    ///
+    /// Always the whole nucleic acid: the option is the cartoon's, and
+    /// `the bases as cartoon` would be a cartoon of atoms with no
+    /// backbone among them.
+    mutating func rewriteNucleotideStyles() {
+        guard let first = cur,
+              ["show", "draw", "display", "render"].contains(first.lower)
+        else { return }
+        let words = Array(t[i...].map(\.lower).dropFirst())
+        guard let asAt = words.lastIndex(of: "as") else { return }
+        var subject = Array(words[..<asAt])
+        if subject.first == "the" { subject.removeFirst() }
+        let nouns: Set<String> = [
+            "nucleotides", "nucleotide bases", "bases", "nucleobases",
+            "nucleic acid", "nucleic acids", "dna", "rna", "dna bases",
+            "rna bases", "base pairs",
+        ]
+        guard nouns.contains(subject.joined(separator: " ")) else { return }
+        var drawing = Array(words[(asAt + 1)...])
+        if ["a", "an"].contains(drawing.first ?? "") { drawing.removeFirst() }
+        let option: [String]
+        switch drawing.joined(separator: " ") {
+        case "ladder", "base ladder", "rungs", "ladder rungs":
+            option = ["with", "a", "base", "ladder"]
+        case "stubs", "base stubs", "stub":
+            option = ["with", "base", "stubs"]
+        case "slabs", "blocks", "base blocks", "base slabs", "boxes":
+            option = ["with", "base", "blocks"]
+        case "filled rings", "filled bases", "rings":
+            option = ["with", "filled", "bases"]
+        default:
+            return
+        }
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        t = Array(t[0..<i])
+            + (["show", "the", "nucleic", "acid", "as", "cartoon"] + option)
+                .map(word)
     }
 
     /// `make the material shiny` → `colour atoms in glossy`. ChimeraX's
