@@ -844,3 +844,13 @@ public enum Ramps {
                                      charge(), rmsf, occupancy, categorical,
                                      rainbow, depth, flexibility, rscc, rmsd]
 }
+
+public extension Legend {
+    /// The key a script states (`show the legend with red at -10, white
+    /// at 0 and blue at 10`), for `SceneRenderer`: the memberwise
+    /// initialiser is this module's, and a stated key is the one legend
+    /// made outside it.
+    static func stated(_ entries: [Entry]) -> Legend {
+        Legend(title: "colour key", entries: entries, note: nil)
+    }
+}

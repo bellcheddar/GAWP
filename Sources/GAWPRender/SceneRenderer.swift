@@ -1499,6 +1499,38 @@ public enum SceneRenderer {
         pendingLegend = ColourScheme.withNamedMotifs(pendingLegend,
                                                      namedMotifColours)
         state.legend = pendingLegend
+        // **THE KEY THE SCRIPT STATES, IN PLACE OF THE FIGURE'S OWN.**
+        // 2027-01-02. The figure's legend is written from what it is
+        // coloured by; this one is the author's word for what the
+        // colours mean, and nothing checks it against the atoms. Said
+        // every time, so a key that is not the figure's is never taken
+        // for one that is.
+        if let stops = scene.statedKey {
+            var entries: [Legend.Entry] = []
+            var unknown: [String] = []
+            for stop in stops {
+                if let c = try? ColourParser.parse(stop.colour) {
+                    entries.append(Legend.Entry(label: stop.value,
+                                                colour: c))
+                } else {
+                    unknown.append(stop.colour)
+                }
+            }
+            if unknown.isEmpty {
+                let was = pendingLegend.map {
+                    ", in place of the figure's own (\($0.title))" } ?? ""
+                state.legend = Legend.stated(entries)
+                notify("legend    the key the script states, "
+                       + "\(entries.count) colours\(was) — the values are "
+                       + "the script's, and are not checked against what "
+                       + "is coloured")
+            } else {
+                notify("legend    the stated key is NOT DRAWN: "
+                       + unknown.map { "'\($0)'" }.joined(separator: ", ")
+                       + (unknown.count == 1 ? " is not a colour"
+                          : " are not colours") + " I know")
+            }
+        }
         state.scale = pendingScale
 
         // The assembly, read from the file rather than assumed. A structure

@@ -557,6 +557,14 @@ do {
             // `AnnotationSource`. Nothing is printed here — this engine
             // only answers for the report, and the export says it.
             _ = AnnotationSource.annotate(&s, at: url)
+            // **WITH ITS NAMED COLOURS WRITTEN OUT**, for this pass
+            // only. It resolves every statement's object before the
+            // script runs, and said nothing in the structure was called
+            // `sky` about a line that went on to paint it. The run
+            // itself is handed the script as written: it writes the
+            // colour out statement by statement, and reports each line
+            // in the author's words, as the app does.
+            let script = NamedColour.resolved(script).script
             // And under the names the script gives it, which hold for
             // the whole script: see `MutationDispatch.effective`.
             s = MutationDispatch.apply(

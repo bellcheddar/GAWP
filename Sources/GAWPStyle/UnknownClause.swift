@@ -33,6 +33,8 @@ public enum UnknownClause {
         // than in the decoration vocabulary, which is what the model is
         // offered — and this is not a sentence without its number.
         if FigureSize.read(m) != nil { return true }
+        // A key the author states, read by `Furniture` off a legend.
+        if Furniture.statedKey(m) != nil { return true }
         if let noun = m.operands.last,
            GrammarVocabulary.decorations.contains(noun) { return true }
         // Parameterised forms whose noun sits inside a longer phrase:
@@ -56,6 +58,18 @@ public enum UnknownClause {
 
     public static func refusal(for statement: Statement) -> String? {
         let noun = statement.object?.text ?? "atom"
+        // **A KEY IS STATED ON THE LEGEND**, 2027-01-02. The clause is
+        // known, so the check below would pass it on anything: `show the
+        // protein with red at 1 and blue at 2` showed the protein and
+        // said nothing of the rest.
+        if let key = statement.modifiers.first(where: {
+               Furniture.statedKey($0) != nil }),
+           !(statement.verb == .show && Furniture.isLegend(noun)) {
+            return "`\(key.canonical)` states a colour key, and a key is "
+                 + "stated on the legend: `show the legend "
+                 + "\(key.canonical)`. On `\(noun)` it would have been "
+                 + "dropped and the rest called done."
+        }
         if [.show, .colour].contains(statement.verb),
            let bad = statement.modifiers.first(where: {
                $0.kind == .withDecoration && !isKnownDecoration($0) }) {

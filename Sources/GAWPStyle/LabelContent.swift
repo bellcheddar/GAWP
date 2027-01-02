@@ -30,6 +30,9 @@ public enum LabelContent: Equatable, Sendable {
     /// `label the ligand with an arrow` — no words: a mark that points at
     /// the thing. Marc, 2026-12-30: *"Title, scale bar, arrow"*.
     case arrow
+    /// `label the ligand with a marker` — a dot at the centre of what
+    /// is named, and no words: the place itself is what is being shown.
+    case marker
 
     /// More labels than this is a figure nobody can read, and is refused
     /// by number rather than drawn as a smear.
@@ -58,6 +61,8 @@ public enum LabelContent: Equatable, Sendable {
         switch said {
         case "arrow", "arrows", "pointer":
             return .arrow
+        case "marker", "markers", "dot", "mark":
+            return .marker
         case "element", "elements", "element symbol", "element symbols":
             return .element
         case "b-factor", "b-factors", "b factor", "b factors", "bfactor",
@@ -101,17 +106,23 @@ public enum LabelContent: Equatable, Sendable {
         /// its anchor, so the glyph points at it — and a drawer that can
         /// draw a path draws a real one (`LabelRenderer`).
         public let arrow: Bool
+        /// Drawn as a dot ON the position, where a label is beside it.
+        public let marker: Bool
 
         public init(position: SIMD3<Float>, text: String,
-                    arrow: Bool = false) {
+                    arrow: Bool = false, marker: Bool = false) {
             self.position = position
             self.text = text
             self.arrow = arrow
+            self.marker = marker
         }
     }
 
     /// What an arrow is written as where only type can be drawn.
     public static let arrowGlyph = "↓"
+    /// What stands for a marker where only type can be drawn: the window,
+    /// and the vector formats' label layer.
+    public static let markerGlyph = "●"
 
     public enum Notes: Equatable, Sendable {
         /// Not this function's: the residue label, drawn as it always was.
@@ -140,6 +151,10 @@ public enum LabelContent: Equatable, Sendable {
             return atoms.isEmpty ? .notes([])
                 : .notes([Note(position: centre(atoms), text: arrowGlyph,
                                arrow: true)])
+        case .marker:
+            return atoms.isEmpty ? .notes([])
+                : .notes([Note(position: centre(atoms), text: markerGlyph,
+                               marker: true)])
         case .chain:
             // **BY THE CHAIN THE AUTHOR NAMED.** The file's own chain
             // table splits one author chain into several — 1ATP's chain

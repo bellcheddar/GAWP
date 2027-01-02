@@ -58,8 +58,37 @@ public enum Furniture {
     public struct State: Sendable, Equatable {
         public var scaleBar: ScaleBar?
         public var legend: Bool?
+        /// `show the legend with red at -10, white at 0 and blue at 10`:
+        /// the key as the author states it, in place of the one the
+        /// figure would write for itself. Nil is the figure's own.
+        public var key: [KeyStop]?
         public var title: Title?
         public init() {}
+    }
+
+    /// One row of a stated key: a colour, and what it stands for.
+    public struct KeyStop: Sendable, Equatable {
+        public let colour: String
+        public let value: String
+        public init(colour: String, value: String) {
+            self.colour = colour
+            self.value = value
+        }
+    }
+
+    /// The first operand of the clause that states a key, so the clause
+    /// is read by what it is and not by how its canonical text happens
+    /// to be spelled.
+    public static let statedKeyOperand = "stated key"
+
+    public static func statedKey(_ m: Modifier) -> [KeyStop]? {
+        guard m.kind == .withDecoration,
+              m.operands.first == statedKeyOperand,
+              m.operands.count >= 5, m.operands.count % 2 == 1
+        else { return nil }
+        return stride(from: 1, to: m.operands.count, by: 2).map {
+            KeyStop(colour: m.operands[$0], value: m.operands[$0 + 1])
+        }
     }
 
     /// The longest title a figure carries. Longer than a line of a
@@ -199,6 +228,11 @@ public enum Furniture {
         }
         if isLegend(text) {
             state.legend = st.verb == .show
+            // The last thing said about the legend is the legend: a key
+            // stated here is it, and `show the legend` with none said
+            // is the figure's own again.
+            state.key = st.verb == .show
+                ? st.modifiers.lazy.compactMap(statedKey).first : nil
             return true
         }
         if isTitle(text) {

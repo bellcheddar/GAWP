@@ -1263,6 +1263,8 @@ extension Parser {
                         let what = try consumeName()
                         out.append(Modifier(kind: .withDecoration,
                                             canonical: "with their \(what)", operands: [what]))
+                    } else if let key = matchStatedKey() {
+                        out.append(key)
                     } else if let coloured = try matchColouredDecoration() {
                         out.append(coloured)
                     } else if let size = FigureSize.named(cur?.lower,
@@ -1697,6 +1699,36 @@ extension Parser {
     /// than fixing it; the PyMOL translator then produced `grey80` →
     /// "light grey" and surfaced it again, properly, as 115 failures in a 3,000
     /// script run.
+    /// **A KEY THE AUTHOR STATES**, 2027-01-02: `show the legend with
+    /// red at -10, white at 0 and blue at 10`. Colours and the values
+    /// they stand for, in the order said. Two at least: one colour at
+    /// one value is not a key to anything.
+    mutating func matchStatedKey() -> Modifier? {
+        let save = i
+        var stops: [(colour: String, value: String)] = []
+        var good = i
+        while true {
+            guard let colour = (try? matchColour()) ?? nil,
+                  isWord("at"), let n = peek(1), n.kind == .number,
+                  let v = n.value else { break }
+            i += 2
+            stops.append((colour, Parser.oneDecimal2(v)))
+            good = i
+            guard let sep = cur, sep.kind == .comma || sep.lower == "and"
+            else { break }
+            i += 1
+            if sep.kind == .comma, cur?.lower == "and" { i += 1 }
+        }
+        i = good
+        guard stops.count >= 2 else { i = save; return nil }
+        let said = stops.map { "\($0.colour) at \($0.value)" }
+        let canonical = "with " + said.dropLast().joined(separator: ", ")
+            + " and " + (said.last ?? "")
+        return Modifier(kind: .withDecoration, canonical: canonical,
+                        operands: [Furniture.statedKeyOperand]
+                            + stops.flatMap { [$0.colour, $0.value] })
+    }
+
     mutating func matchColouredDecoration() throws -> Modifier? {
         let save = i
         let attempt: String?

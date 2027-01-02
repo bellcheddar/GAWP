@@ -26,11 +26,15 @@ public enum LabelRenderer {
         public let at: CGPoint
         /// Drawn as an arrow whose tip is at `at`, not as `text`.
         public let arrow: Bool
+        /// A dot centred on `at`, as wide as the type is tall.
+        public let marker: Bool
 
-        public init(text: String, at: CGPoint, arrow: Bool = false) {
+        public init(text: String, at: CGPoint, arrow: Bool = false,
+                    marker: Bool = false) {
             self.text = text
             self.at = at
             self.arrow = arrow
+            self.marker = marker
         }
         // **`depth` WAS REMOVED HERE — 2026-12-20, on Marc's ruling.**
         //
@@ -52,7 +56,8 @@ public enum LabelRenderer {
     public static func place(_ text: String, at centroid: SIMD3<Float>,
                              viewProjection: simd_float4x4,
                              width: Int, height: Int,
-                             arrow: Bool = false) -> Placed? {
+                             arrow: Bool = false,
+                             marker: Bool = false) -> Placed? {
         let clip = viewProjection * SIMD4<Float>(centroid, 1)
         guard clip.w > 0 else { return nil }
         let ndc = SIMD3<Float>(clip.x, clip.y, clip.z) / clip.w
@@ -66,7 +71,7 @@ public enum LabelRenderer {
             text: text,
             at: CGPoint(x: CGFloat((ndc.x * 0.5 + 0.5)) * CGFloat(width),
                         y: CGFloat((ndc.y * 0.5 + 0.5)) * CGFloat(height)),
-            arrow: arrow)
+            arrow: arrow, marker: marker)
     }
 
     /// The outline of an arrow pointing at `tip`, for type of this size.
@@ -144,6 +149,22 @@ public enum LabelRenderer {
             else { return }
 
             for label in labels {
+                // **A MARKER IS A DISC ON THE PLACE**, the type's height
+                // across and ringed in the halo, so it reads on the
+                // molecule and off it. 2027-01-02.
+                if label.marker {
+                    let r = size * 0.5
+                    let box = CGRect(x: label.at.x - r, y: label.at.y - r,
+                                     width: 2 * r, height: 2 * r)
+                    ctx.saveGState()
+                    ctx.setFillColor(ink)
+                    ctx.fillEllipse(in: box)
+                    ctx.setLineWidth(max(size * 0.14, 1))
+                    ctx.setStrokeColor(CGColor(gray: halo, alpha: 1))
+                    ctx.strokeEllipse(in: box)
+                    ctx.restoreGState()
+                    continue
+                }
                 // **AN ARROW IS A PATH, with the label's own halo.** Filled
                 // in the ink and stroked in the halo first, so it reads
                 // over a dark helix and over a white ground alike — the

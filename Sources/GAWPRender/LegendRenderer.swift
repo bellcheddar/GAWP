@@ -119,6 +119,13 @@ public enum LegendRenderer {
 
     /// The same legend onto any `FigureCanvas`, which is what lets the SVG
     /// container draw THIS legend rather than one of its own.
+    /// Whether a swatch of this colour can be told from the panel it
+    /// sits on: every channel within a tenth of it.
+    static func vanishes(_ c: Colour, onPanel panel: Double) -> Bool {
+        abs(Double(c.r) - panel) < 0.1 && abs(Double(c.g) - panel) < 0.1
+            && abs(Double(c.b) - panel) < 0.1
+    }
+
     static func paint(_ legend: Legend, on canvas: FigureCanvas,
                       x: CGFloat, y: CGFloat,
                       chipWidth: CGFloat, chipHeight: CGFloat,
@@ -160,6 +167,28 @@ public enum LegendRenderer {
                             red: Double(entry.colour.r),
                             green: Double(entry.colour.g),
                             blue: Double(entry.colour.b), alpha: 1)
+                // **A SWATCH THE COLOUR OF THE PANEL IS NOT THERE.** A
+                // key of red, white and blue on a white page drew two
+                // swatches and a gap (2027-01-02, the first stated key
+                // looked at). Framed in the ink, as thin as a swatch can
+                // be framed, and only when it would otherwise vanish:
+                // every other swatch is what it was.
+                if Self.vanishes(entry.colour, onPanel: panel) {
+                    let sy = row + (rowHeight - swatch) / 2
+                    let w = max(swatch * 0.06, 1)
+                    for edge in [
+                        CGRect(x: cx, y: sy, width: swatch, height: w),
+                        CGRect(x: cx, y: sy + swatch - w, width: swatch,
+                               height: w),
+                        CGRect(x: cx, y: sy, width: w, height: swatch),
+                        CGRect(x: cx + swatch - w, y: sy, width: w,
+                               height: swatch),
+                    ] {
+                        canvas.fill(edge, red: Double(ink),
+                                    green: Double(ink), blue: Double(ink),
+                                    alpha: 1)
+                    }
+                }
                 drawText(entry.label, on: canvas,
                          at: CGPoint(x: cx + swatch + gap, y: row),
                          font: font, grey: ink)

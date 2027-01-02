@@ -284,6 +284,7 @@ struct Parser {
         // theirs for a colour, and a stick radius is not one.
         rewriteFigureSizes()
         rewriteArrow()
+        rewriteMarker()
         rewriteFurniture()
         rewriteReports()
         rewriteTitleVerb()
@@ -724,6 +725,26 @@ struct Parser {
             || verbPhrase == Self.callTheSelection
             || verb == .reResolve || verb == .unalign
             || verb == .use {
+            // **`use #3366CC as sky`**, 2027-01-02: a colour, named.
+            // Only a colour may be used AS something, so every other
+            // `use` is read as it was.
+            if verb == .use {
+                let save = i
+                if let colour = (try? matchColour()) ?? nil, isWord("as") {
+                    i += 1
+                    let name = try consumeName()
+                    guard done else {
+                        throw GrammarError.nothingMayFollow(
+                            "end of statement", got: cur!.raw)
+                    }
+                    st.object = .literal(colour)
+                    st.modifiers.append(Modifier(
+                        kind: .asName, canonical: "as \(name)",
+                        operands: [name]))
+                    return st
+                }
+                i = save
+            }
             st.object = .literal(try consumeName())
             // **A NAME, AND THEN NOTHING.** This returned without asking
             // whether anything was left, so four verbs threw away the rest
@@ -2331,6 +2352,35 @@ extension Parser {
     /// `make the sticks thicker` names no number, and is given one that
     /// `Canon` then says (`FigureSize.from(word:)`). Absolute, so saying
     /// it twice is the same figure — a script line means one thing.
+    /// `place a marker at the center of the ligand` is `label the ligand
+    /// with a marker`: a label whose content is the place. "The centre
+    /// of" is where a marker on several atoms is anyway.
+    mutating func rewriteMarker() {
+        guard let first = cur,
+              ["place", "put", "add", "drop", "draw", "make", "show"]
+                .contains(first.lower) else { return }
+        let words = Array(t[(i + 1)...])
+        let low = words.map(\.lower)
+        guard low.count >= 4, ["a", "the"].contains(low[0]),
+              ["marker", "dot"].contains(low[1]),
+              ["at", "on", "over"].contains(low[2]) else { return }
+        var rest = Array(words.dropFirst(3))
+        let r = rest.map(\.lower)
+        for lead in [["the", "center", "of"], ["the", "centre", "of"],
+                     ["the", "middle", "of"], ["the", "centroid", "of"],
+                     ["center", "of"], ["centre", "of"]]
+        where r.starts(with: lead) {
+            rest = Array(rest.dropFirst(lead.count))
+            break
+        }
+        guard !rest.isEmpty else { return }
+        func word(_ s: String) -> Token {
+            Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
+        }
+        t = Array(t[0..<i]) + [word("label")] + rest
+            + ["with", "a", "marker"].map(word)
+    }
+
     mutating func rewriteFigureSizes() {
         guard let first = cur,
               ["set", "make", "change", "use", "draw"].contains(first.lower)

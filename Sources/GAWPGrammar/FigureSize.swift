@@ -69,7 +69,18 @@ public struct FigureSize: Sendable, Equatable {
         unit: " pt", noun: "mesh line", example: "0.5",
         unitWords: ["pt", "pts", "point", "points"])
 
-    public static let all = [stickRadius, sphereScale, labelSize, meshWidth]
+    /// **A LABEL AS TALL AS SOMETHING IN THE SCENE**, 2027-01-02. In
+    /// ångströms, so the label is the same size against the molecule
+    /// whatever the page: what ChimeraX's label height is. The other way
+    /// to say a label's size, and the last of the two said is the one.
+    public static let labelHeight = FigureSize(
+        name: "label height", least: 0.2, most: 50, usual: 2,
+        ångströms: true, wants: "a height in ångströms, such as 1.5",
+        unit: " Å", noun: "label", example: "1.5",
+        unitWords: ["angstroms", "angstrom"])
+
+    public static let all = [stickRadius, sphereScale, labelSize, meshWidth,
+                             labelHeight]
 
     /// What stands before `thicker` when this size is meant: `make the
     /// sticks thicker`, `make the mesh lines thinner`.
@@ -77,6 +88,9 @@ public struct FigureSize: Sendable, Equatable {
         guard words.count >= 2 else { return false }
         let before = words[words.count - 2]
         let first = name.split(separator: " ").first.map(String.init) ?? ""
+        // `make the labels bigger` is the label SIZE, in points: a word
+        // has one reading, and a height in ångströms is said in numbers.
+        if self == .labelHeight { return false }
         if self == .meshWidth {
             // `lines` alone is atoms drawn as lines; a map's are named.
             if ["mesh", "meshes"].contains(before) { return true }
@@ -107,6 +121,7 @@ public struct FigureSize: Sendable, Equatable {
                     "thick", "big", "large"]
         let less = ["thinner", "narrower", "smaller", "finer", "thin",
                     "small"]
+        if self == .labelHeight { return nil }
         if more.contains(word) {
             if self == .labelSize { return 10 }
             if self == .meshWidth { return usual * 2 }

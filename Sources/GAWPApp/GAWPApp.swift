@@ -9506,6 +9506,24 @@ struct ShellView: View {
     }
 
     private func submit(_ statement: String) {
+        // **A COLOUR THE SCRIPT NAMED, WRITTEN OUT BEFORE ANYTHING READS
+        // THE LINE.** 2027-01-02. The scene does this for itself when a
+        // statement is applied, which is why the picture was right; the
+        // report beside it resolved the line as written and said
+        // `colour the ligand in sky` changed nothing, nothing in the
+        // structure being called sky. The tool writes the colour out
+        // before it reads its script (`NamedColour.resolved`), and this
+        // is the same thing for a line at a time.
+        if !scene.scene.namedColours.isEmpty,
+           let written = try? Canon.parse(statement) {
+            let unnamed = scene.scene.resolvingNamedColours(written)
+            if unnamed != written {
+                note("`\(written.render())` is `\(unnamed.render())`: the "
+                     + "script named that colour.")
+                submit(unnamed.render())
+                return
+            }
+        }
         // **A LINE THAT NAMES A SCRIPT IS THAT SCRIPT.** Before anything
         // else, because what follows treats a `load` as a structure.
         if let sts = try? Canon.parseAll(statement), sts.count == 1,
@@ -9938,8 +9956,10 @@ struct ShellView: View {
             // A view or a lens is not a sheet. See the submit guard,
             // which had the same hole. Nor is the opening look, which
             // is applied AFTER its own line: see `reapplyOpeningLook`.
+            // Nor is a colour the script names: `use #3366CC as sky`.
             if ViewStatements.viewName(of: st) != nil
                 || VisionStatements.namesAVision(st)
+                || NamedColour.definition(st) != nil
                 || OpeningLookStatement.names(st) { continue }
             let wanted = StyleSheetStore.nameOf(raw)
             // The BUNDLE is searched as well as the working directory,
@@ -11585,7 +11605,15 @@ struct ShellView: View {
                      + "loaded, so there is no look to go back to.")
                 return
             }
+            // A colour the script names is none of the three, and is
+            // refused here for the reasons the tool refuses it.
+            if let named = NamedColour.definition(st),
+               let why = NamedColour.refusal(named) {
+                problem("`\(st.render())` NOT APPLIED — \(why)")
+                return
+            }
             if st.verb == .use, let raw = st.object?.text,
+               NamedColour.definition(st) == nil,
                ViewStatements.viewName(of: st) == nil,
                !OpeningLookStatement.names(st) {
                 if VisionStatements.namesAVision(st) {
@@ -17627,7 +17655,9 @@ struct CanvasWorkspace: View {
                                          ink: ViewportLabelOverlay.ink(
                                             sceneState.labelColour),
                                          camera: { engine.overlayCamera },
-                                         theme: theme)
+                                         theme: theme,
+                                         heightÅngströms: sceneState
+                                            .labelHeight.map(Double.init))
                 }
             }
             // **THE RAMACHANDRAN, BESIDE THE MOLECULE.**
@@ -20271,12 +20301,28 @@ struct ViewportLabelOverlay: View {
     }
     let camera: () -> Camera
     let theme: Theme
+    /// `show atoms with label height 1.5`: as tall as that much of the
+    /// scene, so the labels grow as the view closes in. Nil is `scale`.
+    /// Last, so the call's camera stays where `OverlayCameraTests`
+    /// looks for it: that test reads a window of the call's text.
+    var heightÅngströms: Double? = nil
 
     /// A property and not an expression in `body`: a `Float` times a
     /// `Double` inside that view builder is what the type checker gave up
     /// on.
-    private var labelFontSize: CGFloat {
-        CGFloat(TypeScale.size(.caption)) * CGFloat(scale)
+    private func labelFontSize(viewHeight: CGFloat) -> CGFloat {
+        guard let tall = heightÅngströms else {
+            return CGFloat(TypeScale.size(.caption)) * CGFloat(scale)
+        }
+        // The same arithmetic the tool sizes a figure's labels by: the
+        // view is twice `distance · tan(fov / 2)` ångströms tall.
+        let c = camera()
+        let half = Double(c.distance)
+            * tan(Double(c.fieldOfView) * .pi / 360)
+        guard half > 0 else { return CGFloat(TypeScale.size(.caption)) }
+        let points = tall * Double(viewHeight) / (2 * half)
+        return CGFloat(min(max(points, FigureSize.labelSize.least),
+                           SceneState.tallestLabelPoints))
     }
 
     var body: some View {
@@ -20293,7 +20339,8 @@ struct ViewportLabelOverlay: View {
                 ForEach(placed, id: \.residue) { p in
                     Text(p.text)
                         .font(.system(
-                            size: labelFontSize,
+                            size: labelFontSize(
+                                viewHeight: geo.size.height),
                             weight: .medium, design: .monospaced))
                         .foregroundStyle(swiftUIColour(ink ?? theme.text))
                         .padding(.horizontal,

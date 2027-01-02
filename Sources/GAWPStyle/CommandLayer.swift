@@ -360,6 +360,8 @@ public struct SceneState: Sendable {
     public var scaleBar: Furniture.ScaleBar? { furniture.scaleBar }
     /// What the script said about the legend; nil is nothing said.
     public var legendShown: Bool? { furniture.legend }
+    /// The key the script states, if it states one.
+    public var statedKey: [Furniture.KeyStop]? { furniture.key }
     /// The title the script gave the figure, or nil for none.
     public var title: Furniture.Title? { furniture.title }
     /// The three above, as `Furniture` keeps them.
@@ -454,6 +456,39 @@ public struct SceneState: Sendable {
     /// and the cell's, in points on the page; nil is one pixel, as it
     /// was before there was anything to say.
     public private(set) var meshWidth: Float?
+    /// `show atoms with label height 1.5` — every label as tall as that
+    /// many ångströms of the scene. Said instead of a size in points, and
+    /// whichever was said last is the one the figure has.
+    public private(set) var labelHeight: Float?
+    /// The most a label of a stated height is drawn at: past two inches
+    /// it is not a label.
+    public static let tallestLabelPoints = 144.0
+    /// The size labels are drawn at on a page where one ångström is
+    /// `perÅngström` points, and what had to be said about it.
+    public func labelPoints(perÅngström: Double)
+        -> (points: Double, said: String?) {
+        guard let h = labelHeight else { return (labelPoints, nil) }
+        guard perÅngström > 0 else {
+            return (labelPoints, "labels    \(h) Å tall NOT APPLIED — "
+                + "the view has no scale to size them by")
+        }
+        let exact = Double(h) * perÅngström
+        let least = FigureSize.labelSize.least
+        let was = String(format: "%.1f", exact)
+        if exact < least {
+            return (least, "labels    \(h) Å tall is \(was) pt on this "
+                + "page, under the \(Int(least)) pt a figure may carry "
+                + "(§8): drawn at \(Int(least)) pt — zoom in, or say a "
+                + "size: `show atoms with label size 7`")
+        }
+        if exact > Self.tallestLabelPoints {
+            return (Self.tallestLabelPoints, "labels    \(h) Å tall is "
+                + "\(was) pt on this page: drawn at "
+                + "\(Int(Self.tallestLabelPoints)) pt, the most")
+        }
+        return (exact, "labels    \(h) Å tall, which is \(was) pt on "
+            + "this page — every label in the figure")
+    }
     /// The size labels are drawn at.
     public var labelPoints: Double {
         Double(labelSize ?? Float(FigureSize.labelSize.usual))
@@ -839,10 +874,28 @@ public struct SceneState: Sendable {
     /// THE ONLY WAY IN. Takes a parsed statement, appends its canonical line,
     /// and applies its effect. There is deliberately no `setStyle(_:for:)` or
     /// similar — a direct setter is precisely the hole the invariant forbids.
+    /// `use #3366CC as sky`: the colours this script has named, by name.
+    /// Kept through `use the opening look`, which takes back what was
+    /// done to the figure and not what the script calls things.
+    public private(set) var namedColours: [String: String] = [:]
+
+    /// The statement as it is applied: each colour this script named,
+    /// written out where its name stands (`NamedColour.resolve`).
+    public func resolvingNamedColours(_ s: Statement) -> Statement {
+        NamedColour.resolve(s, with: namedColours)
+    }
+
     @discardableResult
-    public mutating func apply(_ s: Statement,
+    public mutating func apply(_ written: Statement,
                               locale: ScriptLocale = .enGB,
                               atomsAffected: Int? = nil) -> SceneEffect {
+        // Every path into the scene comes through here, so this is the
+        // one place a named colour cannot be missed.
+        let s = resolvingNamedColours(written)
+        if let named = NamedColour.definition(s),
+           NamedColour.refusal(named) == nil {
+            namedColours[named.name] = named.colour
+        }
         let line = s.render(locale: locale)
         revision &+= 1
         script.append(line)
@@ -1089,7 +1142,14 @@ public struct SceneState: Sendable {
                 if let (size, value) = FigureSize.read(m) {
                     if size == .stickRadius { stickRadius = value }
                     if size == .sphereScale { sphereScale = value }
-                    if size == .labelSize { labelSize = value }
+                    if size == .labelSize {
+                        labelSize = value
+                        labelHeight = nil
+                    }
+                    if size == .labelHeight {
+                        labelHeight = value
+                        labelSize = nil
+                    }
                     if size == .meshWidth { meshWidth = value }
                     continue
                 }
@@ -1553,6 +1613,7 @@ public struct SceneState: Sendable {
         labelEachResidue = []
         labelColour = nil
         labelSize = nil
+        labelHeight = nil
         meshWidth = nil
         rankingBy = [:]
         writeOrder = [:]

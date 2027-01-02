@@ -596,9 +596,37 @@ enum ChimeraXDialect {
             return out
 
         case "key":
-            throw refuse("it draws a colour key from colours and values "
-                + "you list. GAWP's key is its legend, written from what "
-                + "the figure is actually coloured by: `show the legend`.")
+            // **A KEY AS LISTED**, 2027-01-02: `key red:-10 white:0
+            // blue:10`. Refused until GAWP's legend could be stated.
+            // Colour and value pairs only: ChimeraX's placement, font
+            // and border options have no counterpart, since the legend
+            // is placed by the figure.
+            var stops: [String] = []
+            for pair in r.rest {
+                let parts = pair.split(separator: ":",
+                                       omittingEmptySubsequences: false)
+                guard parts.count == 2, !parts[0].isEmpty,
+                      let v = Double(parts[1]) else {
+                    throw refuse("GAWP's stated key is colours and the "
+                        + "values they stand for and nothing else, so "
+                        + "`\(pair)` has nowhere to go: `show the legend "
+                        + "with red at -10, white at 0 and blue at 10`")
+                }
+                stops.append("\(Self.colourWord(String(parts[0]))) at "
+                             + ForeignEmitter.number(v))
+            }
+            guard stops.count >= 2 else {
+                throw refuse("a key wants two colours at least: `show the "
+                    + "legend with red at -10 and blue at 10`")
+            }
+            r.evidence = true
+            r.notes.append("ChimeraX draws a continuous bar; GAWP's legend "
+                + "is a swatch a colour, each with its value, and it "
+                + "stands in place of the legend the figure would have "
+                + "written for itself.")
+            return ["show the legend with "
+                    + stops.dropLast().joined(separator: ", ")
+                    + " and " + (stops.last ?? "")]
 
         // MARK: selections
 
@@ -886,14 +914,20 @@ enum ChimeraXDialect {
                 return ["hide the labels"]
             }
             if r.low == "height" {
-                // **NOT THE SAME QUANTITY.** ChimeraX's height is in
-                // ångströms of the scene, so its labels grow as the view
-                // zooms; GAWP's label size is points on the page. Writing
-                // `height 1.0` as "label size 1" would be a number carried
-                // across a change of unit — and 1 pt is no label at all.
-                throw refuse("`label height` sizes labels in ångströms of "
-                    + "the scene, and GAWP sizes them in points on the "
-                    + "page: `show atoms with label size 9`")
+                // **THE SAME QUANTITY NOW**, 2027-01-02. ChimeraX's
+                // height is in ångströms of the scene. Until GAWP had a
+                // label height this was refused, since writing `height
+                // 1.0` as a label size of 1 would have carried a number
+                // across a change of unit, and 1 pt is no label at all.
+                r.i += 1
+                guard let said = r.cur, let h = Double(said), h > 0,
+                      r.i + 1 >= r.t.count else {
+                    throw refuse("`label height` wants one height in "
+                        + "ångströms, such as `label height 1.5`")
+                }
+                r.evidence = true
+                return ["show atoms with label height "
+                        + ForeignEmitter.number(h)]
             }
             guard let s = try r.spec() else { return nil }
             var level = ""

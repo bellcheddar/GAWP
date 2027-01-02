@@ -536,6 +536,27 @@ func executeScript(_ script: Script, to outPath: String,
         // for …" since the day its own version was written. Found
         // 2026-12-29 by running what the system model SUGGESTS through the
         // verb checks: `reinitialize` came back as `re-resolve the model`.
+        // **A COLOUR THE SCRIPT NAMES**, and its name where a colour
+        // goes. Before anything asks what the statement's object is: `in
+        // sky` parses as a place until the scene says it is a colour.
+        if let named = NamedColour.definition(statement) {
+            if let why = NamedColour.refusal(named) {
+                print("use       `\(written)` NOT APPLIED — \(why)",
+                      to: &stdErr)
+                refusedAloud = true
+            } else {
+                scene.apply(statement)
+                print("use       `\(named.name)` is \(named.colour) from "
+                      + "here on: `colour the ligand in \(named.name)`")
+            }
+            continue
+        }
+        let unnamed = scene.resolvingNamedColours(statement)
+        if unnamed != statement {
+            print("colour    `\(written)` is `\(unnamed.render())`: the "
+                  + "script named that colour")
+            statement = unnamed
+        }
         if statement.verb == .reResolve {
             let subject = statement.object?.text ?? ""
             let held = FrozenRecords.held(by: statement,
@@ -2986,13 +3007,19 @@ func executeScript(_ script: Script, to outPath: String,
                     if let placed = LabelRenderer.place(
                         note.text, at: note.position, viewProjection: vp,
                         width: plan.pixelWidth, height: height,
-                        arrow: note.arrow) {
+                        arrow: note.arrow, marker: note.marker) {
                         placedLabels.append(placed)
                         drawn += 1
                     }
                 }
                 // An arrow says what it points at, since it has no words
                 // of its own to print.
+                if notes.allSatisfy(\.marker), !notes.isEmpty {
+                    print("label     a marker, at the centre of `\(key)`"
+                          + (drawn < notes.count
+                             ? " — NOT DRAWN: it is outside the frame" : ""))
+                    continue
+                }
                 if notes.allSatisfy(\.arrow), !notes.isEmpty {
                     print("label     an arrow, pointing at `\(key)`"
                           + (drawn < notes.count
@@ -3127,6 +3154,11 @@ func executeScript(_ script: Script, to outPath: String,
         guard halfHeight > 0 else { return 0 }
         return Double(height) / (2 * halfHeight) * 72 / Double(plan.dpi)
     }()
+    // Labels as tall as something in the scene are sized here, where the
+    // scene's scale on this page is known.
+    let labelSized = scene.labelPoints(perÅngström: pointsPerAngstrom)
+    let labelPts = labelSized.points
+    if let said = labelSized.said, !scene.labelled.isEmpty { print(said) }
 
     if let matte {
         matte.pixels = frame.colour
@@ -3525,7 +3557,7 @@ func executeScript(_ script: Script, to outPath: String,
         print("legend    hidden, as the script asks")
         LabelRenderer.draw(placedLabels, into: &pixels,
                            width: plan.pixelWidth, height: height,
-                           points: scene.labelPoints, dpi: plan.dpi,
+                           points: labelPts, dpi: plan.dpi,
                            dark: FigureInk.isDark(figure.groundColour),
                            colour: labelInk)
     }
@@ -3544,7 +3576,7 @@ func executeScript(_ script: Script, to outPath: String,
         // the one carrying information about the structure.
         LabelRenderer.draw(placedLabels, into: &pixels,
                            width: plan.pixelWidth, height: height,
-                           points: scene.labelPoints, dpi: plan.dpi,
+                           points: labelPts, dpi: plan.dpi,
                            dark: FigureInk.isDark(figure.groundColour),
                            colour: labelInk)
         let legibility = TypeLegibility(
@@ -3689,7 +3721,7 @@ func executeScript(_ script: Script, to outPath: String,
     if state.legend == nil, !placedLabels.isEmpty {
         LabelRenderer.draw(placedLabels, into: &pixels,
                            width: plan.pixelWidth, height: height,
-                           points: scene.labelPoints, dpi: plan.dpi,
+                           points: labelPts, dpi: plan.dpi,
                            dark: FigureInk.isDark(figure.groundColour),
                            colour: labelInk)
     }

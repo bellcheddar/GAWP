@@ -33877,3 +33877,41 @@ Seen on the way, not changed: the app reports `show the unit cell` as
 window's weight has not been seen: the screen is locked.
 
 Audits 87 and 139; parity 15 of 15.
+
+## The four small ones: 94.4% to 94.8% (never in a build)
+
+2027-01-02. Corpus 1,041 of 1,098 (94.8%). EN 91.4%, PyMOL 96.5%,
+ChimeraX 92.6%, the 323 at 99.7%. Nothing down. The list Marc chose on
+“last-stretch” ends here; it was forecast to end at 94.9.
+
+| sentence | was | now |
+|---|---|---|
+| set_color mycolor, [0.2, 0.4, 0.8] (PML 534) | refused | use #3366CC as mycolor |
+| place a marker at the center of the ligand (EN 930) | refused | label the ligand with a marker |
+| key red:-10 white:0 blue:10 (CXC 544) | refused | show the legend with red at -10, white at 0 and blue at 10 |
+| label height 1.0 (CXC 941) | refused | show atoms with label height 1 |
+
+| check | result |
+|---|---|
+| tool, 1ATP, a named colour on the ligand and chain I against the hex said outright | 0.00% of sampled pixels differ; 0.96% from the unpainted figure |
+| the same script's report, first run | two lines before the run said the named colour was not applied, nothing in the structure being called sky: a pass that resolves every object before the script runs. It is handed the colours written out now |
+| app, the same script | figure right (0.00% from the hex), report wrong: "changed nothing". Written out at the app's line entry now; rerun, the report says what the line was read as |
+| parity, first run | 2 divergences: the tool reported the line with the hex and the app as written. The tool reports the author's words now |
+| coverage check for a named colour, control “use red as crimson” | silent, 13% different from red: the grammar reads crimson as a colour. Refused now, and the control says declined |
+| use #3366CC as red | refused, by both |
+| marker | looked at: a black disc ringed white on the ligand; 0.07% of the figure |
+| marker test, first version | expected the whole disc, 669 pixels; the halo ring overlaps the edge and the ink is 532. The test's arithmetic was wrong, and says so |
+| stated key | looked at: three swatches in the order said, in place of the chain legend, and the report says so |
+| the same, first look | the white swatch was not there. Framed now when a swatch is the colour of its panel; looked at again |
+| label height 2 and 6 on 1ATP | 8.0 pt and 24.1 pt on the page, said; looked at |
+| coverage check, label height 2 | silent on the bench figure: 8 pt against the usual 7 moves 0.035% of it, under the floor. The corpus sentence is 1.0, which is 4 pt, drawn at the 5 pt floor, 0.17% |
+| a wiring test on the app's overlays | red once: it reads a 600-character window of a call, and the new argument pushed the camera out of it. The argument went last; the test was not changed |
+| fast suite | 4,213 green |
+| parity | 16 of 16, with parity-foursmall: 6 statements and the geometry agree |
+
+Not done, and not seen: the app's script figure has no legend or labels,
+so the key and the marker in the app are unverified; the window's label
+height likewise. The app still reports a legend statement as "changed
+nothing: not an atom selection" while recording it.
+
+Audits 87 and 139.

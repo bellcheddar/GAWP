@@ -207,7 +207,7 @@ decides what a word means, and never sees a structure.
 
 | | |
 |---|---|
-| **1. The parser tries first** | Canonical English parses with no model at all. 94% of a 1098-sentence corpus takes this path, in microseconds |
+| **1. The parser tries first** | Canonical English parses with no model at all. 95% of a 1098-sentence corpus takes this path, in microseconds |
 | **2. If it does not parse** | The sentence goes to the on-device model with GAWP's own vocabulary in the prompt — the 32 verbs, the nouns, the styles |
 | **3. The model proposes** | One line of canonical English. Nothing else; it is not asked to explain or to chat |
 | **4. The real parser checks it** | The same parser from step 1. A proposal that does not parse is discarded, not shown |
@@ -770,11 +770,11 @@ would type, and the literal commands PyMOL and ChimeraX users already know:
 
 | | | |
 |---|---|---|
-| **understood** | **94.4%** | it parsed, **and GAWP did it** |
+| **understood** | **94.8%** | it parsed, **and GAWP did it** |
 | &nbsp;&nbsp;· of those, a selection resolved | 280 | what it names was found in a real structure |
-| &nbsp;&nbsp;· of those, the verb's own check | 745 | a number came back, the picture moved, a file arrived, a name was bound |
+| &nbsp;&nbsp;· of those, the verb's own check | 749 | a number came back, the picture moved, a file arrived, a name was bound |
 | &nbsp;&nbsp;· of those, not checkable here | 12 | each with its reason in the harness output |
-| **refused** | 4.5% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
+| **refused** | 4.1% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
 | **dead** | **1.1%** | it parsed, and GAWP did not do it |
 | &nbsp;&nbsp;· of those, GAWP said so | 12 | in a line that names what is missing |
 | **silently wrong** | **0** | — |
@@ -785,9 +785,9 @@ came from** and the same run reports each origin:
 | origin | n | understood | dead | refused |
 |---|---:|---:|---:|---:|
 | `F323` — one author's sentences; the grammar was tuned on these | 323 | 99.7% | 1 | 0 |
-| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 91.2% | 10 | 29 |
-| `PML` — the literal PyMOL command | 171 | 95.9% | 1 | 6 |
-| `CXC` — the literal ChimeraX command | 162 | 91.4% | 0 | 14 |
+| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 91.4% | 10 | 28 |
+| `PML` — the literal PyMOL command | 171 | 96.5% | 1 | 5 |
+| `CXC` — the literal ChimeraX command | 162 | 92.6% | 0 | 12 |
 
 The first row is a regression figure: those sentences have been in view
 since 2026-11-27 and nearly all of them work. The other three are the ones
@@ -1450,6 +1450,13 @@ project thinks it owes next, in roughly the order they matter.
       A map's lines have a weight: `show atoms with mesh width 0.5`, in
       points, or `make the mesh lines thinner`. They were one pixel
       whatever the page, and still are when nothing is said.
+      A colour can be given a name, `use #3366CC as sky`, and used by
+      it; `label the ligand with a marker` puts a dot where something
+      is; a legend can be stated,
+      `show the legend with red at -10, white at 0 and blue at 10`; and
+      a label can be as tall as part of the molecule,
+      `show atoms with label height 1.5`. PyMOL's “set_color” and
+      ChimeraX's “key” and “label height” are read as these.
       What is left is features: a movie from the app, and objects of
       several loaded structures, which Marc has asked to be built and
       not only declined.

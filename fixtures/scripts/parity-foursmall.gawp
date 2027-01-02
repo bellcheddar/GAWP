@@ -1,0 +1,14 @@
+# **FOUR SMALL SENTENCES.** 2027-01-02.
+#
+# A colour with a name, a marker, a key the author states and a label
+# as tall as something in the scene: the last of the list of things the
+# other two viewers' manuals ask for and GAWP declined. A named colour
+# is written out where its name stands, by the tool before it reads the
+# script and by the app a line at a time, and the two have to come to
+# the same statements.
+load 1atp.cif
+use #3366CC as sky
+colour the ligand in sky
+label the ligand with a marker
+show the legend with red at -10, white at 0 and blue at 10
+show atoms with label height 2

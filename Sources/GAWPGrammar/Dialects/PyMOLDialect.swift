@@ -379,10 +379,38 @@ enum PyMOLDialect {
             return ["colour \(p) by \(by) from "
                     + stops.joined(separator: " to ")]
 
-        case "set_color":
-            throw refuse("GAWP has no named-colour definitions. A colour "
-                + "is said where it is used, by name or by hex: `colour "
-                + "the ligand in #3366CC`.")
+        case "set_color", "set_colour":
+            // **A COLOUR, NAMED**, 2027-01-02: `set_color sky, [0.2, 0.4,
+            // 0.8]` is `use #3366CC as sky`. Refused until GAWP had
+            // names for colours. The commas inside the brackets are the
+            // list's, so the numbers are read from what follows the name.
+            guard n >= 2, isName(a[0]) else {
+                throw refuse("`set_color` wants a name and three numbers: "
+                    + "`set_color sky, [0.2, 0.4, 0.8]`")
+            }
+            let list = a.dropFirst().joined(separator: ",")
+            let parts = list
+                .trimmingCharacters(in: CharacterSet(charactersIn: "[]() "))
+                .split(whereSeparator: { ", ".contains($0) })
+                .map(String.init)
+            let values = parts.compactMap(Double.init)
+            guard parts.count == 3, values.count == 3,
+                  values.allSatisfy({ $0 >= 0 && $0 <= 255 }) else {
+                throw refuse("a colour is three numbers, red, green and "
+                    + "blue, each from 0 to 1 or from 0 to 255: "
+                    + "`set_color sky, [0.2, 0.4, 0.8]`")
+            }
+            // PyMOL's rule: any component above 1 makes all three 0–255.
+            let of255 = values.contains { $0 > 1 }
+            let hex = values.map { v -> String in
+                let byte = Int((of255 ? v : v * 255).rounded())
+                return String(format: "%02X", min(max(byte, 0), 255))
+            }.joined()
+            r.evidence = true
+            let name = a[0].replacingOccurrences(of: "_", with: " ")
+            r.notes.append("[\(parts.joined(separator: ", "))] is #\(hex)"
+                + (of255 ? ", read as 0 to 255" : "") + ".")
+            return ["use #\(hex) as \(name)"]
 
         // MARK: selections
 

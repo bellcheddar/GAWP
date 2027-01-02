@@ -733,6 +733,47 @@ class Bench:
                                "in" % (100 * left))
             return "silent", ("after it %.1f%% of the figure is still not "
                               "the opening one" % (100 * back))
+        # **A COLOUR THE SCRIPT NAMES** changes nothing by being named,
+        # so `figure` below would score it silent for being right. What
+        # it has to do is paint, by its name, what the colour paints:
+        # the same figure as the colour said outright, a different one
+        # from the unpainted figure — and a different one from the name
+        # used WITHOUT the line, or the name was a colour all along and
+        # the sentence did nothing.
+        named = re.match(r"use (\S.*) as (\S.*)$", canon[-1], re.I)
+        if named:
+            colour, name = named.group(1), named.group(2)
+            lead = list(canon[:-1])
+            _, base_fig = self.base("plain", [])
+            ok_n, rep_n, fig_n = self.run(
+                lead + [canon[-1], "colour the protein in %s" % name])
+            if not ok_n:
+                return "declined", (rep_n[-1] if rep_n else "did not run")
+            no = self.declined(self.fresh(rep_n))
+            if no:
+                return "declined", no
+            ok_h, _, fig_h = self.run(
+                lead + ["colour the protein in %s" % colour])
+            if not (ok_h and fig_h and fig_n and base_fig):
+                return "silent", "the colour said outright drew no figure"
+            painted = figure_diff.changed_fraction(base_fig, fig_h)
+            if painted <= FLOOR:
+                return "silent", ("%s itself painted nothing, so a name "
+                                  "for it shows nothing" % colour)
+            apart = figure_diff.changed_fraction(fig_h, fig_n)
+            if apart > FLOOR:
+                return "silent", ("by its name the colour painted a figure "
+                                  "%.2f%% different from the colour itself"
+                                  % (100 * apart))
+            ok_u, _, fig_u = self.run(
+                lead + ["colour the protein in %s" % name])
+            if ok_u and fig_u and figure_diff.changed_fraction(
+                    fig_h, fig_u) <= FLOOR:
+                return "silent", ("`%s` paints that colour without being "
+                                  "named, so the line did nothing" % name)
+            return "did", ("use       `%s` painted %.0f%% of the figure as "
+                           "%s does, and does not without the line"
+                           % (name, 100 * painted, colour))
         m = re.match(r"use the (.+) view$", canon[-1], re.I)
         if not m:
             return self.figure(canon)
@@ -817,6 +858,9 @@ class Bench:
             lead.append("show the ligand as spheres")
         # And a label size on a label.
         if "label size" in canon[-1].lower():
+            lead.append("label the ligand")
+        # And a label height, in ångströms, on the same label.
+        if "label height" in canon[-1].lower():
             lead.append("label the ligand")
         # And a mesh width on a mesh, which is the map's.
         if "mesh width" in canon[-1].lower():
@@ -1366,13 +1410,21 @@ class Bench:
         # filled. Against the figure with NO label — not against the plain
         # label, from which an arrow that was never drawn is still a
         # change, because the plain label's text went.
-        if re.search(r" with an? arrows?$", canon[-1], re.I):
+        # **AND SO IS A MARKER**, which is a disc the height of the type:
+        # a few hundred pixels of a million, so it is held to the floor a
+        # single mark is held to and not the one a restyled chain is.
+        mark = re.search(r" with an? (arrow|marker)s?$", canon[-1], re.I)
+        if mark:
             ok1, _, without = self.run(canon[:-1])
             moved = (figure_diff.changed_fraction(without, figure)
                      if ok1 and figure and without else 0.0)
-            if moved <= FLOOR:
-                return "silent", ("the report names an arrow and the figure "
-                                  "has none (%.4f%% changed)" % (100 * moved))
+            floor = MARKER_FLOOR if mark.group(1).lower() == "marker" \
+                else FLOOR
+            if moved <= floor:
+                return "silent", ("the report names %s and the figure "
+                                  "has none (%.4f%% changed)"
+                                  % ("an arrow" if floor == FLOOR
+                                     else "a marker", 100 * moved))
             return "did", "label     %s — %.2f%% of the figure" % (
                 mine[0], 100 * moved)
         return "did", "label     " + mine[0]
