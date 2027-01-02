@@ -33967,3 +33967,28 @@ and torsions, the glycerol fixture, the owed defects, and stopping at 95.
 | store screenshots, the same method | 8 made; seven differ from the committed ones by 0.16% of sampled pixels and 05-surface by 24.93%: haemoglobin opens on a different face since 2027-01-01. Old and new looked at side by side; the new one is the broadest face, ligand in view. Not uploaded: 1.103 is waiting for review and its listing is not touched |
 | release notes | 2,820 characters of 4,000; every quoted sentence is one the corpus or a test runs |
 | the tests that read the notes and the policy | 9 green |
+
+## 1.107 on four surfaces, and not submitted for review
+
+2027-01-02, on Marc's answer *"Release 1.107 (Recommended)"*.
+
+1. **Download**: `GAWP-1.107.zip`, 25,342,814 bytes, notarised (Apple:
+   Accepted), stapled. The zip fetched back from
+   `gawp.mdeller.com/download/GAWP-latest.zip` has SHA-256
+   `31d0d70a…833563cd`, the digest in the manifest.
+2. **Site**: `deploy-site.sh` without `--provision`, twice. The first
+   served 1.107 with five pictures older than the re-made captures, which
+   `upload.sh` said; `site-images.py` and a second deploy, and its check
+   passes.
+3. **TestFlight**: build 107 `VALID`, `IN_BETA_TESTING` for the internal
+   group, the hand-written notes attached.
+4. **App Store review**: not touched. `upload.sh` printed *listing NOT
+   updated — version 1.103 is WAITING_FOR_REVIEW*, and `asc.py submit` was
+   not run. The eight re-made screenshots are in the repository and not at
+   Apple.
+5. **GitHub**: pushed with tag `build-1.107`; the hashes are in the push's
+   own output.
+
+The first notarise run stopped with *no working credential*: the
+credentials file has to be sourced before it, which the upload script
+does for itself and the notarise script does not.

@@ -1,68 +1,73 @@
-GAWP 1.106 (106) — recent changes
+GAWP 1.107 (107) — recent changes
 
-Build 106 (1.106).
+Build 107 (1.107).
 
 MORE OF WHAT YOU TYPE IS UNDERSTOOD
 
 GAWP's language is measured against 1,098 sentences: plain English a
 structural biologist would type, and the literal commands PyMOL and
-ChimeraX users already know. It does 87.6 in 100 of them, up from 81 two
-builds ago, and 80.8 in 100 of the plain-English ones taken from the two
-programs' documentation, up from 62.
+ChimeraX users already know. It does 95.2 in 100 of them, up from 87.6
+in the last build: 92.1 of the plain English, 96.5 of PyMOL's commands
+and 93.2 of ChimeraX's.
 
-PHRASES JOIN WITH "AND"
+THE FIGURE IS THE SIZE AND SHAPE YOU SAY
 
-"select chain E and chain I" and "show ATP and MN as spheres" were
-refused at the second name. They work, and so does "select chain I and
-the ligand and the metals". "select atoms named CA, CB in residue 72"
-means those two atoms of that residue.
+"export at 1024x768" writes that many pixels, at any shape. "export as
+png with a transparent background" writes a figure with no ground.
+"use the orthographic view" draws with parallel rays, and "use the 40
+degree perspective view" sets the field of view.
 
-A COLOUR SCALE IN THE COLOURS YOU NAME
+CHAINS AS THINGS OF THEIR OWN
 
-"colour the protein by B-factor from blue to white to red" draws the
-scale in those colours, and the key on the figure matches. Two to five
-colours, low to high. PyMOL's "spectrum b, blue_white_red" is read as
-the same sentence. A property whose colours are its meaning, such as
-chain or pLDDT, keeps them and says so.
+"split atoms by chain" makes an object of each chain, "tile" lays them
+out on a grid and "combine" puts them back. "align chain B to chain A"
+fits one chain onto another. "rename chain I to chain P" and "renumber
+chain I from 1" hold for the whole script.
 
-LONGER SENTENCES ARE WRITTEN OUT AS STEPS
+MORE TO SELECT AND MEASURE
 
-"select the arginines and lysines in helices", "select the sidechains
-of the phenylalanines and tyrosines" and "select the atoms within 3.8 A
-of the lysine NZ atoms" used to be refused with advice to build them in
-steps. GAWP now writes the steps into the script for you, and the card
-says how many statements the line became.
+"select the visible atoms", "select the first 10 residues", "select
+the donors", "select the cavities", and on a kinase "select the DFG
+motif". "compute the volume of the ligand" gives cubic angstroms.
+"measure contacts between the ligand and the protein within 3.2 A"
+lists every pair that close.
 
-QUESTIONS GET ANSWERS
+MORE TO DRAW
 
-"show the version", "show the views", "show the colours" and "show the
-structure information" answer in the report instead of searching for
-atoms with those names.
+"colour the surface by electrostatics" draws a Coulomb potential from
+formal charges, and the key says that is what it is. "show the
+nucleotides as a ladder", or as stubs. "show atoms with mesh width
+0.5" sets the weight of a map's lines. "clip the view to the ligand".
+"use #3366CC as sky" names a colour; "label the ligand with a marker"
+puts a dot on it; "show the legend with red at -10, white at 0 and
+blue at 10" states a key; "show atoms with label height 1.5" sizes
+labels in angstroms. "use the opening look" goes back to how the
+structure opened.
 
-THE FIGURE'S FURNITURE IS SOMETHING YOU SAY
+SCRIPTS AND MOVIES
 
-"show a 10 A scale bar", "hide the legend", "label the figure as Kinase
-with ATP" and "label the ligand with an arrow". The map and the labels
-take a colour: "colour the map in red", "colour the labels in red".
+"load figure.pml" in a script runs that file in the line's place,
+whether it is GAWP, PyMOL or ChimeraX. From the command-line tool,
+"export a spin movie" writes an MP4 of one whole turn. The app does
+not write movies yet, and says so.
 
-TWO STRUCTURES BY NUMBER
+THE OPENING VIEW
 
-"align model 2 to model 1" aligns the second structure you loaded onto
-the first, as ChimeraX names them.
+A structure opens facing its broadest side, as the help always said it
+did. Some structures open turned from where they used to.
 
 FIXED
 
-- "hide the sticks of ATP" hid the whole ligand. It takes the sticks
-  off and leaves the ligand drawn as it was before.
-- A range inside a list of residues, the backbone of DNA, and "select
-  model 12" each selected the wrong atoms. They select the right ones.
-- ChimeraX's "stop" stops the spin.
-- Two commands from other programs that asked for "the default look"
-  were reported as understood and did nothing. GAWP has no sentence
-  that goes back to the look a structure opened in, and now says so.
+- "show the protein as cartoon by B-factor" drew it grey.
+- "export chain I as pdb" in a script wrote a picture. It writes the
+  chain's atoms.
+- "polar contacts" were answered with every close contact, 86 where
+  there were 22 hydrogen bonds.
+- "export a spin movie" wrote a still.
+- A white swatch in a legend on a white page could not be seen.
 
 STILL NOT UNDERSTOOD
 
-About one sentence in eight. Mostly: selecting only what is on show, a
-transparent background, a figure size in pixels, splitting or combining
-structures, and movie timelines.
+About one sentence in twenty. Mostly things GAWP declines by name:
+simulated maps, absolute map levels, fitting a model into a map, energy
+minimisation, and the other programs' own windows.
