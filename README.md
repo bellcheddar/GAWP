@@ -1199,6 +1199,17 @@ GAWP_SKIP_PERF=1 swift test   # skips the GPU timing tests, which need the GPU
 Only what a user would notice. Builds that carried nothing but release
 plumbing are folded into their neighbour.
 
+**1.108** — 95.6 in 100 of the 1098 sentences: 93.2 of the plain English,
+96.5 of PyMOL's commands and 93.2 of ChimeraX's. Atoms can be picked and
+then asked about: with three selected, `measure the angle of it` is the
+angle at the one bonded to the other two; four and
+`measure the dihedral of it`; two and `measure the distance of it`. The
+app writes `export a spin movie` as a movie, each frame the figure. A
+suggestion from the on-device model is dropped if it lost a number, chain
+or code the request named, flipped the kind of verb, or would change
+nothing. A legend that was drawn is no longer reported as having changed
+nothing.
+
 **1.107** — 95.2 in 100 of the 1098 sentences: 92.1 of the plain English,
 96.5 of PyMOL's commands and 93.2 of ChimeraX's. A figure is the size a
 script says (`export at 1024x768`), with a transparent ground if asked,
@@ -1478,14 +1489,14 @@ project thinks it owes next, in roughly the order they matter.
       English as it did in PyMOL: “turn on antialiasing”, “color the
       surface to match the atoms”. Nothing is written, because nothing
       changed.
-      Since 1.107, and not yet in a build: with three atoms selected,
+      In 1.108: with three atoms selected,
       `measure the angle of it` is the angle at the one bonded to the
       other two, `measure the dihedral of it` reads four along their
       bonds, and `measure the distance of it` is between two. The corpus
       stands at 95.6%.
       What is left is features: objects of several loaded structures,
       which Marc has asked to be built and not only declined. The movie
-      from the app is written (2027-01-02), and is not yet in a build.
+      from the app is in 1.108.
       Most of what the two viewers' commands still lack GAWP declines by
       name, with the reason.
 - [x] **Electrostatics, as a Coulomb potential.** `colour the surface by
@@ -1517,9 +1528,8 @@ project thinks it owes next, in roughly the order they matter.
       two apart does not reliably tell them apart.
 - [ ] **The Timeline workspace.** `spin the protein for 5 seconds` followed
       by `export a spin movie` is a movie from the command-line tool since
-      1.107, and from the app's ⌘E in the source since 2027-01-02, not yet
-      in a build. A timeline of more than one turn is the workspace that
-      is not built.
+      1.107, and from the app's ⌘E since 1.108. A timeline of more than
+      one turn is the workspace that is not built.
 - [ ] **VoiceOver on the canvas.** The panels, menus and legends carry labels;
       the figure itself is barely described to a screen reader.
 - [x] **A second corpus, written by somebody else.** Now the `EN`, `PML`
