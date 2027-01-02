@@ -147,7 +147,16 @@ public struct PymolReader {
                     out[idx].colour = colour
                     continue
                 }
-                out.append(Emitted(verb: "colour", noun: t.resolvedNoun, colour: colour))
+                // **CARBONS ONLY, WITH NO `show` TO FOLD INTO.** This fell
+                // through to `colour <noun> in <colour>`: the whole of
+                // what was named, oxygens and nitrogens and all, in a
+                // colour the script gave to its carbons. The line PyMOL
+                // users write most, widened without a word. The typed
+                // route has always said it this way.
+                let noun = t.carbonsOnly
+                    ? "atoms of element C in \(t.resolvedNoun)"
+                    : t.resolvedNoun
+                out.append(Emitted(verb: "colour", noun: noun, colour: colour))
 
             case "set":
                 guard let setting = args.first?.lowercased() else { continue }
@@ -259,7 +268,18 @@ public struct PymolReader {
     // MARK: helpers
 
     private func key(_ expr: String, _ t: PymolSelection.Translated) -> String {
-        t.references.first ?? expr.trimmingCharacters(in: .whitespaces)
+        if let named = t.references.first { return named }
+        // **WITHOUT THE CARBON CLAUSE, 2027-01-01.** `show sticks, resn
+        // ATP` and `color yellow, resn ATP and elem C` are one selection
+        // and a restriction on which of its atoms take the colour; keyed
+        // on the raw text they were two, so the fold below happened only
+        // for a NAMED selection and never for one written out.
+        var e = expr
+        if let r = e.range(of: #"\s+and\s+elem\s+[Cc]\b"#,
+                           options: .regularExpression) {
+            e.removeSubrange(r)
+        }
+        return e.trimmingCharacters(in: .whitespaces)
     }
 
     private func split(_ line: String) -> (String, [String]) {

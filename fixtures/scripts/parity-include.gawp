@@ -1,0 +1,9 @@
+# **A SCRIPT THAT RUNS A SCRIPT, THROUGH BOTH BINARIES.** 2027-01-01.
+#
+# `fixtures/pml/1atp.pml` is PyMOL. Each binary expands the line that
+# names it with `ScriptInclusion` before running anything, so both are
+# compared on the statements the file turns into, and on the count and
+# the measurement that follow, which only make sense if the file ran.
+run the script 1atp.pml
+count atoms in ATP
+measure the distance between ATP and chain I

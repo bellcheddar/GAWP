@@ -33753,3 +33753,31 @@ stubs are new, and the refusal of ChimeraX's command predated all four.
 
 Audits 87 and 139; parity 11 of 11.
 
+## A script that runs a script: 93.6% to 93.8% (never in a build)
+
+2027-01-01. Corpus 1,030 of 1,098 (93.8%). EN 90.5%, PyMOL 94.2%,
+ChimeraX 90.7%, the 323 at 99.7%. Nothing down.
+
+| sentence | was | now |
+|---|---|---|
+| run the script 1atp.pml (EN 1083) | refused | the file's five statements, run in its place |
+| “@1atp.pml” (PML 1090) | dead: not found | the same |
+
+| check | result |
+|---|---|
+| tool, a script naming the PyMOL fixture, then a count | “1atp.pml: 5 statements translated from PyMOL, run in its place”; 31 atoms of ATP |
+| a script that names itself | refused: “loop.gawp runs loop.gawp, which would never end” |
+| a script that is not there | its line left, “NOT FOUND”, and where scripts are looked for |
+| parity, new include script, first run | **failed**: the sandboxed app could not read fixtures/pml; the harness now puts named scripts beside the input |
+| parity, new include script | 7 statements and the geometry agree |
+
+The PyMOL script reader, found on the way:
+
+| PyMOL | before | now |
+|---|---|---|
+| show sticks, resn ATP; color yellow, resn ATP and elem C | sticks, then the whole of ATP yellow | sticks with yellow carbons |
+| color yellow, resn ATP and elem C, nothing shown | the whole of ATP yellow | the atoms of element C in ATP, yellow |
+| color yellow, resn ATP | the whole of ATP yellow | unchanged |
+
+Fast suite 4,134 tests; audits 87 and 139; parity 12 of 12.
+

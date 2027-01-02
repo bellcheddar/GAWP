@@ -345,6 +345,7 @@ struct Parser {
         rewriteDistanceWithinOne()
         rewriteEnglishPresets()
         rewriteNucleotideStyles()
+        rewriteRunAScript()
         rewriteTheMaterial()
         rewriteAMovie()
         rewriteMakeIntoItsMeaning()
@@ -2472,6 +2473,41 @@ extension Parser {
             Token(kind: .word, raw: s, lower: s, value: nil, unit: nil)
         }
         t = Array(t[0..<i]) + line.map(word)
+    }
+
+    /// `run the script figure.pml` → `load figure.pml`, 2027-01-01.
+    ///
+    /// Only when what is named ends in a script's extension. `run` is
+    /// not a verb, and `run the analysis` should go on being told so;
+    /// a file name is what makes this a sentence about a file. The
+    /// extensions are spelled here because GAWPGrammar cannot see
+    /// GAWPMigrate, which owns them; `ScriptInclusionTests` holds the
+    /// two lists to each other.
+    static let scriptExtensions = ["gawp", "pml", "cxc"]
+
+    mutating func rewriteRunAScript() {
+        guard let first = cur,
+              ["run", "execute", "source", "play", "replay"]
+                .contains(first.lower)
+        else { return }
+        var rest = Array(t[(i + 1)...])
+        let filler: Set<String> = [
+            "the", "a", "script", "file", "commands", "command", "in",
+            "from", "macro",
+        ]
+        while let w = rest.first, filler.contains(w.lower) {
+            rest.removeFirst()
+        }
+        guard !rest.isEmpty else { return }
+        let name = rest.map(\.raw).joined().lowercased()
+            .trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
+        guard Self.scriptExtensions.contains(where: {
+            name.hasSuffix(".\($0)")
+        }) else { return }
+        t = Array(t[0..<i])
+            + [Token(kind: .word, raw: "load", lower: "load", value: nil,
+                     unit: nil)]
+            + rest
     }
 
     /// `show the nucleotides as a ladder` → `show the nucleic acid as

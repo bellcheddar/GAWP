@@ -768,13 +768,13 @@ would type, and the literal commands PyMOL and ChimeraX users already know:
 
 | | | |
 |---|---|---|
-| **understood** | **93.6%** | it parsed, **and GAWP did it** |
+| **understood** | **93.8%** | it parsed, **and GAWP did it** |
 | &nbsp;&nbsp;· of those, a selection resolved | 280 | what it names was found in a real structure |
-| &nbsp;&nbsp;· of those, the verb's own check | 736 | a number came back, the picture moved, a file arrived, a name was bound |
+| &nbsp;&nbsp;· of those, the verb's own check | 738 | a number came back, the picture moved, a file arrived, a name was bound |
 | &nbsp;&nbsp;· of those, not checkable here | 12 | each with its reason in the harness output |
-| **refused** | 5.2% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
-| **dead** | **1.2%** | it parsed, and GAWP did not do it |
-| &nbsp;&nbsp;· of those, GAWP said so | 13 | in a line that names what is missing |
+| **refused** | 5.1% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
+| **dead** | **1.1%** | it parsed, and GAWP did not do it |
+| &nbsp;&nbsp;· of those, GAWP said so | 12 | in a line that names what is missing |
 | **silently wrong** | **0** | — |
 
 **One number hides which part moved, so every sentence carries where it
@@ -783,8 +783,8 @@ came from** and the same run reports each origin:
 | origin | n | understood | dead | refused |
 |---|---:|---:|---:|---:|
 | `F323` — one author's sentences; the grammar was tuned on these | 323 | 99.7% | 1 | 0 |
-| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 90.3% | 10 | 33 |
-| `PML` — the literal PyMOL command | 171 | 93.6% | 2 | 9 |
+| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 90.5% | 10 | 32 |
+| `PML` — the literal PyMOL command | 171 | 94.2% | 1 | 9 |
 | `CXC` — the literal ChimeraX command | 162 | 90.7% | 0 | 15 |
 
 The first row is a regression figure: those sentences have been in view
@@ -1431,6 +1431,10 @@ project thinks it owes next, in roughly the order they matter.
       A base drawing can be named the way ChimeraX names it:
       `show the nucleotides as a ladder`, or as stubs, slabs or filled
       rings. Stubs are new, and in the Bases menu.
+      A script can run another: `load figure.pml`, or
+      `run the script figure.pml`, puts that file's statements in the
+      line's place — GAWP, PyMOL or ChimeraX — so the figure still
+      carries every sentence that made it.
       What is left is features: movies, renaming, and objects of several
       loaded structures, which Marc has asked to be built and not only
       declined.

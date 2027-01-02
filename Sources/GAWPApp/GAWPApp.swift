@@ -2530,8 +2530,19 @@ struct ShellView: View {
     /// shape this exists to catch.
     @MainActor
     private func runScriptFile(_ path: String) {
-        guard let text = try? String(contentsOfFile: path, encoding: .utf8) else {
+        guard let read = try? String(contentsOfFile: path, encoding: .utf8) else {
             FileHandle.standardError.write(Data("cannot read \(path)\n".utf8))
+            exit(2)
+        }
+        // Expanded as `gawp-cli run` expands it, by the same function, so
+        // the two are compared on the same statements.
+        let text: String
+        do {
+            text = try ScriptInclusion.expand(
+                read, key: URL(fileURLWithPath: path).standardizedFileURL.path,
+                read: Self.includedScriptReader).text
+        } catch {
+            FileHandle.standardError.write(Data("\(error)\n".utf8))
             exit(2)
         }
         var inert: [String] = []
@@ -8871,7 +8882,7 @@ struct ShellView: View {
             problem("\(url.lastPathComponent) could not be read.")
             return
         }
-        replayScript(text, named: url.lastPathComponent)
+        replayScript(text, named: url.lastPathComponent, path: url.path)
     }
 
     /// **REBUILDS THE SESSION FROM A FIGURE'S OWN PROVENANCE BLOCK.**
@@ -8938,7 +8949,64 @@ struct ShellView: View {
     /// The NAME is passed rather than the URL because the caller may have no
     /// file: a figure's script comes out of a PNG's `iTXt` chunk, and the
     /// thing to say in the badge is the figure's name, not a path.
-    private func replayScript(_ text: String, named name: String) {
+    /// Where the app looks for a script a sentence names: inside itself
+    /// and in the working directory. A sandboxed app reaches nothing
+    /// else without the user picking it, which `runIncludedScript` says.
+    static var includedScriptReader: ScriptInclusion.Reader {
+        var roots: [URL] = []
+        if let res = Bundle.main.resourceURL { roots.append(res) }
+        roots.append(URL(fileURLWithPath:
+            FileManager.default.currentDirectoryPath))
+        return ScriptInclusion.reader(roots: roots)
+    }
+
+    /// `load figure.pml`, typed: the file's statements, submitted one at
+    /// a time as if typed, through `ScriptInclusion` — the function
+    /// `gawp-cli run` and `replayScript` expand a script file with.
+    private func runIncludedScript(_ name: String) {
+        let expanded: ScriptInclusion.Result
+        do {
+            expanded = try ScriptInclusion.expand(
+                "load \"\(name)\"", read: Self.includedScriptReader)
+        } catch {
+            problem("\(error)")
+            return
+        }
+        guard expanded.included.first?.name == name else {
+            problem("\(name) was not found. GAWP runs a script that is "
+                + "inside the app or in its working folder; any other is "
+                + "opened from the File menu, which is how a sandboxed "
+                + "app is allowed to read it.")
+            return
+        }
+        for file in expanded.included {
+            note(file.describing + ".")
+            for line in file.skipped { note("not translated: \(line)") }
+        }
+        for line in expanded.text.split(separator: "\n",
+                                        omittingEmptySubsequences: true) {
+            let t = line.trimmingCharacters(in: .whitespaces)
+            guard !t.isEmpty, !t.hasPrefix("#") else { continue }
+            submit(t)
+        }
+    }
+
+    private func replayScript(_ text: String, named name: String,
+                              path: String? = nil) {
+        // Its own inclusions first, so every pass below sees one script.
+        var text = text
+        do {
+            let expanded = try ScriptInclusion.expand(
+                text, key: path, read: Self.includedScriptReader)
+            text = expanded.text
+            for file in expanded.included {
+                note(file.describing + ".")
+                for line in file.skipped { note("not translated: \(line)") }
+            }
+        } catch {
+            note("\(name) was not run: \(error).")
+            return
+        }
         // **THE REASON, NOT JUST THE VERDICT.** `try?` threw away an
         // error that names the word and now names the line too, and left
         // the reader with "is not a valid GAWP script" and nothing to act
@@ -9433,6 +9501,13 @@ struct ShellView: View {
     }
 
     private func submit(_ statement: String) {
+        // **A LINE THAT NAMES A SCRIPT IS THAT SCRIPT.** Before anything
+        // else, because what follows treats a `load` as a structure.
+        if let sts = try? Canon.parseAll(statement), sts.count == 1,
+           let name = ScriptInclusion.scriptNamed(by: sts[0]) {
+            runIncludedScript(name)
+            return
+        }
         let word = statement.trimmingCharacters(in: .whitespaces).lowercased()
         switch CommandLayer.typedAction(word) {
         case .undo: undoLastStatement(); return

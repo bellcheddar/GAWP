@@ -450,7 +450,8 @@ do {
     case "run":
         guard let path = rest.first else { usage() }
         _ = path
-        let text = try String(contentsOfFile: path, encoding: .utf8)
+        // With the scripts it names in their place: `ScriptInclusion`.
+        let text = try expandedScriptText(path: path)
         let script = try Script.parse(text)
         if rest.contains("--dry-run") { print(script.text) }
         print("ok — \(script.statements.count) statements, locale \(script.locale.rawValue), "

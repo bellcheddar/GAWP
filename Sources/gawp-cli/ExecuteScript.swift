@@ -5,6 +5,7 @@
 // in, a figure out — did not exist. INTERFACE.md §3 calls the script "the
 // artifact handed to a reviewer"; a reviewer had no way to hand it back.
 
+import GAWPMigrate
 import Foundation
 import simd
 import GAWPData
@@ -566,7 +567,13 @@ func executeScript(_ script: Script, to outPath: String,
             }
             let name = statement.object?.text ?? ""
             guard let url = locateStructure(name) else {
-                print("load      \(name) NOT FOUND", to: &stdErr)
+                // A script that was named and not found is still here:
+                // `ScriptInclusion` leaves the line where it stands.
+                let script = ScriptInclusion.scriptNamed(by: statement) != nil
+                    ? " — a script is run from beside the script that "
+                        + "names it, the working directory, or fixtures/"
+                    : ""
+                print("load      \(name) NOT FOUND\(script)", to: &stdErr)
                 refusedAloud = true
                 continue
             }
@@ -3910,13 +3917,36 @@ func locateTrajectory(_ name: String) -> URL? {
 /// that took a DIFFERENT path to the original would prove nothing about the
 /// original — and a second copy of this plumbing would be the sixth
 /// duplication of the session.
+/// A script file's text with the scripts it names in their place, and a
+/// line said for each. Both `run` and `regenerate` read a script through
+/// here, which is the point: `run` parsed the file itself, so the first
+/// version of this expanded a script for one command and not the other.
+func expandedScriptText(path: String) throws -> String {
+    let included = try ScriptInclusion.expand(
+        try String(contentsOfFile: path, encoding: .utf8),
+        key: URL(fileURLWithPath: path).standardizedFileURL.path,
+        read: ScriptInclusion.reader(roots: [
+            URL(fileURLWithPath: FileManager.default.currentDirectoryPath)]))
+    for file in included.included {
+        print("load      \(file.describing)")
+        for line in file.skipped {
+            print("load        not translated: \(line)")
+        }
+    }
+    return included.text
+}
+
 @MainActor
 func runScript(path: String, exportPreset: String,
                outPath: String,
                // A figure whose script named its own size in pixels and no
                // journal page is regenerated at that size. See `PixelPage`.
                obeyScriptPixels: Bool = false) throws {
-    let text = try String(contentsOfFile: path, encoding: .utf8)
+    // **A LINE THAT NAMES A SCRIPT IS THAT SCRIPT**, before anything is
+    // parsed: see `ScriptInclusion`, which the app's replay calls too.
+    // `text` is the expanded script from here on, so what the figure
+    // records is what ran.
+    let text = try expandedScriptText(path: path)
     let script = try Script.parse(text)
     // The same prefix rule, now shared with what a figure RECORDS: see
     // `JournalPreset.exportID`.

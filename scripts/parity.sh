@@ -98,6 +98,19 @@ ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' \
 BOX="$HOME/Library/Containers/$ID/Data"
 cp "$SCRIPT" "$BOX/parity-input.gawp"
 
+# **AND THE SCRIPTS IT NAMES, BESIDE IT.** A line that names a script is
+# read from beside the script that names it (`ScriptInclusion.reader`),
+# and the sandbox that keeps the app out of the checkout keeps it out of
+# `fixtures/pml` too. Without this the app answered "not found" and the
+# tool ran the file: a difference made by where the harness put things,
+# reported as a difference between the binaries.
+for named in fixtures/pml/*.pml fixtures/cxc/*.cxc; do
+  [ -f "$named" ] || continue
+  if grep -qF "$(basename "$named")" "$SCRIPT"; then
+    cp "$named" "$BOX/$(basename "$named")"
+  fi
+done
+
 # **EVERY VERDICT WORD, AND THE LIST IS A FOURTH READER OF THEM.**
 #
 # `ScriptReport.Outcome` gained `recorded` on 2026-11-28 — a statement that
