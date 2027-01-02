@@ -770,11 +770,11 @@ would type, and the literal commands PyMOL and ChimeraX users already know:
 
 | | | |
 |---|---|---|
-| **understood** | **94.8%** | it parsed, **and GAWP did it** |
+| **understood** | **95.2%** | it parsed, **and GAWP did it** |
 | &nbsp;&nbsp;· of those, a selection resolved | 280 | what it names was found in a real structure |
-| &nbsp;&nbsp;· of those, the verb's own check | 749 | a number came back, the picture moved, a file arrived, a name was bound |
+| &nbsp;&nbsp;· of those, the verb's own check | 753 | a number came back, the picture moved, a file arrived, a name was bound |
 | &nbsp;&nbsp;· of those, not checkable here | 12 | each with its reason in the harness output |
-| **refused** | 4.1% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
+| **refused** | 3.7% | not understood, so it goes to the on-device model and comes back as a suggestion — or, for another viewer's command, is declined by name |
 | **dead** | **1.1%** | it parsed, and GAWP did not do it |
 | &nbsp;&nbsp;· of those, GAWP said so | 12 | in a line that names what is missing |
 | **silently wrong** | **0** | — |
@@ -785,9 +785,9 @@ came from** and the same run reports each origin:
 | origin | n | understood | dead | refused |
 |---|---:|---:|---:|---:|
 | `F323` — one author's sentences; the grammar was tuned on these | 323 | 99.7% | 1 | 0 |
-| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 91.4% | 10 | 28 |
+| `EN` — plain English, in the words of the PyMOL Wiki and the ChimeraX User Guide | 442 | 92.1% | 10 | 25 |
 | `PML` — the literal PyMOL command | 171 | 96.5% | 1 | 5 |
-| `CXC` — the literal ChimeraX command | 162 | 92.6% | 0 | 12 |
+| `CXC` — the literal ChimeraX command | 162 | 93.2% | 0 | 11 |
 
 The first row is a regression figure: those sentences have been in view
 since 2026-11-27 and nearly all of them work. The other three are the ones
@@ -1457,6 +1457,10 @@ project thinks it owes next, in roughly the order they matter.
       a label can be as tall as part of the molecule,
       `show atoms with label height 1.5`. PyMOL's “set_color” and
       ChimeraX's “key” and “label height” are read as these.
+      Asking for something the figure already is gets an answer in
+      English as it did in PyMOL: “turn on antialiasing”, “color the
+      surface to match the atoms”. Nothing is written, because nothing
+      changed.
       What is left is features: a movie from the app, and objects of
       several loaded structures, which Marc has asked to be built and
       not only declined.

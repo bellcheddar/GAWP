@@ -33915,3 +33915,41 @@ height likewise. The app still reports a legend statement as "changed
 nothing: not an atom selection" while recording it.
 
 Audits 87 and 139.
+
+## Already so: 94.8% to 95.2% (never in a build)
+
+2027-01-02. Corpus 1,045 of 1,098 (95.2%). EN 92.1%, PyMOL 96.5%,
+ChimeraX 93.2%, the 323 at 99.7%. Nothing down. Over Marc's 95 for the
+first time, **on four answers and no new feature**: the four sentences
+ask for a state the figure is already in, and GAWP now says so instead
+of not understanding them.
+
+| sentence | was | now |
+|---|---|---|
+| turn on antialiasing (EN 963) | not understood | answered: always antialiased |
+| smooth the edges of the graphics (EN 986) | not understood | the same |
+| color the surface to match the atoms (EN 502) | not understood | answered: a surface is its atoms' colour |
+| color /I fromatoms (CXC 546) | refused, with that reason | answered |
+
+| check | result |
+|---|---|
+| is a surface always its atoms' colour? sticks after colouring the surface white against sticks after colouring the protein white | 0.58% of the figure differs (the ligand, which the surface statement also paints); against sticks never coloured, 12.45% |
+| the answer when typed | “GAWP always antialiases; there is nothing to switch.” It began “That is English.”; it does not now |
+| the same line in a script file | an error, as PyMOL's is: nothing for GAWP to do |
+| turn off antialiasing | refused by name |
+| six near-misses, a test | none answered |
+| a ChimeraX form with no specifier, my own test case | not read at all; not in the corpus, dropped from the test and not built |
+| fast suite | 4,220 green |
+| parity | 16 of 16 |
+
+Audits 87 and 139.
+
+What is left, 53 sentences: 12 dead and 41 refused. By kind: things
+GAWP declines by ruling (simulated maps, absolute levels, another
+viewer's cartoon shapes, presets, Python over atoms, lamps); windows it
+does not have (log, model panel, mouse modes); calculations it does not
+do (fitting, minimising, charges, chirality, morphs); sentences that
+name nothing (“measure the angle between three atoms”); and two whose
+structure is not among the fixtures (“hide the glycerol”: no committed
+structure holds one, and fetching one is a download Marc has not been
+asked about).

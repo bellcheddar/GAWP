@@ -497,9 +497,15 @@ enum ChimeraXDialect {
                 return ["colour \(try r.phrase(s)) \(how)"]
             }
             if w == "fromatoms" {
-                throw refuse("it copies atom colours onto the ribbon or "
-                    + "surface, which GAWP's cartoon and surface already "
-                    + "do: they take the colour of what they cover")
+                // **ANSWERED, NOT REFUSED** (2027-01-02). The refusal
+                // said GAWP already does this, which is the rule for a
+                // setting GAWP is already in: it is answered and writes
+                // nothing, as PyMOL's `set antialias` has been since
+                // December. Refusing a request for the state the figure
+                // is in sent it on to the model with nothing to do.
+                guard (try? r.phrase(s)) != nil else { return nil }
+                r.notes.append(EnglishSteps.surfaceFollowsAtoms)
+                return []
             }
             var colour = colourWord(w)
             // `light blue`, `dark green`.

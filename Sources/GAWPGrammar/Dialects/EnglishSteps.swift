@@ -56,9 +56,68 @@ enum EnglishSteps {
             + " and " + out[out.count - 1]
     }
 
+    // MARK: a state the figure is already in
+
+    static let alwaysAntialiased =
+        "GAWP always antialiases; there is nothing to switch."
+    static let surfaceFollowsAtoms =
+        "GAWP's cartoon and surface take the colour of the atoms they "
+        + "cover, always; there is nothing to copy. Colour the atoms and "
+        + "the surface is that colour."
+
+    /// **ENGLISH FOR A SETTING GAWP IS ALREADY IN — 2027-01-02.**
+    ///
+    /// The rule is December's and was kept for the other viewers'
+    /// commands only: PyMOL's `set antialias, 2` is answered — *GAWP
+    /// always antialiases* — and writes nothing, while “turn on
+    /// antialiasing”, the same request, was not understood and went to
+    /// the model. These are the sentences that ask for a state the figure
+    /// cannot be out of. Nothing is written to the script because nothing
+    /// changed, and the answer says why.
+    ///
+    /// The opposite is refused by name rather than not understood:
+    /// “turn off antialiasing” asks for something GAWP will not do.
+    ///
+    /// Whole sentences, matched end to end. A sentence that merely
+    /// mentions an edge or a surface is not one of these.
+    static func alreadySo(_ said: String) throws -> ForeignOutput? {
+        func whole(_ pattern: String) -> Bool {
+            said.range(of: "^(please )?" + pattern + "$",
+                       options: .regularExpression) != nil
+        }
+        let aa = "(the )?(anti-?aliasing|anti-?alias|edge smoothing)"
+        if whole("(turn on|switch on|enable|use|apply) \(aa)")
+            || whole("turn \(aa) on")
+            || whole("anti-?alias the (image|figure|picture|graphics)")
+            || whole("smooth (out )?the (jagged )?edges"
+                     + "( (of|in) the (graphics|image|figure|picture))?") {
+            return ForeignOutput(sentences: [], notes: [alwaysAntialiased])
+        }
+        if whole("(turn off|switch off|disable|remove) \(aa)")
+            || whole("turn \(aa) off") {
+            throw ForeignRefusal(why: "GAWP always antialiases: a figure "
+                + "with stepped edges is not one it draws, and there is "
+                + "no switch for it")
+        }
+        let follows = "(to match|the same as|like|from|to follow) "
+            + "(the |its |their )?(atoms|atom colou?rs|atoms' colou?rs)"
+        if whole("(colou?r|paint) the (surface|cartoon|ribbon|ribbons) "
+                 + follows)
+            || whole("make the (surface|cartoon|ribbon|ribbons) "
+                     + "(match|follow) (the |its )?"
+                     + "(atoms|atom colou?rs)") {
+            return ForeignOutput(sentences: [],
+                                 notes: [surfaceFollowsAtoms])
+        }
+        return nil
+    }
+
     static func read(_ line: String) throws -> ForeignOutput? {
         let raw = line.split(separator: " ").map(String.init)
         let low = raw.map { $0.lowercased() }
+        if let answer = try alreadySo(low.joined(separator: " ")) {
+            return answer
+        }
         guard low.count >= 4 else { return nil }
         let said = low.joined(separator: " ")
         let named = "the named residues"

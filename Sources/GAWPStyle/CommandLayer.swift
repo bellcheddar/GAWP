@@ -1854,8 +1854,13 @@ public enum CommandLayer {
             if let reading = try ForeignCommand.read(trimmed) {
                 if reading.sentences.isEmpty {
                     return Echo(utterance: utterance, lines: [],
+                                // Naming the dialect tells someone
+                                // their PyMOL was recognised. Telling
+                                // them their English is English does
+                                // not (2027-01-02).
                                 problem: .answered(
-                                    "That is \(reading.dialect). "
+                                    (reading.dialect == "English" ? ""
+                                        : "That is \(reading.dialect). ")
                                     + reading.notes.joined(separator: " ")),
                                 authoredWith: nil, notes: [])
                 }
