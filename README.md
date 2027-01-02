@@ -1483,9 +1483,9 @@ project thinks it owes next, in roughly the order they matter.
       other two, `measure the dihedral of it` reads four along their
       bonds, and `measure the distance of it` is between two. The corpus
       stands at 95.6%.
-      What is left is features: a movie from the app, and objects of
-      several loaded structures, which Marc has asked to be built and
-      not only declined.
+      What is left is features: objects of several loaded structures,
+      which Marc has asked to be built and not only declined. The movie
+      from the app is written (2027-01-02), and is not yet in a build.
       Most of what the two viewers' commands still lack GAWP declines by
       name, with the reason.
 - [x] **Electrostatics, as a Coulomb potential.** `colour the surface by
@@ -1517,8 +1517,9 @@ project thinks it owes next, in roughly the order they matter.
       two apart does not reliably tell them apart.
 - [ ] **The Timeline workspace.** `spin the protein for 5 seconds` followed
       by `export a spin movie` is a movie from the command-line tool since
-      1.107. The app still writes a still and says so, and a timeline of
-      more than one turn is the workspace that is not built.
+      1.107, and from the app's ⌘E in the source since 2027-01-02, not yet
+      in a build. A timeline of more than one turn is the workspace that
+      is not built.
 - [ ] **VoiceOver on the canvas.** The panels, menus and legends carry labels;
       the figure itself is barely described to a screen reader.
 - [x] **A second corpus, written by somebody else.** Now the `EN`, `PML`

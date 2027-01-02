@@ -1,5 +1,7 @@
 import Testing
 import Foundation
+import CoreGraphics
+import ImageIO
 @testable import GAWPRender
 
 /// The movie file, 2027-01-01: written, read back, and held to what a
@@ -25,6 +27,55 @@ struct MovieExportTests {
     static func file(_ name: String) -> URL {
         FileManager.default.temporaryDirectory
             .appendingPathComponent("gawp-movie-\(UUID().uuidString)-\(name)")
+    }
+
+    /// The app's movie reads each frame back from the figure ⌘E wrote
+    /// (2027-01-02). A page is often an odd number of pixels — a slide is
+    /// 1500 by 1125 — and H.264 takes even ones.
+    @Test("a written figure comes back as a frame, cut to even, the right way up")
+    func figureAsFrame() throws {
+        let w = 65, h = 49
+        var rgba = [UInt8](repeating: 255, count: w * h * 4)
+        // One red pixel in the top-left corner, one blue at the bottom
+        // of the first column that survives the cut.
+        rgba[0] = 255; rgba[1] = 0; rgba[2] = 0
+        let low = ((h - 2) * w) * 4
+        rgba[low] = 0; rgba[low + 1] = 0; rgba[low + 2] = 255
+        let url = Self.file("figure.png")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let data = CFDataCreate(nil, rgba, rgba.count)!
+        let image = CGImage(
+            width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32,
+            bytesPerRow: w * 4,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGBitmapInfo(
+                rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+            provider: CGDataProvider(data: data)!, decode: nil,
+            shouldInterpolate: false, intent: .defaultIntent)!
+        let dest = try #require(CGImageDestinationCreateWithURL(
+            url as CFURL, "public.png" as CFString, 1, nil))
+        CGImageDestinationAddImage(dest, image, nil)
+        #expect(CGImageDestinationFinalize(dest))
+
+        let frame = try #require(MovieWriter.frame(ofImageAt: url))
+        #expect(frame.width == 64 && frame.height == 48)
+        #expect(frame.bgra.count == 64 * 48 * 4)
+        // BGRA: the red pixel is at the top left.
+        #expect(frame.bgra[0] < 40 && frame.bgra[1] < 40 && frame.bgra[2] > 215,
+                "top-left is \(Array(frame.bgra[0..<4]))")
+        let at = (47 * 64) * 4
+        #expect(frame.bgra[at] > 215 && frame.bgra[at + 2] < 40,
+                "bottom-left is \(Array(frame.bgra[at..<(at + 4)]))")
+        // And a writer takes it.
+        let movie = Self.file("from-figure.mp4")
+        defer { try? FileManager.default.removeItem(at: movie) }
+        let writer = try MovieWriter(to: movie, width: frame.width,
+                                     height: frame.height, framesPerSecond: 30)
+        try writer.append(bgra: frame.bgra)
+        try writer.append(bgra: frame.bgra)
+        try writer.finish()
+        #expect(writer.frames == 2)
+        #expect(MovieWriter.frame(ofImageAt: Self.file("absent.png")) == nil)
     }
 
     @Test("frames in, the same number out, at the size and length said")

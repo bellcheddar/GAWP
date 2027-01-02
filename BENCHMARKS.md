@@ -34078,3 +34078,33 @@ something.
 | `show residue 9999 as sticks`, the control | recorded, says it selects no atoms | the same |
 
 Fast suite 4,240 green.
+
+### A movie from the app
+
+2027-01-02. The third of the defects owed. `export a spin movie` in the
+app said “the app does not write a movie yet”. ⌘E writes it now.
+
+It is the app's own figure, once a frame: the routine ⌘E already ran is a
+function of one file, and the movie asks for it with the camera framed and
+then turned, which is the tool's order, so frame 0 is the figure. Each
+frame is written as a picture, read back, and appended; slow, and it cannot
+draw a frame differently from the figure. The panel is the export panel and
+grants the one mp4; a frame is no wider than 1920 pixels.
+
+| check | result |
+|---|---|
+| 1ATP, a legend, `spin about x for 2 seconds`, `export a spin movie`, through the app with the Mac locked | an mp4 of 1,138,571 bytes in 25 s |
+| read back by the tool, which did not write it | 60 frames, 1050×656, 2.00 s; 10.5% of the picture differs between the first frame and the middle one; 10 statements carried |
+| frames 0 and 30, looked at | the figure, turned about x; the legend in the same place on both |
+| the harness's own report of that run, first | NOT WRITTEN, exit 1: it looked for the png it was given. It asks what `performExport` asks now |
+| a fourth save panel | red, as it should be: `AppSurfaceTests` allows three and names them. The movie uses the export panel |
+| a figure of 65 by 49 read back as a frame, unit test | 64 by 48, the red corner at the top left, and a writer takes it |
+| the export check's new movie case, run by itself | ok, 60 frames, 7% moves; told to expect 61, red |
+| the same case's “does not turn” branch | not inverted: I have no movie that does not turn |
+| the export check in the gate | declines while the session is locked, as the rest of that stage does |
+| parity, 17 scripts | 17 agree |
+| fast suite | 4,241 green |
+
+Not done: the window does not draw while the movie is written, so a long
+one is a wait with nothing on screen; and I have not seen the panel, which
+needs the Mac unlocked.

@@ -1,6 +1,8 @@
 import Foundation
 import AVFoundation
 import CoreVideo
+import CoreGraphics
+import ImageIO
 
 /// **FRAMES INTO A FILE A VIEWER PLAYS.** 2027-01-01.
 ///
@@ -25,6 +27,38 @@ public final class MovieWriter {
     private let writer: AVAssetWriter
     private let input: AVAssetWriterInput
     private let adaptor: AVAssetWriterInputPixelBufferAdaptor
+
+    /// **A FIGURE THAT WAS WRITTEN, AS A MOVIE'S FRAME** — 2027-01-02.
+    /// The app's movie is its own ⌘E run once a frame, so that a frame
+    /// has the figure's legend, labels and scale bar; what ⌘E makes is a
+    /// file, and this reads it back. The rows are cut to an even number
+    /// each way, which is all H.264 takes.
+    public static func frame(ofImageAt url: URL)
+        -> (bgra: [UInt8], width: Int, height: Int)? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
+        else { return nil }
+        let width = image.width & ~1, height = image.height & ~1
+        guard width >= 16, height >= 16 else { return nil }
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn = pixels.withUnsafeMutableBytes { raw -> Bool in
+            guard let context = CGContext(
+                data: raw.baseAddress, width: width, height: height,
+                bitsPerComponent: 8, bytesPerRow: width * 4,
+                space: CGColorSpace(name: CGColorSpace.sRGB)
+                    ?? CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
+                    | CGBitmapInfo.byteOrder32Little.rawValue)
+            else { return false }
+            // The top-left corner stays: the row cut off, if one is, is
+            // the last.
+            context.draw(image, in: CGRect(
+                x: 0, y: height - image.height,
+                width: image.width, height: image.height))
+            return true
+        }
+        return drawn ? (pixels, width, height) : nil
+    }
 
     /// `script`: written into the file as its description, so a movie
     /// carries the sentences that made it, as a figure does.

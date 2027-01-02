@@ -189,6 +189,46 @@ run_alpha_case noground clear "load 1ubq" \
                "export at 900x500 with a transparent background"
 run_alpha_case withground opaque "load 1ubq" "export at 900x500"
 
+# **DOES ⌘E WRITE THE MOVIE THE SCRIPT ASKS FOR?** 2027-01-02.
+#
+# The app said for a day that it does not write a movie. It does now: the
+# figure above, once a frame, with the camera turned a little further. The
+# file is read back by the tool, which did not write it: the frames the
+# script's spin comes to, and a middle frame that differs from the first.
+# A movie that did not turn would have every frame the figure, and a
+# "wrote" line, and be a still that takes two seconds to watch.
+#
+# $1 label · $2 the frames the script comes to · $3… statements
+run_movie_case() {
+    label="$1"; want="$2"; shift 2
+    out="$DIR/export-check-$label.mp4"
+    scr="$DIR/export-check-$label.gawp"
+    rm -f "$out"
+    : > "$scr"
+    for s in "$@"; do printf '%s\n' "$s" >> "$scr"; done
+    log=$(timeout 280 "$BIN" -ApplePersistenceIgnoreState YES \
+          --window 1440x900 --open "$scr" --exportto "$out" 2>&1)
+    if [ ! -s "$out" ]; then
+        echo "export    $label NOT WRITTEN — ⌘E produced no movie" >&2
+        printf '%s\n' "$log" | sed 's/^/          /' >&2
+        fail=1; return
+    fi
+    info=$("$ROOT/.build/release/gawp-cli" movie-info "$out" 2>&1)
+    frames=$(printf '%s\n' "$info" | sed -n 's/^movie  *\([0-9][0-9]*\) frames.*/\1/p')
+    moved=$(printf '%s\n' "$info" | sed -n 's/^moved  *\([0-9][0-9]*\)\..*/\1/p')
+    if [ "$frames" != "$want" ]; then
+        echo "export    $label is ${frames:-no} frames and its script comes to $want" >&2
+        fail=1; return
+    fi
+    if [ -z "$moved" ] || [ "$moved" -lt 2 ]; then
+        echo "export    $label does not turn: ${moved:-nothing} % of the picture differs between the first frame and the middle" >&2
+        fail=1; return
+    fi
+    echo "export    $label ok · $frames frames, $moved% of the picture moves by the middle one"
+}
+run_movie_case movie "${GAWP_MOVIE_FRAMES-60}" "load 1ubq" \
+               "spin about x for 2 seconds" "export a spin movie"
+
 # **DOES THE EXPORTED FIGURE CARRY THE KEY TO ITS OWN COLOURS?**
 #
 # A motif coloured by name gets a legend entry naming it, so a reader can

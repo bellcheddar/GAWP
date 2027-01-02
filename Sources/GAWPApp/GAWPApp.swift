@@ -4971,15 +4971,26 @@ struct ShellView: View {
                 // success.
                 DispatchQueue.main.asyncAfter(deadline: .now() + 6.0) {
                     let fm = FileManager.default
+                    // A script that asks for a movie is written as one,
+                    // beside where the figure was asked to go: the rule
+                    // `performExport` applies, asked the same way.
+                    let asksMovie = SpinMovie.plan(
+                        in: scene.scene.script
+                            .compactMap { try? Canon.parse($0) }) != nil
+                    let written = asksMovie
+                        && destination.pathExtension != "mp4"
+                        ? URL(fileURLWithPath:
+                                SpinMovie.path(beside: destination.path))
+                        : destination
                     let size = (try? fm.attributesOfItem(
-                        atPath: destination.path)[.size] as? Int) ?? nil
+                        atPath: written.path)[.size] as? Int) ?? nil
                     guard let size, size > 0 else {
                         FileHandle.standardError.write(Data(
-                            "export    NOT WRITTEN \(destination.path)\n"
+                            "export    NOT WRITTEN \(written.path)\n"
                                 .utf8))
                         exit(1)
                     }
-                    print("export    wrote \(destination.lastPathComponent)"
+                    print("export    wrote \(written.lastPathComponent)"
                           + " · \(size) bytes")
                     exit(0)
                 }
@@ -9908,10 +9919,8 @@ struct ShellView: View {
             // who asked for a movie is the mistake the message below
             // exists to prevent.
             if SpinMovie.asks(st) {
-                note("The app does not write a movie yet: ⌘E writes the "
-                     + "still. `gawp-cli run` on this script writes the "
-                     + "movie, as an mp4 beside it; `spin` shows the turn "
-                     + "here.")
+                note("⌘E writes the movie, as an mp4; `spin` shows the "
+                     + "turn here.")
                 return
             }
             // `export` IS NOT UNAPPLIED, it is DEFERRED. The script's
@@ -12838,6 +12847,10 @@ struct CanvasWorkspace: View {
     /// from task 2.1, so rebuilding it per frame would mean a new Metal device
     /// per frame.
     final class Engine {
+        /// How far a movie's frame has turned from the figure, while ⌘E
+        /// is writing one; nil at every other time. `exportCamera` reads
+        /// it, so a frame is the figure with the camera moved on.
+        var movieTurn: (axis: SIMD3<Float>, degrees: Double)?
         /// **THE MARGIN'S HOVER, WHICH IS NOT THE SELECTION.**
         ///
         /// Set while the pointer is over a script line, nil otherwise. It
@@ -15873,7 +15886,14 @@ struct CanvasWorkspace: View {
     /// into a detail stays zoomed in by the same factor.
     private var exportCamera: Camera {
         guard let engine else { return Camera() }
-        return Self.still(engine.camera, in: engine)
+        var camera = Self.still(engine.camera, in: engine)
+        // Framed, and then turned: the tool's order, so frame 0 is the
+        // figure.
+        if let turn = engine.movieTurn {
+            camera.spin(about: turn.axis,
+                        forSeconds: turn.degrees / Spin.degreesPerSecond)
+        }
+        return camera
     }
 
     /// `Camera.asStill` with this app's points and this view's box, so the
@@ -16248,6 +16268,20 @@ struct CanvasWorkspace: View {
         guard wanted, let engine else { return }
             requests.exportRequested = false
             let asked = ExportClause.read(sceneState.script)
+            // **`export a spin movie`, WRITTEN HERE TOO** — 2027-01-02.
+            // The tool has written one since 2027-01-01 and the app said
+            // "the app does not write a movie yet". Each frame is the
+            // figure below, drawn again with the camera turned a little
+            // further: see the end of this function.
+            let movie: SpinMovie.Plan?
+            switch SpinMovie.plan(
+                in: sceneState.script.compactMap { try? Canon.parse($0) }) {
+            case .movie(let plan)?: movie = plan
+            case .refused(let why)?:
+                onExportRefused("A movie NOT WRITTEN — \(why).")
+                return
+            case nil: movie = nil
+            }
             // A FORMAT THE APP CANNOT WRITE IS REFUSED BY NAME,
             // ON THE APP'S OWN SURFACE.
             //
@@ -16335,19 +16369,30 @@ struct CanvasWorkspace: View {
             let url: URL
             var options = FigureOptions.read(sceneState.script)
             if let given = HarnessExport.destination() {
-                url = given
+                url = movie == nil || given.pathExtension == "mp4"
+                    ? given
+                    : URL(fileURLWithPath: SpinMovie.path(beside: given.path))
             } else {
                 let panel = NSSavePanel()
                 // THE PANEL OFFERS THE FORMAT THE SCRIPT ASKED FOR.
                 // Hard-coded to PDF for everything that was not a raster,
                 // which was right while PDF was the only vector container
                 // and would have saved an SVG figure under a `.pdf` name.
-                panel.allowedContentTypes = container.map {
-                    $0 == .png ? [UTType.png] : [UTType.tiff]
-                } ?? [vector == .svg ? UTType.svg : UTType.pdf]
+                //
+                // **AND A MOVIE IS THE ONE FILE ASKED FOR**, so it is the
+                // one this panel grants — the same panel, not a fourth: a
+                // still beside the movie would be a file the sandbox was
+                // never asked about. The layout and resolution below are
+                // the frame's.
+                panel.allowedContentTypes = movie != nil
+                    ? [UTType.mpeg4Movie]
+                    : container.map {
+                        $0 == .png ? [UTType.png] : [UTType.tiff]
+                    } ?? [vector == .svg ? UTType.svg : UTType.pdf]
                 panel.nameFieldStringValue =
                     (structure?.id ?? "figure") + "."
-                    + (container?.rawValue ?? vector?.rawValue ?? "pdf")
+                    + (movie != nil ? "mp4"
+                       : container?.rawValue ?? vector?.rawValue ?? "pdf")
                 // **THE SIZE IS ON THE ACCESSORY VIEW, which recomputes it.**
                 // This message read "Export at N px, N dpi — <preset>" and
                 // was the only place either number appeared; now both
@@ -16384,12 +16429,27 @@ struct CanvasWorkspace: View {
                 changedFrom: FigureOptions.read(sceneState.script)) {
                 onStatement(line)
             }
-            let width = options.pixelWidth
+        // **ONE FIGURE, TO ONE FILE.** Everything from here to the end
+        // of the figure was the rest of this function; it is a function
+        // of its own since 2027-01-02 so that a movie can ask for it once
+        // a frame. `onExportRefused` inside it is the argument, so a
+        // frame after the first says nothing a second time.
+        func still(to url: URL, container: RasterExport.Container?,
+                   vector: FigureContainer?, movieFrame: Bool,
+                   say onExportRefused: @escaping (String) -> Void) {
+            // A movie is no wider than 1920: the journal's page at 300
+            // dots an inch is a still's size, and 120 of them is a long
+            // wait for a file no player shows at that size.
+            let width = movieFrame
+                ? min(options.pixelWidth, 1920) : options.pixelWidth
             let (vw, vh) = engine.host.drawableSize
             guard vw > 0, vh > 0 else { return }
             // The script's own height on a pixel page; the window's shape
             // otherwise. See `PixelPage`.
-            let height = options.pixelHeight
+            let height = options.pixelHeight.map {
+                    Int((Double($0) * Double(width)
+                         / Double(max(options.pixelWidth, 1))).rounded())
+                }
                 ?? Int((Double(width) * Double(vh) / Double(vw)).rounded())
             // **THE STATED GROUND WINS, HERE AS IN THE VIEWPORT.**
             //
@@ -16411,7 +16471,7 @@ struct CanvasWorkspace: View {
             // again on black, and the difference between the two is the
             // ground's share of each pixel. A PNG's to carry; a TIFF or
             // a page keeps its ground and is told so below.
-            let noGround = container == .png
+            let noGround = container == .png && !movieFrame
                 && TransparentGround.asked(inLines: sceneState.script)
             let g = noGround ? Palette.grey(percent: 100)
                 : (engine.statedGround ?? Self.figureGround(figureAppearance))
@@ -16726,6 +16786,65 @@ struct CanvasWorkspace: View {
                                  container: vector ?? .pdf,
                                  to: url, say: onExportRefused)
             }
+        }
+        guard let movie else {
+            still(to: url, container: container, vector: vector,
+                  movieFrame: false, say: onExportRefused)
+            return
+        }
+        // **THE MOVIE.** The figure, once a frame, to a file of its own
+        // that is read back and thrown away. Slow, and it cannot draw a
+        // frame differently from the figure — which is the tool's reason
+        // for doing the same.
+        let scratch = FileManager.default.temporaryDirectory
+            .appendingPathComponent(
+                "gawp-frame-\(ProcessInfo.processInfo.processIdentifier).png")
+        defer {
+            engine.movieTurn = nil
+            try? FileManager.default.removeItem(at: scratch)
+        }
+        var writer: MovieWriter?
+        var size = (width: 0, height: 0)
+        do {
+            for k in 0..<movie.frames {
+                engine.movieTurn = (movie.axis, movie.degrees(atFrame: k))
+                try? FileManager.default.removeItem(at: scratch)
+                still(to: scratch, container: .png, vector: nil,
+                      movieFrame: true,
+                      say: k == 0 ? onExportRefused : { _ in })
+                guard let frame = MovieWriter.frame(ofImageAt: scratch) else {
+                    onExportRefused(
+                        "A movie NOT WRITTEN — frame \(k) did not come "
+                        + "back as a picture. Nothing was saved.")
+                    return
+                }
+                if writer == nil {
+                    size = (frame.width, frame.height)
+                    writer = try MovieWriter(
+                        to: url, width: frame.width, height: frame.height,
+                        framesPerSecond: SpinMovie.framesPerSecond,
+                        script: sceneState.script.joined(separator: "\n"))
+                }
+                guard frame.width == size.width,
+                      frame.height == size.height else {
+                    onExportRefused(
+                        "A movie NOT WRITTEN — frame \(k) is "
+                        + "\(frame.width) by \(frame.height) and the "
+                        + "first was \(size.width) by \(size.height).")
+                    return
+                }
+                try writer?.append(bgra: frame.bgra)
+            }
+            try writer?.finish()
+        } catch {
+            onExportRefused(
+                "A movie NOT WRITTEN — \(url.lastPathComponent) could "
+                + "not be written: \(error)")
+            return
+        }
+        onExportRefused(
+            "Wrote \(url.lastPathComponent): \(size.width)×\(size.height), "
+            + "mp4, \(movie.said).")
     }
 
     private func applySelection() {
